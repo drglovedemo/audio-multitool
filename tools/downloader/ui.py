@@ -132,6 +132,9 @@ class DownloaderTab(QWidget):
         bottom.addWidget(button('Open folder', lambda: show_in_explorer(
             self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS)),
             'ghost'))
+        self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
+                                    'Open the “Albums” folder, where Download as album saves its albums.')
+        bottom.addWidget(self.albums_button)
         bottom.addWidget(button('Clear list', self.clear_list, 'ghost'))
         bottom.addStretch()
         self.summary = label('', 'dim')
@@ -446,6 +449,10 @@ class DownloaderTab(QWidget):
         path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
         if path:
             show_in_explorer(path)
+
+    def open_albums(self):
+        """Open Albums in Explorer (it is made the first time, so the button always works)."""
+        show_in_explorer(self.ctx.guard().folder(safety.ALBUMS))
 
     def clear_list(self):
         if self.job is not None and self.job.active:
