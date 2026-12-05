@@ -5,6 +5,7 @@ import pytest
 
 from conftest import snapshot
 from core import media
+from core.errors import Cancelled
 from tools.downloader import logic
 
 ZOO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
@@ -329,3 +330,88 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     qtbot.waitUntil(lambda: len(seen) == 2 and tab.start_button.isEnabled(), timeout=10000)
     assert seen == [True, False]
     assert tab.table.item(tab.url_rows[1], 1).text() == '1 downloaded'
+
+
+def test_fragments_download_in_parallel(tmp_path):
+    args = args_for(logic.Request(ZOO), tmp_path)
+    assert args[args.index('--concurrent-fragments') + 1] == str(logic.CONCURRENT_FRAGMENTS)
+    video = args_for(logic.Request(ZOO, mode='video'), tmp_path)
+    assert '--concurrent-fragments' in video and video[-2:] == ['--', ZOO]
+
+
+def test_artwork_fetches_together_but_saves_in_order(guard, monkeypatch):
+    """Images download at the same time; a slow first image still decides the set-cover naming."""
+    import threading
+    import time
+    lock, running, peak = threading.Lock(), [0], [0]
+
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        for number, art in ((1, 'shared'), (2, 'shared'), (3, 'own'), (4, 'four'), (5, 'five')):
+            on_stdout(sc_entry(number, art))
+        return 0
+
+    def fake_fetch(url, cancel=None):
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        time.sleep(0.3 if 'shared' in url and '-original' in url else 0.05)
+        with lock:
+            running[0] -= 1
+        if 'shared' in url:
+            return PNG_1400
+        return JPEG + url.encode()
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    result = logic.artwork('https://soundcloud.com/artist/sets/my-set', guard, fetcher=fake_fetch)
+    assert peak[0] > 1 and not result.errors
+    assert [p.name for p in result.files] == ['My Set.png', 'Artist - Song 3.jpg', 'Artist - Song 4.jpg',
+                                              'Artist - Song 5.jpg']
+    assert [i.title for i in result.items] == ['Song 1', 'Song 2', 'Song 3', 'Song 4', 'Song 5']
+    assert result.items[1].status == 'Same cover as My Set.png' and result.skipped == 1
+
+
+def test_artwork_cancel_stops(guard, monkeypatch):
+    from core.proc import CancelToken
+    token = CancelToken()
+
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        on_stdout(sc_entry(1, 'one'))
+        token.cancel()
+        on_stdout(sc_entry(2, 'two'))
+        return 0
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    with pytest.raises(Cancelled):
+        logic.artwork('https://soundcloud.com/artist/sets/my-set', guard, cancel=token,
+                      fetcher=lambda url, cancel=None: JPEG)
+    assert not [p for p in guard.folder('Artwork').rglob('*') if p.name.startswith('.multitool-')]
+
+
+@pytest.mark.gui
+def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_settings):
+    import threading
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+
+    isolated_settings.set('parallel_downloads', 3)
+    both = threading.Barrier(3, timeout=5)        # only passes if three downloads run at once
+
+    def fake_download(request, guard, on_update, log, cancel):
+        both.wait()
+        item = logic.Item(id=request.url, title=request.url[-1], status='Done', progress=100.0)
+        on_update(item)
+        return logic.Result(request.url, items=[item], files=[Path(__file__)])
+
+    monkeypatch.setattr(logic, 'download', fake_download)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    tab = DownloaderTab(ctx)
+    qtbot.addWidget(tab)
+    tab.urls.setPlainText(' '.join(f'https://soundcloud.com/a/{n}' for n in (1, 2, 3)))
+    tab.start()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert tab.job.state == 'Done'
+    assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['1 downloaded'] * 3
+    assert len(tab.finished_files) == 3

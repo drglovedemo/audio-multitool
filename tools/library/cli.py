@@ -61,21 +61,22 @@ def main(argv=None) -> int:
                 if key not in FIELD_KEYS:
                     parser.error(f'unknown field {key!r}')
                 changes[key] = value
-            failed = 0
+            cover = args.cover.read_bytes() if args.cover else None
             for t in tracks:
                 if args.clear_all:
                     logic.clear_metadata([t])
                 t.current.update(changes)
-                if args.cover:
-                    logic.set_cover([t], args.cover.read_bytes())
+                if cover is not None:
+                    logic.set_cover([t], cover)
                 elif args.no_cover:
                     logic.remove_cover([t])
-                try:
-                    saved = logic.save_track(t, guard)
-                    print(f'saved: {saved.path}')
-                except MultitoolError as error:
+            failed = 0
+            for t, outcome in zip(tracks, logic.save_many(tracks, guard)):
+                if isinstance(outcome, logic.Saved):
+                    print(f'saved: {outcome.path}')
+                else:
                     failed += 1
-                    print(f'error: {t.path.name}: {error}', file=sys.stderr)
+                    print(f'error: {t.path.name}: {outcome}', file=sys.stderr)
             return 1 if failed else 0
         results, report = logic.export_many(tracks, logic.TARGETS[args.target], guard, explicit=args.explicit,
                                             log=lambda line: None)

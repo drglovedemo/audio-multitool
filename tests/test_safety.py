@@ -104,3 +104,29 @@ def test_rename_own(guard, tmp_path):
     with pytest.raises(UnsafePath):
         guard.rename_own(stranger, 'x.png')
     assert stranger.exists()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows long-path form')
+def test_long_path_form_is_still_inside(tmp_path, monkeypatch):
+    """resolve() can return the long-path form while a folder is busy; the guard must not refuse it."""
+    from core import safety
+    guard = OutputGuard(tmp_path / 'Out')
+    folder = guard.folder('Tagged')
+    real = Path.resolve
+
+    def long_form(self, strict=False):
+        return Path(safety.LONG_PREFIX + str(real(self, strict)))
+
+    monkeypatch.setattr(Path, 'resolve', long_form)
+    assert guard.check(folder / 'x.mp3') == folder / 'x.mp3'
+    assert guard.contains(folder / 'x.mp3')
+    with pytest.raises(UnsafePath):
+        guard.check(tmp_path / 'elsewhere.mp3')
+    assert str(safety.resolve(r'C:\x')).startswith('C:')
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows long-path form')
+def test_unc_long_path_form(monkeypatch):
+    from core import safety
+    monkeypatch.setattr(Path, 'resolve', lambda self, strict=False: Path(safety.LONG_PREFIX + 'UNC\\server\\share\\a'))
+    assert str(safety.resolve('x')) == '\\\\server\\share\\a'

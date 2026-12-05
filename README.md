@@ -14,7 +14,7 @@ One Windows app for downloading, tagging and converting audio. It replaces four 
 | ↳ Export for Apple Music | AAC 256 kbps `.m4a` (copied without re-encoding if the file is already AAC), with an optional "Mark as Explicit" flag. |
 | ↳ Export for Spotify | MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
-| **Settings** | Output folder, program locations, and a list of every file the app has created. |
+| **Settings** | Output folder, program locations, speed (how many files and downloads run at once), and a list of every file the app has created. |
 
 Files can be passed between tools with the **Send to** buttons.
 
@@ -59,7 +59,7 @@ python -m tools.converter --help
 
 ```
 app/      the window: sidebar, Activity log, Settings
-core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, theme
+core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
 tools/    one folder per tool (downloader, library, converter)
           each has logic.py (the work), ui.py (its page), cli.py and tests/
 ```

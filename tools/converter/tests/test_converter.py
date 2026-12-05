@@ -134,9 +134,52 @@ def test_cancel_stops_the_batch(engine, sources, guard):
 
     with pytest.raises(Cancelled):
         logic.convert_many(items, logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine,
-                           cancel=token, on_status=status)
+                           cancel=token, on_status=status, workers=1)
     assert len(list((guard.root / safety.CONVERTED).glob('*.flac'))) == 1
     assert not list((guard.root / safety.CONVERTED).glob('.multitool-*'))
+
+
+def test_cancel_stops_a_parallel_batch(engine, sources, guard):
+    """Several at once: Cancel stops the running conversions and never starts the rest."""
+    token = CancelToken()
+    items = [logic.inspect(sources / 'tone.wav')] * 6
+    started = []
+
+    def status(index, text):
+        if text == 'Converting 0%':
+            started.append(index)
+        if text.startswith('Done'):
+            token.cancel()
+
+    with pytest.raises(Cancelled):
+        logic.convert_many(items, logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine,
+                           cancel=token, on_status=status, workers=2)
+    made = list((guard.root / safety.CONVERTED).glob('*.flac'))
+    assert 1 <= len(made) <= 2 and len(started) <= 3
+    assert not list((guard.root / safety.CONVERTED).glob('.multitool-*'))
+
+
+def test_parallel_batch_matches_one_at_a_time(engine, sources, guard):
+    """Same outputs, same names, same order as converting one file at a time."""
+    files = ['tone.wav', 'tone.mp3', 'tone.flac', 'tone.ogg', 'tone.m4a', 'tone.opus']
+    items, skipped = logic.inspect_many([sources / f for f in files], workers=4)
+    assert not skipped and [i.path.name for i in items] == files
+    settings = logic.build_settings(logic.Choice(preset='MP3'))
+    outputs = logic.convert_many(items, settings, guard, engine=engine, workers=4)
+    assert [p.name for p in outputs] == ['tone.mp3'] + [f'tone ({n}).mp3' for n in range(1, 6)]
+    by_name = {p.name: p for p in outputs}
+    for number, item in enumerate(items):
+        name = 'tone.mp3' if number == 0 else f'tone ({number}).mp3'
+        assert next(e for e in guard.entries() if e['path'].endswith(name))['source'] == str(item.path)
+    assert all(audio(p)['codec_name'] == 'mp3' for p in by_name.values())
+
+
+def test_inspect_many_reports_unreadable(sources, tmp_path):
+    bad = tmp_path / 'bad.mp3'
+    bad.write_bytes(b'not audio')
+    items, skipped = logic.inspect_many([sources / 'tone.flac', bad, sources / 'tone.wav'], workers=3)
+    assert [i.path.name for i in items] == ['tone.flac', 'tone.wav']
+    assert len(skipped) == 1 and skipped[0].startswith('bad.mp3: ')
 
 
 def test_capabilities_text(engine):

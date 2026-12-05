@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
-                               QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import proc
+from core import parallel, proc
 from core.errors import MultitoolError
 from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, page, set_role, show_in_explorer, style_table
@@ -59,6 +59,30 @@ class SettingsPage(QWidget):
         grid.setColumnStretch(3, 1)
         check = button('Check again', self.check_programs, 'ghost')
         grid.addWidget(check, len(proc.TOOLS) + 1, 0)
+        layout.addWidget(box)
+
+        # --- speed ---
+        box = QGroupBox('Speed')
+        grid = QGridLayout(box)
+        self.parallel_files = QSpinBox()
+        self.parallel_files.setRange(0, parallel.MAX_WORKERS)
+        self.parallel_files.setSpecialValueText(f'Automatic ({parallel.auto_files()})')
+        self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
+        self.parallel_files.setToolTip('How many files are tagged, exported, converted or read at the same time.\n'
+                                       'Automatic uses half of this computer’s processor threads (2 to 8).')
+        self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
+        self.parallel_downloads = QSpinBox()
+        self.parallel_downloads.setRange(1, 8)
+        self.parallel_downloads.setValue(parallel.download_workers())
+        self.parallel_downloads.setToolTip('How many links are downloaded at the same time (each one in order).\n'
+                                           'Lower it if a site starts refusing downloads.')
+        self.parallel_downloads.valueChanged.connect(
+            lambda value: self.ctx.settings.set('parallel_downloads', value))
+        grid.addWidget(label('Files at once'), 0, 0)
+        grid.addWidget(self.parallel_files, 0, 1)
+        grid.addWidget(label('Downloads at once'), 0, 2)
+        grid.addWidget(self.parallel_downloads, 0, 3)
+        grid.setColumnStretch(4, 1)
         layout.addWidget(box)
 
         # --- created files ---

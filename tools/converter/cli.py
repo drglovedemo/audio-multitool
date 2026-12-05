@@ -35,12 +35,9 @@ def main(argv=None) -> int:
         files, skipped = logic.collect(args.files)
         for line in skipped:
             print(f'skipped: {line}', file=sys.stderr)
-        items = []
-        for file in files:
-            try:
-                items.append(logic.inspect(file))
-            except MultitoolError as error:
-                print(f'skipped: {file.name}: {error}', file=sys.stderr)
+        items, unreadable = logic.inspect_many(files)
+        for line in unreadable:
+            print(f'skipped: {line}', file=sys.stderr)
         statuses = {}
         outputs = logic.convert_many(items, settings, current_guard(),
                                      on_status=lambda i, text: statuses.__setitem__(i, text))

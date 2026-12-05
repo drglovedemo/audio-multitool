@@ -10,11 +10,12 @@ import copy
 import math
 import os
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from core import encode, media, proc, safety, tags
+from core import encode, media, parallel, proc, safety, tags
 from core.errors import Cancelled, ConversionError, MultitoolError, TagError
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
@@ -262,7 +263,7 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: 
         raise TagError(f'{label}: cover art check failed ({after.cover_count} picture(s), expected {expected}).')
 
 
-def save_track(track: Track, guard: OutputGuard, cancel=None) -> Saved:
+def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext) -> Saved:
     """Write the track's edits. Files this app created are updated in place; anything else
     (your library) is copied into Tagged\\ first, so the original is never opened for writing."""
     source = track.path.resolve()
@@ -287,9 +288,36 @@ def save_track(track: Track, guard: OutputGuard, cancel=None) -> Saved:
         if own:
             target = guard.replace_own(temp, source, source=source, kind='tag')
         else:
-            target = guard.finalize(temp, guard.folder(safety.TAGGED), source.name, source=source, kind='tag',
-                                    cancel=cancel)
+            with publish():
+                target = guard.finalize(temp, guard.folder(safety.TAGGED), source.name, source=source, kind='tag',
+                                        cancel=cancel)
     return Saved(target, own, dict(after.fields), after.cover_count, after.format)
+
+
+def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambda line: None,
+              report=lambda done, total, name: None, workers: int | None = None) -> list:
+    """Save several tracks, several at a time. One outcome per track, in order: a Saved, the
+    MultitoolError that stopped it (Cancelled included), or parallel.NOT_RUN if Cancel came first.
+    Every check of save_track still runs for every file."""
+    total = len(tracks)
+    finished = []
+    order = parallel.NameOrder(safety.safe_filename(t.path.name) for t in tracks)
+
+    def one(number, track):
+        try:
+            if cancel is not None:
+                cancel.check()
+            return save_track(track, guard, cancel, publish=lambda: order.turn(number))
+        except MultitoolError as error:
+            if not isinstance(error, Cancelled):
+                log(f'{track.path.name}: {error}')
+            raise
+        finally:
+            order.finish(number)
+            finished.append(number)
+            report(len(finished), total, track.path.name)
+
+    return parallel.run_all(one, tracks, workers=workers or parallel.file_workers(), cancel=cancel)
 
 
 def apply_saved(track: Track, saved: Saved):
@@ -380,7 +408,7 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
 
 
 def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
-                 cancel=None, log=lambda line: None, progress=lambda p: None) -> Exported:
+                 cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext) -> Exported:
     """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
     using its current (possibly unsaved) tags and cover."""
     source = track.path.resolve()
@@ -460,8 +488,10 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
             raise TagError(f'{source.name}: tags were not written as ID3v2.3.')
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
-        result.path = guard.finalize(output, guard.folder(target.subfolder), f'{source.stem}.{target.extension}',
-                                     source=source, kind=target.kind, cancel=cancel)
+        with publish():
+            result.path = guard.finalize(output, guard.folder(target.subfolder),
+                                         f'{source.stem}.{target.extension}', source=source, kind=target.kind,
+                                         cancel=cancel)
     progress(100.0)
     return result
 
@@ -497,26 +527,39 @@ def write_report(guard: OutputGuard, target: ExportTarget, results: list[Exporte
 
 def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                 cancel=None, log=lambda line: None, report=lambda done, total, name: None,
-                progress=lambda p: None) -> tuple[list[Exported], Path]:
-    """Export several tracks (one failure doesn't stop the rest) and save a report."""
+                progress=lambda p: None, workers: int | None = None) -> tuple[list[Exported], Path]:
+    """Export several tracks, several at a time (one failure doesn't stop the rest), and save a report.
+
+    Results keep the order of ``tracks``. After Cancel, files already finished are kept and
+    listed; the rest are left out and the report says the export was cancelled.
+    """
     proc.exe('ffmpeg')
     proc.exe('ffprobe')
-    results: list[Exported] = []
-    cancelled = False
     total = len(tracks)
-    for number, track in enumerate(tracks):
-        if cancel is not None and cancel.cancelled:
-            cancelled = True
-            break
-        report(number, total, track.path.name)
+    meter = parallel.Progress(total, progress)
+    order = parallel.NameOrder(safety.safe_filename(f'{t.path.resolve().stem}.{target.extension}') for t in tracks)
+
+    def one(number, track):
         try:
-            results.append(export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
-                                        progress=lambda p, n=number: progress((n + p / 100) / total * 100)))
-        except Cancelled:
+            if cancel is not None:
+                cancel.check()
+            report(number, total, track.path.name)
+            return export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
+                                progress=lambda p, n=number: meter.set(n, p),
+                                publish=lambda: order.turn(number))
+        finally:
+            order.finish(number)
+
+    outcomes = parallel.run_all(one, tracks, workers=workers or parallel.file_workers(), cancel=cancel)
+    results: list[Exported] = []
+    cancelled = cancel is not None and cancel.cancelled
+    for track, outcome in zip(tracks, outcomes):
+        if outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
             cancelled = True
-            break
-        except MultitoolError as error:
-            results.append(Exported(track.path, error=str(error)))
-            log(f'{track.path.name}: {error}')
+        elif isinstance(outcome, MultitoolError):
+            results.append(Exported(track.path, error=str(outcome)))
+            log(f'{track.path.name}: {outcome}')
+        else:
+            results.append(outcome)
     path = write_report(guard, target, results, explicit=explicit, cancelled=cancelled)
     return results, path

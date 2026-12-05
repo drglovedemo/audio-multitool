@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -87,6 +89,7 @@ class Engine:
         self.experimental: set[str] = set()
         self.decoders = ''
         self._help: dict[str, str] = {}
+        self._help_lock = threading.Lock()
 
     def _capture(self, args) -> str:
         result = proc.run(args, timeout=30)
@@ -108,9 +111,10 @@ class Engine:
                 if value[0] in self.encoders and value[1] in self.muxers}
 
     def encoder_help(self, encoder: str) -> str:
-        if encoder not in self._help:
-            self._help[encoder] = self._capture([self.ffmpeg, '-hide_banner', '-h', f'encoder={encoder}'])
-        return self._help[encoder]
+        with self._help_lock:       # several files may be converting at once
+            if encoder not in self._help:
+                self._help[encoder] = self._capture([self.ffmpeg, '-hide_banner', '-h', f'encoder={encoder}'])
+            return self._help[encoder]
 
     def validate(self, s: EncodeSettings):
         if s.encoder not in self.encoders or s.muxer not in self.muxers:
@@ -130,7 +134,9 @@ class Engine:
 
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
-                log=lambda line: None, cancel=None) -> Path:
+                log=lambda line: None, cancel=None, publish=nullcontext) -> Path:
+        """Convert one file. ``publish()`` is a context manager entered while the finished file is
+        given its name (convert_many uses it to keep same-named outputs in list order)."""
         source = Path(source).resolve()
         data = media.probe(source, cancel=cancel)
         audio = media.audio_streams(data)
@@ -213,7 +219,8 @@ class Engine:
             media.probe(partial, cancel=cancel)
             if cancel is not None and cancel.cancelled:
                 raise Cancelled()
-            output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
-                                    source=source, kind='convert', cancel=cancel)
+            with publish():
+                output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
+                                        source=source, kind='convert', cancel=cancel)
         progress(100.0)
         return output

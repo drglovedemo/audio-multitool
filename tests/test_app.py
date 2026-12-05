@@ -67,3 +67,17 @@ def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
     assert '⚠ broken' in titles and 'Settings' in titles
     broken = window.tabs.widget(titles.index('⚠ broken'))
     assert isinstance(broken, ToolError)
+
+
+def test_speed_settings(qtbot, isolated_settings):
+    from app.settings_page import SettingsPage
+    from core import parallel
+    window = MainWindow()
+    qtbot.addWidget(window)
+    page = window.findChild(SettingsPage)
+    assert page.parallel_files.value() == 0
+    assert page.parallel_files.text() == f'Automatic ({parallel.auto_files()})'
+    page.parallel_files.setValue(5)
+    page.parallel_downloads.setValue(2)
+    assert isolated_settings.get('parallel_files') == 5 and parallel.file_workers() == 5
+    assert parallel.download_workers() == 2

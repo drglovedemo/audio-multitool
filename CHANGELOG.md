@@ -9,6 +9,27 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.3 — 5 December 2026
+
+**Everything is faster: the app now works on several files (and links) at the same time.** Measured on 36 test files (12 songs × MP3/FLAC/WAV, 90 s each): from 50 s to 11 s overall.
+
+| Task | Before | Now |
+|---|---|---|
+| Save tags (36 files) | 5.3 s | 1.1 s |
+| Export for Apple Music (12 FLAC) | 25.3 s | 5.7 s |
+| Export for Spotify (12 FLAC) | 10.3 s | 2.3 s |
+| Convert to MP3 (12 FLAC) | 7.1 s | 1.6 s |
+| Add files to Convert (36 files) | 1.7 s | 0.35 s |
+
+- **Download:** up to 3 links download at the same time. Songs sent in pieces (SoundCloud, many YouTube formats) now download 4 pieces at once. SoundCloud artwork for a set downloads up to 6 images at once.
+- **Library & Tags / Convert:** saving, Apple Music and Spotify exports, converting and reading files all handle several files at once.
+- **Nothing is skipped to get there.** Every file still gets every check (audio unchanged after tagging, full length after export, tags and cover as asked). Results, reports and file names come out exactly as before, in list order: if two files would get the same name, the first one in the list still gets the plain name. One failing file still never stops the others, and Cancel still stops everything at once.
+- **New in Settings → Speed:** *Files at once* (Automatic = half your processor threads, 2 to 8) and *Downloads at once* (default 3; lower it if a site starts refusing downloads).
+- **Fixed: Download tab could get stuck** with the Download button greyed out when a job ended immediately (for example when yt-dlp was missing).
+- **Fixed: rare "Refusing to write outside the output folder" error.** Windows sometimes reports a busy folder under its long name (`\\?\C:\…`); the app now treats both names as the same folder.
+- **Fixed: Cancel while saving tags forgot the files already saved**, so saving them again made a second copy. They now point at their saved copies.
+- Large WAV/AIFF files load faster: only their tag chunks are read, not the whole file.
+
 ## V1.3 — 5 December 2026
 
 - **Fixed: songs you downloaded before showed "100%, 0 downloaded" with no explanation.** The app keeps a download history (including your old downloaders' history) and skips songs already in it. A newer yt-dlp changed the wording of its "skipped" message, so the app missed it. Skipped songs now show their title and "Skipped: downloaded before", and the link says "… downloaded before".

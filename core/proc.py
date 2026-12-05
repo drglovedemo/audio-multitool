@@ -20,17 +20,34 @@ NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
 
 
+_found: dict[tuple, str] = {}
+
+
+def _which(name: str) -> str | None:
+    """shutil.which, remembered: a PATH search costs a few ms on Windows and runs for every
+    ffmpeg/ffprobe call. A remembered program that has since disappeared is looked up again;
+    a program that was not found is not remembered, so installing it later works."""
+    key = (name, os.environ.get('PATH', ''), os.environ.get('PATHEXT', ''))
+    found = _found.get(key)
+    if found and os.path.isfile(found):
+        return found
+    found = shutil.which(name)
+    if found:
+        _found[key] = found
+    return found
+
+
 def exe(name: str) -> str:
     """Full path of an external program: the path set in Settings, else PATH."""
     configured = (settings.current().get('tool_paths') or {}).get(name) or ''
     if configured:
         if Path(configured).is_file():
             return str(Path(configured))
-        found = shutil.which(configured)
+        found = _which(configured)
         if found:
             return found
         raise ToolMissing(f'{name}: the path set in Settings does not exist: {configured}')
-    found = shutil.which(name)
+    found = _which(name)
     if not found:
         raise ToolMissing(f'{name} was not found on PATH. Install it, or set its full path in Settings.')
     return found
