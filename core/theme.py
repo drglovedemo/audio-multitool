@@ -219,6 +219,39 @@ def app_icon() -> QIcon:
     return icon
 
 
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+
+
 def save_ico(path) -> bool:
-    """Write the .ico used by the desktop shortcut."""
-    return _draw_icon(256).save(str(path), 'ICO')
+    """Write the .ico used by the desktop shortcut: every size Windows asks for, each stored as PNG."""
+    import struct
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    images = []
+    for size in ICO_SIZES:
+        image = _draw_icon(size).convertToFormat(QImage.Format.Format_ARGB32)
+        if size >= 256:          # big size as PNG (small and sharp)
+            data = QByteArray()
+            buffer = QBuffer(data)
+            buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+            if not image.save(buffer, 'PNG'):
+                return False
+            images.append((size, bytes(data)))
+            continue
+        # small sizes as classic bitmaps, which every part of Windows can read
+        rows = [bytes(image.constScanLine(y))[:size * 4] for y in range(size - 1, -1, -1)]
+        mask_row = b'\x00' * (((size + 31) // 32) * 4)
+        dib = struct.pack('<IiiHHIIiiII', 40, size, size * 2, 1, 32, 0, 0, 0, 0, 0, 0)
+        images.append((size, dib + b''.join(rows) + mask_row * size))
+    header = struct.pack('<HHH', 0, 1, len(images))
+    offset = 6 + 16 * len(images)
+    entries, blobs = b'', b''
+    for size, png in images:
+        entries += struct.pack('<BBBBHHII', size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
+        blobs += png
+        offset += len(png)
+    try:
+        with open(path, 'wb') as file:
+            file.write(header + entries + blobs)
+    except OSError:
+        return False
+    return True
