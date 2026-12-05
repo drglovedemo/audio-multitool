@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.4 — 5 December 2026
+
+- **New: Download as album** (Download tab, next to Download). Paste a SoundCloud set, a YouTube playlist, several single links, or a mix, and click **Download as album**. A window lists every track it found:
+  - **Choose the tracks** (tick or untick) and **their order** (drag them, or Move up / Move down). The number in front of each ticked track is its place in the album.
+  - **Name the album.** The set's or playlist's title is filled in for you. The name is also the album's folder name.
+  - **Album cover (optional):** a JPEG, PNG, WebP or other image, embedded in every song. Without one, each song keeps its own artwork from the site.
+- Albums are saved in a new **Albums** folder in the output folder (made the first time), one folder per album. Songs are named `01 - Artist - Title` in album order and tagged with the album name, the track number (for example 3/12) and the album artist (the artist, or "Various Artists" when the songs are by different artists), so they show up as one album in Apple Music, Spotify and other players.
+- An album always downloads every track you ticked, even ones in your download history, so it has no gaps. Files already in the album's folder are never replaced.
+- Album tags are written the same safe way as in Library & Tags: on a copy, checked (tags as asked, one cover, audio unchanged), then swapped in. If tagging a song fails, the song is still kept and the row says why.
+
 ## V2.3 — 5 December 2026
 
 **Everything is faster: the app now works on several files (and links) at the same time.** Measured on 36 test files (12 songs × MP3/FLAC/WAV, 90 s each): from 50 s to 11 s overall.

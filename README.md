@@ -9,6 +9,7 @@ One Windows app for downloading, tagging and converting audio. It replaces four 
 | Tool | What it does |
 |---|---|
 | **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. |
+| ↳ Download as album | Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first. |
 | ↳ SoundCloud artwork | Saves only the full-size cover art from SoundCloud tracks, sets or profiles into `Artwork`. |
 | **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |
 | ↳ Export for Apple Music | AAC 256 kbps `.m4a` (copied without re-encoding if the file is already AAC), with an optional "Mark as Explicit" flag. |
@@ -22,7 +23,7 @@ Files can be passed between tools with the **Send to** buttons.
 
 By default this is `Music\Audio Multitool` in your user folder. You can change it in Settings. Inside it:
 
-`Downloads` · `Videos` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
+`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
 
 ## Setup (Windows)
 

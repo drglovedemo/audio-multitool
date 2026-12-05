@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from core import proc, safety, settings
-from core.errors import MultitoolError
+from core import media, parallel, proc, safety, settings, tags
+from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError
 
 TOOL_ID = 'downloader'
 
@@ -161,6 +161,9 @@ class Request:
     audio_rule: str = 'm4a_else_mp3'
     playlist: str | None = None         # None (yt-dlp default), PLAYLIST_VIDEO or PLAYLIST_ALL
     use_history: bool = True            # False: download again even if it was downloaded before
+    folder: tuple[str, ...] = ()        # output folders inside the output root; () = Downloads / Videos
+    template: str | None = None         # yt-dlp output template; None = AUDIO_TEMPLATE / VIDEO_TEMPLATE
+    thumbnail: bool = True              # embed the site's thumbnail as cover art
 
 
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
@@ -175,13 +178,14 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
             '--print', ITEM_PRINT, '--print', FILE_PRINT]
     if request.mode == 'audio':
         args += AUDIO_RULES[request.audio_rule][1]
-        template = AUDIO_TEMPLATE
+        template = request.template or AUDIO_TEMPLATE
     else:
         args += VIDEO_ARGS
-        template = VIDEO_TEMPLATE
-    args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS),
-             '--embed-metadata', '--embed-thumbnail', '--convert-thumbnails', 'jpg',
-             '--no-overwrites', '--no-post-overwrites',
+        template = request.template or VIDEO_TEMPLATE
+    args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS), '--embed-metadata']
+    if request.thumbnail:
+        args += ['--embed-thumbnail', '--convert-thumbnails', 'jpg']
+    args += ['--no-overwrites', '--no-post-overwrites',
              '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', template]
     if request.use_history:
         args += ['--download-archive', str(archive or archive_path(request.mode))]
@@ -366,7 +370,9 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
              log=lambda line: None, cancel=None) -> Result:
     """Download one URL (a track, playlist, set, channel...) into the output folder."""
     subfolder = safety.VIDEOS if request.mode == 'video' else safety.DOWNLOADS
-    home = guard.folder(subfolder)
+    if request.folder:
+        subfolder = request.folder[0]
+    home = guard.folder(*(request.folder or (subfolder,)))
     archive = archive_path(request.mode)
     archive.parent.mkdir(parents=True, exist_ok=True)
     result = Result(request.url)
@@ -593,3 +599,275 @@ def _image_size(data: bytes) -> tuple[int, int] | None:
                 return width, height
             i += 2 + length
     return None
+
+
+# ---------- albums ----------
+
+ALBUM_FILE = '%(artist,uploader)s - %(title)s.%(ext)s'      # after the track number: "01 - Artist - Title.m4a"
+VARIOUS = 'Various Artists'
+
+
+@dataclass
+class AlbumTrack:
+    url: str
+    title: str
+    artist: str = ''
+    duration: float | None = None
+    source: str = ''                    # the link it was found in (a set, a playlist, or the track itself)
+
+
+@dataclass
+class Listing:
+    """The tracks behind one link."""
+    url: str
+    title: str = ''                     # the set's / playlist's title ('' for a single track)
+    tracks: list[AlbumTrack] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Album:
+    name: str                           # album tag and folder name (inside "Albums")
+    tracks: list[AlbumTrack]            # in album order
+    audio_rule: str = 'm4a_else_mp3'
+    cover: bytes | None = None          # embedded in every song; None keeps each song's own artwork
+
+
+def title_from_link(url: str) -> str:
+    """'https://soundcloud.com/forss/city-ports' -> 'city ports'. SoundCloud lists a set's
+    tracks without titles; the real title appears as soon as the track downloads."""
+    slug = urlparse(url).path.rstrip('/').rsplit('/', 1)[-1]
+    return re.sub(r'[-_]+', ' ', slug).strip() or url
+
+
+def album_track(info: dict, source: str) -> AlbumTrack | None:
+    url = str(info.get('webpage_url') or info.get('url') or '')
+    if not re.match(r'https?://', url, re.I):
+        return None
+    duration = info.get('duration')
+    return AlbumTrack(url=url, title=str(info.get('title') or '') or title_from_link(url),
+                      artist=str(info.get('artist') or info.get('uploader') or info.get('channel') or ''),
+                      duration=float(duration) if isinstance(duration, (int, float)) else None, source=source)
+
+
+def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None, cancel=None) -> Listing:
+    """List the tracks behind a link without downloading anything (a set or playlist is listed
+    quickly, without opening every track)."""
+    listing = Listing(url)
+
+    def stdout(line: str):
+        line = ANSI.sub('', line).strip()
+        if not line.startswith('{'):
+            if line:
+                log(line)
+            return
+        try:
+            info = json.loads(line)
+        except ValueError:
+            return
+        track = album_track(info, url)
+        if track is None:
+            return
+        if info.get('playlist_title') and not listing.title:
+            listing.title = str(info['playlist_title'])
+        listing.tracks.append(track)
+
+    def stderr(line: str):
+        line = ANSI.sub('', line)
+        log(line)
+        if line.startswith('ERROR:'):
+            listing.errors.append(friendly_error(line))
+
+    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors', '--flat-playlist', '-j']
+    if playlist == PLAYLIST_VIDEO:
+        args.append('--no-playlist')
+    elif playlist == PLAYLIST_ALL:
+        args.append('--yes-playlist')
+    code = proc.stream(args + ['--', url], on_stdout=stdout, on_stderr=stderr, cancel=cancel)
+    if code and not listing.tracks and not listing.errors:
+        listing.errors.append(f'yt-dlp exited with code {code}; see the Technical log.')
+    return listing
+
+
+def list_album(urls, *, playlist: str | None = None, log=lambda line: None, cancel=None,
+               report=lambda done, total: None) -> list[Listing]:
+    """list_tracks for several links at once; one Listing per link, in the given order.
+
+    ``playlist`` applies to links that are a video inside a playlist (…watch?v=…&list=…):
+    PLAYLIST_VIDEO lists just the video, anything else lists the whole playlist."""
+    urls = list(urls)
+    finished = []
+
+    def one(number, url):
+        choice = None
+        if is_video_in_playlist(url):
+            choice = PLAYLIST_VIDEO if playlist == PLAYLIST_VIDEO else PLAYLIST_ALL
+        try:
+            return list_tracks(url, playlist=choice, log=log, cancel=cancel)
+        finally:
+            finished.append(number)
+            report(len(finished), len(urls))
+
+    outcomes = parallel.run_all(one, urls, workers=parallel.download_workers(), cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    return [outcome if isinstance(outcome, Listing) else Listing(url, errors=[str(outcome)])
+            for url, outcome in zip(urls, outcomes)]
+
+
+def album_tracks(listings: list[Listing]) -> list[AlbumTrack]:
+    """Every track of every link, in order, each once."""
+    seen, tracks = set(), []
+    for listing in listings:
+        for track in listing.tracks:
+            if track.url not in seen:
+                seen.add(track.url)
+                tracks.append(track)
+    return tracks
+
+
+def default_album_name(listings: list[Listing]) -> str:
+    for listing in listings:
+        if listing.title:
+            return listing.title
+    tracks = album_tracks(listings)
+    return tracks[0].title if len(tracks) == 1 else ''
+
+
+def album_cover(data: bytes, guard: safety.OutputGuard, cancel=None) -> bytes:
+    """A cover every format accepts: JPEG and PNG as they are, any other image (WebP, BMP…) as JPEG."""
+    try:
+        tags.image_mime(data)
+        return bytes(data)
+    except TagError:
+        pass
+    with guard.workspace(safety.ALBUMS) as workspace:
+        source, output = workspace / 'cover-in.img', workspace / 'cover.jpg'
+        source.write_bytes(data)
+        try:
+            proc.run([proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-y', '-i', str(source),
+                      '-frames:v', '1', '-q:v', '2', '-f', 'mjpeg', str(output)], cancel=cancel)
+        except ProcessFailed as error:
+            raise TagError(f'The album cover could not be read as an image. {error}') from error
+        return output.read_bytes()
+
+
+def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes | None, *, source=None,
+                   cancel=None) -> tags.TagInfo:
+    """Write album tags into a song this app downloaded. The tags are written on a copy, checked
+    (tags as asked, the cover there, the audio untouched) and only then swapped in."""
+    path = guard.check(path)
+    with guard.workspace(safety.ALBUMS) as workspace:
+        temp = guard.copy_in(path, workspace, cancel)
+        before = tags.read_tags(temp)
+        audio_before = media.audio_fingerprint(temp, cancel)
+        after = tags.write_tags(temp, guard, changes, cover=tags.KEEP if cover is None else cover)
+        problems = tags.same_fields(tags.expected_fields(before.fields, changes, False, before.can_explicit),
+                                    after.fields)
+        if problems:
+            raise TagError('; '.join(problems))
+        if cover is not None and after.cover_count != 1:
+            raise TagError(f'cover art check failed ({after.cover_count} picture(s), expected 1)')
+        if media.audio_fingerprint(temp, cancel) != audio_before:
+            raise TagError('the audio changed while writing tags, so the file was left as downloaded')
+        if cancel is not None:
+            cancel.check()
+        guard.replace_own(temp, path, source=source, kind='album')
+    return after
+
+
+def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda item: None,
+                   log=lambda line: None, cancel=None) -> Result:
+    """Download an album's tracks into "Albums/<name>" (several at a time), named
+    "01 - Artist - Title" in album order, then tag every song: album, track number (3/12),
+    album artist, and the album cover if one was chosen.
+
+    Tracks are always downloaded (the download history is not used, so an album is never left
+    with holes), but files already in the album folder are never replaced.
+    """
+    name = album.name.strip()
+    if not name:
+        raise MultitoolError('Give the album a name.')
+    if not album.tracks:
+        raise MultitoolError('Choose at least one track for the album.')
+    result = Result(name, kind='album')
+    cover = album_cover(album.cover, guard, cancel) if album.cover else None
+    folder = (safety.ALBUMS, name)
+    album_folder = guard.folder(*folder)        # the first album also creates "Albums"
+    folder = (safety.ALBUMS, album_folder.name)
+    total = len(album.tracks)
+    width = max(2, len(str(total)))
+
+    def fetch(number, track):
+        position = number + 1
+
+        def update(item):
+            item.playlist_index, item.n_entries = position, total
+            item.title = item.title or track.title
+            if item.status == 'Done':
+                item.status = 'Downloaded'      # 'Done' once the album tags are in
+            on_update(item)
+
+        request = Request(track.url, 'audio', album.audio_rule, PLAYLIST_VIDEO, use_history=False, folder=folder,
+                          template=f'{position:0{width}d} - {ALBUM_FILE}', thumbnail=cover is None)
+        return download(request, guard, on_update=update, log=log, cancel=cancel)
+
+    outcomes = parallel.run_all(fetch, album.tracks, workers=parallel.download_workers(), cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    songs = []                                  # (track number, path, item, link), in album order
+    for number, (track, outcome) in enumerate(zip(album.tracks, outcomes)):
+        if isinstance(outcome, Result):
+            result.items.extend(outcome.items)
+            result.errors.extend(f'{number + 1}. {track.title}: {e}' for e in outcome.errors)
+            result.skipped += outcome.skipped
+            for path in outcome.files:
+                if path.is_file():
+                    item = next((i for i in outcome.items if i.file and Path(i.file) == path), None)
+                    songs.append((number + 1, path, item, track.url))
+        else:
+            item = Item(title=track.title, status='Failed', error=str(outcome), progress=0.0,
+                        playlist_index=number + 1, n_entries=total)
+            result.items.append(item)
+            result.errors.append(f'{number + 1}. {track.title}: {outcome}')
+            on_update(item)
+
+    artists = set()
+    for _, path, _, _ in songs:
+        try:
+            artists.add(tags.read_tags(path).fields['artist'].strip())
+        except MultitoolError:
+            pass
+    artists.discard('')
+    album_artist = next(iter(artists)) if len(artists) == 1 else (VARIOUS if artists else '')
+
+    def tag(_index, song):
+        position, path, item, link = song
+        if item is not None:
+            item.status, item.progress = 'Writing album tags', None
+            on_update(item)
+        changes = {'album': name, 'track': f'{position}/{total}'}
+        if album_artist:
+            changes['album_artist'] = album_artist
+        try:
+            tag_album_file(path, guard, changes, cover, source=link, cancel=cancel)
+        except Cancelled:
+            raise
+        except MultitoolError as error:
+            log(f'{path.name}: album tags not written: {error}')
+            result.errors.append(f'{position}. {path.name}: downloaded, but the album tags could not be written: '
+                                 f'{error}')
+            if item is not None:
+                item.status, item.progress = 'Downloaded (album tags failed)', 100.0
+                item.error = f'Downloaded, but the album tags could not be written: {error}'
+                on_update(item)
+            return
+        if item is not None:
+            item.status, item.progress = 'Done', 100.0
+            on_update(item)
+
+    parallel.run_all(tag, songs, workers=parallel.file_workers(), cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    result.files = [path for _, path, _, _ in songs]
+    return result
