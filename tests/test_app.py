@@ -1,0 +1,69 @@
+"""Window shell, background jobs and tool isolation (hidden windows; no mouse or keyboard)."""
+import time
+
+import pytest
+
+from app import registry
+from app.window import MainWindow, ToolError
+from core.errors import MultitoolError
+from core.jobs import CANCELLED, DONE, FAILED, JobManager
+
+pytestmark = pytest.mark.gui
+
+
+def test_job_runs_and_reports(qtbot):
+    manager = JobManager()
+
+    def work(job):
+        for i in range(5):
+            job.report(i * 20, f'step {i}')
+        return 'result'
+
+    job = manager.submit('test', 'tests', work)
+    with qtbot.waitSignal(job.finished, timeout=5000) as blocker:
+        pass
+    assert blocker.args == ['result'] and job.state == DONE and job.progress == 100
+
+
+def test_job_failure_and_cancel(qtbot):
+    manager = JobManager()
+
+    def fails(job):
+        raise MultitoolError('nope')
+
+    job = manager.submit('fail', 'tests', fails)
+    qtbot.waitUntil(lambda: job.state == FAILED, timeout=5000)
+    assert job.error == 'nope'
+
+    def slow(job):
+        while True:
+            job.token.check()
+            time.sleep(0.01)
+
+    job = manager.submit('slow', 'tests', slow)
+    qtbot.waitUntil(lambda: job.state == 'Running', timeout=5000)
+    job.cancel()
+    qtbot.waitUntil(lambda: job.state == CANCELLED, timeout=5000)
+
+
+def test_window_loads_tools_and_settings(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    titles = [window.tabs.tabText(i) for i in range(window.tabs.count())]
+    assert titles[-1] == 'Settings'
+    assert not [t for t in titles if t.startswith('⚠')], titles
+
+
+def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
+    real = registry.discover
+
+    def with_broken():
+        return real() + [registry.LoadedTool('broken', None, 'Traceback: boom')]
+
+    monkeypatch.setattr(registry, 'discover', with_broken)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    titles = [window.tabs.tabText(i) for i in range(window.tabs.count())]
+    assert '⚠ broken' in titles and 'Settings' in titles
+    broken = window.tabs.widget(titles.index('⚠ broken'))
+    assert isinstance(broken, ToolError)

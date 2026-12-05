@@ -1,0 +1,123 @@
+"""Background jobs with progress and cancel, shown in the Activity panel.
+
+A job runs ``fn(job)`` on a worker thread. Inside, call ``job.report(...)``,
+``job.log(...)`` and check ``job.token`` (a core.proc.CancelToken; pass it to
+proc/encode calls so Cancel stops running programs immediately).
+"""
+from __future__ import annotations
+
+import threading
+import traceback
+from datetime import datetime
+
+from PySide6.QtCore import QObject, Signal
+
+from .errors import Cancelled, MultitoolError
+from .proc import CancelToken
+
+QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'Queued', 'Running', 'Done', 'Failed', 'Cancelled'
+_UNSET = object()
+
+
+class Job(QObject):
+    changed = Signal()
+    logged = Signal(str)
+    finished = Signal(object)      # result (None if failed or cancelled)
+    failed = Signal(str)
+
+    def __init__(self, title: str, tool: str, fn, parent=None):
+        super().__init__(parent)
+        self.title = title
+        self.tool = tool
+        self.fn = fn
+        self.token = CancelToken()
+        self.state = QUEUED
+        self.progress: float | None = 0.0
+        self.message = ''
+        self.result = None
+        self.error = ''
+        self.started_at = datetime.now()
+
+    @property
+    def active(self) -> bool:
+        return self.state in (QUEUED, RUNNING)
+
+    def report(self, progress=_UNSET, message: str | None = None):
+        """Thread-safe progress update. progress: 0-100, or None for 'busy'."""
+        if progress is not _UNSET:
+            self.progress = progress
+        if message is not None:
+            self.message = message
+        self.changed.emit()
+
+    def log(self, text: str):
+        self.logged.emit(f'[{self.title}] {text}')
+
+    def cancel(self):
+        if self.active:
+            self.token.cancel()
+            self.message = 'Cancelling…'
+            self.changed.emit()
+
+    def start(self):
+        threading.Thread(target=self._run, name=f'job:{self.title}', daemon=True).start()
+
+    def _run(self):
+        self.state = RUNNING
+        self.changed.emit()
+        try:
+            self.result = self.fn(self)
+            self.state = CANCELLED if self.token.cancelled else DONE
+            if self.state == DONE:
+                self.progress = 100.0
+        except Cancelled:
+            self.state = CANCELLED
+            self.message = 'Cancelled'
+        except MultitoolError as error:
+            self.state = FAILED
+            self.error = str(error)
+            self.message = str(error).splitlines()[0] if str(error) else 'Failed'
+            self.log(str(error))
+        except Exception as error:   # unexpected: keep the app alive and log the details
+            self.state = FAILED
+            self.error = f'{type(error).__name__}: {error}'
+            self.message = self.error
+            self.log(traceback.format_exc())
+        self.changed.emit()
+        if self.state == FAILED:
+            self.failed.emit(self.error)
+        self.finished.emit(self.result if self.state == DONE else None)
+
+
+class JobManager(QObject):
+    added = Signal(object)
+
+    def __init__(self, log=None, parent=None):
+        super().__init__(parent)
+        self.jobs: list[Job] = []
+        self._log = log
+
+    def submit(self, title: str, tool: str, fn, *, on_done=None, on_failed=None, start=True) -> Job:
+        """Create and start a job. Call from the GUI thread."""
+        job = Job(title, tool, fn, parent=self)
+        if self._log:
+            job.logged.connect(self._log)
+        if on_done:
+            job.finished.connect(on_done)
+        if on_failed:
+            job.failed.connect(on_failed)
+        self.jobs.append(job)
+        self.added.emit(job)
+        if start:
+            job.start()
+        return job
+
+    def active(self, tool: str | None = None) -> list[Job]:
+        return [j for j in self.jobs if j.active and (tool is None or j.tool == tool)]
+
+    def cancel_all(self):
+        for job in self.active():
+            job.cancel()
+
+    def clear_finished(self):
+        self.jobs = [j for j in self.jobs if j.active]
