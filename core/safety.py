@@ -153,6 +153,21 @@ class OutputGuard:
         self.record(target, source=source, kind=kind)
         return target
 
+    def rename_own(self, path, filename: str, *, source=None, kind: str = '') -> Path:
+        """Give a file this app created a new name in the same folder (never replacing anything)."""
+        path = self.check(path)
+        if not self.is_own(path):
+            raise UnsafePath(f'Refusing to rename a file this app did not create: {path}')
+        if safe_filename(filename) == path.name:
+            return path
+        target = self.finalize(path, path.parent, filename, source=source, kind=kind)
+        path.unlink()
+        with self._lock:
+            data = self._load()
+            data.pop(self._key(path), None)
+            self._save(data)
+        return target
+
     def copy_in(self, source, workspace: Path, cancel=None) -> Path:
         """Copy a source file into a workspace (reading the source only)."""
         workspace = self.check(workspace)

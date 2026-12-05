@@ -5,4 +5,4 @@ no Qt imports (errors, settings, proc, safety, media, encode, tags) can also be
 used from the command line and from tests without a window.
 """
 
-__version__ = "1.1"   # see CHANGELOG.md for how the number goes up
+__version__ = "1.15"   # see CHANGELOG.md for how the number goes up

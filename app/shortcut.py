@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def icon_path() -> Path:
-    from core.settings import config_path
-    return config_path().parent / 'Audio Multitool.ico'
+    # Kept in the project folder, not AppData: when this runs from a packaged app (such as an MSIX
+    # app), writes to AppData can be redirected to a private copy that Explorer cannot see.
+    return ROOT / 'assets' / 'Audio Multitool.ico'
 
 
 def write_icon() -> Path:

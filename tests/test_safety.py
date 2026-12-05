@@ -87,3 +87,20 @@ def test_copy_in_reads_source_only(tmp_path):
         with pytest.raises(UnsafePath):
             guard.copy_in(source, tmp_path)
     assert source.read_bytes() == b'data' and os.stat(source).st_mtime_ns == before
+
+
+def test_rename_own(guard, tmp_path):
+    folder = guard.folder('Artwork')
+    with guard.workspace('Artwork') as temp:
+        (temp / 'a.png').write_bytes(b'one')
+        first = guard.finalize(temp / 'a.png', folder, 'Track.png')
+        (temp / 'b.png').write_bytes(b'two')
+        guard.finalize(temp / 'b.png', folder, 'Set.png')
+    renamed = guard.rename_own(first, 'Set.png')
+    assert renamed.name == 'Set (1).png' and renamed.read_bytes() == b'one'   # never replaces
+    assert not first.exists() and guard.is_own(renamed) and not guard.is_own(first)
+    stranger = folder / 'mine.png'
+    stranger.write_bytes(b'user file')
+    with pytest.raises(UnsafePath):
+        guard.rename_own(stranger, 'x.png')
+    assert stranger.exists()

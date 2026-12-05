@@ -463,7 +463,7 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
     if not is_soundcloud(url):
         result.errors.append('Not a SoundCloud link')
         return result
-    saved: dict[str, Path] = {}             # image hash -> file, so a set's shared cover is saved once
+    saved: dict[str, dict] = {}             # image hash -> {'path', 'items'}: a shared cover is saved once
     parser_errors = []
 
     def entry(line: str):
@@ -492,7 +492,20 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         digest = hashlib.sha256(data).hexdigest()
         avatar = '/avatars-' in link
         if digest in saved:
-            item.status, item.progress, item.file = f'Same artwork as {saved[digest].name}', 100.0, str(saved[digest])
+            shared = saved[digest]
+            set_title = info.get('playlist_title')
+            if set_title and len(shared['items']) == 1:
+                # A cover shared by tracks of a set is the set's cover: name the file after the set.
+                old = shared['path']
+                new = guard.rename_own(old, f'{set_title}{old.suffix}', source=url, kind='artwork')
+                shared['path'] = new
+                result.files[result.files.index(old)] = new
+                first = shared['items'][0]
+                first.file = str(new)
+                first.status = first.status.replace('Done', 'Done (set cover)', 1)
+                on_update(first)
+            shared['items'].append(item)
+            item.status, item.progress, item.file = f'Same cover as {shared["path"].name}', 100.0, str(shared['path'])
             result.skipped += 1
             on_update(item)
             return
@@ -506,7 +519,7 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
             temp_file.write_bytes(data)
             path = guard.finalize(temp_file, folder, name, source=info.get('webpage_url') or url,
                                   kind='artwork', cancel=cancel)
-        saved[digest] = path
+        saved[digest] = {'path': path, 'items': [item]}
         size = _image_size(data)
         item.status = ('Done (artist picture: the track has no artwork)' if avatar else 'Done') + \
             (f' · {size[0]}×{size[1]}' if size else '')
