@@ -38,6 +38,7 @@ ARTWORK = 'Artwork'
 SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK)
 
 MANIFEST = '.multitool-manifest.json'
+LONG_PREFIX = '\\\\?\\'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
 
@@ -55,6 +56,23 @@ def safe_filename(name: str, fallback: str = 'file') -> str:
     return name
 
 
+def resolve(path) -> Path:
+    r"""Path.resolve(), always in the normal C:\... form.
+
+    On Windows, resolve() sometimes returns the long-path form \\?\C:\... instead (it happens
+    when the folder is busy, e.g. while other files are being written in it). Both name the same
+    file, but the second would fail the "inside the output folder" check, so it is turned back.
+    """
+    resolved = Path(path).resolve()
+    text = str(resolved)
+    if os.name == 'nt' and text.startswith(LONG_PREFIX):
+        text = text[len(LONG_PREFIX):]
+        if text[:4].upper() == 'UNC\\':
+            text = '\\\\' + text[4:]           # \\?\UNC\server\share -> \\server\share
+        resolved = Path(text)
+    return resolved
+
+
 def file_sha256(path, cancel=None) -> str:
     digest = hashlib.sha256()
     with open(path, 'rb') as handle:
@@ -67,19 +85,20 @@ def file_sha256(path, cancel=None) -> str:
 
 class OutputGuard:
     def __init__(self, root):
-        self.root = Path(root).expanduser().resolve()
+        self.root = resolve(Path(root).expanduser())
         self._lock = threading.RLock()
+        self._cache: tuple[tuple, dict] | None = None   # (manifest file stamp, its contents)
 
     # ----- path checks -----
     def contains(self, path) -> bool:
         try:
-            resolved = Path(path).resolve()
+            resolved = resolve(path)
         except OSError:
             return False
         return resolved != self.root and resolved.is_relative_to(self.root)
 
     def check(self, path) -> Path:
-        resolved = Path(path).resolve()
+        resolved = resolve(path)
         if resolved == self.root or not resolved.is_relative_to(self.root):
             raise UnsafePath(f'Refusing to write outside the output folder: {resolved}')
         return resolved
@@ -184,18 +203,37 @@ class OutputGuard:
     def _key(self, path: Path) -> str:
         return os.path.normcase(str(path.relative_to(self.root)))
 
+    def _stamp(self) -> tuple | None:
+        try:
+            info = (self.root / MANIFEST).stat()
+        except OSError:
+            return None
+        return info.st_mtime_ns, info.st_size
+
     def _load(self) -> dict:
+        """The manifest (a copy the caller may change). Call with the lock held.
+
+        It is re-read only when the file changed on disk (e.g. another copy of the app wrote
+        it), instead of being parsed again for every file a batch checks or records.
+        """
+        stamp = self._stamp()
+        if stamp is not None and self._cache is not None and self._cache[0] == stamp:
+            return dict(self._cache[1])
         try:
             data = json.loads((self.root / MANIFEST).read_text('utf-8'))
-            return data if isinstance(data, dict) else {}
+            data = data if isinstance(data, dict) else {}
         except (OSError, ValueError):
-            return {}
+            data = {}
+        self._cache = (stamp, data) if stamp is not None else None
+        return dict(data)
 
     def _save(self, data: dict):
         self.root.mkdir(parents=True, exist_ok=True)
         temp = self.root / (MANIFEST + '.tmp')
         temp.write_text(json.dumps(data, indent=1, ensure_ascii=False), 'utf-8')
         os.replace(temp, self.root / MANIFEST)
+        stamp = self._stamp()
+        self._cache = (stamp, dict(data)) if stamp is not None else None
 
     def record(self, path, *, source=None, kind: str = ''):
         """Note that this app created ``path`` (also used for files yt-dlp wrote for us)."""
@@ -215,7 +253,7 @@ class OutputGuard:
     def is_own(self, path) -> bool:
         if not self.contains(path):
             return False
-        resolved = Path(path).resolve()
+        resolved = resolve(path)
         with self._lock:
             return resolved.is_file() and self._key(resolved) in self._load()
 
@@ -232,7 +270,7 @@ def current_guard() -> OutputGuard:
     """The guard for the output folder chosen in Settings."""
     from . import settings
     root = settings.current().get('output_root')
-    key = os.path.normcase(str(Path(root).expanduser().resolve()))
+    key = os.path.normcase(str(resolve(Path(root).expanduser())))
     if key not in _guards:
         _guards[key] = OutputGuard(root)
     return _guards[key]

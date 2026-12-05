@@ -14,6 +14,8 @@ import json
 import re
 import struct
 import urllib.request
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -30,6 +32,8 @@ AUDIO_RULES = {
     'mp3': ('Always MP3 (V0)', ['-f', 'ba', '-x', '--audio-format', 'mp3', '--audio-quality', '0']),
 }
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
+# Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.
+CONCURRENT_FRAGMENTS = 4
 AUDIO_TEMPLATE = '%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s'
 VIDEO_TEMPLATE = '%(playlist_title|.)s/%(uploader)s - %(title)s.%(ext)s'
 
@@ -175,7 +179,8 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
     else:
         args += VIDEO_ARGS
         template = VIDEO_TEMPLATE
-    args += ['--embed-metadata', '--embed-thumbnail', '--convert-thumbnails', 'jpg',
+    args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS),
+             '--embed-metadata', '--embed-thumbnail', '--convert-thumbnails', 'jpg',
              '--no-overwrites', '--no-post-overwrites',
              '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', template]
     if request.use_history:
@@ -401,6 +406,7 @@ def update_ytdlp(log=lambda line: None, cancel=None) -> str:
 # ---------- SoundCloud artwork ----------
 
 ARTWORK_SIZES = ('original', 't500x500', 'crop', 't300x300', 'large')
+ARTWORK_FETCHES = 6        # images downloaded at the same time; they are still saved in the set's order
 IMAGE_TYPES = [(b'\xff\xd8\xff', '.jpg'), (b'\x89PNG', '.png'), (b'GIF8', '.gif'), (b'RIFF', '.webp')]
 USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AudioMultitool'
 
@@ -468,6 +474,8 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         return result
     saved: dict[str, dict] = {}             # image hash -> {'path', 'items'}: a shared cover is saved once
     parser_errors = []
+    waiting: deque = deque()                # (info, item, image future), in yt-dlp's order
+    pool = ThreadPoolExecutor(max_workers=ARTWORK_FETCHES, thread_name_prefix='artwork')
 
     def entry(line: str):
         line = ANSI.sub('', line).strip()
@@ -480,13 +488,28 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         except ValueError:
             return
         title = str(info.get('title') or info.get('id') or 'Track')
-        artist = str(info.get('uploader') or info.get('artist') or '')
         item = Item(id=str(info.get('id') or ''), title=title, status='Getting artwork', progress=None,
                     playlist_index=info.get('playlist_index'), n_entries=info.get('n_entries'))
         result.items.append(item)
         on_update(item)
+        # The image downloads in the background while yt-dlp reads the next tracks.
+        waiting.append((info, item, pool.submit(best_artwork, info, cancel, log, fetcher)))
+        save_finished(limit=ARTWORK_FETCHES * 2)
+
+    def save_finished(limit: int):
+        """Save images in yt-dlp's order (that order decides the set-cover names): every one at
+        the front that is ready, and wait for more while over ``limit`` are pending."""
+        while waiting and (len(waiting) > limit or waiting[0][2].done()):
+            if cancel is not None:
+                cancel.check()
+            info, item, future = waiting.popleft()
+            save(info, item, future)
+
+    def save(info, item, future):
+        title = item.title
+        artist = str(info.get('uploader') or info.get('artist') or '')
         try:
-            data, ext, link = best_artwork(info, cancel, log, fetcher)
+            data, ext, link = future.result()
         except MultitoolError as error:
             item.status, item.error, item.progress = 'Failed', str(error), 0.0
             result.errors.append(f'{title}: {error}')
@@ -540,7 +563,13 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
     # (DRM, Go+ only, region locked). Only the public artwork image is fetched, never the audio.
     args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors',
             '--ignore-no-formats-error', '-j', '--', url]
-    result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
+    try:
+        result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
+        save_finished(limit=0)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    if cancel is not None:
+        cancel.check()
     result.errors.extend(parser_errors)
     if result.exit_code and not result.errors and not result.files:
         result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')

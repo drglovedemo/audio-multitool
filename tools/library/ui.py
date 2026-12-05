@@ -711,32 +711,38 @@ class LibraryTab(QWidget):
             return
         pairs = [(t, t.snapshot()) for t in todo]
         guard = self.ctx.guard()
+        outcomes = []       # filled by the job; also read after Cancel, so files already saved are not lost
 
         def work(job):
-            results = []
-            for number, (_, copy) in enumerate(pairs):
-                job.token.check()
-                job.report(number / len(pairs) * 100, f'Saving {number + 1} of {len(pairs)}: {copy.path.name}')
-                try:
-                    results.append(logic.save_track(copy, guard, job.token))
-                except MultitoolError as error:
-                    if job.token.cancelled:
-                        raise
-                    results.append(error)
-                    job.log(f'{copy.path.name}: {error}')
-            failed = sum(not isinstance(r, logic.Saved) for r in results)
-            job.report(100, f'Saved {len(results) - failed}' + (f', {failed} failed' if failed else ''))
-            return results
+            def report(done, total, name):
+                job.report(done / total * 100, f'Saved {done} of {total}: {name}')
+
+            outcomes.extend(logic.save_many([copy for _, copy in pairs], guard, cancel=job.token, log=job.log,
+                                            report=report))
+            job.token.check()
+            failed = sum(not isinstance(r, logic.Saved) for r in outcomes)
+            job.report(100, f'Saved {len(outcomes) - failed}' + (f', {failed} failed' if failed else ''))
+            return outcomes
 
         self.job = self.ctx.jobs.submit(f'Save {len(todo)} file(s)', 'Library', work,
-                                        on_done=lambda results: self._saved(pairs, results))
+                                        on_done=lambda results: self._saved(pairs, results, outcomes))
         self.set_busy(True)
         self.status.setText(f'Saving {len(todo)} file(s)…')
 
-    def _saved(self, pairs, results):
+    def _saved(self, pairs, results, partial=()):
         self.set_busy(False)
         if results is None:
-            self.status.setText('Saving was cancelled or failed; files not yet saved keep their edits.')
+            # Cancelled (or failed): files that were already saved still point the list at their copies.
+            saved = 0
+            for (track, _), outcome in zip(pairs, partial):
+                if isinstance(outcome, logic.Saved):
+                    logic.apply_saved(track, outcome)
+                    saved += 1
+            if saved:
+                self.refresh()
+                self.update_editor()
+            self.status.setText(f'Saving was cancelled or failed after {saved} file(s); '
+                                'files not yet saved keep their edits.')
             return
         errors = []
         for (track, _), outcome in zip(pairs, results):

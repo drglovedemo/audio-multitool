@@ -300,18 +300,12 @@ class ConverterTab(QWidget):
 
         def work(job):
             files, skipped = logic.collect(paths)
-            items = []
-            for number, file in enumerate(files):
-                job.token.check()
-                if str(file).casefold() in known:
-                    continue
-                job.report(number / max(1, len(files)) * 100, f'Inspecting {number + 1} of {len(files)}')
-                try:
-                    items.append(logic.inspect(file))
-                except MultitoolError as error:
-                    skipped.append(f'{file.name}: {str(error).splitlines()[0]}')
+            files = [f for f in files if str(f).casefold() not in known]
+            items, failed = logic.inspect_many(
+                files, cancel=job.token,
+                report=lambda done, total: job.report(done / max(1, total) * 100, f'Inspected {done} of {total}'))
             job.report(100, f'Added {len(items)} file(s)')
-            return items, skipped
+            return items, skipped + failed
 
         self.job = self.ctx.jobs.submit(f'Inspect {len(paths)} item(s)', 'Convert', work, on_done=self._loaded)
         self._set_busy(True)

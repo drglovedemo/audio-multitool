@@ -8,7 +8,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core import media, safety, settings
+from core import media, parallel, safety, settings
 from core.encode import BITRATE, PRESETS, QUALITY, EncodeSettings, Engine
 from core.errors import Cancelled, ConversionError, MultitoolError
 from core.safety import OutputGuard
@@ -166,6 +166,31 @@ def inspect(path) -> Item:
     return Item(path, streams, streams[0]['index'], media.duration(info))
 
 
+def inspect_many(files, *, cancel=None, report=lambda done, total: None,
+                 workers: int | None = None) -> tuple[list[Item], list[str]]:
+    """inspect() several files at a time. Returns (items in the given order, skipped descriptions)."""
+    files = list(files)
+    finished = []
+
+    def one(number, file):
+        try:
+            return inspect(file)
+        finally:
+            finished.append(number)
+            report(len(finished), len(files))
+
+    outcomes = parallel.run_all(one, files, workers=workers or parallel.file_workers(), cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    items, skipped = [], []
+    for file, outcome in zip(files, outcomes):
+        if isinstance(outcome, MultitoolError):
+            skipped.append(f'{Path(file).name}: {str(outcome).splitlines()[0]}')
+        elif outcome is not parallel.NOT_RUN:
+            items.append(outcome)
+    return items, skipped
+
+
 def collect(paths) -> tuple[list[Path], list[str]]:
     """Files as given, plus media files inside folders (recursively)."""
     files, skipped, seen = [], [], set()
@@ -189,41 +214,55 @@ def collect(paths) -> tuple[list[Path], list[str]]:
 
 def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: OutputGuard, *, engine: Engine | None = None,
                  cancel=None, on_status=lambda index, text: None, progress=lambda p: None,
-                 log=lambda line: None) -> list[Path | None]:
-    """Convert each item into Converted\\. A failing file is reported and the rest continue."""
+                 log=lambda line: None, workers: int | None = None) -> list[Path | None]:
+    """Convert each item into the Converted folder, several at a time. A failing file is reported and
+    the rest continue. Outputs keep the order of ``items`` (None where a file failed). Cancel raises
+    Cancelled; files that were already finished stay in the Converted folder."""
     engine = engine or get_engine()
     engine.validate(encode_settings)
-    outputs: list[Path | None] = []
-    total = len(items)
-    for number, item in enumerate(items):
-        if cancel is not None and cancel.cancelled:
-            raise Cancelled()
+    meter = parallel.Progress(len(items), progress)
+    order = parallel.NameOrder(safety.safe_filename(f'{Path(item.path).stem}.{encode_settings.extension}')
+                               for item in items)
+
+    def one(number, item):
+        try:
+            return convert_one(number, item)
+        finally:
+            order.finish(number)
+
+    def convert_one(number, item):
+        if cancel is not None:
+            cancel.check()
         on_status(number, 'Converting 0%')
 
-        def step(percent, number=number):
+        def step(percent):
             if percent is None:
                 on_status(number, 'Converting…')
             else:
                 on_status(number, f'Converting {percent:.0f}%')
-                progress((number + percent / 100) / total * 100)
+                meter.set(number, percent)
 
         notices = []
         try:
             output = engine.convert(item.path, guard, safety.CONVERTED, encode_settings, stream_index=item.stream_index,
-                                    progress=step, notice=notices.append, log=log, cancel=cancel)
+                                    progress=step, notice=notices.append, log=log, cancel=cancel,
+                                    publish=lambda: order.turn(number))
         except Cancelled:
             on_status(number, 'Cancelled')
             raise
         except MultitoolError as error:
-            outputs.append(None)
             on_status(number, 'Failed: ' + str(error).splitlines()[0])
             log(f'{item.path.name}: {error}')
-            continue
+            raise
         for notice in notices:
             log(f'{item.path.name}: {notice}')
-        outputs.append(output)
         on_status(number, 'Done → ' + output.name + (f'  ({"; ".join(notices)})' if notices else ''))
-    return outputs
+        return output
+
+    outcomes = parallel.run_all(one, items, workers=workers or parallel.file_workers(), cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    return [outcome if isinstance(outcome, Path) else None for outcome in outcomes]
 
 
 def capabilities_text(engine: Engine) -> str:

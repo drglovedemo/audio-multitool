@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, 
                                QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import parallel, safety, theme
 from core.errors import MultitoolError
 from core.toolkit import Context
 from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, page, show_in_explorer,
@@ -263,18 +263,21 @@ class DownloaderTab(QWidget):
             self.url_rows[base + offset] = self._add_row(url, 'Waiting', bold=True)
         guard = self.ctx.guard()
         relay = self.relay
+        workers = parallel.download_workers()
 
         def work(job):
             total = len(requests)
-            for number, request in enumerate(requests):
+            meter = parallel.Progress(total, job.report)
+            finished = []
+
+            def one(number, request):
                 job.token.check()
                 index = base + number
-                job.report(number / total * 100, f'{number + 1} of {total}: {urls[number]}')
+                job.report(message=f'{number + 1} of {total}: {urls[number]}')
 
                 def on_update(item, index=index, number=number):
                     relay.item.emit(index, id(item), dataclasses.replace(item))
-                    if item.progress is not None:
-                        job.report((number + item.progress / 100) / total * 100)
+                    meter.set(number, item.progress)
 
                 try:
                     result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
@@ -282,11 +285,19 @@ class DownloaderTab(QWidget):
                     if job.token.cancelled:
                         raise
                     result = logic.Result(urls[number], errors=[str(error)])
+                meter.set(number, 100)
                 relay.url_done.emit(index, result)
+                finished.append(number)
+                job.report(message=f'{len(finished)} of {total} link(s) finished')
+                return result
+
+            # Several links at once (each is its own yt-dlp); results still arrive per link.
+            parallel.run_all(one, requests, workers=workers, cancel=job.token)
+            job.token.check()
             return True
 
-        self.job = self.ctx.jobs.submit(name, 'Download', work)
-        self.job.finished.connect(self._job_finished)
+        # on_done is connected before the job starts, so a job that ends at once still re-enables the buttons.
+        self.job = self.ctx.jobs.submit(name, 'Download', work, on_done=self._job_finished)
         self.start_button.setEnabled(False)
         self.art_button.setEnabled(False)
         self.cancel_button.setVisible(True)

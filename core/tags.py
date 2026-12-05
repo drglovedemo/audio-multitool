@@ -12,6 +12,7 @@ callers copy the source into a workspace first, then edit the copy.
 from __future__ import annotations
 
 import base64
+import os
 import re
 import struct
 from dataclasses import dataclass, field
@@ -222,24 +223,43 @@ def _is_legacy(data: bytes, order: str, cid: bytes, start: int) -> bool:
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
-    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3)."""
-    with open(path, 'rb') as handle:
-        data = handle.read()
-    order, chunks = _iff_chunks(data)
+    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3).
+
+    Only the chunk headers and the (small) text chunks are read, not the audio, so
+    loading a folder of large WAV/AIFF files doesn't read every file in full.
+    """
     found = {}
-    for cid, start, end in chunks:
-        if order == '<I' and _is_legacy(data, order, cid, start):
-            pos = start + 12
-            while pos + 8 <= end:
-                sub = data[pos:pos + 4]
-                size = struct.unpack('<I', data[pos + 4:pos + 8])[0]
-                key = RIFF_INFO.get(sub)
-                if key and key not in found:
-                    found[key] = _decode(data[pos + 8:pos + 8 + size])
-                pos += 8 + size + (size & 1)
-        elif order == '>I' and cid in AIFF_TEXT and AIFF_TEXT[cid] not in found:
-            size = struct.unpack('>I', data[start + 4:start + 8])[0]
-            found[AIFF_TEXT[cid]] = _decode(data[start + 8:start + 8 + size])
+    with open(path, 'rb') as handle:
+        head = handle.read(12)
+        if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
+            order = '<I'
+        elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
+            order = '>I'
+        else:
+            return {}
+        length = os.fstat(handle.fileno()).st_size
+        pos = 12
+        while pos + 8 <= length:
+            handle.seek(pos)
+            header = handle.read(8)
+            cid = header[:4]
+            size = struct.unpack(order, header[4:8])[0]
+            end = pos + 8 + size
+            if end > length:
+                break
+            if order == '<I' and cid == b'LIST' and size >= 4 and handle.read(4) == b'INFO':
+                body = handle.read(size - 4)
+                at = 0
+                while at + 8 <= len(body):
+                    sub = body[at:at + 4]
+                    sub_size = struct.unpack('<I', body[at + 4:at + 8])[0]
+                    key = RIFF_INFO.get(sub)
+                    if key and key not in found:
+                        found[key] = _decode(body[at + 8:at + 8 + sub_size])
+                    at += 8 + sub_size + (sub_size & 1)
+            elif order == '>I' and cid in AIFF_TEXT and AIFF_TEXT[cid] not in found:
+                found[AIFF_TEXT[cid]] = _decode(handle.read(size))
+            pos = end + (size & 1)
     return {k: v for k, v in found.items() if v}
 
 

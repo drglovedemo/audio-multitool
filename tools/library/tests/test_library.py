@@ -320,3 +320,55 @@ def test_real_samples_export_and_save(samples, guard):
         saved = logic.save_track(t, guard)
         assert media.audio_fingerprint(saved.path) == media.audio_fingerprint(path)
     assert snapshot(samples) == before
+
+
+# ---------- several files at once ----------
+
+def test_save_many_matches_one_at_a_time(sources, guard):
+    """Saving in parallel: every check still runs, results and names keep the list order."""
+    for folder in ('a', 'b', 'c'):
+        (sources / folder).mkdir()
+        shutil.copy(sources / 'tone.mp3', sources / folder / 'tone.mp3')
+    tracks = [track(sources / name, genre='Jazz') for name in
+              ('a/tone.mp3', 'tone.flac', 'b/tone.mp3', 'tone.m4a', 'c/tone.mp3', 'tone.ogg', 'tone.wav')]
+    outcomes = logic.save_many(tracks, guard, workers=4)
+    assert all(isinstance(o, logic.Saved) for o in outcomes)
+    assert [o.path.name for o in outcomes] == ['tone.mp3', 'tone.flac', 'tone (1).mp3', 'tone.m4a', 'tone (2).mp3',
+                                               'tone.ogg', 'tone.wav']
+    for t, saved in zip(tracks, outcomes):
+        assert saved.fields['genre'] == 'Jazz' and saved.path.parent == guard.root / safety.TAGGED
+        assert media.audio_fingerprint(saved.path) == media.audio_fingerprint(t.path)
+    for name in ('a/tone.mp3', 'b/tone.mp3', 'tone.flac', 'tone.m4a', 'tone.ogg', 'tone.wav'):   # sources untouched
+        assert tags.read_tags(sources / name).fields['genre'] == ''
+
+
+def test_save_many_one_failure_does_not_stop_the_rest(sources, guard):
+    good = track(sources / 'tone.flac', title='New')
+    bad = track(sources / 'tone.mp3', track='not a number')
+    gone = track(sources / 'tone.ogg', title='x')
+    gone.path = sources / 'missing.ogg'
+    logged = []
+    outcomes = logic.save_many([good, bad, gone], guard, workers=3, log=logged.append)
+    assert isinstance(outcomes[0], logic.Saved) and outcomes[0].fields['title'] == 'New'
+    assert isinstance(outcomes[1], TagError) and isinstance(outcomes[2], TagError)
+    assert len(logged) == 2 and not list((guard.root / safety.TAGGED).glob('tone.mp3'))
+
+
+def test_save_many_cancel(sources, guard):
+    token = CancelToken()
+    token.cancel()
+    outcomes = logic.save_many([track(sources / 'tone.flac', title='x')] * 3, guard, cancel=token, workers=2)
+    assert all(o is logic.parallel.NOT_RUN for o in outcomes)
+    assert not list((guard.root / safety.TAGGED).glob('*.flac'))
+
+
+def test_parallel_export_keeps_order_and_names(sources, guard):
+    (sources / 'again').mkdir()
+    shutil.copy(sources / 'tone.flac', sources / 'again' / 'tone.flac')
+    tracks = [track(sources / 'tone.flac', title='First'), track(sources / 'tone.wav'),
+              track(sources / 'again' / 'tone.flac', title='Second')]
+    results, report = logic.export_many(tracks, logic.APPLE, guard, workers=3)
+    assert [r.path.name for r in results] == ['tone.m4a', 'tone (1).m4a', 'tone (2).m4a']
+    assert tags.read_tags(results[0].path).fields['title'] == 'First'
+    assert tags.read_tags(results[2].path).fields['title'] == 'Second'
+    assert 'Exported: 3    Failed: 0' in report.read_text(encoding='utf-8')

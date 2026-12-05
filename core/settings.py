@@ -17,6 +17,9 @@ DEFAULTS = {
     'output_root': str(Path.home() / 'Music' / APP_NAME),
     # Optional full paths; empty means "find it on PATH".
     'tool_paths': {'ffmpeg': '', 'ffprobe': '', 'yt-dlp': ''},
+    # How many files / links are worked on at the same time; 0 = automatic (see core.parallel).
+    'parallel_files': 0,
+    'parallel_downloads': 3,
 }
 
 
