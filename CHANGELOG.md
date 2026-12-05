@@ -9,6 +9,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V1.2 — 5 December 2026
+
+- **SoundCloud artwork now works for DRM-protected tracks and albums.** Before, the whole track was skipped because its audio is protected. Now the tool reads the track's public details and saves just the artwork. The audio is never touched.
+
 ## V1.15 — 5 December 2026
 
 - **SoundCloud artwork:** a cover shared by the tracks of a set is now named after the set (for example `Soulhack.jpg`) instead of after its first track.
