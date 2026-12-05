@@ -533,7 +533,10 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         if line.startswith('ERROR:'):
             parser_errors.append(friendly_error(line))
 
-    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors', '-j', '--', url]
+    # --ignore-no-formats-error: read the track's details even when its audio can't be downloaded
+    # (DRM, Go+ only, region locked). Only the public artwork image is fetched, never the audio.
+    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors',
+            '--ignore-no-formats-error', '-j', '--', url]
     result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
     result.errors.extend(parser_errors)
     if result.exit_code and not result.errors and not result.files:

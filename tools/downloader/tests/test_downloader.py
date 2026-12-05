@@ -213,7 +213,7 @@ def test_artwork_prefers_original():
 
 def test_artwork_saves_once_per_cover(guard, monkeypatch):
     def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
-        assert '-j' in args and '--ignore-errors' in args
+        assert '-j' in args and '--ignore-errors' in args and '--ignore-no-formats-error' in args
         on_stdout(sc_entry(1, 'shared'))
         on_stdout(sc_entry(2, 'shared'))        # same cover as track 1
         on_stdout(sc_entry(3, 'own'))
