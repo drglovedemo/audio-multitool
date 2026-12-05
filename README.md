@@ -12,8 +12,8 @@ One Windows app for downloading, tagging and converting audio. It replaces four 
 | ↳ Download as album | Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first. |
 | ↳ SoundCloud artwork | Saves only the full-size cover art from SoundCloud tracks, sets or profiles into `Artwork`. |
 | **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |
-| ↳ Export for Apple Music | AAC 256 kbps `.m4a` (copied without re-encoding if the file is already AAC), with an optional "Mark as Explicit" flag. |
-| ↳ Export for Spotify | MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover. Spotify does not show an Explicit badge for local files. |
+| ↳ Export for Apple Music | Saves your changes, then asks for a name, an optional cover for every song and "Mark as Explicit". Makes AAC 256 kbps `.m4a` files (copied without re-encoding if already AAC) in a new folder in `Apple Export`, one folder per export, even for a single song. |
+| ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
 | **Settings** | Output folder, program locations, speed (how many files and downloads run at once), and a list of every file the app has created. |
 

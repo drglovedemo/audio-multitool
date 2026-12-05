@@ -7,6 +7,7 @@ files in ``Apple Export\\`` / ``Spotify Export\\``.
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 import os
 import re
@@ -408,9 +409,13 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
 
 
 def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
-                 cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext) -> Exported:
+                 cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext,
+                 folder: Path | None = None, album: str = '') -> Exported:
     """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
-    using its current (possibly unsaved) tags and cover."""
+    using its current (possibly unsaved) tags and cover.
+
+    folder: where the file goes (default: the target's export folder).
+    album:  album name for a track whose Album tag is empty (a filled-in Album tag is kept)."""
     source = track.path.resolve()
     result = Exported(source)
     info = media.probe(source, cancel=cancel)
@@ -457,6 +462,8 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
 
         # Tags: the track's current values (edits included), written fresh.
         fields = {key: value for key, value in track.current.items() if value}
+        if album.strip() and not fields.get('album'):
+            fields['album'] = album.strip()
         if explicit:
             fields['explicit'] = 'Explicit'
         cover = track.cover
@@ -489,7 +496,7 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
         with publish():
-            result.path = guard.finalize(output, guard.folder(target.subfolder),
+            result.path = guard.finalize(output, folder or guard.folder(target.subfolder),
                                          f'{source.stem}.{target.extension}', source=source, kind=target.kind,
                                          cancel=cancel)
     progress(100.0)
@@ -497,7 +504,7 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
 
 
 def write_report(guard: OutputGuard, target: ExportTarget, results: list[Exported], *, explicit: bool,
-                 cancelled: bool = False) -> Path:
+                 cancelled: bool = False, folder: Path | None = None) -> Path:
     stamp = datetime.now()
     done = [r for r in results if r.path]
     failed = [r for r in results if r.error]
@@ -505,7 +512,10 @@ def write_report(guard: OutputGuard, target: ExportTarget, results: list[Exporte
              f'Exported: {len(done)}    Failed: {len(failed)}' + ('    (cancelled before the end)' if cancelled else ''),
              f'Format: {target.extension.upper()} {target.codec.upper()} {target.bitrate} kbps'
              f'{" (ID3v2.3, one square JPEG cover)" if target is SPOTIFY else ""}',
-             f'Mark as Explicit: {"yes" if explicit else "no"}', '']
+             f'Mark as Explicit: {"yes" if explicit else "no"}']
+    if folder is not None:
+        lines.append(f'Folder: {folder.relative_to(guard.root)}')
+    lines.append('')
     if target is SPOTIFY and explicit:
         lines += ['Note: the explicit tag (ITUNESADVISORY) was written, but Spotify does not show an E badge',
                   'for local files; Apple Music, iTunes and other players do read it.', '']
@@ -525,18 +535,39 @@ def write_report(guard: OutputGuard, target: ExportTarget, results: list[Exporte
                               f'{target.name} export report {stamp:%Y-%m-%d %H-%M}.txt', kind='report')
 
 
+def default_export_name(tracks: list[Track]) -> str:
+    """Suggested folder name for an export: the album all tracks share, else a single track's title."""
+    albums = {(t.current.get('album') or '').strip() for t in tracks}
+    if len(albums) == 1 and '' not in albums:
+        return albums.pop()
+    if len(tracks) == 1:
+        return (tracks[0].current.get('title') or '').strip() or tracks[0].path.stem
+    return ''
+
+
 def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                 cancel=None, log=lambda line: None, report=lambda done, total, name: None,
-                progress=lambda p: None, workers: int | None = None) -> tuple[list[Exported], Path]:
+                progress=lambda p: None, workers: int | None = None, folder_name: str | None = None,
+                album: str = '', cover: bytes | None = None) -> tuple[list[Exported], Path]:
     """Export several tracks, several at a time (one failure doesn't stop the rest), and save a report.
 
     Results keep the order of ``tracks``. After Cancel, files already finished are kept and
     listed; the rest are left out and the report says the export was cancelled.
+
+    folder_name: put the files in a brand-new folder of this name inside the target's export folder
+                 ("Name (1)" if the name is taken). It is removed again if nothing could be exported.
+    album:       album name for tracks whose Album tag is empty.
+    cover:       image embedded in every exported file instead of each track's own cover.
     """
     proc.exe('ffmpeg')
     proc.exe('ffprobe')
+    if folder_name is not None and not folder_name.strip():
+        raise MultitoolError('Give the export folder a name.')
+    if cover is not None:
+        tracks = [dataclasses.replace(t, cover=bytes(cover)) for t in tracks]
     total = len(tracks)
     meter = parallel.Progress(total, progress)
+    folder = guard.new_folder(target.subfolder, folder_name.strip()) if folder_name is not None else None
     order = parallel.NameOrder(safety.safe_filename(f'{t.path.resolve().stem}.{target.extension}') for t in tracks)
 
     def one(number, track):
@@ -546,11 +577,15 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
             report(number, total, track.path.name)
             return export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
                                 progress=lambda p, n=number: meter.set(n, p),
-                                publish=lambda: order.turn(number))
+                                publish=lambda: order.turn(number), folder=folder, album=album)
         finally:
             order.finish(number)
 
-    outcomes = parallel.run_all(one, tracks, workers=workers or parallel.file_workers(), cancel=cancel)
+    try:
+        outcomes = parallel.run_all(one, tracks, workers=workers or parallel.file_workers(), cancel=cancel)
+    finally:
+        if folder is not None and not any(folder.iterdir()):
+            folder.rmdir()          # nothing made it: don't leave an empty folder behind
     results: list[Exported] = []
     cancelled = cancel is not None and cancel.cancelled
     for track, outcome in zip(tracks, outcomes):
@@ -561,5 +596,6 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
             log(f'{track.path.name}: {outcome}')
         else:
             results.append(outcome)
-    path = write_report(guard, target, results, explicit=explicit, cancelled=cancelled)
+    path = write_report(guard, target, results, explicit=explicit, cancelled=cancelled,
+                        folder=folder if folder is not None and folder.is_dir() else None)
     return results, path

@@ -1,0 +1,139 @@
+"""The Export for Apple Music / Spotify window: folder (album) name, cover, Mark as Explicit, and which tracks."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
+
+from core import safety
+from core.album_form import CoverPicker
+from core.toolkit import Context
+from core.widgets import button, label
+
+from . import logic
+
+FORMATS = {
+    'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
+    'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
+}
+COVER_NOTES = {
+    'apple': 'Embedded in every exported song. Without one, each song keeps its own cover.',
+    'spotify': 'Embedded in every exported song, cropped to a centred square of at most 1000 px. '
+               'Without one, each song keeps its own cover.',
+}
+EXPLICIT_TIPS = {
+    'apple': 'Unticked: each song keeps its own Explicit setting. Apple Music shows the E badge.',
+    'spotify': 'Unticked: each song keeps its own Explicit setting. The tag is written for other players, but '
+               'Spotify never shows an E badge for local files.',
+}
+
+
+@dataclass
+class ExportChoice:
+    name: str
+    tracks: list
+    cover: bytes | None
+    explicit: bool
+
+
+def track_text(track: logic.Track) -> str:
+    title = (track.current.get('title') or '').strip() or track.path.stem
+    artist = (track.current.get('artist') or '').strip()
+    return title + (f' — {artist}' if artist else '')
+
+
+class ExportDialog(QDialog):
+    def __init__(self, parent, ctx: Context, target: logic.ExportTarget, tracks: list, *, explicit: bool = False):
+        super().__init__(parent)
+        self.ctx = ctx
+        self.target = target
+        self.setWindowTitle(f'Export for {target.name}')
+        self.resize(680, 600)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(10)
+
+        layout.addWidget(label('Album or folder name', 'section'))
+        self.name = QLineEdit(logic.default_export_name(tracks))
+        self.name.setPlaceholderText('Name of the new folder for this export')
+        self.name.textChanged.connect(lambda _text: self._update())
+        layout.addWidget(self.name)
+        self.where = label('', 'dim', wrap=True)
+        layout.addWidget(self.where)
+        self.album_note = label('', 'dim', wrap=True)
+        layout.addWidget(self.album_note)
+
+        heading = QHBoxLayout()
+        heading.addWidget(label('Tracks', 'section'))
+        self.status = label('', 'dim')
+        heading.addWidget(self.status, 1)
+        heading.addWidget(button('Select all', lambda: self._check_all(True), 'ghost'))
+        heading.addWidget(button('Select none', lambda: self._check_all(False), 'ghost'))
+        layout.addLayout(heading)
+        self.tracks = QListWidget()
+        self.tracks.setStyleSheet('QListWidget::item { padding: 4px 8px; }')
+        self.tracks.setToolTip('Ticked tracks are exported, in this order (change the order in the list behind).')
+        for track in tracks:
+            item = QListWidgetItem(track_text(track))
+            item.setData(Qt.ItemDataRole.UserRole, track)
+            item.setToolTip(str(track.path))
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
+            self.tracks.addItem(item)
+        self.tracks.itemChanged.connect(lambda _item: self._update())
+        layout.addWidget(self.tracks, 1)
+
+        self.cover_picker = CoverPicker('Cover (optional)', COVER_NOTES[target.key])
+        layout.addWidget(self.cover_picker)
+
+        self.explicit = QCheckBox('Mark as Explicit')
+        self.explicit.setChecked(explicit)
+        self.explicit.setToolTip(EXPLICIT_TIPS[target.key])
+        layout.addWidget(self.explicit)
+        layout.addWidget(label(EXPLICIT_TIPS[target.key], 'dim', wrap=True))
+
+        bottom = QHBoxLayout()
+        bottom.addWidget(label(f'Format: {FORMATS[target.key]}', 'dim', wrap=True), 1)
+        bottom.addWidget(button('Cancel', self.reject, 'ghost'))
+        self.ok_button = button(f'Export for {target.name}', self.accept, 'primary')
+        self.ok_button.setDefault(True)
+        bottom.addWidget(self.ok_button)
+        layout.addLayout(bottom)
+        self._update()
+
+    def _items(self) -> list[QListWidgetItem]:
+        return [self.tracks.item(row) for row in range(self.tracks.count())]
+
+    def selected_tracks(self) -> list:
+        return [item.data(Qt.ItemDataRole.UserRole) for item in self._items()
+                if item.checkState() == Qt.CheckState.Checked]
+
+    def _check_all(self, checked: bool):
+        state = Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+        for item in self._items():
+            item.setCheckState(state)
+
+    def _update(self):
+        chosen = self.selected_tracks()
+        self.status.setText(f'{len(chosen)} of {self.tracks.count()} track(s) selected')
+        name = self.name.text().strip()
+        guard = self.ctx.guard()
+        parent = guard.root / self.target.subfolder
+        if name:
+            free = guard.free_name(parent, name)
+            text = f'Saved in a new folder: {parent / free}'
+            if free != safety.safe_filename(name, 'Untitled'):
+                text += f'  (“{name}” already exists, so a new folder is made next to it)'
+            self.where.setText(text)
+        else:
+            self.where.setText(f'Every export gets its own new folder in {parent}')
+        blank = sum(not (t.current.get('album') or '').strip() for t in chosen)
+        self.album_note.setText(f'{blank} song(s) have no Album tag: they get this name as their album.'
+                                if blank and name else '')
+        self.album_note.setVisible(bool(blank and name))
+        self.ok_button.setEnabled(bool(name) and bool(chosen))
+
+    def choice(self) -> ExportChoice:
+        return ExportChoice(self.name.text().strip(), self.selected_tracks(), self.cover_picker.cover,
+                            self.explicit.isChecked())

@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.5 — 5 December 2026
+
+- **Export for Apple Music / Export for Spotify now save first, then ask.** Clicking either button:
+  1. **Saves your changes** to the files being exported (no more "save first" step). If a file can't be saved, you're told which one, and you can export the others or stop.
+  2. Opens a window, like the one for Download as album, where you **name the export** (it suggests the album the songs share, or the song's title for a single song), **choose an optional cover** embedded in every exported song, **tick or untick tracks**, and **Mark as Explicit**.
+- **Every export gets its own new folder** in `Apple Export` (.m4a) or `Spotify Export` (.mp3), named after what you typed, even for a single song. Exporting with the same name again makes `Name (1)`, `Name (2)` and so on; nothing already there is touched. If nothing could be exported, no empty folder is left behind.
+- Songs with no Album tag get the export's name as their album; a filled-in Album tag is kept.
+- **"Mark as Explicit" moved** from the bottom of the Library & Tags tab into this window. It remembers your last choice.
+- Popup windows now use the app's dark background instead of plain black.
+
 ## V2.4 — 5 December 2026
 
 - **New: Download as album** (Download tab, next to Download). Paste a SoundCloud set, a YouTube playlist, several single links, or a mix, and click **Download as album**. A window lists every track it found:
