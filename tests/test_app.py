@@ -19,9 +19,9 @@ def test_job_runs_and_reports(qtbot):
             job.report(i * 20, f'step {i}')
         return 'result'
 
-    job = manager.submit('test', 'tests', work)
+    job = manager.submit('test', 'tests', work, start=False)
     with qtbot.waitSignal(job.finished, timeout=5000) as blocker:
-        pass
+        job.start()     # listen first: a quick job could otherwise finish before the wait begins
     assert blocker.args == ['result'] and job.state == DONE and job.progress == 100
 
 
