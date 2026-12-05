@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V1.1 — 5 December 2026
+
+- **New: SoundCloud artwork** (Download tab). Paste a SoundCloud track, set or profile link and click **Get artwork**. You get only the cover art, at the full size the artist uploaded, with no audio. Images are saved in a new **Artwork** folder; a set gets its own subfolder.
+  - When tracks in a set share the same cover, it is saved once.
+  - If a track has no artwork, SoundCloud gives the artist's profile picture instead, and the status says so.
+  - Other sites' links are ignored here; use the normal Download box for those.
+- The shortcut icon now shows properly on the desktop (from the earlier icon fix).
+
 ## V1.0 — 5 December 2026
 
 First release: one app that replaces the four separate audio tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).

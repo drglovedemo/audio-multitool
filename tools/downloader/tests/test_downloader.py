@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -177,3 +178,109 @@ def test_real_download(guard):
     assert media.first_audio(media.probe(path))['codec_name'] == 'aac'
     again = logic.download(logic.Request(ZOO), guard)
     assert again.skipped == 1 and not again.files
+
+
+# ---------- SoundCloud artwork ----------
+
+PNG_1400 = b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\rIHDR' + (1400).to_bytes(4, 'big') * 2 + b'rest'
+JPEG = b'\xff\xd8\xff\xe0' + b'other cover'
+
+
+def sc_entry(number, art, *, set_title='My Set', avatar=False):
+    base = f'https://i1.sndcdn.com/{"avatars" if avatar else "artworks"}-{art}'
+    return json.dumps({
+        'id': str(number), 'title': f'Song {number}', 'uploader': 'Artist', 'playlist_title': set_title,
+        'playlist_index': number, 'n_entries': 3, 'webpage_url': f'https://soundcloud.com/artist/song-{number}',
+        'thumbnail': f'{base}-original.jpg',
+        'thumbnails': [{'id': 't500x500', 'url': f'{base}-t500x500.jpg', 'width': 500},
+                       {'id': 'original', 'url': f'{base}-original.jpg', 'preference': 10}]})
+
+
+def test_is_soundcloud():
+    assert logic.is_soundcloud('https://soundcloud.com/a/b')
+    assert logic.is_soundcloud('https://on.soundcloud.com/xyz')
+    assert logic.is_soundcloud('https://m.soundcloud.com/a/sets/b')
+    assert not logic.is_soundcloud(ZOO)
+    assert not logic.is_soundcloud('https://notsoundcloud.com/a')
+
+
+def test_artwork_prefers_original():
+    info = json.loads(sc_entry(1, 'abc'))
+    assert logic.artwork_candidates(info)[0].endswith('-original.jpg')
+    assert logic.artwork_candidates(info)[1].endswith('-t500x500.jpg')
+    assert logic._image_size(PNG_1400) == (1400, 1400)
+
+
+def test_artwork_saves_once_per_cover(guard, monkeypatch):
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        assert '-j' in args and '--ignore-errors' in args
+        on_stdout(sc_entry(1, 'shared'))
+        on_stdout(sc_entry(2, 'shared'))        # same cover as track 1
+        on_stdout(sc_entry(3, 'own'))
+        return 0
+
+    def fake_fetch(url, cancel=None):
+        if 'own-original' in url:
+            raise OSError('HTTP Error 404')     # falls back to the 500x500 size
+        return PNG_1400 if 'shared' in url else JPEG
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    updates = []
+    result = logic.artwork('https://soundcloud.com/artist/sets/my-set', guard, fetcher=fake_fetch,
+                           on_update=lambda item: updates.append(item.status))
+    assert not result.errors and result.kind == 'artwork'
+    assert [p.name for p in result.files] == ['Artist - Song 1.png', 'Artist - Song 3.jpg']
+    assert all(p.parent == guard.folder('Artwork', 'My Set') and guard.is_own(p) for p in result.files)
+    assert result.skipped == 1 and result.items[1].status.startswith('Same artwork as')
+    assert result.items[0].status == 'Done · 1400×1400'
+    assert result.files[0].read_bytes() == PNG_1400
+    assert not [p for p in guard.folder('Artwork').iterdir() if p.name.startswith('.multitool-')]
+
+
+def test_artwork_rejects_other_sites(guard):
+    result = logic.artwork(ZOO, guard)
+    assert result.errors == ['Not a SoundCloud link'] and not result.files
+
+
+def test_artwork_avatar_noted(guard, monkeypatch):
+    monkeypatch.setattr(logic.proc, 'stream',
+                        lambda args, on_stdout=None, on_stderr=None, cancel=None:
+                        on_stdout(sc_entry(1, 'face', set_title=None, avatar=True)) or 0)
+    result = logic.artwork('https://soundcloud.com/artist/song-1', guard, fetcher=lambda url, cancel=None: JPEG)
+    assert result.files[0].parent == guard.folder('Artwork')
+    assert 'artist picture' in result.items[0].status
+
+
+@pytest.mark.online
+def test_real_artwork(guard):
+    result = logic.artwork('https://soundcloud.com/forss/flickermood', guard)
+    assert not result.errors, result.errors
+    assert len(result.files) == 1 and result.files[0].stat().st_size > 10_000
+
+
+@pytest.mark.gui
+def test_tab_artwork_section(qtbot, monkeypatch, isolated_settings):
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+
+    def fake_artwork(url, guard, on_update, log, cancel):
+        item = logic.Item(id='1', title='Song', status='Done · 1400×1400', progress=100.0, file='C:/x/Song.png')
+        on_update(item)
+        return logic.Result(url, items=[item], files=[Path(__file__)], kind='artwork')
+
+    monkeypatch.setattr(logic, 'artwork', fake_artwork)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    tab = DownloaderTab(ctx)
+    qtbot.addWidget(tab)
+    tab.art_urls.setText(ZOO)
+    tab.start_artwork()
+    assert tab.table.rowCount() == 0 and 'SoundCloud' in tab.summary.text()
+    tab.art_urls.setText('https://soundcloud.com/a/b')
+    tab.start_artwork()
+    qtbot.waitUntil(lambda: tab.art_button.isEnabled(), timeout=10000)
+    assert tab.table.item(0, 1).text() == '1 artwork saved'
+    assert not tab.finished_files and not tab.send_button.isEnabled()
+    assert '1 artwork image(s) saved' in tab.summary.text()

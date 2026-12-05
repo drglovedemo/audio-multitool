@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView,
-                               QMessageBox, QPlainTextEdit, QTableWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView,
+                               QLineEdit, QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import safety, theme
@@ -40,6 +40,7 @@ class DownloaderTab(QWidget):
         self.url_rows: dict[int, int] = {}                # url index -> table row
         self.finished_files: list[Path] = []
         self.batch_urls: list[str] = []
+        self.artwork_count = 0
 
         opts = logic.options()
         layout = QVBoxLayout(self)
@@ -81,6 +82,25 @@ class DownloaderTab(QWidget):
         self.start_button = button('Download', self.start, 'primary')
         row.addWidget(self.start_button)
         layout.addLayout(row)
+
+        # ----- SoundCloud artwork -----
+        art = QFrame()
+        art.setProperty('role', 'card')
+        art_row = QHBoxLayout(art)
+        art_row.setContentsMargins(14, 8, 8, 8)
+        art_row.setSpacing(10)
+        art_row.addWidget(label('SoundCloud artwork', 'section'))
+        self.art_urls = QLineEdit()
+        self.art_urls.setPlaceholderText('Track, set or profile link')
+        self.art_urls.setToolTip('Saves only the full-size cover art (no audio) into the “Artwork” folder.\n'
+                                 'For a set, every track’s artwork is saved; identical covers are saved once.')
+        self.art_urls.returnPressed.connect(self.start_artwork)
+        art_row.addWidget(self.art_urls, 1)
+        self.art_button = button('Get artwork', self.start_artwork)
+        art_row.addWidget(self.art_button)
+        art_row.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.ARTWORK)),
+                                 'ghost'))
+        layout.addWidget(art)
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
@@ -182,11 +202,34 @@ class DownloaderTab(QWidget):
             except KeyError:
                 return
             requests.append(logic.Request(url, mode, self.rule.currentData(), playlist))
+        self.urls.clear()
+        self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
+                  f'Download {len(urls)} link(s)', 'Downloading…')
+
+    def start_artwork(self):
+        if self.job is not None and self.job.active:
+            return
+        urls = logic.parse_urls(self.art_urls.text())
+        if not urls:
+            self.summary.setText('Paste a SoundCloud link first.')
+            return
+        other = [u for u in urls if not logic.is_soundcloud(u)]
+        urls = [u for u in urls if logic.is_soundcloud(u)]
+        if not urls:
+            self.summary.setText('Artwork only works with SoundCloud links.')
+            return
+        self.art_urls.clear()
+        if other:
+            self.ctx.log(f'Skipped {len(other)} non-SoundCloud link(s) for artwork.')
+        self._run(urls, urls, lambda url, guard, **kw: logic.artwork(url, guard, **kw),
+                  f'Artwork for {len(urls)} link(s)', 'Getting artwork…')
+
+    def _run(self, urls, requests, run_one, name: str, message: str):
+        """Run one job that handles each request in turn, showing progress in the table."""
         base = len(self.batch_urls)
         self.batch_urls.extend(urls)
         for offset, url in enumerate(urls):
             self.url_rows[base + offset] = self._add_row(url, 'Waiting', bold=True)
-        self.urls.clear()
         guard = self.ctx.guard()
         relay = self.relay
 
@@ -195,7 +238,7 @@ class DownloaderTab(QWidget):
             for number, request in enumerate(requests):
                 job.token.check()
                 index = base + number
-                job.report(number / total * 100, f'{number + 1} of {total}: {request.url}')
+                job.report(number / total * 100, f'{number + 1} of {total}: {urls[number]}')
 
                 def on_update(item, index=index, number=number):
                     relay.item.emit(index, id(item), dataclasses.replace(item))
@@ -203,19 +246,20 @@ class DownloaderTab(QWidget):
                         job.report((number + item.progress / 100) / total * 100)
 
                 try:
-                    result = logic.download(request, guard, on_update=on_update, log=job.log, cancel=job.token)
+                    result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
                 except MultitoolError as error:
                     if job.token.cancelled:
                         raise
-                    result = logic.Result(request.url, errors=[str(error)])
+                    result = logic.Result(urls[number], errors=[str(error)])
                 relay.url_done.emit(index, result)
             return True
 
-        self.job = self.ctx.jobs.submit(f'Download {len(urls)} link(s)', 'Download', work)
+        self.job = self.ctx.jobs.submit(name, 'Download', work)
         self.job.finished.connect(self._job_finished)
         self.start_button.setEnabled(False)
+        self.art_button.setEnabled(False)
         self.cancel_button.setVisible(True)
-        self.summary.setText('Downloading…')
+        self.summary.setText(message)
 
     def cancel(self):
         if self.job is not None:
@@ -223,13 +267,16 @@ class DownloaderTab(QWidget):
 
     def _job_finished(self, _result):
         self.start_button.setEnabled(True)
+        self.art_button.setEnabled(True)
         self.cancel_button.setVisible(False)
         state = self.job.state if self.job else ''
         for index, row in self.url_rows.items():
             status = self.table.item(row, 1)
             if status and status.text() in ('Waiting', 'Working…'):
                 status.setText('Cancelled' if state == 'Cancelled' else status.text())
-        self.summary.setText(f'{len(self.finished_files)} file(s) downloaded this session.'
+        self.summary.setText(f'{len(self.finished_files)} file(s) downloaded'
+                             + (f', {self.artwork_count} artwork image(s) saved' if self.artwork_count else '')
+                             + ' this session.'
                              + (' Cancelled.' if state == 'Cancelled' else ''))
 
     # ----- table -----
@@ -299,11 +346,15 @@ class DownloaderTab(QWidget):
     def _on_url_done(self, index: int, result: logic.Result):
         row = self.url_rows.get(index)
         files = [p for p in result.files if p.is_file()]
-        self.finished_files.extend(files)
+        artwork = result.kind == 'artwork'
+        if artwork:
+            self.artwork_count += len(files)
+        else:
+            self.finished_files.extend(files)
         self.send_button.setEnabled(bool(self.finished_files))
-        parts = [f'{len(files)} downloaded']
+        parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
         if result.skipped:
-            parts.append(f'{result.skipped} already had')
+            parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} already had')
         if result.errors:
             parts.append(f'{len(result.errors)} failed')
         if row is not None:

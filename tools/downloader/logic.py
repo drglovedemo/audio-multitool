@@ -9,8 +9,11 @@ everything as JSON lines, marked with MT_ prefixes:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import struct
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -220,6 +223,7 @@ class Result:
     skipped: int = 0
     errors: list[str] = field(default_factory=list)
     exit_code: int = 0
+    kind: str = 'download'              # 'download' or 'artwork'
 
 
 def human_bytes(value) -> str:
@@ -389,3 +393,155 @@ def update_ytdlp(log=lambda line: None, cancel=None) -> str:
     if code:
         raise MultitoolError(f'yt-dlp update failed: {ANSI.sub("", last)}')
     return ANSI.sub('', last)
+
+
+# ---------- SoundCloud artwork ----------
+
+ARTWORK_SIZES = ('original', 't500x500', 'crop', 't300x300', 'large')
+IMAGE_TYPES = [(b'\xff\xd8\xff', '.jpg'), (b'\x89PNG', '.png'), (b'GIF8', '.gif'), (b'RIFF', '.webp')]
+USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AudioMultitool'
+
+
+def is_soundcloud(url: str) -> bool:
+    host = urlparse(url).netloc.lower().split(':')[0]
+    return host == 'snd.sc' or host == 'soundcloud.com' or host.endswith('.soundcloud.com')
+
+
+def artwork_candidates(info: dict) -> list[str]:
+    """Artwork links for one track, best first: the original upload, then the largest fixed sizes."""
+    thumbs = [t for t in info.get('thumbnails') or [] if t.get('url')]
+    by_id = {t.get('id'): t['url'] for t in thumbs}
+    urls = [by_id[i] for i in ARTWORK_SIZES if i in by_id]
+    urls += [t['url'] for t in sorted(thumbs, key=lambda t: -(t.get('width') or 0))]
+    if info.get('thumbnail'):
+        urls.append(info['thumbnail'])
+    seen, ordered = set(), []
+    for url in urls:
+        if url not in seen:
+            seen.add(url)
+            ordered.append(url)
+    return ordered
+
+
+def image_extension(data: bytes) -> str | None:
+    for magic, ext in IMAGE_TYPES:
+        if data.startswith(magic):
+            return ext
+    return None
+
+
+def fetch(url: str, cancel=None, timeout: float = 30) -> bytes:
+    request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    chunks = []
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        while block := response.read(256 * 1024):
+            if cancel is not None:
+                cancel.check()
+            chunks.append(block)
+    return b''.join(chunks)
+
+
+def best_artwork(info: dict, cancel=None, log=lambda line: None, fetcher=fetch) -> tuple[bytes, str, str]:
+    """Download the best artwork that works. Returns (data, extension, link)."""
+    for url in artwork_candidates(info):
+        try:
+            data = fetcher(url, cancel)
+        except OSError as error:            # includes HTTP errors and timeouts
+            log(f'Artwork {url}: {error}')
+            continue
+        ext = image_extension(data)
+        if ext:
+            return data, ext, url
+        log(f'Artwork {url}: not an image')
+    raise MultitoolError('No artwork found')
+
+
+def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None, log=lambda line: None,
+            cancel=None, fetcher=fetch) -> Result:
+    """Save the full-size artwork of a SoundCloud track, set, or profile into "Artwork"."""
+    result = Result(url, kind='artwork')
+    if not is_soundcloud(url):
+        result.errors.append('Not a SoundCloud link')
+        return result
+    saved: dict[str, Path] = {}             # image hash -> file, so a set's shared cover is saved once
+    parser_errors = []
+
+    def entry(line: str):
+        line = ANSI.sub('', line).strip()
+        if not line.startswith('{'):
+            if line:
+                log(line)
+            return
+        try:
+            info = json.loads(line)
+        except ValueError:
+            return
+        title = str(info.get('title') or info.get('id') or 'Track')
+        artist = str(info.get('uploader') or info.get('artist') or '')
+        item = Item(id=str(info.get('id') or ''), title=title, status='Getting artwork', progress=None,
+                    playlist_index=info.get('playlist_index'), n_entries=info.get('n_entries'))
+        result.items.append(item)
+        on_update(item)
+        try:
+            data, ext, link = best_artwork(info, cancel, log, fetcher)
+        except MultitoolError as error:
+            item.status, item.error, item.progress = 'Failed', str(error), 0.0
+            result.errors.append(f'{title}: {error}')
+            on_update(item)
+            return
+        digest = hashlib.sha256(data).hexdigest()
+        avatar = '/avatars-' in link
+        if digest in saved:
+            item.status, item.progress, item.file = f'Same artwork as {saved[digest].name}', 100.0, str(saved[digest])
+            result.skipped += 1
+            on_update(item)
+            return
+        parts = [safety.ARTWORK]
+        if info.get('playlist_title'):
+            parts.append(str(info['playlist_title']))
+        folder = guard.folder(*parts)
+        name = (f'{artist} - {title}' if artist else title) + ext
+        with guard.workspace(safety.ARTWORK) as temp:
+            temp_file = temp / ('artwork' + ext)
+            temp_file.write_bytes(data)
+            path = guard.finalize(temp_file, folder, name, source=info.get('webpage_url') or url,
+                                  kind='artwork', cancel=cancel)
+        saved[digest] = path
+        size = _image_size(data)
+        item.status = ('Done (artist picture: the track has no artwork)' if avatar else 'Done') + \
+            (f' · {size[0]}×{size[1]}' if size else '')
+        item.progress, item.file = 100.0, str(path)
+        result.files.append(path)
+        on_update(item)
+
+    def stderr(line: str):
+        line = ANSI.sub('', line)
+        log(line)
+        if line.startswith('ERROR:'):
+            parser_errors.append(friendly_error(line))
+
+    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors', '-j', '--', url]
+    result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
+    result.errors.extend(parser_errors)
+    if result.exit_code and not result.errors and not result.files:
+        result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')
+    return result
+
+
+def _image_size(data: bytes) -> tuple[int, int] | None:
+    """Width and height of a PNG or JPEG, read from its header."""
+    if data.startswith(b'\x89PNG') and len(data) >= 24:
+        return struct.unpack('>II', data[16:24])
+    if data.startswith(b'\xff\xd8'):
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            length = struct.unpack('>H', data[i + 2:i + 4])[0]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                height, width = struct.unpack('>HH', data[i + 5:i + 9])
+                return width, height
+            i += 2 + length
+    return None

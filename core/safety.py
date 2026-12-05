@@ -34,7 +34,8 @@ APPLE = 'Apple Export'
 SPOTIFY = 'Spotify Export'
 EDITED = 'Edited'
 REPORTS = 'Reports'
-SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS)
+ARTWORK = 'Artwork'
+SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK)
 
 MANIFEST = '.multitool-manifest.json'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
