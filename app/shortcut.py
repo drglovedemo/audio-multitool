@@ -1,0 +1,66 @@
+"""Create the 'Audio Multitool' shortcut (no console window, own icon).
+
+    python -m app.shortcut            -> shortcut in this project folder
+    python -m app.shortcut --desktop  -> also one on the Desktop
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def icon_path() -> Path:
+    from core.settings import config_path
+    return config_path().parent / 'Audio Multitool.ico'
+
+
+def write_icon() -> Path:
+    from PySide6.QtGui import QGuiApplication
+    from core.theme import save_ico
+    app = QGuiApplication.instance() or QGuiApplication(['shortcut'])  # noqa: F841 (QImage needs an app)
+    path = icon_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not save_ico(path):
+        raise RuntimeError(f'Could not write {path}')
+    return path
+
+
+def pythonw() -> Path:
+    candidate = Path(sys.executable).with_name('pythonw.exe')
+    return candidate if candidate.is_file() else Path(sys.executable)
+
+
+def create(folder: Path) -> Path:
+    link = folder / 'Audio Multitool.lnk'
+    icon = write_icon()
+    script = (
+        '$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:MT_LINK); '
+        '$s.TargetPath = $env:MT_TARGET; $s.Arguments = $env:MT_ARGS; '
+        '$s.WorkingDirectory = $env:MT_DIR; $s.IconLocation = $env:MT_ICON; '
+        "$s.Description = 'Download, tag, convert and edit audio'; $s.Save()"
+    )
+    env = dict(os.environ, MT_LINK=str(link), MT_TARGET=str(pythonw()), MT_ARGS=f'"{ROOT / "run.pyw"}"',
+               MT_DIR=str(ROOT), MT_ICON=f'{icon},0')
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', script], env=env, check=True,
+                   capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    return link
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog='python -m app.shortcut')
+    parser.add_argument('--desktop', action='store_true', help='also put a shortcut on the Desktop')
+    args = parser.parse_args(argv)
+    print(f'created: {create(ROOT)}')
+    if args.desktop:
+        desktop = Path(os.environ.get('USERPROFILE', Path.home())) / 'Desktop'
+        print(f'created: {create(desktop)}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
