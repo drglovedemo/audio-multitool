@@ -60,7 +60,7 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     tab.genre_presets.setCurrentIndex(3)
     tab.genre_preset(3)
     assert {t.current['genre'] for t in tab.model.tracks} == {logic.GENRES[2]}
-    assert 'UNSAVED' in tab.counts.text() and '3 UNSAVED' in tab.counts.text()
+    assert '3 unsaved' in tab.counts.text()
 
     tab.save(tab.model.tracks)
     qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
@@ -69,7 +69,7 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     assert sorted(p.name for p in tagged.iterdir() if p.is_file()) == ['tone.flac', 'tone.mp3', 'tone.wma']
     assert all(not t.changed and t.path.parent == tagged for t in tab.model.tracks)
     assert tags.read_tags(tagged / 'tone.flac').fields['title'] == 'Batch'
-    assert '0 UNSAVED' in tab.counts.text()
+    assert 'unsaved' not in tab.counts.text()
 
 
 def test_folder_loads_in_album_order_and_reorder_renumbers(qtbot, tab, sources):

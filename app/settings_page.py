@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGro
 from core import proc
 from core.errors import MultitoolError
 from core.toolkit import Context
-from core.widgets import button, label, page, set_role, show_in_explorer
+from core.widgets import EmptyHint, button, label, page, set_role, show_in_explorer, style_table
 
 
 class SettingsPage(QWidget):
@@ -20,20 +20,22 @@ class SettingsPage(QWidget):
         page(self)
         self.ctx = ctx
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setSpacing(4)
 
         # --- output folder ---
-        box = QGroupBox('Output folder (everything the app creates goes here; your originals are never changed)')
+        box = QGroupBox('Output folder')
         row = QHBoxLayout(box)
         self.output = QLineEdit(ctx.settings.get('output_root'))
         self.output.editingFinished.connect(self.save_output)
+        self.output.setToolTip('Everything the app makes goes into this folder. Your originals are never changed.')
         row.addWidget(self.output, 1)
         row.addWidget(button('Choose…', self.pick_output))
         row.addWidget(button('Open', lambda: show_in_explorer(self.ctx.guard().root)))
         layout.addWidget(box)
 
         # --- programs ---
-        box = QGroupBox('Programs (leave a path empty to use the one found on PATH)')
+        box = QGroupBox('Programs')
         grid = QGridLayout(box)
         self.paths: dict[str, QLineEdit] = {}
         self.status: dict[str, object] = {}
@@ -41,7 +43,8 @@ class SettingsPage(QWidget):
         for row_index, name in enumerate(proc.TOOLS):
             grid.addWidget(label(name), row_index, 0)
             edit = QLineEdit(configured.get(name, ''))
-            edit.setPlaceholderText('found on PATH')
+            edit.setPlaceholderText('Found automatically')
+            edit.setToolTip('Leave empty to use the installed copy. Only set a path to use a different one.')
             edit.editingFinished.connect(self.save_paths)
             self.paths[name] = edit
             grid.addWidget(edit, row_index, 1)
@@ -51,24 +54,22 @@ class SettingsPage(QWidget):
             grid.addWidget(status, row_index, 3)
         self.deno = label('', 'dim')
         grid.addWidget(label('deno'), len(proc.TOOLS), 0)
-        grid.addWidget(label('Used by yt-dlp for YouTube. Install it with: winget install DenoLand.Deno', 'dim'),
-                       len(proc.TOOLS), 1)
-        grid.addWidget(self.deno, len(proc.TOOLS), 3)
+        grid.addWidget(self.deno, len(proc.TOOLS), 1, 1, 3)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
-        check = button('Check programs', self.check_programs)
+        check = button('Check again', self.check_programs, 'ghost')
         grid.addWidget(check, len(proc.TOOLS) + 1, 0)
         layout.addWidget(box)
 
         # --- created files ---
-        box = QGroupBox('Files this app created (double-click to show in Explorer)')
+        box = QGroupBox('Files created by the app')
         inner = QVBoxLayout(box)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
+        style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setAlternatingRowColors(True)
+        self.table.setToolTip('Double-click a file to show it in Explorer.')
+        EmptyHint(self.table, 'Nothing yet. Files you download, save, convert or export will be listed here.')
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
@@ -76,7 +77,7 @@ class SettingsPage(QWidget):
         inner.addWidget(self.table)
         bar = QHBoxLayout()
         bar.addStretch()
-        bar.addWidget(button('Refresh', self.refresh))
+        bar.addWidget(button('Refresh', self.refresh, 'ghost'))
         inner.addLayout(bar)
         layout.addWidget(box, 1)
         self.check_programs()
@@ -119,7 +120,8 @@ class SettingsPage(QWidget):
                 widget.setText(f'✗ {error}')
                 set_role(widget, 'error')
         found = shutil.which('deno')
-        self.deno.setText('✓ found' if found else '✗ not found — YouTube downloads may fail')
+        self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
+                          '✗ deno not found: YouTube downloads may fail. Install it with: winget install DenoLand.Deno')
         set_role(self.deno, 'ok' if found else 'error')
 
     # ----- manifest -----

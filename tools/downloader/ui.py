@@ -6,14 +6,15 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QHBoxLayout, QHeaderView,
-                               QMessageBox, QPlainTextEdit, QProgressBar, QRadioButton, QTableWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView,
+                               QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import safety, theme
 from core.errors import MultitoolError
 from core.toolkit import Context
-from core.widgets import button, heading, label, page, show_in_explorer
+from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, page, show_in_explorer,
+                          style_table)
 
 from . import logic
 
@@ -42,91 +43,70 @@ class DownloaderTab(QWidget):
 
         opts = logic.options()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 8)
-        layout.addWidget(heading('Paste links — one per line. YouTube, SoundCloud, Bandcamp, Mixcloud, '
-                                 'Audiomack, TikTok, X and 1,000+ more sites'))
-        top = QHBoxLayout()
+        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setSpacing(12)
         self.urls = QPlainTextEdit()
-        self.urls.setPlaceholderText('https://www.youtube.com/watch?v=…\nhttps://soundcloud.com/artist/track\n'
-                                     'https://artist.bandcamp.com/album/…')
-        self.urls.setFixedHeight(96)
-        top.addWidget(self.urls, 1)
-        side = QVBoxLayout()
-        side.addWidget(button('Paste from clipboard', self.paste))
-        side.addWidget(button('Clear links', self.urls.clear))
-        side.addStretch()
-        top.addLayout(side)
-        layout.addLayout(top)
+        self.urls.setPlaceholderText('YouTube, SoundCloud, Bandcamp… one link per line')
+        self.urls.setFixedHeight(92)
+        layout.addWidget(self.urls)
 
         row = QHBoxLayout()
-        self.audio = QRadioButton('Audio')
-        self.video = QRadioButton('Video (MP4)')
-        group = QButtonGroup(self)
-        group.addButton(self.audio)
-        group.addButton(self.video)
-        (self.video if opts['mode'] == 'video' else self.audio).setChecked(True)
-        self.audio.toggled.connect(self._mode_changed)
-        row.addWidget(label('Get:'))
-        row.addWidget(self.audio)
-        row.addWidget(self.video)
-        row.addSpacing(18)
-        row.addWidget(label('Audio format:'))
+        row.setSpacing(10)
+        self.mode_switch = Segmented([('audio', 'Audio'), ('video', 'Video')], opts['mode'])
+        self.mode_switch.on_change(lambda _value: self._mode_changed())
+        row.addWidget(self.mode_switch)
         self.rule = QComboBox()
         for key, (text, _) in logic.AUDIO_RULES.items():
             self.rule.addItem(text, key)
         self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
+        self.rule.setToolTip('Audio format')
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
         row.addWidget(self.rule)
-        row.addSpacing(18)
-        row.addWidget(label('Video links inside a playlist:'))
         self.playlist = QComboBox()
-        for text, key in (('Ask each time', logic.PLAYLIST_ASK), ('Just the video', logic.PLAYLIST_VIDEO),
-                          ('Whole playlist', logic.PLAYLIST_ALL)):
+        for text, key in (('Playlist links: ask', logic.PLAYLIST_ASK), ('Playlist links: just the video',
+                                                                          logic.PLAYLIST_VIDEO),
+                          ('Playlist links: whole playlist', logic.PLAYLIST_ALL)):
             self.playlist.addItem(text, key)
         self.playlist.setCurrentIndex(max(0, self.playlist.findData(opts['playlist'])))
+        self.playlist.setToolTip('What to do with a video link that is also part of a playlist (…&list=…).')
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
         row.addWidget(self.playlist)
         row.addStretch()
+        row.addWidget(button('Paste', self.paste, 'ghost', 'Paste links from the clipboard.'))
+        row.addWidget(button('Update yt-dlp', self.update_ytdlp, 'ghost',
+                             'Run this first when downloads suddenly start failing.'))
+        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button.setVisible(False)
+        row.addWidget(self.cancel_button)
+        self.start_button = button('Download', self.start, 'primary')
+        row.addWidget(self.start_button)
         layout.addLayout(row)
 
-        actions = QHBoxLayout()
-        self.start_button = button('Download', self.start, 'primary')
-        self.cancel_button = button('Cancel', self.cancel, 'danger')
-        self.cancel_button.setEnabled(False)
-        actions.addWidget(self.start_button)
-        actions.addWidget(self.cancel_button)
-        actions.addWidget(button('Update yt-dlp', self.update_ytdlp,
-                                 tip='Run this first when downloads suddenly start failing.'))
-        actions.addStretch()
-        self.summary = label('', 'dim')
-        actions.addWidget(self.summary)
-        layout.addLayout(actions)
-
-        layout.addWidget(heading('Queue'))
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.verticalHeader().setVisible(False)
+        style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setAlternatingRowColors(True)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
-        for column, width in ((1, 210), (2, 140), (3, 90), (4, 60)):
+        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60)):
             self.table.setColumnWidth(column, width)
         self.table.doubleClicked.connect(self._reveal_row)
+        EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
         bottom = QHBoxLayout()
-        self.send_button = button('Send finished to Library', self.send_to_library, 'primary',
-                                  'Open the downloaded files in the Library & Tags tab.')
+        self.send_button = button('Send to Library', self.send_to_library, None,
+                                  'Open the downloaded files in Library & Tags.')
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
-        bottom.addWidget(button('Open downloads folder', lambda: show_in_explorer(
-            self.ctx.guard().folder(safety.VIDEOS if self.video.isChecked() else safety.DOWNLOADS))))
-        bottom.addWidget(button('Clear list', self.clear_list))
+        bottom.addWidget(button('Open folder', lambda: show_in_explorer(
+            self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS)),
+            'ghost'))
+        bottom.addWidget(button('Clear list', self.clear_list, 'ghost'))
         bottom.addStretch()
-        bottom.addWidget(label('Downloads go to the output folder. Already-downloaded links are skipped.', 'dim'))
+        self.summary = label('', 'dim')
+        bottom.addWidget(self.summary)
         layout.addLayout(bottom)
         self._mode_changed()
 
@@ -157,7 +137,7 @@ class DownloaderTab(QWidget):
             self.ctx.bus.send('library', files)
 
     def _mode_changed(self):
-        audio = self.audio.isChecked()
+        audio = self.mode_switch.value() == 'audio'
         self.rule.setEnabled(audio)
         logic.save_options(mode='audio' if audio else 'video')
 
@@ -195,7 +175,7 @@ class DownloaderTab(QWidget):
             self.summary.setText('Paste at least one link (starting with http).')
             return
         requests = []
-        mode = 'video' if self.video.isChecked() else 'audio'
+        mode = self.mode_switch.value()
         for url in urls:
             try:
                 playlist = self._playlist_choice(url)
@@ -234,7 +214,7 @@ class DownloaderTab(QWidget):
         self.job = self.ctx.jobs.submit(f'Download {len(urls)} link(s)', 'Download', work)
         self.job.finished.connect(self._job_finished)
         self.start_button.setEnabled(False)
-        self.cancel_button.setEnabled(True)
+        self.cancel_button.setVisible(True)
         self.summary.setText('Downloading…')
 
     def cancel(self):
@@ -243,7 +223,7 @@ class DownloaderTab(QWidget):
 
     def _job_finished(self, _result):
         self.start_button.setEnabled(True)
-        self.cancel_button.setEnabled(False)
+        self.cancel_button.setVisible(False)
         state = self.job.state if self.job else ''
         for index, row in self.url_rows.items():
             status = self.table.item(row, 1)
@@ -264,10 +244,7 @@ class DownloaderTab(QWidget):
             title_item.setFont(font)
         self.table.setItem(row, 0, title_item)
         self.table.setItem(row, 1, QTableWidgetItem(status))
-        bar = QProgressBar()
-        bar.setRange(0, 100)
-        bar.setValue(0)
-        self.table.setCellWidget(row, 2, bar)
+        self.table.setCellWidget(row, 2, CellProgress())
         for column in (3, 4, 5):
             self.table.setItem(row, column, QTableWidgetItem(''))
         return row

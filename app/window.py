@@ -1,23 +1,23 @@
-"""Main window: a tab per tool, Settings, and the Activity / Log panel at the bottom."""
+"""Main window: sidebar navigation, one page per tool, and a slim bottom bar with an Activity drawer."""
 from __future__ import annotations
 
 import sys
 import traceback
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QHBoxLayout, QMainWindow, QPlainTextEdit, QSplitter, QTabWidget, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit,
+                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
-from core import proc, safety, settings
+from core import proc, safety, settings, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
-from core.widgets import button, confirm, label, page, show_in_explorer
+from core.widgets import confirm, glyph_icon, label, page
 
 from . import registry
-from .activity import ActivityPanel, LogView
+from .activity import ActivityDrawer, BottomBar, LogView
 from .settings_page import SettingsPage
 
 
@@ -42,13 +42,72 @@ class ToolError(QWidget):
         layout.addWidget(text, 1)
 
 
+class Navigator(QObject):
+    """Sidebar buttons + stacked pages. Offers the few QTabWidget-style calls the rest of the app uses."""
+    changed = Signal(int)
+
+    def __init__(self, stack: QStackedWidget, top: QVBoxLayout, bottom: QVBoxLayout):
+        super().__init__()
+        self.stack = stack
+        self.top = top
+        self.bottom = bottom
+        self.group = QButtonGroup(self)
+        self.group.setExclusive(True)
+        self.buttons: list[QPushButton] = []
+        self.titles: list[str] = []
+
+    def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False) -> int:
+        index = self.stack.addWidget(widget)
+        item = QPushButton('  ' + title.replace('&', '&&'))
+        item.setProperty('nav', True)
+        item.setCheckable(True)
+        item.setCursor(Qt.CursorShape.PointingHandCursor)
+        if icon:
+            item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY))
+        item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
+        self.group.addButton(item)
+        (self.bottom if bottom else self.top).addWidget(item)
+        self.buttons.append(item)
+        self.titles.append(title)
+        if index == 0:
+            item.setChecked(True)
+        return index
+
+    def count(self) -> int:
+        return self.stack.count()
+
+    def widget(self, index: int) -> QWidget:
+        return self.stack.widget(index)
+
+    def tabText(self, index: int) -> str:
+        return self.titles[index]
+
+    def setTabToolTip(self, index: int, text: str):
+        self.buttons[index].setToolTip(text)
+
+    def currentIndex(self) -> int:
+        return self.stack.currentIndex()
+
+    def currentWidget(self) -> QWidget:
+        return self.stack.currentWidget()
+
+    def setCurrentIndex(self, index: int):
+        if 0 <= index < self.count():
+            self.stack.setCurrentIndex(index)
+            self.buttons[index].setChecked(True)
+            self.changed.emit(index)
+
+    def setCurrentWidget(self, widget: QWidget):
+        self.setCurrentIndex(self.stack.indexOf(widget))
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle('Audio Multitool')
         self.setWindowIcon(app_icon())
-        self.resize(1440, 920)
-        self.setMinimumSize(1100, 720)
+        self.resize(1440, 900)
+        self.setMinimumSize(1100, 700)
         self.setAcceptDrops(True)
 
         self.sink = LogSink()
@@ -63,40 +122,62 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         page(central)
-        outer = QVBoxLayout(central)
-        outer.setContentsMargins(14, 10, 14, 8)
-        header = QHBoxLayout()
-        title = label('Audio Multitool', 'title')
-        header.addWidget(title)
-        header.addWidget(label('download · tag · convert · edit — originals are never changed', 'dim'))
-        header.addStretch()
-        self.output_label = label('', 'dim')
-        header.addWidget(self.output_label)
-        header.addWidget(button('Open output folder', lambda: show_in_explorer(self.ctx.guard().root)))
-        outer.addLayout(header)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        self.tabs = QTabWidget()
-        self.tabs.setDocumentMode(True)
-        self.bottom = QTabWidget()
-        self.bottom.setDocumentMode(True)
-        self.bottom.addTab(ActivityPanel(self.jobs), 'Activity')
-        self.bottom.addTab(self.log_view, 'Technical log')
-        splitter = QSplitter(Qt.Orientation.Vertical)
-        splitter.addWidget(self.tabs)
-        splitter.addWidget(self.bottom)
-        splitter.setStretchFactor(0, 5)
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([700, 170])
-        outer.addWidget(splitter, 1)
+        # ----- sidebar -----
+        sidebar = QFrame()
+        sidebar.setObjectName('Sidebar')
+        sidebar.setFixedWidth(210)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(12, 16, 12, 14)
+        side.setSpacing(4)
+        brand = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(app_icon().pixmap(26, 26))
+        brand.addWidget(logo)
+        brand.addWidget(label('Audio Multitool', 'brand'))
+        brand.addStretch()
+        side.addLayout(brand)
+        side.addSpacing(18)
+        top_nav, bottom_nav = QVBoxLayout(), QVBoxLayout()
+        top_nav.setSpacing(2)
+        bottom_nav.setSpacing(2)
+        side.addLayout(top_nav)
+        side.addStretch()
+        side.addLayout(bottom_nav)
+        root.addWidget(sidebar)
+
+        # ----- content -----
+        content = QVBoxLayout()
+        content.setContentsMargins(0, 0, 0, 0)
+        content.setSpacing(0)
+        header = QHBoxLayout()
+        header.setContentsMargins(28, 18, 28, 4)
+        self.page_title = label('', 'title')
+        header.addWidget(self.page_title)
+        header.addStretch()
+        content.addLayout(header)
+        self.stack = QStackedWidget()
+        self.stack.setObjectName('Pages')
+        content.addWidget(self.stack, 1)
+        self.drawer = ActivityDrawer(self.jobs, self.log_view)
+        self.drawer.setVisible(False)
+        content.addWidget(self.drawer)
+        self.bottom_bar = BottomBar(self.jobs)
+        self.bottom_bar.toggle.connect(self.toggle_drawer)
+        content.addWidget(self.bottom_bar)
+        root.addLayout(content, 1)
         self.setCentralWidget(central)
 
+        self.tabs = Navigator(self.stack, top_nav, bottom_nav)
+        self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         self.load_tools()
-        self.tabs.addTab(SettingsPage(self.ctx), 'Settings')
+        self.tabs.addTab(SettingsPage(self.ctx), 'Settings', 'settings', bottom=True)
+        self.tabs.setCurrentIndex(0)
         self.bus.show_tool.connect(self.show_tool)
         self.bus.files.connect(self.route_files)
-        self.settings.on_change(lambda key: QTimer.singleShot(0, self.update_output_label))
-        self.update_output_label()
-        self.statusBar().showMessage('Ready')
         QTimer.singleShot(200, self.check_programs)
 
     # ----- tools -----
@@ -115,7 +196,7 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
-            index = self.tabs.addTab(widget, spec.title.replace('&', '&&'))
+            index = self.tabs.addTab(widget, spec.title, spec.id)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
 
@@ -134,6 +215,10 @@ class MainWindow(QMainWindow):
             handler(paths)
         except Exception:
             self.sink.write(traceback.format_exc())
+
+    def toggle_drawer(self):
+        self.drawer.setVisible(not self.drawer.isVisible())
+        self.bottom_bar.set_open(self.drawer.isVisible())
 
     # ----- drag and drop (files, folders or web links) -----
     def dragEnterEvent(self, event):
@@ -159,9 +244,6 @@ class MainWindow(QMainWindow):
         event.acceptProposedAction()
 
     # ----- misc -----
-    def update_output_label(self):
-        self.output_label.setText(f'Output: {self.ctx.guard().root}')
-
     def check_programs(self):
         missing = []
         for name in proc.TOOLS:
@@ -170,9 +252,9 @@ class MainWindow(QMainWindow):
             except MultitoolError:
                 missing.append(name)
         if missing:
-            self.statusBar().showMessage(f'Missing: {", ".join(missing)} — set their paths in Settings.')
+            self.bottom_bar.show_message(f'Missing: {", ".join(missing)}. Set their paths in Settings.', error=True)
         else:
-            self.statusBar().showMessage('ffmpeg, ffprobe and yt-dlp found. Ready.')
+            self.bottom_bar.show_message('Ready')
 
     def closeEvent(self, event):
         for widget in self.tool_widgets.values():
@@ -193,5 +275,5 @@ def install_excepthook(window: MainWindow):
     """Unexpected errors in the window are logged instead of closing the app."""
     def hook(kind, value, tb):
         window.sink.write(''.join(traceback.format_exception(kind, value, tb)))
-        window.statusBar().showMessage(f'Unexpected error: {value} (details in the Technical log)')
+        window.bottom_bar.show_message(f'Unexpected error: {value} (details under Activity → Log)', error=True)
     sys.excepthook = hook

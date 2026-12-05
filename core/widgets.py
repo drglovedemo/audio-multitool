@@ -82,3 +82,135 @@ def info(parent, title: str, text: str):
 
 def error(parent, title: str, text: str):
     QMessageBox.warning(parent, title, text)
+
+
+# ---------- newer helpers (tables, empty states, segmented switches, icons) ----------
+
+def style_table(view, row_height: int = 30):
+    """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection."""
+    from PySide6.QtWidgets import QAbstractItemView, QTableView
+    view.verticalHeader().setVisible(False)
+    view.verticalHeader().setDefaultSectionSize(row_height)
+    view.verticalHeader().setMinimumSectionSize(row_height)
+    if isinstance(view, QTableView):
+        view.setShowGrid(False)
+    header = view.horizontalHeader()
+    header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+    header.setHighlightSections(False)
+    header.setMinimumHeight(32)
+    view.setAlternatingRowColors(True)
+    view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    view.setWordWrap(False)
+
+
+class EmptyHint(QLabel):
+    """A quiet message in the middle of an empty table; hides itself when rows appear."""
+
+    def __init__(self, view, text: str):
+        super().__init__(text, view.viewport())
+        from PySide6.QtCore import QEvent
+        self._resize_event = QEvent.Type.Resize
+        self.view = view
+        self.setProperty('role', 'empty')
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setWordWrap(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        model = view.model()
+        for signal in (model.rowsInserted, model.rowsRemoved, model.modelReset, model.layoutChanged):
+            signal.connect(self.refresh)
+        view.viewport().installEventFilter(self)
+        self.refresh()
+
+    def eventFilter(self, obj, event):
+        if event.type() == self._resize_event:
+            self.setGeometry(obj.rect().adjusted(40, 0, -40, 0))
+        return False
+
+    def refresh(self, *_):
+        self.setGeometry(self.view.viewport().rect().adjusted(40, 0, -40, 0))
+        self.setVisible(self.view.model().rowCount() == 0)
+
+
+class Segmented(QWidget):
+    """Two or more joined toggle buttons, exactly one checked (like Audio | Video)."""
+
+    def __init__(self, options: list[tuple[str, str]], value: str | None = None, parent=None):
+        from PySide6.QtWidgets import QButtonGroup, QHBoxLayout
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.group = QButtonGroup(self)
+        self.buttons: dict[str, QPushButton] = {}
+        for number, (key, text) in enumerate(options):
+            item = QPushButton(text)
+            item.setCheckable(True)
+            item.setProperty('role', 'segment')
+            item.setProperty('pos', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
+            item.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.group.addButton(item)
+            self.buttons[key] = item
+            layout.addWidget(item)
+        self.set_value(value or options[0][0])
+
+    def value(self) -> str:
+        return next(key for key, item in self.buttons.items() if item.isChecked())
+
+    def set_value(self, key: str):
+        self.buttons.get(key, next(iter(self.buttons.values()))).setChecked(True)
+
+    def on_change(self, slot):
+        self.group.buttonToggled.connect(lambda _button, checked: checked and slot(self.value()))
+
+
+def glyph_icon(key: str, color: str, active: str | None = None, size: int = 18):
+    """An icon drawn from the Windows icon font (empty icon if the font is missing)."""
+    from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+    from . import theme
+    family = theme.icon_font_family()
+    icon = QIcon()
+    if not family or key not in theme.ICONS:
+        return icon
+
+    def draw(colour):
+        pixmap = QPixmap(size * 2, size * 2)
+        pixmap.setDevicePixelRatio(2)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        font = QFont(family)
+        font.setPixelSize(size - 2)
+        painter.setFont(font)
+        painter.setPen(QColor(colour))
+        painter.drawText(pixmap.rect().adjusted(0, 0, -size, -size), Qt.AlignmentFlag.AlignCenter, theme.ICONS[key])
+        painter.end()
+        return pixmap
+
+    icon.addPixmap(draw(color), QIcon.Mode.Normal, QIcon.State.Off)
+    icon.addPixmap(draw(active or color), QIcon.Mode.Normal, QIcon.State.On)
+    return icon
+
+
+class CellProgress(QWidget):
+    """A progress bar for table cells: vertically centred, with the same calls as QProgressBar."""
+
+    def __init__(self, parent=None):
+        from PySide6.QtWidgets import QHBoxLayout, QProgressBar
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(6, 0, 10, 0)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 100)
+        self.bar.setValue(0)
+        layout.addWidget(self.bar)
+
+    def setRange(self, low, high):
+        self.bar.setRange(low, high)
+
+    def setValue(self, value):
+        self.bar.setValue(value)
+
+    def value(self):
+        return self.bar.value()
+
+    def maximum(self):
+        return self.bar.maximum()
