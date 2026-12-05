@@ -162,3 +162,11 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
     if cancel:
         cancel.check()
     return process.returncode
+
+
+def version(name: str) -> str:
+    """First line of a program's version output, e.g. 'ffmpeg version N-121938...'."""
+    flag = '--version' if name in ('yt-dlp', 'deno') else '-version'
+    result = run([exe(name), flag], timeout=30)
+    text = (result.stdout or result.stderr).strip()
+    return text.splitlines()[0] if text else '(no version output)'

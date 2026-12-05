@@ -1,0 +1,147 @@
+"""Settings tab: output folder, external programs, and the log of files the app created."""
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
+                               QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from core import proc, safety
+from core.errors import MultitoolError
+from core.toolkit import Context
+from core.widgets import button, label, page, set_role, show_in_explorer
+
+
+class SettingsPage(QWidget):
+    def __init__(self, ctx: Context):
+        super().__init__()
+        page(self)
+        self.ctx = ctx
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 12)
+
+        # --- output folder ---
+        box = QGroupBox('Output folder (everything the app creates goes here; your originals are never changed)')
+        row = QHBoxLayout(box)
+        self.output = QLineEdit(ctx.settings.get('output_root'))
+        self.output.editingFinished.connect(self.save_output)
+        row.addWidget(self.output, 1)
+        row.addWidget(button('Choose…', self.pick_output))
+        row.addWidget(button('Open', lambda: show_in_explorer(self.ctx.guard().root)))
+        layout.addWidget(box)
+
+        # --- programs ---
+        box = QGroupBox('Programs (leave a path empty to use the one found on PATH)')
+        grid = QGridLayout(box)
+        self.paths: dict[str, QLineEdit] = {}
+        self.status: dict[str, object] = {}
+        configured = ctx.settings.get('tool_paths') or {}
+        for row_index, name in enumerate(proc.TOOLS):
+            grid.addWidget(label(name), row_index, 0)
+            edit = QLineEdit(configured.get(name, ''))
+            edit.setPlaceholderText('found on PATH')
+            edit.editingFinished.connect(self.save_paths)
+            self.paths[name] = edit
+            grid.addWidget(edit, row_index, 1)
+            grid.addWidget(button('Browse…', lambda _=False, n=name: self.pick_exe(n)), row_index, 2)
+            status = label('', 'dim')
+            self.status[name] = status
+            grid.addWidget(status, row_index, 3)
+        self.deno = label('', 'dim')
+        grid.addWidget(label('deno'), len(proc.TOOLS), 0)
+        grid.addWidget(label('Used by yt-dlp for YouTube. Install it with: winget install DenoLand.Deno', 'dim'),
+                       len(proc.TOOLS), 1)
+        grid.addWidget(self.deno, len(proc.TOOLS), 3)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
+        check = button('Check programs', self.check_programs)
+        grid.addWidget(check, len(proc.TOOLS) + 1, 0)
+        layout.addWidget(box)
+
+        # --- created files ---
+        box = QGroupBox('Files this app created (double-click to show in Explorer)')
+        inner = QVBoxLayout(box)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.table.doubleClicked.connect(self.reveal)
+        inner.addWidget(self.table)
+        bar = QHBoxLayout()
+        bar.addStretch()
+        bar.addWidget(button('Refresh', self.refresh))
+        inner.addLayout(bar)
+        layout.addWidget(box, 1)
+        self.check_programs()
+        self.refresh()
+
+    # ----- output folder -----
+    def pick_output(self):
+        folder = QFileDialog.getExistingDirectory(self, 'Choose the output folder', self.output.text())
+        if folder:
+            self.output.setText(folder)
+            self.save_output()
+
+    def save_output(self):
+        text = self.output.text().strip()
+        if text and text != self.ctx.settings.get('output_root'):
+            self.ctx.settings.set('output_root', str(Path(text)))
+            self.ctx.log(f'Output folder set to {text}')
+            self.refresh()
+
+    # ----- programs -----
+    def pick_exe(self, name):
+        path, _ = QFileDialog.getOpenFileName(self, f'Locate {name}', '', 'Programs (*.exe);;All files (*)')
+        if path:
+            self.paths[name].setText(path)
+            self.save_paths()
+
+    def save_paths(self):
+        values = {name: edit.text().strip() for name, edit in self.paths.items()}
+        if values != (self.ctx.settings.get('tool_paths') or {}):
+            self.ctx.settings.set('tool_paths', values)
+            self.check_programs()
+
+    def check_programs(self):
+        for name in proc.TOOLS:
+            widget = self.status[name]
+            try:
+                widget.setText(f'✓ {proc.version(name)[:70]}')
+                set_role(widget, 'ok')
+            except MultitoolError as error:
+                widget.setText(f'✗ {error}')
+                set_role(widget, 'error')
+        found = shutil.which('deno')
+        self.deno.setText('✓ found' if found else '✗ not found — YouTube downloads may fail')
+        set_role(self.deno, 'ok' if found else 'error')
+
+    # ----- manifest -----
+    def refresh(self):
+        guard = self.ctx.guard()
+        entries = guard.entries()
+        self.table.setRowCount(len(entries))
+        for row, entry in enumerate(entries):
+            values = [entry.get('time', '').replace('T', ' '), entry.get('kind', ''), entry.get('path', ''),
+                      entry.get('source') or '']
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                if column == 2:
+                    item.setData(Qt.ItemDataRole.UserRole, str(guard.root / entry.get('path', '')))
+                self.table.setItem(row, column, item)
+
+    def reveal(self, index):
+        item = self.table.item(index.row(), 2)
+        if item:
+            show_in_explorer(item.data(Qt.ItemDataRole.UserRole))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
