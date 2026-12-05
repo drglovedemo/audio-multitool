@@ -1,0 +1,24 @@
+# Update log
+
+Newest first. The version number is also in `core/__init__.py` and shows in the window title.
+
+**How the number goes up**
+- **+0.05**: a tiny fix, usually a couple of lines (1.0 → 1.05)
+- **+0.1**: a noticeable change or new feature in one part of the app (1.05 → 1.15)
+- **+1**: a big change to major parts of the app (1.15 → 2.15)
+
+---
+
+## V1.0 — 5 December 2026
+
+First release: one app that replaces the four separate audio tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
+
+- **Download:** audio or video from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites. Handles playlists. Audio default: M4A if available, else MP3.
+- **Library & Tags:** edit tags and cover art for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA. Sort, reorder and number tracks.
+- **Export for Apple Music:** AAC 256 kbps `.m4a`, with an optional Explicit flag.
+- **Export for Spotify:** MP3 320 kbps, ID3v2.3, one square cover.
+- **Convert:** any format to any format with ffmpeg, using presets or custom settings.
+- **Settings:** output folder, program locations, and a list of every file the app has made.
+- Original files are never changed. Everything goes into the app's own output folder.
+- Sidebar layout with one colour palette, a slim Activity bar, and a desktop shortcut with the app icon.
+- 144 automatic tests.

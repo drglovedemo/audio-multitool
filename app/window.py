@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
+import core
 from core import proc, safety, settings, theme
 from core.bus import Bus
 from core.errors import MultitoolError
@@ -104,7 +105,7 @@ class Navigator(QObject):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle('Audio Multitool')
+        self.setWindowTitle(f'Audio Multitool {core.__version__}')
         self.setWindowIcon(app_icon())
         self.resize(1440, 900)
         self.setMinimumSize(1100, 700)
