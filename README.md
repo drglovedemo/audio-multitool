@@ -1,0 +1,73 @@
+# Audio Multitool
+
+One Windows app for downloading, tagging and converting audio. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
+
+**Your original files are never changed.** Everything the app makes is written as a new file in its own output folder.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. |
+| **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |
+| ↳ Export for Apple Music | AAC 256 kbps `.m4a` (copied without re-encoding if the file is already AAC), with an optional "Mark as Explicit" flag. |
+| ↳ Export for Spotify | MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover. Spotify does not show an Explicit badge for local files. |
+| **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
+| **Settings** | Output folder, program locations, and a list of every file the app has created. |
+
+Files can be passed between tools with the **Send to** buttons.
+
+## Output folder
+
+By default this is `Music\Audio Multitool` in your user folder. You can change it in Settings. Inside it:
+
+`Downloads` · `Videos` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
+
+## Setup (Windows)
+
+1. Install **Python 3.12 or newer** from [python.org](https://www.python.org/).
+2. Install the Python packages:
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+3. Install the external programs and make sure they're on your PATH (or point to them in Settings):
+   ```powershell
+   winget install Gyan.FFmpeg
+   winget install yt-dlp.yt-dlp
+   winget install DenoLand.Deno
+   ```
+   - **ffmpeg + ffprobe**: reading and converting audio
+   - **yt-dlp**: downloading
+   - **Deno**: helps yt-dlp with YouTube
+4. Start the app by double-clicking `run.pyw`, or create shortcuts:
+   ```powershell
+   python -m app.shortcut --desktop
+   ```
+
+## Command line
+
+Each tool also runs without the window:
+
+```powershell
+python -m tools.downloader --help
+python -m tools.library --help
+python -m tools.converter --help
+```
+
+## Project layout
+
+```
+app/      the window: sidebar, Activity log, Settings
+core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, theme
+tools/    one folder per tool (downloader, library, converter)
+          each has logic.py (the work), ui.py (its page), cli.py and tests/
+```
+
+Tools never import from each other, so each one can be changed on its own. Colours all come from one palette in `core/theme.py`.
+
+## Tests
+
+```powershell
+python -m pytest -q
+python -m pytest -q --online -m online   # also tests a real download
+```
