@@ -1,0 +1,98 @@
+"""Convert tab in a hidden window."""
+import pytest
+from PySide6.QtWidgets import QMessageBox
+
+from conftest import ffmpeg, snapshot
+from core import media, safety
+from core.bus import Bus
+from core.jobs import JobManager
+from core.safety import current_guard
+from core.toolkit import Context
+from tools.converter import logic, ui
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def tab(qtbot, isolated_settings, monkeypatch):
+    monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
+    monkeypatch.setattr(QMessageBox, 'warning', lambda *a, **k: None)
+    bus = Bus()
+    ctx = Context(isolated_settings, JobManager(), bus, lambda line: None, current_guard)
+    widget = ui.ConverterTab(ctx)
+    qtbot.addWidget(widget)
+    qtbot.waitUntil(lambda: widget.engine is not None and not widget.busy(), timeout=20000)
+    return widget
+
+
+def wait(qtbot, tab):
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=60000)
+
+
+def choose(combo, text):
+    index = combo.findText(text)
+    assert index >= 0, text
+    combo.setCurrentIndex(index)
+    combo.activated.emit(index)
+
+
+def test_presets_drive_the_form(tab):
+    assert tab.preset.currentText() == 'FLAC' and not tab.encoder.isEnabled()
+    choose(tab.preset, 'MP3')
+    assert (tab.encoder.currentText(), tab.muxer.currentText(), tab.extension.text()) == ('libmp3lame', 'mp3', 'mp3')
+    assert [tab.mode.itemText(i) for i in range(tab.mode.count())] == logic.modes_for('libmp3lame')
+    choose(tab.mode, logic.BITRATE_MODE)
+    assert tab.amount.isEnabled()
+    choose(tab.preset, 'WAV / PCM')
+    assert tab.bits.isEnabled() and tab.mode.currentText() == logic.DEFAULT
+    choose(tab.bits, '24')
+    assert tab.encoder.currentText() == 'pcm_s24le'
+    choose(tab.preset, logic.ADVANCED)
+    assert tab.encoder.isEnabled() and tab.muxer.isEnabled() and tab.extension.isEnabled()
+    assert logic.options()['preset'] == logic.ADVANCED
+
+
+def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_path):
+    before = snapshot(sources)
+    multi = tmp_path / 'two.mka'
+    ffmpeg('-i', sources / 'tone.wav', '-f', 'lavfi', '-i', 'sine=sample_rate=48000:duration=1',
+           '-map', '0:a', '-map', '1:a', '-c:a', 'flac', multi)
+    bad = tmp_path / 'notes.txt'
+    bad.write_text('x')
+    tab.load([sources / 'tone.flac', multi, bad])
+    wait(qtbot, tab)
+    assert tab.table.rowCount() == 2 and '(+1 more)' in tab.table.item(1, 1).text()
+    tab.table.selectRow(1)
+    assert tab.stream_box.count() == 2
+    tab.stream_box.setCurrentIndex(1)
+    tab._stream_chosen(1)
+    tab.table.clearSelection()
+    choose(tab.preset, 'MP3')
+    choose(tab.mode, logic.BITRATE_MODE)
+    tab.amount.setText('128')
+    tab.amount.textEdited.emit('128')
+    tab.start()
+    wait(qtbot, tab)
+    outputs = [item.output for item in tab.items]
+    assert all(o and o.parent == current_guard().root / safety.CONVERTED for o in outputs)
+    second = media.first_audio(media.probe(outputs[1]))
+    assert second['codec_name'] == 'mp3' and second['sample_rate'] == '48000'
+    assert tab.table.item(0, 2).text().startswith('Done →')
+    assert snapshot(sources) == before
+    received = []
+    tab.ctx.bus.files.connect(lambda target, paths: received.append((target, paths)))
+    tab.send_to_library()
+    assert received and received[0][0] == 'library' and len(received[0][1]) == 2
+
+
+def test_bad_combination_is_reported_per_file(qtbot, tab, sources):
+    tab.load([sources / 'tone.wav'])
+    wait(qtbot, tab)
+    choose(tab.preset, logic.ADVANCED)
+    tab.encoder.setCurrentText('flac')
+    tab.muxer.setCurrentText('mp3')
+    tab.extension.setText('mp3')
+    tab.start()
+    wait(qtbot, tab)
+    assert tab.table.item(0, 2).text().startswith('Failed')
+    assert '1 failed' in tab.status.text()
