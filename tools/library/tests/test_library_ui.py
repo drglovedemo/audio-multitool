@@ -110,17 +110,137 @@ def test_cover_and_clear_metadata_queue_until_save(qtbot, tab, sources, monkeypa
     assert not track.changed and tab.boxes['title'].text() == 'Fixture Title'
 
 
-def test_spotify_export_from_tab(qtbot, tab, sources):
+class FakeExportDialog:
+    """Stands in for the export window: records what it was shown and answers with ``answer``."""
+    shown = []
+    answer = None
+
+    def __init__(self, parent, ctx, target, tracks, *, explicit=False):
+        FakeExportDialog.shown.append((target, list(tracks), explicit))
+        self.tracks = list(tracks)
+
+    def exec(self):
+        return ui.QDialog.DialogCode.Accepted if FakeExportDialog.answer else ui.QDialog.DialogCode.Rejected
+
+    def choice(self):
+        name, cover, explicit = FakeExportDialog.answer
+        return ui.ExportChoice(name, self.tracks, cover, explicit)
+
+
+@pytest.fixture
+def fake_dialog(monkeypatch):
+    FakeExportDialog.shown = []
+    FakeExportDialog.answer = None
+    monkeypatch.setattr(ui, 'ExportDialog', FakeExportDialog)
+    return FakeExportDialog
+
+
+def export_and_wait(qtbot, tab, target):
+    tab.export(target)
+    qtbot.waitUntil(lambda: not tab.busy() and 'export' not in tab.status.text().lower()
+                    or 'exported' in tab.status.text() or 'cancelled' in tab.status.text(), timeout=60000)
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=60000)
+
+
+def test_spotify_export_saves_first_then_exports_into_a_new_folder(qtbot, tab, sources, fake_dialog, fixture_dir):
     before = snapshot(sources)
     load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.mp3'])
-    tab.explicit_export.setChecked(True)
-    tab.export(logic.SPOTIFY)
-    qtbot.waitUntil(lambda: not tab.busy(), timeout=60000)
-    folder = current_guard().root / safety.SPOTIFY
-    mp3s = sorted(p.name for p in folder.glob('*.mp3'))
-    assert mp3s == ['tone (1).mp3', 'tone.mp3'] and list(folder.glob('*report*.txt'))
-    assert 'exported 2, failed 0' in tab.status.text()
+    tab.model.tracks[0].current['title'] = 'Edited'
+    cover = (fixture_dir / 'red.jpg').read_bytes()
+    fake_dialog.answer = ('My EP', cover, True)
+    export_and_wait(qtbot, tab, logic.SPOTIFY)
+    # The edit was saved before the window opened, and the window got the saved files.
+    tagged = current_guard().root / safety.TAGGED
+    target, shown, explicit = fake_dialog.shown[0]
+    assert target is logic.SPOTIFY and not explicit
+    assert [t.path.parent for t in shown] == [tagged, sources] and not any(t.changed for t in shown)
+    assert tags.read_tags(tagged / 'tone.flac').fields['title'] == 'Edited'
+    folder = current_guard().root / safety.SPOTIFY / 'My EP'
+    assert sorted(p.name for p in folder.iterdir()) == ['tone (1).mp3', 'tone.mp3']
+    first = tags.read_tags(folder / 'tone.mp3')
+    assert first.fields['title'] == 'Edited' and first.fields['explicit'] == 'Explicit'
+    assert first.fields['album'] == 'Fixture Album' and first.cover_count == 1
+    assert list((current_guard().root / safety.SPOTIFY).glob('*report*.txt'))
+    assert 'exported 2' in tab.status.text() and 'My EP' in tab.status.text()
+    assert tab.explicit_choice is True
     assert snapshot(sources) == before
+
+
+def test_every_export_gets_its_own_folder(qtbot, tab, sources, fake_dialog):
+    load(qtbot, tab, [sources / 'tone.m4a'])
+    fake_dialog.answer = ('Single', None, False)
+    export_and_wait(qtbot, tab, logic.APPLE)
+    export_and_wait(qtbot, tab, logic.APPLE)
+    apple = current_guard().root / safety.APPLE
+    assert sorted(p.name for p in apple.iterdir() if p.is_dir()) == ['Single', 'Single (1)']
+    assert [p.name for p in (apple / 'Single (1)').iterdir()] == ['tone.m4a']
+    assert fake_dialog.shown[1][2] is False
+
+
+def test_closing_the_export_window_exports_nothing(qtbot, tab, sources, fake_dialog):
+    load(qtbot, tab, [sources / 'tone.flac'])
+    tab.model.tracks[0].current['genre'] = 'Jazz'
+    export_and_wait(qtbot, tab, logic.APPLE)
+    assert len(fake_dialog.shown) == 1 and not tab.model.tracks[0].changed
+    assert not (current_guard().root / safety.APPLE).exists() or not any((current_guard().root / safety.APPLE).iterdir())
+    assert 'cancelled' in tab.status.text()
+
+
+def test_a_file_that_cannot_be_saved_is_not_exported(qtbot, tab, sources, fake_dialog, monkeypatch):
+    load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.mp3'])
+    tab.model.tracks[0].current['track'] = 'not a number'
+    tab.model.tracks[1].current['title'] = 'Fine'
+    asked = []
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: asked.append(a[2]) or False)
+    export_and_wait(qtbot, tab, logic.SPOTIFY)
+    assert asked and 'tone.flac' in asked[0] and not fake_dialog.shown
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
+    fake_dialog.answer = ('Partial', None, False)
+    export_and_wait(qtbot, tab, logic.SPOTIFY)
+    _, shown, _ = fake_dialog.shown[0]
+    assert [t.path.name for t in shown] == ['tone.mp3']
+    folder = current_guard().root / safety.SPOTIFY / 'Partial'
+    assert [p.name for p in folder.iterdir()] == ['tone.mp3']
+
+
+def test_export_window(qtbot, tab, sources, fixture_dir):
+    from tools.library.export_ui import ExportDialog
+    load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.mp3'])
+    tracks = tab.model.tracks
+    dialog = ExportDialog(tab, tab.ctx, logic.APPLE, tracks, explicit=True)
+    qtbot.addWidget(dialog)
+    assert dialog.name.text() == 'Fixture Album' and dialog.explicit.isChecked()
+    assert dialog.ok_button.isEnabled() and dialog.status.text() == '2 of 2 track(s) selected'
+    assert str(current_guard().root / safety.APPLE / 'Fixture Album') in dialog.where.text()
+    assert not dialog.album_note.isVisible() and dialog.album_note.text() == ''
+    tracks[1].current['album'] = ''
+    dialog._update()
+    assert '1 song(s) have no Album tag' in dialog.album_note.text()
+    (current_guard().root / safety.APPLE / 'Fixture Album').mkdir(parents=True)
+    dialog._update()
+    assert 'Fixture Album (1)' in dialog.where.text() and 'already exists' in dialog.where.text()
+    dialog.tracks.item(0).setCheckState(ui.Qt.CheckState.Unchecked)
+    assert dialog.selected_tracks() == [tracks[1]]
+    assert dialog.cover_picker.set_cover((fixture_dir / 'blue.png').read_bytes())
+    dialog.explicit.setChecked(False)
+    choice = dialog.choice()
+    assert (choice.name, choice.tracks, choice.explicit) == ('Fixture Album', [tracks[1]], False) and choice.cover
+    dialog.name.setText('  ')
+    assert not dialog.ok_button.isEnabled()
+    dialog.name.setText('X')
+    dialog._check_all(False)
+    assert not dialog.ok_button.isEnabled()
+
+
+def test_export_name_suggestions(sources):
+    one = logic.load_track(sources / 'tone.flac')
+    assert logic.default_export_name([one]) == 'Fixture Album'
+    one.current['album'] = ''
+    assert logic.default_export_name([one]) == 'Fixture Title'
+    one.current['title'] = ''
+    assert logic.default_export_name([one]) == 'tone'
+    two = logic.load_track(sources / 'tone.mp3')
+    assert logic.default_export_name([one, two]) == ''
 
 
 def test_unsaved_changes_ask_before_closing(qtbot, tab, sources, monkeypatch):

@@ -297,6 +297,31 @@ def test_export_cancel_stops_before_writing(sources, guard):
     assert not list((guard.root / safety.APPLE).glob('*.m4a'))
 
 
+def test_export_into_a_named_folder_with_one_cover(sources, guard, fixture_dir):
+    first, second = track(sources / 'tone.flac'), track(sources / 'tone.m4a')
+    second.current['album'] = ''
+    cover = (fixture_dir / 'blue.png').read_bytes()
+    results, report = logic.export_many([first, second], logic.APPLE, guard, folder_name=' My EP ',
+                                        album='My EP', cover=cover)
+    folder = guard.root / safety.APPLE / 'My EP'
+    assert [r.path.parent for r in results] == [folder, folder]
+    # A filled-in Album tag is kept; an empty one gets the export's name. Both get the chosen cover.
+    albums = [tags.read_tags(r.path).fields['album'] for r in results]
+    assert albums == ['Fixture Album', 'My EP']
+    assert all(tags.read_cover(r.path)[0] == tags.read_cover(results[0].path)[0] for r in results)
+    assert 'Folder: Apple Export' in report.read_text(encoding='utf-8')
+    # The same name again makes a new folder; a failed export leaves no empty folder behind.
+    again, _ = logic.export_many([first], logic.APPLE, guard, folder_name='My EP')
+    assert again[0].path.parent.name == 'My EP (1)'
+    broken = sources / 'broken.mp3'
+    broken.write_bytes(b'ID3' + b'\x00' * 200)
+    bad = logic.Track(path=broken, format='MP3', kind='id3', can_explicit=True, original={}, current={})
+    failed, _ = logic.export_many([bad], logic.APPLE, guard, folder_name='Nothing')
+    assert failed[0].error and not (guard.root / safety.APPLE / 'Nothing').exists()
+    with pytest.raises(logic.MultitoolError):
+        logic.export_many([first], logic.APPLE, guard, folder_name='   ')
+
+
 def test_output_rate_rules():
     assert logic.output_rate(logic.APPLE, 96000) == 48000
     assert logic.output_rate(logic.APPLE, 88200) == 44100

@@ -1,22 +1,16 @@
 """The "Download as album" window: pick the tracks, their order, the album name and an optional cover."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QVBoxLayout)
+from PySide6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem,
+                               QVBoxLayout)
 
 from core import safety
+from core.album_form import CoverPicker
 from core.toolkit import Context
 from core.widgets import button, label, set_role
 
 from . import logic
-
-COVER_SIZE = 120
-IMAGE_FILTER = 'Images (*.jpg *.jpeg *.png *.webp *.bmp *.gif);;All files (*.*)'
-
 
 class _Relay(QObject):
     progress = Signal(int, int)       # links read, links in total
@@ -39,7 +33,6 @@ class AlbumDialog(QDialog):
         self.ctx = ctx
         self.urls = list(urls)
         self.audio_rule = audio_rule
-        self.cover: bytes | None = None
         self.listings: list[logic.Listing] = []
         self._name_edited = False
         self.setWindowTitle('Download as album')
@@ -80,30 +73,10 @@ class AlbumDialog(QDialog):
         self.problems.setVisible(False)
         layout.addWidget(self.problems)
 
-        art = QFrame()
-        art.setProperty('role', 'card')
-        art_row = QHBoxLayout(art)
-        art_row.setContentsMargins(12, 10, 12, 10)
-        art_row.setSpacing(14)
-        self.preview = QLabel()
-        self.preview.setFixedSize(COVER_SIZE, COVER_SIZE)
-        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setText('No cover')
-        art_row.addWidget(self.preview)
-        side = QVBoxLayout()
-        side.addWidget(label('Album cover (optional)', 'section'))
-        side.addWidget(label('Embedded in every song of the album. Without one, each song keeps its own '
-                             'artwork from the site.', 'dim', wrap=True))
-        buttons = QHBoxLayout()
-        buttons.addWidget(button('Choose cover…', self.choose_cover))
-        self.remove_cover_button = button('Remove', self.remove_cover, 'ghost')
-        self.remove_cover_button.setEnabled(False)
-        buttons.addWidget(self.remove_cover_button)
-        buttons.addStretch()
-        side.addLayout(buttons)
-        side.addStretch()
-        art_row.addLayout(side, 1)
-        layout.addWidget(art)
+        self.cover_picker = CoverPicker('Album cover (optional)', 'Embedded in every song of the album. Without '
+                                        'one, each song keeps its own artwork from the site.')
+        self.remove_cover_button = self.cover_picker.remove_button
+        layout.addWidget(self.cover_picker)
 
         bottom = QHBoxLayout()
         rule = logic.AUDIO_RULES.get(audio_rule, ('',))[0]
@@ -181,29 +154,15 @@ class AlbumDialog(QDialog):
         self._update()
 
     # ----- cover -----
-    def choose_cover(self):
-        path, _ = QFileDialog.getOpenFileName(self, 'Choose the album cover', '', IMAGE_FILTER)
-        if path:
-            self.set_cover(Path(path).read_bytes())
+    @property
+    def cover(self) -> bytes | None:
+        return self.cover_picker.cover
 
     def set_cover(self, data: bytes) -> bool:
-        pixmap = QPixmap()
-        if not pixmap.loadFromData(data):
-            self.preview.setText('Not an image')
-            return False
-        self.cover = bytes(data)
-        self.preview.setPixmap(pixmap.scaled(COVER_SIZE, COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
-                                             Qt.TransformationMode.SmoothTransformation))
-        self.preview.setToolTip(f'{pixmap.width()}×{pixmap.height()}')
-        self.remove_cover_button.setEnabled(True)
-        return True
+        return self.cover_picker.set_cover(data)
 
     def remove_cover(self):
-        self.cover = None
-        self.preview.clear()
-        self.preview.setText('No cover')
-        self.preview.setToolTip('')
-        self.remove_cover_button.setEnabled(False)
+        self.cover_picker.remove_cover()
 
     # ----- result -----
     def _number(self):

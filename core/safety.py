@@ -118,6 +118,30 @@ class OutputGuard:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    def free_name(self, parent: Path, name: str) -> str:
+        """``name`` (made a valid folder name), or "name (1)", "name (2)"… if a folder or file has it."""
+        name = safe_filename(name, 'Untitled')
+        number = 0
+        while (parent / (f'{name} ({number})' if number else name)).exists():
+            number += 1
+        return f'{name} ({number})' if number else name
+
+    def new_folder(self, *parts: str) -> Path:
+        """A brand-new, empty folder: the last part gets " (1)", " (2)"… if that name is taken.
+        Nothing already there is ever reused or changed."""
+        parent = self.folder(*parts[:-1])
+        name = safe_filename(parts[-1], 'Untitled')
+        if name in {'.', '..'}:
+            raise UnsafePath(f'Invalid folder name: {parts[-1]!r}')
+        number = 0
+        while True:
+            path = self.check(parent / (f'{name} ({number})' if number else name))
+            try:
+                path.mkdir()
+                return path
+            except FileExistsError:
+                number += 1
+
     @contextmanager
     def workspace(self, *parts: str):
         """A temporary folder inside an output folder, deleted afterwards (even on failure)."""

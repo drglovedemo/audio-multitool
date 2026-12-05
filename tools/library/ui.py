@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFrame,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
 
@@ -16,6 +16,7 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, button, confirm, label, page, show_in_explorer, style_table
 
 from . import logic
+from .export_ui import ExportChoice, ExportDialog
 
 # (key, header, width). Width 0 = shares the free space; the Comment column is hidden (it is in the editor).
 COLUMNS = [('file', 'File', 0), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
@@ -397,19 +398,16 @@ class LibraryTab(QWidget):
                                   'Open the selected files (or all) in Convert.')
         export.addWidget(self.send_button)
         export.addSpacing(8)
-        self.explicit_export = QCheckBox('Mark as Explicit')
-        self.explicit_export.setToolTip(
-            'For both exports. Unticked: each file keeps its own Explicit setting.\n'
-            'Apple Music shows the E badge. Spotify never shows an E for local files (it uses its own '
-            'catalogue); the tag is still written for other players.')
-        export.addWidget(self.explicit_export)
+        self.explicit_choice = False        # "Mark as Explicit" in the export window, remembered for the next one
         self.apple_button = button('Export for Apple Music', lambda: self.export(logic.APPLE),
-                                   tip='AAC 256 kbps .m4a (AAC files are copied without re-encoding) into '
-                                       '“Apple Export”. Uses the selected files (or all), with unsaved edits.')
+                                   tip='Saves your changes, then asks for a folder name, cover and Explicit.\n'
+                                       'AAC 256 kbps .m4a (AAC files are copied without re-encoding) into a new '
+                                       'folder in “Apple Export”. Uses the selected files (or all).')
         self.spotify_button = button('Export for Spotify', lambda: self.export(logic.SPOTIFY),
-                                     tip='MP3 320 kbps (MP3 files are copied without re-encoding), ID3v2.3 tags and '
-                                         'one square JPEG cover, into “Spotify Export”. Uses the selected files '
-                                         '(or all), with unsaved edits.')
+                                     tip='Saves your changes, then asks for a folder name, cover and Explicit.\n'
+                                         'MP3 320 kbps (MP3 files are copied without re-encoding), ID3v2.3 tags and '
+                                         'one square JPEG cover, into a new folder in “Spotify Export”.\n'
+                                         'Uses the selected files (or all).')
         export.addWidget(self.apple_button)
         export.addWidget(self.spotify_button)
         layout.addLayout(export)
@@ -702,12 +700,16 @@ class LibraryTab(QWidget):
         menu.exec(self.view.viewport().mapToGlobal(point))
 
     # ----- saving -----
-    def save(self, tracks):
+    def save(self, tracks, then=None):
+        """Save the changed tracks. ``then()`` runs afterwards (the exports use it), unless saving was
+        cancelled, nothing saved, or the person chose not to go on after a failure."""
         if self.busy():
             return
         todo = [t for t in tracks if t.changed]
         if not todo:
             self.status.setText('Nothing to save.')
+            if then is not None:
+                then()
             return
         pairs = [(t, t.snapshot()) for t in todo]
         guard = self.ctx.guard()
@@ -725,11 +727,11 @@ class LibraryTab(QWidget):
             return outcomes
 
         self.job = self.ctx.jobs.submit(f'Save {len(todo)} file(s)', 'Library', work,
-                                        on_done=lambda results: self._saved(pairs, results, outcomes))
+                                        on_done=lambda results: self._saved(pairs, results, outcomes, then))
         self.set_busy(True)
         self.status.setText(f'Saving {len(todo)} file(s)…')
 
-    def _saved(self, pairs, results, partial=()):
+    def _saved(self, pairs, results, partial=(), then=None):
         self.set_busy(False)
         if results is None:
             # Cancelled (or failed): files that were already saved still point the list at their copies.
@@ -756,36 +758,59 @@ class LibraryTab(QWidget):
         done = len(results) - len(errors)
         self.status.setText(f'Saved {done} of {len(results)} file(s) to “{safety.TAGGED}” (or updated the '
                             f'app’s own files). {len(errors)} failed.')
-        if errors:
+        if then is not None:
+            if errors and not confirm(self, 'Some changes were not saved',
+                                      'These files could not be saved, so they will not be exported:\n\n'
+                                      + '\n\n'.join(errors[:15]) + '\n\nExport the other files?',
+                                      default_no=False):
+                return
+            then()
+        elif errors:
             QMessageBox.warning(self, 'Save errors', 'These files were NOT saved:\n\n' + '\n\n'.join(errors[:30]))
 
     # ----- exports -----
     def export(self, target: logic.ExportTarget):
+        """Save the chosen tracks' changes first, then ask for the folder name, cover and Explicit, then export."""
         if self.busy():
             return
         tracks = self.selected() or list(self.model.tracks)
         if not tracks:
             self.status.setText('Add some files first.')
             return
-        copies = [t.snapshot() for t in tracks]
-        explicit = self.explicit_export.isChecked()
+        self.save(tracks, then=lambda: self._export_dialog(target, tracks))
+
+    def _export_dialog(self, target: logic.ExportTarget, tracks):
+        ready = [t for t in tracks if not t.changed]        # a file that could not be saved is left out
+        if not ready:
+            return
+        dialog = ExportDialog(self, self.ctx, target, ready, explicit=self.explicit_choice)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            self.status.setText(f'{target.name} export cancelled. Your changes were saved.')
+            return
+        choice = dialog.choice()
+        self.explicit_choice = choice.explicit
+        self._run_export(target, choice)
+
+    def _run_export(self, target: logic.ExportTarget, choice: ExportChoice):
+        copies = [t.snapshot() for t in choice.tracks]
         guard = self.ctx.guard()
 
         def work(job):
             def report(done, total, name):
                 job.report(message=f'{done + 1} of {total}: {name}')
-            results, path = logic.export_many(copies, target, guard, explicit=explicit, cancel=job.token,
-                                              log=job.log, report=report, progress=lambda p: job.report(p))
+            results, path = logic.export_many(copies, target, guard, explicit=choice.explicit, cancel=job.token,
+                                              log=job.log, report=report, progress=lambda p: job.report(p),
+                                              folder_name=choice.name, album=choice.name, cover=choice.cover)
             failed = sum(bool(r.error) for r in results)
             job.report(100, f'Exported {len(results) - failed}' + (f', {failed} failed' if failed else ''))
             return results, path
 
-        self.job = self.ctx.jobs.submit(f'{target.name} export ({len(copies)})', 'Library', work,
-                                        on_done=lambda result: self._exported(target, result))
+        self.job = self.ctx.jobs.submit(f'{target.name} export: {choice.name} ({len(copies)})', 'Library', work,
+                                        on_done=lambda result: self._exported(target, result, choice))
         self.set_busy(True)
-        self.status.setText(f'Exporting {len(copies)} file(s) for {target.name}…')
+        self.status.setText(f'Exporting {len(copies)} file(s) for {target.name} into “{choice.name}”…')
 
-    def _exported(self, target, result):
+    def _exported(self, target, result, choice: ExportChoice | None = None):
         self.set_busy(False)
         if result is None:
             self.status.setText(f'{target.name} export failed (see Activity).')
@@ -793,20 +818,23 @@ class LibraryTab(QWidget):
         results, report = result
         done = [r for r in results if r.path]
         failed = [r for r in results if r.error]
-        self.status.setText(f'{target.name}: exported {len(done)}, failed {len(failed)}. Report: {report.name}')
+        folder = done[0].path.parent if done else None
+        where = f'{target.subfolder}\\{folder.name}' if folder else target.subfolder
+        self.status.setText(f'{target.name}: exported {len(done)} into “{where}”, failed {len(failed)}. '
+                            f'Report: {report.name}')
         box = QMessageBox(self)
         box.setWindowTitle(f'{target.name} export')
-        text = f'Exported {len(done)} file(s) to “{target.subfolder}”.'
+        text = f'Exported {len(done)} file(s) to “{where}”.'
         if failed:
             text += f'\n\n{len(failed)} failed:\n' + '\n'.join(f'{r.source.name}: {r.error}' for r in failed[:15])
-        if target is logic.SPOTIFY and self.explicit_export.isChecked():
+        if target is logic.SPOTIFY and choice is not None and choice.explicit:
             text += '\n\nThe Explicit tag was written, but Spotify won’t show an E badge for local files.'
         box.setText(text)
         open_button = box.addButton('Open folder', QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
         if box.clickedButton() is open_button:
-            show_in_explorer(done[0].path if done else report)
+            show_in_explorer(folder or report)
 
     def cancel(self):
         if self.job is not None:

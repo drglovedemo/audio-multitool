@@ -66,6 +66,7 @@ def build_qss(p: dict) -> str:
 * {{ font-family: {FONT}; font-size: 10pt; color: {p['text']}; }}
 QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
+QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't black */
 QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 6px 8px; }}
 
 /* text */
