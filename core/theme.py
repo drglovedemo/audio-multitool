@@ -28,7 +28,7 @@ QLabel[role="heading"] {{ color: {DIM}; font-weight: 600; letter-spacing: 1px; }
 QLabel[role="dim"] {{ color: {DIM}; }}
 QLabel[role="error"] {{ color: {ERROR}; }}
 QLabel[role="ok"] {{ color: {TEAL}; }}
-QFrame[role="panel"] {{ background: {PANEL}; border-radius: 8px; }}
+QFrame[role="panel"] {{ background: {PANEL}; border-radius: 9px; }}
 QTabWidget::pane {{ border: none; background: {BACK}; }}
 QTabBar::tab {{ background: {PANEL}; color: {DIM}; padding: 9px 18px; margin-right: 2px;
                border-top-left-radius: 6px; border-top-right-radius: 6px; }}
@@ -49,6 +49,13 @@ QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabl
 QComboBox QAbstractItemView {{ background: {INPUT}; border: 1px solid {BORDER}; selection-background-color: {SELECT}; }}
 QCheckBox, QRadioButton {{ spacing: 7px; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 15px; height: 15px; }}
+QCheckBox::indicator, QRadioButton::indicator {{ background: {INPUT}; border: 1px solid #5d6b7e; }}
+QCheckBox::indicator {{ border-radius: 3px; }}
+QRadioButton::indicator {{ border-radius: 9px; }}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {TEAL}; }}
+QCheckBox::indicator:checked {{ background: {TEAL}; border-color: {TEAL}; }}
+QRadioButton::indicator:checked {{ background: {TEAL}; border: 4px solid {INPUT}; outline: none; }}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{ background: {PANEL}; border-color: {BORDER}; }}
 QTableView, QTreeView, QListView, QTreeWidget, QTableWidget {{
     background: {BACK}; alternate-background-color: #161c26; border: 1px solid {BORDER}; border-radius: 4px;
     gridline-color: {BORDER}; selection-background-color: {SELECT}; selection-color: white; }}

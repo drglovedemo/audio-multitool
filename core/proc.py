@@ -7,6 +7,7 @@ download also stops the ffmpeg it started.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -169,4 +170,9 @@ def version(name: str) -> str:
     flag = '--version' if name in ('yt-dlp', 'deno') else '-version'
     result = run([exe(name), flag], timeout=30)
     text = (result.stdout or result.stderr).strip()
-    return text.splitlines()[0] if text else '(no version output)'
+    if not text:
+        return '(no version output)'
+    first = text.splitlines()[0]
+    # 'ffmpeg version N-1219... Copyright (c) ...' -> 'N-1219...'
+    match = re.match(r'\S+ version (\S+)', first)
+    return match.group(1) if match else first
