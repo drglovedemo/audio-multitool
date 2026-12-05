@@ -294,3 +294,14 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     assert tab.table.item(0, 0).text() == 'Soulhack' and tab.table.item(0, 1).text() == '1 downloaded'
     assert tab.table.item(0, 5).text() == 'Albums\\Soulhack'
     assert len(tab.finished_files) == 1 and tab.send_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_open_albums_folder_button(tab, monkeypatch):
+    from core.safety import current_guard
+    from tools.downloader import ui
+    opened = []
+    monkeypatch.setattr(ui, 'show_in_explorer', opened.append)
+    tab.albums_button.click()
+    albums = current_guard().root / safety.ALBUMS
+    assert opened == [albums] and albums.is_dir()

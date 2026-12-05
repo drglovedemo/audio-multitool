@@ -9,6 +9,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.55 — 5 December 2026
+
+- **New: Open Albums folder** button at the bottom of the Download tab, next to Open folder. It opens the `Albums` folder where Download as album saves its albums (and makes the folder if it isn't there yet).
+
 ## V2.5 — 5 December 2026
 
 - **Export for Apple Music / Export for Spotify now save first, then ask.** Clicking either button:
