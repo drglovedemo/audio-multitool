@@ -229,10 +229,14 @@ def test_artwork_saves_once_per_cover(guard, monkeypatch):
     result = logic.artwork('https://soundcloud.com/artist/sets/my-set', guard, fetcher=fake_fetch,
                            on_update=lambda item: updates.append(item.status))
     assert not result.errors and result.kind == 'artwork'
-    assert [p.name for p in result.files] == ['Artist - Song 1.png', 'Artist - Song 3.jpg']
+    assert [p.name for p in result.files] == ['My Set.png', 'Artist - Song 3.jpg']
     assert all(p.parent == guard.folder('Artwork', 'My Set') and guard.is_own(p) for p in result.files)
-    assert result.skipped == 1 and result.items[1].status.startswith('Same artwork as')
-    assert result.items[0].status == 'Done · 1400×1400'
+    assert result.skipped == 1 and result.items[1].status == 'Same cover as My Set.png'
+    assert result.items[0].status == 'Done (set cover) · 1400×1400'
+    assert result.items[0].file == str(result.files[0])
+    names = sorted(p.name for p in guard.folder('Artwork', 'My Set').iterdir())
+    assert names == ['Artist - Song 3.jpg', 'My Set.png']
+    assert sorted(Path(e['path']).name for e in guard.entries()) == names
     assert result.files[0].read_bytes() == PNG_1400
     assert not [p for p in guard.folder('Artwork').iterdir() if p.name.startswith('.multitool-')]
 
