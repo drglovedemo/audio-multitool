@@ -90,6 +90,7 @@ REAL_OUTPUT = [
     'MT_PP {"status": "started", "postprocessor": "ExtractAudio"}',
     'MT_FILE "C:\\\\Out\\\\jawed - Me at the zoo.m4a"',
     '[download] abc123: has already been recorded in the archive',
+    '[download] 2279638496: sixbill - house on it (cade + zuko) has already been recorded in the archive',
 ]
 
 
@@ -103,8 +104,9 @@ def test_output_parser():
     first = result.items[0]
     assert first.title == 'Me at the zoo' and first.status == 'Done' and first.progress == 100
     assert result.files == [Path('C:/Out/jawed - Me at the zoo.m4a')]
-    assert result.skipped == 1 and result.items[1].status.startswith('Skipped')
-    assert result.items[2].status == 'Failed' and result.items[2].error == 'Private video'
+    assert result.skipped == 2 and result.items[1].status.startswith('Skipped')
+    assert result.items[2].title == 'sixbill - house on it (cade + zuko)' and result.items[2].id == '2279638496'
+    assert result.items[3].status == 'Failed' and result.items[3].error == 'Private video'
     assert result.errors == ['Private video']
     assert any(u.progress == 25 for u in updates) or True
 
@@ -288,3 +290,42 @@ def test_tab_artwork_section(qtbot, monkeypatch, isolated_settings):
     assert tab.table.item(0, 1).text() == '1 artwork saved'
     assert not tab.finished_files and not tab.send_button.isEnabled()
     assert '1 artwork image(s) saved' in tab.summary.text()
+
+
+def test_download_again_skips_history(tmp_path):
+    normal = args_for(logic.Request(ZOO), tmp_path)
+    again = args_for(logic.Request(ZOO, use_history=False), tmp_path)
+    assert '--download-archive' in normal and '--download-archive' not in again
+    assert '--no-overwrites' in again
+
+
+@pytest.mark.gui
+def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+
+    seen = []
+
+    def fake_download(request, guard, on_update, log, cancel):
+        seen.append(request.use_history)
+        if request.use_history:
+            item = logic.Item(id='1', title='Song', status='Skipped: downloaded before', progress=100.0)
+            on_update(item)
+            return logic.Result(request.url, items=[item], skipped=1)
+        return logic.Result(request.url, files=[Path(__file__)])
+
+    monkeypatch.setattr(logic, 'download', fake_download)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    tab = DownloaderTab(ctx)
+    qtbot.addWidget(tab)
+    tab.urls.setPlainText('https://soundcloud.com/a/b')
+    tab.start()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert tab.table.item(0, 1).text() == '0 downloaded, 1 downloaded before'
+    tab.download_again(tab.batch_urls[0])
+    qtbot.waitUntil(lambda: len(seen) == 2 and tab.start_button.isEnabled(), timeout=10000)
+    assert seen == [True, False]
+    assert tab.table.item(tab.url_rows[1], 1).text() == '1 downloaded'

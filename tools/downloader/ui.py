@@ -5,9 +5,9 @@ import dataclasses
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtGui import QAction, QColor, QGuiApplication
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QTableWidget,
+                               QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import safety, theme
@@ -40,6 +40,7 @@ class DownloaderTab(QWidget):
         self.url_rows: dict[int, int] = {}                # url index -> table row
         self.finished_files: list[Path] = []
         self.batch_urls: list[str] = []
+        self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
         self.artwork_count = 0
 
         opts = logic.options()
@@ -112,6 +113,8 @@ class DownloaderTab(QWidget):
         for column, width in ((1, 200), (2, 150), (3, 90), (4, 60)):
             self.table.setColumnWidth(column, width)
         self.table.doubleClicked.connect(self._reveal_row)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
         EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
@@ -206,6 +209,33 @@ class DownloaderTab(QWidget):
         self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
                   f'Download {len(urls)} link(s)', 'Downloading…')
 
+    def download_again(self, url: str):
+        """Download a link even if it is in the download history (files on disk are still never replaced)."""
+        if self.job is not None and self.job.active:
+            self.summary.setText('Wait for the current downloads to finish first.')
+            return
+        request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(),
+                                logic.PLAYLIST_VIDEO if logic.is_video_in_playlist(url) else None,
+                                use_history=False)
+        self._run([url], [request], lambda request, guard, **kw: logic.download(request, guard, **kw),
+                  'Download again: 1 link', 'Downloading again…')
+
+    def _context_menu(self, point):
+        row = self.table.rowAt(point.y())
+        index = next((i for i, r in self.url_rows.items() if r == row), None)
+        if index is None or self.batch_kinds[index] != 'download':
+            return
+        url = self.batch_urls[index]
+        menu = QMenu(self)
+        again = QAction('Download again (even if downloaded before)', menu)
+        again.triggered.connect(lambda: self.download_again(url))
+        again.setEnabled(not (self.job is not None and self.job.active))
+        menu.addAction(again)
+        copy = QAction('Copy link', menu)
+        copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
+        menu.addAction(copy)
+        menu.exec(self.table.viewport().mapToGlobal(point))
+
     def start_artwork(self):
         if self.job is not None and self.job.active:
             return
@@ -222,12 +252,13 @@ class DownloaderTab(QWidget):
         if other:
             self.ctx.log(f'Skipped {len(other)} non-SoundCloud link(s) for artwork.')
         self._run(urls, urls, lambda url, guard, **kw: logic.artwork(url, guard, **kw),
-                  f'Artwork for {len(urls)} link(s)', 'Getting artwork…')
+                  f'Artwork for {len(urls)} link(s)', 'Getting artwork…', kind='artwork')
 
-    def _run(self, urls, requests, run_one, name: str, message: str):
+    def _run(self, urls, requests, run_one, name: str, message: str, kind: str = 'download'):
         """Run one job that handles each request in turn, showing progress in the table."""
         base = len(self.batch_urls)
         self.batch_urls.extend(urls)
+        self.batch_kinds.extend([kind] * len(urls))
         for offset, url in enumerate(urls):
             self.url_rows[base + offset] = self._add_row(url, 'Waiting', bold=True)
         guard = self.ctx.guard()
@@ -354,7 +385,7 @@ class DownloaderTab(QWidget):
         self.send_button.setEnabled(bool(self.finished_files))
         parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
         if result.skipped:
-            parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} already had')
+            parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} downloaded before')
         if result.errors:
             parts.append(f'{len(result.errors)} failed')
         if row is not None:
@@ -380,6 +411,7 @@ class DownloaderTab(QWidget):
         self.rows.clear()
         self.url_rows.clear()
         self.batch_urls.clear()
+        self.batch_kinds.clear()
 
     def send_to_library(self):
         files = [str(p) for p in self.finished_files if Path(p).is_file()]

@@ -9,6 +9,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V1.3 — 5 December 2026
+
+- **Fixed: songs you downloaded before showed "100%, 0 downloaded" with no explanation.** The app keeps a download history (including your old downloaders' history) and skips songs already in it. A newer yt-dlp changed the wording of its "skipped" message, so the app missed it. Skipped songs now show their title and "Skipped: downloaded before", and the link says "… downloaded before".
+- **New: Download again.** Right-click a link's row and choose **Download again** to get it even if it's in the history. Existing files are never replaced: if the song is still in your Downloads folder, it's left as it is and marked "file already exists".
+
 ## V1.2 — 5 December 2026
 
 - **SoundCloud artwork now works for DRM-protected tracks and albums.** Before, the whole track was skipped because its audio is protected. Now the tool reads the track's public details and saves just the artwork. The audio is never touched.
