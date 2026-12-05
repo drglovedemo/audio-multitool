@@ -1,0 +1,144 @@
+"""Convert tool: form → settings, batches, stream choice, cover art (rest of audio-converter-codex/verify.py)."""
+import pytest
+
+from conftest import ffmpeg, snapshot
+from core import media, safety
+from core.errors import Cancelled, ConversionError
+from core.proc import CancelToken
+from tools.converter import logic
+
+
+@pytest.fixture(scope='module')
+def engine():
+    return logic.get_engine()
+
+
+def audio(path):
+    return media.first_audio(media.probe(path))
+
+
+def test_presets_and_pcm_bit_depth():
+    assert logic.build_settings(logic.Choice(preset='FLAC')).encoder == 'flac'
+    wav = logic.build_settings(logic.Choice(preset='WAV / PCM', bits='24'))
+    aiff = logic.build_settings(logic.Choice(preset='AIFF / PCM', bits='32'))
+    assert (wav.encoder, wav.extension) == ('pcm_s24le', 'wav') and aiff.encoder == 'pcm_s32be'
+    mp3 = logic.build_settings(logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount='256', rate='44100',
+                                            channels='2'))
+    assert (mp3.bitrate, mp3.rate, mp3.channels, mp3.quality) == (256, 44100, 2, None)
+    q = logic.build_settings(logic.Choice(preset='Ogg Vorbis', mode=logic.QUALITY_MODE, amount='6.5'))
+    assert q.quality == 6.5 and q.bitrate is None
+    adv = logic.build_settings(logic.Choice(preset=logic.ADVANCED, encoder='tta', muxer='tta', extension='.tta'))
+    assert (adv.encoder, adv.muxer, adv.extension) == ('tta', 'tta', 'tta')
+
+
+@pytest.mark.parametrize('choice, message', [
+    (logic.Choice(rate='fast'), 'Sample rate must be a number'),
+    (logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount=''), 'Type a bitrate'),
+    (logic.Choice(preset='Nope'), 'Unknown preset'),
+    (logic.Choice(preset=logic.ADVANCED, encoder='', muxer='flac'), 'Choose an encoder'),
+])
+def test_form_mistakes_are_explained(choice, message):
+    with pytest.raises(ConversionError, match=message):
+        logic.build_settings(choice)
+
+
+def test_modes_and_notes():
+    assert logic.modes_for('flac') == [logic.DEFAULT]
+    assert logic.modes_for('libmp3lame') == [logic.DEFAULT, logic.BITRATE_MODE, logic.QUALITY_MODE]
+    assert 'lower is better' in logic.note_for(logic.Choice(preset='MP3', mode=logic.QUALITY_MODE))
+
+
+def test_options_are_remembered():
+    logic.save_options(preset='Opus', mode=logic.BITRATE_MODE, amount='160')
+    saved = logic.options()
+    assert (saved['preset'], saved['amount'], saved['rate']) == ('Opus', '160', 'Preserve')
+
+
+def test_collect_and_inspect(sources, tmp_path):
+    (sources / 'readme.txt').write_text('x')
+    files, skipped = logic.collect([sources, tmp_path / 'gone.wav'])
+    names = {f.name for f in files}
+    assert 'tone.flac' in names and 'readme.txt' not in names and 'red.jpg' not in names
+    assert skipped == ['gone.wav (not found)']
+    item = logic.inspect(sources / 'tone.m4a')
+    assert item.stream_index == item.streams[0]['index'] and 'aac' in logic.describe(item.streams[0])
+    video = tmp_path / 'silent.mkv'
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=blue:s=32x32:d=0.1', '-c:v', 'ffv1', video)
+    with pytest.raises(ConversionError, match='no audio'):
+        logic.inspect(video)
+
+
+def test_batch_continues_after_a_bad_file(engine, sources, guard):
+    before = snapshot(sources)
+    bad = sources / 'not audio.txt'
+    bad.write_text('not audio')
+    items = [logic.Item(bad), logic.inspect(sources / 'tone.wav'), logic.inspect(sources / 'tone.mp3')]
+    statuses = {}
+    outputs = logic.convert_many(items, logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine,
+                                 on_status=lambda i, text: statuses.__setitem__(i, text))
+    assert outputs[0] is None and statuses[0].startswith('Failed')
+    assert all(p.parent == guard.root / safety.CONVERTED for p in outputs[1:])
+    assert [audio(p)['codec_name'] for p in outputs[1:]] == ['flac', 'flac']
+    assert statuses[1].startswith('Done → tone.flac') and 'cannot restore' in statuses[2]
+    bad.unlink()
+    assert snapshot(sources) == before
+
+
+def test_second_audio_stream_can_be_chosen(engine, sources, tmp_path, guard):
+    multi = tmp_path / 'two streams.mka'
+    ffmpeg('-i', sources / 'tone.wav', '-f', 'lavfi', '-i', 'sine=sample_rate=48000:duration=1',
+           '-map', '0:a', '-map', '1:a', '-c:a', 'flac', multi)
+    item = logic.inspect(multi)
+    assert len(item.streams) == 2
+    item.stream_index = item.streams[1]['index']
+    [out] = logic.convert_many([item], logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine)
+    assert audio(out)['sample_rate'] == '48000' and audio(out)['channels'] == 1
+
+
+def test_cover_art_kept_or_reported(engine, sources, tmp_path, guard):
+    covered = tmp_path / 'covered.mp3'
+    ffmpeg('-i', sources / 'tone.mp3', '-i', sources / 'red.jpg', '-map', '0:a', '-map', '1:v', '-c', 'copy',
+           '-disposition:v:0', 'attached_pic', covered)
+    item = logic.inspect(covered)
+    [flac] = logic.convert_many([item], logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine)
+    assert media.cover_streams(media.probe(flac))
+    statuses = {}
+    [wav] = logic.convert_many([item], logic.build_settings(logic.Choice(preset='WAV / PCM')), guard, engine=engine,
+                               on_status=lambda i, text: statuses.__setitem__(i, text))
+    assert wav and 'Cover art is not supported' in statuses[0]
+
+
+def test_advanced_encoder_and_rejections(engine, sources, guard):
+    item = logic.inspect(sources / 'tone.wav')
+    adv = logic.build_settings(logic.Choice(preset=logic.ADVANCED, encoder='tta', muxer='tta', extension='tta'))
+    [out] = logic.convert_many([item], adv, guard, engine=engine)
+    assert audio(out)['codec_name'] == 'tta'
+    bad = logic.build_settings(logic.Choice(preset=logic.ADVANCED, encoder='flac', muxer='mp3', extension='mp3'))
+    statuses = {}
+    assert logic.convert_many([item], bad, guard, engine=engine,
+                              on_status=lambda i, text: statuses.__setitem__(i, text)) == [None]
+    assert 'rejected' in statuses[0]
+    with pytest.raises(ConversionError):
+        logic.convert_many([item], logic.build_settings(logic.Choice(preset=logic.ADVANCED, encoder='nope',
+                                                                     muxer='flac', extension='flac')),
+                           guard, engine=engine)
+
+
+def test_cancel_stops_the_batch(engine, sources, guard):
+    token = CancelToken()
+    items = [logic.inspect(sources / 'tone.wav')] * 2
+
+    def status(index, text):
+        if text.startswith('Done'):
+            token.cancel()
+
+    with pytest.raises(Cancelled):
+        logic.convert_many(items, logic.build_settings(logic.Choice(preset='FLAC')), guard, engine=engine,
+                           cancel=token, on_status=status)
+    assert len(list((guard.root / safety.CONVERTED).glob('*.flac'))) == 1
+    assert not list((guard.root / safety.CONVERTED).glob('.multitool-*'))
+
+
+def test_capabilities_text(engine):
+    text = logic.capabilities_text(engine)
+    assert 'flac' in text and 'Audio encoders' in text
