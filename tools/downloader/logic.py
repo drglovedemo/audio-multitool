@@ -63,7 +63,8 @@ ERRORS = [
     ('unable to download', 'Download failed (network?)'),
 ]
 
-_ARCHIVE_SKIP = re.compile(r'\[download\] (.+?): has already been recorded in the archive')
+# Older yt-dlp: '[download] ID: has already…'; newer: '[download] ID: Title has already…'
+_ARCHIVE_SKIP = re.compile(r'\[download\] ([^:\s]+):\s*(.*?)\s*has already been recorded in the archive')
 _EXISTS = re.compile(r'\[download\] (.+?) has already been downloaded')
 
 
@@ -155,6 +156,7 @@ class Request:
     mode: str = 'audio'                 # 'audio' or 'video'
     audio_rule: str = 'm4a_else_mp3'
     playlist: str | None = None         # None (yt-dlp default), PLAYLIST_VIDEO or PLAYLIST_ALL
+    use_history: bool = True            # False: download again even if it was downloaded before
 
 
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
@@ -174,9 +176,10 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args += VIDEO_ARGS
         template = VIDEO_TEMPLATE
     args += ['--embed-metadata', '--embed-thumbnail', '--convert-thumbnails', 'jpg',
-             '--download-archive', str(archive or archive_path(request.mode)),
              '--no-overwrites', '--no-post-overwrites',
              '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', template]
+    if request.use_history:
+        args += ['--download-archive', str(archive or archive_path(request.mode))]
     try:
         args += ['--ffmpeg-location', ffmpeg or proc.exe('ffmpeg')]
     except MultitoolError:
@@ -312,8 +315,8 @@ class OutputParser:
             skip = _ARCHIVE_SKIP.search(line)
             if skip:
                 self.result.skipped += 1
-                self.result.items.append(Item(id=skip[1], title=skip[1], status='Skipped (already downloaded)',
-                                              progress=100.0))
+                self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
+                                              status='Skipped: downloaded before (right-click the link to get it again)'))
                 self.on_update(self.result.items[-1])
             elif _EXISTS.search(line):
                 item = self._item()
