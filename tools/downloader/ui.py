@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QHeaderView,
                                QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -17,6 +17,7 @@ from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, pag
                           style_table)
 
 from . import logic
+from .album_ui import AlbumDialog
 
 COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File']
 
@@ -80,6 +81,11 @@ class DownloaderTab(QWidget):
         self.cancel_button = button('Cancel', self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         row.addWidget(self.cancel_button)
+        self.album_button = button('Download as album', self.start_album, None,
+                                   'Download the links (a set, a playlist or single tracks) into one folder in '
+                                   '“Albums”,\nnumbered and tagged as one album, with an optional cover. '
+                                   'Always audio.')
+        row.addWidget(self.album_button)
         self.start_button = button('Download', self.start, 'primary')
         row.addWidget(self.start_button)
         layout.addLayout(row)
@@ -236,6 +242,24 @@ class DownloaderTab(QWidget):
         menu.addAction(copy)
         menu.exec(self.table.viewport().mapToGlobal(point))
 
+    def start_album(self):
+        """Ask which tracks make the album (and its name and cover), then download them into Albums."""
+        if self.job is not None and self.job.active:
+            return
+        urls = logic.parse_urls(self.urls.toPlainText())
+        if not urls:
+            self.summary.setText('Paste the album’s links first: a set, a playlist or single tracks.')
+            return
+        dialog = AlbumDialog(self, self.ctx, urls, playlist=self.playlist.currentData(),
+                             audio_rule=self.rule.currentData())
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        album = dialog.album()
+        self.urls.clear()
+        self._run([album.name], [album], lambda album, guard, **kw: logic.download_album(album, guard, **kw),
+                  f'Album “{album.name}” ({len(album.tracks)} tracks)', f'Downloading the album “{album.name}”…',
+                  kind='album')
+
     def start_artwork(self):
         if self.job is not None and self.job.active:
             return
@@ -299,6 +323,7 @@ class DownloaderTab(QWidget):
         # on_done is connected before the job starts, so a job that ends at once still re-enables the buttons.
         self.job = self.ctx.jobs.submit(name, 'Download', work, on_done=self._job_finished)
         self.start_button.setEnabled(False)
+        self.album_button.setEnabled(False)
         self.art_button.setEnabled(False)
         self.cancel_button.setVisible(True)
         self.summary.setText(message)
@@ -309,6 +334,7 @@ class DownloaderTab(QWidget):
 
     def _job_finished(self, _result):
         self.start_button.setEnabled(True)
+        self.album_button.setEnabled(True)
         self.art_button.setEnabled(True)
         self.cancel_button.setVisible(False)
         state = self.job.state if self.job else ''
@@ -408,6 +434,12 @@ class DownloaderTab(QWidget):
             bar.setValue(100)
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(f'Failed: {result.errors[0]}')
+            if result.kind == 'album' and files:
+                folder = files[0].parent
+                cell = self.table.item(row, 5)
+                cell.setText(f'{safety.ALBUMS}\\{folder.name}')
+                cell.setToolTip(str(folder))
+                cell.setData(Qt.ItemDataRole.UserRole, str(folder))
 
     def _reveal_row(self, index):
         cell = self.table.item(index.row(), 5)

@@ -130,10 +130,11 @@ QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px;
     selection-background-color: {p['selection']}; outline: 0; }}
 QCheckBox {{ spacing: 8px; }}
-QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; background: {p['raised']};
-    border: 1px solid {p['muted']}; }}
-QCheckBox::indicator:hover {{ border-color: {p['primary']}; }}
-QCheckBox::indicator:checked {{ background: {p['primary']}; border-color: {p['primary']}; }}
+QCheckBox::indicator, QListView::indicator {{ width: 16px; height: 16px; border-radius: 4px;
+    background: {p['raised']}; border: 1px solid {p['muted']}; }}
+QCheckBox::indicator:hover, QListView::indicator:hover {{ border-color: {p['primary']}; }}
+QCheckBox::indicator:checked, QListView::indicator:checked {{ background: {p['primary']};
+    border-color: {p['primary']}; }}
 
 /* tables */
 QTableView, QTreeView, QListView {{ background: {p['background']}; border: 1px solid {p['line']}; border-radius: 8px;
