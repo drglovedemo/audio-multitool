@@ -35,6 +35,15 @@ def pythonw() -> Path:
     return candidate if candidate.is_file() else Path(sys.executable)
 
 
+def desktop_folder() -> Path:
+    """The real Desktop (it can be renamed, e.g. 'Escritorio', or moved by OneDrive)."""
+    result = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command',
+                             "[Environment]::GetFolderPath('Desktop')"], capture_output=True, text=True,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    path = Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else None
+    return path if path and path.is_dir() else Path.home() / 'Desktop'
+
+
 def create(folder: Path) -> Path:
     link = folder / 'Audio Multitool.lnk'
     icon = write_icon()
@@ -57,7 +66,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     print(f'created: {create(ROOT)}')
     if args.desktop:
-        desktop = Path(os.environ.get('USERPROFILE', Path.home())) / 'Desktop'
+        desktop = desktop_folder()
         print(f'created: {create(desktop)}')
     return 0
 
