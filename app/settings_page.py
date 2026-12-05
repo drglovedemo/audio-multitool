@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
                                QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import proc, safety
+from core import proc
 from core.errors import MultitoolError
 from core.toolkit import Context
 from core.widgets import button, label, page, set_role, show_in_explorer

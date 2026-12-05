@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import sys
 import traceback
-from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QHBoxLayout, QMainWindow, QPlainTextEdit, QSplitter, QTabWidget, QVBoxLayout,
@@ -116,7 +115,7 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
-            index = self.tabs.addTab(widget, spec.title)
+            index = self.tabs.addTab(widget, spec.title.replace('&', '&&'))
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
 
@@ -176,17 +175,17 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage('ffmpeg, ffprobe and yt-dlp found. Ready.')
 
     def closeEvent(self, event):
+        for widget in self.tool_widgets.values():
+            check = getattr(widget, 'can_close', None)
+            if check and not check():
+                event.ignore()
+                return
         active = self.jobs.active()
         if active and not confirm(self, 'Audio Multitool',
                                   f'{len(active)} job(s) are still running. Cancel them and close?'):
             event.ignore()
             return
         self.jobs.cancel_all()
-        for widget in self.tool_widgets.values():
-            check = getattr(widget, 'can_close', None)
-            if check and not check():
-                event.ignore()
-                return
         event.accept()
 
 

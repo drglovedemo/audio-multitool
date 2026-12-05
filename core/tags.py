@@ -36,7 +36,17 @@ SUPPORTED_EXTENSIONS = ('.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg',
 
 
 class _Keep:
+    """A single marker object; copies (e.g. of a track handed to a background job) stay the same object."""
     def __repr__(self):
+        return 'KEEP'
+
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
+
+    def __reduce__(self):
         return 'KEEP'
 
 
