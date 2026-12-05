@@ -1,0 +1,112 @@
+"""User settings, stored as JSON in %APPDATA%\\Audio Multitool\\settings.json.
+
+Set the AUDIO_MULTITOOL_CONFIG environment variable to use a different file
+(the tests do this so they never touch your real settings).
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import threading
+from pathlib import Path
+
+APP_NAME = 'Audio Multitool'
+
+DEFAULTS = {
+    'output_root': str(Path.home() / 'Music' / APP_NAME),
+    # Optional full paths; empty means "find it on PATH".
+    'tool_paths': {'ffmpeg': '', 'ffprobe': '', 'yt-dlp': ''},
+}
+
+
+def config_path() -> Path:
+    override = os.environ.get('AUDIO_MULTITOOL_CONFIG')
+    if override:
+        return Path(override)
+    base = os.environ.get('APPDATA') or str(Path.home())
+    return Path(base) / APP_NAME / 'settings.json'
+
+
+def _merge(defaults, saved):
+    result = copy.deepcopy(defaults)
+    for key, value in saved.items():
+        if isinstance(value, dict) and isinstance(result.get(key), dict):
+            result[key] = _merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+class Settings:
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path else config_path()
+        self._lock = threading.RLock()
+        self._data = copy.deepcopy(DEFAULTS)
+        self._listeners = []
+        self.load()
+
+    def load(self):
+        with self._lock:
+            try:
+                saved = json.loads(self.path.read_text('utf-8'))
+                if isinstance(saved, dict):
+                    self._data = _merge(DEFAULTS, saved)
+            except (OSError, ValueError):
+                self._data = copy.deepcopy(DEFAULTS)
+
+    def save(self):
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_suffix('.tmp')
+            temp.write_text(json.dumps(self._data, indent=2, ensure_ascii=False), 'utf-8')
+            os.replace(temp, self.path)
+
+    def get(self, key, default=None):
+        with self._lock:
+            return copy.deepcopy(self._data.get(key, default))
+
+    def set(self, key, value):
+        with self._lock:
+            self._data[key] = copy.deepcopy(value)
+            self.save()
+        for listener in list(self._listeners):
+            listener(key)
+
+    def section(self, name: str, defaults: dict | None = None) -> dict:
+        """A tool's own settings block, merged over the tool's defaults."""
+        saved = self.get(name, {}) or {}
+        return _merge(defaults or {}, saved if isinstance(saved, dict) else {})
+
+    def update_section(self, name: str, **values):
+        with self._lock:
+            block = self._data.get(name)
+            if not isinstance(block, dict):
+                block = {}
+            block.update(copy.deepcopy(values))
+            self._data[name] = block
+            self.save()
+        for listener in list(self._listeners):
+            listener(name)
+
+    def on_change(self, listener):
+        self._listeners.append(listener)
+
+
+_current: Settings | None = None
+_current_lock = threading.Lock()
+
+
+def current() -> Settings:
+    global _current
+    with _current_lock:
+        if _current is None or _current.path != config_path():
+            _current = Settings()
+        return _current
+
+
+def reset():
+    """Forget the cached settings (used by tests)."""
+    global _current
+    with _current_lock:
+        _current = None

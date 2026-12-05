@@ -1,0 +1,164 @@
+"""Running ffmpeg, ffprobe and yt-dlp.
+
+Programs are always started directly (never through a shell), without a console
+window, with UTF-8 text. Cancelling kills the whole process tree, so a yt-dlp
+download also stops the ffmpeg it started.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+from . import settings
+from .errors import Cancelled, ProcessFailed, ToolMissing
+
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
+
+
+def exe(name: str) -> str:
+    """Full path of an external program: the path set in Settings, else PATH."""
+    configured = (settings.current().get('tool_paths') or {}).get(name) or ''
+    if configured:
+        if Path(configured).is_file():
+            return str(Path(configured))
+        found = shutil.which(configured)
+        if found:
+            return found
+        raise ToolMissing(f'{name}: the path set in Settings does not exist: {configured}')
+    found = shutil.which(name)
+    if not found:
+        raise ToolMissing(f'{name} was not found on PATH. Install it, or set its full path in Settings.')
+    return found
+
+
+def kill_tree(process: subprocess.Popen):
+    if process.poll() is not None:
+        return
+    if os.name == 'nt':
+        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                       capture_output=True, creationflags=NO_WINDOW)
+    if process.poll() is None:
+        process.kill()
+
+
+class CancelToken:
+    """Shared between a job and the programs it runs. cancel() stops all of them."""
+
+    def __init__(self):
+        self._event = threading.Event()
+        self._lock = threading.Lock()
+        self._processes: set[subprocess.Popen] = set()
+
+    @property
+    def cancelled(self) -> bool:
+        return self._event.is_set()
+
+    def cancel(self):
+        self._event.set()
+        with self._lock:
+            processes = list(self._processes)
+        for process in processes:
+            kill_tree(process)
+
+    def check(self):
+        if self._event.is_set():
+            raise Cancelled()
+
+    def attach(self, process: subprocess.Popen):
+        with self._lock:
+            self._processes.add(process)
+        if self._event.is_set():
+            kill_tree(process)
+
+    def detach(self, process: subprocess.Popen):
+        with self._lock:
+            self._processes.discard(process)
+
+
+def _tail(text: str, lines: int = 6) -> str:
+    return '\n'.join(text.strip().splitlines()[-lines:])
+
+
+def _env():
+    env = dict(os.environ)
+    env['PYTHONUTF8'] = '1'
+    env['PYTHONIOENCODING'] = 'utf-8'
+    return env
+
+
+def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None,
+        check: bool = True) -> subprocess.CompletedProcess:
+    """Run a program to completion and return its decoded output."""
+    args = [str(a) for a in args]
+    if cancel:
+        cancel.check()
+    try:
+        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env())
+    except OSError as error:
+        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+    if cancel:
+        cancel.attach(process)
+    try:
+        out, err = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(process)
+        process.communicate()
+        raise ProcessFailed(f'{Path(args[0]).stem} took longer than {timeout} s and was stopped.')
+    finally:
+        if cancel:
+            cancel.detach(process)
+    result = subprocess.CompletedProcess(args, process.returncode,
+                                         out.decode('utf-8', 'replace'), err.decode('utf-8', 'replace'))
+    if cancel:
+        cancel.check()
+    if check and result.returncode:
+        raise ProcessFailed(f'{Path(args[0]).stem} failed (exit code {result.returncode}): '
+                            f'{_tail(result.stderr or result.stdout)}')
+    return result
+
+
+def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None = None) -> int:
+    """Run a program, calling on_stdout/on_stderr with each output line as it arrives.
+
+    Returns the exit code. Raises Cancelled if the token was cancelled.
+    """
+    args = [str(a) for a in args]
+    if cancel:
+        cancel.check()
+    try:
+        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env(),
+                                   text=True, encoding='utf-8', errors='replace', bufsize=1)
+    except OSError as error:
+        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+    if cancel:
+        cancel.attach(process)
+
+    def pump(pipe, callback):
+        for line in pipe:
+            if callback:
+                callback(line.rstrip('\r\n'))
+
+    reader = threading.Thread(target=pump, args=(process.stderr, on_stderr), daemon=True)
+    reader.start()
+    try:
+        pump(process.stdout, on_stdout)
+        process.wait()
+        reader.join()
+    finally:
+        if process.poll() is None:
+            kill_tree(process)
+            process.wait()
+        reader.join(timeout=5)
+        process.stdout.close()
+        process.stderr.close()
+        if cancel:
+            cancel.detach(process)
+    if cancel:
+        cancel.check()
+    return process.returncode

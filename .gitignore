@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local, per-user files
+settings.json
+*.lnk
+*.ico
+
+# Never commit music, video or pictures. Tests generate their own fixtures in a
+# temporary folder, and the app writes its output outside this repository.
+*.mp3
+*.m4a
+*.m4b
+*.mp4
+*.aac
+*.flac
+*.ogg
+*.oga
+*.opus
+*.wav
+*.aif
+*.aiff
+*.wma
+*.wv
+*.webm
+*.mkv
+*.mov
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.part
+*.ytdl

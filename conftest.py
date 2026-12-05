@@ -1,0 +1,113 @@
+"""Shared test fixtures.
+
+Audio fixtures are generated with ffmpeg in a temporary folder. The user's own
+sample songs (audio-tagger-codex/test-samples) are only ever *copied* into a
+temporary folder. Tests never touch the real settings, library or output folder.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent
+SAMPLES = ROOT.parent / 'audio-tagger-codex' / 'test-samples'
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+
+FORMATS = {
+    'mp3': ['-c:a', 'libmp3lame', '-q:a', '4'],
+    'm4a': ['-c:a', 'aac', '-b:a', '128k'],
+    'flac': ['-c:a', 'flac'],
+    'wav': ['-c:a', 'pcm_s16le'],
+    'ogg': ['-c:a', 'libvorbis'],
+    'opus': ['-c:a', 'libopus'],
+    'wma': ['-c:a', 'wmav2'],
+    'aiff': ['-c:a', 'pcm_s16be'],
+    'aac': ['-c:a', 'aac', '-f', 'adts'],
+}
+
+
+def pytest_addoption(parser):
+    parser.addoption('--online', action='store_true', help='also run tests that use the internet')
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption('--online'):
+        return
+    skip = pytest.mark.skip(reason='needs --online')
+    for item in items:
+        if 'online' in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    """Every test gets its own settings file and output folder."""
+    from core import settings
+    monkeypatch.setenv('AUDIO_MULTITOOL_CONFIG', str(tmp_path / 'settings' / 'settings.json'))
+    settings.reset()
+    settings.current().set('output_root', str(tmp_path / 'Output'))
+    yield settings.current()
+    settings.reset()
+
+
+def ffmpeg(*args):
+    subprocess.run([shutil.which('ffmpeg'), '-hide_banner', '-v', 'error', '-nostdin', '-y', *map(str, args)],
+                   check=True, capture_output=True, creationflags=NO_WINDOW)
+
+
+def make_tone(path: Path, *, seconds=2.0, rate=44100, channels=2, frequency=440, extra=(), metadata=None):
+    fmt = path.suffix.lstrip('.')
+    meta = []
+    for key, value in (metadata or {}).items():
+        meta += ['-metadata', f'{key}={value}']
+    ffmpeg('-f', 'lavfi', '-i', f'sine=frequency={frequency}:sample_rate={rate}:duration={seconds}',
+           '-ac', channels, *meta, *FORMATS.get(fmt, []), *extra, path)
+    return path
+
+
+@pytest.fixture(scope='session')
+def fixture_dir(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('fixtures')
+    meta = {'title': 'Fixture Title', 'artist': 'Fixture Artist', 'album': 'Fixture Album', 'track': '3/12'}
+    for fmt in FORMATS:
+        make_tone(folder / f'tone.{fmt}', metadata=meta)
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=red:s=64x64', '-frames:v', 1, folder / 'red.jpg')
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=blue:s=48x32', '-frames:v', 1, folder / 'blue.png')
+    return folder
+
+
+@pytest.fixture
+def sources(fixture_dir, tmp_path):
+    """A private copy of every fixture for one test (the test's 'library')."""
+    target = tmp_path / 'Library'
+    shutil.copytree(fixture_dir, target)
+    return target
+
+
+@pytest.fixture
+def samples(tmp_path):
+    """Copies of the user's real test samples, if they exist on this machine."""
+    if not SAMPLES.is_dir():
+        pytest.skip('audio-tagger-codex/test-samples not found')
+    target = tmp_path / 'Samples'
+    shutil.copytree(SAMPLES, target)
+    return target
+
+
+def snapshot(folder: Path) -> dict[str, str]:
+    result = {}
+    for path in sorted(Path(folder).rglob('*')):
+        if path.is_file():
+            result[str(path.relative_to(folder))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return result
+
+
+@pytest.fixture
+def guard(isolated_settings):
+    from core.safety import current_guard
+    return current_guard()

@@ -1,0 +1,10 @@
+# App
+PySide6>=6.12
+mutagen>=1.48
+
+# Tests
+pytest>=9.2
+pytest-qt>=4.5
+
+# External programs (not pip packages; must be on PATH or set in Settings):
+#   ffmpeg + ffprobe, yt-dlp, deno (yt-dlp uses Deno for YouTube)
