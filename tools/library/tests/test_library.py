@@ -1,0 +1,317 @@
+"""Library & Tags logic: batch editing, ordering, saving copies, Apple Music and Spotify exports.
+
+Covers what the old Audio Tagger's PowerShell checks covered (covers, clear art, clear
+metadata, empty tags, genre, preview sort, reorder, Apple export and lengths, MP3 length)
+plus the Spotify export. Every test proves the source files were not changed.
+"""
+import shutil
+from pathlib import Path
+
+import pytest
+from mutagen import id3, mp4
+
+from conftest import FORMATS, ffmpeg, snapshot
+from core import media, safety, tags
+from core.errors import TagError
+from core.proc import CancelToken
+from tools.library import logic
+
+ALL = list(FORMATS)
+
+
+def track(path, **fields) -> logic.Track:
+    t = logic.load_track(path)
+    t.current.update(fields)
+    return t
+
+
+def fake(name, **fields) -> logic.Track:
+    base = {key: '' for key in tags.FIELD_KEYS}
+    base.update(fields)
+    return logic.Track(path=Path(name), format='MP3', kind='id3', can_explicit=True,
+                       original=dict(base), current=dict(base))
+
+
+# ---------- loading ----------
+
+def test_collect_expands_folders_and_skips_unsupported(sources, tmp_path):
+    nested = sources / 'Album' / 'CD1'
+    nested.mkdir(parents=True)
+    shutil.copy(sources / 'tone.mp3', nested / '01 one.mp3')
+    (sources / 'cover.txt').write_text('x')          # inside a folder: ignored silently
+    (tmp_path / 'notes.txt').write_text('x')         # picked by name: reported
+    files, skipped, from_folder = logic.collect([sources, sources / 'tone.flac', tmp_path / 'notes.txt',
+                                                 tmp_path / 'missing.mp3'])
+    names = [f.name for f in files]
+    assert from_folder and '01 one.mp3' in names and names.count('tone.flac') == 1
+    assert not any(n.endswith(('.jpg', '.png', '.txt')) for n in names)
+    assert any('notes.txt' in s for s in skipped) and any('missing.mp3' in s for s in skipped)
+
+
+@pytest.mark.parametrize('fmt', ALL)
+def test_load_reads_every_format(sources, fmt):
+    t = logic.load_track(sources / f'tone.{fmt}')
+    assert t.format and not t.changed
+    t.current['title'] = 'Changed'
+    assert t.changed and t.changes() == {'title': 'Changed'}
+    t.revert()
+    assert not t.changed
+
+
+# ---------- batch editing ----------
+
+def test_keep_shows_for_differences_and_restores_each_value():
+    a, b = fake('a.mp3', artist='A', album='Same'), fake('b.mp3', artist='B', album='Same')
+    assert logic.shared_value([a, b], 'artist') == logic.KEEP_TEXT
+    assert logic.shared_value([a, b], 'album') == 'Same'
+    snap = {id(a): dict(a.current), id(b): dict(b.current)}
+    logic.apply_edit([a, b], 'artist', 'Both', snap)
+    assert a.current['artist'] == b.current['artist'] == 'Both'
+    logic.apply_edit([a, b], 'artist', logic.KEEP_TEXT, snap)
+    assert (a.current['artist'], b.current['artist']) == ('A', 'B')
+    assert not a.changed and not b.changed
+
+
+def test_explicit_skips_files_that_cannot_hold_it():
+    a, wma = fake('a.mp3'), fake('b.wma')
+    wma.can_explicit = False
+    logic.apply_edit([a, wma], 'explicit', 'Explicit', {})
+    assert a.current['explicit'] == 'Explicit' and wma.current['explicit'] == ''
+    assert logic.shared_value([a, wma], 'explicit') == 'Explicit'
+
+
+def test_genre_preset_and_empty_value_removes_tag(sources, guard):
+    t = track(sources / 'tone.mp3')
+    logic.apply_edit([t], 'genre', logic.GENRES[0], {})
+    logic.apply_edit([t], 'album', '', {})
+    saved = logic.save_track(t, guard)
+    assert saved.fields['genre'] == 'Hip-Hop/Rap' and saved.fields['album'] == ''
+    assert saved.fields['title'] == 'Fixture Title'
+
+
+# ---------- ordering ----------
+
+def test_album_order_uses_tags_then_filename_numbers():
+    tracks = [fake('x/10 ten.mp3', album='B'), fake('x/2 two.mp3', album='B'), fake('x/song.mp3', album='B'),
+              fake('y.mp3', album='A', track='3/12'), fake('z.mp3', album='A', track='1/12'),
+              fake('d2.mp3', album='A', disc='2', track='1')]
+    order = [t.path.name for t in logic.album_order(tracks)]
+    assert order == ['z.mp3', 'y.mp3', 'd2.mp3', '2 two.mp3', '10 ten.mp3', 'song.mp3']
+
+
+def test_track_column_sorts_numerically():
+    tracks = [fake('a.mp3', track='10'), fake('b.mp3', track='9/12'), fake('c.mp3', track='')]
+    assert [t.path.name for t in sorted(tracks, key=logic.column_key('track'))] == ['b.mp3', 'a.mp3', 'c.mp3']
+    assert [t.path.name for t in sorted(tracks, key=logic.column_key('file'))] == ['a.mp3', 'b.mp3', 'c.mp3']
+
+
+def test_reorder_moves_a_block_and_renumbers_per_album():
+    a1, a2, a3 = (fake(f'a{i}.mp3', album='A', track=f'{i}/3') for i in (1, 2, 3))
+    b1, b2 = fake('b1.mp3', album='B', track='1'), fake('b2.mp3', album='B', track='2')
+    tracks = [a1, a2, a3, b1, b2]
+    tracks = logic.move_block(tracks, [a3], 0)
+    assert [t.path.stem for t in tracks] == ['a3', 'a1', 'a2', 'b1', 'b2']
+    tracks = logic.move_block(tracks, [b1], len(tracks))
+    changed = logic.renumber(tracks)
+    assert [(t.path.stem, t.current['track']) for t in tracks] == [
+        ('a3', '1/3'), ('a1', '2/3'), ('a2', '3/3'), ('b2', '1'), ('b1', '2')]
+    assert set(map(id, changed)) == {id(a3), id(a1), id(a2), id(b2), id(b1)}
+
+
+def test_number_tracks_keeps_totals():
+    tracks = [fake('a.mp3', track='7/9'), fake('b.mp3'), fake('c.mp3', track='x')]
+    logic.number_tracks(tracks)
+    assert [t.current['track'] for t in tracks] == ['1/9', '2', '3']
+
+
+# ---------- saving ----------
+
+@pytest.mark.parametrize('fmt', ALL)
+def test_save_makes_a_tagged_copy_and_leaves_source_alone(sources, guard, fmt):
+    before = snapshot(sources)
+    source = sources / f'tone.{fmt}'
+    audio = media.audio_fingerprint(source)
+    t = track(source, title='New Title', artist='New Artist', track='4/10', explicit='Explicit')
+    t.cover = (sources / 'red.jpg').read_bytes()
+    saved = logic.save_track(t, guard)
+    assert snapshot(sources) == before
+    assert saved.path.parent == guard.root / safety.TAGGED and saved.path.name == source.name
+    assert not saved.in_place and guard.is_own(saved.path)
+    info = tags.read_tags(saved.path)
+    assert info.fields['title'] == 'New Title' and info.fields['album'] == t.original['album']
+    assert info.cover_count == 1
+    if info.can_explicit:
+        assert info.fields['explicit'] == 'Explicit'
+    assert media.audio_fingerprint(saved.path) == audio
+
+    # Later edits update that copy in place instead of making another one.
+    logic.apply_saved(t, saved)
+    t.current['title'] = 'Second'
+    again = logic.save_track(t, guard)
+    assert again.in_place and again.path == saved.path
+    assert len(list((guard.root / safety.TAGGED).glob(f'*.{fmt}'))) == 1
+    assert tags.read_tags(saved.path).fields['title'] == 'Second'
+
+
+@pytest.mark.parametrize('fmt', ALL)
+def test_clear_all_metadata_and_cover(sources, guard, fmt):
+    source = sources / f'tone.{fmt}'
+    t = track(source)
+    t.cover = (sources / 'blue.png').read_bytes()
+    first = logic.save_track(t, guard)
+    assert first.cover_count == 1
+    logic.apply_saved(t, first)
+    logic.clear_metadata([t])
+    assert t.changed
+    cleared = logic.save_track(t, guard)
+    assert cleared.cover_count == 0 and not any(cleared.fields.values())
+    assert media.audio_fingerprint(cleared.path) == media.audio_fingerprint(source)
+
+
+def test_remove_cover_only(sources, guard):
+    t = track(sources / 'tone.flac')
+    logic.set_cover([t], (sources / 'red.jpg').read_bytes())
+    logic.apply_saved(t, logic.save_track(t, guard))
+    assert logic.cover_label(t) == 'Yes'
+    logic.remove_cover([t])
+    assert logic.cover_label(t) == 'Removed' and logic.preview_cover(t)[0] is None
+    saved = logic.save_track(t, guard)
+    assert saved.cover_count == 0 and saved.fields['title'] == 'Fixture Title'
+
+
+def test_bad_values_and_images_are_refused(sources, guard):
+    t = track(sources / 'tone.mp3', track='three')
+    with pytest.raises(TagError):
+        logic.save_track(t, guard)
+    with pytest.raises(TagError):
+        logic.set_cover([t], b'GIF89a not allowed')
+    assert not list((guard.root / safety.TAGGED).glob('*.mp3'))
+
+
+# ---------- exports ----------
+
+def _apple_atoms(path):
+    return mp4.MP4(path).tags
+
+
+@pytest.mark.parametrize('fmt', ['flac', 'mp3', 'wav', 'ogg', 'opus', 'aiff', 'wma'])
+def test_apple_export(sources, guard, fmt):
+    before = snapshot(sources)
+    t = track(sources / f'tone.{fmt}', title='Song', album_artist='Band', genre='Pop', explicit='')
+    t.cover = (sources / 'red.jpg').read_bytes()
+    result = logic.export_track(t, logic.APPLE, guard, explicit=True)
+    assert snapshot(sources) == before
+    assert result.path.parent == guard.root / safety.APPLE and result.path.suffix == '.m4a'
+    stream = media.first_audio(media.probe(result.path))
+    assert stream['codec_name'] == 'aac'
+    atoms = _apple_atoms(result.path)
+    assert atoms['rtng'] == [1] and atoms['\xa9nam'] == ['Song'] and atoms['aART'] == ['Band']
+    assert len(atoms['covr']) == 1
+    assert abs(media.decoded_samples(result.path) / int(stream['sample_rate']) - 2.0) < logic.LENGTH_TOLERANCE
+
+
+def test_apple_export_copies_aac_and_respects_unticked_explicit(sources, guard):
+    t = track(sources / 'tone.m4a', explicit='Clean')
+    result = logic.export_track(t, logic.APPLE, guard, explicit=False)
+    assert any('copied as-is' in n for n in result.notes)
+    assert media.packet_fingerprint(result.path) == media.packet_fingerprint(sources / 'tone.m4a')
+    assert tags.read_tags(result.path).fields['explicit'] == 'Clean'
+    # No cover in the source and none set: none in the export.
+    assert tags.read_tags(result.path).cover_count == 0
+
+
+def test_spotify_export(sources, guard):
+    # A wide PNG cover must come out as one square JPEG.
+    wide = sources / 'wide.png'
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=green:s=320x180', '-frames:v', 1, wide)
+    t = track(sources / 'tone.flac', title='Track', artist='Artist', date='2024-05-31')
+    t.cover = wide.read_bytes()
+    before = snapshot(sources)
+    result = logic.export_track(t, logic.SPOTIFY, guard, explicit=True)
+    assert snapshot(sources) == before
+    assert result.path.parent == guard.root / safety.SPOTIFY and result.path.suffix == '.mp3'
+    stream = media.first_audio(media.probe(result.path))
+    assert stream['codec_name'] == 'mp3' and int(stream['bit_rate']) == 320000
+    tag = id3.ID3(result.path)
+    assert tag.version[:2] == (2, 3)
+    pictures = tag.getall('APIC')
+    assert len(pictures) == 1 and pictures[0].mime == 'image/jpeg' and pictures[0].type == 3
+    assert tag.getall('TXXX:ITUNESADVISORY')[0].text == ['1']
+    assert tag['TIT2'].text == ['Track'] and str(tag['TDRC'].text[0]).startswith('2024')
+    cover = result.path.parent / 'cover-check.jpg'
+    cover.write_bytes(pictures[0].data)
+    picture = media.probe(cover)['streams'][0]
+    assert picture['width'] == picture['height'] == 180
+    assert any('cropped' in n for n in result.notes)
+
+
+def test_spotify_export_of_mp3_keeps_audio_bytes_and_leaves_one_cover(sources, guard):
+    source = sources / 'tone.mp3'
+    # Give the source two pictures; the export must keep exactly one.
+    tag = id3.ID3(source)
+    for kind in (3, 4):
+        tag.add(id3.APIC(encoding=3, mime='image/jpeg', type=kind, desc=str(kind),
+                         data=(sources / 'red.jpg').read_bytes()))
+    tag.save(source)
+    before = snapshot(sources)
+    t = track(source)
+    result = logic.export_track(t, logic.SPOTIFY, guard)
+    assert snapshot(sources) == before
+    assert media.audio_fingerprint(result.path) == media.audio_fingerprint(source)
+    out = id3.ID3(result.path)
+    assert len(out.getall('APIC')) == 1 and not out.getall('TXXX:ITUNESADVISORY')
+    assert out['TIT2'].text == ['Fixture Title']
+
+
+def test_export_uses_unsaved_edits_and_cleared_metadata(sources, guard):
+    t = track(sources / 'tone.flac')
+    logic.clear_metadata([t])
+    t.current['title'] = 'Only this'
+    result = logic.export_track(t, logic.APPLE, guard)
+    info = tags.read_tags(result.path)
+    assert info.fields['title'] == 'Only this' and info.fields['artist'] == '' and info.cover_count == 0
+
+
+def test_export_many_reports_failures_and_continues(sources, guard):
+    broken = sources / 'broken.mp3'
+    broken.write_bytes(b'ID3' + b'\x00' * 200)
+    tracks = [track(sources / 'tone.flac'), logic.Track(path=broken, format='MP3', kind='id3', can_explicit=True,
+                                                         original={}, current={}), track(sources / 'tone.wav')]
+    results, report = logic.export_many(tracks, logic.SPOTIFY, guard, explicit=True)
+    assert [bool(r.path) for r in results] == [True, False, True]
+    text = report.read_text(encoding='utf-8')
+    assert 'Exported: 2    Failed: 1' in text and 'broken.mp3' in text and 'does not show an E badge' in text
+    assert report.parent == guard.root / safety.SPOTIFY
+
+
+def test_export_cancel_stops_before_writing(sources, guard):
+    token = CancelToken()
+    token.cancel()
+    results, report = logic.export_many([track(sources / 'tone.flac')], logic.APPLE, guard, cancel=token)
+    assert results == [] and 'cancelled' in report.read_text(encoding='utf-8')
+    assert not list((guard.root / safety.APPLE).glob('*.m4a'))
+
+
+def test_output_rate_rules():
+    assert logic.output_rate(logic.APPLE, 96000) == 48000
+    assert logic.output_rate(logic.APPLE, 88200) == 44100
+    assert logic.output_rate(logic.APPLE, 44100) == 44100
+    assert logic.output_rate(logic.SPOTIFY, 37800) == 32000
+    assert logic.output_rate(logic.SPOTIFY, 192000) == 48000
+
+
+def test_real_samples_export_and_save(samples, guard):
+    """Your own test songs (copies): exports keep their full length; saving keeps the audio."""
+    before = snapshot(samples)
+    files = [p for p in samples.iterdir() if p.suffix.lower() in ('.flac', '.mp3')]
+    if not files:
+        pytest.skip('no FLAC/MP3 samples')
+    for path in files:
+        t = logic.load_track(path)
+        for target in (logic.APPLE, logic.SPOTIFY):
+            result = logic.export_track(t, target, guard, explicit=True)
+            assert tags.read_tags(result.path).fields['explicit'] == 'Explicit'
+        t.current['comment'] = 'checked'
+        saved = logic.save_track(t, guard)
+        assert media.audio_fingerprint(saved.path) == media.audio_fingerprint(path)
+    assert snapshot(samples) == before

@@ -1,0 +1,522 @@
+"""Library & Tags: loading, batch editing, sorting, saving tagged copies, Apple Music / Spotify exports.
+
+No window code here. Sources are only ever read: saving writes a tagged copy into
+``Tagged\\`` (or replaces a file this app created itself), and exports build new
+files in ``Apple Export\\`` / ``Spotify Export\\``.
+"""
+from __future__ import annotations
+
+import copy
+import math
+import os
+import re
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from core import encode, media, proc, safety, tags
+from core.errors import Cancelled, ConversionError, MultitoolError, TagError
+from core.safety import OutputGuard
+from core.tags import FIELD_KEYS, KEEP
+
+KEEP_TEXT = '<keep>'      # shown when selected tracks have different values; leaves each one's value alone
+GENRES = ['Hip-Hop/Rap', 'EDM', 'Rock', 'Pop', 'R&B/Soul', 'Alternative', 'Electronic', 'Dance', 'House',
+          'Techno', 'Reggaeton', 'Latin', 'Jazz', 'Blues', 'Country', 'Metal', 'Punk', 'Reggae', 'Classical',
+          'Folk', 'Ambient', 'Soundtrack']
+
+
+# ---------- tracks ----------
+
+@dataclass
+class Track:
+    path: Path
+    format: str
+    kind: str
+    can_explicit: bool
+    original: dict                   # tags as last read from disk
+    current: dict                    # tags as edited (unsaved until save)
+    cover_count: int = 0
+    duration: float | None = None
+    cover: object = KEEP             # pending cover change: KEEP, None (remove) or image bytes
+    clear_all: bool = False          # pending "Clear All Metadata"
+    status: str = ''
+
+    @property
+    def changed(self) -> bool:
+        return self.clear_all or self.cover is not KEEP or self.current != self.original
+
+    def changes(self) -> dict:
+        """The fields to write. After Clear All Metadata, every field that has a value again."""
+        if self.clear_all:
+            result = {key: value for key, value in self.current.items() if value}
+        else:
+            result = {key: value for key, value in self.current.items() if value != self.original.get(key, '')}
+        if not self.can_explicit:
+            result.pop('explicit', None)
+        return result
+
+    def revert(self):
+        self.current = dict(self.original)
+        self.cover = KEEP
+        self.clear_all = False
+
+    def snapshot(self) -> 'Track':
+        """An independent copy for a background job (the window keeps editing its own)."""
+        return copy.deepcopy(self)
+
+
+def load_track(path) -> Track:
+    info = tags.read_tags(path)
+    return Track(path=Path(path), format=info.format, kind=info.kind, can_explicit=info.can_explicit,
+                 original=dict(info.fields), current=dict(info.fields), cover_count=info.cover_count,
+                 duration=info.duration)
+
+
+def collect(paths) -> tuple[list[Path], list[str], bool]:
+    """Expand files and folders (recursively). Returns (audio files, skipped descriptions, any folder?)."""
+    files, skipped, seen, from_folder = [], [], set(), False
+    for raw in paths:
+        path = Path(raw)
+        if path.is_dir():
+            from_folder = True
+            candidates = sorted((p for p in path.rglob('*') if p.is_file()), key=lambda p: str(p).casefold())
+        elif path.is_file():
+            candidates = [path]
+        else:
+            skipped.append(f'{path.name} (not found)')
+            continue
+        for file in candidates:
+            key = os.path.normcase(str(file.resolve()))
+            if key in seen:
+                continue
+            seen.add(key)
+            if file.suffix.lower() not in tags.SUPPORTED_EXTENSIONS:
+                if not path.is_dir():
+                    skipped.append(f'{file.name} (unsupported type)')
+                continue
+            files.append(file.resolve())
+    return files, skipped, from_folder
+
+
+# ---------- ordering ----------
+
+_LEADING = re.compile(r'^\s*(\d+)')
+
+
+def track_order(track: Track) -> float:
+    """Track number for sorting: the tag (3 or 3/12), else a number at the start of the filename."""
+    match = re.match(r'^\s*(\d+)\s*(?:/\s*\d*\s*)?$', track.current.get('track') or '')
+    if match:
+        return float(match[1])
+    match = re.match(r'^\s*(\d+)(?:[\s._-]|$)', track.path.stem)
+    return float(match[1]) if match else math.inf
+
+
+def disc_number(track: Track) -> int:
+    match = _LEADING.match(track.current.get('disc') or '')
+    return int(match[1]) if match else 1
+
+
+def album_key(track: Track) -> tuple:
+    return ((track.current.get('album_artist') or '').casefold(), (track.current.get('album') or '').casefold(),
+            disc_number(track))
+
+
+def album_order(tracks: list[Track]) -> list[Track]:
+    """Album artist, album, disc, track number, path: how a folder of albums is shown after loading."""
+    return sorted(tracks, key=lambda t: (*album_key(t), track_order(t), str(t.path).casefold()))
+
+
+def column_key(column: str):
+    """Sort key for a table column ('file', 'format' or a tag field). Numbers sort as numbers."""
+    if column == 'track':
+        return lambda t: (track_order(t), str(t.path).casefold())
+    if column == 'disc':
+        return lambda t: (disc_number(t), track_order(t))
+    if column == 'file':
+        return lambda t: t.path.name.casefold()
+    if column == 'format':
+        return lambda t: t.format.casefold()
+    if column == 'cover':
+        return lambda t: cover_label(t)
+    return lambda t: ((t.current.get(column) or '') == '', (t.current.get(column) or '').casefold())
+
+
+def track_total(value: str) -> int:
+    match = re.match(r'^\s*\d*\s*/\s*(\d+)\s*$', value or '')
+    return int(match[1]) if match else 0
+
+
+def renumber(tracks: list[Track]) -> list[Track]:
+    """Number each album (album artist + album + disc) 1, 2, 3… in the order given; keep totals like /12."""
+    counts: dict[tuple, int] = {}
+    changed = []
+    for track in tracks:
+        key = album_key(track)
+        counts[key] = counts.get(key, 0) + 1
+        new = tags.join_number(counts[key], track_total(track.current.get('track', '')))
+        if track.current.get('track') != new:
+            track.current['track'] = new
+            changed.append(track)
+    return changed
+
+
+def number_tracks(tracks: list[Track]):
+    """The given tracks, top to bottom, become track 1, 2, 3… (a total such as /12 is kept)."""
+    for number, track in enumerate(tracks, 1):
+        track.current['track'] = tags.join_number(number, track_total(track.current.get('track', '')))
+
+
+def move_block(tracks: list[Track], moving: list[Track], target: int) -> list[Track]:
+    """Move ``moving`` as one block so it lands before the item now at index ``target`` (len = end)."""
+    ids = {id(t) for t in moving}
+    before = sum(1 for t in tracks[:target] if id(t) in ids)
+    rest = [t for t in tracks if id(t) not in ids]
+    block = [t for t in tracks if id(t) in ids]
+    position = max(0, min(len(rest), target - before))
+    return rest[:position] + block + rest[position:]
+
+
+# ---------- batch editing ----------
+
+def shared_value(tracks: list[Track], key: str) -> str:
+    """The value every track has, or KEEP_TEXT when they differ."""
+    values = {t.current.get(key, '') for t in tracks if key != 'explicit' or t.can_explicit}
+    if not values:
+        return ''
+    return values.pop() if len(values) == 1 else KEEP_TEXT
+
+
+def apply_edit(tracks: list[Track], key: str, text: str, snapshot: dict[int, dict]):
+    """Set one field on every track. Typing KEEP_TEXT back restores each track's own value
+    from ``snapshot`` ({id(track): current-before-editing})."""
+    for track in tracks:
+        if key == 'explicit' and not track.can_explicit:
+            continue
+        if text == KEEP_TEXT:
+            track.current[key] = snapshot.get(id(track), track.current).get(key, '')
+        else:
+            track.current[key] = text
+
+
+def clear_metadata(tracks: list[Track]):
+    for track in tracks:
+        track.current = {key: '' for key in FIELD_KEYS}
+        track.cover = None
+        track.clear_all = True
+
+
+def set_cover(tracks: list[Track], image: bytes):
+    tags.image_mime(image)   # JPEG or PNG only
+    for track in tracks:
+        track.cover = bytes(image)
+
+
+def remove_cover(tracks: list[Track]):
+    for track in tracks:
+        track.cover = None
+
+
+def cover_label(track: Track) -> str:
+    if track.cover is None:
+        return 'Removed'
+    if track.cover is not KEEP:
+        return 'New'
+    if track.cover_count:
+        return 'Yes' if track.cover_count == 1 else f'Yes ({track.cover_count})'
+    return ''
+
+
+def preview_cover(track: Track) -> tuple[bytes | None, str]:
+    """(image bytes or None, caption) for the cover preview."""
+    if track.cover is None:
+        return None, 'Cover will be removed'
+    if track.cover is not KEEP:
+        return track.cover, 'New cover (unsaved)'
+    try:
+        found = tags.read_cover(track.path)
+    except MultitoolError:
+        return None, 'Preview unavailable'
+    return (found[0], 'Embedded cover') if found else (None, 'No cover')
+
+
+# ---------- saving ----------
+
+@dataclass
+class Saved:
+    path: Path              # where the tagged file now is
+    in_place: bool          # True: a file this app made was updated; False: a new copy in Tagged\
+    fields: dict
+    cover_count: int
+    format: str
+
+
+def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: bool, label: str):
+    if want_cover is None or (clear_all and want_cover is KEEP):
+        expected = 0
+    elif want_cover is KEEP:
+        expected = before_count
+    else:
+        expected = 1
+    if after.cover_count != expected:
+        raise TagError(f'{label}: cover art check failed ({after.cover_count} picture(s), expected {expected}).')
+
+
+def save_track(track: Track, guard: OutputGuard, cancel=None) -> Saved:
+    """Write the track's edits. Files this app created are updated in place; anything else
+    (your library) is copied into Tagged\\ first, so the original is never opened for writing."""
+    source = track.path.resolve()
+    if not source.is_file():
+        raise TagError(f'{source.name} no longer exists.')
+    own = guard.is_own(source)
+    changes = track.changes()
+    with guard.workspace(safety.TAGGED) as workspace:
+        temp = guard.copy_in(source, workspace, cancel)
+        before = tags.read_tags(temp)
+        audio_before = media.audio_fingerprint(temp, cancel)
+        after = tags.write_tags(temp, guard, changes, cover=track.cover, clear_all=track.clear_all)
+        problems = tags.same_fields(tags.expected_fields(before.fields, changes, track.clear_all,
+                                                          before.can_explicit), after.fields)
+        if problems:
+            raise TagError(f'{source.name}: ' + '; '.join(problems))
+        _check_cover(after, track.cover, before.cover_count, track.clear_all, source.name)
+        if media.audio_fingerprint(temp, cancel) != audio_before:
+            raise TagError(f'{source.name}: the audio changed while writing tags, so nothing was saved.')
+        if cancel is not None and cancel.cancelled:
+            raise Cancelled()
+        if own:
+            target = guard.replace_own(temp, source, source=source, kind='tag')
+        else:
+            target = guard.finalize(temp, guard.folder(safety.TAGGED), source.name, source=source, kind='tag',
+                                    cancel=cancel)
+    return Saved(target, own, dict(after.fields), after.cover_count, after.format)
+
+
+def apply_saved(track: Track, saved: Saved):
+    """Point the track at its saved file, so later edits update that copy instead of making another."""
+    track.path = saved.path
+    track.original = dict(saved.fields)
+    track.current = dict(saved.fields)
+    track.cover_count = saved.cover_count
+    track.format = saved.format
+    track.cover = KEEP
+    track.clear_all = False
+    track.status = 'Saved' if saved.in_place else 'Saved to Tagged'
+
+
+# ---------- exports ----------
+
+@dataclass(frozen=True)
+class ExportTarget:
+    key: str
+    name: str
+    subfolder: str
+    extension: str
+    encoder: str
+    muxer: str
+    bitrate: int                 # kbps
+    codec: str                   # codec name ffprobe reports for the output (and for sources that are copied)
+    kind: str                    # manifest kind
+
+
+APPLE = ExportTarget('apple', 'Apple Music', safety.APPLE, 'm4a', 'aac', 'ipod', 256, 'aac', 'export-apple')
+SPOTIFY = ExportTarget('spotify', 'Spotify', safety.SPOTIFY, 'mp3', 'libmp3lame', 'mp3', 320, 'mp3', 'export-spotify')
+TARGETS = {APPLE.key: APPLE, SPOTIFY.key: SPOTIFY}
+MP3_RATES = (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
+COVER_MAX = 1000          # px; Spotify's mobile apps are reported to miss very large covers
+LENGTH_TOLERANCE = 0.1    # seconds of decoded audio allowed to differ after re-encoding
+
+
+@dataclass
+class Exported:
+    source: Path
+    path: Path | None = None
+    notes: list[str] = field(default_factory=list)
+    error: str = ''
+
+
+def output_rate(target: ExportTarget, rate: int) -> int:
+    """Keep the source sample rate where the format allows; hi-res goes to 44.1 or 48 kHz."""
+    if rate > 48000:
+        return 44100 if rate % 44100 == 0 else 48000
+    if target is SPOTIFY and rate not in MP3_RATES:
+        return min(MP3_RATES, key=lambda r: abs(r - rate))
+    return rate
+
+
+def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> tuple[bytes, list[str]]:
+    """Return a cover the target handles well: Spotify gets one square JPEG of at most COVER_MAX px;
+    Apple keeps JPEG/PNG as they are (anything else becomes JPEG)."""
+    notes = []
+    try:
+        mime = tags.image_mime(image)
+    except TagError:
+        mime = ''
+    if not square and mime:
+        return image, notes
+    source = workspace / 'cover-in.img'
+    source.write_bytes(image)
+    info = media.probe(source, cancel=cancel)
+    picture = next((s for s in info.get('streams', []) if s.get('codec_type') == 'video'), None)
+    if picture is None:
+        raise ConversionError('The cover image could not be read.')
+    width, height = int(picture.get('width') or 0), int(picture.get('height') or 0)
+    filters = []
+    if square and width != height:
+        filters.append("crop=w='min(iw,ih)':h='min(iw,ih)'")
+        notes.append(f'Cover cropped from {width}×{height} to a centred square.')
+    if square and min(width, height) > COVER_MAX:
+        filters.append(f"scale=w='min({COVER_MAX},iw)':h='min({COVER_MAX},ih)'")
+        notes.append(f'Cover resized to {COVER_MAX}×{COVER_MAX}.')
+    if square and mime == 'image/jpeg' and not filters:
+        return image, notes
+    output = workspace / 'cover.jpg'
+    args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-y', '-i', str(source)]
+    if filters:
+        args += ['-vf', ','.join(filters)]
+    args += ['-frames:v', '1', '-q:v', '2', '-f', 'mjpeg', str(output)]
+    proc.run(args, cancel=cancel)
+    return output.read_bytes(), notes
+
+
+def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
+                 cancel=None, log=lambda line: None, progress=lambda p: None) -> Exported:
+    """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
+    using its current (possibly unsaved) tags and cover."""
+    source = track.path.resolve()
+    result = Exported(source)
+    info = media.probe(source, cancel=cancel)
+    streams = media.audio_streams(info)
+    if not streams:
+        raise ConversionError(f'{source.name}: no audio stream found.')
+    stream = streams[0]
+    codec = stream.get('codec_name') or ''
+    rate = int(stream.get('sample_rate') or 0)
+    channels = int(stream.get('channels') or 0)
+    copy_audio = codec == target.codec
+
+    with guard.workspace(target.subfolder) as workspace:
+        output = workspace / f'export.{target.extension}'
+        if copy_audio and target is SPOTIFY and source.suffix.lower() == '.mp3':
+            # Byte copy: the MP3 audio (and its gapless header) stays exactly as it was.
+            output = guard.copy_in(source, workspace, cancel)
+            result.notes.append('Already MP3: audio copied as-is, without re-encoding.')
+        else:
+            args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'warning', '-n',
+                    '-protocol_whitelist', 'file,pipe', '-i', str(source), '-map', f'0:{stream["index"]}',
+                    '-map_metadata', '-1', '-map_chapters', '-1']
+            if copy_audio:
+                args += ['-c:a', 'copy']
+                result.notes.append(f'Already {codec.upper()}: audio copied as-is, without re-encoding.')
+            else:
+                args += ['-c:a', target.encoder, '-b:a', f'{target.bitrate}k']
+                new_rate = output_rate(target, rate) if rate else 0
+                if new_rate and new_rate != rate:
+                    args += ['-ar', str(new_rate)]
+                    result.notes.append(f'Sample rate {rate} → {new_rate} Hz.')
+                if channels > 2:
+                    args += ['-ac', '2']
+                    result.notes.append(f'{channels} channels mixed down to stereo.')
+                if not encode.is_lossless(codec):
+                    result.notes.append(f'Source is lossy ({codec}); re-encoding cannot add back lost detail.')
+            if target is SPOTIFY:
+                args += ['-id3v2_version', '3', '-write_id3v1', '0']
+            args += ['-f', target.muxer, str(output)]
+            total = media.duration(info) or 0
+            encode.run_ffmpeg(args, duration=total, progress=progress, log=log, cancel=cancel)
+        if cancel is not None and cancel.cancelled:
+            raise Cancelled()
+
+        # Tags: the track's current values (edits included), written fresh.
+        fields = {key: value for key, value in track.current.items() if value}
+        if explicit:
+            fields['explicit'] = 'Explicit'
+        cover = track.cover
+        if cover is KEEP:
+            found = None if track.clear_all else tags.read_cover(source)
+            cover = found[0] if found else None
+        notes = []
+        if cover is not None:
+            cover, notes = prepare_cover(cover, workspace, square=target is SPOTIFY, cancel=cancel)
+        result.notes.extend(notes)
+        after = tags.write_tags(output, guard, fields, cover=cover, clear_all=True,
+                                id3_version=3 if target is SPOTIFY else None)
+
+        # Checks: right codec, full length, requested tags, exactly the expected cover.
+        checked = media.first_audio(media.probe(output, cancel=cancel))
+        if checked.get('codec_name') != target.codec:
+            raise ConversionError(f'{source.name}: output is {checked.get("codec_name")}, not {target.codec}.')
+        seconds_before = media.decoded_samples(source, cancel) / (rate or 1)
+        seconds_after = media.decoded_samples(output, cancel) / (int(checked.get('sample_rate') or 0) or 1)
+        if abs(seconds_before - seconds_after) > LENGTH_TOLERANCE:
+            raise ConversionError(f'{source.name}: decoded length changed ({seconds_before:.3f} s → '
+                                  f'{seconds_after:.3f} s), so the export was discarded.')
+        problems = tags.same_fields(tags.expected_fields({}, fields, True, True), after.fields)
+        if problems:
+            raise TagError(f'{source.name}: ' + '; '.join(problems))
+        if after.cover_count != (1 if cover is not None else 0):
+            raise TagError(f'{source.name}: expected {1 if cover is not None else 0} cover, found {after.cover_count}.')
+        if target is SPOTIFY and after.id3_version != 3:
+            raise TagError(f'{source.name}: tags were not written as ID3v2.3.')
+        if cancel is not None and cancel.cancelled:
+            raise Cancelled()
+        result.path = guard.finalize(output, guard.folder(target.subfolder), f'{source.stem}.{target.extension}',
+                                     source=source, kind=target.kind, cancel=cancel)
+    progress(100.0)
+    return result
+
+
+def write_report(guard: OutputGuard, target: ExportTarget, results: list[Exported], *, explicit: bool,
+                 cancelled: bool = False) -> Path:
+    stamp = datetime.now()
+    done = [r for r in results if r.path]
+    failed = [r for r in results if r.error]
+    lines = [f'{target.name} export — {stamp:%Y-%m-%d %H:%M}', '',
+             f'Exported: {len(done)}    Failed: {len(failed)}' + ('    (cancelled before the end)' if cancelled else ''),
+             f'Format: {target.extension.upper()} {target.codec.upper()} {target.bitrate} kbps'
+             f'{" (ID3v2.3, one square JPEG cover)" if target is SPOTIFY else ""}',
+             f'Mark as Explicit: {"yes" if explicit else "no"}', '']
+    if target is SPOTIFY and explicit:
+        lines += ['Note: the explicit tag (ITUNESADVISORY) was written, but Spotify does not show an E badge',
+                  'for local files; Apple Music, iTunes and other players do read it.', '']
+    for r in results:
+        if r.path:
+            lines.append(f'OK      {r.source}')
+            lines.append(f'        → {r.path.name}')
+        else:
+            lines.append(f'FAILED  {r.source}')
+            lines.append(f'        {r.error}')
+        for note in r.notes:
+            lines.append(f'        note: {note}')
+    with guard.workspace(target.subfolder) as workspace:
+        temp = workspace / 'report.txt'
+        temp.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        return guard.finalize(temp, guard.folder(target.subfolder),
+                              f'{target.name} export report {stamp:%Y-%m-%d %H-%M}.txt', kind='report')
+
+
+def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
+                cancel=None, log=lambda line: None, report=lambda done, total, name: None,
+                progress=lambda p: None) -> tuple[list[Exported], Path]:
+    """Export several tracks (one failure doesn't stop the rest) and save a report."""
+    proc.exe('ffmpeg')
+    proc.exe('ffprobe')
+    results: list[Exported] = []
+    cancelled = False
+    total = len(tracks)
+    for number, track in enumerate(tracks):
+        if cancel is not None and cancel.cancelled:
+            cancelled = True
+            break
+        report(number, total, track.path.name)
+        try:
+            results.append(export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
+                                        progress=lambda p, n=number: progress((n + p / 100) / total * 100)))
+        except Cancelled:
+            cancelled = True
+            break
+        except MultitoolError as error:
+            results.append(Exported(track.path, error=str(error)))
+            log(f'{track.path.name}: {error}')
+    path = write_report(guard, target, results, explicit=explicit, cancelled=cancelled)
+    return results, path
