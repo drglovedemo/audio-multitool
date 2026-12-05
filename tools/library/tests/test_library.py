@@ -118,6 +118,11 @@ def test_reorder_moves_a_block_and_renumbers_per_album():
     assert set(map(id, changed)) == {id(a3), id(a1), id(a2), id(b2), id(b1)}
 
 
+def test_snapshot_keeps_the_keep_marker():
+    t = fake('a.mp3')
+    assert t.snapshot().cover is tags.KEEP and not t.snapshot().changed
+
+
 def test_number_tracks_keeps_totals():
     tracks = [fake('a.mp3', track='7/9'), fake('b.mp3'), fake('c.mp3', track='x')]
     logic.number_tracks(tracks)

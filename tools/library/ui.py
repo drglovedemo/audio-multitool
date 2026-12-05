@@ -1,0 +1,802 @@
+"""Library & Tags tab: the tag table, the editor panel, cover art, saving and the Apple Music / Spotify exports."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QAbstractTableModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QBrush, QColor, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFrame,
+                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QSplitter, QStyle,
+                               QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
+
+from core import safety, tags, theme
+from core.errors import MultitoolError
+from core.tags import LABELS
+from core.toolkit import Context
+from core.widgets import button, confirm, heading, label, page, show_in_explorer
+
+from . import logic
+
+COLUMNS = [('file', 'File', 190), ('title', 'Title', 170), ('artist', 'Artist', 120), ('album', 'Album', 140),
+           ('album_artist', 'Album Artist', 110), ('track', 'Track', 50), ('disc', 'Disc', 45),
+           ('date', 'Year', 80), ('genre', 'Genre', 100), ('comment', 'Comment', 90),
+           ('explicit', 'Explicit', 62), ('cover', 'Cover', 55), ('format', 'Format', 70), ('status', 'Status', 100)]
+EDITOR_ROWS = [('title', 'artist', 'album'), ('album_artist', 'track', 'disc'), ('date', 'genre', 'comment')]
+NONE_TEXT = '(none)'
+AUDIO_FILTER = 'Audio files (' + ' '.join('*' + e for e in tags.SUPPORTED_EXTENSIONS) + ');;All files (*.*)'
+
+
+class TrackModel(QAbstractTableModel):
+    def __init__(self):
+        super().__init__()
+        self.tracks: list[logic.Track] = []
+
+    # ----- shape -----
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.tracks)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(COLUMNS)
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
+            return COLUMNS[section][1]
+        return None
+
+    def flags(self, index):
+        return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid():
+            return None
+        track = self.tracks[index.row()]
+        key = COLUMNS[index.column()][0]
+        if role == Qt.ItemDataRole.DisplayRole:
+            return self.text(track, key)
+        if role == Qt.ItemDataRole.ToolTipRole:
+            if key == 'file':
+                return str(track.path)
+            if key == 'status' and track.status:
+                return track.status
+            return self.text(track, key) or None
+        if role == Qt.ItemDataRole.BackgroundRole and track.changed:
+            return QColor(theme.CHANGED)
+        if role == Qt.ItemDataRole.ForegroundRole:
+            if key == 'status' and track.status.startswith('Failed'):
+                return QColor(theme.ERROR)
+            if key == 'explicit' and not track.can_explicit:
+                return QColor(theme.DIM)
+        if role == Qt.ItemDataRole.UserRole:
+            return track.changed
+        return None
+
+    @staticmethod
+    def text(track: logic.Track, key: str) -> str:
+        if key == 'file':
+            return track.path.name
+        if key == 'format':
+            return track.format
+        if key == 'cover':
+            return logic.cover_label(track)
+        if key == 'status':
+            return track.status
+        if key == 'explicit' and not track.can_explicit:
+            return 'n/a'
+        return track.current.get(key, '')
+
+    # ----- changes -----
+    def add(self, tracks: list[logic.Track]):
+        if not tracks:
+            return
+        self.beginInsertRows(QModelIndex(), len(self.tracks), len(self.tracks) + len(tracks) - 1)
+        self.tracks.extend(tracks)
+        self.endInsertRows()
+
+    def remove(self, tracks: list[logic.Track]):
+        ids = {id(t) for t in tracks}
+        self.beginResetModel()
+        self.tracks = [t for t in self.tracks if id(t) not in ids]
+        self.endResetModel()
+
+    def refresh(self, tracks=None):
+        if self.tracks:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.tracks) - 1, len(COLUMNS) - 1))
+
+    def set_order(self, tracks: list[logic.Track]):
+        """Show the same tracks in a new order, keeping the selection on the same tracks."""
+        self.layoutAboutToBeChanged.emit()
+        old = self.persistentIndexList()
+        moved = [self.tracks[i.row()] for i in old]
+        self.tracks = list(tracks)
+        position = {id(t): row for row, t in enumerate(self.tracks)}
+        self.changePersistentIndexList(old, [self.index(position[id(t)], i.column()) for t, i in zip(moved, old)])
+        self.layoutChanged.emit()
+
+    def sort(self, column, order=Qt.SortOrder.AscendingOrder):
+        if not 0 <= column < len(COLUMNS) or COLUMNS[column][0] == 'status':
+            return
+        ordered = sorted(self.tracks, key=logic.column_key(COLUMNS[column][0]),
+                         reverse=order == Qt.SortOrder.DescendingOrder)
+        self.set_order(ordered)
+
+
+class TrackView(QTableView):
+    """The table. In reorder mode, rows can be dragged (or moved with Alt+Up/Down)."""
+    move_requested = Signal(int)          # target row for the selected tracks
+    step_requested = Signal(int)          # -1 up, +1 down
+
+    def __init__(self):
+        super().__init__()
+        self.reorder = False
+        self._press: QPoint | None = None
+        self._dragging = False
+        self._drop_row = -1
+
+    def keyPressEvent(self, event):
+        if self.reorder and event.modifiers() & Qt.KeyboardModifier.AltModifier and \
+                event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            self.step_requested.emit(-1 if event.key() == Qt.Key.Key_Up else 1)
+            return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, event):
+        self._press = None
+        if self.reorder and event.button() == Qt.MouseButton.LeftButton:
+            index = self.indexAt(event.position().toPoint())
+            if index.isValid() and self.selectionModel().isRowSelected(index.row(), QModelIndex()) and \
+                    not event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
+                self._press = event.position().toPoint()
+                return          # keep the selection for dragging
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._press is not None:
+            if not self._dragging and (event.position().toPoint() - self._press).manhattanLength() > 6:
+                self._dragging = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            if self._dragging:
+                self._drop_row = self._row_at(event.position().toPoint().y())
+                self.viewport().update()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._press is not None:
+            if self._dragging:
+                target = self._drop_row
+                self._dragging = False
+                self._drop_row = -1
+                self.unsetCursor()
+                self.viewport().update()
+                self.move_requested.emit(target)
+            else:
+                index = self.indexAt(self._press)
+                if index.isValid():
+                    self.selectionModel().select(index, QItemSelectionModel.SelectionFlag.ClearAndSelect |
+                                                 QItemSelectionModel.SelectionFlag.Rows)
+            self._press = None
+            return
+        super().mouseReleaseEvent(event)
+
+    def _row_at(self, y: int) -> int:
+        """Insertion point (0..rowCount) nearest to y."""
+        rows = self.model().rowCount()
+        row = self.rowAt(y)
+        if row < 0:
+            return rows if y > 0 else 0
+        top = self.rowViewportPosition(row)
+        return row + (1 if y > top + self.rowHeight(row) / 2 else 0)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self._dragging and self._drop_row >= 0:
+            rows = self.model().rowCount()
+            if self._drop_row < rows:
+                y = self.rowViewportPosition(self._drop_row)
+            else:
+                y = self.rowViewportPosition(rows - 1) + self.rowHeight(rows - 1) if rows else 0
+            painter = QPainter(self.viewport())
+            painter.setPen(QPen(QColor(theme.TEAL), 3))
+            painter.drawLine(0, y, self.viewport().width(), y)
+
+
+class ChangedRowDelegate(QStyledItemDelegate):
+    """Unsaved rows stay amber when selected (a darker amber), as in the old tagger."""
+    def paint(self, painter, option, index):
+        if index.data(Qt.ItemDataRole.UserRole) and option.state & QStyle.StateFlag.State_Selected:
+            opt = QStyleOptionViewItem(option)
+            self.initStyleOption(opt, index)
+            opt.state &= ~QStyle.StateFlag.State_Selected
+            opt.backgroundBrush = QBrush(QColor(theme.CHANGED_SELECT))
+            opt.palette.setColor(QPalette.ColorRole.Text, QColor('white'))
+            widget = option.widget
+            (widget.style() if widget else QApplication.style()).drawControl(
+                QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+            return
+        super().paint(painter, option, index)
+
+
+class FieldEdit(QLineEdit):
+    """Text box that selects its text when clicked into, like the old tagger."""
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        QTimer.singleShot(0, self.selectAll)
+
+
+class LibraryTab(QWidget):
+    def __init__(self, ctx: Context):
+        super().__init__()
+        page(self)
+        self.ctx = ctx
+        self.job = None
+        self._busy = False
+        self.loading = False          # True while the editor is filled from the selection
+        self.snapshot: dict[int, dict] = {}
+        self.boxes: dict[str, QLineEdit] = {}
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 8)
+
+        # ----- top bar -----
+        top = QHBoxLayout()
+        top.addWidget(button('Add files…', self.add_files))
+        top.addWidget(button('Add folder…', self.add_folder, tip='Adds every audio file in the folder and its subfolders.'))
+        self.remove_button = button('Remove from list', self.remove_selected,
+                                    tip='Takes the selected files off the list. Nothing is deleted.')
+        top.addWidget(self.remove_button)
+        self.clear_button = button('Clear list', self.clear_list, tip='Empties the list. Nothing is deleted.')
+        top.addWidget(self.clear_button)
+        top.addSpacing(18)
+        self.sort_button = button('Sort by album', self.sort_by_album,
+                                  tip='Album artist, album, disc, then track number (or the number at the start '
+                                      'of the filename).')
+        top.addWidget(self.sort_button)
+        self.reorder_button = button('Reorder mode', self.toggle_reorder,
+                                     tip='Drag rows (or press Alt+Up/Down) to change the order. Track numbers '
+                                         'follow: each album is numbered 1, 2, 3… in the order shown.')
+        self.reorder_button.setCheckable(True)
+        top.addWidget(self.reorder_button)
+        top.addStretch()
+        self.counts = heading('Library')
+        top.addWidget(self.counts)
+        layout.addLayout(top)
+
+        # ----- table -----
+        self.model = TrackModel()
+        self.view = TrackView()
+        self.view.setModel(self.model)
+        self.view.verticalHeader().setVisible(False)
+        self.view.verticalHeader().setDefaultSectionSize(26)
+        self.view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.view.setWordWrap(False)
+        self.view.setItemDelegate(ChangedRowDelegate(self.view))
+        header = self.view.horizontalHeader()
+        header.setSectionsMovable(False)
+        header.setStretchLastSection(True)
+        for column, (_, _, width) in enumerate(COLUMNS):
+            self.view.setColumnWidth(column, width)
+        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.view.setSortingEnabled(True)
+        self.view.selectionModel().selectionChanged.connect(self.update_editor)
+        self.view.doubleClicked.connect(lambda index: show_in_explorer(self.model.tracks[index.row()].path))
+        self.view.move_requested.connect(self.move_selected_to)
+        self.view.step_requested.connect(self.move_selected_by)
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.view.customContextMenuRequested.connect(self.context_menu)
+
+        # ----- editor -----
+        editor = QFrame()
+        editor.setProperty('role', 'panel')
+        self.editor = editor
+        editor_layout = QHBoxLayout(editor)
+        editor_layout.setContentsMargins(14, 10, 14, 10)
+
+        fields_box = QVBoxLayout()
+        self.editor_heading = heading('Track details')
+        fields_box.addWidget(self.editor_heading)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(6)
+        for row, keys in enumerate(EDITOR_ROWS):
+            for col, key in enumerate(keys):
+                grid.addWidget(label(LABELS[key]), row, col * 2)
+                box = FieldEdit()
+                box.setProperty('field', key)
+                box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
+                self.boxes[key] = box
+                if key == 'genre':
+                    holder = QHBoxLayout()
+                    holder.setSpacing(6)
+                    holder.addWidget(box, 1)
+                    self.genre_presets = QComboBox()
+                    self.genre_presets.addItem('Presets…')
+                    self.genre_presets.addItems(logic.GENRES)
+                    self.genre_presets.activated.connect(self.genre_preset)
+                    holder.addWidget(self.genre_presets)
+                    grid.addLayout(holder, row, col * 2 + 1)
+                else:
+                    grid.addWidget(box, row, col * 2 + 1)
+        grid.addWidget(label('Explicit'), len(EDITOR_ROWS), 0)
+        self.explicit_box = QComboBox()
+        self.explicit_box.setToolTip('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
+                                     'store the iTunes advisory tag. WMA cannot hold it.')
+        self.explicit_box.activated.connect(self.explicit_chosen)
+        grid.addWidget(self.explicit_box, len(EDITOR_ROWS), 1)
+        for col in (1, 3, 5):
+            grid.setColumnStretch(col, 1)
+        fields_box.addLayout(grid)
+
+        actions = QHBoxLayout()
+        self.number_button = button('Number tracks', self.number_tracks,
+                                    tip='The selected rows, top to bottom, become track 1, 2, 3…')
+        self.revert_button = button('Undo changes', self.revert_selected,
+                                    tip='Forget unsaved edits on the selected tracks.')
+        self.clear_meta_button = button('Clear all metadata…', self.clear_metadata, 'danger')
+        self.save_selected_button = button('Save selected', lambda: self.save(self.selected()), 'primary')
+        self.save_all_button = button('Save all changed', lambda: self.save(self.model.tracks), 'primary')
+        for widget in (self.number_button, self.revert_button, self.clear_meta_button):
+            actions.addWidget(widget)
+        actions.addStretch()
+        actions.addWidget(self.save_selected_button)
+        actions.addWidget(self.save_all_button)
+        fields_box.addLayout(actions)
+        editor_layout.addLayout(fields_box, 1)
+
+        cover_box = QVBoxLayout()
+        cover_box.addWidget(heading('Cover'))
+        self.cover_preview = QLabel()
+        self.cover_preview.setFixedSize(132, 132)
+        self.cover_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.cover_preview.setStyleSheet(f'background: {theme.INPUT}; border: 1px solid {theme.BORDER}; '
+                                         f'border-radius: 4px; color: {theme.DIM};')
+        cover_box.addWidget(self.cover_preview, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.cover_caption = label('No track selected', 'dim')
+        self.cover_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cover_box.addWidget(self.cover_caption)
+        cover_buttons = QHBoxLayout()
+        self.cover_button = button('Set…', self.set_cover, tip='Choose a JPEG or PNG for the selected tracks.')
+        self.remove_cover_button = button('Remove', self.remove_cover, tip='Remove the cover from the selected tracks.')
+        cover_buttons.addWidget(self.cover_button)
+        cover_buttons.addWidget(self.remove_cover_button)
+        cover_box.addLayout(cover_buttons)
+        cover_box.addStretch()
+        editor_layout.addLayout(cover_box)
+
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter.addWidget(self.view)
+        splitter.addWidget(editor)
+        splitter.setStretchFactor(0, 1)
+        splitter.setChildrenCollapsible(False)
+        splitter.setSizes([520, 250])
+        layout.addWidget(splitter, 1)
+
+        # ----- exports -----
+        export = QHBoxLayout()
+        self.explicit_export = QCheckBox('Mark as Explicit')
+        self.explicit_export.setToolTip(
+            'Unticked: each file keeps its own Explicit setting from the table.\n'
+            'Apple Music: writes Apple’s Explicit flag, so the E badge shows.\n'
+            'Spotify: writes the iTunes advisory tag for other players, but Spotify itself never shows '
+            'an E for local files (it takes that from its own catalogue).')
+        export.addWidget(self.explicit_export)
+        self.apple_button = button('Export for Apple Music', lambda: self.export(logic.APPLE),
+                                   tip='AAC 256 kbps .m4a (AAC files are copied without re-encoding) into '
+                                       '“Apple Export”. Uses the tags shown, including unsaved edits.')
+        self.spotify_button = button('Export for Spotify', lambda: self.export(logic.SPOTIFY),
+                                     tip='MP3 320 kbps (MP3 files are copied without re-encoding), ID3v2.3 tags and '
+                                         'one square JPEG cover, into “Spotify Export”.')
+        export.addWidget(self.apple_button)
+        export.addWidget(self.spotify_button)
+        self.send_button = button('Send to Convert', self.send_to_convert,
+                                  tip='Open the selected files (or all) in the Convert tab.')
+        export.addWidget(self.send_button)
+        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button.setEnabled(False)
+        export.addWidget(self.cancel_button)
+        export.addStretch()
+        self.status = label('Add files or a folder (or drop them on the window). Your originals are never '
+                            'changed: saving makes tagged copies in “Tagged”.', 'dim')
+        export.addWidget(self.status)
+        layout.addLayout(export)
+        hint = label('Exports use the selected files (all files if none are selected). Spotify can’t show the '
+                     'Explicit badge for local files; the tag is still written for other players.', 'dim')
+        layout.addWidget(hint)
+
+        self.update_editor()
+
+    # ----- helpers -----
+    def selected(self) -> list[logic.Track]:
+        rows = sorted({index.row() for index in self.view.selectionModel().selectedRows()})
+        return [self.model.tracks[row] for row in rows]
+
+    def busy(self) -> bool:
+        """True from starting a job until its results have been taken in."""
+        return self._busy
+
+    def update_counts(self):
+        tracks = self.model.tracks
+        changed = sum(t.changed for t in tracks)
+        self.counts.setText(f'LIBRARY   /   {len(tracks)} TRACKS   /   {len(self.selected())} SELECTED   /   '
+                            f'{changed} UNSAVED')
+
+    def refresh(self):
+        self.model.refresh()
+        self.update_counts()
+
+    def set_busy(self, busy: bool):
+        self._busy = busy
+        for widget in (self.editor, self.remove_button, self.clear_button, self.sort_button, self.reorder_button,
+                       self.apple_button, self.spotify_button):
+            widget.setEnabled(not busy)
+        self.cancel_button.setEnabled(busy)
+        self.view.setSortingEnabled(not busy and not self.view.reorder)
+        if not busy:
+            self.update_editor()
+
+    # ----- loading -----
+    def accept_files(self, paths):
+        self.load(paths)
+
+    def add_files(self):
+        files, _ = QFileDialog.getOpenFileNames(self, 'Add audio files', '', AUDIO_FILTER)
+        if files:
+            self.load(files)
+
+    def add_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, 'Add every audio file in this folder (and subfolders)')
+        if folder:
+            self.load([folder])
+
+    def load(self, paths):
+        if self.busy():
+            self.status.setText('Wait for the current job to finish (or cancel it) before adding files.')
+            return
+        known = {str(t.path).casefold() for t in self.model.tracks}
+
+        def work(job):
+            files, skipped, from_folder = logic.collect(paths)
+            files = [f for f in files if str(f).casefold() not in known]
+            tracks = []
+            for number, file in enumerate(files):
+                job.token.check()
+                if number % 10 == 0:
+                    job.report(number / max(1, len(files)) * 100, f'Reading {number + 1} of {len(files)}')
+                try:
+                    tracks.append(logic.load_track(file))
+                except MultitoolError as error:
+                    skipped.append(f'{file.name} ({error})')
+            job.report(100, f'Read {len(tracks)} file(s)' + (f', skipped {len(skipped)}' if skipped else ''))
+            return tracks, skipped, from_folder
+
+        self.job = self.ctx.jobs.submit(f'Read {len(paths)} item(s)', 'Library', work, on_done=self._loaded)
+        self.set_busy(True)
+        self.status.setText('Reading tags…')
+
+    def _loaded(self, result):
+        self.set_busy(False)
+        if result is None:
+            self.status.setText('Adding files was cancelled or failed (see Activity).')
+            return
+        tracks, skipped, from_folder = result
+        self.model.add(tracks)
+        if from_folder and tracks:
+            self.model.set_order(logic.album_order(self.model.tracks))
+        self.update_counts()
+        self.status.setText(f'Added {len(tracks)} file(s). {len(self.model.tracks)} in the list.'
+                            + (f' Skipped {len(skipped)}.' if skipped else ''))
+        if skipped:
+            listing = '\n'.join(skipped[:40]) + (f'\n…and {len(skipped) - 40} more' if len(skipped) > 40 else '')
+            QMessageBox.information(self, 'Skipped files', f'Skipped {len(skipped)} file(s):\n\n{listing}')
+
+    def remove_selected(self):
+        chosen = self.selected()
+        if not chosen:
+            return
+        unsaved = sum(t.changed for t in chosen)
+        if unsaved and not confirm(self, 'Remove from list',
+                                   f'{unsaved} of these have unsaved changes. Remove them anyway? '
+                                   'Files on disk are not deleted.'):
+            return
+        self.model.remove(chosen)
+        self.update_editor()
+
+    def clear_list(self):
+        if any(t.changed for t in self.model.tracks) and not confirm(
+                self, 'Clear list', 'Discard unsaved tag and cover changes and clear the list? '
+                                    'Files on disk are not deleted.'):
+            return
+        self.model.remove(list(self.model.tracks))
+        self.update_editor()
+        self.status.setText('Cleared the list. No files were deleted.')
+
+    # ----- ordering -----
+    def sort_by_album(self):
+        self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.model.set_order(logic.album_order(self.model.tracks))
+
+    def toggle_reorder(self):
+        on = self.reorder_button.isChecked()
+        self.view.reorder = on
+        self.view.setSortingEnabled(not on)
+        if on:
+            self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+            self.status.setText('Reorder mode: drag the selected rows, or press Alt+Up/Down. Track numbers follow.')
+        else:
+            self.status.setText('Reorder mode off.')
+
+    def move_selected_to(self, target: int):
+        moving = self.selected()
+        if not moving or self.busy():
+            return
+        self._apply_order(logic.move_block(self.model.tracks, moving, target), moving)
+
+    def move_selected_by(self, step: int):
+        moving = self.selected()
+        if not moving or self.busy():
+            return
+        rows = [self.model.tracks.index(t) for t in moving]
+        target = min(rows) - 1 if step < 0 else max(rows) + 2
+        if target < 0 or target > len(self.model.tracks):
+            return
+        self._apply_order(logic.move_block(self.model.tracks, moving, target), moving)
+
+    def _apply_order(self, order, moving):
+        self.model.set_order(order)
+        logic.renumber(self.model.tracks)
+        selection = QItemSelection()
+        for track in moving:
+            row = self.model.tracks.index(track)
+            selection.select(self.model.index(row, 0), self.model.index(row, len(COLUMNS) - 1))
+        self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        self.refresh()
+        self.update_editor()
+
+    # ----- editor -----
+    def update_editor(self, *_):
+        chosen = self.selected()
+        self.update_counts()
+        has = bool(chosen) and not self.busy()
+        self.editor_heading.setText(f'TRACK DETAILS   /   EDITING {len(chosen)} SELECTED TRACK(S)' if chosen
+                                    else 'TRACK DETAILS   /   SELECT TRACKS TO EDIT')
+        self.loading = True
+        self.snapshot = {id(t): dict(t.current) for t in chosen}
+        for key, box in self.boxes.items():
+            box.setEnabled(has)
+            box.setText(logic.shared_value(chosen, key) if chosen else '')
+            box.setCursorPosition(0)
+        self.genre_presets.setEnabled(has)
+        self.genre_presets.setCurrentIndex(0)
+        self.explicit_box.clear()
+        able = [t for t in chosen if t.can_explicit]
+        if able:
+            value = logic.shared_value(able, 'explicit')
+            if value == logic.KEEP_TEXT:
+                self.explicit_box.addItem(logic.KEEP_TEXT)
+            self.explicit_box.addItems([NONE_TEXT, 'Explicit', 'Clean'])
+            self.explicit_box.setCurrentText(value or NONE_TEXT)
+        elif chosen:
+            self.explicit_box.addItem('n/a (WMA)')
+        self.explicit_box.setEnabled(has and bool(able))
+        for widget in (self.number_button, self.revert_button, self.clear_meta_button, self.save_selected_button,
+                       self.cover_button, self.remove_cover_button):
+            widget.setEnabled(has)
+        self.loading = False
+        self.update_cover(chosen)
+
+    def update_cover(self, chosen):
+        if not chosen:
+            self.cover_preview.setPixmap(QPixmap())
+            self.cover_preview.setText('')
+            self.cover_caption.setText('No track selected')
+            return
+        data, caption = logic.preview_cover(chosen[0])
+        if len(chosen) > 1:
+            caption = 'First selected track: ' + caption[0].lower() + caption[1:]
+        pixmap = QPixmap()
+        if data and pixmap.loadFromData(data):
+            self.cover_preview.setPixmap(pixmap.scaled(self.cover_preview.size() - QSize(8, 8),
+                                                       Qt.AspectRatioMode.KeepAspectRatio,
+                                                       Qt.TransformationMode.SmoothTransformation))
+        else:
+            self.cover_preview.setPixmap(QPixmap())
+            self.cover_preview.setText('No cover' if not data else 'Preview\nunavailable')
+        self.cover_caption.setText(caption)
+
+    def field_edited(self, key: str, text: str):
+        if self.loading:
+            return
+        logic.apply_edit(self.selected(), key, text, self.snapshot)
+        self.refresh()
+
+    def genre_preset(self, index: int):
+        if index <= 0:
+            return
+        genre = self.genre_presets.itemText(index)
+        self.boxes['genre'].setText(genre)
+        self.field_edited('genre', genre)
+        self.genre_presets.setCurrentIndex(0)
+
+    def explicit_chosen(self, _index):
+        if self.loading:
+            return
+        text = self.explicit_box.currentText()
+        logic.apply_edit(self.selected(), 'explicit', '' if text == NONE_TEXT else text, self.snapshot)
+        self.refresh()
+
+    def number_tracks(self):
+        chosen = self.selected()
+        if chosen:
+            logic.number_tracks(chosen)
+            self.refresh()
+            self.update_editor()
+            self.status.setText(f'Numbered {len(chosen)} track(s). Save to write them.')
+
+    def revert_selected(self):
+        for track in self.selected():
+            track.revert()
+        self.refresh()
+        self.update_editor()
+
+    def clear_metadata(self):
+        chosen = self.selected()
+        if not chosen or not confirm(self, 'Clear all metadata',
+                                     f'Clear ALL metadata from {len(chosen)} selected track(s)?\n\nTitles, artists, '
+                                     'Explicit flags, artwork and every other tag are removed. The audio is kept.\n\n'
+                                     'Nothing happens until you click Save, and your originals are never changed.'):
+            return
+        logic.clear_metadata(chosen)
+        self.refresh()
+        self.update_editor()
+        self.status.setText(f'Metadata removal queued for {len(chosen)} track(s). Click Save to apply.')
+
+    def set_cover(self):
+        chosen = self.selected()
+        if not chosen:
+            return
+        path, _ = QFileDialog.getOpenFileName(self, 'Choose cover art', '', 'Images (*.jpg *.jpeg *.png)')
+        if not path:
+            return
+        try:
+            logic.set_cover(chosen, Path(path).read_bytes())
+        except (OSError, MultitoolError) as error:
+            QMessageBox.warning(self, 'Cover art', str(error))
+            return
+        self.refresh()
+        self.update_cover(chosen)
+        self.status.setText(f'Cover queued for {len(chosen)} track(s). Save (or export) to use it.')
+
+    def remove_cover(self):
+        chosen = self.selected()
+        logic.remove_cover(chosen)
+        self.refresh()
+        self.update_cover(chosen)
+
+    def context_menu(self, point):
+        index = self.view.indexAt(point)
+        if not index.isValid():
+            return
+        track = self.model.tracks[index.row()]
+        menu = QMenu(self)
+        reveal = QAction('Show in Explorer', menu)
+        reveal.triggered.connect(lambda: show_in_explorer(track.path))
+        menu.addAction(reveal)
+        remove = QAction('Remove from list', menu)
+        remove.triggered.connect(self.remove_selected)
+        menu.addAction(remove)
+        menu.exec(self.view.viewport().mapToGlobal(point))
+
+    # ----- saving -----
+    def save(self, tracks):
+        if self.busy():
+            return
+        todo = [t for t in tracks if t.changed]
+        if not todo:
+            self.status.setText('Nothing to save.')
+            return
+        pairs = [(t, t.snapshot()) for t in todo]
+        guard = self.ctx.guard()
+
+        def work(job):
+            results = []
+            for number, (_, copy) in enumerate(pairs):
+                job.token.check()
+                job.report(number / len(pairs) * 100, f'Saving {number + 1} of {len(pairs)}: {copy.path.name}')
+                try:
+                    results.append(logic.save_track(copy, guard, job.token))
+                except MultitoolError as error:
+                    if job.token.cancelled:
+                        raise
+                    results.append(error)
+                    job.log(f'{copy.path.name}: {error}')
+            failed = sum(not isinstance(r, logic.Saved) for r in results)
+            job.report(100, f'Saved {len(results) - failed}' + (f', {failed} failed' if failed else ''))
+            return results
+
+        self.job = self.ctx.jobs.submit(f'Save {len(todo)} file(s)', 'Library', work,
+                                        on_done=lambda results: self._saved(pairs, results))
+        self.set_busy(True)
+        self.status.setText(f'Saving {len(todo)} file(s)…')
+
+    def _saved(self, pairs, results):
+        self.set_busy(False)
+        if results is None:
+            self.status.setText('Saving was cancelled or failed; files not yet saved keep their edits.')
+            return
+        errors = []
+        for (track, _), outcome in zip(pairs, results):
+            if isinstance(outcome, logic.Saved):
+                logic.apply_saved(track, outcome)
+            else:
+                track.status = 'Failed'
+                errors.append(f'{track.path.name}: {outcome}')
+        self.refresh()
+        self.update_editor()
+        done = len(results) - len(errors)
+        self.status.setText(f'Saved {done} of {len(results)} file(s) to “{safety.TAGGED}” (or updated the '
+                            f'app’s own files). {len(errors)} failed.')
+        if errors:
+            QMessageBox.warning(self, 'Save errors', 'These files were NOT saved:\n\n' + '\n\n'.join(errors[:30]))
+
+    # ----- exports -----
+    def export(self, target: logic.ExportTarget):
+        if self.busy():
+            return
+        tracks = self.selected() or list(self.model.tracks)
+        if not tracks:
+            self.status.setText('Add some files first.')
+            return
+        copies = [t.snapshot() for t in tracks]
+        explicit = self.explicit_export.isChecked()
+        guard = self.ctx.guard()
+
+        def work(job):
+            def report(done, total, name):
+                job.report(message=f'{done + 1} of {total}: {name}')
+            results, path = logic.export_many(copies, target, guard, explicit=explicit, cancel=job.token,
+                                              log=job.log, report=report, progress=lambda p: job.report(p))
+            failed = sum(bool(r.error) for r in results)
+            job.report(100, f'Exported {len(results) - failed}' + (f', {failed} failed' if failed else ''))
+            return results, path
+
+        self.job = self.ctx.jobs.submit(f'{target.name} export ({len(copies)})', 'Library', work,
+                                        on_done=lambda result: self._exported(target, result))
+        self.set_busy(True)
+        self.status.setText(f'Exporting {len(copies)} file(s) for {target.name}…')
+
+    def _exported(self, target, result):
+        self.set_busy(False)
+        if result is None:
+            self.status.setText(f'{target.name} export failed (see Activity).')
+            return
+        results, report = result
+        done = [r for r in results if r.path]
+        failed = [r for r in results if r.error]
+        self.status.setText(f'{target.name}: exported {len(done)}, failed {len(failed)}. Report: {report.name}')
+        box = QMessageBox(self)
+        box.setWindowTitle(f'{target.name} export')
+        text = f'Exported {len(done)} file(s) to “{target.subfolder}”.'
+        if failed:
+            text += f'\n\n{len(failed)} failed:\n' + '\n'.join(f'{r.source.name}: {r.error}' for r in failed[:15])
+        if target is logic.SPOTIFY and self.explicit_export.isChecked():
+            text += '\n\nThe Explicit tag was written, but Spotify won’t show an E badge for local files.'
+        box.setText(text)
+        open_button = box.addButton('Open folder', QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Close)
+        box.exec()
+        if box.clickedButton() is open_button:
+            show_in_explorer(done[0].path if done else report)
+
+    def cancel(self):
+        if self.job is not None:
+            self.job.cancel()
+
+    def send_to_convert(self):
+        tracks = self.selected() or self.model.tracks
+        self.ctx.bus.send('converter', [str(t.path) for t in tracks])
+
+    def can_close(self) -> bool:
+        unsaved = sum(t.changed for t in self.model.tracks)
+        return not unsaved or confirm(self, 'Unsaved changes',
+                                      f'{unsaved} file(s) in Library & Tags have unsaved changes. Close anyway?')

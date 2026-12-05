@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from core import proc, safety, settings
-from core.errors import Cancelled, MultitoolError
+from core.errors import MultitoolError
 
 TOOL_ID = 'downloader'
 
