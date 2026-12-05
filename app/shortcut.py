@@ -22,7 +22,7 @@ def icon_path() -> Path:
 def write_icon() -> Path:
     from PySide6.QtGui import QGuiApplication
     from core.theme import save_ico
-    app = QGuiApplication.instance() or QGuiApplication(['shortcut'])  # noqa: F841 (QImage needs an app)
+    _app = QGuiApplication.instance() or QGuiApplication(["shortcut"])  # QImage needs an app object
     path = icon_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     if not save_ico(path):

@@ -1,7 +1,7 @@
 """Convert tab: file list, audio stream choice, presets or Advanced encoder/container, rate control."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox,
                                QHBoxLayout, QHeaderView, QLineEdit, QMessageBox, QPlainTextEdit, QTableWidget,
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialo
 from core import safety, theme
 from core.errors import MultitoolError
 from core.toolkit import Context
-from core.widgets import button, label, page, show_in_explorer
+from core.widgets import EmptyHint, button, label, page, show_in_explorer, style_table
 
 from . import logic
 
@@ -37,48 +37,49 @@ class ConverterTab(QWidget):
         opts = logic.options()
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 8)
+        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setSpacing(12)
         top = QHBoxLayout()
+        top.setSpacing(8)
         top.addWidget(button('Add files…', self.add_files))
         top.addWidget(button('Add folder…', self.add_folder))
-        self.remove_button = button('Remove selected', self.remove_selected)
+        self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected files off the list.')
         top.addWidget(self.remove_button)
-        self.clear_button = button('Clear list', self.clear_list)
+        self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
         top.addStretch()
-        top.addWidget(button('Capabilities…', self.show_capabilities,
-                             tip='Every audio encoder and container your FFmpeg offers.'))
-        top.addWidget(button('Check FFmpeg again', lambda: self.discover(refresh=True),
-                             tip='Use after changing the program paths in Settings.'))
+        top.addWidget(button('Capabilities', self.show_capabilities, 'ghost',
+                             'Every audio encoder and container your FFmpeg offers.'))
         layout.addLayout(top)
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.verticalHeader().setVisible(False)
+        style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setAlternatingRowColors(True)
-        self.table.setWordWrap(False)
         header = self.table.horizontalHeader()
         self.table.setColumnWidth(0, 320)
         self.table.setColumnWidth(1, 330)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.doubleClicked.connect(self._reveal)
+        EmptyHint(self.table, 'Add audio or video files to convert — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
-        stream_row = QHBoxLayout()
-        stream_row.addWidget(label('Audio stream for the selected file:'))
+        self.stream_row = QWidget()
+        stream_row = QHBoxLayout(self.stream_row)
+        stream_row.setContentsMargins(0, 0, 0, 0)
+        stream_row.addWidget(label('This file has several audio streams. Convert:'))
         self.stream_box = QComboBox()
         self.stream_box.setMinimumWidth(420)
         self.stream_box.activated.connect(self._stream_chosen)
         stream_row.addWidget(self.stream_box)
         self.path_label = label('', 'dim')
         stream_row.addWidget(self.path_label, 1)
-        layout.addLayout(stream_row)
+        self.stream_row.setVisible(False)
+        layout.addWidget(self.stream_row)
 
         # ----- format -----
-        box = QGroupBox('Output format and audio settings')
+        box = QGroupBox('Output format')
         self.form = box
         grid = QGridLayout(box)
         grid.setHorizontalSpacing(10)
@@ -116,10 +117,12 @@ class ConverterTab(QWidget):
             grid.setColumnStretch(c, 1)
             grid.setColumnMinimumWidth(c, 220)
         self.note = label('', 'dim', wrap=True)
+        self.note.setVisible(False)
         grid.addWidget(self.note, 3, 0, 1, 8)
-        advanced = label('Advanced: pick any audio encoder and container FFmpeg offers. A quarter-second test '
-                         'conversion checks the combination before the full file is converted.', 'dim', wrap=True)
-        grid.addWidget(advanced, 4, 0, 1, 8)
+        self.preset.setToolTip('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
+                               'A quarter-second test conversion checks the settings before the full file.\n'
+                               'Sample rate and channels are kept when the format supports them; changes are '
+                               'reported.')
         layout.addWidget(box)
         self.preset.activated.connect(self._preset_changed)
         self.encoder.activated.connect(self._encoder_changed)
@@ -132,20 +135,21 @@ class ConverterTab(QWidget):
         self._saved_choice = opts
 
         actions = QHBoxLayout()
-        self.start_button = button('Convert', self.start, 'primary')
-        self.cancel_button = button('Cancel', self.cancel, 'danger')
-        self.cancel_button.setEnabled(False)
-        self.send_button = button('Send converted to Library', self.send_to_library,
-                                  tip='Open the converted files in Library & Tags.')
-        self.send_button.setEnabled(False)
-        actions.addWidget(self.start_button)
-        actions.addWidget(self.cancel_button)
-        actions.addWidget(self.send_button)
-        actions.addWidget(button('Open “Converted” folder',
-                                 lambda: show_in_explorer(self.ctx.guard().folder(safety.CONVERTED))))
-        actions.addStretch()
+        actions.setSpacing(8)
         self.status = label('Checking FFmpeg…', 'dim')
-        actions.addWidget(self.status)
+        actions.addWidget(self.status, 1)
+        actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.CONVERTED)),
+                                 'ghost', 'Open the “Converted” folder.'))
+        self.send_button = button('Send to Library', self.send_to_library, 'ghost',
+                                  'Open the converted files in Library & Tags.')
+        self.send_button.setEnabled(False)
+        actions.addWidget(self.send_button)
+        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button.setVisible(False)
+        actions.addWidget(self.cancel_button)
+        self.start_button = button('Convert', self.start, 'primary',
+                                   'Converts the selected files (or all of them) into the “Converted” folder.')
+        actions.addWidget(self.start_button)
         layout.addLayout(actions)
 
         self._set_enabled()
@@ -164,7 +168,7 @@ class ConverterTab(QWidget):
         self._set_busy(False)
         if engine is None:
             self.engine = None
-            self.status.setText('FFmpeg could not be checked. Set its path in Settings, then “Check FFmpeg again”.')
+            self.status.setText('FFmpeg could not be checked. Set its path in Settings, then click Capabilities.')
             self._set_enabled()
             return
         self.engine = engine
@@ -181,10 +185,11 @@ class ConverterTab(QWidget):
         self.muxer.setCurrentText(opts['muxer'])
         self._filling = False
         self._apply_preset(keep_mode=True)
-        self.status.setText(f'Ready: {len(engine.encoders)} audio encoders, {len(engine.muxers)} containers.')
+        self.status.setText('')
 
     def show_capabilities(self):
         if self.engine is None:
+            self.discover(refresh=True)
             return
         dialog = QDialog(self)
         dialog.setWindowTitle('Installed FFmpeg capabilities')
@@ -193,6 +198,9 @@ class ConverterTab(QWidget):
         text.setReadOnly(True)
         box = QVBoxLayout(dialog)
         box.addWidget(text)
+        again = button('Check FFmpeg again', lambda: (dialog.accept(), self.discover(refresh=True)), None,
+                       'Use after changing the program paths in Settings.')
+        box.addWidget(again, 0, Qt.AlignmentFlag.AlignRight)
         dialog.exec()
 
     # ----- form -----
@@ -240,7 +248,9 @@ class ConverterTab(QWidget):
             self.encoder.setCurrentText(logic.preset_format(self.preset.currentText(), self.bits.currentText())[0])
             self._filling = False
         choice = self.choice()
-        self.note.setText(logic.note_for(choice))
+        note = logic.note_for(choice)
+        self.note.setText(note)
+        self.note.setVisible(bool(note))
         if self.engine is not None:
             logic.save_options(**{key: getattr(choice, key) for key in logic.DEFAULTS})
         self._set_enabled()
@@ -257,7 +267,7 @@ class ConverterTab(QWidget):
         self.start_button.setEnabled(ready and bool(self.items))
         for widget in (self.remove_button, self.clear_button, self.stream_box):
             widget.setEnabled(not self._busy)
-        self.cancel_button.setEnabled(self._busy)
+        self.cancel_button.setVisible(self._busy)
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -337,10 +347,11 @@ class ConverterTab(QWidget):
     def _selection_changed(self):
         rows = self._selected_rows()
         self.stream_box.clear()
-        if len(rows) != 1:
+        item = self.items[rows[0]] if len(rows) == 1 else None
+        self.stream_row.setVisible(bool(item and len(item.streams) > 1))
+        if item is None:
             self.path_label.setText('')
             return
-        item = self.items[rows[0]]
         self.path_label.setText(str(item.path))
         for stream in item.streams:
             self.stream_box.addItem(logic.describe(stream), stream['index'])

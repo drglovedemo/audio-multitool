@@ -1,95 +1,210 @@
-"""Navy / teal dark theme (colours from the original Audio Tagger) and the app icon."""
+"""Look of the whole app: one palette, one style sheet, the app icon and the sidebar icons.
+
+Every colour in the app comes from PALETTE. To try a new palette, change the five
+colours passed to ``palette_from`` at the bottom of the "Palette" section; all
+surfaces, borders, hover and selection shades are mixed from them.
+"""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPixmap, QPolygonF
 
-BACK = '#12161e'
-PANEL = '#1a202b'
-INPUT = '#232b39'
-BORDER = '#364253'
-TEXT = '#eaf0f8'
-DIM = '#9daec3'
-SELECT = '#27536d'
-TEAL = '#61d2be'
-TEAL_HOVER = '#8be5d3'
-CHANGED = '#5c4812'          # unsaved rows (amber)
-CHANGED_SELECT = '#967319'
-ERROR = '#e5737a'
-OK = TEAL
 
-QSS = f"""
-* {{ font-family: 'Segoe UI'; font-size: 10pt; color: {TEXT}; }}
-QMainWindow, QWidget#Page, QDialog {{ background: {BACK}; }}
+# ---------- Palette ----------
+
+def mix(a: str, b: str, amount: float) -> str:
+    """Colour a moved ``amount`` (0–1) of the way towards colour b."""
+    ca, cb = QColor(a), QColor(b)
+    return QColor(round(ca.red() + (cb.red() - ca.red()) * amount),
+                  round(ca.green() + (cb.green() - ca.green()) * amount),
+                  round(ca.blue() + (cb.blue() - ca.blue()) * amount)).name()
+
+
+def palette_from(text: str, background: str, primary: str, secondary: str, accent: str) -> dict:
+    """Build every shade the app needs from five colours (the five a palette site such as
+    realtimecolors.com gives you: text, background, primary, secondary, accent)."""
+    return {
+        'text': text,
+        'background': background,
+        'primary': primary,
+        'secondary': secondary,
+        'accent': accent,
+        'surface': mix(background, text, 0.035),       # sidebar, cards, table headers
+        'raised': mix(background, text, 0.075),        # inputs and buttons
+        'hover': mix(background, text, 0.13),
+        'border': mix(background, text, 0.14),
+        'line': mix(background, text, 0.06),           # row separators
+        'muted': mix(text, background, 0.42),          # secondary text
+        'faint': mix(text, background, 0.62),          # disabled text
+        'selection': mix(background, primary, 0.22),
+        'nav_active': mix(background, primary, 0.14),
+        'primary_hover': mix(primary, text, 0.25),
+        'on_primary': background,
+        'danger': '#ef6b73',
+        'changed': mix(background, '#e0a526', 0.22),   # rows with unsaved edits
+        'changed_selected': mix(background, '#e0a526', 0.38),
+    }
+
+
+PALETTE = palette_from(text='#e6ebf2', background='#0f1319', primary='#5fd3bc', secondary='#2b4f6e',
+                       accent='#8be5d3')
+P = PALETTE
+
+# Names used across the tools (kept short on purpose).
+BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['raised'], P['border']
+TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['primary'], P['primary']
+CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['danger'], P['primary']
+
+FONT = "'Segoe UI Variable Text', 'Segoe UI'"
+ICON_FONT = ['Segoe Fluent Icons', 'Segoe MDL2 Assets']   # built into Windows 10/11
+ICONS = {'downloader': '', 'library': '', 'converter': '', 'audiotools': '',
+         'health': '', 'settings': '', 'activity': '', 'warning': ''}
+
+
+def build_qss(p: dict) -> str:
+    return f"""
+* {{ font-family: {FONT}; font-size: 10pt; color: {p['text']}; }}
+QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
-QToolTip {{ background: {PANEL}; color: {TEXT}; border: 1px solid {BORDER}; padding: 4px; }}
-QLabel[role="title"] {{ font-size: 20pt; font-weight: 600; }}
-QLabel[role="heading"] {{ color: {DIM}; font-weight: 600; letter-spacing: 1px; }}
-QLabel[role="dim"] {{ color: {DIM}; }}
-QLabel[role="error"] {{ color: {ERROR}; }}
-QLabel[role="ok"] {{ color: {TEAL}; }}
-QFrame[role="panel"] {{ background: {PANEL}; border-radius: 9px; }}
-QTabWidget::pane {{ border: none; background: {BACK}; }}
-QTabBar::tab {{ background: {PANEL}; color: {DIM}; padding: 9px 18px; margin-right: 2px;
-               border-top-left-radius: 6px; border-top-right-radius: 6px; }}
-QTabBar::tab:selected {{ background: {INPUT}; color: {TEXT}; border-bottom: 2px solid {TEAL}; }}
-QTabBar::tab:hover {{ color: {TEXT}; }}
-QPushButton {{ background: {INPUT}; border: 1px solid {BORDER}; border-radius: 5px; padding: 7px 14px; }}
-QPushButton:hover {{ background: {BORDER}; }}
-QPushButton:disabled {{ color: #5d6b7e; background: {PANEL}; }}
-QPushButton:checked {{ background: #286e64; border-color: {TEAL}; }}
-QPushButton[role="primary"] {{ background: {TEAL}; color: {BACK}; border: none; font-weight: 600; }}
-QPushButton[role="primary"]:hover {{ background: {TEAL_HOVER}; }}
-QPushButton[role="primary"]:disabled {{ background: #3b6f67; color: {PANEL}; }}
-QPushButton[role="danger"]:hover {{ background: #6b2a30; }}
-QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit {{
-    background: {INPUT}; border: 1px solid {BORDER}; border-radius: 4px; padding: 5px;
-    selection-background-color: {SELECT}; }}
-QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {{ color: #5d6b7e; background: {PANEL}; }}
-QComboBox QAbstractItemView {{ background: {INPUT}; border: 1px solid {BORDER}; selection-background-color: {SELECT}; }}
-QCheckBox, QRadioButton {{ spacing: 7px; }}
-QCheckBox::indicator, QRadioButton::indicator {{ width: 15px; height: 15px; }}
-QCheckBox::indicator, QRadioButton::indicator {{ background: {INPUT}; border: 1px solid #5d6b7e; }}
-QCheckBox::indicator {{ border-radius: 3px; }}
-QRadioButton::indicator {{ border-radius: 9px; }}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {TEAL}; }}
-QCheckBox::indicator:checked {{ background: {TEAL}; border-color: {TEAL}; }}
-QRadioButton::indicator:checked {{ background: {TEAL}; border: 4px solid {INPUT}; outline: none; }}
-QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{ background: {PANEL}; border-color: {BORDER}; }}
-QTableView, QTreeView, QListView, QTreeWidget, QTableWidget {{
-    background: {BACK}; alternate-background-color: #161c26; border: 1px solid {BORDER}; border-radius: 4px;
-    gridline-color: {BORDER}; selection-background-color: {SELECT}; selection-color: white; }}
-QHeaderView::section {{ background: {PANEL}; color: {TEXT}; border: none; border-right: 1px solid {BORDER};
-                        padding: 6px; font-weight: 600; }}
-QProgressBar {{ background: {INPUT}; border: 1px solid {BORDER}; border-radius: 4px; text-align: center; height: 16px; }}
-QProgressBar::chunk {{ background: {TEAL}; border-radius: 3px; }}
-QScrollBar:vertical {{ background: {BACK}; width: 12px; }}
-QScrollBar::handle:vertical {{ background: {BORDER}; border-radius: 5px; min-height: 24px; }}
-QScrollBar:horizontal {{ background: {BACK}; height: 12px; }}
-QScrollBar::handle:horizontal {{ background: {BORDER}; border-radius: 5px; min-width: 24px; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
-QGroupBox {{ border: 1px solid {BORDER}; border-radius: 6px; margin-top: 14px; padding: 10px 8px 8px 8px; }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 10px; color: {DIM}; }}
-QSplitter::handle {{ background: {BORDER}; }}
-QMenu {{ background: {PANEL}; border: 1px solid {BORDER}; }}
-QMenu::item:selected {{ background: {SELECT}; }}
-QStatusBar {{ background: {PANEL}; color: {DIM}; }}
+QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 6px 8px; }}
+
+/* text */
+QLabel[role="title"] {{ font-size: 18pt; font-weight: 600; }}
+QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
+QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
+QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
+QLabel[role="dim"] {{ color: {p['muted']}; }}
+QLabel[role="error"] {{ color: {p['danger']}; }}
+QLabel[role="ok"] {{ color: {p['primary']}; }}
+QLabel[role="empty"] {{ color: {p['faint']}; font-size: 11pt; }}
+
+/* sidebar */
+QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['line']}; }}
+QPushButton[nav="true"] {{ background: transparent; border: none; border-radius: 8px; color: {p['muted']};
+    padding: 9px 12px; text-align: left; font-size: 10.5pt; }}
+QPushButton[nav="true"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
+QPushButton[nav="true"]:checked {{ background: {p['nav_active']}; color: {p['text']}; font-weight: 600; }}
+
+/* cards */
+QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};
+    border-radius: 10px; }}
+QGroupBox {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 10px;
+    margin-top: 26px; padding: 14px 12px 12px 12px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 0px;
+    color: {p['muted']}; font-weight: 600; font-size: 9pt; }}
+
+/* buttons */
+QPushButton {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px;
+    padding: 6px 14px; }}
+QPushButton:hover {{ background: {p['hover']}; }}
+QPushButton:pressed {{ background: {p['border']}; }}
+QPushButton:disabled {{ color: {p['faint']}; background: {p['surface']}; border-color: {p['line']}; }}
+QPushButton[role="primary"] {{ background: {p['primary']}; color: {p['on_primary']}; border: 1px solid {p['primary']};
+    font-weight: 600; padding: 6px 18px; }}
+QPushButton[role="primary"]:hover {{ background: {p['primary_hover']}; border-color: {p['primary_hover']}; }}
+QPushButton[role="primary"]:disabled {{ background: {p['raised']}; color: {p['faint']}; border-color: {p['raised']}; }}
+QPushButton[role="ghost"] {{ background: transparent; border: 1px solid transparent; color: {p['muted']}; }}
+QPushButton[role="ghost"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
+QPushButton[role="ghost"]:disabled {{ background: transparent; border-color: transparent; }}
+QPushButton[role="danger"] {{ background: transparent; border: 1px solid {p['border']}; color: {p['text']}; }}
+QPushButton[role="danger"]:hover {{ background: {mix(p['background'], p['danger'], 0.25)};
+    border-color: {p['danger']}; }}
+QPushButton[role="danger"]:disabled {{ color: {p['faint']}; border-color: {p['line']}; }}
+QPushButton[role="segment"] {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 0px;
+    padding: 6px 16px; color: {p['muted']}; }}
+QPushButton[role="segment"][pos="first"] {{ border-top-left-radius: 6px; border-bottom-left-radius: 6px; }}
+QPushButton[role="segment"][pos="last"] {{ border-top-right-radius: 6px; border-bottom-right-radius: 6px;
+    border-left: none; }}
+QPushButton[role="segment"]:checked {{ background: {p['nav_active']}; color: {p['text']}; border-color: {p['primary']};
+    font-weight: 600; }}
+QPushButton:checked {{ background: {p['nav_active']}; border-color: {p['primary']}; }}
+
+/* inputs */
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
+    background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px; padding: 5px 8px;
+    selection-background-color: {p['selection']}; }}
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {p['primary']}; }}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['surface']};
+    border-color: {p['line']}; }}
+QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px;
+    selection-background-color: {p['selection']}; outline: 0; }}
+QCheckBox {{ spacing: 8px; }}
+QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; background: {p['raised']};
+    border: 1px solid {p['muted']}; }}
+QCheckBox::indicator:hover {{ border-color: {p['primary']}; }}
+QCheckBox::indicator:checked {{ background: {p['primary']}; border-color: {p['primary']}; }}
+
+/* tables */
+QTableView, QTreeView, QListView {{ background: {p['background']}; border: 1px solid {p['line']}; border-radius: 8px;
+    gridline-color: {p['line']}; selection-background-color: {p['selection']}; selection-color: {p['text']};
+    alternate-background-color: {mix(p['background'], p['text'], 0.018)}; outline: 0; }}
+QHeaderView {{ background: {p['surface']}; border: none; border-top-left-radius: 8px; border-top-right-radius: 8px; }}
+QHeaderView::section {{ background: {p['surface']}; color: {p['muted']}; border: none;
+    border-bottom: 1px solid {p['line']}; padding: 7px 8px; font-weight: 600; font-size: 9pt; }}
+QTableCornerButton::section {{ background: {p['surface']}; border: none; }}
+QProgressBar {{ background: {p['raised']}; border: none; border-radius: 4px; text-align: center;
+    color: {p['text']}; font-size: 8.5pt; min-height: 14px; max-height: 14px; }}
+QProgressBar::chunk {{ background: {p['primary']}; border-radius: 4px; }}
+QProgressBar[role="thin"] {{ min-height: 4px; max-height: 4px; border-radius: 2px; }}
+QProgressBar[role="thin"]::chunk {{ border-radius: 2px; }}
+
+/* scrollbars */
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle {{ background: {p['border']}; border-radius: 3px; }}
+QScrollBar::handle:hover {{ background: {p['muted']}; }}
+QScrollBar::handle:vertical {{ min-height: 28px; }}
+QScrollBar::handle:horizontal {{ min-width: 28px; }}
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ width: 0; height: 0;
+    background: none; }}
+
+/* small tab bars (activity drawer) */
+QTabWidget::pane {{ border: none; }}
+QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 6px 12px; border: none;
+    border-bottom: 2px solid transparent; }}
+QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['primary']}; }}
+QTabBar::tab:hover {{ color: {p['text']}; }}
+
+/* bottom bar, menus, splitters */
+QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
+QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
+QPlainTextEdit#Log {{ font-family: Consolas, 'Cascadia Mono', monospace; font-size: 9pt;
+    background: {p['background']}; }}
+QMenu {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px; }}
+QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
+QMenu::item:selected {{ background: {p['selection']}; }}
+QSplitter::handle {{ background: transparent; }}
+QSplitter::handle:vertical {{ height: 8px; }}
+QMessageBox QLabel {{ min-width: 320px; }}
 """
 
 
+QSS = build_qss(PALETTE)
+
+
+# ---------- icons ----------
+
+def icon_font_family() -> str | None:
+    """The first Windows icon font that is installed (None in test runs without system fonts)."""
+    from PySide6.QtGui import QFontDatabase
+    families = set(QFontDatabase.families())
+    return next((name for name in ICON_FONT if name in families), None)
+
+
 def _draw_icon(size: int) -> QImage:
-    """The Audio Tagger icon: navy disc, teal ring, white note."""
+    """App icon: dark disc, primary-coloured ring, a note (same design as the old Audio Tagger icon)."""
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
     p = QPainter(image)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(size / 256.0, size / 256.0)
     p.setPen(Qt.PenStyle.NoPen)
-    navy, teal, white = QColor(22, 29, 41), QColor(97, 210, 190), QColor(234, 240, 248)
-    p.setBrush(QBrush(navy)); p.drawEllipse(QRectF(4, 4, 248, 248))
-    p.setBrush(QBrush(teal)); p.drawEllipse(QRectF(29, 29, 198, 198))
-    p.setBrush(QBrush(navy)); p.drawEllipse(QRectF(48, 48, 160, 160))
-    p.setBrush(QBrush(white))
+    dark, ring, note = QColor(mix(P['background'], P['text'], 0.06)), QColor(P['primary']), QColor(P['text'])
+    p.setBrush(QBrush(dark)); p.drawEllipse(QRectF(4, 4, 248, 248))
+    p.setBrush(QBrush(ring)); p.drawEllipse(QRectF(29, 29, 198, 198))
+    p.setBrush(QBrush(dark)); p.drawEllipse(QRectF(48, 48, 160, 160))
+    p.setBrush(QBrush(note))
     p.drawRect(QRectF(133, 67, 15, 98))
     p.drawPolygon(QPolygonF([QPointF(133, 67), QPointF(191, 84), QPointF(191, 108), QPointF(133, 90)]))
     p.drawEllipse(QRectF(95, 146, 53, 36))
@@ -105,5 +220,5 @@ def app_icon() -> QIcon:
 
 
 def save_ico(path) -> bool:
-    """Write a multi-size .ico (used by the desktop shortcut)."""
+    """Write the .ico used by the desktop shortcut."""
     return _draw_icon(256).save(str(path), 'ICO')

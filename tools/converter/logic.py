@@ -131,8 +131,7 @@ def note_for(choice: Choice) -> str:
         return f'Quality range for {encoder}: {low} to {high} ({better}).'
     if choice.mode == BITRATE_MODE:
         return 'Bitrate in kbps, for example 128, 192, 256 or 320.'
-    return ('Source sample rate and channels are kept when the format supports them; any change is reported. '
-            'Lossy → lossless is allowed but cannot restore detail that was already lost.')
+    return ''
 
 
 # ---------- files ----------
