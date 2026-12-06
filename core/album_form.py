@@ -26,6 +26,8 @@ class CoverPicker(QFrame):
         row.setContentsMargins(12, 10, 12, 10)
         row.setSpacing(14)
         self.preview = QLabel('No cover')
+        self.preview.setAccessibleName(f'{title}: no cover chosen')
+        self.title = title
         self.preview.setFixedSize(COVER_SIZE, COVER_SIZE)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         row.addWidget(self.preview)
@@ -34,8 +36,11 @@ class CoverPicker(QFrame):
         self.note = label(note, 'dim', wrap=True)
         side.addWidget(self.note)
         buttons = QHBoxLayout()
-        buttons.addWidget(button('Choose cover…', self.choose_cover))
+        choose = button('Choose cover…', self.choose_cover)
+        choose.setAccessibleName(f'Choose a cover image: {title}')
+        buttons.addWidget(choose)
         self.remove_button = button('Remove', self.remove_cover, 'ghost')
+        self.remove_button.setAccessibleName(f'Remove the chosen cover: {title}')
         self.remove_button.setEnabled(False)
         buttons.addWidget(self.remove_button)
         buttons.addStretch()
@@ -53,11 +58,13 @@ class CoverPicker(QFrame):
         pixmap = QPixmap()
         if not pixmap.loadFromData(data):
             self.preview.setText('Not an image')
+            self.preview.setAccessibleName(f'{self.title}: that file is not an image')
             return False
         self.cover = bytes(data)
         self.preview.setPixmap(pixmap.scaled(COVER_SIZE, COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
                                              Qt.TransformationMode.SmoothTransformation))
         self.preview.setToolTip(f'{pixmap.width()}×{pixmap.height()}')
+        self.preview.setAccessibleName(f'{self.title}: cover chosen, {pixmap.width()} by {pixmap.height()} pixels')
         self.remove_button.setEnabled(True)
         self.changed.emit()
         return True
@@ -67,5 +74,6 @@ class CoverPicker(QFrame):
         self.preview.clear()
         self.preview.setText('No cover')
         self.preview.setToolTip('')
+        self.preview.setAccessibleName(f'{self.title}: no cover chosen')
         self.remove_button.setEnabled(False)
         self.changed.emit()

@@ -65,11 +65,16 @@ class SettingsPage(QWidget):
         box = QGroupBox('Output folder')
         row = QHBoxLayout(box)
         self.output = QLineEdit(ctx.settings.get('output_root'))
+        self.output.setAccessibleName('Output folder')
         self.output.editingFinished.connect(self.save_output)
         self.output.setToolTip('Everything the app makes goes into this folder. Your originals are never changed.')
         row.addWidget(self.output, 1)
-        row.addWidget(button('Choose…', self.pick_output))
-        row.addWidget(button('Open', lambda: show_in_explorer(self.ctx.guard().root)))
+        choose = button('Choose…', self.pick_output)
+        choose.setAccessibleName('Choose the output folder')
+        row.addWidget(choose)
+        open_folder = button('Open', lambda: show_in_explorer(self.ctx.guard().root))
+        open_folder.setAccessibleName('Open the output folder')
+        row.addWidget(open_folder)
         layout.addWidget(box)
 
         # --- programs ---
@@ -79,14 +84,19 @@ class SettingsPage(QWidget):
         self.status: dict[str, object] = {}
         configured = ctx.settings.get('tool_paths') or {}
         for row_index, name in enumerate(proc.TOOLS):
-            grid.addWidget(label(name), row_index, 0)
+            name_label = label(name)
+            grid.addWidget(name_label, row_index, 0)
             edit = QLineEdit(configured.get(name, ''))
+            name_label.setBuddy(edit)
+            edit.setAccessibleName(f'{name} program path')
             edit.setPlaceholderText('Found automatically')
             edit.setToolTip('Leave empty to use the installed copy. Only set a path to use a different one.')
             edit.editingFinished.connect(self.save_paths)
             self.paths[name] = edit
             grid.addWidget(edit, row_index, 1)
-            grid.addWidget(button('Browse…', lambda _=False, n=name: self.pick_exe(n)), row_index, 2)
+            browse = button('Browse…', lambda _=False, n=name: self.pick_exe(n))
+            browse.setAccessibleName(f'Browse for {name}')
+            grid.addWidget(browse, row_index, 2)
             status = label('', 'dim')
             self.status[name] = status
             grid.addWidget(status, row_index, 3)
@@ -96,6 +106,7 @@ class SettingsPage(QWidget):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
         check = button('Check again', self.check_programs, 'ghost')
+        check.setAccessibleName('Check the programs again')
         grid.addWidget(check, len(proc.TOOLS) + 1, 0)
         layout.addWidget(box)
 
@@ -112,7 +123,9 @@ class SettingsPage(QWidget):
         self.cookies_browser.setAccessibleName('Use sign-in from browser')
         self.cookies_browser.currentIndexChanged.connect(
             lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
-        grid.addWidget(label('Use sign-in from browser'), 0, 0)
+        sign_in_label = label('Use sign-in from browser')
+        sign_in_label.setBuddy(self.cookies_browser)
+        grid.addWidget(sign_in_label, 0, 0)
         grid.addWidget(self.cookies_browser, 0, 1)
         grid.addWidget(label('The app lets yt-dlp read this browser’s sign-in only while it downloads, and stores '
                              'nothing but the browser’s name.', 'dim', True), 0, 2)
@@ -125,21 +138,25 @@ class SettingsPage(QWidget):
         self.parallel_files = QSpinBox()
         self.parallel_files.setRange(0, parallel.MAX_WORKERS)
         self.parallel_files.setSpecialValueText(f'Automatic ({parallel.auto_files()})')
+        self.parallel_files.setAccessibleName('Files at once')
         self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
         self.parallel_files.setToolTip('How many files are tagged, exported, converted or read at the same time.\n'
                                        'Automatic uses half of this computer’s processor threads (2 to 8).')
         self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
         self.parallel_downloads = QSpinBox()
         self.parallel_downloads.setRange(1, 8)
+        self.parallel_downloads.setAccessibleName('Downloads at once')
         self.parallel_downloads.setValue(parallel.download_workers())
         self.parallel_downloads.setToolTip('How many links are downloaded at the same time (each one in order).\n'
                                            'Lower it if a site starts refusing downloads.')
         self.parallel_downloads.valueChanged.connect(
             lambda value: self.ctx.settings.set('parallel_downloads', value))
-        grid.addWidget(label('Files at once'), 0, 0)
-        grid.addWidget(self.parallel_files, 0, 1)
-        grid.addWidget(label('Downloads at once'), 0, 2)
-        grid.addWidget(self.parallel_downloads, 0, 3)
+        for column, (words, spin) in enumerate((('Files at once', self.parallel_files),
+                                                ('Downloads at once', self.parallel_downloads))):
+            speed_label = label(words)
+            speed_label.setBuddy(spin)
+            grid.addWidget(speed_label, 0, column * 2)
+            grid.addWidget(spin, 0, column * 2 + 1)
         grid.setColumnStretch(4, 1)
         layout.addWidget(box)
 
@@ -150,6 +167,7 @@ class SettingsPage(QWidget):
                              'They use test sounds in a temporary folder: your settings, music and output folder '
                              'are never touched.', 'dim', True), 0, 0, 1, 5)
         self.test_suite = QComboBox()
+        self.test_suite.setAccessibleName('Which tests to run')
         self.test_suite.addItems(list(selftest.SUITES))
         self.test_suite.setToolTip('Which tool to test. "App and shared parts" covers the window, tags, '
                                    'safety and encoding used by every tool.')
@@ -157,7 +175,9 @@ class SettingsPage(QWidget):
         self.test_online.setToolTip('Also download a short clip from the internet to test the Download tool.')
         self.test_button = button('Run tests', self.run_tests, 'primary')
         self.test_result = label('', 'dim', True)
-        grid.addWidget(label('Test'), 1, 0)
+        test_label = label('Test')
+        test_label.setBuddy(self.test_suite)
+        grid.addWidget(test_label, 1, 0)
         grid.addWidget(self.test_suite, 1, 1)
         grid.addWidget(self.test_online, 1, 2)
         grid.addWidget(self.test_button, 1, 3)
@@ -169,6 +189,7 @@ class SettingsPage(QWidget):
         box = QGroupBox('Files created by the app')
         inner = QVBoxLayout(box)
         self.table = QTableWidget(0, 4)
+        self.table.setAccessibleName('Files created by the app')
         self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -181,7 +202,9 @@ class SettingsPage(QWidget):
         inner.addWidget(self.table)
         bar = QHBoxLayout()
         bar.addStretch()
-        bar.addWidget(button('Refresh', self.refresh, 'ghost'))
+        refresh = button('Refresh', self.refresh, 'ghost')
+        refresh.setAccessibleName('Refresh the list of created files')
+        bar.addWidget(refresh)
         inner.addLayout(bar)
         layout.addWidget(box, 1)
         # Programs are checked and the file list is filled the first time the page is shown
@@ -222,6 +245,8 @@ class SettingsPage(QWidget):
         for widget in [*self.status.values(), self.deno]:
             widget.setText('Checking…')
             set_role(widget, 'dim')
+        for name, widget in {**self.status, 'deno': self.deno}.items():
+            widget.setAccessibleName(f'{name}: checking')
 
         def work():
             report = program_report()
@@ -238,10 +263,12 @@ class SettingsPage(QWidget):
         for name in proc.TOOLS:
             ok, text = report[name]
             self.status[name].setText(f'✓ {text}' if ok else f'✗ {text}')
+            self.status[name].setAccessibleName(f'{name}: {"found, " if ok else "problem: "}{text}')
             set_role(self.status[name], 'ok' if ok else 'error')
         found = report['deno'][0]
         self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
                           f'✗ deno not found: YouTube downloads may fail. Install it with: {system.DENO_INSTALL}')
+        self.deno.setAccessibleName('deno: found' if found else f'deno: not found. {self.deno.text()[2:]}')
         set_role(self.deno, 'ok' if found else 'error')
 
     # ----- advanced: tests -----
