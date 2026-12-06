@@ -466,7 +466,15 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
 
-        # Tags: the track's current values (edits included), written fresh.
+        # Tags: the track's current values (edits included), written fresh. Tags outside the app's
+        # fields are not copied across formats; the report lists them so nothing is lost silently.
+        try:
+            dropped = [] if track.clear_all else tags.other_tags(source)
+        except TagError as error:
+            dropped = []
+            log(f'{source.name}: could not list its other tags: {error}')
+        if dropped:
+            result.notes.append('Not carried over: ' + ', '.join(dropped))
         fields = {key: value for key, value in track.current.items() if value}
         if album.strip() and not fields.get('album'):
             fields['album'] = album.strip()

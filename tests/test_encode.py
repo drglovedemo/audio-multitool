@@ -90,3 +90,12 @@ def test_cancel_cleans_up(engine, tmp_path, guard):
     assert time.time() - started < 30
     folder = guard.folder('Converted')
     assert list(folder.iterdir()) == []
+
+
+def test_decoded_samples_ignores_side_data(tmp_path):
+    """ffprobe prints "1024,AVReplayGain" per frame for a file with ReplayGain tags (V3.2 fix)."""
+    from conftest import make_tone
+    from core import media
+    plain = make_tone(tmp_path / 'plain.flac', seconds=1)
+    gain = make_tone(tmp_path / 'gain.flac', seconds=1, metadata={'REPLAYGAIN_TRACK_GAIN': '-3 dB'})
+    assert media.decoded_samples(gain) == media.decoded_samples(plain) == 44100

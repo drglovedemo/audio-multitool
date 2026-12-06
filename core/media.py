@@ -130,7 +130,8 @@ def decoded_samples(path, cancel=None) -> int:
         raise MediaError(f'Could not decode {Path(path).name}: {result.stderr.strip()[-300:]}')
     total = 0
     for line in result.stdout.splitlines():
-        line = line.strip().strip(',')
+        # Only the first value: ffprobe appends side data, e.g. "1024,AVReplayGain" for files with ReplayGain.
+        line = line.strip().split(',')[0]
         if line.isdigit():
             total += int(line)
     if total <= 0:

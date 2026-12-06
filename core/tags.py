@@ -450,6 +450,100 @@ def read_cover(path) -> tuple[bytes, str] | None:
         return data, 'application/octet-stream'
 
 
+# ---------- tags the app doesn't handle ----------
+
+# Friendly names for common tags outside FIELDS (keys compared in lower case). Anything not listed is
+# shown by its own name; the technical ones in _TECHNICAL (encoder, gapless info…) are not shown.
+_OTHER_NAMES = {
+    'uslt': 'lyrics', 'sylt': 'lyrics', '\xa9lyr': 'lyrics', 'lyrics': 'lyrics', 'unsyncedlyrics': 'lyrics',
+    'wm/lyrics': 'lyrics',
+    'tcom': 'composer', '\xa9wrt': 'composer', 'composer': 'composer', 'wm/composer': 'composer',
+    'rva2': 'ReplayGain', 'replaygain': 'ReplayGain', 'r128_track_gain': 'ReplayGain',
+    'r128_album_gain': 'ReplayGain', 'itunnorm': 'Sound Check',
+    'tbpm': 'BPM', 'tmpo': 'BPM', 'bpm': 'BPM', 'wm/beatsperminute': 'BPM',
+    'tkey': 'key', 'initialkey': 'key', 'wm/initialkey': 'key',
+    'tpub': 'label', 'label': 'label', 'organization': 'label', 'publisher': 'label', 'wm/publisher': 'label',
+    'tcop': 'copyright', 'cprt': 'copyright', 'copyright': 'copyright',
+    'tsrc': 'ISRC', 'isrc': 'ISRC', 'wm/isrc': 'ISRC',
+    'text': 'lyricist', 'lyricist': 'lyricist', 'wm/writer': 'lyricist',
+    'tit1': 'grouping', '\xa9grp': 'grouping', 'grouping': 'grouping',
+    'tit3': 'subtitle', 'subtitle': 'subtitle', 'tpe3': 'conductor', 'conductor': 'conductor',
+    'tpe4': 'remixer', 'remixer': 'remixer', 'tcmp': 'compilation', 'cpil': 'compilation',
+    'compilation': 'compilation', 'tmoo': 'mood', 'mood': 'mood', 'popm': 'rating', 'pcnt': 'play count',
+    'tsoa': 'sort order', 'tsop': 'sort order', 'tsot': 'sort order', 'tso2': 'sort order', 'soal': 'sort order',
+    'soar': 'sort order', 'sonm': 'sort order', 'soaa': 'sort order', 'soco': 'sort order',
+    'albumsort': 'sort order', 'artistsort': 'sort order', 'titlesort': 'sort order',
+    'albumartistsort': 'sort order', 'ufid': 'MusicBrainz IDs', 'musicbrainz': 'MusicBrainz IDs',
+    'desc': 'description', 'ldes': 'description', 'tlan': 'language', 'language': 'language',
+}
+_TECHNICAL = {'tsse', 'tenc', 'tlen', 'tdtg', 'priv', 'mcdi', 'encoder', 'encodedby', 'encoded_by', 'encoded-by',
+              '\xa9too', 'itunsmpb', 'itunpgap', 'pgap', 'stik', 'wm/encodingsettings', 'wm/toolname',
+              'wm/toolversion', 'isvbr', 'wmfsdkversion', 'wmfsdkneeded',
+              'deviceconformancetemplate', 'wm/mediaprimaryclassid', 'wm/provider', 'wm/wmcontentid',
+              'wm/wmcollectionid', 'wm/wmcollectiongroupid', 'wm/uniquefileidentifier', 'major_brand',
+              'minor_version', 'compatible_brands', 'vendor', 'waveformatextensible_channel_mask',
+              'itunes_cddb_1', 'itunes_cddb_ids', 'itunmovi', 'purd', 'apid', 'cnid', 'atid', 'plid', 'geid',
+              'sfid', 'akid', 'cmid', 'ownr', 'xid ', 'hdvd'}
+
+
+def _other_name(key: str) -> str | None:
+    """Friendly name of one tag key, or None for a technical tag that isn't worth mentioning."""
+    lower = key.lower()
+    if lower in _TECHNICAL:
+        return None
+    if lower.startswith(('replaygain_', 'replaygain ')):
+        return 'ReplayGain'
+    if lower.startswith(('musicbrainz', 'acoustid')):
+        return 'MusicBrainz IDs'
+    return _OTHER_NAMES.get(lower, key)
+
+
+def other_tags(path) -> list[str]:
+    """Friendly names of the tags in a file that the app doesn't edit or export (lyrics, composer,
+    ReplayGain…), each once, in alphabetical order. The ten FIELDS and the cover are not listed."""
+    path = Path(path)
+    audio = _open(path)
+    _, kind = _format_name(audio, path)
+    keys: list[str] = []
+    if kind == 'id3':
+        tags = _id3_of(audio, path)
+        handled = set(ID3_FRAMES.values()) | {'APIC'}
+        for frame in (tags.values() if tags is not None else []):
+            frame_id = frame.FrameID
+            if frame_id in handled or (frame_id == 'COMM' and frame.desc == ''):
+                continue
+            if frame_id in ('TXXX', 'COMM', 'WXXX'):
+                if frame.desc.upper() == ADVISORY:
+                    continue
+                keys.append(frame.desc or frame_id)
+            elif frame_id.startswith('W'):
+                keys.append('web link')
+            else:
+                keys.append(frame_id)
+    elif kind == 'mp4':
+        handled = set(MP4_KEYS.values()) | {'trkn', 'disk', 'rtng', 'covr'}
+        for key in (audio.tags or {}).keys():
+            if key not in handled:
+                keys.append(key.rsplit(':', 1)[-1] if key.startswith('----:') else key)
+    elif kind == 'vorbis':
+        handled = {name.lower() for names in (*VORBIS_KEYS.values(), *VORBIS_TOTALS.values())
+                   for name in names} | {name.lower() for name in VORBIS_PICTURE_KEYS}
+        for key in (audio.tags or {}).keys():
+            if key.lower() not in handled:
+                keys.append(key)
+    else:
+        handled = {name.lower() for name in ASF_KEYS.values()} | {'wm/picture', 'title', 'author', 'description'}
+        for key in (audio.tags or {}).keys():
+            if key.lower() not in handled:
+                keys.append(key)
+    names: list[str] = []
+    for key in keys:
+        name = _other_name(key)
+        if name and name not in names:
+            names.append(name)
+    return sorted(names, key=str.casefold)
+
+
 # ---------- writing ----------
 
 def _drop(tags, key):

@@ -11,6 +11,11 @@ IS_MAC = sys.platform == 'darwin'
 FILE_MANAGER = 'Finder' if IS_MAC else 'Explorer'     # the name shown on buttons and menus
 ALT_KEY = 'Option' if IS_MAC else 'Alt'                # the key Qt calls Alt
 
+# Browsers yt-dlp can borrow a sign-in from (--cookies-from-browser): (yt-dlp's name, shown name).
+# Safari only exists on a Mac.
+COOKIE_BROWSERS = (('chrome', 'Chrome'), ('firefox', 'Firefox'), ('edge', 'Edge'), ('brave', 'Brave')) + \
+    ((('safari', 'Safari'),) if IS_MAC else ())
+
 # Programs installed with Homebrew or pip are not on the PATH of an app started from Finder.
 MAC_PROGRAM_DIRS = ('/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '~/.local/bin')
 

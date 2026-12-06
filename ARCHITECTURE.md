@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.1 (6 December 2026).
+Last updated: V3.2 (6 December 2026).
 
 ---
 
@@ -41,7 +41,7 @@ A desktop app (Python + Qt, using **PySide6**) with four tools and a Settings pa
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
-| **Settings** | `app/settings_page.py` | Output folder, program paths, speed, list of created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
 Converter `audio-converter-codex`, Audio Tagger `audio-tagger-codex`). Some code says
@@ -109,7 +109,7 @@ audio-multitool/
 ├── core/                    Shared by every tool. Tools only import from here, never from each other
 │   ├── __init__.py          __version__ (shown in the window title)
 │   ├── errors.py            MultitoolError and its subclasses (messages are for the user)
-│   ├── system.py            Windows/Mac differences: IS_MAC, settings folder, PATH folders, "Finder"/"Option" names, Mac app name
+│   ├── system.py            Windows/Mac differences: IS_MAC, settings folder, PATH folders, "Finder"/"Option" names, Mac app name, browsers for sign-in
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find exe, run, stream, cancel (kill tree)
@@ -295,11 +295,15 @@ Group boxes, top to bottom:
    label; deno status; "Check again". Checks run in the background (see section 5):
    `check_programs()` bumps a check number, starts a thread running `program_report()`, which
    emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
-3. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
+3. **Sign-in for downloads** (V3.2): *Use sign-in from browser* combo: None, then
+   `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave; Safari on a Mac only). Saves
+   `cookies_browser` (only the browser's yt-dlp name). One dim sentence says yt-dlp reads that
+   browser's sign-in only while downloading and the app stores nothing but the name.
+4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
    (`parallel_downloads`, 1–8).
-4. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
+5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`).
-5. **Files created by the app**: table from `guard.entries()` (manifest), double-click
+6. **Files created by the app**: table from `guard.entries()` (manifest), double-click
    shows the file in Explorer.
 
 ### `app/selftest.py`
@@ -350,7 +354,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
   tests use this). Missing/broken file → defaults.
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
-  `parallel_files` (0), `parallel_downloads` (3).
+  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2). Older
+  settings files without a key simply get its default (`_merge`).
 - `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
   block, `on_change(listener)`.
@@ -427,6 +432,8 @@ recursively, no duplicates; used by Convert and BPM & Key).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`, `decoded_samples`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
 estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
+`decoded_samples` (sums only the first CSV value per frame: ffprobe appends side data such as
+`AVReplayGain`, which made every file with ReplayGain tags fail before V3.2),
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
 hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
 **prove tag edits didn't touch the audio**.
@@ -458,6 +465,10 @@ hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). 
 - `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
   inside the output folder (`guard.check`). Empty value = remove that tag.
 - `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers).
+- `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
+  cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
+  each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
+  gapless info, store IDs…) is never listed. Used by the exports' "Not carried over" note.
 - Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in
   Vorbis/ASF (1 = explicit, 2 = clean). `EXPLICIT_VALUES =
   ('', 'Explicit', 'Clean')`.
@@ -521,9 +532,19 @@ not counted: the file is on disk, and files are never replaced.
     `--ffmpeg-location`.
   - Machine-readable output via `--print` / `--progress-template` with prefixes:
     `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
+  - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
+    ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
   (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`).
+  `friendly_error` turns typographic apostrophes (’ ‘ ʼ) into `'` before matching. Sign-in
+  problems (`COOKIE_ERRORS`: browser data not found, database locked, Safari needing Full Disk
+  Access on macOS, encrypted data) are checked first, also on non-`ERROR:` lines (Safari's
+  PermissionError). Every logged line passes `hide_cookies` (a `Cookie:`/`Set-Cookie:` value
+  becomes `[hidden]`), so sign-in data never reaches the log.
+- If yt-dlp exits 0 but there is no `MT_FILE`, no recognised skip and no error, `download` adds
+  `UNREADABLE` ("yt-dlp finished but the app could not understand its output. Try Update yt-dlp."):
+  yt-dlp's output format has probably changed.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
   in a workspace, then `guard.record`s every finished file (yt-dlp writes them itself). The
   recording is in a `finally` (`_record_files`), so files yt-dlp reported with `MT_FILE` are
@@ -578,6 +599,9 @@ the table through `_Relay` signals (`item`, `url_done`).
   - Sample rate kept where allowed (hi-res → 44.1/48 kHz), >2 channels → stereo, lossy
     source noted. Tags written fresh from the track's current (even unsaved) values; optional
     album name, cover for every song and Explicit.
+  - Tags outside the ten fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
+    `tags.other_tags` lists them per file as the note "Not carried over: …" (in `Exported.notes`
+    and the report). Not listed after *Clear all metadata*.
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
     (even a single song), plus a text report `<Target> export report <date>.txt` in the
     export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
@@ -698,7 +722,7 @@ error colour. Results arrive per song through `_Relay.result`.
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows) or `~/Library/Application Support/Audio Multitool/settings.json` (Mac); top-level keys + `downloader`, `converter`, `analyzer` sections |
+| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows) or `~/Library/Application Support/Audio Multitool/settings.json` (Mac); top-level keys + `downloader`, `converter`, `analyzer` sections. `cookies_browser` holds only a browser name, never sign-in data |
 | Download history | `download-archive.txt`, `video-archive.txt` in the same folder as settings.json |
 | Output folder | Default `~/Music/Audio Multitool` (Settings → Output folder) |
 | Manifest of created files | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
@@ -787,7 +811,7 @@ hierarchy has to come from size, weight and brightness.
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~20 s on the Mac; V3.1: 280 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~20 s on the Mac; V3.2: 305 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -854,8 +878,8 @@ the tool's `DEFAULTS` + `settings.current().section/update_section('<tool>')`.
 ## 15. Windows and macOS: what differs
 
 One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
-`IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `app_data_dir`, `add_program_dirs`, `set_mac_app_name`)
-or guarded by `os.name`.
+`IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `app_data_dir`, `add_program_dirs`,
+`set_mac_app_name`) or guarded by `os.name`.
 
 | Spot | Windows | macOS |
 |---|---|---|
@@ -870,6 +894,8 @@ or guarded by `os.name`.
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
+| Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
+| `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
 | Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
 

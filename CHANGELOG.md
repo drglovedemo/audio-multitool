@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.2 — 6 December 2026
+
+- **Exports now tell you which tags they leave out.** Apple Music and Spotify exports only carry the usual tags (title, artist, album, track, cover…). Other tags such as lyrics, composer or ReplayGain are not copied into the new format; the export report now lists them for each song, for example "Not carried over: composer, lyrics, ReplayGain".
+- **Fixed: songs with ReplayGain tags could not be exported.** They failed with "No decoded audio". They now export normally.
+- **New: Settings → Use sign-in from browser.** For videos that need you to be signed in (for example age-restricted YouTube videos), pick the browser you're signed in with: Chrome, Firefox, Edge or Brave (and Safari on a Mac). yt-dlp then uses that browser's sign-in while it downloads. The app stores only the browser's name. If it doesn't work, the message says why in plain words (browser not found, browser still open and locking its data, or on a Mac, Safari needing "Full Disk Access"). Leave it on None to download exactly as before.
+- **Clearer message when yt-dlp changes.** If yt-dlp finishes without an error but the app can't tell what it did, the row now says "yt-dlp finished but the app could not understand its output. Try Update yt-dlp." instead of looking empty.
+- Error messages from sites that use a curly apostrophe (’) are now recognised and shown in plain words like the others.
+
 ## V3.1 — 6 December 2026
 
 - **A full disk or a protected folder no longer stops a whole batch.** If a file can't be written (the drive is full, the app isn't allowed to write there, the file is open in another program, the name is too long, or the drive is read-only), only that file fails, with a plain message naming it. The other files carry on, and files already saved still show as saved.
