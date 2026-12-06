@@ -6,6 +6,8 @@ surfaces, borders, hover and selection shades are mixed from them.
 """
 from __future__ import annotations
 
+from functools import cache
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPixmap, QPolygonF
 
@@ -214,7 +216,9 @@ def _draw_icon(size: int) -> QImage:
     return image
 
 
+@cache
 def app_icon() -> QIcon:
+    """Drawn once, then reused (it is asked for several times while the window starts)."""
     icon = QIcon()
     for size in (16, 24, 32, 48, 64, 128, 256):
         icon.addPixmap(QPixmap.fromImage(_draw_icon(size)))

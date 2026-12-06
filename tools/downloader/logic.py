@@ -13,7 +13,6 @@ import hashlib
 import json
 import re
 import struct
-import urllib.request
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -446,6 +445,7 @@ def image_extension(data: bytes) -> str | None:
 
 
 def fetch(url: str, cancel=None, timeout: float = 30) -> bytes:
+    import urllib.request   # here, not at the top: it costs ~30 ms of start-up and is only needed for covers
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     chunks = []
     with urllib.request.urlopen(request, timeout=timeout) as response:
