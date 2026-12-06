@@ -91,6 +91,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (not built yet; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)

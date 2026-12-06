@@ -7,6 +7,7 @@
 - Every change: bump `core/__init__.py` `__version__` by the rules at the top of
   `CHANGELOG.md` (+0.05 tiny fix, +0.1 feature, +1 big change), add a CHANGELOG entry, and
   start the commit message with the version (`V2.7: ...`).
+- Planned work on a Player and live EQ: follow `PLAYER_ROADMAP.md` (one phase per chat).
 - Keep the ground rules in ARCHITECTURE.md section 4 (sources never changed, every write
   through `OutputGuard`, no overwrites, slow work in background jobs, fast start-up).
 - Files use LF line endings. Python's `write_text` on Windows writes CRLF: write bytes instead.
