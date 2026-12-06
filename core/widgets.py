@@ -8,6 +8,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QSizePolicy, QWidget
 
+from . import system
+
 
 def label(text: str = '', role: str | None = None, wrap: bool = False) -> QLabel:
     widget = QLabel(text)
@@ -59,9 +61,16 @@ def set_role(widget: QWidget, role: str | None):
 
 
 def show_in_explorer(path):
-    """Open Explorer with the file selected (or the folder opened)."""
+    """Open Explorer (Windows) or Finder (Mac) with the file selected, or the folder opened."""
     path = Path(path)
-    if os.name != 'nt':
+    if system.IS_MAC:
+        if path.is_file():
+            subprocess.Popen(['open', '-R', str(path)])
+        else:
+            path.mkdir(parents=True, exist_ok=True)
+            subprocess.Popen(['open', str(path)])
+        return
+    if not system.IS_WINDOWS:
         return
     if path.is_file():
         subprocess.Popen(['explorer', '/select,', str(path)])
@@ -164,12 +173,16 @@ class Segmented(QWidget):
 
 
 def glyph_icon(key: str, color: str, active: str | None = None, size: int = 18):
-    """An icon drawn from the Windows icon font (empty icon if the font is missing)."""
+    """A sidebar icon: from the Windows icon font if it is installed, else drawn in code (core.icons)."""
     from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-    from . import theme
+    from . import icons, theme
     family = theme.icon_font_family()
     icon = QIcon()
     if not family or key not in theme.ICONS:
+        normal, checked = icons.line_icon(key, color, size), icons.line_icon(key, active or color, size)
+        if normal:
+            icon.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.Off)
+            icon.addPixmap(checked, QIcon.Mode.Normal, QIcon.State.On)
         return icon
 
     def draw(colour):

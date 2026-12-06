@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import struct
 from collections import deque
@@ -393,19 +394,46 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
     return result
 
 
+def _pip_python(program: str) -> str | None:
+    """The Python that a pip-installed yt-dlp script runs with (named on its first line), if any."""
+    try:
+        with open(program, 'rb') as handle:
+            first = handle.readline(300).decode('utf-8', 'ignore').strip()
+    except OSError:
+        return None
+    if not first.startswith('#!'):
+        return None
+    parts = first[2:].split()
+    return parts[0] if parts and os.path.isfile(parts[0]) else None
+
+
 def update_ytdlp(log=lambda line: None, cancel=None) -> str:
-    """Run `yt-dlp -U`. Returns its last output line."""
+    """Update yt-dlp: `yt-dlp -U`, or pip when yt-dlp was installed with pip (it refuses to update itself).
+
+    Returns the last output line.
+    """
     lines = []
 
     def collect(line):
         lines.append(line)
         log(line)
 
-    code = proc.stream([proc.exe('yt-dlp'), '-U'], on_stdout=collect, on_stderr=collect, cancel=cancel)
-    last = next((l for l in reversed(lines) if l.strip()), '')
+    def last_line():
+        return ANSI.sub('', next((l for l in reversed(lines) if l.strip()), ''))
+
+    program = proc.exe('yt-dlp')
+    code = proc.stream([program, '-U'], on_stdout=collect, on_stderr=collect, cancel=cancel)
+    if code and 'pip' in last_line().lower():
+        python = _pip_python(program)
+        if not python:
+            raise MultitoolError('yt-dlp was installed with pip, so it must be updated there. In a terminal, run: '
+                                 'python3 -m pip install -U yt-dlp')
+        lines.clear()
+        code = proc.stream([python, '-m', 'pip', 'install', '-U', 'yt-dlp'], on_stdout=collect, on_stderr=collect,
+                           cancel=cancel)
     if code:
-        raise MultitoolError(f'yt-dlp update failed: {ANSI.sub("", last)}')
-    return ANSI.sub('', last)
+        raise MultitoolError(f'yt-dlp update failed: {last_line()}')
+    return last_line()
 
 
 # ---------- SoundCloud artwork ----------

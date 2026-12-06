@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
                                QHBoxLayout, QHeaderView, QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import parallel, proc
+from core import parallel, proc, system
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
@@ -142,7 +142,7 @@ class SettingsPage(QWidget):
         self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setToolTip('Double-click a file to show it in Explorer.')
+        self.table.setToolTip(f'Double-click a file to show it in {system.FILE_MANAGER}.')
         EmptyHint(self.table, 'Nothing yet. Files you download, save, convert or export will be listed here.')
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
@@ -173,7 +173,7 @@ class SettingsPage(QWidget):
 
     # ----- programs -----
     def pick_exe(self, name):
-        path, _ = QFileDialog.getOpenFileName(self, f'Locate {name}', '', 'Programs (*.exe);;All files (*)')
+        path, _ = QFileDialog.getOpenFileName(self, f'Locate {name}', '', 'Programs (*.exe);;All files (*)' if system.IS_WINDOWS else 'All files (*)')
         if path:
             self.paths[name].setText(path)
             self.save_paths()

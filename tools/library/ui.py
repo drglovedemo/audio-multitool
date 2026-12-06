@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
                                QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
 
-from core import safety, tags, theme
+from core import safety, system, tags, theme
 from core.errors import MultitoolError
 from core.tags import LABELS
 from core.toolkit import Context
@@ -257,7 +257,7 @@ class LibraryTab(QWidget):
                                   'of the filename).')
         top.addWidget(self.sort_button)
         self.reorder_button = button('Reorder', self.toggle_reorder,
-                                     tip='Drag rows (or press Alt+Up/Down) to change the order. Track numbers '
+                                     tip=f'Drag rows (or press {system.ALT_KEY}+Up/Down) to change the order. Track numbers '
                                          'follow: each album is numbered 1, 2, 3… in the order shown.')
         self.reorder_button.setCheckable(True)
         top.addWidget(self.reorder_button)
@@ -534,7 +534,7 @@ class LibraryTab(QWidget):
         self.view.setSortingEnabled(not on)
         if on:
             self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-            self.status.setText('Reorder mode: drag the selected rows, or press Alt+Up/Down. Track numbers follow.')
+            self.status.setText(f'Reorder mode: drag the selected rows, or press {system.ALT_KEY}+Up/Down. Track numbers follow.')
         else:
             self.status.setText('Reorder mode off.')
 
@@ -691,7 +691,7 @@ class LibraryTab(QWidget):
             return
         track = self.model.tracks[index.row()]
         menu = QMenu(self)
-        reveal = QAction('Show in Explorer', menu)
+        reveal = QAction(f'Show in {system.FILE_MANAGER}', menu)
         reveal.triggered.connect(lambda: show_in_explorer(track.path))
         menu.addAction(reveal)
         remove = QAction('Remove from list', menu)

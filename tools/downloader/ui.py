@@ -451,7 +451,7 @@ class DownloaderTab(QWidget):
             show_in_explorer(path)
 
     def open_albums(self):
-        """Open Albums in Explorer (it is made the first time, so the button always works)."""
+        """Open Albums in the file manager (it is made the first time, so the button always works)."""
         show_in_explorer(self.ctx.guard().folder(safety.ALBUMS))
 
     def clear_list(self):

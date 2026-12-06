@@ -2,6 +2,8 @@
 
     python -m app.shortcut            -> shortcut in this project folder
     python -m app.shortcut --desktop  -> also one on the Desktop
+
+Windows: a .lnk shortcut. Mac: an "Audio Multitool.app" you can double-click or drag to the Dock.
 """
 from __future__ import annotations
 
@@ -9,6 +11,9 @@ import argparse
 import os
 import subprocess
 import sys
+import plistlib
+import shlex
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,14 +66,59 @@ def create(folder: Path) -> Path:
     return link
 
 
+# ---------- Mac ----------
+
+BUNDLE_ID = 'local.audio-multitool'
+LOG_FILE = Path.home() / 'Library' / 'Logs' / 'Audio Multitool.log'
+
+
+def launcher_script(python: str) -> str:
+    """The program inside the .app: starts the app with this Python and keeps its messages in a log file."""
+    def quote(text):
+        return shlex.quote(str(text))
+
+    return ('#!/bin/sh\n'
+            f'cd {quote(ROOT)} || exit 1\n'
+            f'exec {quote(python)} {quote(ROOT / "run.pyw")} "$@" >> {quote(LOG_FILE)} 2>&1\n')
+
+
+def create_mac(folder: Path) -> Path:
+    from PySide6.QtGui import QGuiApplication
+    from core.theme import save_icns
+    _app = QGuiApplication.instance() or QGuiApplication(['shortcut'])
+    bundle = folder / 'Audio Multitool.app'
+    if bundle.exists():
+        shutil.rmtree(bundle)
+    macos, resources = bundle / 'Contents' / 'MacOS', bundle / 'Contents' / 'Resources'
+    macos.mkdir(parents=True)
+    resources.mkdir()
+    if not save_icns(resources / 'AppIcon.icns'):
+        raise RuntimeError('Could not make the app icon (the macOS program "iconutil" failed).')
+    launcher = macos / 'AudioMultitool'
+    launcher.write_bytes(launcher_script(sys.executable).encode())
+    launcher.chmod(0o755)
+    plist = {'CFBundleName': 'Audio Multitool', 'CFBundleDisplayName': 'Audio Multitool',
+             'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'AudioMultitool',
+             'CFBundleIconFile': 'AppIcon', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1',
+             'NSHighResolutionCapable': True}
+    (bundle / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps(plist))
+    return bundle
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='python -m app.shortcut')
     parser.add_argument('--desktop', action='store_true', help='also put a shortcut on the Desktop')
     args = parser.parse_args(argv)
-    print(f'created: {create(ROOT)}')
+    if sys.platform == 'darwin':
+        make, desktop = create_mac, Path.home() / 'Desktop'
+    elif os.name == 'nt':
+        make, desktop = create, None
+    else:
+        print('Shortcuts can only be made on Windows and Mac.')
+        return 1
+    print(f'created: {make(ROOT)}')
     if args.desktop:
-        desktop = desktop_folder()
-        print(f'created: {create(desktop)}')
+        print(f'created: {make(desktop or desktop_folder())}')
     return 0
 
 
