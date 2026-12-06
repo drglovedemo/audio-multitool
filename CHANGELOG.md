@@ -9,6 +9,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.3 — 6 December 2026
+
+The fourth part of the UI audit: downloading something again does what you first asked for, and never skips.
+
+- **"Again" never skips a song.** Download again (right-click a link), **Retry failed** and **Download skipped again** always download. If the old file is still in the folder, the new one is saved next to it as "Song (1).m4a"; nothing is ever replaced. (A normal Download still skips songs you already have, so checking a playlist for new songs stays quick.)
+- **They repeat your original request.** A whole playlist stays a whole playlist, and audio stays audio in the format you picked, even if you changed the Audio/Video switch, the format or the playlist setting since. Before, retrying a playlist link could fetch just one video, in whatever format was selected at that moment.
+- **New: Retry failed.** It appears when songs failed, with how many ("Retry failed (2)"), and tries only those again: songs that worked are not downloaded twice (their row says "done in the earlier run"). Right-click a link → **Retry failed songs** does it for one link.
+- **"Force download" is now called "Download skipped again"**, shows how many songs it will get, and also covers songs that were skipped because their file was already in the folder.
+- Not checked here: real downloads from the internet (the tests use a stand-in for yt-dlp), and Windows on a real PC.
+
+---
+
 ## V4.2 — 6 December 2026
 
 The third part of the UI audit: buttons act on what you can see, Cancel no longer hides finished work, and a busy tool says so.

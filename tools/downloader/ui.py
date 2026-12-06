@@ -47,7 +47,10 @@ class DownloaderTab(QWidget):
         self.link_files: dict[int, list[Path]] = {}       # link index -> the files its download made (shown rows only)
         self.batch_urls: list[str] = []
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
-        self.skipped_links: set[int] = set()              # links with songs skipped because of the history
+        self.skipped_links: set[int] = set()              # links with songs skipped (history, or file already there)
+        self.failed_links: set[int] = set()               # links with songs that failed
+        self.requests: dict[int, logic.Request] = {}      # link index -> what was asked for (the "again" buttons reuse it)
+        self.results: dict[int, logic.Result] = {}        # link index -> how it went (which songs to leave out)
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
         self.run_links: range = range(0)
@@ -148,9 +151,15 @@ class DownloaderTab(QWidget):
                                   'row in the list. Only files shown in the list are sent.')
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
-        self.force_button = button('Force download', self.force_download, None,
-                                   'Download again the songs that were skipped because they were downloaded before '
-                                   '(for example songs you deleted). Songs still in the folder are not replaced.')
+        self.retry_button = button('Retry failed', self.retry_failed, None,
+                                   'Try the songs that failed again, as they were first asked for (audio or video, '
+                                   'format, whole playlist or one video). Songs that worked are not downloaded twice.')
+        self.retry_button.setVisible(False)
+        bottom.addWidget(self.retry_button)
+        self.force_button = button('Download skipped again', self.force_download, None,
+                                   'Download the songs that were skipped because they were downloaded before. If the '
+                                   'old file is still there, the new one is saved next to it as “name (1)”; nothing '
+                                   'is replaced.')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
         bottom.addWidget(button('Open folder', lambda: open_folder(
@@ -246,32 +255,47 @@ class DownloaderTab(QWidget):
         self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
                   f'Download {len(urls)} link(s)', 'Downloading…')
 
-    def download_again(self, url: str):
-        """Download a link even if it is in the download history (files on disk are still never replaced)."""
-        self._download_ignoring_history([url])
+    # ----- the "again" buttons (UX-10): the original request, never a skip -----
+    def download_again(self, index: int):
+        """Download a whole link again, exactly as first asked for, whatever the controls say now. Nothing is skipped:
+        not by the download history, and a song whose file is still there gets a new copy ("name (1)")."""
+        self._again([index], lambda i: logic.again(self.requests[i]), 'Download again', 'Downloading again…')
+
+    def retry_failed(self):
+        """Every link with failed songs, as first asked for; the songs that worked are left out."""
+        self._again(sorted(self.failed_links), lambda i: logic.retry(self.requests[i], self.results[i]),
+                    'Retry failed', 'Trying the failed songs again…')
 
     def force_download(self):
-        """Download again every link that had songs skipped because they were downloaded before."""
-        urls = [self.batch_urls[i] for i in sorted(self.skipped_links)]
-        self._download_ignoring_history(list(dict.fromkeys(urls)))
+        """Every link with skipped songs, as first asked for, downloading them anyway (new copies if still there);
+        the songs that worked are left out."""
+        self._again(sorted(self.skipped_links), lambda i: logic.retry(self.requests[i], self.results[i]),
+                    'Download skipped again', 'Downloading the skipped songs…')
 
-    def _download_ignoring_history(self, urls: list[str]):
-        if not urls:
+    def _again(self, indexes: list[int], make, title: str, message: str):
+        indexes = [i for i in indexes if i in self.requests]
+        if not indexes:
             return
         if self.job is not None and self.job.active:
             self._say('Wait for the current downloads to finish first.')
             return
-        for index in [i for i, u in enumerate(self.batch_urls) if u in urls]:
-            self.skipped_links.discard(index)             # they are being fetched now
-        requests = [logic.Request(url, self.mode_switch.value(), self.rule.currentData(),
-                                  logic.PLAYLIST_VIDEO if logic.is_video_in_playlist(url) else None,
-                                  use_history=False) for url in urls]
-        self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
-                  f'Download again: {len(urls)} link(s)', 'Downloading again…')
+        requests = [make(i) for i in indexes]
+        for index in indexes:                               # they are being fetched now
+            self.skipped_links.discard(index)
+            self.failed_links.discard(index)
+        self._run([r.url for r in requests], requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
+                  f'{title}: {len(requests)} link(s)', message)
 
     def _update_force_button(self, busy: bool):
-        """Shown only when something was skipped because of the history; off while downloads are running."""
+        """Retry failed / Download skipped again: shown only when there is something to do, with how many songs;
+        greyed out while downloads are running."""
+        failed = sum(len(self.results[i].errors) for i in self.failed_links if i in self.results)
+        skipped = sum(self.results[i].skipped for i in self.skipped_links if i in self.results)
+        self.retry_button.setText(f'Retry failed ({failed})' if failed else 'Retry failed')
+        self.force_button.setText(f'Download skipped again ({skipped})' if skipped else 'Download skipped again')
+        self.retry_button.setVisible(bool(self.failed_links))
         self.force_button.setVisible(bool(self.skipped_links))
+        self.retry_button.setEnabled(not busy)
         self.force_button.setEnabled(not busy)
 
     def _context_menu(self, point):
@@ -297,9 +321,16 @@ class DownloaderTab(QWidget):
                 action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                 menu.addAction(action)
             menu.addSeparator()
+        busy = self.job is not None and self.job.active
+        if index in self.failed_links:
+            retry = QAction('Retry failed songs', menu)
+            retry.triggered.connect(lambda: self._again([index], lambda i: logic.retry(self.requests[i], self.results[i]),
+                                                        'Retry failed', 'Trying the failed songs again…'))
+            retry.setEnabled(not busy)
+            menu.addAction(retry)
         again = QAction('Download again (even if downloaded before)', menu)
-        again.triggered.connect(lambda: self.download_again(url))
-        again.setEnabled(not (self.job is not None and self.job.active))
+        again.triggered.connect(lambda: self.download_again(index))
+        again.setEnabled(not busy and index in self.requests)
         menu.addAction(again)
         copy = QAction('Copy link', menu)
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
@@ -406,6 +437,9 @@ class DownloaderTab(QWidget):
         base = len(self.batch_urls)
         self.batch_urls.extend(urls)
         self.batch_kinds.extend([kind] * len(urls))
+        if kind == 'download':
+            for offset, request in enumerate(requests):
+                self.requests[base + offset] = request
         self.run_links, self.run_kind, self.run_done = range(base, base + len(urls)), kind, set()
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
         for offset, url in enumerate(urls):
@@ -590,12 +624,17 @@ class DownloaderTab(QWidget):
             self.run_counts['failed'] += len(result.errors)
         self._update_send_button()
         parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
+        self.results[index] = result
+        if result.already:
+            parts.append(f'{result.already} done in the earlier run')
         if result.skipped:
             parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} downloaded before')
             if result.kind == 'download':
                 self.skipped_links.add(index)
         if result.errors:
             parts.append(f'{len(result.errors)} failed')
+            if result.kind == 'download' and index in self.requests:
+                self.failed_links.add(index)
         if row is not None:
             status = self.table.item(row, 1)
             status.setText(', '.join(parts))
@@ -636,6 +675,9 @@ class DownloaderTab(QWidget):
         self.batch_urls.clear()
         self.batch_kinds.clear()
         self.skipped_links.clear()
+        self.failed_links.clear()
+        self.requests.clear()
+        self.results.clear()
         self._update_force_button(busy=False)
 
     # ----- results shown in the list (UX-02) -----
