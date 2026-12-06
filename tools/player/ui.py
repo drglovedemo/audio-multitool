@@ -11,8 +11,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QSlider, QStyle,
-                               QToolTip, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
+                               QStyle, QToolTip, QVBoxLayout, QWidget)
 
 from core import icons, media, tags, theme
 from core.folders import folder_title
@@ -21,6 +21,8 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role
 
 from . import logic
+from core.columns import Columns
+
 from .eq_ui import EqPanel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
@@ -29,6 +31,7 @@ SKIP_SECONDS = 5                    # Left / Right
 PAGE_SECONDS = 30                   # Page Up / Page Down on the seek bar
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
+LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 NO_SONGS = 'Add songs to the list first.'
 
 
@@ -133,7 +136,17 @@ class PlayerTab(QWidget):
         self.relay.cover.connect(self._show_cover)
         saved = logic.options()
 
-        layout = QVBoxLayout(self)
+        # When the equalizer and the list cannot both fit (a small window), the page scrolls instead of squeezing the
+        # list down to its header (UX-11); the list keeps room for about five songs.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        self.scroll.setWidget(content)
+        outer.addWidget(self.scroll)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
@@ -233,11 +246,9 @@ class PlayerTab(QWidget):
 
         # the list
         self.table = FolderTree(COLUMNS, 'Songs to play')
-        self.table.setColumnWidth(TITLE, 360)
-        self.table.setColumnWidth(ARTIST, 200)
-        self.table.setColumnWidth(LENGTH, 80)
-        self.table.header().setSectionResizeMode(ALBUM, QHeaderView.ResizeMode.Stretch)
-        self.table.setMinimumHeight(40)             # the list gives way when the equalizer is open on a small window
+        self.columns = Columns(self.table, COLUMNS, widths={ARTIST: 200, LENGTH: 80}, identity=(TITLE,), fill=ALBUM,
+                               key=('player', 'hidden_columns'))
+        self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
@@ -333,6 +344,7 @@ class PlayerTab(QWidget):
                 group = self.table.add_group(folder) if folder is not None else None
             song = self.table.add_song([track.title, track.artist, track.album, logic.time_text(track.length)],
                                        track, group)
+            song.setTextAlignment(LENGTH, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._mark_song(song, track)
         for group in self.table.groups():
             group.setExpanded(group.folder in self._open_folders)

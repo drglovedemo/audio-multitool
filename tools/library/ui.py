@@ -7,17 +7,19 @@ import threading
 
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
+from PySide6.QtCore import (QAbstractItemModel, QEvent, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
                             QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
-                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
+                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
 from core import icons, safety, system, tags, theme
 from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
+from core.columns import Columns
+from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
@@ -33,6 +35,8 @@ COLUMNS = [('file', 'File', 160), ('title', 'Title', 0), ('artist', 'Artist', 0)
            ('date', 'Year', 92), ('genre', 'Genre', 104), ('comment', 'Comment', 90),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
 HIDDEN_COLUMNS = {'comment'}
+IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
+RIGHT_ALIGNED = {'track', 'disc', 'date'}                           # numbers line up on the right (UX-12)
 EDITOR_ROWS = [('title', 'artist', 'album'), ('album_artist', 'track', 'disc'), ('date', 'genre', 'comment')]
 NONE_TEXT = '(none)'
 MIXED_TEXT = 'Multiple values — unchanged'   # shown (not as a value) where the selected tracks differ
@@ -171,6 +175,8 @@ class TrackModel(QAbstractItemModel):
             return self.text(track, key) or None
         if role == Qt.ItemDataRole.BackgroundRole and track.changed:
             return QColor(theme.CHANGED)
+        if role == Qt.ItemDataRole.TextAlignmentRole and key in RIGHT_ALIGNED:
+            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if role == Qt.ItemDataRole.ForegroundRole:
             if key == 'status' and track.status.startswith('Failed'):
                 return QColor(theme.ERROR)
@@ -468,13 +474,24 @@ class LibraryTab(QWidget):
         self.snapshot: dict[int, dict] = {}
         self.boxes: dict[str, QLineEdit] = {}
 
-        layout = QVBoxLayout(self)
+        # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
+        # they overlap (UX-11); the list keeps room for a few rows.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        self.scroll.setWidget(content)
+        outer.addWidget(self.scroll)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
         # ----- top bar -----
-        top = QHBoxLayout()
-        top.setSpacing(8)
+        bar = QHBoxLayout()                       # the buttons wrap onto a second line when narrow; counts at the right
+        top = FlowRow()
+        bar.addLayout(top, 1)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -486,7 +503,6 @@ class LibraryTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
-        top.addSpacing(16)
         self.sort_button = button('Sort by album', self.sort_by_album, 'ghost',
                                   'Album artist, album, disc, then track number (or the number at the start '
                                   'of the filename).')
@@ -496,15 +512,19 @@ class LibraryTab(QWidget):
                                          'follow: each album is numbered 1, 2, 3… in the order shown.')
         self.reorder_button.setCheckable(True)
         top.addWidget(self.reorder_button)
-        top.addStretch()
+        self.columns_button = button('Columns…', lambda: self.columns.menu().exec(
+            self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost',
+            'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.')
+        top.addWidget(self.columns_button)
         self.counts = label('', 'dim')
-        top.addWidget(self.counts)
-        layout.addLayout(top)
+        bar.addWidget(self.counts, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(bar)
 
         # ----- table -----
         self.model = TrackModel()
         self.view = TrackView()
         self.view.setAccessibleName('Tracks')
+        self.view.setMinimumHeight(150)         # a few rows; below that the page scrolls (UX-11)
         self.view.setModel(self.model)
         style_table(self.view)
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -512,17 +532,15 @@ class LibraryTab(QWidget):
         self.view.setItemDelegate(ChangedRowDelegate(self.view))
         header = self.view.header()
         header.setSectionsMovable(False)
-        header.setStretchLastSection(False)
-        header.setMinimumSectionSize(40)
         header.ensurePolished()     # header text in the app's font, so its width can be measured
-        for column, (key, _, width) in enumerate(COLUMNS):
-            if width:
-                header.setSectionResizeMode(column, header.ResizeMode.Fixed)
-                # Never narrower than the header text (with room for the sort arrow): "Track" was cut off.
-                self.view.setColumnWidth(column, max(width, header_width(header, column)))
-            else:
-                header.setSectionResizeMode(column, header.ResizeMode.Stretch)
-            self.view.setColumnHidden(column, key in HIDDEN_COLUMNS)
+        # Every column can be dragged (UX-12); secondary ones start at their width (never narrower than their header:
+        # "Track" was cut off once), the identifying ones share the rest. Right-click the header or "Columns…" to
+        # show or hide columns; the choice is remembered.
+        self.columns = Columns(self.view, [name for _key, name, _w in COLUMNS],
+                               widths={c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                               identity=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in IDENTITY_COLUMNS],
+                               hidden=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in HIDDEN_COLUMNS],
+                               key=('library', 'hidden_columns'))
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self.view.selectionModel().selectionChanged.connect(self.update_editor)
@@ -539,24 +557,28 @@ class LibraryTab(QWidget):
         editor = QFrame()
         editor.setProperty('role', 'card')
         self.editor = editor
-        editor_layout = QHBoxLayout(editor)
-        editor_layout.setContentsMargins(16, 12, 16, 14)
+        editor.installEventFilter(self)
+        outer = QVBoxLayout(editor)                 # fields and cover side by side, the buttons under both
+        outer.setContentsMargins(16, 12, 16, 14)
+        outer.setSpacing(10)
+        editor_layout = QHBoxLayout()
         editor_layout.setSpacing(18)
+        outer.addLayout(editor_layout)
 
         fields_box = QVBoxLayout()
         fields_box.setSpacing(10)
         self.editor_heading = label('', 'section')
         fields_box.addWidget(self.editor_heading)
-        grid = QGridLayout()
+        grid = self.editor_grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(6)
         self.field_labels: dict[str, QLabel] = {}
+        self.editor_cells: list[tuple[QLabel, QWidget]] = []     # (name, field) in reading order, placed by _place_fields
         self.keep_actions: dict[str, QAction] = {}
         for row, keys in enumerate(EDITOR_ROWS):
             for col, key in enumerate(keys):
                 name = label(LABELS[key])
                 self.field_labels[key] = name
-                grid.addWidget(name, row, col * 2)
                 box = FieldEdit()
                 name.setBuddy(box)
                 box.setAccessibleName(LABELS[key])
@@ -572,8 +594,11 @@ class LibraryTab(QWidget):
                 keep.setVisible(False)
                 self.keep_actions[key] = keep
                 self.boxes[key] = box
+                field = box
                 if key == 'genre':
-                    holder = QHBoxLayout()
+                    field = QWidget()               # the box and its presets move together when the grid reflows
+                    holder = QHBoxLayout(field)
+                    holder.setContentsMargins(0, 0, 0, 0)
                     holder.setSpacing(6)
                     holder.addWidget(box, 1)
                     self.genre_presets = QComboBox()
@@ -581,22 +606,22 @@ class LibraryTab(QWidget):
                     self.genre_presets.addItem('Presets…')
                     self.genre_presets.addItems(logic.GENRES)
                     self.genre_presets.activated.connect(self.genre_preset)
+                    self.genre_presets.setMaximumWidth(130)
+                    box.setMinimumWidth(100)
                     holder.addWidget(self.genre_presets)
-                    grid.addLayout(holder, row, col * 2 + 1)
-                else:
-                    grid.addWidget(box, row, col * 2 + 1)
-        grid.addWidget(label('Explicit'), len(EDITOR_ROWS), 0)
+                self.editor_cells.append((name, field))
+        explicit_name = label('Explicit')
         self.explicit_box = QComboBox()
         self.explicit_box.setAccessibleName('Explicit')
+        explicit_name.setBuddy(self.explicit_box)
         self.explicit_box.setToolTip('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
                                      'store the iTunes advisory tag. WMA cannot hold it.')
         self.explicit_box.activated.connect(self.explicit_chosen)
-        grid.addWidget(self.explicit_box, len(EDITOR_ROWS), 1)
-        for col in (1, 3, 5):
-            grid.setColumnStretch(col, 1)
+        self.editor_cells.append((explicit_name, self.explicit_box))
+        self._fields_per_row = 0
+        self._place_fields(3)
         fields_box.addLayout(grid)
 
-        actions = QHBoxLayout()
         self.number_button = button('Number tracks', self.number_tracks,
                                     tip='The selected rows, top to bottom, become track 1, 2, 3…')
         self.revert_button = button('Revert selected edits', self.revert_selected, 'ghost',
@@ -608,13 +633,18 @@ class LibraryTab(QWidget):
         self.save_all_button = button('Save all changes', lambda: self.save(self.model.tracks), 'primary',
                                       'Saved files go to “Tagged”; your originals are never changed.')
         add_shortcut(self, 'Ctrl+S', self.save_all_button.click, shown_on=self.save_all_button)
+        # Under the fields and the cover, across the whole editor; each group wraps onto a second line when the
+        # window is narrow instead of cutting its buttons' words off (UX-11).
+        actions = QHBoxLayout()
+        actions.setSpacing(18)
+        edits = FlowRow()
         for widget in (self.number_button, self.revert_button, self.clear_meta_button):
-            actions.addWidget(widget)
-        actions.addStretch()
-        actions.addWidget(self.save_selected_button)
-        actions.addWidget(self.save_all_button)
-        fields_box.addSpacing(4)
-        fields_box.addLayout(actions)
+            edits.addWidget(widget)
+        saves = FlowRow(align='right')
+        for widget in (self.save_selected_button, self.save_all_button):
+            saves.addWidget(widget)
+        actions.addLayout(edits, 1)
+        actions.addLayout(saves)
         fields_box.addStretch()
         editor_layout.addLayout(fields_box, 1)
 
@@ -638,6 +668,7 @@ class LibraryTab(QWidget):
         cover_box.addLayout(cover_buttons)
         cover_box.addStretch()
         editor_layout.addLayout(cover_box)
+        outer.addLayout(actions)
 
         layout.addWidget(self.view, 1)
         layout.addWidget(editor)
@@ -882,6 +913,30 @@ class LibraryTab(QWidget):
         self.update_editor()
 
     # ----- editor -----
+    EDITOR_WIDE = 860       # px of editor width below which the fields go two to a row (UX-11)
+
+    def _place_fields(self, per_row: int):
+        """Put the editor's fields ``per_row`` to a row (3 on a wide window, 2 on a narrow one), in reading order:
+        Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment, Explicit."""
+        if per_row == self._fields_per_row:
+            return
+        self._fields_per_row = per_row
+        grid = self.editor_grid
+        for name, field in self.editor_cells:
+            grid.removeWidget(name)
+            grid.removeWidget(field)
+        for number, (name, field) in enumerate(self.editor_cells):
+            row, col = divmod(number, per_row)
+            grid.addWidget(name, row, col * 2)
+            grid.addWidget(field, row, col * 2 + 1)
+        for col in (1, 3, 5):
+            grid.setColumnStretch(col, 1 if col < per_row * 2 else 0)
+
+    def eventFilter(self, obj, event):
+        if obj is self.editor and event.type() == QEvent.Type.Resize:      # the editor's own width decides
+            self._place_fields(3 if self.editor.width() >= self.EDITOR_WIDE else 2)
+        return super().eventFilter(obj, event)
+
     def update_editor(self, *_):
         chosen = self.selected()
         self.update_counts()

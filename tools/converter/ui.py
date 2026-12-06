@@ -11,6 +11,7 @@ from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
 from core.folders import group_by_folder
+from core.columns import Columns
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, set_role, show_file
@@ -60,10 +61,7 @@ class ConverterTab(QWidget):
         layout.addLayout(top)
 
         self.table = FolderTree(COLUMNS, 'Files to convert')
-        header = self.table.header()
-        self.table.setColumnWidth(0, 320)
-        self.table.setColumnWidth(1, 330)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.columns = Columns(self.table, COLUMNS, widths={1: 260}, identity=(0,), key=('converter', 'hidden_columns'))
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

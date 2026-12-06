@@ -218,6 +218,7 @@ QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
 QMenu::item:selected {{ background: {p['selection']}; }}
 QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:vertical {{ height: 8px; }}
+QSplitter::handle:vertical:hover {{ background: {p['border']}; }}   /* Activity's height can be dragged */
 QMessageBox QLabel {{ min-width: 320px; }}
 """
 

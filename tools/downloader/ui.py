@@ -15,6 +15,7 @@ from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
+from core.flow import FlowRow
 from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, open_folder, page, set_role,
                           show_file, style_table)
 
@@ -68,8 +69,10 @@ class DownloaderTab(QWidget):
         self.urls.setFixedHeight(92)
         layout.addWidget(self.urls)
 
-        row = QHBoxLayout()
-        row.setSpacing(10)
+        # Two rows (UX-11): what to download, then the actions. One row needed ~1150 px, so a small window cut the
+        # buttons' words off. The options wrap onto another line if even this is too wide.
+        options = FlowRow(spacing=10)
+        row = options
         self.mode_switch = Segmented([('audio', 'Audio'), ('video', 'Video')], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
         row.addWidget(self.mode_switch)
@@ -91,10 +94,21 @@ class DownloaderTab(QWidget):
         self.playlist.setToolTip('What to do with a video link that is also part of a playlist (…&list=…).')
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
         row.addWidget(self.playlist)
-        row.addStretch()
+        layout.addLayout(options)
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
         row.addWidget(button('Paste', self.paste, 'ghost', 'Paste links from the clipboard.'))
-        row.addWidget(button('Update yt-dlp', self.update_ytdlp, 'ghost',
-                             'Run this first when downloads suddenly start failing.'))
+        more = QMenu(self)
+        update = QAction('Update yt-dlp', more)
+        update.setToolTip('Run this first when downloads suddenly start failing.')
+        update.triggered.connect(self.update_ytdlp)
+        more.addAction(update)
+        self.more_button = button('More', None, 'ghost', 'Less common actions, such as Update yt-dlp (run it first '
+                                                        'when downloads suddenly start failing).')
+        self.more_button.setMenu(more)
+        row.addWidget(self.more_button)
+        row.addStretch()
         self.cancel_button = button('Cancel', self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         row.addWidget(self.cancel_button)
@@ -145,7 +159,7 @@ class DownloaderTab(QWidget):
         EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
-        bottom = QHBoxLayout()
+        bottom = FlowRow()                   # wraps when Retry failed / Download skipped again make it too wide
         self.send_button = button('Send to Library', self.send_to_library, None,
                                   'Open the downloaded files in Library & Tags: those of the selected rows, or of every '
                                   'row in the list. Only files shown in the list are sent.')
@@ -170,10 +184,9 @@ class DownloaderTab(QWidget):
         bottom.addWidget(self.albums_button)
         self.clear_button = button('Clear list', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         bottom.addWidget(self.clear_button)
-        bottom.addStretch()
-        self.summary = label('', 'dim')
-        bottom.addWidget(self.summary)
         layout.addLayout(bottom)
+        self.summary = label('', 'dim', wrap=True)              # its own line: a long summary never squeezes buttons
+        layout.addWidget(self.summary)
         self._mode_changed()
 
         try:
