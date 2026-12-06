@@ -44,7 +44,7 @@ class DownloaderTab(QWidget):
         self.job = None
         self.rows: dict[tuple[int, int], int] = {}       # (url index, item key) -> table row
         self.url_rows: dict[int, int] = {}                # url index -> table row
-        self.finished_files: list[Path] = []
+        self.link_files: dict[int, list[Path]] = {}       # link index -> the files its download made (shown rows only)
         self.batch_urls: list[str] = []
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
         self.skipped_links: set[int] = set()              # links with songs skipped because of the history
@@ -135,6 +135,7 @@ class DownloaderTab(QWidget):
         for column, width in ((1, 200), (2, 150), (3, 90), (4, 60), (PLAY_COLUMN, 64)):
             self.table.setColumnWidth(column, width)
         self.table.doubleClicked.connect(self._reveal_row)
+        self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
@@ -143,7 +144,8 @@ class DownloaderTab(QWidget):
 
         bottom = QHBoxLayout()
         self.send_button = button('Send to Library', self.send_to_library, None,
-                                  'Open the downloaded files in Library & Tags.')
+                                  'Open the downloaded files in Library & Tags: those of the selected rows, or of every '
+                                  'row in the list. Only files shown in the list are sent.')
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
         self.force_button = button('Force download', self.force_download, None,
@@ -157,7 +159,8 @@ class DownloaderTab(QWidget):
         self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
                                     'Open the “Albums” folder, where Download as album saves its albums.')
         bottom.addWidget(self.albums_button)
-        bottom.addWidget(button('Clear list', self.clear_list, 'ghost'))
+        self.clear_button = button('Clear list', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
+        bottom.addWidget(self.clear_button)
         bottom.addStretch()
         self.summary = label('', 'dim')
         bottom.addWidget(self.summary)
@@ -181,14 +184,17 @@ class DownloaderTab(QWidget):
         else:
             self._say('The clipboard has no links.')
 
-    def accept_files(self, paths):
+    def accept_files(self, paths) -> str | None:
+        """Links go into the link box (never refused); files dropped here go to Library & Tags, which may be busy:
+        its reason is returned so the window can show it."""
         urls = [p for p in paths if str(p).lower().startswith(('http://', 'https://'))]
         files = [p for p in paths if p not in urls]
         if urls:
             current = self.urls.toPlainText().strip()
             self.urls.setPlainText((current + '\n' if current else '') + '\n'.join(urls))
         if files:
-            self.ctx.bus.send('library', files)
+            return self.ctx.bus.send('library', files)
+        return None
 
     def _mode_changed(self):
         audio = self.mode_switch.value() == 'audio'
@@ -445,6 +451,7 @@ class DownloaderTab(QWidget):
         self.start_button.setEnabled(False)
         self.album_button.setEnabled(False)
         self.art_button.setEnabled(False)
+        self.clear_button.setEnabled(False)
         self.cancel_button.setVisible(True)
         self._say(message)
         self._update_force_button(busy=True)
@@ -462,6 +469,7 @@ class DownloaderTab(QWidget):
         self.start_button.setEnabled(True)
         self.album_button.setEnabled(True)
         self.art_button.setEnabled(True)
+        self.clear_button.setEnabled(True)
         self.cancel_button.setVisible(False)
         self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
@@ -574,13 +582,13 @@ class DownloaderTab(QWidget):
         if artwork:
             self.artwork_count += len(files)
         else:
-            self.finished_files.extend(files)
+            self.link_files[index] = files
         if index in self.run_links:
             self.run_done.add(index)
             self.run_counts['saved'] += len(files)
             self.run_counts['skipped'] += result.skipped
             self.run_counts['failed'] += len(result.errors)
-        self.send_button.setEnabled(bool(self.finished_files))
+        self._update_send_button()
         parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
         if result.skipped:
             parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} downloaded before')
@@ -617,20 +625,63 @@ class DownloaderTab(QWidget):
         open_folder(self.ctx.guard().folder(safety.ALBUMS), self)
 
     def clear_list(self):
-        if self.job is not None and self.job.active:
+        if self.job is not None and self.job.active:      # the button is greyed out meanwhile; this is for safety
+            self._say('Wait for the downloads to finish (or cancel them) before clearing the list.')
             return
         self.table.setRowCount(0)
         self.rows.clear()
         self.url_rows.clear()
+        self.link_files.clear()
+        self._update_send_button()
         self.batch_urls.clear()
         self.batch_kinds.clear()
         self.skipped_links.clear()
         self._update_force_button(busy=False)
 
+    # ----- results shown in the list (UX-02) -----
+    def _link_of(self, row: int) -> int | None:
+        """The link a row belongs to: its own (a link's row) or its parent's (a song under a playlist)."""
+        own = next((i for i, r in self.url_rows.items() if r == row), None)
+        return own if own is not None else next((i for (i, _key), r in self.rows.items() if r == row), None)
+
+    def _row_files(self, row: int) -> list[Path]:
+        """The downloaded files a row stands for: a link's row, every file of that link; a song's row, its file.
+        Artwork is never sent to Library."""
+        index = self._link_of(row)
+        if index is None or self.batch_kinds[index] == 'artwork':
+            return []
+        if self.url_rows.get(index) == row:
+            return list(self.link_files.get(index, []))
+        cell = self.table.item(row, 5)
+        path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
+        return [Path(path)] if path else []
+
+    def result_paths(self) -> tuple[list[Path], bool]:
+        """The files Send to Library uses: the selected rows' files when they have any, else those of every link in
+        the list, still on disk, each once; and whether that is the selection. Cleared rows never come back."""
+        def gather(rows):
+            found = {}
+            for row in rows:
+                for path in self._row_files(row):
+                    found.setdefault(str(path), path)
+            return [path for path in found.values() if path.exists()]
+        chosen = gather(sorted({index.row() for index in self.table.selectedIndexes()}))
+        if chosen:
+            return chosen, True
+        return gather(sorted(self.url_rows.values())), False
+
+    def _update_send_button(self):
+        paths, selection = self.result_paths()
+        count = f' ({len(paths)})' if paths else ''
+        self.send_button.setText(f'Send selected to Library{count}' if selection else f'Send all to Library{count}')
+        self.send_button.setEnabled(bool(paths))
+
     def send_to_library(self):
-        files = [str(p) for p in self.finished_files if Path(p).is_file()]
+        files, _selection = self.result_paths()
         if files:
-            self.ctx.bus.send('library', files)
+            refusal = self.ctx.bus.send('library', files)
+            if refusal:
+                self._say(refusal, error=True)
 
     def update_ytdlp(self):
         def work(job):

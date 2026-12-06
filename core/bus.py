@@ -7,17 +7,30 @@ from PySide6.QtCore import QObject, Signal
 
 
 class Bus(QObject):
-    files = Signal(str, list)      # (target tool id, [paths])
+    files = Signal(str, list)      # (target tool id, [paths]): files a tool has taken (for observers and tests)
     show_tool = Signal(str)        # ask the window to switch to a tool's tab
     play = Signal(list, bool)      # ([paths], start now?): ask the Player to play or queue songs
 
-    def send(self, target: str, paths, *, show: bool = True):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # The window's ``route_files(target, paths)``: hands the files to the tool and returns None when it took them,
+        # or the tool's plain reason why not (it is busy). Without a window (tests) every send counts as taken.
+        self.receiver = None
+
+    def send(self, target: str, paths, *, show: bool = True) -> str | None:
+        """Hand files to another tool ("Send to …"). Returns None when the tool took them (and then switches to it if
+        ``show``), or a sentence for the person saying why not ("Convert is busy. No files were added…"): the sending
+        tool shows it, so a refused transfer never looks like a success (UX-20)."""
         paths = [str(p) for p in paths]
         if not paths:
-            return
+            return None
+        refusal = self.receiver(target, paths) if self.receiver is not None else None
+        if refusal:
+            return refusal
         self.files.emit(target, paths)
         if show:
             self.show_tool.emit(target)
+        return None
 
     def play_files(self, paths, *, now: bool = True) -> list[str]:
         """Ask the Player to play these songs now (``now``: right after the one playing, and start
@@ -29,6 +42,29 @@ class Bus(QObject):
         if found:
             self.play.emit(found, now)
         return missing
+
+
+def busy_note(tool: str, what: str = 'files') -> str:
+    """What a busy tool answers when files are handed or dropped to it. Nothing is queued for later."""
+    return f'{tool} is busy. No {what} were added; try again when it finishes.'
+
+
+def intake_note(added: int, already: int, skipped: int, *, what: str = 'file') -> str:
+    """The line after adding files, telling apart: some added, all already in the list, none usable, nothing found.
+    ``already``: files that were in the list before; ``skipped``: files that are not media or could not be read."""
+    if added:
+        text = f'Added {added} {what}{"" if added == 1 else "s"}.'
+        if already:
+            text += f' {already} already in the list.'
+        if skipped:
+            text += f' Skipped {skipped} that could not be used.'
+        return text
+    if already and not skipped:
+        return f'{"That" if already == 1 else "Those"} {what}{"" if already == 1 else "s"} {"is" if already == 1 else "are"} already in the list.'
+    if skipped:
+        return (f'Nothing was added: {skipped} {what}{"" if skipped == 1 else "s"} could not be used (not audio or video, '
+                'or unreadable).' + (f' {already} already in the list.' if already else ''))
+    return 'Nothing was added: no audio or video files were found there.'
 
 
 def play_note(paths, missing, *, now: bool = True) -> str:
