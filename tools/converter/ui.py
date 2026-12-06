@@ -8,11 +8,12 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QGr
 
 from core import safety, theme
 from core.bus import play_note
+from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
 from core.folders import group_by_folder
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer
+from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
 
 from . import logic
 
@@ -65,6 +66,7 @@ class ConverterTab(QWidget):
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
+        add_details_key(self.table, self.show_row_details)
         EmptyHint(self.table, 'Add audio or video files to convert — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
@@ -143,7 +145,7 @@ class ConverterTab(QWidget):
         actions.setSpacing(8)
         self.status = label('Checking FFmpeg…', 'dim')
         actions.addWidget(self.status, 1)
-        actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.CONVERTED)),
+        actions.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.CONVERTED), self),
                                  'ghost', 'Open the “Converted” folder.'))
         self.play_button = button('Play', lambda: self.play_outputs(True), 'ghost',
                                   'Play the converted files in the Player: the selected ones, or all of them '
@@ -390,16 +392,32 @@ class ConverterTab(QWidget):
         if hit is None:
             return
         shown = hit.songs() if isinstance(hit, GroupItem) else [hit]
-        if not any(song.payload.output for song in shown):
-            return                                  # only a finished song can be played
         menu = QMenu(self)
-        play = QAction('Play', menu)
-        play.triggered.connect(lambda: self.play_outputs(True))
-        menu.addAction(play)
-        queue = QAction('Add to queue', menu)
-        queue.triggered.connect(lambda: self.play_outputs(False))
-        menu.addAction(queue)
-        menu.exec(self.table.viewport().mapToGlobal(point))
+        if any(song.payload.output for song in shown):      # only a finished song can be played
+            play = QAction('Play', menu)
+            play.triggered.connect(lambda: self.play_outputs(True))
+            menu.addAction(play)
+            queue = QAction('Add to queue', menu)
+            queue.triggered.connect(lambda: self.play_outputs(False))
+            menu.addAction(queue)
+        if not isinstance(hit, GroupItem):
+            add_details_action(menu, lambda: self.show_row_details(hit))
+        if not menu.isEmpty():
+            menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def show_row_details(self, song=None):
+        """The Details window of a file's row (the current row when none is given): its whole status (a long
+        ffmpeg error or warning), where the result went and the notes about it, without hovering."""
+        song = self.table.currentItem() if song is None else song
+        if song is None or isinstance(song, GroupItem):
+            return None
+        item = song.payload
+        lines = [tree_item_text(song, COLUMNS)]
+        if item.output:
+            lines.append(f'Saved as: {item.output}')
+        if item.notices:
+            lines.append('Notes:\n' + '\n'.join(item.notices))
+        return show_details(self, 'Convert details', f'{item.path.name}: {song.text(2)}', '\n\n'.join(lines))
 
     def play_outputs(self, now: bool = True):
         """Play (or only queue) the converted files of the selected rows, or all converted files."""
@@ -413,7 +431,7 @@ class ConverterTab(QWidget):
     def _reveal(self, song, _column=0):
         if isinstance(song, GroupItem):
             return                                  # a folder row opens and closes
-        show_in_explorer(song.payload.output or song.payload.path)
+        show_file(song.payload.output or song.payload.path, self)
 
     # ----- converting -----
     def start(self):

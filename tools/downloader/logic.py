@@ -261,6 +261,33 @@ def cookie_error(lower: str) -> str:
     return ''
 
 
+def is_sign_in_problem(text: str) -> bool:
+    """True when a message is about "Use sign-in from browser" (it names that setting), so the Details window can
+    offer Open Settings as the fix."""
+    return BROWSER_SETTING in text
+
+
+def run_summary(saved: int, skipped: int, failed: int, *, artwork: bool = False, unfinished: int = 0) -> str:
+    """One line for a finished run of the Download page that never makes failures look like success:
+    "8 downloaded, 2 failed, 3 skipped (downloaded before)." or "Nothing downloaded: 2 failed."
+    ``unfinished``: links that a Cancel stopped before they ended."""
+    parts = []
+    if saved:
+        parts.append(f'{saved} artwork image(s) saved' if artwork else f'{saved} downloaded')
+    if failed:
+        parts.append(f'{failed} failed')
+    if skipped:
+        parts.append(f'{skipped} skipped (duplicate)' if artwork else f'{skipped} skipped (downloaded before)')
+    if unfinished:
+        parts.append(f'{unfinished} link(s) not finished (cancelled)')
+    if not parts:
+        return 'Nothing was saved.'
+    text = ', '.join(parts)
+    if not saved:
+        text = f'Nothing {"saved" if artwork else "downloaded"}: {text}'
+    return text + '.'
+
+
 _COOKIE_HEADER = re.compile(r'((?:set-)?cookie\s*:\s*).*', re.I)
 
 

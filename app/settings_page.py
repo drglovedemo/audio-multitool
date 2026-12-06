@@ -12,10 +12,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDia
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import parallel, proc, system
+from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.widgets import EmptyHint, button, label, page, set_role, show_in_explorer, style_table
+from core.widgets import EmptyHint, button, label, open_folder, page, set_role, show_file, style_table
 
 from . import selftest
 
@@ -72,9 +73,9 @@ class SettingsPage(QWidget):
         choose = button('Choose…', self.pick_output)
         choose.setAccessibleName('Choose the output folder')
         row.addWidget(choose)
-        open_folder = button('Open', lambda: show_in_explorer(self.ctx.guard().root))
-        open_folder.setAccessibleName('Open the output folder')
-        row.addWidget(open_folder)
+        open_button = button('Open', lambda: open_folder(self.ctx.guard().folder(), self))
+        open_button.setAccessibleName('Open the output folder')
+        row.addWidget(open_button)
         layout.addWidget(box)
 
         # --- programs ---
@@ -182,7 +183,13 @@ class SettingsPage(QWidget):
         grid.addWidget(self.test_online, 1, 2)
         grid.addWidget(self.test_button, 1, 3)
         grid.setColumnStretch(4, 1)
-        grid.addWidget(self.test_result, 2, 0, 1, 5)
+        grid.addWidget(self.test_result, 2, 0, 1, 4)
+        self.test_job = None
+        self.test_details = button('Details…', self.show_test_details, 'ghost',
+                                   'Which tests failed and why, as text you can copy.')
+        self.test_details.setAccessibleName('Details of the test results')
+        self.test_details.setVisible(False)
+        grid.addWidget(self.test_details, 2, 4, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         layout.addWidget(box)
 
         # --- created files ---
@@ -275,6 +282,7 @@ class SettingsPage(QWidget):
     def run_tests(self):
         suite, online = self.test_suite.currentText(), self.test_online.isChecked()
         self.test_button.setEnabled(False)
+        self.test_details.setVisible(False)
         self.test_result.setText(f'Testing {suite}… Progress is shown in the bottom bar and under Activity.')
         set_role(self.test_result, 'dim')
         job = self.ctx.jobs.submit(f'Test: {suite}', 'settings', lambda job: selftest.run(job, suite, online),
@@ -284,6 +292,8 @@ class SettingsPage(QWidget):
 
     def tests_finished(self, job, result):
         self.test_button.setEnabled(True)
+        self.test_job = job
+        self.test_details.setVisible(result is None and job.state != CANCELLED)
         if result is not None:
             self.test_result.setText(f'✓ All tests passed: {result.summary}')
             set_role(self.test_result, 'ok')
@@ -291,8 +301,15 @@ class SettingsPage(QWidget):
             self.test_result.setText('Tests cancelled.')
             set_role(self.test_result, 'dim')
         else:
-            self.test_result.setText(f'✗ {job.error}\nDetails are under Activity → Log.')
+            self.test_result.setText(f'✗ {job.error}')
             set_role(self.test_result, 'error')
+
+    def show_test_details(self):
+        """The failed tests and pytest's short explanation of each, in a window (not only in Activity → Log)."""
+        if self.test_job is not None:
+            summary, details = job_text(self.test_job)
+            return show_details(self, 'Test results', summary, details)
+        return None
 
     # ----- manifest -----
     def refresh(self):
@@ -312,7 +329,7 @@ class SettingsPage(QWidget):
     def reveal(self, index):
         item = self.table.item(index.row(), 2)
         if item:
-            show_in_explorer(item.data(Qt.ItemDataRole.UserRole))
+            show_file(item.data(Qt.ItemDataRole.UserRole), self)
 
     def showEvent(self, event):
         super().showEvent(event)
