@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.7 — 7 December 2026
+
+The eighth part of the UI audit: everything fits a small window, and you decide how wide the table columns are.
+
+- **Nothing is cut off on a small window any more.** On the smallest window (960 × 600) the Download page's buttons were squeezed until their words were cut off ("nload as al"). Its controls are now two rows: what to download, then the buttons. **Update yt-dlp** moved into a **More** menu next to Paste. Rows of buttons that can get long now wrap onto a second line instead of being squeezed.
+- **Library & Tags fits too.** On a narrow window the editor shows two fields per row instead of three, its buttons sit underneath and wrap, and the page scrolls instead of squeezing the song list or making fields overlap.
+- **Player with the equalizer open**: on a small window the page scrolls, and the song list keeps room for about five songs instead of shrinking to nothing.
+- **Activity can be made taller.** Drag the line just above it (it shows when you point at it). On a small window it opens smaller so the page keeps its room.
+- **Table columns are yours.** Drag any column's edge to make it wider or narrower. Right-click the column titles (or click **Columns…** in Library & Tags) to hide or show columns; the app remembers your choice, and **Reset columns** puts everything back. In Library & Tags, Title, Artist, Album and Album Artist share the free space instead of the last column taking it. Numbers (track, disc, year, BPM, length) line up on the right.
+- Not checked here: Windows display scaling (125/150/200%) and macOS scaled resolutions on real screens.
+
+---
+
 ## V4.6 — 7 December 2026
 
 The seventh part of the UI audit: the Player and the hand-offs between tools.

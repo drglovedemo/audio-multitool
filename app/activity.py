@@ -142,12 +142,15 @@ class LogView(QPlainTextEdit):
 
 
 class ActivityDrawer(QFrame):
-    """Opens above the bottom bar: the job list and the technical log."""
+    """Opens above the bottom bar: the job list and the technical log. Its height can be dragged (it shares the window
+    with the page through a splitter); it opens at ``HEIGHT``, or less on a small window."""
+    HEIGHT = 240
+    MIN_HEIGHT = 120
 
     def __init__(self, manager: jobs_module.JobManager, log_view: LogView, parent=None, open_settings=None):
         super().__init__(parent)
         self.setObjectName('Drawer')
-        self.setFixedHeight(240)
+        self.setMinimumHeight(self.MIN_HEIGHT)       # drag the line above it to make it taller (V4.7)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 8, 20, 8)
         self.panel = ActivityPanel(manager, open_settings=open_settings)

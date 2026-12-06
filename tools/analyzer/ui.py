@@ -13,6 +13,7 @@ from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled
 from core.folders import group_by_folder
+from core.columns import Columns
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
@@ -100,9 +101,8 @@ class AnalyzerTab(QWidget):
         self.table = FolderTree(COLUMNS, 'BPM and key results')
         self.table.setSortingEnabled(True)
         self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
-        for column, width in ((FILE, 420), (BPM, 90), (KEY, 120), (CAMELOT, 90)):
-            self.table.setColumnWidth(column, width)
-        self.table.header().setSectionResizeMode(NOTES, QHeaderView.ResizeMode.Stretch)
+        self.columns = Columns(self.table, COLUMNS, widths={BPM: 90, KEY: 120, CAMELOT: 90}, identity=(FILE,),
+                               key=('analyzer', 'hidden_columns'))
         self.table.headerItem().setToolTip(
             CAMELOT, 'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
                      '(8A–8B), mix well.')
@@ -266,6 +266,7 @@ class AnalyzerTab(QWidget):
                 song.setText(FILE, path.name)
                 song.setToolTip(FILE, str(path))
                 song.setData(FILE, SORT_ROLE, path.name.casefold())
+                song.setTextAlignment(BPM, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self._fill_row(song, entry_id)
                 new_ids.append(entry_id)
         self.table.setSortingEnabled(True)

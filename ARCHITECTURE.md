@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.6 (7 December 2026, UI audit batch 7: Player removal fix, playback from every page, accurate handoffs).
+Last updated: V4.7 (7 December 2026, UI audit batch 8: the smallest window, resizable and choosable columns).
 
 ---
 
@@ -142,7 +142,9 @@ audio-multitool/
 │   ├── icons.py             Sidebar icons drawn in code (used when the Windows icon font is missing, i.e. on a Mac)
 │   ├── widgets.py           Small UI helpers: label, button, confirm, EmptyHint, Segmented, CellProgress, open_folder/show_file…
 │   ├── details.py           The shared Details window (full message, Copy details, one fix button) and its ⌘I/Ctrl+I key
-│   └── album_form.py        CoverPicker (shared by the album and export popups)
+│   ├── album_form.py        CoverPicker (shared by the album and export popups)
+│   ├── flow.py              FlowRow: a row of buttons that wraps onto another line instead of cutting words off (V4.7)
+│   └── columns.py           Columns: resizable columns, show/hide menu (remembered), identifying columns get the room (V4.7)
 │
 ├── tools/
 │   ├── __init__.py          (makes tools a package; registry scans it)
@@ -199,6 +201,7 @@ audio-multitool/
     ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
     ├── test_handoffs.py     V4.2: busy tools refuse Send/drops in words, no file picker while busy, intake messages
     ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
+    ├── test_layout.py       V4.7: every button whole at 960×600, Download rows, editor reflow, Activity height, columns
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -315,7 +318,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
-    **Activity drawer** (hidden by default) and the **bottom bar**.
+    **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
     `route_files` calls the target widget's `accept_files(paths)` and returns its answer: None = taken, or the tool's
@@ -752,8 +757,10 @@ from the log lines a job keeps (`hide_cookies` runs before `job.log`). The album
 itself (not "see Activity", which is behind it) and has a **Details…** button (`show_problem_details`) listing every
 problem and the reading job's log lines; a Details window opened from it is its child, so it appears on top.
 
-**`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
-buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
+**`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
+format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
+album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
+Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
 Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
@@ -807,6 +814,13 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
     song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
 **`ui.py`:**
+- **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
+  Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
+  `FlowRow` (counts at the right). The editor's fields go three to a row when the editor is at least `EDITOR_WIDE` (860 px)
+  wide, else two (`_place_fields`, run on the editor's own resize); its buttons sit under the fields and the cover in two
+  `FlowRow`s. **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
+  `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width; Track,
+  Disc and Year are right-aligned.
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
   Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
@@ -1059,7 +1073,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
   in `shutdown()` (window close) and imports `output` only on the first Play (start-up rule).
 
-**The page (`ui.py`, `PlayerTab`, V3.45).** Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+**The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
+both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
 next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with a teal play mark, which also appears on its folder row. A song that failed is red with
@@ -1082,8 +1098,9 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `Equalizer preset`, the switch `Equalizer on or off`.
 - The page forwards `changed` to `AudioOutput.set_eq` and starts a 0.4 s timer that saves the settings; on the first Play it
   sends the current state before the `play` command, so the first song already has it.
-- **Size:** the sliders like 96 px of height but shrink to 56 px, and the list may shrink to 40 px, so the page's minimum height is
-  about 381 px with the sliders hidden and 493 px with them shown (a 960×600 window leaves 504 px; a test checks ≤ 504).
+- **Size:** the sliders like 96 px of height but shrink to 56 px. Since V4.7 the list keeps `LIST_MIN_HEIGHT` and the page scrolls
+  when that and the sliders do not fit (a 960×600 window leaves 504 px; a test checks that the list keeps its height and the
+  page scrolls with the sliders shown, and does not with them hidden).
 - **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
   `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
   join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
@@ -1323,6 +1340,10 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.7 UI audit batch 8 (Mac, 7 December 2026): full offline suite **785 passed, 7 skipped** in 38 s (773 before); 12 new in `tests/test_layout.py` and
+  the Player height test rewritten. Every page was also looked at as pictures at 960×600 and 1920×1040. Breaking the code on
+  purpose (no editor reflow; fitting over a dragged width; the Player list squashed; Activity fixed at 240 px) failed a test
+  each; the old one-row Download page fails the whole-button test.
 - V4.6 UI audit batch 7 (Mac, 7 December 2026): full offline suite **773 passed, 7 skipped** in 37 s (768 before; 5 new:
   `tests/test_cross_tool.py` 3, two Player tests). The old removal test removed another song but never checked the now-playing
   text, which is how UX-04 went unnoticed. Breaking the code on purpose (the old removal bug; Edit tags not selecting;
@@ -1573,9 +1594,12 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `grab()`, rebuild the style sheet with `theme.scale_points(theme.build_qss(theme.PALETTE), 1.0)`:
   that matches both a real Mac and Windows at 100 %. (An audit made from inflated pictures can report
   clipping that a real window at 1440×900 doesn't have; it appears only when the window is narrower.)
-- **Page widths (V3.3, real size):** Download needs ~1150 px for its control row, Convert ~975,
-  Library ~970, Settings ~1000 px of *height* (hence its scroll area). Add to a row only with that
-  budget in mind: a 1366×768 screen leaves about 1080 × 560 px for a page.
+- **Page widths (V3.3, real size):** Download needed ~1150 px for its control row, Convert ~975,
+  Library ~970, Settings ~1000 px of *height* (hence its scroll area). A 960×600 window leaves about 694 × 504 px for a
+  page. V4.7: Download's controls are two rows, button rows that can grow use `core.flow.FlowRow` (they wrap), Library
+  and the Player scroll, and `tests/test_layout.py` checks that every button on every page is drawn whole at 960×600 (it
+  measures with the style sheet at real scale). Convert's form is the one page still too wide (fixed in batch 9).
+- **A `QStackedWidget` is as tall as its tallest page**, so the Activity splitter can only take what every page can spare.
 - **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
   run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).
   `system.ssl_context()` falls back to macOS's own `/etc/ssl/cert.pem`. Never turn verification off.
