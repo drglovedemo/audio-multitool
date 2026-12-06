@@ -74,12 +74,13 @@ def load_track(path) -> Track:
                  duration=info.duration)
 
 
-def collect(paths) -> tuple[list[Path], list[str], bool]:
-    """Expand files and folders (recursively). Returns (audio files, skipped descriptions, any folder?)."""
+def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str], bool]:
+    """Expand files and folders, optionally recording the added folder that supplied each file."""
     files, skipped, seen, from_folder = [], [], set(), False
     for raw in paths:
         path = Path(raw)
-        if path.is_dir():
+        folder = path.resolve() if path.is_dir() else None
+        if folder is not None:
             from_folder = True
             candidates = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._')), key=lambda p: str(p).casefold())
         elif path.is_file():
@@ -88,15 +89,18 @@ def collect(paths) -> tuple[list[Path], list[str], bool]:
             skipped.append(f'{path.name} (not found)')
             continue
         for file in candidates:
-            key = os.path.normcase(str(file.resolve()))
+            resolved = file.resolve()
+            key = os.path.normcase(str(resolved))
             if key in seen:
                 continue
             seen.add(key)
             if file.suffix.lower() not in tags.SUPPORTED_EXTENSIONS:
-                if not path.is_dir():
+                if folder is None:
                     skipped.append(f'{file.name} (unsupported type)')
                 continue
-            files.append(file.resolve())
+            files.append(resolved)
+            if folder_of is not None and folder is not None:
+                folder_of[resolved] = folder
     return files, skipped, from_folder
 
 

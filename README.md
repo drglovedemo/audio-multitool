@@ -21,6 +21,8 @@ One app (Windows and Mac) for downloading, tagging and converting audio, and fin
 
 Files can be passed between tools with the **Send to** buttons.
 
+In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
+
 ## Keyboard shortcuts
 
 On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut.

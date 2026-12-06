@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.7 (6 December 2026; Player phase 6, hardening: output changes and failures, odd output formats, bad files, stale events; owner's check passed on Mac and Windows; branch `player-6-hardening`).
+Last updated: V3.8 (6 December 2026, collapsible folder rows and Player recent folders, branch `folder-rows-and-recent-folders`).
 
 ---
 
@@ -120,6 +120,8 @@ audio-multitool/
 │   ├── jobs.py              Job / JobManager: background work with progress, log and cancel
 │   ├── parallel.py          run_all (many items at once, order kept), Progress, NameOrder
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
+│   ├── folders.py           Groups songs by their added folder and formats folder labels (no Qt)
+│   ├── foldertree.py        Expandable folder and song rows for Convert, BPM & Key and Player
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF legacy chunks)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals), play_note texts
@@ -141,7 +143,7 @@ audio-multitool/
 │   ├── library/
 │   │   ├── tool.py          TOOL = ToolSpec(id='library', title='Library & Tags', order=20, …)
 │   │   ├── logic.py         Track model, load, edit, sort, renumber, save, Apple/Spotify export (no Qt)
-│   │   ├── ui.py            LibraryTab, TrackModel/TrackView (table), editor panel
+│   │   ├── ui.py            LibraryTab, TrackModel/TrackView (folder tree), editor panel
 │   │   ├── export_ui.py     ExportDialog (name, cover, Explicit, which tracks)
 │   │   ├── cli.py / __main__.py   python -m tools.library
 │   │   └── tests/           test_library.py, test_library_ui.py
@@ -161,7 +163,7 @@ audio-multitool/
 │   │                        test_analyzer.py, test_analyzer_ui.py
 │   └── player/              The Player (see 8.5)
 │       ├── tool.py          TOOL = ToolSpec(id='player', title='Player', order=50, …)
-│       ├── ui.py            PlayerTab (queue table, now playing, transport, seek bar, volume), SeekSlider
+│       ├── ui.py            PlayerTab (queue tree, now playing, transport, seek bar, volume), SeekSlider
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
@@ -173,6 +175,7 @@ audio-multitool/
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
+    ├── test_folders.py      Folder origins, the disclosure arrows on all four pages, Player recent folders
     ├── test_play_buttons.py Bus.play_files, play_note, the window routing Play requests to the Player
     ├── test_encode.py, test_parallel.py, test_safety.py, test_tags.py
     ├── test_platform.py     Windows/Mac differences: settings folder, PATH, Finder, cancel kills the process tree, icons, Mac app
@@ -304,6 +307,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
+  A page with `sidebar_menu()` gets an arrow at the right of its sidebar button. The menu asks the
+  page for its entries on every opening. Picking an entry switches to that page and runs the entry's action.
 - **`ToolError`**: page shown instead of a tool that failed to import or construct.
 - **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
 - **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
@@ -470,7 +475,7 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 
 ### `core/media.py` (ffprobe, read-only)
 `MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
-recursively, no duplicates; used by Convert and BPM & Key).
+recursively, no duplicates, used by Convert, BPM & Key and Player).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
 estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
@@ -479,6 +484,15 @@ estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length he
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
 hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
 **prove tag edits didn't touch the audio**.
+
+### `core/folders.py` and `core/foldertree.py`
+
+The media and Library collectors can record the added directory that supplied each resolved file
+in `folder_of`. This records the first input that supplied the file, including files reached through
+a link. `group_by_folder` uses those records to group songs for display. Convert, BPM & Key and Player
+use `FolderTree`, a `QTreeWidget` with collapsed folder rows and child song rows. Each song row carries
+its page's corresponding object, so selecting a folder can act on all its songs and sorting can move
+rows without changing which song a row represents. Library & Tags uses its own model for sorting and reordering.
 
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
@@ -527,7 +541,7 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),
 `show_in_explorer(path)` (Explorer on Windows, `open -R` / `open` on a Mac), `confirm` / `info` / `error` message boxes,
-`style_table`, `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
+`style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
 V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
@@ -634,8 +648,8 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   `clear_all`, `can_explicit`, format; `changed`, `changes()`, `revert()`, `snapshot()` (an
   independent copy for a background job).
 - Loading: `collect(paths)` (files + folders recursively, supported extensions only),
-  `load_track(path)`; the UI loads in a Job with `parallel.run_all`. After loading a folder,
-  tracks are ordered by `album_order` (album artist, album, disc, track, path).
+  `load_track(path)`. The UI loads in a Job. Within each added folder, tracks start in
+  `album_order` (album artist, album, disc, track, path).
 - Editing helpers: `shared_value` (shows `<keep>` when selected tracks differ), `apply_edit`
   (typing `<keep>` back restores each track's own value), `clear_metadata`, `set_cover`,
   `remove_cover`, `renumber` / `number_tracks` (1, 2, 3… keeping `/12` totals), `move_block`,
@@ -663,9 +677,10 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
     export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
 
 **`ui.py`:**
-- `TrackModel` (QAbstractTableModel over `Track`s; `COLUMNS`: File, Title, Artist, Album, Album
-  Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format, Status), `TrackView` (reorder mode:
-  drag rows or Alt+Up/Down), `ChangedRowDelegate` (unsaved rows amber), `FieldEdit`.
+- `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
+  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
+  Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
+  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
@@ -692,7 +707,7 @@ order), `capabilities_text`.
 `convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
 (`WARNING_STATUS`) and the UI draws it in the amber `CHANGED` colour; failures stay red.
 
-**`ui.py` (`ConverterTab`):** file table (Source, Audio stream, Status/output), preset combo or
+**`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
 **Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
@@ -743,10 +758,10 @@ range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), 
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
 
-**`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo; a sortable
-table (`COLUMNS`: File, BPM, Key, Camelot, Notes; `_Cell` sorts by `SORT_ROLE`: numbers,
-Camelot order; rows found by the entry id in `ID_ROLE`, since sorting moves them; no sort until
-a header is clicked, so the added order is kept); Open folder (Reports), Copy results, Save as
+**`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
+tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
+and keys in Camelot order. The page uses the entry on each song row to read and update it.
+Added order is kept until a header is clicked. The page also has Open folder (Reports), Copy results, Save as
 CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed automatically**; Analyze re-runs the selected
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
@@ -889,9 +904,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song table (`COLUMNS`: a play
-marker, Title, Artist, Album, Length; the playing row is bold with a teal play mark; a song that failed is red with
-the reason as a tooltip); one status line. Same palette and roles as the other pages; play/pause is the only teal-filled
+next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+Artist, Album, Length). The playing song is bold with a teal play mark, which also appears on its folder row. A song that failed is red with
+the reason as a tooltip. The page ends with a status line. Play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
 
@@ -922,6 +937,9 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
   sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+- **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
+  newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
+  choosing a folder that has moved or gone away removes it from the list and shows a message.
 - **Playing:** `_ensure_output()` creates the `AudioOutput` on the first Play (`_create_output` is the one place tests
   replace with a fake sound card) and connects its signals. Double-click a row = play it. `toggle_play` (button and
   **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward

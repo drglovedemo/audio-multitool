@@ -5,32 +5,42 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
-                               QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QMenu, QMessageBox,
+                               QVBoxLayout, QWidget)
 
 from core import safety, theme
 from core.bus import play_note
 from core.errors import Cancelled
+from core.folders import group_by_folder
+from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
+from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer
 
 from . import logic
 
 COLUMNS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']
 FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMNS))
-ID_ROLE = Qt.ItemDataRole.UserRole
-SORT_ROLE = Qt.ItemDataRole.UserRole + 1
 WAITING, NOT_DONE = 'Waiting', 'Not analyzed'
 
 
-class _Cell(QTableWidgetItem):
-    """A table cell that sorts by its sort key (numbers as numbers, keys in Camelot order)."""
+class _Cell:
+    """One cell of a song row. The list sorts by a cell's SORT_ROLE value (numbers as numbers, keys in
+    Camelot order); the row's own calls all take the column, so this remembers it."""
 
-    def __lt__(self, other):
-        mine, theirs = self.data(SORT_ROLE), other.data(SORT_ROLE)
-        if mine is None or theirs is None:
-            return super().__lt__(other)
-        return mine < theirs
+    def __init__(self, song, column: int):
+        self.song, self.column = song, column
+
+    def setText(self, text):
+        self.song.setText(self.column, text)
+
+    def setToolTip(self, text):
+        self.song.setToolTip(self.column, text)
+
+    def setForeground(self, colour):
+        self.song.setForeground(self.column, colour)
+
+    def setData(self, role, value):
+        self.song.setData(self.column, role, value)
 
 
 class _Relay(QObject):
@@ -38,7 +48,8 @@ class _Relay(QObject):
 
 
 class _Entry:
-    def __init__(self, path: Path):
+    def __init__(self, entry_id: int, path: Path):
+        self.id = entry_id
         self.path = path
         self.result: logic.Result | None = None
         self.error = ''
@@ -85,20 +96,16 @@ class AnalyzerTab(QWidget):
         top.addWidget(self.range_box)
         layout.addLayout(top)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setAccessibleName('BPM and key results')
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        style_table(self.table)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table = FolderTree(COLUMNS, 'BPM and key results')
         self.table.setSortingEnabled(True)
-        self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
+        self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
         for column, width in ((FILE, 420), (BPM, 90), (KEY, 120), (CAMELOT, 90)):
             self.table.setColumnWidth(column, width)
-        self.table.horizontalHeader().setSectionResizeMode(NOTES, QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeaderItem(CAMELOT).setToolTip(
-            'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
-            '(8A–8B), mix well.')
-        self.table.doubleClicked.connect(self._reveal)
+        self.table.header().setSectionResizeMode(NOTES, QHeaderView.ResizeMode.Stretch)
+        self.table.headerItem().setToolTip(
+            CAMELOT, 'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
+                     '(8A–8B), mix well.')
+        self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         EmptyHint(self.table, 'Add songs to find their BPM and key — or drop them on this window.')
@@ -147,23 +154,15 @@ class AnalyzerTab(QWidget):
         self.cancel_button.setVisible(self._busy)
 
     # ----- rows -----
-    def _row_of(self, entry_id: int) -> int:
-        for row in range(self.table.rowCount()):
-            if self.table.item(row, FILE).data(ID_ROLE) == entry_id:
-                return row
-        return -1
+    def _selected_ids(self) -> list[int]:
+        """The selected songs (a selected folder counts as all its songs), in the order shown."""
+        return [entry.id for entry in self.table.selected_payloads()]
 
-    def _ids(self, rows) -> list[int]:
-        return [self.table.item(row, FILE).data(ID_ROLE) for row in rows]
-
-    def _selected_rows(self) -> list[int]:
-        return sorted({index.row() for index in self.table.selectionModel().selectedRows()})
-
-    def _fill_row(self, row: int, entry_id: int):
+    def _fill_row(self, song, entry_id: int):
         """Show an entry's result in the current BPM range (sorting paused by the caller)."""
         entry = self.entries[entry_id]
         result = logic.in_range(entry.result, self.range_box.currentText()) if entry.result else None
-        cells = [self.table.item(row, c) for c in range(len(COLUMNS))]
+        cells = [_Cell(song, c) for c in range(len(COLUMNS))]
         for cell in cells[BPM:]:
             cell.setForeground(QColor(theme.TEXT))
             cell.setToolTip('')
@@ -196,10 +195,10 @@ class AnalyzerTab(QWidget):
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)
-        for row in range(self.table.rowCount()):
-            entry_id = self.table.item(row, FILE).data(ID_ROLE)
+        for song in self.table.songs():
+            entry_id = song.payload.id
             if ids is None or entry_id in ids:
-                self._fill_row(row, entry_id)
+                self._fill_row(song, entry_id)
         self.table.setSortingEnabled(True)
 
     def _range_changed(self, text):
@@ -227,35 +226,37 @@ class AnalyzerTab(QWidget):
         if self._busy:
             self.status.setText('Wait for the current analysis to finish before adding songs.')
             return
+
+        def work(job):
+            folder_of = {}
+            files, skipped = logic.collect(paths, folder_of=folder_of)
+            return files, skipped, folder_of
+
         self.job = self.ctx.jobs.submit(f'Find songs in {len(paths)} item(s)', 'BPM & Key',
-                                        lambda job: logic.collect(paths), on_done=self._loaded)
+                                        work, on_done=self._loaded)
         self._set_busy(True)
 
     def _loaded(self, found):
         self._set_busy(False)
         if found is None:
             return
-        files, skipped = found
+        files, skipped, folder_of = found
         known = {str(e.path).casefold() for e in self.entries.values()}
         new_ids = []
         self.table.setSortingEnabled(False)
-        for path in files:
-            if str(path).casefold() in known:
-                continue
-            entry_id = self._next_id
-            self._next_id += 1
-            self.entries[entry_id] = _Entry(path)
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-            for column in range(len(COLUMNS)):
-                self.table.setItem(row, column, _Cell())
-            name = self.table.item(row, FILE)
-            name.setText(path.name)
-            name.setToolTip(str(path))
-            name.setData(ID_ROLE, entry_id)
-            name.setData(SORT_ROLE, path.name.casefold())
-            self._fill_row(row, entry_id)
-            new_ids.append(entry_id)
+        fresh = [path for path in files if str(path).casefold() not in known]
+        for folder, found_here in group_by_folder(folder_of, fresh):
+            group = self.table.group_for(folder) if folder else None
+            for path in found_here:
+                entry_id = self._next_id
+                self._next_id += 1
+                entry = self.entries[entry_id] = _Entry(entry_id, path)
+                song = self.table.add_song([''] * len(COLUMNS), entry, group)
+                song.setText(FILE, path.name)
+                song.setToolTip(FILE, str(path))
+                song.setData(FILE, SORT_ROLE, path.name.casefold())
+                self._fill_row(song, entry_id)
+                new_ids.append(entry_id)
         self.table.setSortingEnabled(True)
         self._set_enabled()
         if skipped:
@@ -267,8 +268,7 @@ class AnalyzerTab(QWidget):
 
     # ----- analyzing -----
     def start(self):
-        rows = self._selected_rows()
-        ids = self._ids(rows) if rows else [i for i, e in self.entries.items() if e.result is None]
+        ids = self._selected_ids() or [i for i, e in self.entries.items() if e.result is None]
         if not ids:
             self.status.setText('Every song already has a result. Select songs to analyze them again.')
             return
@@ -336,18 +336,19 @@ class AnalyzerTab(QWidget):
 
     # ----- list actions -----
     def remove_selected(self):
-        for row in reversed(self._selected_rows()):
-            del self.entries[self.table.item(row, FILE).data(ID_ROLE)]
-            self.table.removeRow(row)
+        gone = self.table.selected_payloads()
+        self.table.remove_payloads(gone)
+        for entry in gone:
+            del self.entries[entry.id]
         self._set_enabled()
 
     def clear_list(self):
-        self.table.setRowCount(0)
+        self.table.clear_all()
         self.entries.clear()
         self._set_enabled()
 
     def _context_menu(self, point):
-        if self.table.rowAt(point.y()) < 0:
+        if self.table.itemAt(point) is None:
             return
         menu = QMenu(self)
         play = QAction('Play', menu)
@@ -360,24 +361,23 @@ class AnalyzerTab(QWidget):
 
     def play_selected(self, now: bool = True):
         """Play (or only queue) the selected songs in the Player."""
-        ids = self._ids(self._selected_rows())
+        ids = self._selected_ids()
         if not ids:
             self.status.setText('Select the songs to play first.')
             return
         paths = [self.entries[i].path for i in ids]
         self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
-    def _reveal(self, index):
-        entry = self.entries.get(self.table.item(index.row(), FILE).data(ID_ROLE))
-        if entry is not None:
-            show_in_explorer(entry.path)
+    def _reveal(self, song, _column=0):
+        if not isinstance(song, GroupItem):         # a folder row opens and closes
+            show_in_explorer(song.payload.path)
 
     def shown_results(self) -> list[logic.Result]:
         """Results in the table's current order and BPM range."""
         bpm_range = self.range_box.currentText()
         results = []
-        for entry_id in self._ids(range(self.table.rowCount())):
-            result = self.entries[entry_id].result
+        for entry in self.table.payloads():
+            result = entry.result
             if result is not None:
                 results.append(logic.in_range(result, bpm_range))
         return results
