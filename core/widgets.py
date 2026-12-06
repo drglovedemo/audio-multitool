@@ -147,23 +147,91 @@ def set_role(widget: QWidget, role: str | None):
     widget.style().polish(widget)
 
 
-def show_in_explorer(path):
-    """Open Explorer (Windows) or Finder (Mac) with the file selected, or the folder opened."""
-    path = Path(path)
+# ---------- showing a file or folder in Explorer (Windows) or Finder (Mac) ----------
+# These never create anything: a file or folder that was moved or deleted gets a plain message instead
+# (before V4.1 a missing "song.mp3" was made as an empty folder of that name). A tool that wants one of the
+# output's standard folders opened even before it holds anything asks the guard for it (``guard.folder``).
+
+def _launch(args: list[str]):
+    subprocess.Popen(args)
+
+
+def _file_manager(path: Path, select: bool):
+    """Explorer or Finder: ``select`` shows the file selected in its folder, otherwise the folder is opened."""
     if system.IS_MAC:
-        if path.is_file():
-            subprocess.Popen(['open', '-R', str(path)])
+        _launch(['open', '-R', str(path)] if select else ['open', str(path)])
+    elif system.IS_WINDOWS:
+        if select:
+            _launch(['explorer', '/select,', str(path)])
         else:
-            path.mkdir(parents=True, exist_ok=True)
-            subprocess.Popen(['open', str(path)])
-        return
-    if not system.IS_WINDOWS:
-        return
+            os.startfile(str(path))
+
+
+def missing_text(path: Path, folder: bool = False) -> str:
+    """What to say about a file or folder that is not there any more, and whether its own folder still is."""
+    what = f'The folder “{path.name}”' if folder else f'“{path.name}”'
+    text = f'{what} was moved or deleted, so it cannot be shown in {system.FILE_MANAGER}.'
+    if path.parent.is_dir():
+        return f'{text}\n\nThe folder it was in is still there: {path.parent}'
+    return f'{text}\n\nThe folder it was in is gone too: {path.parent}'
+
+
+_kept: set = set()     # windows opened without a parent: Python would delete them as soon as the call returns
+
+
+def keep_until_closed(window: QWidget) -> QWidget:
+    """Keep a window that does not wait (``open``) alive until it is closed, also when it has no parent."""
+    _kept.add(window)
+    window.destroyed.connect(lambda *_: _kept.discard(window))
+    if hasattr(window, 'finished'):
+        window.finished.connect(lambda *_: _kept.discard(window))
+    return window
+
+
+def _say_missing(parent, path: Path, folder: bool) -> QMessageBox:
+    """A plain message (it does not wait: the window keeps working), with "Open containing folder" only when that
+    folder still exists."""
+    box = QMessageBox(QMessageBox.Icon.Information, 'Not found', missing_text(path, folder),
+                      QMessageBox.StandardButton.Close, parent)
+    box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+    if path.parent.is_dir():
+        containing = box.addButton('Open containing folder', QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(containing)
+
+        def clicked(which):
+            if which is containing:
+                _file_manager(path.parent, select=False)
+        box.buttonClicked.connect(clicked)
+    keep_until_closed(box).open()
+    return box
+
+
+def open_folder(path, parent: QWidget | None = None) -> bool:
+    """Open an existing folder in Explorer or Finder. A folder that is gone is not made again: a message says so.
+    Returns True when the file manager was asked to open it."""
+    path = Path(path)
+    if path.is_dir():
+        _file_manager(path, select=False)
+        return True
+    _say_missing(parent, path, folder=True)
+    return False
+
+
+def show_file(path, parent: QWidget | None = None) -> bool:
+    """Show a file selected in Explorer or Finder (a folder is simply opened). A file that was moved or deleted is
+    never made again: a message says so and offers to open the folder it was in, if that folder still exists.
+    Returns True when the file manager was asked to show it."""
+    path = Path(path)
     if path.is_file():
-        subprocess.Popen(['explorer', '/select,', str(path)])
-    else:
-        path.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(path))
+        _file_manager(path, select=True)
+        return True
+    if path.is_dir():
+        _file_manager(path, select=False)
+        return True
+    _say_missing(parent, path, folder=False)
+    return False
 
 
 def confirm(parent, title: str, text: str, default_no: bool = True) -> bool:

@@ -51,10 +51,20 @@ def test_show_in_finder(monkeypatch, tmp_path):
     monkeypatch.setattr(subprocess, 'Popen', lambda args, *a, **k: calls.append(args))
     song = tmp_path / 'song.mp3'
     song.write_bytes(b'x')
-    widgets.show_in_explorer(song)
-    widgets.show_in_explorer(tmp_path / 'New folder')
-    assert calls == [['open', '-R', str(song)], ['open', str(tmp_path / 'New folder')]]
-    assert (tmp_path / 'New folder').is_dir()       # made when missing, so the button always works
+    assert widgets.show_file(song) and widgets.open_folder(tmp_path) and widgets.show_file(tmp_path)
+    assert calls == [['open', '-R', str(song)], ['open', str(tmp_path)], ['open', str(tmp_path)]]
+
+
+def test_show_in_explorer(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(system, 'IS_MAC', False)
+    monkeypatch.setattr(system, 'IS_WINDOWS', True)
+    monkeypatch.setattr(subprocess, 'Popen', lambda args, *a, **k: calls.append(args))
+    monkeypatch.setattr(widgets.os, 'startfile', lambda path: calls.append(['startfile', path]), raising=False)
+    song = tmp_path / 'song.mp3'
+    song.write_bytes(b'x')
+    assert widgets.show_file(song) and widgets.open_folder(tmp_path)
+    assert calls == [['explorer', '/select,', str(song)], ['startfile', str(tmp_path)]]
 
 
 def test_points_scaled_for_mac():

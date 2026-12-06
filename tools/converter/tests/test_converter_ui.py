@@ -151,3 +151,19 @@ def test_a_warning_status_is_shown_in_the_readable_warning_colour_not_the_dark_e
     tab._row_status(0, 'Failed: x')
     assert song.foreground(2).color().name() == theme.ERROR
 
+
+
+def test_a_long_error_is_readable_in_details_without_hovering(qtbot, tab, sources, monkeypatch):
+    """UX-09: right-click → Details… (or ⌘I / Ctrl+I) shows the whole status, where it went and the notes."""
+    from core import details
+    tab.load([sources / 'tone.wav'])
+    wait(qtbot, tab)
+    long = 'Failed: ffmpeg said: ' + 'Invalid data found when processing input. ' * 6
+    tab._row_status(0, long)
+    tab.items[0].notices.append('Cover art dropped: this format cannot hold one.')
+    dialog = tab.show_row_details(tab.table.songs()[0])
+    text = dialog.text()
+    assert long.strip() in text and str(sources / 'tone.wav') in text and 'Cover art dropped' in text
+    assert dialog.summary.text().startswith('tone.wav: Failed')
+    assert isinstance(dialog, details.DetailsDialog)
+    dialog.close()

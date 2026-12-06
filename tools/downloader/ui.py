@@ -12,10 +12,11 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 
 from core import parallel, safety, theme
 from core.bus import play_note
+from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
-from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, page, show_in_explorer,
-                          style_table)
+from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, open_folder, page, set_role,
+                          show_file, style_table)
 
 from . import logic
 from .album_ui import AlbumDialog
@@ -48,6 +49,11 @@ class DownloaderTab(QWidget):
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
         self.skipped_links: set[int] = set()              # links with songs skipped because of the history
         self.artwork_count = 0
+        # The run in progress (or the last one): its links and what came of them, for the summary line.
+        self.run_links: range = range(0)
+        self.run_kind = 'download'
+        self.run_done: set[int] = set()
+        self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
 
         opts = logic.options()
         layout = QVBoxLayout(self)
@@ -114,7 +120,7 @@ class DownloaderTab(QWidget):
         art_row.addWidget(self.art_urls, 1)
         self.art_button = button('Get artwork', self.start_artwork)
         art_row.addWidget(self.art_button)
-        art_row.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.ARTWORK)),
+        art_row.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.ARTWORK), self),
                                  'ghost'))
         layout.addWidget(art)
 
@@ -131,6 +137,7 @@ class DownloaderTab(QWidget):
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
+        add_details_key(self.table, self.show_row_details)
         EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
@@ -144,8 +151,8 @@ class DownloaderTab(QWidget):
                                    '(for example songs you deleted). Songs still in the folder are not replaced.')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
-        bottom.addWidget(button('Open folder', lambda: show_in_explorer(
-            self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS)),
+        bottom.addWidget(button('Open folder', lambda: open_folder(
+            self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS), self),
             'ghost'))
         self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
                                     'Open the “Albums” folder, where Download as album saves its albums.')
@@ -172,7 +179,7 @@ class DownloaderTab(QWidget):
             current = self.urls.toPlainText().strip()
             self.urls.setPlainText((current + '\n' if current else '') + '\n'.join(urls))
         else:
-            self.summary.setText('The clipboard has no links.')
+            self._say('The clipboard has no links.')
 
     def accept_files(self, paths):
         urls = [p for p in paths if str(p).lower().startswith(('http://', 'https://'))]
@@ -219,7 +226,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self.summary.setText('Paste at least one link (starting with http).')
+            self._say('Paste at least one link (starting with http).')
             return
         requests = []
         mode = self.mode_switch.value()
@@ -246,7 +253,7 @@ class DownloaderTab(QWidget):
         if not urls:
             return
         if self.job is not None and self.job.active:
-            self.summary.setText('Wait for the current downloads to finish first.')
+            self._say('Wait for the current downloads to finish first.')
             return
         for index in [i for i, u in enumerate(self.batch_urls) if u in urls]:
             self.skipped_links.discard(index)             # they are being fetched now
@@ -273,7 +280,9 @@ class DownloaderTab(QWidget):
                     action = QAction(text, menu)
                     action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                     menu.addAction(action)
-                menu.exec(self.table.viewport().mapToGlobal(point))
+                menu.addSeparator()
+            add_details_action(menu, lambda: self.show_row_details(row))
+            menu.exec(self.table.viewport().mapToGlobal(point))
             return
         url = self.batch_urls[index]
         if self._playable(row):
@@ -289,7 +298,29 @@ class DownloaderTab(QWidget):
         copy = QAction('Copy link', menu)
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
         menu.addAction(copy)
+        add_details_action(menu, lambda: self.show_row_details(row))
         menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def show_row_details(self, row: int | None = None):
+        """The Details window of a row (the current row when none is given): its whole status, every error of its
+        link, the link itself and the saved file, readable without hovering. A sign-in problem offers Open Settings."""
+        row = self.table.currentRow() if row is None else row
+        if not 0 <= row < self.table.rowCount():
+            return None
+        title = self.table.item(row, 0).toolTip() or self.table.item(row, 0).text().strip(' ↳')
+        status = self.table.item(row, 1)
+        index = next((i for i, r in self.url_rows.items() if r == row), None)
+        lines = [table_row_text(self.table, row)]
+        if index is not None and self.batch_urls[index] != title:
+            lines.append(f'Link: {self.batch_urls[index]}')
+        file = self.table.item(row, 5).data(Qt.ItemDataRole.UserRole)
+        if file:
+            lines.append(f'Saved as: {file}')
+        details = '\n'.join(lines)
+        action = None
+        if logic.is_sign_in_problem(details):
+            action = ('Open Settings', lambda: self.ctx.bus.show_tool.emit('settings'))
+        return show_details(self, 'Download details', f'{title}: {status.text() if status else ""}', details, action)
 
     # ----- playing -----
     def _playable(self, row: int) -> list[str]:
@@ -324,9 +355,9 @@ class DownloaderTab(QWidget):
     def play_row(self, row: int, now: bool = True):
         paths = self._playable(row)
         if not paths:
-            self.summary.setText('That song is not on disk (moved or deleted), so it cannot be played.')
+            self._say('That song is not on disk (moved or deleted), so it cannot be played.')
             return
-        self.summary.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+        self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
     def start_album(self):
         """Ask which tracks make the album (and its name and cover), then download them into Albums."""
@@ -334,7 +365,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self.summary.setText('Paste the album’s links first: a set, a playlist or single tracks.')
+            self._say('Paste the album’s links first: a set, a playlist or single tracks.')
             return
         dialog = AlbumDialog(self, self.ctx, urls, playlist=self.playlist.currentData(),
                              audio_rule=self.rule.currentData())
@@ -351,12 +382,12 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.art_urls.text())
         if not urls:
-            self.summary.setText('Paste a SoundCloud link first.')
+            self._say('Paste a SoundCloud link first.')
             return
         other = [u for u in urls if not logic.is_soundcloud(u)]
         urls = [u for u in urls if logic.is_soundcloud(u)]
         if not urls:
-            self.summary.setText('Artwork only works with SoundCloud links.')
+            self._say('Artwork only works with SoundCloud links.')
             return
         self.art_urls.clear()
         if other:
@@ -369,6 +400,8 @@ class DownloaderTab(QWidget):
         base = len(self.batch_urls)
         self.batch_urls.extend(urls)
         self.batch_kinds.extend([kind] * len(urls))
+        self.run_links, self.run_kind, self.run_done = range(base, base + len(urls)), kind, set()
+        self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
         for offset, url in enumerate(urls):
             self.url_rows[base + offset] = self._add_row(url, 'Waiting', bold=True)
         guard = self.ctx.guard()
@@ -413,8 +446,13 @@ class DownloaderTab(QWidget):
         self.album_button.setEnabled(False)
         self.art_button.setEnabled(False)
         self.cancel_button.setVisible(True)
-        self.summary.setText(message)
+        self._say(message)
         self._update_force_button(busy=True)
+
+    def _say(self, text: str, error: bool = False):
+        """The line at the bottom right: red only for a problem (a run where nothing could be saved)."""
+        self.summary.setText(text)
+        set_role(self.summary, 'error' if error else 'dim')
 
     def cancel(self):
         if self.job is not None:
@@ -429,10 +467,16 @@ class DownloaderTab(QWidget):
         state = self.job.state if self.job else ''
         if state == 'Cancelled':
             self._mark_cancelled()
-        self.summary.setText(f'{len(self.finished_files)} file(s) downloaded'
-                             + (f', {self.artwork_count} artwork image(s) saved' if self.artwork_count else '')
-                             + ' this session.'
-                             + (' Cancelled.' if state == 'Cancelled' else ''))
+        counts = self.run_counts
+        unfinished = (sum(1 for index in self.run_links if index not in self.run_done)
+                      if state == 'Cancelled' else 0)
+        text = logic.run_summary(counts['saved'], counts['skipped'], counts['failed'],
+                                 artwork=self.run_kind == 'artwork', unfinished=unfinished)
+        if state == 'Failed' and self.job.error:
+            text += f' {self.job.error.splitlines()[0]}'
+        if counts['failed'] or state == 'Failed':
+            text += ' Right-click a row → Details… to see why.'
+        self._say(text, error=bool(counts['failed'] or state == 'Failed') and not counts['saved'])
 
     def _mark_cancelled(self):
         """After Cancel, every row that was still waiting or mid-way says so (finished rows keep their result)."""
@@ -531,6 +575,11 @@ class DownloaderTab(QWidget):
             self.artwork_count += len(files)
         else:
             self.finished_files.extend(files)
+        if index in self.run_links:
+            self.run_done.add(index)
+            self.run_counts['saved'] += len(files)
+            self.run_counts['skipped'] += result.skipped
+            self.run_counts['failed'] += len(result.errors)
         self.send_button.setEnabled(bool(self.finished_files))
         parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
         if result.skipped:
@@ -561,11 +610,11 @@ class DownloaderTab(QWidget):
         cell = self.table.item(index.row(), 5)
         path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
         if path:
-            show_in_explorer(path)
+            show_file(path, self)
 
     def open_albums(self):
         """Open Albums in the file manager (it is made the first time, so the button always works)."""
-        show_in_explorer(self.ctx.guard().folder(safety.ALBUMS))
+        open_folder(self.ctx.guard().folder(safety.ALBUMS), self)
 
     def clear_list(self):
         if self.job is not None and self.job.active:
@@ -590,10 +639,10 @@ class DownloaderTab(QWidget):
 
         def done(message):
             if message:
-                self.summary.setText(f'yt-dlp: {message}')
+                self._say(f'yt-dlp: {message}')
 
         self.ctx.jobs.submit('Update yt-dlp', 'Download', work, on_done=done,
-                             on_failed=lambda error: self.summary.setText(error))
+                             on_failed=lambda error: self._say(error, error=True))
 
     def can_close(self) -> bool:
         return True
