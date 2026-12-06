@@ -332,6 +332,44 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     assert tab.table.item(tab.url_rows[1], 1).text() == '1 downloaded'
 
 
+@pytest.mark.gui
+def test_tab_force_download_button(qtbot, monkeypatch, isolated_settings):
+    """The button appears only when a song was skipped because of the history, and gets it again."""
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+
+    seen = []
+
+    def fake_download(request, guard, on_update, log, cancel):
+        seen.append((request.url, request.use_history))
+        if request.use_history and request.url.endswith('/old'):
+            item = logic.Item(id='1', title='Song', status='Skipped: downloaded before', progress=100.0)
+            on_update(item)
+            return logic.Result(request.url, items=[item], skipped=1)
+        return logic.Result(request.url, files=[Path(__file__)])
+
+    monkeypatch.setattr(logic, 'download', fake_download)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    tab = DownloaderTab(ctx)
+    qtbot.addWidget(tab)
+    tab.show()
+    assert not tab.force_button.isVisible()                       # nothing skipped yet
+    tab.urls.setPlainText('https://soundcloud.com/a/new\nhttps://soundcloud.com/a/old')
+    tab.start()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert tab.force_button.isVisible() and tab.force_button.isEnabled()
+    tab.force_download()
+    qtbot.waitUntil(lambda: len(seen) == 3 and tab.start_button.isEnabled(), timeout=10000)
+    assert ('https://soundcloud.com/a/old', False) in seen        # only the link that had a skipped song
+    assert ('https://soundcloud.com/a/new', False) not in seen
+    assert not tab.force_button.isVisible()                       # done: nothing left to force
+    tab.clear_list()
+    assert not tab.skipped_links
+
+
 def test_fragments_download_in_parallel(tmp_path):
     args = args_for(logic.Request(ZOO), tmp_path)
     assert args[args.index('--concurrent-fragments') + 1] == str(logic.CONCURRENT_FRAGMENTS)

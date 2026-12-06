@@ -42,6 +42,7 @@ class DownloaderTab(QWidget):
         self.finished_files: list[Path] = []
         self.batch_urls: list[str] = []
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
+        self.skipped_links: set[int] = set()              # links with songs skipped because of the history
         self.artwork_count = 0
 
         opts = logic.options()
@@ -129,6 +130,11 @@ class DownloaderTab(QWidget):
                                   'Open the downloaded files in Library & Tags.')
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
+        self.force_button = button('Force download', self.force_download, None,
+                                   'Download again the songs that were skipped because they were downloaded before '
+                                   '(for example songs you deleted). Songs still in the folder are not replaced.')
+        self.force_button.setVisible(False)
+        bottom.addWidget(self.force_button)
         bottom.addWidget(button('Open folder', lambda: show_in_explorer(
             self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS)),
             'ghost'))
@@ -220,14 +226,31 @@ class DownloaderTab(QWidget):
 
     def download_again(self, url: str):
         """Download a link even if it is in the download history (files on disk are still never replaced)."""
+        self._download_ignoring_history([url])
+
+    def force_download(self):
+        """Download again every link that had songs skipped because they were downloaded before."""
+        urls = [self.batch_urls[i] for i in sorted(self.skipped_links)]
+        self._download_ignoring_history(list(dict.fromkeys(urls)))
+
+    def _download_ignoring_history(self, urls: list[str]):
+        if not urls:
+            return
         if self.job is not None and self.job.active:
             self.summary.setText('Wait for the current downloads to finish first.')
             return
-        request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(),
-                                logic.PLAYLIST_VIDEO if logic.is_video_in_playlist(url) else None,
-                                use_history=False)
-        self._run([url], [request], lambda request, guard, **kw: logic.download(request, guard, **kw),
-                  'Download again: 1 link', 'Downloading again…')
+        for index in [i for i, u in enumerate(self.batch_urls) if u in urls]:
+            self.skipped_links.discard(index)             # they are being fetched now
+        requests = [logic.Request(url, self.mode_switch.value(), self.rule.currentData(),
+                                  logic.PLAYLIST_VIDEO if logic.is_video_in_playlist(url) else None,
+                                  use_history=False) for url in urls]
+        self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
+                  f'Download again: {len(urls)} link(s)', 'Downloading again…')
+
+    def _update_force_button(self, busy: bool):
+        """Shown only when something was skipped because of the history; off while downloads are running."""
+        self.force_button.setVisible(bool(self.skipped_links))
+        self.force_button.setEnabled(not busy)
 
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
@@ -330,6 +353,7 @@ class DownloaderTab(QWidget):
         self.art_button.setEnabled(False)
         self.cancel_button.setVisible(True)
         self.summary.setText(message)
+        self._update_force_button(busy=True)
 
     def cancel(self):
         if self.job is not None:
@@ -340,6 +364,7 @@ class DownloaderTab(QWidget):
         self.album_button.setEnabled(True)
         self.art_button.setEnabled(True)
         self.cancel_button.setVisible(False)
+        self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
         for index, row in self.url_rows.items():
             status = self.table.item(row, 1)
@@ -426,6 +451,8 @@ class DownloaderTab(QWidget):
         parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
         if result.skipped:
             parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} downloaded before')
+            if result.kind == 'download':
+                self.skipped_links.add(index)
         if result.errors:
             parts.append(f'{len(result.errors)} failed')
         if row is not None:
@@ -462,6 +489,8 @@ class DownloaderTab(QWidget):
         self.url_rows.clear()
         self.batch_urls.clear()
         self.batch_kinds.clear()
+        self.skipped_links.clear()
+        self._update_force_button(busy=False)
 
     def send_to_library(self):
         files = [str(p) for p in self.finished_files if Path(p).is_file()]

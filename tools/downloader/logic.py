@@ -325,7 +325,7 @@ class OutputParser:
             if skip:
                 self.result.skipped += 1
                 self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status='Skipped: downloaded before (right-click the link to get it again)'))
+                                              status='Skipped: downloaded before'))
                 self.on_update(self.result.items[-1])
             elif _EXISTS.search(line):
                 item = self._item()

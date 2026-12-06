@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V2.9 (6 December 2026).
+Last updated: V3.0 (6 December 2026).
 
 ---
 
@@ -458,7 +458,13 @@ A tool page can implement:
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
 YouTube/SoundCloud downloaders' archives are merged in (read-only). Right-click → **Download
-again** ignores the history (still never overwrites files).
+again** ignores the history (still never overwrites files). The **Force download** button
+(V3.0) does the same for every link that had songs skipped because of the history: the tab
+remembers those links in `skipped_links` (filled in `_on_url_done` when `Result.skipped > 0`,
+kind `download` only), shows the button only while that set is not empty, greys it out while a
+job runs (`_update_force_button`), and re-runs just those links with `use_history=False`
+(`force_download` → `_download_ignoring_history`). "Skipped (file already exists)" songs are
+not counted: the file is on disk, and files are never replaced.
 
 **`logic.py`:**
 - `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
@@ -495,7 +501,7 @@ again** ignores the history (still never overwrites files).
 
 **`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
 buttons (Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
-Albums folder, Send to Library), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
+Albums folder, Send to Library, Force download (hidden until a song was skipped)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`).
@@ -732,7 +738,7 @@ hierarchy has to come from size, weight and brightness.
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~20 s on the Mac; V2.9: 253 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~20 s on the Mac; V3.0: 254 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.

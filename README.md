@@ -8,7 +8,7 @@ One app (Windows and Mac) for downloading, tagging and converting audio, and fin
 
 | Tool | What it does |
 |---|---|
-| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. |
+| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; the **Force download** button gets them again. |
 | ↳ Download as album | Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first. |
 | ↳ SoundCloud artwork | Saves only the full-size cover art from SoundCloud tracks, sets or profiles into `Artwork`. |
 | **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |
