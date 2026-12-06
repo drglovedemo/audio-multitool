@@ -10,9 +10,8 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 3 built (6 December 2026, branch `player-3-play-buttons`, V3.55) and tested; **waiting for the owner's
-check on the Mac and the Windows PC** (the "Check" under phase 3). Phases 0-2 are done. Next: phase 4, only after the
-owner confirms phase 3.
+**Status:** phase 3 done (6 December 2026, branch `player-3-play-buttons`, V3.55): Play and Add to queue buttons are in Download,
+Library & Tags, Convert and BPM & Key. The owner's check passed on the Mac and the Windows PC. Phases 0-3 are done. Next: phase 4.
 
 ---
 
@@ -363,8 +362,8 @@ Tests: 413 passed, 7 skipped on the Mac (22 new for the page and its logic). Loo
 - **Not done on purpose (not in the phase):** drag-to-reorder in the list (the engine's `Queue.move` is ready), saving the list,
   a right-click menu, showing the output device's name.
 
-**Phase 3 (6 December 2026).** Play buttons built; 429 tests pass on the Mac (16 new). Nothing played through real sound in
-this phase (the owner's check is pending).
+**Phase 3 (6 December 2026).** Play buttons built; 429 tests pass on the Mac (16 new). The owner's check (phase 3 section) was run afterwards:
+**both computers passed** (owner's report, 6 December 2026).
 - **Choices made:** Play does not switch to the Player page (you stay where you are; the page's status line confirms).
   Library and BPM & Key get one **Play** button, and **Add to queue** lives in the right-click menu, to keep their bottom
   rows from getting wider (the pages' minimum widths are exactly the same as before). Download gets a narrow extra column.
