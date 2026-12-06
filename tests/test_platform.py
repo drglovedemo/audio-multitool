@@ -67,7 +67,6 @@ def test_every_sidebar_icon_is_drawn(qapp):
     for key in ('downloader', 'library', 'converter', 'analyzer', 'settings'):
         pixmap = icons.line_icon(key, '#ffffff')
         assert pixmap is not None and not pixmap.isNull()
-        assert not pixmap.toImage().allGray() or True
         assert any(pixmap.toImage().pixelColor(x, y).alpha() for x in range(36) for y in range(36))   # not blank
     assert icons.line_icon('nothing', '#ffffff') is None
 
