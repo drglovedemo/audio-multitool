@@ -9,6 +9,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.1 — 6 December 2026
+
+- **A full disk or a protected folder no longer stops a whole batch.** If a file can't be written (the drive is full, the app isn't allowed to write there, the file is open in another program, the name is too long, or the drive is read-only), only that file fails, with a plain message naming it. The other files carry on, and files already saved still show as saved.
+- **Cancelling a download no longer "loses" finished songs.** Songs that were already finished when you clicked Cancel (or when a download failed half-way) are now listed under Settings → Files created by the app, so the app treats them as its own. The same goes for albums.
+- **Old temporary folders are cleaned up.** If the app ever crashed or was force-quit, it could leave hidden `.multitool-…` folders in the output folder. A few seconds after the app starts, it now removes those that are more than a day old, in the background. Folders still in use are never touched.
+- **A file changed by another program is no longer replaced.** When you save tags on a file the app made earlier, the app first checks that the file is exactly as it left it. If another program changed it in the meantime, the app saves a new copy in `Tagged` instead of replacing it (the Activity log says so).
+- **If the list of files the app created gets damaged, a copy is kept.** The app saves it as `.multitool-manifest.broken-<date and time>.json` in the output folder and starts a new list, and the log explains what happened.
+- **Convert warns about damaged sources.** If a converted file comes out shorter than the original says it should be, the file is still saved, but its row says "Output is X s shorter than the original; the source file may be damaged." in amber.
+- Convert no longer shows the confusing note "Sample format: s16 → fltp". It still tells you when the bit depth really changes (for example "Bit depth: 24 → 16 bit").
+- SoundCloud artwork: a bad image link no longer stops the whole batch, and the app only ever opens web links (http/https) for artwork.
+
 ## V3.0 — 6 December 2026
 
 - **New: Force download button** on the Download tab. When a song is skipped because it was downloaded before (for example one you deleted), a **Force download** button appears at the bottom, next to Send to Library. Click it to download those songs again. Only the links that had a skipped song are downloaded again; the button disappears once that's done, and it is greyed out while a download is running.

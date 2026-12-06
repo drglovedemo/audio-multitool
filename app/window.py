@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+import threading
 import traceback
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -114,6 +115,7 @@ class MainWindow(QMainWindow):
         self.sink = LogSink()
         self.log_view = LogView()
         self.sink.line.connect(self.log_view.append_line)
+        safety.set_log(self.sink.write)
         self.settings = settings.current()
         self.bus = Bus()
         self.jobs = JobManager(log=self.sink.write)
@@ -180,6 +182,7 @@ class MainWindow(QMainWindow):
         self.bus.show_tool.connect(self.show_tool)
         self.bus.files.connect(self.route_files)
         QTimer.singleShot(200, self.check_programs)
+        QTimer.singleShot(1500, self.sweep_temp_folders)
 
     # ----- tools -----
     def load_tools(self):
@@ -256,6 +259,29 @@ class MainWindow(QMainWindow):
             self.bottom_bar.show_message(f'Missing: {", ".join(missing)}. Set their paths in Settings.', error=True)
         else:
             self.bottom_bar.show_message('Ready')
+
+    def sweep_temp_folders(self):
+        """Delete temp folders a crash or force-quit left in the output folder, in the background
+        (the event loop runs this only once the window is up, so start-up stays fast)."""
+        guard, sink = safety.current_guard(), self.sink
+
+        def write(text):
+            try:
+                sink.write(text)
+            except RuntimeError:         # the window was closed meanwhile
+                pass
+
+        def work():
+            try:
+                removed = guard.sweep_workspaces()
+            except Exception:
+                write('Clean-up of old temporary folders failed:\n' + traceback.format_exc())
+                return
+            if removed:
+                write(f'Removed {len(removed)} temporary folder(s) left behind by an earlier crash or '
+                      'force-quit: ' + ', '.join(str(path.relative_to(guard.root)) for path in removed))
+
+        threading.Thread(target=work, name='sweep-temp-folders', daemon=True).start()
 
     def closeEvent(self, event):
         for widget in self.tool_widgets.values():

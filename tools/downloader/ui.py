@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import parallel, safety, theme
-from core.errors import MultitoolError
+from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, page, show_in_explorer,
                           style_table)
@@ -331,10 +331,11 @@ class DownloaderTab(QWidget):
 
                 try:
                     result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
-                except MultitoolError as error:
-                    if job.token.cancelled:
+                except (MultitoolError, OSError) as error:
+                    problem = explain(error)    # disk full, access denied…: only this link fails
+                    if problem is None or job.token.cancelled:
                         raise
-                    result = logic.Result(urls[number], errors=[str(error)])
+                    result = logic.Result(urls[number], errors=[str(problem)])
                 meter.set(number, 100)
                 relay.url_done.emit(index, result)
                 finished.append(number)

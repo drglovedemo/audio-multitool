@@ -397,3 +397,42 @@ def test_parallel_export_keeps_order_and_names(sources, guard):
     assert tags.read_tags(results[0].path).fields['title'] == 'First'
     assert tags.read_tags(results[2].path).fields['title'] == 'Second'
     assert 'Exported: 3    Failed: 0' in report.read_text(encoding='utf-8')
+
+
+# ---------- V3.1: disk problems and files changed outside the app ----------
+
+def test_disk_full_while_saving_fails_only_that_file(sources, guard, monkeypatch):
+    import errno
+    real = safety.OutputGuard.copy_in
+
+    def copy_in(self, source, workspace, cancel=None):
+        if Path(source).suffix == '.flac':
+            raise OSError(errno.ENOSPC, 'No space left on device', str(workspace / Path(source).name))
+        return real(self, source, workspace, cancel)
+
+    monkeypatch.setattr(safety.OutputGuard, 'copy_in', copy_in)
+    before = snapshot(sources)
+    tracks = [track(sources / f'tone.{fmt}', title='New') for fmt in ('mp3', 'flac', 'm4a')]
+    outcomes = logic.save_many(tracks, guard, workers=2)
+    assert isinstance(outcomes[0], logic.Saved) and isinstance(outcomes[2], logic.Saved)
+    assert 'drive is full' in str(outcomes[1]) and 'Errno' not in str(outcomes[1])
+    assert snapshot(sources) == before
+
+
+def test_own_file_changed_by_another_program_is_not_replaced(sources, guard):
+    first = logic.save_track(track(sources / 'tone.mp3', title='Mine'), guard)
+    assert not first.in_place and guard.is_own(first.path)
+    again = logic.save_track(track(first.path, title='Mine again'), guard)
+    assert again.in_place and again.path == first.path            # unchanged: updated in place, as before
+
+    # Another program changes the file (a player writing a tag, say) after the app made it.
+    audio = id3.ID3(str(first.path))
+    audio.add(id3.TPE1(encoding=3, text=['Someone else']))
+    audio.save()
+    changed = first.path.read_bytes()
+    log = []
+    third = logic.save_track(track(first.path, title='Third'), guard, log=log.append)
+    assert not third.in_place and third.path != first.path and third.path.parent == guard.root / safety.TAGGED
+    assert first.path.read_bytes() == changed                     # the changed file was left alone
+    assert tags.read_tags(third.path).fields['title'] == 'Third'
+    assert len(log) == 1 and 'changed by another program' in log[0]

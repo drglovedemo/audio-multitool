@@ -19,11 +19,12 @@ import re
 import shutil
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from .errors import Cancelled, UnsafePath
+from .errors import Cancelled, MultitoolError, UnsafePath
 
 # Standard output subfolders.
 DOWNLOADS = 'Downloads'
@@ -39,6 +40,9 @@ ALBUMS = 'Albums'
 SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS)
 
 MANIFEST = '.multitool-manifest.json'
+BROKEN_MANIFEST = '.multitool-manifest.broken-{stamp}.json'
+WORKSPACE_PREFIX = '.multitool-'
+STALE_AFTER = 24 * 3600        # s; a temp folder untouched this long is left over from a crash or force-quit
 LONG_PREFIX = '\\\\?\\'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
@@ -74,6 +78,23 @@ def resolve(path) -> Path:
     return resolved
 
 
+_log = None        # where safety notes go (the window's log); see set_log
+
+
+def set_log(write) -> None:
+    """Send this module's notes (e.g. a damaged manifest was backed up) to ``write(text)``."""
+    global _log
+    _log = write
+
+
+def _note(text: str) -> None:
+    if _log is not None:
+        try:
+            _log(text)
+        except RuntimeError:        # the window that showed the log is gone
+            pass
+
+
 def file_sha256(path, cancel=None) -> str:
     digest = hashlib.sha256()
     with open(path, 'rb') as handle:
@@ -89,6 +110,7 @@ class OutputGuard:
         self.root = resolve(Path(root).expanduser())
         self._lock = threading.RLock()
         self._cache: tuple[tuple, dict] | None = None   # (manifest file stamp, its contents)
+        self._unsaved_damage = False    # a damaged manifest could not be backed up: never overwrite it
 
     # ----- path checks -----
     def contains(self, path) -> bool:
@@ -146,8 +168,46 @@ class OutputGuard:
     def workspace(self, *parts: str):
         """A temporary folder inside an output folder, deleted afterwards (even on failure)."""
         folder = self.folder(*parts)
-        with tempfile.TemporaryDirectory(prefix='.multitool-', dir=folder) as temp:
-            yield Path(temp)
+        with tempfile.TemporaryDirectory(prefix=WORKSPACE_PREFIX, dir=folder) as temp:
+            key = os.path.normcase(str(resolve(temp)))
+            with _busy_lock:
+                _busy_workspaces.add(key)        # the clean-up sweep never touches it
+            try:
+                yield Path(temp)
+            finally:
+                with _busy_lock:
+                    _busy_workspaces.discard(key)
+
+    def sweep_workspaces(self, *, max_age: float = STALE_AFTER, now: float | None = None) -> list[Path]:
+        """Delete temporary folders left behind by a crash or force-quit. Returns the folders deleted.
+
+        Only folders named ``.multitool-*`` directly inside the standard output subfolders are
+        considered, and only if no job of this app is using them and nothing in them changed in the
+        last ``max_age`` seconds (another copy of the app may still be working in a newer one).
+        """
+        now = time.time() if now is None else now
+        removed = []
+        for sub in SUBFOLDERS:
+            try:
+                candidates = list(os.scandir(self.root / sub))
+            except OSError:
+                continue
+            for entry in candidates:
+                if not entry.name.startswith(WORKSPACE_PREFIX) or not entry.is_dir(follow_symlinks=False):
+                    continue
+                path = self.check(entry.path)
+                with _busy_lock:
+                    if os.path.normcase(str(path)) in _busy_workspaces:
+                        continue
+                try:
+                    if now - _newest_change(path) < max_age:
+                        continue
+                except OSError:          # gone or unreadable meanwhile: leave it alone
+                    continue
+                shutil.rmtree(path, ignore_errors=True)
+                if not path.exists():
+                    removed.append(path)
+        return removed
 
     # ----- publishing files -----
     def finalize(self, temp, folder, filename: str, *, source=None, kind: str = '', cancel=None) -> Path:
@@ -246,13 +306,44 @@ class OutputGuard:
             return dict(self._cache[1])
         try:
             data = json.loads((self.root / MANIFEST).read_text('utf-8'))
-            data = data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
+        except OSError:
             data = {}
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            data = {}
+            self._back_up_damaged()
         self._cache = (stamp, data) if stamp is not None else None
         return dict(data)
 
+    def _back_up_damaged(self):
+        """Keep a copy of a damaged manifest before a new one replaces it. Call with the lock held."""
+        stamp = datetime.now().strftime('%Y-%m-%d %H-%M-%S')
+        number = 0
+        while True:
+            name = BROKEN_MANIFEST.format(stamp=stamp + (f' ({number})' if number else ''))
+            try:
+                with open(self.root / MANIFEST, 'rb') as origin, open(self.root / name, 'xb') as out:
+                    shutil.copyfileobj(origin, out)
+                break
+            except FileExistsError:
+                number += 1
+            except OSError as error:
+                self._unsaved_damage = True
+                _note(f'The list of files the app created ({MANIFEST} in the output folder) is damaged, and a '
+                      f'backup copy could not be made ({error}). The app will not change the list until '
+                      'the problem is fixed.')
+                return
+        self._unsaved_damage = False
+        _note(f'The list of files the app created ({MANIFEST} in the output folder) was damaged and could '
+              f'not be read. A copy was kept as {name}, and a new list is started. Files made before are no '
+              'longer marked as made by the app, so saving tags on them makes a new copy in Tagged.')
+
     def _save(self, data: dict):
+        if self._unsaved_damage:
+            raise MultitoolError(f'The list of files the app created ({MANIFEST} in the output folder) is '
+                                 'damaged and could not be backed up, so it was not changed. Move that file '
+                                 'somewhere safe, then try again.')
         self.root.mkdir(parents=True, exist_ok=True)
         temp = self.root / (MANIFEST + '.tmp')
         temp.write_text(json.dumps(data, indent=1, ensure_ascii=False), 'utf-8')
@@ -275,6 +366,14 @@ class OutputGuard:
             data[self._key(path)] = entry
             self._save(data)
 
+    def unchanged_since_recorded(self, path, cancel=None) -> bool:
+        """True if the file is still exactly as the app recorded it (same SHA-256 as in the manifest)."""
+        resolved = self.check(path)
+        with self._lock:
+            entry = self._load().get(self._key(resolved))
+        recorded = (entry or {}).get('sha256')
+        return bool(recorded) and file_sha256(resolved, cancel) == recorded
+
     def is_own(self, path) -> bool:
         if not self.contains(path):
             return False
@@ -286,6 +385,22 @@ class OutputGuard:
         with self._lock:
             data = self._load()
         return sorted(data.values(), key=lambda e: e.get('time', ''), reverse=True)
+
+
+_busy_workspaces: set[str] = set()      # temp folders in use by this app right now (normcased paths)
+_busy_lock = threading.Lock()
+
+
+def _newest_change(folder: Path) -> float:
+    """The latest modification time of a folder or anything inside it (links are not followed)."""
+    newest = folder.lstat().st_mtime
+    for parent, dirs, files in os.walk(folder):
+        for name in dirs + files:
+            try:
+                newest = max(newest, os.lstat(os.path.join(parent, name)).st_mtime)
+            except OSError:
+                continue
+    return newest
 
 
 _guards: dict[str, OutputGuard] = {}
