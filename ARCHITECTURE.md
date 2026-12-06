@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.55 (6 December 2026; Play / Add to queue buttons in Download, Library & Tags, Convert and BPM & Key; EQ comes in phases 4-5).
+Last updated: V3.55 + Player phase 4 (6 December 2026; the EQ maths, `tools/player/eq.py`, not connected to playback yet; it ships with phase 5 as V3.65).
 
 ---
 
@@ -59,8 +59,8 @@ plain language.
 - `deno`: yt-dlp needs it for YouTube. The app only checks that it exists.
 
 **Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key and the
-Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ, planned for phase 4; not used yet; will be imported only when the
-Player plays); for tests
+Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ filters, `tools/player/eq.py`; must be imported only when the
+Player plays, never at start-up); for tests
 `pytest>=9.2`, `pytest-qt>=4.5`. Developed on Python 3.15 (Windows) and 3.14 (Mac).
 
 ---
@@ -93,7 +93,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-3 done; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-4 done; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -165,8 +165,9 @@ audio-multitool/
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
+│       ├── eq.py            The 10-band EQ maths: peaking filters, presets, preamp, limiter (numpy/scipy; no Qt, no files)
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py, test_ui.py
+│                            test_output.py, test_ui.py, test_eq.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -746,16 +747,16 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
-### 8.5 Player (`tools/player`): page and engine, no EQ yet (phases 1-3 of PLAYER_ROADMAP.md)
+### 8.5 Player (`tools/player`): page and engine; EQ maths built, not connected yet (phases 1-4 of PLAYER_ROADMAP.md)
 
-Plays songs; a live EQ is planned (phases 4-5). **Playing only reads files**, so nothing here uses `OutputGuard`.
+Plays songs; the live EQ's maths exist (`eq.py`, phase 4) and are connected to playback in phase 5. **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
 BPM & Key, Settings moved to Ctrl+6, videos play as sound only). The plan and the measured numbers are in
 `PLAYER_ROADMAP.md` ("Findings").
 
 **Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
 own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
-(`output.QtSink`) → the speakers. The EQ (phase 4) will sit between the Decoder and the sink.
+(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`) will sit between the Decoder and the sink (phase 5).
 
 **`logic.py`** (no Qt):
 - `PlayerTrack(path, title, artist, album, length, has_cover)`, compared by identity (`eq=False`), so the
@@ -771,6 +772,35 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   song comes once per round; the shown list never moves; turning it on or picking a song starts a new
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
   with the song that just played. A `random.Random` can be passed in (tests).
+
+**`eq.py`** (numpy + scipy, no Qt, no files; phase 4, not used by playback until phase 5):
+- `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
+  **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
+  bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
+  (another output device) needs a new `Equalizer`.
+- `Equalizer(rate, channels=2, gains=None)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
+  float and returns float32 of the same shape; `set_gains(10 values)` / `set_gain(band, dB)` (clamped); `gains`,
+  `preamp`, `bands_in_use()`. One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+  to it like the other Feeder commands).
+- **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
+- **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
+  because a 0 dB peaking filter's memory is zero) and leaves once it is back at 0 dB and its memory is below
+  `SETTLED` (dropping it earlier would click).
+- **No clicks:** a change is spread over `RAMP_SECONDS` (50 ms) in steps of `STEP` (32) frames, counted from the
+  start of the change (not the chunk). The preamp moves sample by sample in dB over the same time. A new change
+  during a change starts from where the old one had got to (dragging a slider). Measured: 51-86 dB below the
+  sound; 64-frame steps or 30 ms left a faint zipper at 1 kHz (about -51 dB), an instant change clicks (up to +3 dB).
+- **No clipping:** the automatic **preamp** (`preamp_db`) = minus the highest point of the combined curve
+  (`response_db`, checked on a 400-point grid plus the band centres; overlapping bands go higher than any one
+  band: every band at +12 gives a -18.4 dB preamp), 0 when nothing is boosted. Then `soft_limit`: samples up to
+  `KNEE` (0.89, -1 dBFS) are untouched, louder ones bend smoothly (tanh) towards `CEILING` (0.99). The limiter is
+  always on, also when flat (loud MP3/M4A files decode slightly above full scale).
+- Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
+  below); their setting is kept.
+- `PRESETS` (data): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Starting values, tuned by ear in
+  phase 5.
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter).
+- Tests (`tests/test_eq.py`, 145): see section 12.
 
 **`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
 `-ss <start> -i <file> -map 0:a:0 -vn -f f32le -ac 2 -ar <rate> -` (`-ss` before `-i` is a fast seek;
@@ -1020,7 +1050,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~28 s on the Mac; V3.55: 429 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~30 s on the Mac; V3.55 + Player phase 4: 574 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -1036,6 +1066,14 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   - `guard`: `current_guard()` for the isolated output folder.
 - Tests need ffmpeg/ffprobe **and yt-dlp** on PATH (the download tests fake yt-dlp's output, but
   `build_command` still looks the program up). GUI tests use `qtbot` (pytest-qt).
+- **The EQ's tests** (`tools/player/tests/test_eq.py`, phase 4) are pure numbers (made-up sine waves and noise, no
+  sound card), at 44.1 and 48 kHz, mono and stereo: flat in = flat out (bit for bit); every band at ±6/±12 dB moves a
+  sine at its frequency by exactly that (±0.2 dB) and leaves one four octaves away alone; chunked = whole (also across
+  a slider change); a slider change makes no click (the high-frequency burst stays 45 dB under the sound; the same
+  change made at once is shown to click, so the measure works); every band at +12 keeps a full-scale sine under
+  0 dBFS; the limiter bends without a corner and leaves normal sound alone; bands too high for the sample rate are
+  off; presets are valid; one second of sound takes under 0.1 s. Each was checked by breaking `eq.py` on purpose
+  (no filter memory, wrong gain formula, no smoothing, a too-small preamp, no limiter…): a test failed every time.
 - **GitHub Actions** (`.github/workflows/tests.yml`): `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.

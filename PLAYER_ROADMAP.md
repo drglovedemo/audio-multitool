@@ -10,8 +10,9 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 3 done (6 December 2026, branch `player-3-play-buttons`, V3.55): Play and Add to queue buttons are in Download,
-Library & Tags, Convert and BPM & Key. The owner's check passed on the Mac and the Windows PC. Phases 0-3 are done. Next: phase 4.
+**Status:** phase 4 done (6 December 2026, branch `player-4-eq-maths`, no version of its own; ships with phase 5 as V3.65):
+the EQ maths (`tools/player/eq.py`) and 145 tests; not connected to playback yet, so nothing changes in the app. Phases 0-4
+are done. Next: phase 5 (ask the owner the open question in section 3 first).
 
 ---
 
@@ -58,7 +59,7 @@ suggested answer.
 | Where does Player go in the sidebar? | phase 2 | After BPM & Key, before Settings (`order=50`). **Decided 6 Dec: yes.** |
 | Shortcuts: Ctrl+1…Ctrl+4 are tools, Ctrl+5 is Settings. Adding a fifth tool means Ctrl+1…5 tools and **Ctrl+6 Settings**. OK? | phase 2 | **Decided 6 Dec: yes.** Update `window._add_shortcuts`, `tests/test_polish.py`, README table. |
 | Play videos from the `Videos` folder (sound only)? | phase 2 | **Decided 6 Dec: yes.** ffmpeg decodes their sound anyway. |
-| Should the EQ apply to the **whole app** or just the Player? | phase 4 | Just the Player (only thing that plays sound). |
+| Should the EQ apply to the **whole app** or just the Player? | phase 5 (moved from 4: the maths is the same either way) | Just the Player (only thing that plays sound). **Not asked yet.** |
 
 ---
 
@@ -189,7 +190,7 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 ### Phase 4: The EQ maths (no window)  ·  no version of its own; ships with phase 5
 
-- [ ] `tools/player/eq.py` (numpy/scipy only, no Qt, no files, like `analyzer/dsp.py`):
+- [x] `tools/player/eq.py` (numpy/scipy only, no Qt, no files, like `analyzer/dsp.py`):
   - 10 bands at 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±12 dB each (**peaking filters**,
     the standard "audio EQ cookbook" formulas), cascaded; a band that is at 0 dB costs nothing.
   - Works at any sample rate (coefficients depend on it), stereo, float32.
@@ -201,9 +202,9 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
     on even when the EQ is flat: phase 0 found that loud MP3/M4A songs already decode slightly
     above full scale (a few hundred samples per song).
   - Bands above the Nyquist frequency (half the sample rate) are switched off, not computed.
-- [ ] Presets as data: **Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness**. Values are
+- [x] Presets as data: **Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness**. Values are
       tuned by ear on both computers in phase 5, then fixed.
-- [ ] Tests (all automatic, the heart of this phase):
+- [x] Tests (all automatic, the heart of this phase):
   - Flat in = flat out (within rounding).
   - A sine wave at a band's frequency comes out louder or quieter by that band's setting (±0.2 dB),
     and a frequency far away is unchanged.
@@ -369,3 +370,23 @@ Tests: 413 passed, 7 skipped on the Mac (22 new for the page and its logic). Loo
   rows from getting wider (the pages' minimum widths are exactly the same as before). Download gets a narrow extra column.
 - **Pre-existing, not touched:** the Download page's minimum width is about 1386 px (more than the 1080 px budget in section
   16); it was like that before this phase.
+
+**Phase 4 (6 December 2026).** Built `tools/player/eq.py` and `tools/player/tests/test_eq.py` (145 tests); the whole suite
+passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so there was nothing to listen to.
+- **Smoothing a change:** first tried 30 ms in 64-frame steps; a 1 kHz sine moved from +12 to -12 dB left a faint "zipper"
+  about 51 dB under the sound. 50 ms in 32-frame steps brings every tested case to 61-86 dB under (31, 62, 250 Hz, 1 kHz;
+  0→±12 and ±12→∓12). The same change made at once clicks (up to 3 dB *above* the sound). Phase 5's slider-to-sound delay
+  is then 40 ms (sink) + up to 50 ms (the change), still under 0.1 s.
+- **Preamp:** overlapping bands add up: every band at +12 dB is a curve that peaks at +18.4 dB, so the preamp is taken from
+  the combined curve, not from the biggest single slider. With one band boosted it is exactly minus that boost.
+- **Limiter:** soft (tanh) above -1 dBFS, never above 0.99. It changes only samples louder than -1 dBFS, so with a flat EQ
+  most songs pass bit for bit.
+- **Speed (Mac):** ~1 ms per second of 48 kHz stereo with every band on (~1.3 ms with a change in it); flat: ~0.07 ms.
+  Far below the phase 0 one-band prototype's 8-12 ms per second (one `sosfilt` call for all bands, as predicted).
+- **For phase 5:** the EQ takes `(frames, 2)` float arrays; the Feeder has bytes, so `np.frombuffer(data, '<f4').reshape(-1, 2)`
+  before and `.tobytes()` after, then the existing 16-bit conversion. Make a new `Equalizer` when the output's sample rate
+  changes (device change). The roadmap's phase 5 test "off = exact copy of the input" means EQ off skips the limiter too,
+  so loud songs reach the sink slightly above full scale as they do today (V3.55); decide there whether "off" should keep
+  the limiter.
+- **Open question moved to phase 5:** whole app or just the Player (section 3) does not change the maths, so it was not asked.
+- Not checked: GitHub's Windows and macOS runs (they start with the push of this branch).
