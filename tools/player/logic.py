@@ -7,12 +7,15 @@ twice.
 """
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from pathlib import Path
 
 from core import media, parallel, settings, tags
 from core.errors import MultitoolError
+
+from .eq_presets import BANDS, MAX_GAIN
 
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
 REPEAT_MODES = (REPEAT_OFF, REPEAT_ALL, REPEAT_ONE)
@@ -70,6 +73,24 @@ def options() -> dict:
 
 def save_options(**values):
     settings.current().update_section('player', **values)
+
+
+EQ_DEFAULTS = {'eq_on': True, 'eq_gains': [0] * len(BANDS)}     # gains in dB, whole numbers
+
+
+def eq_options() -> dict:
+    """The equalizer's remembered settings, always valid: ``{'on': bool, 'gains': [10 whole dB values]}``.
+    Anything damaged in the settings file falls back to flat (the preset shown is worked out from the gains)."""
+    saved = settings.current().section('player', EQ_DEFAULTS)
+    gains = saved['eq_gains']
+    good = (isinstance(gains, list) and len(gains) == len(BANDS)
+            and all(isinstance(g, (int, float)) and not isinstance(g, bool) and math.isfinite(g) for g in gains))
+    gains = ([int(max(-MAX_GAIN, min(MAX_GAIN, round(g)))) for g in gains] if good else list(EQ_DEFAULTS['eq_gains']))
+    return {'on': saved['eq_on'] is not False, 'gains': gains}
+
+
+def save_eq(on: bool, gains) -> None:
+    save_options(eq_on=bool(on), eq_gains=[int(g) for g in gains])
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:

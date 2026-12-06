@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.65 — 6 December 2026
+
+- **New: a live equalizer in the Player.** Under the seek bar there is now a row with **Show equalizer**, **EQ off / EQ on**, a list of presets and **Reset**. **Show equalizer** opens ten sliders (31 Hz up to 16 kHz, each from −12 to +12 dB). Drag them while a song plays and you hear the change right away, without clicks.
+  - Presets: Flat, Bass boost, Bass cut, Vocal, Treble boost and Loudness. Moving a slider by hand changes the list to **Custom**; if the sliders match a preset again, its name comes back.
+  - **EQ off** plays the song exactly as it is in the file. The sliders turn grey but you can still move them.
+  - Loud songs with a big boost do not crackle: the equalizer lowers the level by what it adds, and a soft limiter catches the rest.
+  - Up and Down arrow keys move the slider that has focus by 1 dB, Page Up and Page Down by 3 dB. Screen readers say for example "62 Hz, plus 3 dB".
+  - Your sliders, the preset and on/off are remembered. On the very first play after you start the app, the song may take about half a second longer to begin while the equalizer loads.
+  - The equalizer only changes what comes out of your speakers. Your files are never touched.
+- The list of songs gets a little shorter while the sliders are open on a small window (the page still fits a 960×600 window).
+
+---
+
 ## V3.55 — 6 December 2026
 
 - **Play buttons in the other pages.** You can now play a song without leaving the page you are on: it goes to the Player (the page does not switch; open the Player to use pause, skip and volume).

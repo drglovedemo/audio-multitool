@@ -19,6 +19,7 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role
 
 from . import logic
+from .eq_ui import EqPanel
 
 COLUMNS = ['', 'Title', 'Artist', 'Album', 'Length']
 MARK, TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))
@@ -89,6 +90,10 @@ class PlayerTab(QWidget):
         self._volume_timer.setSingleShot(True)
         self._volume_timer.setInterval(400)
         self._volume_timer.timeout.connect(self._save_volume)
+        self._eq_timer = QTimer(self)
+        self._eq_timer.setSingleShot(True)
+        self._eq_timer.setInterval(400)
+        self._eq_timer.timeout.connect(self._save_eq)
         self.relay = _Relay()
         self.relay.cover.connect(self._show_cover)
         saved = logic.options()
@@ -185,6 +190,12 @@ class PlayerTab(QWidget):
         seek.addWidget(self.total_label)
         layout.addLayout(seek)
 
+        # equalizer
+        remembered = logic.eq_options()
+        self.eq_panel = EqPanel(remembered['gains'], remembered['on'])
+        self.eq_panel.changed.connect(self._eq_changed)
+        layout.addWidget(self.eq_panel)
+
         # the list
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setAccessibleName('Songs to play')
@@ -197,6 +208,7 @@ class PlayerTab(QWidget):
         self.table.setColumnWidth(ARTIST, 200)
         self.table.setColumnWidth(LENGTH, 80)
         self.table.horizontalHeader().setSectionResizeMode(ALBUM, QHeaderView.ResizeMode.Stretch)
+        self.table.setMinimumHeight(40)             # the list gives way when the equalizer is open on a small window
         self.table.setIconSize(QSize(14, 14))
         self.table.doubleClicked.connect(lambda index: self.play_row(index.row()))
         EmptyHint(self.table, 'Add songs to play them — or drop them on this window.')
@@ -344,6 +356,7 @@ class PlayerTab(QWidget):
             self.audio.ended.connect(self._song_ended)
             self.audio.error.connect(self._error)
             self.audio.set_volume(self.volume_slider.value() / 100)
+            self.audio.set_eq(*self.eq_panel.state())
             QApplication.instance().aboutToQuit.connect(self.shutdown)
         return self.audio
 
@@ -547,6 +560,15 @@ class PlayerTab(QWidget):
     def _save_volume(self):
         logic.save_options(volume=self.volume_slider.value())
 
+    # ----- equalizer -----
+    def _eq_changed(self, gains, on):
+        if self.audio is not None:
+            self.audio.set_eq(gains, on)
+        self._eq_timer.start()                  # saved a moment after the sliders stop moving
+
+    def _save_eq(self):
+        logic.save_eq(self.eq_panel.on(), self.eq_panel.gains())
+
     # ----- other tools -----
     def edit_tags(self):
         track = self.queue.current
@@ -561,7 +583,9 @@ class PlayerTab(QWidget):
     def shutdown(self):
         """Stop the sound and end ffmpeg (the window calls this when it closes)."""
         self._volume_timer.stop()
+        self._eq_timer.stop()
         self._save_volume()
+        self._save_eq()
         if self.audio is not None:
             self.audio.close()
 
