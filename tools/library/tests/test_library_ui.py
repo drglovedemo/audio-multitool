@@ -40,6 +40,14 @@ def select_rows(tab, rows):
     tab.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
 
 
+def select_tracks(tab, tracks):
+    from PySide6.QtCore import QItemSelection, QItemSelectionModel
+    selection = QItemSelection()
+    for track in tracks:
+        selection.select(tab.model.index_of(track, 0), tab.model.index_of(track, len(ui.COLUMNS) - 1))
+    tab.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+
+
 def test_load_edit_and_save_copies(qtbot, tab, sources):
     before = snapshot(sources)
     load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac', sources / 'tone.wma'])
@@ -85,7 +93,7 @@ def test_folder_loads_in_album_order_and_reorder_renumbers(qtbot, tab, sources):
     assert [t.path.name for t in tab.model.tracks] == ['y.flac', 'x.mp3', 'z.ogg']
     tab.reorder_button.setChecked(True)
     tab.toggle_reorder()
-    select_rows(tab, [2])
+    select_tracks(tab, [tab.model.tracks[2]])
     tab.move_selected_by(-1)
     assert [t.path.name for t in tab.model.tracks] == ['y.flac', 'z.ogg', 'x.mp3']
     assert [t.current['track'] for t in tab.model.tracks] == ['1/3', '2/3', '3/3']
@@ -301,3 +309,96 @@ def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, source
     (sources / 'tone.mp3').unlink()
     tab.play_selected()
     assert len(got) == 2 and 'could not be found' in tab.status.text()
+
+
+def make_album(folder, names):
+    folder.mkdir()
+    for name, source in names:
+        shutil.copy(source, folder / name)
+    return folder
+
+
+def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, sources):
+    folder = make_album(sources / 'Album One', [('b.mp3', sources / 'tone.mp3'), ('a.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder, sources / 'tone.m4a'])
+    model = tab.model
+    assert model.rowCount() == 2                                   # the folder, and the file added by itself
+    group = model.groups()[0]
+    folder_index = model.index_of(group)
+    assert model.data(folder_index) == 'Album One  ·  2 tracks'
+    assert not tab.view.isExpanded(folder_index)                   # tracks are hidden until the arrow is clicked
+    assert model.rowCount(folder_index) == 2 and [t.path.name for t in group.tracks] == ['a.flac', 'b.mp3']
+    assert [t.path.name for t in model.tracks] == ['a.flac', 'b.mp3', 'tone.m4a']
+    assert model.data(model.index(1, 0)) == 'tone.m4a' and model.parent(model.index(1, 0)).isValid() is False
+    tab.view.expand(folder_index)
+    child = model.index(0, 0, folder_index)
+    assert model.data(child) == 'a.flac' and model.parent(child) == folder_index
+    assert '3 tracks' in tab.counts.text()
+
+
+def test_choosing_a_folder_chooses_all_its_tracks_and_edits_reach_them(qtbot, tab, sources):
+    folder = make_album(sources / 'Album One', [('x.mp3', sources / 'tone.mp3'), ('y.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder, sources / 'tone.m4a'])
+    group = tab.model.groups()[0]
+    tab.view.selectionModel().select(tab.model.index_of(group, 0),
+                                     ui.QItemSelectionModel.SelectionFlag.ClearAndSelect | ui.QItemSelectionModel.SelectionFlag.Rows)
+    assert [t.path.name for t in tab.selected()] == ['x.mp3', 'y.flac']
+    assert tab.editor_heading.text() == 'Editing 2 tracks'
+    tab.boxes['title'].selectAll()
+    qtbot.keyClicks(tab.boxes['title'], 'Whole folder')
+    assert {t.current['title'] for t in group.tracks} == {'Whole folder'}
+    assert tab.model.tracks[2].current['title'] != 'Whole folder'          # the file added by itself is untouched
+    assert tab.model.data(tab.model.index_of(group, 0), ui.Qt.ItemDataRole.BackgroundRole) is not None
+    assert tab.model.data(tab.model.index_of(group, 0)) == 'Album One  ·  2 tracks  ·  2 unsaved'   # seen although closed
+    assert tab.view.isFirstColumnSpanned(0, ui.QModelIndex())
+
+
+def test_removing_a_folder_removes_its_row_and_open_folders_stay_open(qtbot, tab, sources):
+    one = make_album(sources / 'One', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
+    two = make_album(sources / 'Two', [('c.ogg', sources / 'tone.ogg'), ('d.m4a', sources / 'tone.m4a')])
+    load(qtbot, tab, [one, two])
+    first, second = tab.model.groups()
+    tab.view.expand(tab.model.index_of(second))
+    select_tracks(tab, [first.tracks[0]])
+    tab.remove_selected()
+    assert [t.path.name for t in tab.model.tracks] == ['b.flac', 'c.ogg', 'd.m4a']
+    assert tab.view.isExpanded(tab.model.index_of(second)) and not tab.view.isExpanded(tab.model.index_of(first))
+    select_tracks(tab, [first.tracks[0]])
+    tab.remove_selected()
+    assert tab.model.groups() == [second] and tab.model.rowCount() == 1
+    tab.clear_list()
+    assert tab.model.rowCount() == 0 and tab.model.tracks == []
+
+
+def test_reordering_stays_inside_a_folder(qtbot, tab, sources):
+    one = make_album(sources / 'One', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac'),
+                                       ('c.ogg', sources / 'tone.ogg')])
+    two = make_album(sources / 'Two', [('d.m4a', sources / 'tone.m4a')])
+    load(qtbot, tab, [one, two, sources / 'tone.wav'])
+    names = lambda: [t.path.name for t in tab.model.tracks]
+    start = names()
+    tab.reorder_button.setChecked(True)
+    tab.toggle_reorder()
+    mover = tab.model.groups()[0].tracks[0]
+    select_tracks(tab, [mover])
+    tab.move_selected_to(len(start))                           # the end of the whole list: another folder's place
+    assert names() == start and 'inside their own folder' in tab.status.text()
+    tab.move_selected_to(3)                                    # the end of its own folder
+    assert [t.path.name for t in tab.model.groups()[0].tracks][-1] == mover.path.name
+    assert tab.model.groups()[1].tracks[0].path.name == 'd.m4a' and names()[-1] == 'tone.wav'
+    select_tracks(tab, [tab.model.groups()[0].tracks[0]])
+    tab.move_selected_by(-1)                                   # already first in its folder: nothing happens
+    before = names()
+    tab.move_selected_by(-1)
+    assert names() == before
+
+
+def test_sorting_keeps_each_folder_together(qtbot, tab, sources):
+    one = make_album(sources / 'One', [('b.mp3', sources / 'tone.mp3'), ('a.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [sources / 'tone.wav', one, sources / 'tone.m4a'])
+    tab.model.sort(0, ui.Qt.SortOrder.DescendingOrder)          # by file name, Z to A
+    assert [n.path.name if not isinstance(n, ui.Group) else 'folder' for n in tab.model.nodes] == \
+        ['tone.wav', 'folder', 'tone.m4a']
+    assert [t.path.name for t in tab.model.groups()[0].tracks] == ['b.mp3', 'a.flac']
+    tab.sort_by_album()
+    assert [t.path.name for t in tab.model.groups()[0].tracks] == ['a.flac', 'b.mp3']

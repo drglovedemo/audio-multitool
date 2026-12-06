@@ -3,15 +3,16 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox,
-                               QHBoxLayout, QHeaderView, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
+                               QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from core import safety, theme
 from core.bus import play_note
 from core.errors import MultitoolError
+from core.folders import group_by_folder
+from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
+from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer
 
 from . import logic
 
@@ -55,17 +56,13 @@ class ConverterTab(QWidget):
                              'Every audio encoder and container your FFmpeg offers.'))
         layout.addLayout(top)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setAccessibleName('Files to convert')
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        style_table(self.table)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        header = self.table.horizontalHeader()
+        self.table = FolderTree(COLUMNS, 'Files to convert')
+        header = self.table.header()
         self.table.setColumnWidth(0, 320)
         self.table.setColumnWidth(1, 330)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(self._selection_changed)
-        self.table.doubleClicked.connect(self._reveal)
+        self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         EmptyHint(self.table, 'Add audio or video files to convert — or drop them on this window.')
@@ -313,31 +310,30 @@ class ConverterTab(QWidget):
         known = {str(i.path).casefold() for i in self.items}
 
         def work(job):
-            files, skipped = logic.collect(paths)
+            folder_of = {}
+            files, skipped = logic.collect(paths, folder_of=folder_of)
             files = [f for f in files if str(f).casefold() not in known]
             items, failed = logic.inspect_many(
                 files, cancel=job.token,
                 report=lambda done, total: job.report(done / max(1, total) * 100, f'Inspected {done} of {total}'))
             job.report(100, f'Added {len(items)} file(s)')
-            return items, skipped + failed
+            return group_by_folder(folder_of, items, lambda item: item.path), skipped + failed
 
-        self.job = self.ctx.jobs.submit(f'Inspect {len(paths)} item(s)', 'Convert', work, on_done=self._loaded)
+        self.job = self.ctx.jobs.submit(f'Inspect {len(paths)} item(s)', 'Convert', work,
+                                        on_done=self._loaded)
         self._set_busy(True)
 
     def _loaded(self, result):
         self._set_busy(False)
         if result is None:
             return
-        items, skipped = result
-        for item in items:
-            self.items.append(item)
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-            name = QTableWidgetItem(item.path.name)
-            name.setToolTip(str(item.path))
-            self.table.setItem(row, 0, name)
-            self.table.setItem(row, 1, QTableWidgetItem(self._stream_text(item)))
-            self.table.setItem(row, 2, QTableWidgetItem('Ready'))
+        groups, skipped = result
+        for folder, found in groups:
+            group = self.table.group_for(folder) if folder else None
+            for item in found:
+                self.items.append(item)
+                song = self.table.add_song([item.path.name, self._stream_text(item), 'Ready'], item, group)
+                song.setToolTip(0, str(item.path))
         self._set_enabled()
         self.status.setText(f'{len(self.items)} file(s) in the list.' + (f' Skipped {len(skipped)}.' if skipped else ''))
         if skipped:
@@ -349,8 +345,13 @@ class ConverterTab(QWidget):
         extra = f'  (+{len(item.streams) - 1} more)' if len(item.streams) > 1 else ''
         return logic.describe(stream) + extra
 
-    def _selected_rows(self):
-        return sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+    def _selected_rows(self) -> list[int]:
+        """Positions in ``items`` of the selected songs (a selected folder counts as all its songs)."""
+        position = {id(item): row for row, item in enumerate(self.items)}
+        return sorted(position[id(item)] for item in self.table.selected_payloads())
+
+    def _song(self, row: int):
+        return self.table.song_for(self.items[row])
 
     def _selection_changed(self):
         rows = self._selected_rows()
@@ -370,22 +371,26 @@ class ConverterTab(QWidget):
         if len(rows) == 1 and index >= 0:
             item = self.items[rows[0]]
             item.stream_index = self.stream_box.itemData(index)
-            self.table.item(rows[0], 1).setText(self._stream_text(item))
+            self._song(rows[0]).setText(1, self._stream_text(item))
 
     def remove_selected(self):
-        for row in reversed(self._selected_rows()):
-            self.table.removeRow(row)
-            del self.items[row]
+        gone = self.table.selected_payloads()
+        self.table.remove_payloads(gone)
+        ids = {id(item) for item in gone}
+        self.items = [item for item in self.items if id(item) not in ids]
         self._set_enabled()
 
     def clear_list(self):
-        self.table.setRowCount(0)
+        self.table.clear_all()
         self.items.clear()
         self._set_enabled()
 
     def _context_menu(self, point):
-        row = self.table.rowAt(point.y())
-        if row < 0 or not self.items[row].output:
+        hit = self.table.itemAt(point)
+        if hit is None:
+            return
+        shown = hit.songs() if isinstance(hit, GroupItem) else [hit]
+        if not any(song.payload.output for song in shown):
             return                                  # only a finished song can be played
         menu = QMenu(self)
         play = QAction('Play', menu)
@@ -405,9 +410,10 @@ class ConverterTab(QWidget):
             return
         self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
-    def _reveal(self, index):
-        output = self.items[index.row()].output
-        show_in_explorer(output or self.items[index.row()].path)
+    def _reveal(self, song, _column=0):
+        if isinstance(song, GroupItem):
+            return                                  # a folder row opens and closes
+        show_in_explorer(song.payload.output or song.payload.path)
 
     # ----- converting -----
     def start(self):
@@ -437,30 +443,29 @@ class ConverterTab(QWidget):
             return list(zip(rows, outputs))
 
         for row in rows:
-            self.table.item(row, 2).setText('Waiting')
-            self.table.item(row, 2).setForeground(QColor(theme.TEXT))
+            self._song(row).setText(2, 'Waiting')
+            self._song(row).setForeground(2, QColor(theme.TEXT))
         self.job = self.ctx.jobs.submit(f'Convert {len(items)} file(s) to {settings.extension.upper()}', 'Convert',
                                         work, on_done=self._converted)
         self._set_busy(True)
         self.status.setText(f'Converting {len(items)} file(s)…')
 
     def _row_status(self, row, text):
-        if 0 <= row < self.table.rowCount():
-            cell = self.table.item(row, 2)
-            cell.setText(text)
-            cell.setToolTip(text)
+        if 0 <= row < len(self.items):
+            song = self._song(row)
+            song.setText(2, text)
+            song.setToolTip(2, text)
             if text.startswith('Failed'):
-                cell.setForeground(QColor(theme.ERROR))
+                song.setForeground(2, QColor(theme.ERROR))
             elif text.startswith(logic.WARNING_STATUS):
-                cell.setForeground(QColor(theme.CHANGED))
+                song.setForeground(2, QColor(theme.CHANGED))
 
     def _converted(self, result):
         self._set_busy(False)
         if result is None:
-            for row in range(self.table.rowCount()):
-                cell = self.table.item(row, 2)
-                if cell.text() in ('Waiting',) or cell.text().startswith('Converting'):
-                    cell.setText('Cancelled')
+            for song in self.table.songs():
+                if song.text(2) in ('Waiting',) or song.text(2).startswith('Converting'):
+                    song.setText(2, 'Cancelled')
             self.status.setText('Conversion cancelled or stopped (see Activity).')
             return
         made = []

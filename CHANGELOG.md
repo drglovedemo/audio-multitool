@@ -9,6 +9,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.8 — 6 December 2026
+
+- **Add folder…** shows one collapsed row per folder in Library & Tags, Convert, BPM & Key and Player. Click the arrow beside a folder to show or hide its songs. Select the folder row to work with all its songs at once.
+- The arrow on the right of **Player** in the sidebar remembers the last five folders you added there. Pick a folder to add its songs to the queue again. The menu is saved between launches.
+
+---
+
 ## V3.7 — 6 December 2026
 
 - **The Player copes better when the sound output changes or goes wrong.**

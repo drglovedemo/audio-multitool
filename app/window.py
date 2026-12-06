@@ -5,13 +5,13 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit,
-                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QPlainTextEdit,
+                               QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import proc, safety, settings, theme
+from core import icons, proc, safety, settings, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -73,8 +73,14 @@ class Navigator(QObject):
         self.group.setExclusive(True)
         self.buttons: list[QPushButton] = []
         self.titles: list[str] = []
+        self.menu_buttons: dict[int, QToolButton] = {}
+        self._menus: dict[int, object] = {}
 
-    def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False) -> int:
+    def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
+               menu=None, menu_label: str = '') -> int:
+        """``menu``: optional function giving the entries of a small ▾ menu at the right of the button,
+        as (text, tooltip, what to do) tuples (nothing to do = greyed out). It is called each time the
+        menu opens, so the list is always current. Choosing an entry opens the page first."""
         index = self.stack.addWidget(widget)
         item = QPushButton('  ' + title.replace('&', '&&'))
         item.setProperty('nav', True)
@@ -87,9 +93,51 @@ class Navigator(QObject):
         (self.bottom if bottom else self.top).addWidget(item)
         self.buttons.append(item)
         self.titles.append(title)
+        if menu is not None:
+            self._add_menu_button(item, index, title, menu, menu_label)
         if index == 0:
             item.setChecked(True)
         return index
+
+    def _add_menu_button(self, item: QPushButton, index: int, title: str, menu, menu_label: str):
+        inside = QHBoxLayout(item)
+        inside.setContentsMargins(0, 0, 6, 0)
+        arrow = QToolButton(item)
+        arrow.setProperty('navmenu', True)
+        arrow.setCursor(Qt.CursorShape.PointingHandCursor)
+        arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16)))
+        arrow.setIconSize(QSize(16, 16))
+        arrow.setToolTip(menu_label or 'More')
+        arrow.setAccessibleName(f'{title}: {(menu_label or "more").lower()}')
+        arrow.clicked.connect(lambda _=False: self.show_menu(index))
+        inside.addStretch()
+        inside.addWidget(arrow)
+        self.menu_buttons[index] = arrow
+        self._menus[index] = menu
+
+    def menu_entries(self, index: int) -> list[tuple]:
+        return list(self._menus[index]())
+
+    def show_menu(self, index: int):
+        arrow = self.menu_buttons[index]
+        popup = QMenu(arrow)
+        popup.setToolTipsVisible(True)
+        popup.aboutToHide.connect(popup.deleteLater)
+        for text, tip, action in self.menu_entries(index):
+            entry = popup.addAction(text.replace('&', '&&'))
+            entry.setToolTip(tip)
+            if action is None:
+                entry.setEnabled(False)
+            else:
+                entry.triggered.connect(lambda _=False, do=action: self._open_menu_entry(index, do))
+        if popup.isEmpty():
+            popup.deleteLater()
+            return
+        popup.popup(arrow.mapToGlobal(arrow.rect().bottomLeft()))
+
+    def _open_menu_entry(self, index, action):
+        self.setCurrentIndex(index)
+        action()
 
     def count(self) -> int:
         return self.stack.count()
@@ -218,9 +266,25 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
-            index = self.tabs.addTab(widget, spec.title, spec.id)
+            index = self.tabs.addTab(widget, spec.title, spec.id, menu=self._sidebar_menu_of(widget),
+                                     menu_label=getattr(widget, 'sidebar_menu_label', ''))
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
+
+    def _sidebar_menu_of(self, widget):
+        """A tool page may offer ``sidebar_menu()`` (see Navigator.addTab): the ▾ menu next to its button.
+        A page whose menu fails shows an empty menu and the problem goes to the log."""
+        offered = getattr(widget, 'sidebar_menu', None)
+        if offered is None:
+            return None
+
+        def entries():
+            try:
+                return offered()
+            except Exception:
+                self.sink.write(traceback.format_exc())
+                return []
+        return entries
 
     def _add_shortcuts(self):
         """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings (Cmd on a Mac)."""

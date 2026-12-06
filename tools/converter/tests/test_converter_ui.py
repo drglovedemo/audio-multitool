@@ -1,4 +1,6 @@
 """Convert tab in a hidden window."""
+import shutil
+
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
@@ -61,8 +63,8 @@ def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_pa
     bad.write_text('x')
     tab.load([sources / 'tone.flac', multi, bad])
     wait(qtbot, tab)
-    assert tab.table.rowCount() == 2 and '(+1 more)' in tab.table.item(1, 1).text()
-    tab.table.selectRow(1)
+    assert len(tab.table.songs()) == 2 and '(+1 more)' in tab.table.songs()[1].text(1)
+    tab.table.setCurrentItem(tab.table.songs()[1])
     assert tab.stream_box.count() == 2
     tab.stream_box.setCurrentIndex(1)
     tab._stream_chosen(1)
@@ -77,7 +79,7 @@ def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_pa
     assert all(o and o.parent == current_guard().root / safety.CONVERTED for o in outputs)
     second = media.first_audio(media.probe(outputs[1]))
     assert second['codec_name'] == 'mp3' and second['sample_rate'] == '48000'
-    assert tab.table.item(0, 2).text().startswith('Done →')
+    assert tab.table.songs()[0].text(2).startswith('Done →')
     assert snapshot(sources) == before
     received = []
     tab.ctx.bus.files.connect(lambda target, paths: received.append((target, paths)))
@@ -94,7 +96,7 @@ def test_bad_combination_is_reported_per_file(qtbot, tab, sources):
     tab.extension.setText('mp3')
     tab.start()
     wait(qtbot, tab)
-    assert tab.table.item(0, 2).text().startswith('Failed')
+    assert tab.table.songs()[0].text(2).startswith('Failed')
     assert '1 failed' in tab.status.text()
 
 
@@ -116,3 +118,23 @@ def test_play_only_after_converting_and_sends_the_converted_files(qtbot, tab, so
     made.unlink()                                       # moved or deleted afterwards: a plain message
     tab.play_outputs()
     assert len(got) == 2 and 'could not be found' in tab.status.text()
+
+
+def test_an_added_folder_is_one_closed_row_that_opens_to_its_songs(qtbot, tab, sources, tmp_path):
+    folder = tmp_path / 'Album One'
+    folder.mkdir()
+    for name in ('tone.mp3', 'tone.flac'):
+        shutil.copy(sources / name, folder / name)
+    tab.load([folder, sources / 'tone.wav'])
+    wait(qtbot, tab)
+    tree = tab.table
+    assert tree.topLevelItemCount() == 2 and len(tree.groups()) == 1
+    group = tree.groups()[0]
+    assert group.text(0) == 'Album One  ·  2 songs' and not group.isExpanded()
+    assert [song.text(0) for song in group.songs()] == ['tone.flac', 'tone.mp3']
+    assert tree.topLevelItem(1).text(0) == 'tone.wav'             # a file added by itself is not in a folder
+    tree.setCurrentItem(group)                                     # choosing the folder chooses all its songs
+    assert tab._selected_rows() == [0, 1]
+    tab.remove_selected()
+    assert [item.path.name for item in tab.items] == ['tone.wav'] and tree.topLevelItemCount() == 1
+    assert tree.groups() == []                                     # the emptied folder row goes too

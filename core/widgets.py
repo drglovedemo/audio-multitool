@@ -5,9 +5,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QSizePolicy, QWidget
+from PySide6.QtWidgets import (QFrame, QLabel, QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate, QWidget)
 
 from . import system
 
@@ -122,15 +122,32 @@ def header_width(header, column: int) -> int:
     return header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM
 
 
+class RowDelegate(QStyledItemDelegate):
+    """Gives the rows of a tree the same height as the rows of a table."""
+
+    def __init__(self, parent=None, row_height: int = 30):
+        super().__init__(parent)
+        self.row_height = row_height
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        return QSize(size.width(), max(size.height(), self.row_height))
+
+
 def style_table(view, row_height: int = 30):
-    """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection."""
+    """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection.
+    Also used for tree lists (folders that open), which have no row numbers or grid to hide."""
     from PySide6.QtWidgets import QAbstractItemView, QTableView
-    view.verticalHeader().setVisible(False)
-    view.verticalHeader().setDefaultSectionSize(row_height)
-    view.verticalHeader().setMinimumSectionSize(row_height)
     if isinstance(view, QTableView):
+        view.verticalHeader().setVisible(False)
+        view.verticalHeader().setDefaultSectionSize(row_height)
+        view.verticalHeader().setMinimumSectionSize(row_height)
         view.setShowGrid(False)
-    header = view.horizontalHeader()
+        header = view.horizontalHeader()
+    else:
+        view.setUniformRowHeights(True)
+        view.setItemDelegate(RowDelegate(view, row_height))
+        header = view.header()
     header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     header.setHighlightSections(False)
     header.setMinimumHeight(32)
