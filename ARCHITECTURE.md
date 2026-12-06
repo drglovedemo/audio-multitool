@@ -1182,8 +1182,8 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 - Every push runs the tests on Windows and macOS on GitHub (see section 12).
 - Branches: `main` (what the owner uses on Windows and Mac). Each change goes on its own new
   branch (`macos-port`, `bpm-key`, ...), is pushed to GitHub (`drglovedemo/audio-multitool`),
-  and is fast-forwarded into `main` only when the owner says so. The old `rebuild` branch is
-  no longer used; finished change branches can be deleted.
+  and is merged into `main` only when the owner says so. Once merged, a change branch is deleted
+  (all old branches, `rebuild` included, were deleted on 6 December 2026; only `main` remains).
 - Line endings: **LF** (`.gitattributes`). On Windows, Python's `write_text` writes CRLF:
   write bytes or fix line endings before committing.
 - Don't commit audio, video, images, settings or shortcuts (`.gitignore`).
