@@ -11,18 +11,20 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-                               QSlider, QStyle, QTableWidget, QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QSlider, QStyle,
+                               QToolTip, QVBoxLayout, QWidget)
 
 from core import icons, media, tags, theme
+from core.folders import folder_title
+from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role
 
 from . import logic
 from .eq_ui import EqPanel
 
-COLUMNS = ['', 'Title', 'Artist', 'Album', 'Length']
-MARK, TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))
+COLUMNS = ['Title', 'Artist', 'Album', 'Length']
+TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
 SKIP_SECONDS = 5
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
@@ -77,6 +79,8 @@ class _Relay(QObject):
 
 
 class PlayerTab(QWidget):
+    sidebar_menu_label = 'Recent folders'       # the ▾ next to the Player in the sidebar (see sidebar_menu)
+
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
@@ -86,6 +90,7 @@ class PlayerTab(QWidget):
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
+        self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
         self._volume_timer = QTimer(self)
         self._volume_timer.setSingleShot(True)
         self._volume_timer.setInterval(400)
@@ -197,20 +202,16 @@ class PlayerTab(QWidget):
         layout.addWidget(self.eq_panel)
 
         # the list
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setAccessibleName('Songs to play')
-        self.table.setHorizontalHeaderLabels(COLUMNS)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        from core.widgets import style_table
-        style_table(self.table)
-        self.table.setColumnWidth(MARK, 34)
-        self.table.setColumnWidth(TITLE, 320)
+        self.table = FolderTree(COLUMNS, 'Songs to play')
+        self.table.setColumnWidth(TITLE, 360)
         self.table.setColumnWidth(ARTIST, 200)
         self.table.setColumnWidth(LENGTH, 80)
-        self.table.horizontalHeader().setSectionResizeMode(ALBUM, QHeaderView.ResizeMode.Stretch)
+        self.table.header().setSectionResizeMode(ALBUM, QHeaderView.ResizeMode.Stretch)
         self.table.setMinimumHeight(40)             # the list gives way when the equalizer is open on a small window
         self.table.setIconSize(QSize(14, 14))
-        self.table.doubleClicked.connect(lambda index: self.play_row(index.row()))
+        self.table.itemDoubleClicked.connect(self._double_clicked)
+        self.table.itemExpanded.connect(self._folder_toggled)
+        self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, 'Add songs to play them — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
@@ -285,52 +286,65 @@ class PlayerTab(QWidget):
                       + (f' Not added: {"; ".join(notes[:3])}' if notes else ''), error=bool(notes))
         else:
             self._say('Nothing to play was found. ' + '; '.join(notes[:3]), error=True)
+        logic.remember_folders(track.folder for track in tracks if track.folder is not None)
 
     # ----- the list -----
     def _refill(self):
-        """Redraw the whole list from the queue."""
-        tracks = self.queue.tracks
-        self.table.setRowCount(len(tracks))
-        for row, track in enumerate(tracks):
-            cells = [track.title, track.artist, track.album, logic.time_text(track.length)]
-            self._cell(row, MARK, '')
-            for column, text in zip((TITLE, ARTIST, ALBUM, LENGTH), cells):
-                self._cell(row, column, text)
-            self.table.item(row, TITLE).setToolTip(str(track.path))
-            self._mark_row(row, track)
+        """Redraw the whole list from the queue: songs added through a folder sit under one folder row
+        (a run of songs from the same folder; another tool's Play can split a folder in two)."""
+        self._open_folders.intersection_update(track.folder for track in self.queue.tracks)
+        self.table.clear_all()
+        group, folder = None, None
+        for track in self.queue.tracks:
+            if track.folder != folder:
+                folder = track.folder
+                group = self.table.add_group(folder) if folder is not None else None
+            song = self.table.add_song([track.title, track.artist, track.album, logic.time_text(track.length)],
+                                       track, group)
+            self._mark_song(song, track)
+        for group in self.table.groups():
+            group.setExpanded(group.folder in self._open_folders)
+        self._mark_folders()
         self._update_buttons()
 
-    def _cell(self, row, column, text):
-        item = self.table.item(row, column)
-        if item is None:
-            item = QTableWidgetItem()
-            self.table.setItem(row, column, item)
-        item.setText(text)
-        return item
+    def _folder_toggled(self, item):
+        if isinstance(item, GroupItem):
+            (self._open_folders.add if item.isExpanded() else self._open_folders.discard)(item.folder)
 
-    def _mark_row(self, row, track):
+    def _mark_song(self, song, track):
         playing = track is self.queue.current
-        mark = self.table.item(row, MARK)
-        mark.setIcon(icon('play', theme.PRIMARY, 14) if playing else QIcon())
+        song.setIcon(TITLE, icon('play', theme.PRIMARY, 14) if playing else QIcon())
         why = self._failed.get(id(track))
-        for column in range(TITLE, LENGTH + 1):
-            cell = self.table.item(row, column)
-            font = cell.font()
+        for column in range(len(COLUMNS)):
+            font = song.font(column)
             font.setBold(playing)
-            cell.setFont(font)
-            cell.setForeground(QColor(theme.ERROR if why and column == TITLE else
-                                      theme.DIM if column != TITLE and not playing else theme.TEXT))
-        self.table.item(row, TITLE).setToolTip(why or str(track.path))
+            song.setFont(column, font)
+            song.setForeground(column, QColor(theme.ERROR if why and column == TITLE else
+                                              theme.DIM if column != TITLE and not playing else theme.TEXT))
+        song.setToolTip(TITLE, why or str(track.path))
+
+    def _mark_folders(self):
+        """A folder row shows the play mark while the playing song is inside it (it may be closed)."""
+        for group in self.table.groups():
+            inside = any(song.payload is self.queue.current for song in group.songs())
+            group.setIcon(0, icon('play', theme.PRIMARY, 14) if inside else folder_icon())
 
     def _mark_all(self):
-        for row, track in enumerate(self.queue.tracks):
-            self._mark_row(row, track)
+        for song in self.table.songs():
+            self._mark_song(song, song.payload)
+        self._mark_folders()
 
-    def _selected_rows(self) -> list[int]:
-        return sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+    def _selected_indexes(self) -> list[int]:
+        """Positions in the queue of the selected songs (a selected folder counts as all its songs)."""
+        position = {id(track): i for i, track in enumerate(self.queue.tracks)}
+        return sorted(position[id(track)] for track in self.table.selected_payloads())
+
+    def _double_clicked(self, item, _column=0):
+        if not isinstance(item, GroupItem):             # a folder row opens and closes
+            self.play_track(item.payload)
 
     def remove_selected(self):
-        rows = self._selected_rows()
+        rows = self._selected_indexes()
         if not rows:
             return
         if self.queue.remove(rows):
@@ -342,6 +356,7 @@ class PlayerTab(QWidget):
         self._stop()
         self.queue.clear()
         self._failed.clear()
+        self._open_folders.clear()
         self._refill()
         self._show_now_playing(None)
         self._say('')
@@ -378,6 +393,13 @@ class PlayerTab(QWidget):
             self._failures = 0
             self.queue.select(row)
             self._start()
+
+    def play_track(self, track):
+        """Play this song of the list (a double-click)."""
+        for row, other in enumerate(self.queue.tracks):
+            if other is track:
+                self.play_row(row)
+                return
 
     def _start(self, start: float = 0.0):
         """Play the queue's current song from ``start`` seconds."""
@@ -595,6 +617,25 @@ class PlayerTab(QWidget):
             self._say(f'“{track.path.name}” is not there any more.', error=True)
             return
         self.ctx.bus.send('library', [track.path])
+
+    # ----- the sidebar's list of recent folders -----
+    def sidebar_menu(self):
+        """What the ▾ next to the Player in the sidebar lists: (text, tooltip, what to do); nothing to do = greyed."""
+        folders = logic.recent_folders()
+        if not folders:
+            return [('No folders added yet', 'Folders you add in the Player show up here.', None)]
+        return [(folder_title(folder), str(folder), lambda folder=folder: self.open_recent_folder(folder))
+                for folder in folders]
+
+    def open_recent_folder(self, folder):
+        """Add a recently used folder to the list again."""
+        folder = Path(folder)
+        if not folder.is_dir():
+            logic.forget_folder(folder)
+            self._say(f'The folder “{folder_title(folder)}” is not there any more, so it was taken off the list.',
+                      error=True)
+            return
+        self.load([folder])
 
     # ----- closing -----
     def shutdown(self):

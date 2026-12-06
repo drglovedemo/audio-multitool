@@ -14,12 +14,16 @@ MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.o
                     '.amr', '.au', '.w64', '.mpc', '.alac', '.avi', '.flv', '.3gp'}
 
 
-def collect(paths) -> tuple[list[Path], list[str]]:
-    """Files as given, plus media files (MEDIA_EXTENSIONS) inside folders (recursively)."""
+def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:
+    """Files as given, plus media files inside folders (recursively).
+
+    If supplied, ``folder_of`` records which added folder supplied each resolved file.
+    """
     files, skipped, seen = [], [], set()
     for raw in paths:
         path = Path(raw)
-        if path.is_dir():
+        folder = path.resolve() if path.is_dir() else None
+        if folder is not None:
             found = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._') and p.suffix.lower() in MEDIA_EXTENSIONS),
                            key=lambda p: str(p).casefold())
         elif path.is_file():
@@ -28,10 +32,13 @@ def collect(paths) -> tuple[list[Path], list[str]]:
             skipped.append(f'{path.name} (not found)')
             continue
         for file in found:
-            key = str(file.resolve()).casefold()
+            resolved = file.resolve()
+            key = str(resolved).casefold()
             if key not in seen:
                 seen.add(key)
-                files.append(file.resolve())
+                files.append(resolved)
+                if folder_of is not None and folder is not None:
+                    folder_of[resolved] = folder
     return files, skipped
 
 
