@@ -18,7 +18,7 @@ from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
 from core.widgets import (EmptyHint, RowDelegate, add_shortcut, button, confirm, header_width, label, page,
-                          show_in_explorer, style_table)
+                          show_file, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -654,7 +654,7 @@ class LibraryTab(QWidget):
     def _double_clicked(self, index):
         track = self.model.track_at(index)
         if track is not None:                   # a folder row just opens or closes
-            show_in_explorer(track.path)
+            show_file(track.path, self)
 
     def busy(self) -> bool:
         """True from starting a job until its results have been taken in."""
@@ -943,7 +943,7 @@ class LibraryTab(QWidget):
         menu.addAction(queue)
         menu.addSeparator()
         reveal = QAction(f'Show in {system.FILE_MANAGER}', menu)
-        reveal.triggered.connect(lambda: show_in_explorer(shown))
+        reveal.triggered.connect(lambda: show_file(shown, self))
         menu.addAction(reveal)
         remove = QAction('Remove from list', menu)
         remove.triggered.connect(self.remove_selected)
@@ -1085,7 +1085,7 @@ class LibraryTab(QWidget):
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
         if box.clickedButton() is open_button:
-            show_in_explorer(folder or report)
+            show_file(folder or report, self)
 
     def cancel(self):
         if self.job is not None:

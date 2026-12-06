@@ -42,7 +42,8 @@ says the data is locked:
 
 An **encrypted** sign-in error is a different problem; closing the browser may not fix it.
 Try signing in with Firefox and selecting it instead. The app does not bypass browser protections.
-Hover over a failed download's status to read its full error message.
+To read a failed download's full error message, right-click its row and choose **Details…** (or select it and
+press Ctrl+I). The Details window can copy the message and, for sign-in problems, has an **Open Settings** button.
 
 ## Keyboard shortcuts
 
@@ -58,6 +59,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Enter | Play the selected song (Player); opens or closes a selected folder |
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
+| Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
 | Ctrl+S | Save all changes (Library & Tags) |
 
 Space and Left / Right work for the control you have moved onto with Tab. For example, Space presses a button, and Left / Right move a slider (volume, equalizer, seek bar) or open and close a folder in the list. In the seek bar, Left / Right move 5 seconds, Page Up / Page Down 30 seconds, and Home goes to the start.

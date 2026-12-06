@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.0 (6 December 2026, UI audit batch 1: readable colours, keyboard focus, screen-reader names).
+Last updated: V4.1 (6 December 2026, UI audit batch 2: safe Show in Finder/Explorer, Details window, honest Download summary).
 
 ---
 
@@ -140,7 +140,8 @@ audio-multitool/
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette, the Qt style sheet (QSS), app icon drawing, .ico and .icns writers
 │   ├── icons.py             Sidebar icons drawn in code (used when the Windows icon font is missing, i.e. on a Mac)
-│   ├── widgets.py           Small UI helpers: label, button, confirm, EmptyHint, Segmented, CellProgress…
+│   ├── widgets.py           Small UI helpers: label, button, confirm, EmptyHint, Segmented, CellProgress, open_folder/show_file…
+│   ├── details.py           The shared Details window (full message, Copy details, one fix button) and its ⌘I/Ctrl+I key
 │   └── album_form.py        CoverPicker (shared by the album and export popups)
 │
 ├── tools/
@@ -151,7 +152,7 @@ audio-multitool/
 │   │   ├── ui.py            DownloaderTab
 │   │   ├── album_ui.py      AlbumDialog ("Download as album" popup)
 │   │   ├── cli.py / __main__.py   python -m tools.downloader
-│   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py
+│   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py, test_results.py (run summary, Details)
 │   ├── library/
 │   │   ├── tool.py          TOOL = ToolSpec(id='library', title='Library & Tags', order=20, …)
 │   │   ├── logic.py         Track model, load, edit, sort, renumber, save, Apple/Spotify export (no Qt)
@@ -194,6 +195,7 @@ audio-multitool/
     ├── test_reliability.py  Disk-full/permission errors, temp-folder clean-up, damaged-manifest backup, hash check
     ├── test_polish.py       Keyboard shortcuts, screen-reader names, window size, header widths, per-system texts
     ├── test_access.py       V4.0: palette contrast, pictures of focus rings/colours, which control keeps a key, Activity focus, Settings/dialog/job names, announcements
+    ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -312,7 +314,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     **Activity drawer** (hidden by default) and the **bottom bar**.
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus. `route_files` calls
-    the target widget's `accept_files(paths)`.
+    the target widget's `accept_files(paths)`. `show_tool('settings')` shows the Settings page (`self.settings_page`; it is
+    not in `tool_widgets`), used by the **Open Settings** fix buttons of Details windows (V4.1).
   - **Drag and drop:** web links → Download; local files → the current page's `accept_files`
     if it has one, else Library & Tags.
   - `check_programs()`: PATH lookup only → bottom bar message.
@@ -353,7 +356,10 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   after its window closed).
 - V4.0 names: each job row's Cancel is "Cancel job: <title>" and its bar "Progress of <title>"; the list is "Jobs", the log
   "Technical log"; the bottom bar's Activity button says "Activity, N running, shown/hidden" instead of the ▾ sign.
-  `ActivityDrawer.focus_content()` focuses the open tab. `BottomBar._announce(key)` sends a screen-reader **Alert** event
+  `ActivityDrawer.focus_content()` focuses the open tab. V4.1: **double-click, Enter, ⌘I/Ctrl+I or right-click → Details…** on a
+  job opens `ActivityPanel.show_details`: the job's title and state, its whole error (`job.error`, not only the first line the
+  Status column shows) and its last log lines (`job.lines()`); a `ToolMissing` failure offers **Open Settings** (the window
+  passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
   once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
   no job is running, so progress is never announced. Real screen-reader behaviour is not verified.
 
@@ -377,9 +383,11 @@ Group boxes, top to bottom:
 4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
    (`parallel_downloads`, 1–8).
 5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
-   tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`).
+   tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
+   (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
 6. **Files created by the app**: table from `guard.entries()` (manifest), double-click
-   shows the file in Explorer or Finder.
+   shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
+   The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
 ### `app/selftest.py`
 - `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
@@ -491,7 +499,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
 ### `core/jobs.py`
 See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
-`cancel_all()`, `clear_finished()`.
+`cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
+`job.problem`, the `MultitoolError` it failed with, for its Details window.
 
 ### `core/parallel.py`
 - `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read
@@ -572,7 +581,7 @@ switching pages. Tools never import the Player; only the Bus connects them.
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),
-`show_in_explorer(path)` (Explorer on Windows, `open -R` / `open` on a Mac), `confirm` / `info` / `error` message boxes,
+`confirm` / `info` / `error` message boxes,
 `style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
 V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
@@ -590,6 +599,25 @@ button/drop-down only keeps keys when the window has `WA_KeyboardFocusChange` (f
 click or by the window opening does not, so Space still plays and pauses. Qt never clears that flag when the mouse is used
 instead of the focus moving, so the same filter clears it on every mouse press. Text boxes already keep their keys through Qt's own rule. Add new controls to `keeps_key` if a plain-key
 shortcut would take a key they use.
+
+V4.1 (UX-05): **`open_folder(path, parent)`** opens an existing folder; **`show_file(path, parent)`** shows a file selected
+(a folder is opened). Neither ever creates anything (before, `show_in_explorer` made any missing path as a folder, so a
+deleted `song.mp3` became an empty folder of that name). A missing path gets `_say_missing`: a message box that does not
+wait, "“song.mp3” was moved or deleted…", with **Open containing folder** only when that folder exists (`missing_text`). A
+tool that wants a standard output folder opened even while it is empty asks for `guard.folder(...)`, which the guard makes
+inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
+`open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
+
+### `core/details.py` (V4.1, UX-09)
+`DetailsDialog(parent, title, summary, details, action)`: a one-line summary, the full text in a read-only box that can be
+selected with the mouse **and keyboard** (focused when it opens), **Copy details** (copies summary + text; the button then
+says "Copied"), an optional fix button `action = ('Open Settings', callable)` that closes the window and runs it, and Close.
+`show_details(...)` opens one without waiting (`open()`, deleted when closed). `KEYS` = `Ctrl+I` (⌘I, as Finder's Get Info);
+`add_details_key(view, slot)` adds it to a list (`WidgetWithChildrenShortcut`), `add_details_action(menu, slot)` adds
+"Details…" (showing the key) to a right-click menu. `tree_item_text(item, headers)` / `table_row_text(table, row)` turn a row
+into "Column: text" lines, each cell in full (its tooltip when that is longer than the cut-off text). `job_text(job)` →
+(summary, text) of a job: the whole error, then its log lines. Used by Activity, Settings (tests), Download (rows, album
+window), Convert and BPM & Key.
 
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
@@ -681,6 +709,16 @@ not counted: the file is on disk, and files are never replaced.
   (album, track n/total, album artist = the shared artist or "Various Artists", cover)
   on a copy, verifies, and swaps it in.
 
+**Run summary and Details (V4.1, UX-09):** `logic.run_summary(saved, skipped, failed, artwork=, unfinished=)` is the line
+shown when a run ends ("8 downloaded, 2 failed, 3 skipped (downloaded before)."; "Nothing downloaded: 2 failed." when nothing
+was saved, then drawn in the error colour by `_say`; cancelled links are counted as "not finished"). The tab counts per run
+(`run_links`, `run_done`, `run_counts`, filled in `_on_url_done`). Right-click → **Details…** or ⌘I/Ctrl+I on a row
+(`show_row_details`) shows every cell in full, the link and the saved file; when the text names `BROWSER_SETTING`
+(`logic.is_sign_in_problem`) it offers **Open Settings** (`bus.show_tool('settings')`). Sign-in data is already hidden
+from the log lines a job keeps (`hide_cookies` runs before `job.log`). The album window shows a failed listing's error
+itself (not "see Activity", which is behind it) and has a **Details…** button (`show_problem_details`) listing every
+problem and the reading job's log lines; a Details window opened from it is its child, so it appears on top.
+
 **`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
 buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
 Albums folder, Send to Library, Force download (hidden until a song was skipped)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
@@ -762,7 +800,8 @@ order), `capabilities_text`.
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
 **Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
-job (`ask_before_close=False`). **Ctrl+O** = Add files…. Form columns have a 160 px minimum (was
+job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
+(`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes. Form columns have a 160 px minimum (was
 220, which made the page too wide for a 1366×768 screen); every form control has an accessible name.
 
 ### 8.4 BPM & Key (`tools/analyzer`)
@@ -815,7 +854,8 @@ and keys in Camelot order. The page uses the entry on each song row to read and 
 Added order is kept until a header is clicked. The page also has Open folder (Reports), Copy results, Save as
 CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed automatically**; Analyze re-runs the selected
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
-error colour. Results arrive per song through `_Relay.result`.
+error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
+(`show_row_details`, V4.1) shows the whole result and reason.
 
 ### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of PLAYER_ROADMAP.md)
 
@@ -966,7 +1006,7 @@ when the window opens). One header row that is always visible: **Show equalizer 
 works either way), **EQ off | EQ on** (`Segmented`), the preset menu and **Reset**. The ten `BandSlider`s (hidden at first, not
 remembered between runs) are in a block at most 900 px wide: the dB value above (`+3`, `0`, `−3`; dim at 0) and the frequency below
 (`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
-follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; Left/Right stay the page's 5-second skip): a faint line at 0 dB
+follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
 across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
 handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
 - `EqPanel.changed(gains, on)` is emitted for every change the user makes (slider, preset, Reset, on/off), never for `set_state`
@@ -1212,6 +1252,12 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.1 UI audit batch 2 (Mac, 6 December 2026): full offline suite **739 passed, 7 skipped** in 37 s (715 before; 24 new:
+  `tests/test_details.py` 13, `tools/downloader/tests/test_results.py` 8, a Windows Explorer command test in `test_platform.py`,
+  one Details test each in the Convert and BPM & Key UI tests). Each new group was checked by breaking the code on purpose
+  (a missing file made as a folder again; failures left out of the run summary; jobs not keeping their lines; no Open Settings for
+  sign-in problems; Details using the cut-off cell text): 5, 3, 6, 3 and 2 tests failed. **Not run:** a real Finder/Explorer
+  window (the tests record the command), real screen readers, Windows locally (GitHub's check runs on push).
 - V4.0 UI audit batch 1 (Mac, 6 December 2026): full offline suite **715 passed, 7 skipped** in 35 s (676 before; 39 new:
   `tests/test_access.py` 30, Player keyboard tests in `tools/player/tests/test_ui.py` 8, a Convert warning-colour test, name
   checks added to the export/album window tests). Each new group was checked by breaking the code on purpose (the key guard
@@ -1347,7 +1393,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 |---|---|---|
 | Start | `run.pyw` / `.lnk` (`app/shortcut.py`) | `Audio Multitool.app` made by `app/shortcut.py` (needs `iconutil`) |
 | `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
-| `core/widgets.show_in_explorer` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
+| `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
 | `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
 | Finding programs | PATH | PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
 | `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |
@@ -1356,7 +1402,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
-| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S; Space, Left, Right, Enter in the Player; Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S (tooltips use the native spelling); the others are plain keys |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I (tooltips use the native spelling); the others are plain keys |
 | Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
@@ -1457,6 +1503,10 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **A window shortcut on a plain key takes it from the focused control** (Qt asks the shortcut first): Space from a button, arrows from a slider or folder row. Use `widgets.add_shortcut` (it installs the guard) and teach `keeps_key` about new control types; send test keys to the focused widget, not the window (`QTest.keyClick(window, …)` skips the focus widget and hides this bug).
 - **Qt gives the opening focus to the first button it finds** (it was Activity); with the focus ring that showed at start-up. The window now takes the focus itself.
 - **A test that adds a job to a window must pass `ask_before_close=False`** (or finish the job), else closing the test window opens "cancel running jobs?" and the test hangs.
+- **A window opened with `open()` and no parent is deleted at once** (Python holds the only reference, and the function returns):
+  nothing appears. `widgets.keep_until_closed` keeps it until it closes. `open()` rather than `exec()` also keeps tests from hanging.
+- **Never "fix" a missing path by creating it.** `show_in_explorer` used to `mkdir` any path that was not a file so its button
+  "always worked"; a deleted song then became an empty folder of the same name. Create only standard output folders, through the guard.
 - **A `QLabel`'s accessible name replaces its text** for screen readers: only set one when it carries the whole message (the program check results do), never on a label whose text changes.
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).

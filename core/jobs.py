@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import threading
 import traceback
+from collections import deque
 from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
@@ -16,6 +17,7 @@ from .errors import Cancelled, MultitoolError, file_problem
 from .proc import CancelToken
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'Queued', 'Running', 'Done', 'Failed', 'Cancelled'
+KEPT_LINES = 500         # a job keeps its last log lines for its Details window (the whole log is in Activity → Log)
 _UNSET = object()
 
 
@@ -38,7 +40,10 @@ class Job(QObject):
         self.message = ''
         self.result = None
         self.error = ''
+        self.problem: Exception | None = None    # what made it fail (e.g. ToolMissing), for a fix button
         self.started_at = datetime.now()
+        self._lines: deque[str] = deque(maxlen=KEPT_LINES)
+        self._lines_lock = threading.Lock()
 
     @property
     def active(self) -> bool:
@@ -53,7 +58,14 @@ class Job(QObject):
         self.changed.emit()
 
     def log(self, text: str):
+        with self._lines_lock:
+            self._lines.append(text)
         self.logged.emit(f'[{self.title}] {text}')
+
+    def lines(self) -> list[str]:
+        """What this job wrote to the log (its last ``KEPT_LINES`` lines), oldest first. Safe from any thread."""
+        with self._lines_lock:
+            return list(self._lines)
 
     def cancel(self):
         if self.active:
@@ -94,6 +106,7 @@ class Job(QObject):
 
     def _fail(self, error: MultitoolError):
         self.state = FAILED
+        self.problem = error
         self.error = str(error)
         self.message = str(error).splitlines()[0] if str(error) else 'Failed'
         self.log(str(error))
