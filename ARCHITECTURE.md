@@ -684,6 +684,50 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
 - App icon drawn in code (`_draw_icon`: dark disc, teal ring, white note), `app_icon()`
   (cached QIcon), `save_ico()` (multi-size .ico for the shortcut).
 
+### Design research and direction (written 6 December 2026)
+
+**Research 1: signs of AI-made design** (community lists, so treat them as rules of thumb):
+[Anti AI slop ban list](https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list),
+[Spot the slop](https://world.hey.com/kostac/spot-the-slop-a-ui-designer-s-guide-to-fixing-ai-defaults-4c448c9c),
+[How to fix the AI-generated look](https://dev.to/alanwest/how-to-fix-the-ai-generated-look-in-your-frontend-1ahh),
+[AI design isn't ugly, it's fluent](https://uxdesign.cc/ai-design-isnt-ugly-it-s-fluent-and-that-s-the-problem-131b2f4eb78c).
+The tells they agree on: purple-to-blue gradients, neon or cyan-on-dark accents, glassy
+blurred cards with glowing borders, everything in rounded cards (cards inside cards, three
+equal feature cards under a centred hero), emoji or stock icons, the default Inter font,
+made-up numbers and names, and filler text. Their fix: decide real content, a type scale,
+spacing and radius *before* designing, instead of accepting defaults.
+
+**Research 2: good design for a dark desktop audio tool:**
+[Sound On Sound on audio-software design](https://www.soundonsound.com/node/4906709),
+[Toptal on dark UI](https://www.toptal.com/designers/ui/dark-ui-design),
+[8 tips for dark theme design](https://uxplanet.org/8-tips-for-dark-theme-design-8dfc2f8f7ab6).
+Audio work needs a lot of information visible at once, readable at a glance; style must not
+cost clarity. Use dark grey, not pure black, and off-white text, not pure white; keep text at
+4.5:1 contrast or better (WCAG); use few accent colours; shadows don't work on dark, so
+separate layers by shade; dark backgrounds expose weak spacing and type hierarchy, so
+hierarchy has to come from size, weight and brightness.
+
+**The direction the app follows (don't drift from it):**
+- **One dark-grey palette with one accent** (teal `#5fd3bc`), all shades mixed from five
+  colours in `core/theme.py`. No gradients, no glow, no glass, no shadows: layers are told apart
+  by a slightly lighter shade and a thin line.
+- **Contrast, measured (V2.9):** main text 15.5:1, dim text 5.8:1 (5.4:1 on the sidebar), teal
+  on the background 10.2:1, button text on teal 10.2:1, errors 6.2:1. Only disabled text is
+  lower (3.2:1), on purpose. Re-measure after changing the palette.
+- **Dense, table-first pages:** the work happens in tables and short button rows, with no hero
+  area and no intro text. Hierarchy comes from the page title, bold row/heading text, and dim
+  versus normal text (`label` roles), not from decoration.
+- **Text only where it helps:** labels, hints where something isn't obvious, real status
+  messages. No slogans, welcome text, or invented numbers.
+- **Platform-native text:** Segoe UI on Windows and the system font on a Mac, never a trendy
+  default font. Sizes are scaled on a Mac so both look alike (see above).
+- **Icons:** simple line icons in the text colour (Windows icon font, or drawn in
+  `core/icons.py` on a Mac), no emoji, no colour.
+- **Known borderline spots (left as they are):** the Settings page groups its sections in
+  rounded boxes and the Download tab has a rounded artwork panel. They are single-level, they
+  group things that belong together, and they carry labels, so they are functional rather than
+  decorative; don't add more nesting. The error tab title uses a "⚠" character.
+
 ---
 
 ## 12. Tests
