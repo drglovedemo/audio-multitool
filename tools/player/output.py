@@ -17,6 +17,7 @@ device after the system switched away from it, so the Feeder restarts the sink o
 from __future__ import annotations
 
 import queue
+import threading
 import time
 from dataclasses import dataclass
 
@@ -25,10 +26,14 @@ from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 from core.errors import MultitoolError
 
 from . import stream
+from .eq_presets import PRESETS
 
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
 TICK_MS = 5                     # how often the sound thread tops the sink up
 POSITION_EVERY = 0.1            # seconds between position events
+FLAT = tuple(float(g) for g in PRESETS['Flat'])
+NO_SCIPY = ('The equalizer could not start because the “scipy” package is not installed. Install the '
+            'app\'s requirements again (see the README), or switch the equalizer off.')
 
 FLOAT, INT16 = 'float', 'int16'
 NO_OUTPUT = ('No sound output found. Connect speakers or headphones, or choose a sound output in '
@@ -72,6 +77,20 @@ def to_int16(data: bytes) -> bytes:
     return (np.clip(samples, -1.0, 1.0) * 32767.0).astype('<i2').tobytes()
 
 
+def _load_eq():
+    """The equalizer module. Importing it loads numpy and scipy (about 0.3 s), so it happens off the GUI
+    thread, and ``AudioOutput`` starts it early (``_preload_eq``) so the sound thread rarely has to wait."""
+    from . import eq
+    return eq
+
+
+def _preload_eq():
+    try:
+        _load_eq()
+    except ImportError:
+        pass                                # the Feeder tries again when it needs it, and says so plainly
+
+
 class Feeder:
     """The playing logic (see the module text). Only ``post`` and the read-only attributes
     (``position``, ``state``) may be used from other threads; everything else runs in ``tick``."""
@@ -95,6 +114,9 @@ class Feeder:
         self._was_idle = False
         self._start = 0.0               # song position (s) where the current decoder started
         self._volume = 1.0
+        self._eq = None                 # eq.Equalizer for the song being played, only while the EQ is on
+        self._eq_gains = FLAT           # the sliders, in dB
+        self._eq_on = False             # off until the page says otherwise: sound passes untouched
         self._devices_changed = False
         self._last_position_event = None
         self._dropouts = 0
@@ -105,7 +127,7 @@ class Feeder:
     # --- commands (any thread) -----------------------------------------------------------------
     def post(self, command: str, *args):
         """Queue a command for the sound thread: play(path, start), pause, resume, seek(seconds),
-        volume(0..1), stop, devices_changed, close."""
+        volume(0..1), eq(gains, on), stop, devices_changed, close."""
         self._commands.put((command, args))
 
     # --- the sound thread ----------------------------------------------------------------------
@@ -151,6 +173,17 @@ class Feeder:
         self._volume = max(0.0, min(1.0, float(value)))
         if self._sink:
             self._sink.set_volume(self._volume)
+
+    def _do_eq(self, gains, on):
+        """New equalizer settings (ten gains in dB, on or off). Heard within about 0.1 s: the sink holds
+        40 ms, and the equalizer spreads the change over 50 ms so it does not click. Turning it off ramps the
+        sliders to flat first; once that has finished the sound skips the equalizer altogether."""
+        self._eq_gains, self._eq_on = tuple(float(g) for g in gains), bool(on)
+        if self._eq is not None:
+            self._eq.set_gains(self._eq_target())
+        elif self._eq_on and self._decoder is not None:
+            self._eq = self._make_eq(FLAT)              # start flat, so the change is ramped in
+            self._eq.set_gains(self._eq_target())
 
     def _do_stop(self):
         self._stop_decoder()
@@ -217,6 +250,7 @@ class Feeder:
     def _begin(self, start, keep_state=False):
         """Start decoding at ``start`` seconds into the open sink."""
         start = max(0.0, float(start))
+        self._eq = self._make_eq(self._eq_target()) if self._eq_on else None    # fresh memory at every start
         self._decoder = self._make_decoder(self._path, self._format.rate, start).start()
         self._start = start
         # Up to BUFFER_MS of the old position may still be in the sink: it plays out first, and the
@@ -249,6 +283,7 @@ class Feeder:
                 data = decoder.read(want)
                 if not data:
                     break
+                data = self._equalize(data)
                 self._pending = to_int16(data) if fmt.sample == INT16 else data
             taken = sink.write(self._pending[:free - free % fmt.frame_bytes])
             if taken <= 0:
@@ -266,6 +301,29 @@ class Feeder:
             self._stop_decoder()
             self._set_state(STOPPED)
             self.notify('ended', self._path)
+
+    def _eq_target(self):
+        return self._eq_gains if self._eq_on else FLAT
+
+    def _make_eq(self, gains):
+        """An equalizer for the open output's sample rate (a new output device may have another rate)."""
+        try:
+            eq = _load_eq()
+        except ImportError:
+            raise MultitoolError(NO_SCIPY) from None
+        return eq.Equalizer(self._format.rate, stream.CHANNELS, gains)
+
+    def _equalize(self, data: bytes) -> bytes:
+        """Float32 stereo bytes through the equalizer. With the EQ off and its change finished the bytes
+        pass untouched (an exact copy, not even the limiter)."""
+        if self._eq is None:
+            return data
+        if not self._eq_on and self._eq.idle:
+            self._eq = None
+            return data
+        import numpy as np
+        samples = np.frombuffer(data, dtype='<f4').reshape(-1, stream.CHANNELS)
+        return self._eq.process(samples).tobytes()
 
     def _set_position(self, seconds, force=False):
         self.position = seconds
@@ -288,6 +346,7 @@ class Feeder:
         if self._decoder is not None:
             self._decoder.stop()
             self._decoder = None
+        self._eq = None
         self._pending = b''
 
     def _close_sink(self):
@@ -424,6 +483,7 @@ class AudioOutput(QObject):
     def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None):
         super().__init__(parent)
         self._feeder = Feeder(None, decoder=decoder, log=log)
+        threading.Thread(target=_preload_eq, name='player-eq-import', daemon=True).start()
         self._thread = QThread()
         self._thread.setObjectName('player-sound')
         self._worker = _SoundThreadWorker(self._feeder, backend_factory)
@@ -456,6 +516,10 @@ class AudioOutput(QObject):
 
     def set_volume(self, value: float):
         self._feeder.post('volume', value)
+
+    def set_eq(self, gains, on: bool):
+        """The equalizer: ten gains in dB (``eq_presets.BANDS`` order) and whether it is on."""
+        self._feeder.post('eq', tuple(gains), bool(on))
 
     def stop(self):
         self._feeder.post('stop')
