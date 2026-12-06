@@ -419,7 +419,9 @@ def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_setti
 
 def test_update_uses_pip_when_ytdlp_came_from_pip(monkeypatch, tmp_path):
     script = tmp_path / 'yt-dlp'
-    script.write_text('#!/bin/sh\nprint(1)\n')       # stands in for pip's script, which names its Python here
+    python = tmp_path / 'py'
+    python.write_text('')
+    script.write_text(f'#!{python}\nprint(1)\n')       # like pip's script: its first line names its Python
     calls = []
 
     def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None, cwd=None):
@@ -433,7 +435,7 @@ def test_update_uses_pip_when_ytdlp_came_from_pip(monkeypatch, tmp_path):
     monkeypatch.setattr(logic.proc, 'exe', lambda name: str(script))
     monkeypatch.setattr(logic.proc, 'stream', fake_stream)
     assert logic.update_ytdlp() == 'Successfully installed yt-dlp-2030.1.1'
-    assert calls[1] == ['/bin/sh', '-m', 'pip', 'install', '-U', 'yt-dlp']
+    assert calls[1] == [str(python), '-m', 'pip', 'install', '-U', 'yt-dlp']
 
 
 def test_update_explains_pip_when_python_unknown(monkeypatch, tmp_path):
