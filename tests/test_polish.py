@@ -2,6 +2,8 @@
 
 Hidden windows only; key presses are sent to the window by the test, never to the real keyboard.
 """
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QScrollArea
@@ -44,16 +46,19 @@ def test_ctrl_numbers_switch_tools_and_open_settings(qtbot, window):
     press(qtbot, window, 'Ctrl+4')
     assert window.tabs.currentIndex() == 3
     press(qtbot, window, 'Ctrl+5')
+    assert titles[window.tabs.currentIndex()] == 'Player'
+    press(qtbot, window, 'Ctrl+6')
     assert titles[window.tabs.currentIndex()] == 'Settings'
     press(qtbot, window, 'Ctrl+1')
     assert window.tabs.currentIndex() == 0
     assert shortcut_text('Ctrl+1') in window.tabs.buttons[0].toolTip()
-    assert shortcut_text('Ctrl+5') in window.tabs.buttons[-1].toolTip()
+    assert shortcut_text('Ctrl+5') in window.tabs.buttons[4].toolTip()
+    assert shortcut_text('Ctrl+6') in window.tabs.buttons[-1].toolTip()
     if system.IS_MAC:
         assert shortcut_text('Ctrl+1') == '⌘1'          # Qt turns Ctrl into the Cmd key on a Mac
 
 
-@pytest.mark.parametrize('tool', ['library', 'converter', 'analyzer'])
+@pytest.mark.parametrize('tool', ['library', 'converter', 'analyzer', 'player'])
 def test_ctrl_o_adds_files_on_the_page_shown(qtbot, window, tool):
     press(qtbot, window, 'Ctrl+O')                      # Download has no Ctrl+O: nothing opens
     assert opened == []
@@ -113,3 +118,20 @@ def test_texts_fit_the_system(window):
     assert ('brew install deno' in page.deno.text()) == system.IS_MAC
     texts = [label.text() for label in page.findChildren(type(page.deno))]
     assert not [t for t in texts if 'few minutes' in t]
+
+
+def test_player_keys_work_only_while_the_player_is_shown(qtbot, window):
+    player = window.tool_widgets['player']
+    press(qtbot, window, 'Space')                       # another page is shown: nothing happens
+    assert player.status.text() == ''
+    window.show_tool('player')
+    press(qtbot, window, 'Space')
+    assert player.status.text() == 'Add songs to the list first.'
+    from tools.player import logic
+    player.queue.add([logic.PlayerTrack(Path('/music/a.mp3'), 'a', length=100.0)])
+    player._refill()
+    skipped = []
+    player.skip = skipped.append
+    press(qtbot, window, 'Right')
+    press(qtbot, window, 'Left')
+    assert skipped == [5, -5]

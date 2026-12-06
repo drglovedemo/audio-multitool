@@ -222,9 +222,9 @@ class MainWindow(QMainWindow):
                 self.tabs.setTabToolTip(index, spec.description)
 
     def _add_shortcuts(self):
-        """Ctrl+1 … Ctrl+4: the tools in sidebar order; Ctrl+5: Settings (Cmd on a Mac)."""
+        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings (Cmd on a Mac)."""
         settings_index = self.tabs.count() - 1
-        pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(4, settings_index))] + [('Ctrl+5', settings_index)]
+        pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(5, settings_index))] + [(f'Ctrl+{settings_index + 1}', settings_index)]
         for keys, index in pairs:
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
@@ -320,6 +320,10 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.jobs.cancel_all()
+        for widget in self.tool_widgets.values():       # e.g. the Player stops its sound and ffmpeg
+            stop = getattr(widget, 'shutdown', None)
+            if stop:
+                stop()
         event.accept()
 
 

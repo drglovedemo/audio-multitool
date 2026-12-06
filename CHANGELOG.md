@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.45 — 6 December 2026
+
+- **New: Player.** A fifth page in the sidebar, after BPM & Key. Add songs (**Add files…**, **Add folder…**, or drop them on the window) and play them: play/pause, previous and next, a seek bar (click or drag; hover to see the time), volume, shuffle and repeat. The song playing shows its cover, title, artist and album, and **Edit tags** opens it in Library & Tags. Videos from the `Videos` folder play too (sound only).
+- Keys on the Player page: **Space** plays or pauses, **Left** and **Right** go 5 seconds back or forward, **Ctrl+O** adds files.
+- The Player only reads your files; it never changes them. Volume, shuffle and repeat are remembered; the list is not (it starts empty each time).
+- A song that cannot be played is named in a plain message and the next one starts. If the sound output goes away, it follows your computer's new output (for example when AirPods go into their case).
+- **Settings moved from Ctrl+5 to Ctrl+6** (Cmd+6 on a Mac), because Ctrl+5 now opens the Player.
+- Settings → Advanced → Run tests has a new "Player" set.
+- Not there yet: the equalizer, and Play buttons in the other pages (both planned).
+
 ## V3.35 — 6 December 2026
 
 - **Fixed on the Mac: SoundCloud artwork could not be downloaded.** The Python used on the Mac has no list of trusted websites of its own, so every secure image download was refused. The app now uses the list that comes with macOS. Security checks stay fully on. Windows was not affected.

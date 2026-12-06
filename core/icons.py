@@ -1,7 +1,7 @@
 """Sidebar icons drawn in code (simple line icons), for computers without the Windows icon font."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 
 
@@ -46,8 +46,70 @@ def _settings(p: QPainter):
         p.drawEllipse(QPointF(x, y), 2.4, 2.4)
 
 
+def _player(p: QPainter):
+    p.drawPath(_lines([(8, 5), (19, 12), (8, 19), (8, 5)]))
+
+
+# Transport icons for the Player page. Solid shapes are filled in the icon's colour.
+def _fill(p: QPainter):
+    p.setBrush(p.pen().color())
+
+
+def _play(p: QPainter):
+    _fill(p)
+    p.drawPath(_lines([(8, 5), (19, 12), (8, 19), (8, 5)]))
+
+
+def _pause(p: QPainter):
+    _fill(p)
+    p.drawRect(QRectF(6.5, 5, 3.6, 14))
+    p.drawRect(QRectF(13.9, 5, 3.6, 14))
+
+
+def _previous(p: QPainter):
+    _fill(p)
+    p.drawLine(QPointF(6, 5.5), QPointF(6, 18.5))
+    p.drawPath(_lines([(19, 5.5), (9, 12), (19, 18.5), (19, 5.5)]))
+
+
+def _next(p: QPainter):
+    _fill(p)
+    p.drawLine(QPointF(18, 5.5), QPointF(18, 18.5))
+    p.drawPath(_lines([(5, 5.5), (15, 12), (5, 18.5), (5, 5.5)]))
+
+
+def _shuffle(p: QPainter):
+    p.drawPath(_lines([(3.5, 7), (8, 7), (15, 17), (19.5, 17)], [(3.5, 17), (8, 17), (10.2, 14)],
+                      [(12.8, 10), (15, 7), (19.5, 7)], [(17, 4.5), (19.8, 7), (17, 9.5)],
+                      [(17, 14.5), (19.8, 17), (17, 19.5)]))
+
+
+def _repeat_path(p: QPainter):
+    p.drawPath(_lines([(5, 11), (5, 8.5), (7, 7), (18, 7)], [(15.5, 4.5), (18.5, 7), (15.5, 9.5)],
+                      [(19, 13), (19, 15.5), (17, 17), (6, 17)], [(8.5, 14.5), (5.5, 17), (8.5, 19.5)]))
+
+
+def _repeat(p: QPainter):
+    _repeat_path(p)
+
+
+def _repeat_one(p: QPainter):
+    _repeat_path(p)
+    p.drawLine(QPointF(11.2, 10.8), QPointF(12.4, 10.2))
+    p.drawLine(QPointF(12.4, 10.2), QPointF(12.4, 14))
+
+
+def _speaker(p: QPainter):
+    _fill(p)
+    p.drawPath(_lines([(4, 9.5), (8, 9.5), (13, 5.5), (13, 18.5), (8, 14.5), (4, 14.5), (4, 9.5)]))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawArc(QRectF(11, 8, 8, 8), -50 * 16, 100 * 16)
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
-        'analyzer': _analyzer, 'settings': _settings}
+        'analyzer': _analyzer, 'settings': _settings, 'player': _player,
+        'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
+        'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:

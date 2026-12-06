@@ -66,7 +66,7 @@ FONT = '' if system.IS_MAC else "font-family: 'Segoe UI Variable Text', 'Segoe U
 FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
 MONO = 'Menlo, monospace' if system.IS_MAC else "Consolas, 'Cascadia Mono', monospace"
 ICON_FONT = ['Segoe Fluent Icons', 'Segoe MDL2 Assets']   # built into Windows 10/11
-ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': '', 'audiotools': '',
+ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': '', 'player': '', 'audiotools': '',
          'health': '', 'settings': '', 'activity': '', 'warning': ''}
 
 
@@ -116,6 +116,15 @@ QPushButton[role="primary"]:disabled {{ background: {p['raised']}; color: {p['fa
 QPushButton[role="ghost"] {{ background: transparent; border: 1px solid {p['line']}; color: {p['muted']}; }}
 QPushButton[role="ghost"]:hover {{ background: {p['hover']}; border-color: {p['border']}; color: {p['text']}; }}
 QPushButton[role="ghost"]:disabled {{ background: transparent; border-color: transparent; }}
+QPushButton[role="icon"] {{ background: transparent; border: 1px solid transparent; padding: 6px 10px; }}
+QPushButton[role="icon"]:hover {{ background: {p['hover']}; border-color: {p['border']}; }}
+QPushButton[role="icon"]:disabled {{ border-color: transparent; }}
+QSlider::groove:horizontal {{ background: {p['faint']}; height: 4px; border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: {p['primary']}; height: 4px; border-radius: 2px; }}
+QSlider::handle:horizontal {{ background: {p['text']}; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }}
+QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {p['border']}; }}
+QSlider::handle:horizontal:disabled {{ background: {p['faint']}; }}
+QSlider:focus {{ border: 1px solid {p['primary']}; }}
 QPushButton[role="danger"] {{ background: transparent; border: 1px solid {p['border']}; color: {p['text']}; }}
 QPushButton[role="danger"]:hover {{ background: {mix(p['background'], p['danger'], 0.25)};
     border-color: {p['danger']}; }}

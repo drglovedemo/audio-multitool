@@ -8,6 +8,7 @@ import pytest
 from app import registry
 from conftest import make_tone
 from core.errors import MediaError
+from tools.player import logic
 from tools.player.logic import REPEAT_ALL, REPEAT_ONE, PlayerTrack, Queue, load_track
 
 
@@ -52,9 +53,32 @@ def test_load_track_of_a_damaged_file_is_a_plain_error(tmp_path):
         load_track(path)
 
 
-def test_the_player_is_not_in_the_sidebar_yet():
+def test_the_player_is_in_the_sidebar_after_bpm_and_key():
     found = {tool.name: tool for tool in registry.discover()}
-    assert 'player' not in found                      # TOOL = None until phase 2: skipped, not an error page
+    assert found['player'].spec.order == 50 and found['player'].spec.order > found['analyzer'].spec.order
+    assert registry.widget_class(found['player'].spec).__name__ == 'PlayerTab'
+
+
+def test_time_text():
+    assert [logic.time_text(x) for x in (None, -1, 0, 5.9, 65, 3599, 3725)] == ['', '', '0:00', '0:05', '1:05', '59:59', '1:02:05']
+
+
+def test_remembered_settings_are_always_valid(isolated_settings):
+    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off'}
+    logic.save_options(volume=250, shuffle='yes', repeat='sideways')
+    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off'}
+    logic.save_options(volume='loud')
+    assert logic.options()['volume'] == 80
+
+
+def test_load_many_keeps_the_order_and_explains_what_it_skipped(tmp_path, fixture_dir):
+    folder = tmp_path / 'm'
+    folder.mkdir()
+    for name in ('b.mp3', 'a.wav'):
+        make_tone(folder / name, seconds=1.0)
+    tracks, notes = logic.load_many([folder, fixture_dir / 'red.jpg', tmp_path / 'gone.mp3'])
+    assert [t.path.name for t in tracks] == ['a.wav', 'b.mp3']
+    assert any('red.jpg' in note for note in notes) and any('gone.mp3 (not found)' in note for note in notes)
 
 
 # --- moving through the list ------------------------------------------------------------------------

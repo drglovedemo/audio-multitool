@@ -23,6 +23,7 @@ SUITES = {
     'Library & Tags': ['tools/library/tests'],
     'Convert': ['tools/converter/tests'],
     'BPM & Key': ['tools/analyzer/tests'],
+    'Player': ['tools/player/tests'],
     'App and shared parts': ['tests'],
 }
 
