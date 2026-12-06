@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.7 (6 December 2026; Player phase 6, hardening: output changes and failures, odd output formats, bad files, stale events; branch `player-6-hardening`).
+Last updated: V3.7 (6 December 2026; Player phase 6, hardening: output changes and failures, odd output formats, bad files, stale events; owner's check passed on Mac and Windows; branch `player-6-hardening`).
 
 ---
 
