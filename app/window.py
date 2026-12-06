@@ -6,9 +6,9 @@ import threading
 import traceback
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QGuiApplication, QIcon
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QPlainTextEdit,
-                               QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
+                               QPlainTextEdit, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
 from core import icons, proc, safety, settings, theme
@@ -17,7 +17,7 @@ from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
-from core.widgets import add_shortcut, confirm, glyph_icon, label, page
+from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
 
 from . import registry
 from .activity import ActivityDrawer, BottomBar, LogView
@@ -86,6 +86,8 @@ class Navigator(QObject):
         item.setProperty('nav', True)
         item.setCheckable(True)
         item.setCursor(Qt.CursorShape.PointingHandCursor)
+        item.setAccessibleName(title)           # the shown text starts with spaces (they make room for the icon)
+        tab_focus(item)
         if icon:
             item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
@@ -105,6 +107,7 @@ class Navigator(QObject):
         arrow = QToolButton(item)
         arrow.setProperty('navmenu', True)
         arrow.setCursor(Qt.CursorShape.PointingHandCursor)
+        tab_focus(arrow)
         arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16)))
         arrow.setIconSize(QSize(16, 16))
         arrow.setToolTip(menu_label or 'More')
@@ -231,6 +234,8 @@ class MainWindow(QMainWindow):
         content.addWidget(self.stack, 1)
         self.drawer = ActivityDrawer(self.jobs, self.log_view)
         self.drawer.setVisible(False)
+        self._focus_before_drawer = None        # where the focus was when Activity opened (keyboard users only)
+        add_shortcut(self.drawer, 'Escape', self.toggle_drawer).setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         content.addWidget(self.drawer)
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
@@ -249,6 +254,9 @@ class MainWindow(QMainWindow):
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         QTimer.singleShot(1500, self.sweep_temp_folders)
+        # Without this Qt gives the opening focus to the first button it finds (Activity), whose keyboard ring would
+        # show before anyone touched the keyboard. The first Tab press then starts from the top of the window.
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # ----- tools -----
     def load_tools(self):
@@ -322,8 +330,22 @@ class MainWindow(QMainWindow):
             self.sink.write(traceback.format_exc())
 
     def toggle_drawer(self):
-        self.drawer.setVisible(not self.drawer.isVisible())
-        self.bottom_bar.set_open(self.drawer.isVisible())
+        """Open or close Activity. Opening moves the keyboard focus into it; closing gives the focus back to
+        where it was (the Activity button if that control is gone), so keyboard users never lose their place."""
+        opening = not self.drawer.isVisible()
+        keyboard = self.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange) or QAccessible.isActive()
+        if opening and keyboard:                # with the mouse, the focus stays where it is
+            self._focus_before_drawer = QApplication.focusWidget() or self.bottom_bar.button
+        self.drawer.setVisible(opening)
+        self.bottom_bar.set_open(opening)
+        if opening:
+            if keyboard:
+                self.drawer.focus_content()
+            return
+        before, self._focus_before_drawer = self._focus_before_drawer, None
+        if before is not None:
+            usable = before.isVisible() and before.isEnabled()
+            (before if usable else self.bottom_bar.button).setFocus(Qt.FocusReason.TabFocusReason)
 
     # ----- drag and drop (files, folders or web links) -----
     def dragEnterEvent(self, event):

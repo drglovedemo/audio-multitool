@@ -55,7 +55,12 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key, Player) |
 | Space | Play / pause (Player) |
 | Left / Right | Back / forward 5 seconds (Player) |
+| Enter | Play the selected song (Player); opens or closes a selected folder |
+| Tab | Move to the next button or list; the one you are on gets an outline |
+| Esc | Close Activity, when you are inside it |
 | Ctrl+S | Save all changes (Library & Tags) |
+
+Space and Left / Right work for the control you have moved onto with Tab. For example, Space presses a button, and Left / Right move a slider (volume, equalizer, seek bar) or open and close a folder in the list. In the seek bar, Left / Right move 5 seconds, Page Up / Page Down 30 seconds, and Home goes to the start.
 
 ## Output folder
 

@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QPlainTextEdit, QProgressBar, QPushButton,
                                QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import jobs as jobs_module
 from core import theme
-from core.widgets import button, label, set_role
+from core.widgets import button, label, set_role, tab_focus
 
 
 class ActivityPanel(QWidget):
@@ -21,6 +21,7 @@ class ActivityPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.tree = QTreeWidget()
+        self.tree.setAccessibleName('Jobs')
         self.tree.setRootIsDecorated(False)
         self.tree.setHeaderLabels(['Job', 'Status', 'Progress', ''])
         self.tree.setAlternatingRowColors(True)
@@ -45,6 +46,7 @@ class ActivityPanel(QWidget):
         bar.setRange(0, 100)
         bar.setTextVisible(False)
         bar.setProperty('role', 'thin')
+        bar.setAccessibleName(f'Progress of {job.title}')
         holder = QWidget()
         box = QHBoxLayout(holder)
         box.setContentsMargins(4, 0, 12, 0)
@@ -52,6 +54,9 @@ class ActivityPanel(QWidget):
         self.tree.setItemWidget(item, 2, holder)
         cancel = QPushButton('Cancel')
         cancel.setProperty('role', 'ghost')
+        cancel.setAccessibleName(f'Cancel job: {job.title}')
+        cancel.setToolTip(f'Cancel: {job.title}')
+        tab_focus(cancel)
         cancel.clicked.connect(job.cancel)
         self.tree.setItemWidget(item, 3, cancel)
         self.items[job] = item
@@ -94,6 +99,7 @@ class LogView(QPlainTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('Log')
+        self.setAccessibleName('Technical log')
         self.setReadOnly(True)
         self.setMaximumBlockCount(5000)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
@@ -113,19 +119,29 @@ class ActivityDrawer(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 8, 20, 8)
         self.panel = ActivityPanel(manager)
-        tabs = QTabWidget()
+        self.tabs = tabs = QTabWidget()
+        tabs.setAccessibleName('Activity')
         tabs.setDocumentMode(True)
         tabs.addTab(self.panel, 'Jobs')
         tabs.addTab(log_view, 'Log')
         corner = QWidget()
         corner_box = QHBoxLayout(corner)
         corner_box.setContentsMargins(0, 0, 0, 4)
-        corner_box.addWidget(button('Cancel all', manager.cancel_all, 'ghost'))
-        corner_box.addWidget(button('Clear finished', self.panel.clear_finished, 'ghost'))
+        cancel_all = button('Cancel all', manager.cancel_all, 'ghost')
+        cancel_all.setAccessibleName('Cancel all running jobs')
+        clear = button('Clear finished', self.panel.clear_finished, 'ghost')
+        clear.setAccessibleName('Clear finished jobs from the list')
+        corner_box.addWidget(cancel_all)
+        corner_box.addWidget(clear)
         tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
         layout.addWidget(tabs)
         # Backwards-compatible names
         self.tree = self.panel.tree
+
+    def focus_content(self):
+        """Put the keyboard focus on what the open tab shows (the job list or the log)."""
+        shown = self.tabs.currentWidget()
+        (self.tree if shown is self.panel else shown).setFocus(Qt.FocusReason.TabFocusReason)
 
 
 class BottomBar(QFrame):
@@ -140,6 +156,8 @@ class BottomBar(QFrame):
         self._message = ''
         self._error = False
         self._message_after = None
+        self._message_serial = 0            # counts show_message calls, so the same words twice are announced twice
+        self._announced = None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 0, 12, 0)
         layout.setSpacing(12)
@@ -165,11 +183,17 @@ class BottomBar(QFrame):
 
     def show_message(self, text: str, error: bool = False):
         self._message, self._error = text, error
+        self._message_serial += 1
         self._message_after = self._last_finished()     # newer jobs replace this message
         self.refresh()
 
     def set_open(self, opened: bool):
+        self._show_button(opened)
+
+    def _show_button(self, opened: bool):
+        """The button's words, and what a screen reader says instead of the ▾ sign."""
         self.button.setText(self._button_text() + ('  ▾' if opened else ''))
+        self.button.setAccessibleName(self._button_text().replace(' · ', ', ') + (', shown' if opened else ', hidden'))
 
     def _button_text(self) -> str:
         running = len(self.manager.active())
@@ -197,13 +221,27 @@ class BottomBar(QFrame):
             if last is not None and last.state == jobs_module.FAILED:
                 self.text.setText(f'{last.title} failed: {last.message}')
                 set_role(self.text, 'error')
+                self._announce(('job', id(last)))
             elif last is not None and last.state == jobs_module.DONE and last.message:
                 self.text.setText(f'{last.title} · {last.message}')
                 set_role(self.text, 'dim')
+                self._announce(('job', id(last)))
             else:
                 self.text.setText(self._message)
                 set_role(self.text, 'error' if self._error else 'dim')
-        self.button.setText(self._button_text() + ('  ▾' if opened else ''))
+                self._announce(('message', self._message_serial))
+        self._show_button(opened)
+
+    def _announce(self, key):
+        """Tell a screen reader about a finished job or a new message, once. Progress while a job runs is never
+        announced (this is only reached when nothing is running)."""
+        if key != self._announced and self.text.text():
+            self._announced = key
+            self._alert()
+
+    def _alert(self):
+        if QAccessible.isActive():
+            QAccessible.updateAccessibility(QAccessibleEvent(self.text, QAccessible.Event.Alert))
 
     # The window's message API (also used by tests)
     def currentMessage(self) -> str:

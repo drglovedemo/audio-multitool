@@ -240,6 +240,9 @@ def test_album_dialog(qtbot, tab, fixture_dir):
     qtbot.addWidget(dialog)
     qtbot.waitUntil(lambda: dialog.tracks.count() == 3, timeout=10000)
     assert dialog.name.text() == 'Soulhack' and dialog.ok_button.isEnabled()
+    assert dialog.name.accessibleName() == 'Album name' and dialog.tracks.accessibleName() == 'Tracks to include in the album'
+    assert [b.accessibleName() for b in (dialog.up_button, dialog.down_button)] == [
+        'Move the selected track up', 'Move the selected track down']                  # UX-08
     assert dialog.status.text() == '3 of 3 track(s) selected'
     assert str(tab.ctx.guard().root / 'Albums' / 'Soulhack') in dialog.where.text()
     dialog.tracks.item(1).setCheckState(Qt.CheckState.Unchecked)

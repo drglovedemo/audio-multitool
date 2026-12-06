@@ -25,7 +25,8 @@ from .eq_ui import EqPanel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
-SKIP_SECONDS = 5
+SKIP_SECONDS = 5                    # Left / Right
+PAGE_SECONDS = 30                   # Page Up / Page Down on the seek bar
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
 NO_SONGS = 'Add songs to the list first.'
@@ -41,14 +42,40 @@ def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
 
 class SeekSlider(QSlider):
     """A seek bar: a click jumps there, dragging moves, and hovering shows the time you would jump to.
-    Positions are milliseconds. ``sought(ms)`` is emitted when the mouse is let go."""
+    Positions are milliseconds. ``sought(ms)`` is emitted when the mouse is let go, or after a key: Left/Right
+    (and Down/Up) move 5 seconds, Page Down/Page Up 30 seconds, Home goes to the start. A screen reader is told
+    the time ("1:05 of 3:40") instead of the raw milliseconds."""
     sought = Signal(int)
 
     def __init__(self):
         super().__init__(Qt.Orientation.Horizontal)
         self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)         # Left/Right belong to the page (5 seconds)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)    # the Tab key only: a mouse click leaves no outline behind
+        self.setSingleStep(SKIP_SECONDS * 1000)
+        self.setPageStep(PAGE_SECONDS * 1000)
+        self._spoken = ''
+        self.valueChanged.connect(self._describe)
+        self.rangeChanged.connect(self._describe)
         self.setRange(0, 0)
+
+    def _describe(self, *_):
+        text = (f'{logic.time_text(self.value() / 1000)} of {logic.time_text(self.maximum() / 1000)}'
+                if self.maximum() > 0 else '')
+        if text != self._spoken:                    # changes once a second, not with every little movement
+            self._spoken = text
+            self.setAccessibleDescription(text)
+
+    def keyPressEvent(self, event):
+        key = event.key()
+        moves = {Qt.Key.Key_Left: -SKIP_SECONDS, Qt.Key.Key_Down: -SKIP_SECONDS, Qt.Key.Key_Right: SKIP_SECONDS,
+                 Qt.Key.Key_Up: SKIP_SECONDS, Qt.Key.Key_PageDown: -PAGE_SECONDS, Qt.Key.Key_PageUp: PAGE_SECONDS}
+        if self.maximum() <= 0 or not (key in moves or key == Qt.Key.Key_Home):
+            event.ignore()                          # End is left out on purpose: it would jump past the last second
+            return
+        at = 0 if key == Qt.Key.Key_Home else min(max(self.value() + moves[key] * 1000, 0), self.maximum())
+        self.setValue(at)
+        self.sought.emit(at)
+        event.accept()
 
     def _value_at(self, x: float) -> int:
         return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), int(x), max(1, self.width()))
@@ -210,6 +237,8 @@ class PlayerTab(QWidget):
         self.table.setMinimumHeight(40)             # the list gives way when the equalizer is open on a small window
         self.table.setIconSize(QSize(14, 14))
         self.table.itemDoubleClicked.connect(self._double_clicked)
+        for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
+            add_shortcut(self.table, keys, self._play_current).setContext(Qt.ShortcutContext.WidgetShortcut)
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, 'Add songs to play them — or drop them on this window.')
@@ -341,6 +370,14 @@ class PlayerTab(QWidget):
 
     def _double_clicked(self, item, _column=0):
         if not isinstance(item, GroupItem):             # a folder row opens and closes
+            self.play_track(item.payload)
+
+    def _play_current(self):
+        """Enter in the list: play the focused song; on a folder row, open or close it."""
+        item = self.table.currentItem()
+        if isinstance(item, GroupItem):
+            item.setExpanded(not item.isExpanded())
+        elif item is not None:
             self.play_track(item.payload)
 
     def remove_selected(self):

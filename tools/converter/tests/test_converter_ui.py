@@ -138,3 +138,16 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_songs(qtbot, tab, s
     tab.remove_selected()
     assert [item.path.name for item in tab.items] == ['tone.wav'] and tree.topLevelItemCount() == 1
     assert tree.groups() == []                                     # the emptied folder row goes too
+
+
+def test_a_warning_status_is_shown_in_the_readable_warning_colour_not_the_dark_edit_tint(qtbot, tab, sources):
+    from core import theme
+    tab.load([sources / 'tone.wav'])
+    wait(qtbot, tab)
+    song = tab.table.songs()[0]
+    tab._row_status(0, f'{logic.WARNING_STATUS} → tone.mp3: output is shorter than the original')
+    assert song.foreground(2).color().name() == theme.WARNING
+    assert song.foreground(2).color().name() != theme.CHANGED     # CHANGED is a background tint (1.5:1 on the table)
+    tab._row_status(0, 'Failed: x')
+    assert song.foreground(2).color().name() == theme.ERROR
+
