@@ -10,9 +10,9 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 5 built (6 December 2026, branch `player-5-live-eq`, **V3.65**): the live equalizer in the Player. Phases 0-4 are
-done. Phase 5 is **waiting for the owner's listening check** (section 4, phase 5) on the Mac and the Windows PC; it is not
-done until they report. Phase 6 is not started.
+**Status:** phase 5 done (6 December 2026, branch `player-5-live-eq`, **V3.65**): the live equalizer in the Player. The owner's
+listening check passed on the Mac and the Windows PC. Phases 0-5 are done. Next: phase 6 (not started). The branch is merged into
+`main` only when the owner says yes.
 
 ---
 
@@ -232,7 +232,7 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
       EQ (exact copy of the input), remembered settings load, accessible names.
 - [x] Docs as in phase 2.
 
-**Listening check (ask the owner to run it on both computers, with headphones and speakers, and report back) — NOT YET DONE, waiting for the owner:**
+**Listening check (ask the owner to run it on both computers, with headphones and speakers, and report back) — PASSED on both computers (owner's report, 6 December 2026):**
 1. Play a song and drag the 62 Hz slider up and down: bass changes within a fraction of a second,
    with no click or crackle.
 2. Drag fast, and drag with the window being resized.
@@ -395,22 +395,21 @@ passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so 
 **Phase 5 (6 December 2026).** Built `eq_presets.py`, `eq_ui.py`, the EQ path in `output.Feeder`, and the panel in the page. The
 whole suite passes on the Mac (608 passed, 7 skipped; 34 new tests for phase 5). Played a real MP3 through the **real** Mac output at
 volume 0 (nothing to hear) while changing the sliders and switching the EQ on and off: it ended on time, the last position read
-1.5 s for a 1.5 s song, no dropout was logged, and no ffmpeg was left running. **Nothing has been heard yet: the owner's listening
-check is still to come, on both computers.**
+1.5 s for a 1.5 s song, no dropout was logged, and no ffmpeg was left running. The owner's listening check was then run on both
+computers, with headphones and speakers, and **every step passed** (owner's report, 6 December 2026).
 - **Choices made (all changeable):** EQ is **on** by default (flat), so the first preset or slider the owner touches is heard at once;
   the limiter is on whenever the EQ is on. **EQ off = bypass**: the sliders ramp to flat (no click), and once flat the sound skips the
   equalizer entirely, so it is an exact copy (this answers the question phase 4 left: "off" does not keep the limiter, which is how the
   app sounded before V3.65). Moving a slider or choosing a preset while the EQ is off does **not** switch it on (the sliders are
   dimmed to show it). The panel's header row (Show equalizer, EQ off/on, preset menu, Reset) stays visible; only the ten sliders
   fold away. The sliders-open state is not remembered.
-- **Presets are still the phase 4 starting values.** I cannot hear, so they were not tuned by ear: the owner's check should say
-  which of the six sound wrong, and they are then changed in `eq_presets.py`.
+- **Presets are the phase 4 starting values, unchanged.** The owner heard all six and reported nothing wrong, so they are now fixed.
 - **Slider-to-sound delay, in the tests (fake clock):** the first 10 ms block 15 % quieter arrives within 150 ms of the change
   (40 ms sink + 50 ms ramp, so about 90 ms expected).
 - **First Play with the EQ on starts about 0.4 s later** (real Mac run: "connecting" at 0.10 s, "playing" at 0.55 s) because the sound
   thread waits for numpy and scipy to finish loading, which `AudioOutput` starts as soon as it is created. Later songs are not delayed.
   A very first run after installing (scipy compiling, ~5 s) will be slower once. Not heard or timed on Windows.
-- **Open risk for the listening check:** every seek, new song and device move starts the equalizer with empty filter memory. A seek
-  is already a jump in the waveform, but with +12 dB of bass a small thump might be heard right after a seek (check 5). If it is,
-  the fix is to run a few milliseconds of the new sound through the equalizer before using it.
+- **Risk that did not happen:** every seek, new song and device move starts the equalizer with empty filter memory. A seek
+  is already a jump in the waveform, but with +12 dB of bass a small thump might have been heard right after a seek. The owner
+  heard none (check 6), so no fix is needed; if it ever shows up, run a few milliseconds of the new sound through the equalizer first.
 - **Not done on purpose:** double-click a slider to reset it, a curve graphic, remembering that the sliders were open, a per-band Q.
