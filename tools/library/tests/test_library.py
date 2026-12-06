@@ -436,3 +436,32 @@ def test_own_file_changed_by_another_program_is_not_replaced(sources, guard):
     assert first.path.read_bytes() == changed                     # the changed file was left alone
     assert tags.read_tags(third.path).fields['title'] == 'Third'
     assert len(log) == 1 and 'changed by another program' in log[0]
+
+
+# ---------- V3.2: tags outside the app's fields are listed, not copied ----------
+
+EXTRA = {'lyrics': 'la la la', 'composer': 'Someone', 'REPLAYGAIN_TRACK_GAIN': '-3.2 dB'}
+
+
+@pytest.mark.parametrize('fmt', ['mp3', 'm4a', 'flac', 'ogg', 'opus', 'wma'])
+def test_other_tags_are_named(tmp_path, fmt):
+    from conftest import make_tone
+    path = make_tone(tmp_path / f'extra.{fmt}', seconds=1, metadata={'title': 'T', **EXTRA})
+    names = tags.other_tags(path)
+    assert {'lyrics', 'composer'} <= set(names)
+    assert 'ReplayGain' in names or fmt == 'm4a'       # ffmpeg can't write ReplayGain into M4A
+    assert not {'title', 'Title', 'encoder', 'TSSE', '\xa9too', 'WM/EncodingSettings'} & set(names)
+
+
+def test_export_lists_tags_it_does_not_carry_over(tmp_path, guard):
+    from conftest import make_tone
+    source = make_tone(tmp_path / 'extra.flac', seconds=1, metadata={'title': 'T', **EXTRA})
+    plain = make_tone(tmp_path / 'plain.flac', seconds=1, metadata={'title': 'P'})
+    before = [source.read_bytes(), plain.read_bytes()]
+    results, report = logic.export_many([logic.load_track(source), logic.load_track(plain)], logic.APPLE, guard)
+    extra, ordinary = results
+    assert 'Not carried over: composer, lyrics, ReplayGain' in extra.notes
+    assert not [n for n in ordinary.notes if n.startswith('Not carried over')]
+    assert tags.other_tags(extra.path) == []                       # nothing copied across formats
+    assert 'note: Not carried over: composer, lyrics, ReplayGain' in report.read_text('utf-8')
+    assert [source.read_bytes(), plain.read_bytes()] == before      # sources untouched

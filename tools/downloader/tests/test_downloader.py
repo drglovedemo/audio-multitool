@@ -556,3 +556,99 @@ def test_artwork_only_opens_web_links():
     data, ext, link = logic.best_artwork(info, log=logged.append, fetcher=fetcher)
     assert (data, ext, link) == (png, '.png', 'https://img.example/ok.png')
     assert len(fetched) == 3 and len(logged) == 2
+
+
+# ---------- V3.2: changed yt-dlp output, curly apostrophes, sign-in from a browser ----------
+
+def scripted_ytdlp(lines, code=0):
+    """A yt-dlp that prints ``lines`` (("out"|"err", text)) and exits with ``code``."""
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        for where, text in lines:
+            (on_stdout if where == 'out' else on_stderr)(text)
+        return code
+    return stream
+
+
+@pytest.mark.parametrize('lines, unreadable', [
+    ([], True),                                                          # nothing the app recognises
+    ([('out', '[youtube] jNQXAC9IVRw: Downloading webpage'), ('out', 'Something new yt-dlp prints')], True),
+    ([('out', '[download] jNQXAC9IVRw: has already been recorded in the archive')], False),
+    ([('out', '[download] /x/Song.m4a has already been downloaded')], False),
+    ([('err', 'ERROR: [youtube] x: Video unavailable')], False),
+])
+def test_success_without_any_recognised_output_is_explained(guard, monkeypatch, lines, unreadable):
+    monkeypatch.setattr(logic.proc, 'stream', scripted_ytdlp(lines))
+    result = logic.download(logic.Request(ZOO), guard)
+    assert (logic.UNREADABLE in result.errors) == unreadable
+    if unreadable:
+        assert result.errors == ['yt-dlp finished but the app could not understand its output. Try Update yt-dlp.']
+
+
+@pytest.mark.parametrize('line, expected', [
+    ('ERROR: [youtube] x: Sign in to confirm you’re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
+    ('ERROR: [youtube] x: Sign in to confirm you‘re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
+    ('ERROR: [youtube] x: Sign in to confirm your age', 'Age-restricted (needs a signed-in account)'),
+])
+def test_curly_apostrophes_are_matched(line, expected):
+    assert logic.friendly_error(line) == expected
+
+
+def test_browser_list_comes_from_the_system_module():
+    from core import system
+    names = [name for name, _ in system.COOKIE_BROWSERS]
+    assert names[:4] == ['chrome', 'firefox', 'edge', 'brave']
+    assert ('safari' in names) == system.IS_MAC
+
+
+def test_cookies_from_browser_only_when_chosen(tmp_path, isolated_settings):
+    args = logic.build_command(logic.Request(ZOO), tmp_path, tmp_path, ytdlp='yt-dlp', ffmpeg='ffmpeg')
+    assert '--cookies-from-browser' not in args                         # default: unchanged
+    isolated_settings.set('cookies_browser', 'firefox')
+    args = logic.build_command(logic.Request(ZOO), tmp_path, tmp_path, ytdlp='yt-dlp', ffmpeg='ffmpeg')
+    at = args.index('--cookies-from-browser')
+    assert args[at + 1] == 'firefox' and at < args.index('--')
+    isolated_settings.set('cookies_browser', 'netscape')                 # not a browser this computer offers
+    args = logic.build_command(logic.Request(ZOO), tmp_path, tmp_path, ytdlp='yt-dlp', ffmpeg='ffmpeg')
+    assert '--cookies-from-browser' not in args
+
+
+@pytest.mark.parametrize('line, words', [
+    ('ERROR: could not find chrome cookies database in "C:\\Users\\x\\AppData\\Local\\Google\\Chrome\\User Data"',
+     'Could not find the browser’s sign-in data'),
+    ('ERROR: Could not copy Chrome cookie database. See  https://github.com/yt-dlp/yt-dlp/issues/7271 for more info',
+     'Close the browser completely'),
+    ('ERROR: sqlite3.OperationalError: database is locked', 'Close the browser completely'),
+    ("PermissionError: [Errno 1] Operation not permitted: '/Users/x/Library/Containers/com.apple.Safari/Data/"
+     "Library/Cookies/Cookies.binarycookies'", 'Full Disk Access'),
+    ('ERROR: Failed to decrypt with DPAPI. See https://github.com/yt-dlp/yt-dlp/issues/10927', 'encrypted'),
+])
+def test_sign_in_problems_have_plain_messages(guard, monkeypatch, line, words):
+    monkeypatch.setattr(logic.proc, 'stream', scripted_ytdlp([('err', line)], code=1))
+    result = logic.download(logic.Request(ZOO), guard)
+    assert len(result.errors) == 1 and words in result.errors[0]
+
+
+def test_cookie_values_never_reach_the_log():
+    logged = []
+    parser = logic.OutputParser(logic.Result('u'), log=logged.append)
+    parser.stderr('[debug] Request headers: Cookie: SID=secret-value; HSID=other-secret')
+    parser.stdout('Set-Cookie: VISITOR_INFO=secret-value')
+    assert logged and not [line for line in logged if 'secret' in line]
+    assert all('[hidden]' in line for line in logged)
+
+
+@pytest.mark.gui
+def test_sign_in_setting_on_the_settings_page(qtbot, isolated_settings):
+    from app.settings_page import SettingsPage
+    from core import system
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    page = SettingsPage(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(page)
+    combo = page.cookies_browser
+    assert combo.currentData() == '' and combo.itemText(0) == 'None'
+    assert [combo.itemData(i) for i in range(1, combo.count())] == [n for n, _ in system.COOKIE_BROWSERS]
+    combo.setCurrentIndex(combo.findData('firefox'))
+    assert isolated_settings.get('cookies_browser') == 'firefox' and logic.cookies_browser() == 'firefox'

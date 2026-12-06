@@ -89,6 +89,26 @@ class SettingsPage(QWidget):
         grid.addWidget(check, len(proc.TOOLS) + 1, 0)
         layout.addWidget(box)
 
+        # --- sign-in for downloads ---
+        box = QGroupBox('Sign-in for downloads')
+        grid = QGridLayout(box)
+        self.cookies_browser = QComboBox()
+        self.cookies_browser.addItem('None', '')
+        for name, shown in system.COOKIE_BROWSERS:
+            self.cookies_browser.addItem(shown, name)
+        self.cookies_browser.setCurrentIndex(max(0, self.cookies_browser.findData(ctx.settings.get('cookies_browser'))))
+        self.cookies_browser.setToolTip('For sites that only work when you are signed in, for example '
+                                        'age-restricted YouTube videos. Sign in to the site in that browser first.')
+        self.cookies_browser.setAccessibleName('Use sign-in from browser')
+        self.cookies_browser.currentIndexChanged.connect(
+            lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
+        grid.addWidget(label('Use sign-in from browser'), 0, 0)
+        grid.addWidget(self.cookies_browser, 0, 1)
+        grid.addWidget(label('The app lets yt-dlp read this browser’s sign-in only while it downloads, and stores '
+                             'nothing but the browser’s name.', 'dim', True), 0, 2)
+        grid.setColumnStretch(2, 1)
+        layout.addWidget(box)
+
         # --- speed ---
         box = QGroupBox('Speed')
         grid = QGridLayout(box)

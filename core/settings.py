@@ -23,6 +23,9 @@ DEFAULTS = {
     # How many files / links are worked on at the same time; 0 = automatic (see core.parallel).
     'parallel_files': 0,
     'parallel_downloads': 3,
+    # Browser whose sign-in yt-dlp may use (a name from system.COOKIE_BROWSERS); '' = none.
+    # Only the name is stored, never any sign-in data.
+    'cookies_browser': '',
 }
 
 

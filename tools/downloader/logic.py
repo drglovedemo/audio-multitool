@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from core import media, parallel, proc, safety, settings, tags
+from core import media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
 TOOL_ID = 'downloader'
@@ -48,6 +48,23 @@ ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,artist,playlist_title,pla
 FILE_PRINT = 'after_move:MT_FILE %(filepath)j'
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
+BROWSER_SETTING = 'Settings → Use sign-in from browser'
+COOKIE_ERRORS = [
+    ('could not find', 'cookies database',
+     f'Could not find the browser’s sign-in data. Check that the browser is installed and that you have '
+     f'signed in to the site with it, or choose another browser in {BROWSER_SETTING}.'),
+    ('unsupported browser', '',
+     f'yt-dlp does not know this browser. Choose another one in {BROWSER_SETTING}.'),
+    ('could not copy', 'cookie database',
+     'The browser is keeping its sign-in data locked. Close the browser completely, then try again.'),
+    ('database is locked', '',
+     'The browser is keeping its sign-in data locked. Close the browser completely, then try again.'),
+    ('operation not permitted', 'cookies',
+     'macOS did not allow reading Safari’s sign-in data. Open System Settings → Privacy & Security → Full Disk '
+     f'Access and turn it on for the app that runs Audio Multitool, or choose another browser in {BROWSER_SETTING}.'),
+    ('failed to decrypt', '',
+     f'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {BROWSER_SETTING}.'),
+]
 ERRORS = [
     ('private video', 'Private video'),
     ('members-only', 'Members-only'),
@@ -166,6 +183,12 @@ class Request:
     thumbnail: bool = True              # embed the site's thumbnail as cover art
 
 
+def cookies_browser() -> str:
+    """The browser chosen in Settings → "Use sign-in from browser", or '' (none, or not on this computer)."""
+    name = str(settings.current().get('cookies_browser') or '')
+    return name if name in dict(system.COOKIE_BROWSERS) else ''
+
+
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
                   ffmpeg: str | None = None, archive: Path | None = None) -> list[str]:
     if request.mode not in ('audio', 'video'):
@@ -197,20 +220,47 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args.append('--no-playlist')
     elif request.playlist == PLAYLIST_ALL:
         args.append('--yes-playlist')
+    browser = cookies_browser()
+    if browser:
+        args += ['--cookies-from-browser', browser]     # yt-dlp reads the sign-in itself; the app never sees it
     args += ['--', request.url]
     return args
 
 
 # ---------- output parsing ----------
 
+UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'
+# Typographic apostrophes some yt-dlp messages use; matched as a plain ' (e.g. "you’re not a bot").
+_APOSTROPHES = str.maketrans({'\u2019': "'", '\u2018': "'", '\u02bc': "'"})
+
+
 def friendly_error(line: str) -> str:
-    text = ANSI.sub('', line)
+    text = ANSI.sub('', line).translate(_APOSTROPHES)
     lower = text.lower()
+    message = cookie_error(lower)
+    if message:
+        return message
     for needle, message in ERRORS:
         if needle in lower:
             return message
     text = re.sub(r'^ERROR:\s*', '', text).strip()
     return text[:200] or 'Failed'
+
+
+def cookie_error(lower: str) -> str:
+    """The plain message for a "sign-in from browser" problem in a lower-case output line, or ''."""
+    for first, second, message in COOKIE_ERRORS:
+        if first in lower and second in lower:
+            return message
+    return ''
+
+
+_COOKIE_HEADER = re.compile(r'((?:set-)?cookie\s*:\s*).*', re.I)
+
+
+def hide_cookies(line: str) -> str:
+    """A log line with any cookie value replaced, so sign-in data never ends up in the log."""
+    return _COOKIE_HEADER.sub(r'\1[hidden]', line)
 
 
 @dataclass
@@ -333,12 +383,14 @@ class OutputParser:
                 item.progress = 100.0
                 self.on_update(item)
                 self.current = None
-            self.log(line)
+            self.log(hide_cookies(line))
 
     def stderr(self, line: str):
         line = ANSI.sub('', line)
-        self.log(line)
-        if line.startswith('ERROR:'):
+        self.log(hide_cookies(line))
+        # A sign-in problem can also arrive as a plain Python error line (e.g. Safari's PermissionError).
+        cookie_trouble = cookie_error(line.translate(_APOSTROPHES).lower())
+        if line.startswith('ERROR:') or (cookie_trouble and cookie_trouble not in self.result.errors):
             message = friendly_error(line)
             self.result.errors.append(message)
             item = self.current
@@ -387,6 +439,10 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
         _record_files(result.files, guard, request.url, log)
     if result.exit_code and not result.errors:
         result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')
+    elif not result.exit_code and not (result.files or result.errors or result.skipped
+                                       or any(i.status.startswith('Skipped') for i in result.items)):
+        # Success, but no file, no "already downloaded" and no error: yt-dlp's output has changed.
+        result.errors.append(UNREADABLE)
     return result
 
 
