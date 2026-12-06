@@ -4,11 +4,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
-                               QMessageBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QMenu, QMessageBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import safety, theme
+from core.bus import play_note
 from core.errors import Cancelled
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
@@ -98,6 +99,8 @@ class AnalyzerTab(QWidget):
             'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
             '(8A–8B), mix well.')
         self.table.doubleClicked.connect(self._reveal)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
         EmptyHint(self.table, 'Add songs to find their BPM and key — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
@@ -105,6 +108,9 @@ class AnalyzerTab(QWidget):
         actions.setSpacing(8)
         self.status = label('', 'dim')
         actions.addWidget(self.status, 1)
+        self.play_button = button('Play', lambda: self.play_selected(True), 'ghost',
+                                  'Play the selected songs in the Player (right-click for Add to queue).')
+        actions.addWidget(self.play_button)
         actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.REPORTS)),
                                  'ghost', 'Open the “Reports” folder, where saved lists go.'))
         self.copy_button = button('Copy results', self.copy_results, 'ghost',
@@ -339,6 +345,27 @@ class AnalyzerTab(QWidget):
         self.table.setRowCount(0)
         self.entries.clear()
         self._set_enabled()
+
+    def _context_menu(self, point):
+        if self.table.rowAt(point.y()) < 0:
+            return
+        menu = QMenu(self)
+        play = QAction('Play', menu)
+        play.triggered.connect(lambda: self.play_selected(True))
+        menu.addAction(play)
+        queue = QAction('Add to queue', menu)
+        queue.triggered.connect(lambda: self.play_selected(False))
+        menu.addAction(queue)
+        menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def play_selected(self, now: bool = True):
+        """Play (or only queue) the selected songs in the Player."""
+        ids = self._ids(self._selected_rows())
+        if not ids:
+            self.status.setText('Select the songs to play first.')
+            return
+        paths = [self.entries[i].path for i in ids]
+        self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
     def _reveal(self, index):
         entry = self.entries.get(self.table.item(index.row(), FILE).data(ID_ROLE))

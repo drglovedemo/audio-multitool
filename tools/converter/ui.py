@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox,
-                               QHBoxLayout, QHeaderView, QLineEdit, QMessageBox, QPlainTextEdit, QTableWidget,
+                               QHBoxLayout, QHeaderView, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import safety, theme
+from core.bus import play_note
 from core.errors import MultitoolError
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
@@ -65,6 +66,8 @@ class ConverterTab(QWidget):
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.doubleClicked.connect(self._reveal)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
         EmptyHint(self.table, 'Add audio or video files to convert — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
@@ -145,6 +148,11 @@ class ConverterTab(QWidget):
         actions.addWidget(self.status, 1)
         actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.CONVERTED)),
                                  'ghost', 'Open the “Converted” folder.'))
+        self.play_button = button('Play', lambda: self.play_outputs(True), 'ghost',
+                                  'Play the converted files in the Player: the selected ones, or all of them '
+                                  '(right-click for Add to queue).')
+        self.play_button.setEnabled(False)
+        actions.addWidget(self.play_button)
         self.send_button = button('Send to Library', self.send_to_library, 'ghost',
                                   'Open the converted files in Library & Tags.')
         self.send_button.setEnabled(False)
@@ -375,6 +383,28 @@ class ConverterTab(QWidget):
         self.items.clear()
         self._set_enabled()
 
+    def _context_menu(self, point):
+        row = self.table.rowAt(point.y())
+        if row < 0 or not self.items[row].output:
+            return                                  # only a finished song can be played
+        menu = QMenu(self)
+        play = QAction('Play', menu)
+        play.triggered.connect(lambda: self.play_outputs(True))
+        menu.addAction(play)
+        queue = QAction('Add to queue', menu)
+        queue.triggered.connect(lambda: self.play_outputs(False))
+        menu.addAction(queue)
+        menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def play_outputs(self, now: bool = True):
+        """Play (or only queue) the converted files of the selected rows, or all converted files."""
+        rows = self._selected_rows() or range(len(self.items))
+        paths = [self.items[row].output for row in rows if self.items[row].output]
+        if not paths:
+            self.status.setText('Nothing converted yet to play. Convert the files first.')
+            return
+        self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+
     def _reveal(self, index):
         output = self.items[index.row()].output
         show_in_explorer(output or self.items[index.row()].path)
@@ -440,6 +470,7 @@ class ConverterTab(QWidget):
                 made.append(output)
         self.outputs.extend(made)
         self.send_button.setEnabled(bool(self.outputs))
+        self.play_button.setEnabled(bool(self.outputs))
         failed = len(result) - len(made)
         self.status.setText(f'Converted {len(made)} file(s) into “{safety.CONVERTED}”.'
                             + (f' {failed} failed — see the Status column.' if failed else ''))

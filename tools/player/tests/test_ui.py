@@ -297,3 +297,28 @@ def test_the_page_costs_nothing_at_startup():
             'print("LOADED", bad)\n')
     done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert 'LOADED []' in done.stdout, done.stdout + done.stderr
+
+
+def test_play_files_from_another_tool_plays_now_or_only_queues(qtbot, make_tab, tmp_path):
+    folder = tmp_path / 'Music'
+    folder.mkdir()
+    for name in ('one.mp3', 'two.mp3', 'three.mp3'):
+        make_tone(folder / name, seconds=1.0)
+    tab = make_tab(seconds=5.0)
+    tab.play_files([folder / 'one.mp3'], True)
+    qtbot.waitUntil(lambda: playing_title(tab) == 'one', timeout=20000)
+    tab.play_files([folder / 'two.mp3'], False)                  # Add to queue: the end, nothing interrupted
+    qtbot.waitUntil(lambda: len(tab.queue) == 2, timeout=20000)
+    assert titles(tab) == ['one', 'two'] and playing_title(tab) == 'one'
+    tab.play_files([folder / 'three.mp3'], True)                 # Play: right after the playing song, and starts
+    qtbot.waitUntil(lambda: playing_title(tab) == 'three', timeout=20000)
+    assert titles(tab) == ['one', 'three', 'two']
+
+
+def test_play_files_with_an_unreadable_file_says_so_and_changes_nothing(qtbot, make_tab, tmp_path):
+    notes = tmp_path / 'notes.txt'
+    notes.write_text('not music')
+    tab = make_tab()
+    tab.play_files([notes], True)
+    qtbot.waitUntil(lambda: 'Nothing to play' in tab.status.text(), timeout=20000)
+    assert len(tab.queue) == 0 and tab.queue.current is None

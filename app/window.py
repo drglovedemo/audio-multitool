@@ -198,6 +198,7 @@ class MainWindow(QMainWindow):
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
         self.bus.files.connect(self.route_files)
+        self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         QTimer.singleShot(1500, self.sweep_temp_folders)
 
@@ -242,6 +243,17 @@ class MainWindow(QMainWindow):
             return
         try:
             handler(paths)
+        except Exception:
+            self.sink.write(traceback.format_exc())
+
+    def route_play(self, paths: list, now: bool):
+        """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
+        handler = getattr(self.tool_widgets.get('player'), 'play_files', None)
+        if handler is None:
+            self.bottom_bar.show_message('The Player is not available, so the song cannot be played.', error=True)
+            return
+        try:
+            handler(paths, now)
         except Exception:
             self.sink.write(traceback.format_exc())
 
