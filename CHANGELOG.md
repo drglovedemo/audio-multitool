@@ -9,6 +9,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.4 — 6 December 2026
+
+The fifth part of the UI audit: exporting no longer saves anything before you say so.
+
+- **Export for Apple Music / Spotify opens its window first.** Before, clicking Export saved your tag edits straight away, so pressing Cancel in the window still left them saved. Now Cancel really means nothing happened: no file is written and your edits are still waiting to be saved.
+- **Only the ticked tracks are saved**, right after you confirm. Tracks you untick in the window keep their unsaved edits.
+- **The window tells you.** When a ticked track has unsaved edits, an amber note says they will be saved, and the button reads **Save edits and export**.
+- If a file cannot be saved, the app names it and asks whether to export the others, as before.
+
+---
+
 ## V4.3 — 6 December 2026
 
 The fourth part of the UI audit: downloading something again does what you first asked for, and never skips.

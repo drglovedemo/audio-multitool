@@ -103,6 +103,10 @@ class ExportDialog(QDialog):
         layout.addWidget(self.explicit)
         layout.addWidget(label(EXPLICIT_TIPS[target.key], 'dim', wrap=True))
 
+        self.save_note = label('', 'warning', wrap=True)     # unsaved edits of ticked tracks are saved first
+        self.save_note.setVisible(False)
+        layout.addWidget(self.save_note)
+
         bottom = QHBoxLayout()
         bottom.addWidget(label(f'Format: {FORMATS[target.key]}', 'dim', wrap=True), 1)
         bottom.addWidget(button('Cancel', self.reject, 'ghost'))
@@ -142,6 +146,12 @@ class ExportDialog(QDialog):
         self.album_note.setText(f'{blank} song(s) have no Album tag: they get this name as their album.'
                                 if blank and name else '')
         self.album_note.setVisible(bool(blank and name))
+        unsaved = sum(t.changed for t in chosen)
+        self.save_note.setText(f'{unsaved} ticked track(s) have unsaved edits. They are saved (into “{safety.TAGGED}”, '
+                               'or the app’s own copy) when you export; unticked tracks are not saved. Cancel saves '
+                               'nothing.' if unsaved else '')
+        self.save_note.setVisible(bool(unsaved))
+        self.ok_button.setText('Save edits and export' if unsaved else f'Export for {self.target.name}')
         self.ok_button.setEnabled(bool(name) and bool(chosen))
 
     def choice(self) -> ExportChoice:

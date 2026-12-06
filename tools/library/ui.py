@@ -1,6 +1,8 @@
 """Library & Tags tab: the tag table, the editor panel, cover art, saving and the Apple Music / Spotify exports."""
 from __future__ import annotations
 
+import dataclasses
+
 from pathlib import Path
 
 from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
@@ -1036,26 +1038,35 @@ class LibraryTab(QWidget):
 
     # ----- exports -----
     def export(self, target: logic.ExportTarget):
-        """Save the chosen tracks' changes first, then ask for the folder name, cover and Explicit, then export."""
+        """Ask for the folder name, cover, Explicit and which tracks FIRST; only after the person confirms are the
+        ticked tracks' unsaved edits saved (unticked tracks are never touched), then they are exported (UX-01).
+        Cancelling the window saves nothing and keeps every edit."""
         if self.busy():
             return
         tracks = self.selected() or list(self.model.tracks)
         if not tracks:
             self.status.setText('Add some files first.')
             return
-        self.save(tracks, then=lambda: self._export_dialog(target, tracks))
-
-    def _export_dialog(self, target: logic.ExportTarget, tracks):
-        ready = [t for t in tracks if not t.changed]        # a file that could not be saved is left out
-        if not ready:
-            return
-        dialog = ExportDialog(self, self.ctx, target, ready, explicit=self.explicit_choice)
+        dialog = ExportDialog(self, self.ctx, target, tracks, explicit=self.explicit_choice)
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            self.status.setText(f'{target.name} export cancelled. Your changes were saved.')
+            unsaved = sum(t.changed for t in tracks)
+            self.status.setText(f'{target.name} export cancelled. Nothing was saved'
+                                + (f'; your {unsaved} unsaved edit(s) are still here.' if unsaved else '.'))
             return
         choice = dialog.choice()
         self.explicit_choice = choice.explicit
-        self._run_export(target, choice)
+        changed = [t for t in choice.tracks if t.changed]
+        if changed:     # save just these; a file that cannot be saved is named and left out (save asks first)
+            self.save(changed, then=lambda: self._export_saved(target, choice))
+        else:
+            self._run_export(target, choice)
+
+    def _export_saved(self, target: logic.ExportTarget, choice: ExportChoice):
+        ready = [t for t in choice.tracks if not t.changed]    # a file that could not be saved is left out
+        if not ready:
+            self.status.setText(f'{target.name} export stopped: none of the ticked files could be saved.')
+            return
+        self._run_export(target, dataclasses.replace(choice, tracks=ready))
 
     def _run_export(self, target: logic.ExportTarget, choice: ExportChoice):
         copies = [t.snapshot() for t in choice.tracks]
