@@ -114,11 +114,22 @@ def _chevron_down(p: QPainter):
     p.drawPath(_lines([(6, 9.5), (12, 15.5), (18, 9.5)]))
 
 
+def _undo(p: QPainter):
+    """A curved arrow back to the left: "put back what was there"."""
+    path = QPainterPath()
+    path.moveTo(8, 9)
+    path.lineTo(15, 9)
+    path.cubicTo(21, 9, 21, 19, 15, 19)
+    path.lineTo(9, 19)
+    p.drawPath(path)
+    p.drawPath(_lines([(11, 5), (7, 9), (11, 13)]))
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
         'analyzer': _analyzer, 'settings': _settings, 'player': _player,
         'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
         'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker,
-        'folder': _folder, 'chevron_down': _chevron_down}
+        'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:
