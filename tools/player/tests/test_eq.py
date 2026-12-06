@@ -291,3 +291,29 @@ def test_one_second_of_sound_takes_a_small_fraction_of_a_second():
         e.set_gains([k - 2] * 10)                             # includes the cost of spreading out a change
         e.process(x)
     assert (time.perf_counter() - began) / 5 < 0.1
+
+
+# --- idle: when the Player may skip the equalizer (EQ off) ---
+
+@pytest.mark.parametrize('rate', RATES)
+def test_idle_is_true_only_when_nothing_is_changing_and_no_band_is_computed(rate):
+    e = eq.Equalizer(rate, 2)
+    assert e.idle                                              # flat from the start
+    e.set_gains(one_band(4, -9))
+    assert not e.idle                                          # a change is being spread out
+    e.process(noise(0.2, rate))
+    assert not e.idle                                          # the change is over but the band is working
+    e.set_gains([0.0] * 10)
+    assert not e.idle                                          # the way back to flat is a change too
+    for _ in range(40):                                        # then the band leaves once its memory is quiet
+        e.process(noise(0.25, rate))
+        if e.idle:
+            break
+    assert e.idle and e.bands_in_use() == []                   # settled: the sound now only meets the limiter
+
+
+def test_the_presets_still_come_from_the_plain_data_module():
+    from tools.player import eq_presets
+    assert eq.BANDS is eq_presets.BANDS and eq.PRESETS is eq_presets.PRESETS and eq.MAX_GAIN == 12.0
+    assert eq_presets.preset_for(eq.PRESETS['Vocal']) == 'Vocal'
+    assert eq_presets.preset_for([0] * 9 + [1]) == 'Custom'
