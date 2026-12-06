@@ -251,7 +251,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
-        self.bus.files.connect(self.route_files)
+        self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         QTimer.singleShot(1500, self.sweep_temp_folders)
@@ -309,16 +309,19 @@ class MainWindow(QMainWindow):
         if widget is not None:
             self.tabs.setCurrentWidget(widget)
 
-    def route_files(self, target: str, paths: list):
+    def route_files(self, target: str, paths: list) -> str | None:
+        """Hand files to a tool (the Bus's ``receiver``). Returns None when it took them, else the plain reason
+        (a busy tool says so; nothing is queued for later)."""
         widget = self.tool_widgets.get(target)
         handler = getattr(widget, 'accept_files', None)
         if handler is None:
             self.sink.write(f'No tool “{target}” to receive {len(paths)} item(s).')
-            return
+            return 'That tool is not available, so the files were not added.'
         try:
-            handler(paths)
+            return handler(paths) or None
         except Exception:
             self.sink.write(traceback.format_exc())
+            return 'The files could not be added (the technical log under Activity says why).'
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
@@ -362,14 +365,15 @@ class MainWindow(QMainWindow):
         if not data.hasUrls() and data.hasText():
             web = [line.strip() for line in data.text().splitlines() if line.strip().startswith('http')]
         current = self.tabs.currentWidget()
+        refusals = []
         if web:
-            self.bus.send('downloader', web)
+            refusals.append(self.bus.send('downloader', web))
         if local:
             handler = getattr(current, 'accept_files', None)
-            if handler:
-                handler(local)
-            else:
-                self.bus.send('library', local)
+            refusals.append(handler(local) if handler else self.bus.send('library', local))
+        refused = [text for text in refusals if text]
+        if refused:                             # a busy page says so, instead of the drop seeming to work
+            self.bottom_bar.show_message(' '.join(refused), error=True)
         event.acceptProposedAction()
 
     # ----- misc -----

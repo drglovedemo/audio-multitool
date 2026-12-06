@@ -289,7 +289,7 @@ def test_tab_artwork_section(qtbot, monkeypatch, isolated_settings):
     tab.start_artwork()
     qtbot.waitUntil(lambda: tab.art_button.isEnabled(), timeout=10000)
     assert tab.table.item(0, 1).text() == '1 artwork saved'
-    assert not tab.finished_files and not tab.send_button.isEnabled()
+    assert tab.result_paths() == ([], False) and not tab.send_button.isEnabled()     # artwork never goes to Library
     assert '1 artwork image(s) saved' in tab.summary.text()
 
 
@@ -452,7 +452,7 @@ def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_setti
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     assert tab.job.state == 'Done'
     assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['1 downloaded'] * 3
-    assert len(tab.finished_files) == 3
+    assert len(tab.link_files) == 3 and tab.send_button.text() == 'Send all to Library (1)'   # the same file 3 times
 
 
 def test_update_uses_pip_when_ytdlp_came_from_pip(monkeypatch, tmp_path):
