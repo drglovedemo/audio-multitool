@@ -3,16 +3,14 @@
 Plan for adding a **Player** tool (with a live equalizer) to Audio Multitool. Written 6 December
 2026 at V3.35. Nothing here is built yet.
 
-**How to use this file.** Work one phase per chat. Start each chat with: "Read ARCHITECTURE.md and
-PLAYER_ROADMAP.md, then do phase N." When a phase is merged, tick its boxes here and update the
-status line below, in the same commit. If a phase teaches something new (a measured number, a
-surprise), write it in "Findings" at the bottom.
+**For the AI session working from this file.** Do one phase per session, the one you were asked
+for, and nothing from later phases. Read ARCHITECTURE.md and CLAUDE.md first. In the same commit as
+the phase's work, tick its boxes here, update the status line below, and write anything learned
+(a measured number, a surprise) under "Findings" at the bottom. You cannot hear sound: for every
+listening check, tell the owner exactly what to try and wait for the result before calling the
+phase done.
 
 **Status:** not started. Next: phase 0.
-
-**Model and effort (suggested).** Claude Opus 5.5.
-- **High effort:** phase 0 (the unknowns), phase 4 (the EQ maths), phase 6 (hardening).
-- **Normal effort is enough:** phases 1, 2, 3, 5 (they follow patterns the app already has).
 
 ---
 
@@ -50,7 +48,10 @@ visual meters, loudness matching, media keys, video playback.
 7. **No new colours, no emoji icons.** Transport icons (play, pause, next…) are drawn in
    `core/icons.py` and glyphs for Windows follow `theme.ICONS`.
 
-## 3. Open questions for the owner (answer before the phase that needs them)
+## 3. Decisions to settle with the owner
+
+Ask before starting the phase that needs the answer. If the owner has no preference, use the
+suggested answer.
 
 | Question | Needed by | Suggested answer |
 |---|---|---|
@@ -146,7 +147,7 @@ position and length. The first real listening check waits for phase 2.
 - [ ] Docs: ARCHITECTURE.md (section 1 table, section 3 layout, new section 8.5, section 15
       differences table, the design direction), README tool table and shortcuts, CHANGELOG.
 
-**Manual check (owner, both computers):** play an MP3, an M4A and a FLAC; seek around; pause;
+**Listening check (ask the owner to run it on both computers and report back):** play an MP3, an M4A and a FLAC; seek around; pause;
 change volume; let a song end and see the next one start; close the window while playing (no stray
 `ffmpeg` left running; Task Manager / Activity Monitor).
 
@@ -166,7 +167,7 @@ change volume; let a song end and see the next one start; close the window while
       plain message, not a crash).
 - [ ] Docs as in phase 2.
 
-**Manual check:** download a song, press Play on its row, hear it; send three songs from Library;
+**Check (ask the owner to run it and report back):** download a song, press Play on its row, hear it; send three songs from Library;
 check Add to queue; check that nothing else in those pages moved or got wider (a 1366×768 screen
 leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
@@ -210,7 +211,7 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
       EQ (exact copy of the input), remembered settings load, accessible names.
 - [ ] Docs as in phase 2.
 
-**Manual check (owner, both computers, with headphones and speakers):**
+**Listening check (ask the owner to run it on both computers, with headphones and speakers, and report back):**
 1. Play a song and drag the 62 Hz slider up and down: bass changes within a fraction of a second,
    with no click or crackle.
 2. Drag fast, and drag with the window being resized.
@@ -253,7 +254,7 @@ settings.json, never in the output folder); media keys / Now Playing on Mac; lou
 |---|---|
 | Crackling or gaps on one computer | Phase 0 measures buffer sizes on both; phase 6 handles underruns; the feeder never runs on the GUI thread. |
 | scipy does not install somewhere | Checked in phase 0; numpy-only filters are the fallback. |
-| Sound code can't be tested on GitHub (no sound card) | Pure code tested for real; the sink is replaced by a fake in tests; the owner's manual checks are listed per phase. |
+| Sound code can't be tested on GitHub (no sound card) | Pure code tested for real; the sink is replaced by a fake in tests; listening checks the owner must run are listed per phase. |
 | Start-up gets slower | Lazy imports on first Play; start-up re-measured in phases 2 and 6. |
 | The Mac and Windows differ | Differences go in `core/system.py` and the table in ARCHITECTURE section 15; nothing breaks the other system. |
 | Page gets too crowded for a small screen | The EQ panel collapses; widths checked against the 1366×768 budget. |
