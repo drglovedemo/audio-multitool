@@ -78,6 +78,31 @@ def duration(info: dict) -> float | None:
     return None
 
 
+def stated_length(path, stream_index: int | None = None, cancel=None) -> float | None:
+    """The length in seconds the file says it has (that audio stream's, else the whole file's).
+
+    None when unknown, or when ffprobe only guessed it from the bitrate (raw AAC, MP3 without a
+    length header): such a guess can be seconds off, so it can't prove anything is missing."""
+    result = proc.run([proc.exe('ffprobe'), '-v', 'warning', '-protocol_whitelist', 'file,pipe',
+                       '-show_entries', 'stream=index,duration:format=duration', '-of', 'json', str(path)],
+                      cancel=cancel, check=False)
+    if result.returncode or 'estimating duration from bitrate' in result.stderr.lower():
+        return None
+    try:
+        info = json.loads(result.stdout or '{}')
+    except ValueError:
+        return None
+    values = [s.get('duration') for s in info.get('streams', []) if s.get('index') == stream_index]
+    values.append((info.get('format') or {}).get('duration'))
+    for value in values:
+        try:
+            if value is not None and float(value) > 0:
+                return float(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
 def packet_fingerprint(path, cancel=None) -> str:
     """SHA-256 over every compressed audio packet (data hash + duration), in order.
 

@@ -16,7 +16,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 
 from . import settings
-from .errors import MultitoolError
+from .errors import MultitoolError, file_problem
 
 NOT_RUN = object()      # outcome of an item that never started (the batch was cancelled first)
 MAX_WORKERS = 32
@@ -54,8 +54,9 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
 
     Returns one outcome per item, in the original order: the return value, the
     MultitoolError it raised (Cancelled included), or NOT_RUN if the batch was
-    cancelled before it started. Any other exception is raised after the items
-    already running have finished.
+    cancelled before it started. An expected file problem (disk full, access denied,
+    file in use, name too long, read-only drive) becomes a FileProblem for that item
+    only. Any other exception is raised after the items already running have finished.
     """
     items = list(items)
     outcomes = [NOT_RUN] * len(items)
@@ -72,6 +73,8 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
                 outcomes[index] = fn(index, item)
             except MultitoolError as error:
                 outcomes[index] = error
+            except OSError as error:            # disk full, access denied…: only this item fails
+                outcomes[index] = _expected(error)
         return outcomes
 
     failure: BaseException | None = None
@@ -98,13 +101,24 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
                     outcomes[index] = future.result()
                 except MultitoolError as error:
                     outcomes[index] = error
-                except BaseException as error:      # a bug: report it, after the others finish
-                    if failure is None:
+                except BaseException as error:
+                    problem = file_problem(error) if isinstance(error, OSError) else None
+                    if problem is not None:         # disk full, access denied…: only this item fails
+                        outcomes[index] = problem
+                    elif failure is None:           # a bug: report it, after the others finish
                         failure = error
                 submit_next()
     if failure is not None:
         raise failure
     return outcomes
+
+
+def _expected(error: OSError) -> MultitoolError:
+    """The FileProblem for an expected OSError; anything else is a bug and is raised again."""
+    problem = file_problem(error)
+    if problem is None:
+        raise error
+    return problem
 
 
 class Progress:

@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from core import media, parallel, proc, safety, settings, tags
-from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError
+from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
 TOOL_ID = 'downloader'
 
@@ -377,21 +377,29 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
     archive.parent.mkdir(parents=True, exist_ok=True)
     result = Result(request.url)
     parser = OutputParser(result, on_update, log)
-    with guard.workspace(subfolder) as temp:
-        args = build_command(request, home, temp, archive=archive)
-        log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
-        result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
-    for path in result.files:
-        try:
-            if path.is_file():
-                guard.record(path, source=request.url, kind='download')
-            else:
-                log(f'Finished file not found: {path}')
-        except MultitoolError as error:
-            log(f'Not recorded: {error}')
+    try:
+        with guard.workspace(subfolder) as temp:
+            args = build_command(request, home, temp, archive=archive)
+            log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
+            result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+    finally:
+        # Also after Cancel or an error: every file yt-dlp finished is in the folder and must be listed.
+        _record_files(result.files, guard, request.url, log)
     if result.exit_code and not result.errors:
         result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')
     return result
+
+
+def _record_files(paths, guard: safety.OutputGuard, url: str, log):
+    """Record the files yt-dlp wrote for us (it moves them into the folder itself)."""
+    for path in paths:
+        try:
+            if path.is_file():
+                guard.record(path, source=url, kind='download')
+            else:
+                log(f'Finished file not found: {path}')
+        except (MultitoolError, OSError) as error:
+            log(f'Not recorded: {explain(error) or error}')
 
 
 def _pip_python(program: str) -> str | None:
@@ -473,6 +481,9 @@ def image_extension(data: bytes) -> str | None:
 
 
 def fetch(url: str, cancel=None, timeout: float = 30) -> bytes:
+    """Download an image. Only http and https links are opened (never file:, ftp: …): ValueError otherwise."""
+    if urlparse(str(url)).scheme.lower() not in ('http', 'https'):
+        raise ValueError(f'not a web link: {url}')
     import urllib.request   # here, not at the top: it costs ~30 ms of start-up and is only needed for covers
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     chunks = []
@@ -489,7 +500,7 @@ def best_artwork(info: dict, cancel=None, log=lambda line: None, fetcher=fetch) 
     for url in artwork_candidates(info):
         try:
             data = fetcher(url, cancel)
-        except OSError as error:            # includes HTTP errors and timeouts
+        except (OSError, ValueError) as error:      # HTTP errors, timeouts, malformed or non-web links
             log(f'Artwork {url}: {error}')
             continue
         ext = image_extension(data)

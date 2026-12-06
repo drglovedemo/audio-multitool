@@ -10,10 +10,11 @@ from pathlib import Path
 
 from core import media, parallel, safety, settings
 from core.encode import BITRATE, PRESETS, QUALITY, EncodeSettings, Engine
-from core.errors import Cancelled, ConversionError, MultitoolError
+from core.errors import Cancelled, ConversionError, MultitoolError, explain
 from core.safety import OutputGuard
 
 ADVANCED = 'Advanced'
+WARNING_STATUS = 'Done, with a warning'     # a row status starting with this is shown in the warning colour
 DEFAULT = 'Encoder default'
 BITRATE_MODE = 'Bitrate (kbps)'
 QUALITY_MODE = 'Quality'
@@ -221,21 +222,30 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
                 on_status(number, f'Converting {percent:.0f}%')
                 meter.set(number, percent)
 
-        notices = []
+        notices, warnings = [], []
         try:
             output = engine.convert(item.path, guard, safety.CONVERTED, encode_settings, stream_index=item.stream_index,
-                                    progress=step, notice=notices.append, log=log, cancel=cancel,
-                                    publish=lambda: order.turn(number))
+                                    progress=step, notice=notices.append, warning=warnings.append, log=log,
+                                    cancel=cancel, publish=lambda: order.turn(number))
         except Cancelled:
             on_status(number, 'Cancelled')
             raise
-        except MultitoolError as error:
-            on_status(number, 'Failed: ' + str(error).splitlines()[0])
-            log(f'{item.path.name}: {error}')
-            raise
-        for notice in notices:
+        except (MultitoolError, OSError) as error:
+            problem = explain(error)        # disk full, access denied… become a message for this file
+            if problem is None:
+                raise
+            on_status(number, 'Failed: ' + str(problem).splitlines()[0])
+            log(f'{item.path.name}: {problem}')
+            if problem is error:
+                raise
+            raise problem from error
+        for notice in warnings + notices:
             log(f'{item.path.name}: {notice}')
-        on_status(number, 'Done → ' + output.name + (f'  ({"; ".join(notices)})' if notices else ''))
+        if warnings:
+            on_status(number, f'{WARNING_STATUS} → {output.name}: ' + ' '.join(warnings)
+                      + (f'  ({"; ".join(notices)})' if notices else ''))
+        else:
+            on_status(number, 'Done → ' + output.name + (f'  ({"; ".join(notices)})' if notices else ''))
         return output
 
     outcomes = parallel.run_all(one, items, workers=workers or parallel.file_workers(), cancel=cancel)

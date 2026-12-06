@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.0 (6 December 2026).
+Last updated: V3.1 (6 December 2026).
 
 ---
 
@@ -160,6 +160,7 @@ audio-multitool/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
     ├── test_encode.py, test_parallel.py, test_safety.py, test_tags.py
     ├── test_platform.py     Windows/Mac differences: settings folder, PATH, Finder, cancel kills the process tree, icons, Mac app
+    ├── test_reliability.py  Disk-full/permission errors, temp-folder clean-up, damaged-manifest backup, hash check
     └── test_selftest.py     The Run-tests command builder and output parser
 ```
 
@@ -179,20 +180,26 @@ These are deliberate design decisions. Don't break them without the owner agreei
    output folder (`OutputGuard.check` raises `UnsafePath`).
 3. **Nothing is overwritten.** A taken file name becomes `name (1).ext`, `name (2).ext`…
    (`finalize`). The only exception: a file the **app itself created** (it's in the manifest)
-   may be replaced (`replace_own`), e.g. saving tags again on a file in `Tagged`.
+   may be replaced (`replace_own`), e.g. saving tags again on a file in `Tagged`. Saving tags
+   first checks that the file still has the SHA-256 the manifest recorded; a file another program
+   changed since is treated as not the app's, and a new copy goes into `Tagged` (V3.1).
 4. **Every created file is recorded** in `<output>/.multitool-manifest.json` with its SHA-256,
    source and kind. Settings → "Files created by the app" shows this list.
 5. **Build in a temp folder, then publish.** Work happens in `guard.workspace(...)` (a hidden
    `.multitool-xxxx` temp folder inside the target folder, deleted afterwards). The finished
    file is then published with `finalize` (hard link, or exclusive copy) or `replace_own`.
+   Temp folders a crash or force-quit left behind are deleted later by a background sweep
+   (`OutputGuard.sweep_workspaces`, see section 5).
 6. **Verify after writing.** Saving tags checks that the tags read back as asked, the cover is
    right, and **the audio fingerprint is unchanged** (`media.audio_fingerprint`). Exports check
    the output length. Album downloads check tags and cover. If a check fails, nothing is saved.
 7. **Tools never import each other.** They talk through `core.bus.Bus` ("Send to") and only use
    `core`. A tool that fails to load or start shows an error page and the others keep working.
 8. **Errors the user should read are `MultitoolError`** (or a subclass). Their text is shown
-   in the UI, so it's written for a non-technical person. Any other exception is a bug: it's
-   logged with a traceback and the app keeps running.
+   in the UI, so it's written for a non-technical person. Expected file problems (disk full,
+   access denied, file in use, name too long, read-only drive) are turned into a `FileProblem`
+   (a `MultitoolError`) by `errors.file_problem`, in `parallel.run_all` (only that item fails) and in
+   `Job` (V3.1). Any other exception is a bug: it's logged with a traceback and the app keeps running.
 9. **Slow work never runs on the GUI thread.** It runs as a `Job` (see section 9). Program
    checks, ffprobe, ffmpeg, yt-dlp, saving and exporting are all background work.
 10. **Parallel, but the same result as one-at-a-time.** Batches run several items at once
@@ -221,6 +228,9 @@ These are deliberate design decisions. Don't break them without the owner agreei
    - `QTimer.singleShot(200, check_programs)`: after the window is up, check that
      ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only, fast) and show "Ready" or
      "Missing: …" in the bottom bar.
+   - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
+     a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
+     logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
 5. `window.show()`, send any file paths from the command line to Library, `app.exec()`.
 
@@ -324,7 +334,16 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
 
 ### `core/errors.py`
 `MultitoolError` → `Cancelled`, `ToolMissing`, `ProcessFailed`, `UnsafePath`, `MediaError`,
-`TagError`, `ConversionError`.
+`TagError`, `ConversionError`, `FileProblem`.
+- `file_problem(oserror)` → a `FileProblem` with a plain message naming the file (a file inside a
+  `.multitool-*` temp folder is described as "a temporary file in <folder>"), or `None` for an
+  OSError that isn't an expected disk/permission problem (a bug). Windows codes (`winerror` 112/39
+  disk full, 5 access denied, 32/33 file in use, 206 name too long, 19 read-only) are checked
+  before `errno` (ENOSPC/EDQUOT, EACCES/EPERM, EBUSY/ETXTBSY, ENAMETOOLONG, EROFS), because
+  Windows reports a file in use as errno EACCES. `getattr(error, 'winerror', None)` keeps it
+  working on a Mac.
+- `explain(error)` → the error itself if it's a `MultitoolError`, its `FileProblem` if it's an
+  expected OSError, else `None`. Used by per-file handlers (Convert, BPM & Key, Download rows).
 
 ### `core/settings.py`
 - File: `%APPDATA%\Audio Multitool\settings.json` on Windows, `~/Library/Application Support/Audio
@@ -349,13 +368,25 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
   - `check(path)` → resolved path inside root, else `UnsafePath`. `contains(path)` → bool.
   - `folder(*parts)` → existing/created folder in root. `new_folder(*parts)` → always a new
     empty folder (`name (1)`…). `free_name(parent, name)`.
-  - `workspace(*parts)`: context manager, temp folder `.multitool-*` inside that folder.
+  - `workspace(*parts)`: context manager, temp folder `.multitool-*` inside that folder. While it
+    exists it is listed in `_busy_workspaces` (this process only), so the sweep never touches it.
+  - `sweep_workspaces(max_age=STALE_AFTER)`: deletes folders named `.multitool-*` **directly inside
+    the standard subfolders** (`SUBFOLDERS`), never a symlink, never one in `_busy_workspaces`, and
+    never one where the folder or anything in it changed in the last 24 h (another copy of the app
+    may be working in it). Returns the deleted folders. Run once in the background after start-up.
   - `finalize(temp, folder, filename, source=, kind=, cancel=)`: publish without replacing
     (hard link `os.link`, fall back to exclusive `'xb'` copy), then `record`.
   - `replace_own(temp, target)`: `os.replace` only if `is_own(target)`.
   - `rename_own(path, filename)`, `copy_in(source, workspace)` (read-only copy of a source).
   - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
     `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
+  - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
+    hashed for files that `is_own` (save_track uses it before `replace_own`).
+  - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
+    to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
+    and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
+    fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
+    A missing or unreadable (OSError) manifest still counts as empty, as before.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/proc.py`
@@ -382,9 +413,10 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 - `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read
   Settings (0 = automatic). `MAX_WORKERS = 32`.
 - `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
-  one outcome per item **in order**: the result, the `MultitoolError` it raised, or `NOT_RUN`
-  (cancelled before starting). A non-`MultitoolError` exception is re-raised after the
-  running items finish. `workers == 1` is a plain loop.
+  one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
+  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
+  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  a plain loop.
 - `Progress(total, report)`: overall % from per-item %.
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
@@ -393,6 +425,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
 recursively, no duplicates; used by Convert and BPM & Key).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`, `decoded_samples`,
+`stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
+estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
 hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
 **prove tag edits didn't touch the audio**.
@@ -404,6 +438,12 @@ hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). 
 - `Engine(ffmpeg, ffprobe)`: `discover()` lists encoders/muxers/decoders from ffmpeg;
   `presets()`, `encoder_help()`, `validate(settings)`, `convert(...)` (workspace → ffmpeg →
   checks → `finalize`, with `publish()` for `NameOrder`).
+- `convert` callbacks: `notice(text)` for things worth knowing (cover dropped, sample-rate change,
+  a real **bit-depth** change of lossless/PCM audio via `bit_depth`; the old "Sample format: s16 →
+  fltp" note is gone, it was only how lossy encoders work internally) and `warning(text)` for a
+  result that may be wrong but is kept. After converting, the output's decoded length is compared
+  with the source's `media.stated_length`; if it is more than `SHORTER_TOLERANCE` (0.5 s) shorter:
+  "Output is X s shorter than the original; the source file may be damaged." (V3.1)
 - `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
 
@@ -485,12 +525,16 @@ not counted: the file is on disk, and files are never replaced.
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
   (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`).
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
-  in a workspace, then `guard.record`s every finished file (yt-dlp writes them itself).
+  in a workspace, then `guard.record`s every finished file (yt-dlp writes them itself). The
+  recording is in a `finally` (`_record_files`), so files yt-dlp reported with `MT_FILE` are
+  recorded even when the download is cancelled or fails (V3.1); albums use `download` per track,
+  so the same holds for them.
 - `update_ytdlp()`: `yt-dlp -U`.
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
   track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest
   cover (`original` first), up to 6 at once, saved in order into `Artwork`. A cover shared by a
-  set is named after the set.
+  set is named after the set. `fetch` only opens `http`/`https` links (`ValueError` otherwise);
+  `best_artwork` skips a link that raises `OSError` or `ValueError` and tries the next one.
 - **Download as album** (`list_tracks`, `list_album`, `album_tracks`, `Album`, `AlbumTrack`,
   `download_album`, `tag_album_file`, `album_cover`): lists the tracks behind one or more
   links without downloading, then (after the user picks tracks, order, name and cover in
@@ -522,8 +566,9 @@ the table through `_Relay` signals (`item`, `url_done`).
   presets.
 - **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
   workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
-  fingerprint → publish. A file the app made (`guard.is_own`) is replaced in place; anything
-  else becomes a new copy in `Tagged\`. Afterwards the track points at the saved copy, so
+  fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
+  (`guard.unchanged_since_recorded`) is replaced in place; anything else, including an own file
+  another program changed, becomes a new copy in `Tagged\` (with a log line). Afterwards the track points at the saved copy, so
   further edits update that copy instead of making another.
 - **Export** (`ExportTarget`, `APPLE`, `SPOTIFY`, `export_track`, `export_many`,
   `write_report`, `prepare_cover`, `output_rate`, `default_export_name`):
@@ -561,6 +606,9 @@ mode, value… (`DEFAULTS`: FLAC).
 `note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream),
 `collect`, `convert_many` (parallel, `NameOrder`, failures don't stop others, outputs in
 order), `capabilities_text`.
+
+`convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
+(`WARNING_STATUS`) and the UI draws it in the amber `CHANGED` colour; failures stay red.
 
 **`ui.py` (`ConverterTab`):** file table (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
@@ -631,7 +679,8 @@ error colour. Results arrive per song through `_Relay.result`.
   - `job.token`: a `CancelToken`; pass it as `cancel=` to `proc`/`encode`/`safety` calls and call
     `job.token.check()` between steps.
   - Return a result (→ `finished(result)` signal), or raise `MultitoolError` (→ Failed with
-    that message), `Cancelled` (→ Cancelled); any other exception → Failed + traceback logged.
+    that message), `Cancelled` (→ Cancelled); an expected OSError (disk full…) → Failed with the
+    `FileProblem` message; any other exception → Failed + traceback logged.
 - `JobManager.submit(title, tool, fn, on_done=, on_failed=, start=True, ask_before_close=True)`.
   Use `start=False`, connect signals, then `job.start()` if a fast job might finish before you
   connect.
@@ -652,8 +701,8 @@ error colour. Results arrive per song through `_Relay.result`.
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows) or `~/Library/Application Support/Audio Multitool/settings.json` (Mac); top-level keys + `downloader`, `converter`, `analyzer` sections |
 | Download history | `download-archive.txt`, `video-archive.txt` in the same folder as settings.json |
 | Output folder | Default `~/Music/Audio Multitool` (Settings → Output folder) |
-| Manifest of created files | `<output>\.multitool-manifest.json` |
-| Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job) |
+| Manifest of created files | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
+| Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers older than 24 h are swept after start-up) |
 | App icon | `assets\Audio Multitool.ico` (Windows, generated); Mac: inside `Audio Multitool.app` |
 
 Output subfolders in use: `Downloads` (audio, playlists in subfolders), `Videos`, `Albums`,
@@ -738,7 +787,7 @@ hierarchy has to come from size, weight and brightness.
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~20 s on the Mac; V3.0: 254 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~20 s on the Mac; V3.1: 280 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -876,6 +925,14 @@ then Settings → Advanced → Run tests (steps are in README.md).
   start-up speed); Run tests won't work in a packaged build.
 - **Qt text sizes differ between Windows and Mac** (1 pt = 1/96 inch vs 1/72): the same style sheet
   looks about 25% smaller on a Mac. See `theme.scale_points`.
+- **A damaged file decodes short in every program.** A cut-off FLAC decodes to ~6 s in both the
+  source and the converted file, so comparing decoded lengths (as Export does) finds nothing. Only
+  the length the file's header states shows the damage, hence `media.stated_length`. Raw ADTS AAC
+  and MP3s without a length header only have a bitrate *estimate* (ffprobe warns "Estimating
+  duration from bitrate"), which was 1.4 s off for a test file, so those are not compared.
+- **Disk-full and permission errors are OSErrors, not MultitoolErrors.** Before V3.1 one full disk
+  made `run_all` re-raise as a "bug", so the whole batch stopped and finished results never reached
+  the window. `errors.file_problem` now turns the expected ones into plain messages.
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can

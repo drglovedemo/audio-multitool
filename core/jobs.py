@@ -12,7 +12,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from .errors import Cancelled, MultitoolError
+from .errors import Cancelled, MultitoolError, file_problem
 from .proc import CancelToken
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'Queued', 'Running', 'Done', 'Failed', 'Cancelled'
@@ -76,19 +76,27 @@ class Job(QObject):
             self.state = CANCELLED
             self.message = 'Cancelled'
         except MultitoolError as error:
-            self.state = FAILED
-            self.error = str(error)
-            self.message = str(error).splitlines()[0] if str(error) else 'Failed'
-            self.log(str(error))
-        except Exception as error:   # unexpected: keep the app alive and log the details
-            self.state = FAILED
-            self.error = f'{type(error).__name__}: {error}'
-            self.message = self.error
-            self.log(traceback.format_exc())
+            self._fail(error)
+        except Exception as error:
+            problem = file_problem(error) if isinstance(error, OSError) else None
+            if problem is not None:      # disk full, access denied…: a message the user can act on
+                self._fail(problem)
+            else:                        # unexpected: keep the app alive and log the details
+                self.state = FAILED
+                self.error = f'{type(error).__name__}: {error}'
+                self.message = self.error
+                self.log(traceback.format_exc())
         self.changed.emit()
         if self.state == FAILED:
             self.failed.emit(self.error)
         self.finished.emit(self.result if self.state == DONE else None)
+
+
+    def _fail(self, error: MultitoolError):
+        self.state = FAILED
+        self.error = str(error)
+        self.message = str(error).splitlines()[0] if str(error) else 'Failed'
+        self.log(str(error))
 
 
 class JobManager(QObject):

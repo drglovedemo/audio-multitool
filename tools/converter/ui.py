@@ -416,6 +416,8 @@ class ConverterTab(QWidget):
             cell.setToolTip(text)
             if text.startswith('Failed'):
                 cell.setForeground(QColor(theme.ERROR))
+            elif text.startswith(logic.WARNING_STATUS):
+                cell.setForeground(QColor(theme.CHANGED))
 
     def _converted(self, result):
         self._set_busy(False)

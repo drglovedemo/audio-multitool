@@ -484,3 +484,75 @@ def test_update_explains_pip_when_python_unknown(monkeypatch, tmp_path):
                         (on_stderr('ERROR: You installed yt-dlp with pip'), 1)[1])
     with pytest.raises(logic.MultitoolError, match='pip install -U yt-dlp'):
         logic.update_ytdlp()
+
+
+# ---------- V3.1: cancel and errors still record finished files; artwork links ----------
+
+def fake_ytdlp(fixture_dir, ending):
+    """A yt-dlp that finishes one song, then ``ending()`` (raise Cancelled, or return an exit code)."""
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        home = Path(args[args.index('-P') + 1].split(':', 1)[1])
+        target = home / 'Artist - Song.m4a'
+        target.write_bytes((fixture_dir / 'tone.m4a').read_bytes())
+        on_stdout('MT_ITEM {"id": "1", "title": "Song"}')
+        on_stdout('MT_FILE ' + json.dumps(str(target)))
+        on_stdout('MT_ITEM {"id": "2", "title": "Second"}')
+        return ending(on_stderr)
+    return stream
+
+
+def test_cancelled_download_still_records_finished_files(guard, monkeypatch, fixture_dir):
+    def cancelled(on_stderr):
+        raise Cancelled()
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_ytdlp(fixture_dir, cancelled))
+    with pytest.raises(Cancelled):
+        logic.download(logic.Request(ZOO), guard)
+    song = guard.folder('Downloads') / 'Artist - Song.m4a'
+    assert guard.is_own(song) and guard.entries()[0]['source'] == ZOO
+    assert not [p for p in guard.folder('Downloads').iterdir() if p.name.startswith('.multitool-')]
+
+
+def test_failed_download_still_records_finished_files(guard, monkeypatch, fixture_dir):
+    def fails(on_stderr):
+        on_stderr('ERROR: [youtube] 2: Private video')
+        return 1
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_ytdlp(fixture_dir, fails))
+    result = logic.download(logic.Request(ZOO), guard)
+    assert result.errors == ['Private video'] and guard.is_own(result.files[0])
+
+
+def test_cancelled_album_still_records_finished_files(guard, monkeypatch, fixture_dir):
+    from core.proc import CancelToken
+    token = CancelToken()
+
+    def cancelled(on_stderr):
+        token.cancel()          # the person clicks Cancel while the second song downloads
+        raise Cancelled()
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_ytdlp(fixture_dir, cancelled))
+    album = logic.Album('Cancelled Album', [logic.AlbumTrack('https://site/a', 'a')])
+    with pytest.raises(Cancelled):
+        logic.download_album(album, guard, cancel=token)
+    song = guard.root / 'Albums' / 'Cancelled Album' / 'Artist - Song.m4a'
+    assert song.is_file() and guard.is_own(song)
+
+
+def test_artwork_only_opens_web_links():
+    for bad in ('file:///etc/hosts', 'ftp://example.com/a.jpg', 'C:\\covers\\a.jpg', 'http://[broken'):
+        with pytest.raises(ValueError):
+            logic.fetch(bad)
+    png = b'\x89PNG\r\n\x1a\n' + bytes(16)
+    fetched = []
+
+    def fetcher(url, cancel=None):
+        fetched.append(url)
+        return png if url == 'https://img.example/ok.png' else logic.fetch(url, cancel)
+
+    info = {'thumbnails': [{'url': 'file:///etc/hosts', 'width': 900}, {'url': 'http://[broken', 'width': 800},
+                           {'url': 'https://img.example/ok.png', 'width': 100}]}
+    logged = []
+    data, ext, link = logic.best_artwork(info, log=logged.append, fetcher=fetcher)
+    assert (data, ext, link) == (png, '.png', 'https://img.example/ok.png')
+    assert len(fetched) == 3 and len(logged) == 2

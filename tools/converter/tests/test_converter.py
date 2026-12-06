@@ -185,3 +185,40 @@ def test_inspect_many_reports_unreadable(sources, tmp_path):
 def test_capabilities_text(engine):
     text = logic.capabilities_text(engine)
     assert 'flac' in text and 'Audio encoders' in text
+
+
+# ---------- V3.1: damaged sources and honest notices ----------
+
+def damaged_flac(folder):
+    """A FLAC cut off at 60 %: its header still says 10 s, but only about 6 s can be decoded."""
+    good = folder / 'whole.flac'
+    ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=440:duration=10', '-c:a', 'flac', good)
+    data = good.read_bytes()
+    damaged = folder / 'damaged.flac'
+    damaged.write_bytes(data[:int(len(data) * 0.6)])
+    return good, damaged
+
+
+def test_damaged_source_is_kept_with_a_warning(engine, tmp_path, guard):
+    good, damaged = damaged_flac(tmp_path)
+    items = [logic.inspect(damaged), logic.inspect(good)]
+    statuses = {}
+    outputs = logic.convert_many(items, logic.build_settings(logic.Choice(preset='MP3')), guard, engine=engine,
+                                 on_status=lambda i, text: statuses.__setitem__(i, text))
+    assert all(p is not None and p.is_file() for p in outputs)          # the file is kept
+    assert statuses[0].startswith(logic.WARNING_STATUS)
+    assert 'shorter than the original; the source file may be damaged.' in statuses[0]
+    assert statuses[1].startswith('Done → whole.mp3') and 'shorter' not in statuses[1]
+
+
+def test_no_internal_sample_format_notice_but_real_bit_depth(engine, sources, tmp_path, guard):
+    notices = []
+    settings = logic.build_settings(logic.Choice(preset='MP3'))
+    engine.convert(sources / 'tone.wav', guard, safety.CONVERTED, settings, notice=notices.append)
+    assert not [n for n in notices if 'Sample format' in n or 'fltp' in n]
+    deep = tmp_path / 'deep.flac'
+    ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'flac', '-sample_fmt', 's32', deep)
+    notices.clear()
+    engine.convert(deep, guard, safety.CONVERTED, logic.build_settings(logic.Choice(preset='WAV / PCM')),
+                   notice=notices.append)
+    assert 'Bit depth: 24 → 16 bit' in notices

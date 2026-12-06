@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from core import media, parallel, proc, safety, settings
-from core.errors import MediaError, MultitoolError
+from core.errors import MediaError, MultitoolError, explain
 from core.safety import OutputGuard
 
 MAX_SECONDS = 600        # longer files (DJ mixes, podcasts): only the first 10 minutes are analyzed
@@ -207,9 +207,14 @@ def analyze_many(paths: list[Path], *, cancel=None,
     def one(index, path):
         try:
             result = analyze(path, cancel=cancel)
-        except MultitoolError as error:
-            on_result(index, error)
-            raise
+        except (MultitoolError, OSError) as error:
+            problem = explain(error)        # disk full, access denied… become a message for this file
+            if problem is None:
+                raise
+            on_result(index, problem)
+            if problem is error:
+                raise
+            raise problem from error
         on_result(index, result)
         return result
     return parallel.run_all(one, paths, workers=workers or parallel.file_workers(), cancel=cancel)

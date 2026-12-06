@@ -264,13 +264,19 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: 
         raise TagError(f'{label}: cover art check failed ({after.cover_count} picture(s), expected {expected}).')
 
 
-def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext) -> Saved:
+def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext,
+               log=lambda line: None) -> Saved:
     """Write the track's edits. Files this app created are updated in place; anything else
-    (your library) is copied into Tagged\\ first, so the original is never opened for writing."""
+    (your library) is copied into Tagged\\ first, so the original is never opened for writing.
+    A file the app made but that changed since (another program edited it) counts as "anything else"."""
     source = track.path.resolve()
     if not source.is_file():
         raise TagError(f'{source.name} no longer exists.')
     own = guard.is_own(source)
+    if own and not guard.unchanged_since_recorded(source, cancel):
+        log(f'{source.name} was changed by another program after the app made it, so it is not replaced: '
+            f'a new copy is saved in {safety.TAGGED} instead.')
+        own = False
     changes = track.changes()
     with guard.workspace(safety.TAGGED) as workspace:
         temp = guard.copy_in(source, workspace, cancel)
@@ -308,7 +314,7 @@ def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambd
         try:
             if cancel is not None:
                 cancel.check()
-            return save_track(track, guard, cancel, publish=lambda: order.turn(number))
+            return save_track(track, guard, cancel, publish=lambda: order.turn(number), log=log)
         except MultitoolError as error:
             if not isinstance(error, Cancelled):
                 log(f'{track.path.name}: {error}')

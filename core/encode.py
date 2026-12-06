@@ -36,11 +36,29 @@ LOSSLESS = {'flac', 'alac', 'wavpack', 'tta', 'mlp', 'truehd', 'ape'}
 UNSAFE = set('dash hls hds segment stream_segment ssegment smoothstreaming webm_chunk webm_dash_manifest '
              'tee fifo rtp rtp_mpegts rtsp sap whip image2 image2pipe null chromaprint'.split())
 COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska'}
+# Seconds the converted audio may be shorter than the length the source file states. A damaged source
+# decodes short (the decoder skips what it can't read), so the output is shorter than the file says.
+SHORTER_TOLERANCE = 0.5
 
 
 def is_lossless(codec: str | None) -> bool:
     codec = codec or ''
     return codec in LOSSLESS or codec.startswith('pcm_')
+
+
+def bit_depth(stream: dict) -> int | None:
+    """Bits per sample of lossless/PCM audio as ffprobe reports it, or None when it has no real bit depth
+    (lossy codecs decode to float internally, which is not a property of the file)."""
+    if not is_lossless(stream.get('codec_name')):
+        return None
+    for key in ('bits_per_raw_sample', 'bits_per_sample'):
+        try:
+            value = int(stream.get(key) or 0)
+        except (TypeError, ValueError):
+            continue
+        if value > 0:
+            return value
+    return None
 
 
 @dataclass(frozen=True)
@@ -134,9 +152,14 @@ class Engine:
 
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
-                log=lambda line: None, cancel=None, publish=nullcontext) -> Path:
+                warning=None, log=lambda line: None, cancel=None, publish=nullcontext) -> Path:
         """Convert one file. ``publish()`` is a context manager entered while the finished file is
-        given its name (convert_many uses it to keep same-named outputs in list order)."""
+        given its name (convert_many uses it to keep same-named outputs in list order).
+
+        ``notice(text)``: something worth knowing (cover dropped, sample rate changed).
+        ``warning(text)``: something possibly wrong with the result (default: sent to ``notice``); the
+        file is still kept."""
+        warning = warning or notice
         source = Path(source).resolve()
         data = media.probe(source, cancel=cancel)
         audio = media.audio_streams(data)
@@ -207,8 +230,10 @@ class Engine:
                     raise ConversionError(f'The encoder cannot deliver {key}={requested}; it produced {checked.get(key)}.')
                 if checked.get(key) and str(checked[key]) != str(stream.get(key)):
                     notice(f'{key}: {stream.get(key)} → {checked[key]}')
-            if checked.get('sample_fmt') != stream.get('sample_fmt'):
-                notice(f'Sample format: {stream.get("sample_fmt")} → {checked.get("sample_fmt")}')
+            # Only a real bit-depth change is worth a note; "s16 → fltp" is just how a lossy encoder works.
+            depth_before, depth_after = bit_depth(stream), bit_depth(checked)
+            if depth_before and depth_after and depth_before != depth_after:
+                notice(f'Bit depth: {depth_before} → {depth_after} bit')
 
             partial = tmp / ('converted.' + s.extension)
             try:
@@ -216,9 +241,15 @@ class Engine:
             except (TypeError, ValueError):
                 total = 0
             run_ffmpeg(command(partial, False, art), duration=total, progress=progress, log=log, cancel=cancel)
-            media.probe(partial, cancel=cancel)
+            result = media.first_audio(media.probe(partial, cancel=cancel))
             if cancel is not None and cancel.cancelled:
                 raise Cancelled()
+            stated = media.stated_length(source, stream['index'], cancel)
+            if stated:
+                made = media.decoded_samples(partial, cancel) / (int(result.get('sample_rate') or 0) or 1)
+                if stated - made > SHORTER_TOLERANCE:
+                    warning(f'Output is {stated - made:.1f} s shorter than the original; '
+                            'the source file may be damaged.')
             with publish():
                 output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
                                         source=source, kind='convert', cancel=cancel)

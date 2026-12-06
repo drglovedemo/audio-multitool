@@ -260,3 +260,26 @@ def test_send_to_library_from_the_window(qtbot, sources, monkeypatch):
     library = window.tool_widgets['library']
     assert window.tabs.currentWidget() is library
     qtbot.waitUntil(lambda: len(library.model.tracks) == 1 and not library.busy(), timeout=20000)
+
+
+def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monkeypatch):
+    import errno
+    from pathlib import Path
+    real = safety.OutputGuard.copy_in
+
+    def copy_in(self, source, workspace, cancel=None):
+        if Path(source).suffix == '.flac':
+            raise OSError(errno.ENOSPC, 'No space left on device', str(workspace / Path(source).name))
+        return real(self, source, workspace, cancel)
+
+    monkeypatch.setattr(safety.OutputGuard, 'copy_in', copy_in)
+    load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac', sources / 'tone.m4a'])
+    for t in tab.model.tracks:
+        t.current['title'] = 'Saved?'
+    tab.save(tab.model.tracks)
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    mp3, flac, m4a = tab.model.tracks
+    tagged = current_guard().root / safety.TAGGED
+    assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
+    assert flac.status == 'Failed' and flac.changed and flac.path.parent == sources
+    assert 'Saved 2 of 3' in tab.status.text()
