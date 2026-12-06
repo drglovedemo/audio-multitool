@@ -653,7 +653,9 @@ class PlayerTab(QWidget):
         if not Path(track.path).is_file():
             self._say(f'“{track.path.name}” is not there any more.', error=True)
             return
-        self.ctx.bus.send('library', [track.path])
+        refusal = self.ctx.bus.send('library', [track.path])
+        if refusal:
+            self._say(refusal, error=True)
 
     # ----- the sidebar's list of recent folders -----
     def sidebar_menu(self):

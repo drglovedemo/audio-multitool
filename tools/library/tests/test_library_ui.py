@@ -405,3 +405,24 @@ def test_sorting_keeps_each_folder_together(qtbot, tab, sources):
     assert [t.path.name for t in tab.model.groups()[0].tracks] == ['b.mp3', 'a.flac']
     tab.sort_by_album()
     assert [t.path.name for t in tab.model.groups()[0].tracks] == ['a.flac', 'b.mp3']
+
+
+def test_a_cancelled_export_says_cancelled_and_counts_what_was_kept(qtbot, tab, sources, fake_dialog, monkeypatch):
+    """UX-03: the files finished before Cancel are kept and counted, not reported as a failure."""
+    load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.wav', sources / 'tone.ogg'])
+    fake_dialog.answer = ('Half done', None, False)
+    folder = current_guard().folder('Spotify Export', 'Half done')
+    kept = folder / 'tone.mp3'
+    kept.write_bytes(b'mp3')
+    report = folder / 'report.txt'
+    report.write_bytes(b'report')
+
+    def cancelled_export(tracks, target, guard, *, cancel=None, **kw):
+        cancel.cancel()                 # the person pressed Cancel after the first file
+        return [logic.Exported(tracks[0].path, path=kept)], report
+
+    monkeypatch.setattr(logic, 'export_many', cancelled_export)
+    export_and_wait(qtbot, tab, logic.SPOTIFY)
+    text = tab.status.text()
+    assert text.startswith('Spotify export cancelled: 1 exported') and '2 not exported' in text
+    assert 'failed (see Activity)' not in text

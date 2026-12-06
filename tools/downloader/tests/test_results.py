@@ -146,3 +146,56 @@ def test_every_album_listing_problem_is_in_the_details(qtbot, tab):
     shown = dialog.show_problem_details()
     assert all(f'Track {n}: Private video' in shown.text() for n in range(9)) and shown.action_button is None
     shown.close()
+
+
+# ---------- UX-02 / UX-20: Send to Library follows the list; Clear waits for the downloads ----------
+
+@pytest.mark.gui
+def test_send_uses_only_rows_in_the_list_and_clear_resets_it(qtbot, tab, monkeypatch, tmp_path):
+    made = {}
+
+    def fake(request, guard, on_update, **kw):
+        path = made.setdefault(request.url, tmp_path / f'{request.url[-1]}.m4a')
+        path.write_bytes(b'song')
+        item = logic.Item(id=request.url, title=request.url[-1], status='Done', progress=100.0, file=str(path))
+        on_update(item)
+        return logic.Result(request.url, items=[item], files=[path])
+
+    monkeypatch.setattr(logic, 'download', fake)
+    sent = []
+    tab.ctx.bus.files.connect(lambda target, paths: sent.append(paths))
+    run(qtbot, tab, ['https://site/a'])
+    tab.clear_list()
+    assert not tab.send_button.isEnabled() and tab.result_paths() == ([], False)
+    run(qtbot, tab, ['https://site/b', 'https://site/c'])
+    assert tab.send_button.text() == 'Send all to Library (2)'
+    tab.send_to_library()
+    assert sorted(sent[-1]) == [str(tmp_path / 'b.m4a'), str(tmp_path / 'c.m4a')]   # batch A never comes back
+    song_row = max(tab.rows.values())                  # the song row under the last link (c)
+    tab.table.selectRow(song_row)
+    assert tab.send_button.text() == 'Send selected to Library (1)'
+    tab.send_to_library()
+    assert sent[-1] == [str(tmp_path / 'c.m4a')]
+
+
+@pytest.mark.gui
+def test_clear_list_is_greyed_out_while_downloading_and_a_busy_library_is_reported(qtbot, tab, monkeypatch, tmp_path):
+    import threading
+    release = threading.Event()
+
+    def slow(request, guard, on_update, **kw):
+        release.wait(5)
+        path = tmp_path / 'song.m4a'
+        path.write_bytes(b'song')
+        return logic.Result(request.url, files=[path])
+
+    monkeypatch.setattr(logic, 'download', slow)
+    tab.urls.setPlainText('https://site/a')
+    tab.start()
+    assert not tab.clear_button.isEnabled()
+    release.set()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert tab.clear_button.isEnabled()
+    tab.ctx.bus.receiver = lambda target, paths: 'Library & Tags is busy. No files were added; try again when it finishes.'
+    tab.send_to_library()
+    assert tab.summary.text().startswith('Library & Tags is busy') and tab.summary.property('role') == 'error'

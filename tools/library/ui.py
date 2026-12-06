@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
 from core import safety, system, tags, theme
-from core.bus import play_note
+from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
 from core.foldertree import folder_icon
@@ -459,10 +459,12 @@ class LibraryTab(QWidget):
         # ----- top bar -----
         top = QHBoxLayout()
         top.setSpacing(8)
-        add_files = button('Add files…', self.add_files)
-        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=add_files)
-        top.addWidget(add_files)
-        top.addWidget(button('Add folder…', self.add_folder, tip='Adds every audio file in the folder and its subfolders.'))
+        self.add_files_button = button('Add files…', self.add_files)
+        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
+        top.addWidget(self.add_files_button)
+        self.add_folder_button = button('Add folder…', self.add_folder,
+                                        tip='Adds every audio file in the folder and its subfolders.')
+        top.addWidget(self.add_folder_button)
         self.remove_button = button('Remove', self.remove_selected, 'ghost',
                                     'Take the selected files off the list (Delete key). Nothing is deleted.')
         top.addWidget(self.remove_button)
@@ -677,7 +679,7 @@ class LibraryTab(QWidget):
     def set_busy(self, busy: bool):
         self._busy = busy
         for widget in (self.editor, self.remove_button, self.clear_button, self.sort_button, self.reorder_button,
-                       self.apple_button, self.spotify_button):
+                       self.apple_button, self.spotify_button, self.add_files_button, self.add_folder_button):
             widget.setEnabled(not busy)
         self.cancel_button.setVisible(busy)
         self.view.setSortingEnabled(not busy and not self.view.reorder)
@@ -685,29 +687,38 @@ class LibraryTab(QWidget):
             self.update_editor()
 
     # ----- loading -----
-    def accept_files(self, paths):
-        self.load(paths)
+    def accept_files(self, paths) -> str | None:
+        """Files sent or dropped here. Returns None when they are being added, or why not (busy)."""
+        return self.load(paths)
 
     def add_files(self):
+        if self.busy():                             # Ctrl+O while busy: say so instead of opening the picker
+            self.status.setText(busy_note('Library & Tags'))
+            return
         files, _ = QFileDialog.getOpenFileNames(self, 'Add audio files', '', AUDIO_FILTER)
         if files:
             self.load(files)
 
     def add_folder(self):
+        if self.busy():
+            self.status.setText(busy_note('Library & Tags'))
+            return
         folder = QFileDialog.getExistingDirectory(self, 'Add every audio file in this folder (and subfolders)')
         if folder:
             self.load([folder])
 
-    def load(self, paths):
+    def load(self, paths) -> str | None:
+        """Read the files' tags in the background. Returns None, or why nothing is added (busy)."""
         if self.busy():
-            self.status.setText('Wait for the current job to finish (or cancel it) before adding files.')
-            return
+            note = busy_note('Library & Tags')
+            self.status.setText(note)
+            return note
         known = {str(t.path).casefold() for t in self.model.tracks}
 
         def work(job):
             folder_of = {}
-            files, skipped, _ = logic.collect(paths, folder_of=folder_of)
-            files = [f for f in files if str(f).casefold() not in known]
+            found, skipped, _ = logic.collect(paths, folder_of=folder_of)
+            files = [f for f in found if str(f).casefold() not in known]
             tracks = []
             for number, file in enumerate(files):
                 job.token.check()
@@ -718,25 +729,29 @@ class LibraryTab(QWidget):
                 except MultitoolError as error:
                     skipped.append(f'{file.name} ({error})')
             job.report(100, f'Read {len(tracks)} file(s)' + (f', skipped {len(skipped)}' if skipped else ''))
-            return tracks, skipped, folder_of
+            return tracks, skipped, folder_of, len(found) - len(files)
 
         self.job = self.ctx.jobs.submit(f'Read {len(paths)} item(s)', 'Library', work,
                                         on_done=self._loaded)
         self.set_busy(True)
         self.status.setText('Reading tags…')
+        return None
 
     def _loaded(self, result):
         self.set_busy(False)
         if result is None:
-            self.status.setText('Adding files was cancelled or failed (see Activity).')
+            if self.job is not None and self.job.state == 'Cancelled':
+                self.status.setText('Adding files was cancelled. Nothing was added.')
+            else:
+                self.status.setText('Adding files failed: ' + ((self.job.error if self.job else '') or 'unknown problem')
+                                    + ' (Activity → Details… has more).')
             return
-        tracks, skipped, folder_of = result
+        tracks, skipped, folder_of, already = result
         for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
-        self.status.setText(f'Added {len(tracks)} file(s). {len(self.model.tracks)} in the list.'
-                            + (f' Skipped {len(skipped)}.' if skipped else ''))
+        self.status.setText(intake_note(len(tracks), already, len(skipped)) + f' {len(self.model.tracks)} in the list.')
         if skipped:
             listing = '\n'.join(skipped[:40]) + (f'\n…and {len(skipped) - 40} more' if len(skipped) > 40 else '')
             QMessageBox.information(self, 'Skipped files', f'Skipped {len(skipped)} file(s):\n\n{listing}')
@@ -1063,19 +1078,32 @@ class LibraryTab(QWidget):
 
     def _exported(self, target, result, choice: ExportChoice | None = None):
         self.set_busy(False)
+        job = self.job
+        cancelled = job is not None and job.state == 'Cancelled'
+        if result is None and cancelled and job.result:
+            result = job.result         # Cancel keeps the finished files: export_many still returned them (UX-03)
         if result is None:
-            self.status.setText(f'{target.name} export failed (see Activity).')
+            if cancelled:
+                self.status.setText(f'{target.name} export cancelled before any file was finished.')
+            else:
+                self.status.setText(f'{target.name} export failed: {(job.error if job else "") or "unknown problem"}')
             return
         results, report = result
         done = [r for r in results if r.path]
         failed = [r for r in results if r.error]
+        asked = len(choice.tracks) if choice is not None else len(results)
         folder = done[0].path.parent if done else None
         where = f'{target.subfolder}\\{folder.name}' if folder else target.subfolder
-        self.status.setText(f'{target.name}: exported {len(done)} into “{where}”, failed {len(failed)}. '
-                            f'Report: {report.name}')
+        if cancelled:
+            self.status.setText(f'{target.name} export cancelled: {len(done)} exported into “{where}”, '
+                                f'{len(failed)} failed, {asked - len(results)} not exported. Report: {report.name}')
+        else:
+            self.status.setText(f'{target.name}: exported {len(done)} into “{where}”, failed {len(failed)}. '
+                                f'Report: {report.name}')
         box = QMessageBox(self)
-        box.setWindowTitle(f'{target.name} export')
-        text = f'Exported {len(done)} file(s) to “{where}”.'
+        box.setWindowTitle(f'{target.name} export' + (' cancelled' if cancelled else ''))
+        text = (f'Cancelled. {len(done)} file(s) were finished and kept in “{where}”; '
+                f'{asked - len(results)} were not exported.' if cancelled else f'Exported {len(done)} file(s) to “{where}”.')
         if failed:
             text += f'\n\n{len(failed)} failed:\n' + '\n'.join(f'{r.source.name}: {r.error}' for r in failed[:15])
         if target is logic.SPOTIFY and choice is not None and choice.explicit:
@@ -1106,7 +1134,9 @@ class LibraryTab(QWidget):
 
     def send_to_convert(self):
         tracks = self.selected() or self.model.tracks
-        self.ctx.bus.send('converter', [str(t.path) for t in tracks])
+        refusal = self.ctx.bus.send('converter', [str(t.path) for t in tracks])
+        if refusal:
+            self.status.setText(refusal)
 
     def can_close(self) -> bool:
         unsaved = sum(t.changed for t in self.model.tracks)

@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.1 (6 December 2026, UI audit batch 2: safe Show in Finder/Explorer, Details window, honest Download summary).
+Last updated: V4.2 (6 December 2026, UI audit batch 3: results that follow the list, Cancel keeps finished files, busy tools say no).
 
 ---
 
@@ -165,7 +165,7 @@ audio-multitool/
 │   │   ├── logic.py         Options, presets → EncodeSettings, inspect, convert_many (no Qt)
 │   │   ├── ui.py            ConverterTab
 │   │   ├── cli.py / __main__.py   python -m tools.converter
-│   │   └── tests/           test_converter.py, test_converter_ui.py
+│   │   └── tests/           test_converter.py, test_converter_ui.py, test_converter_results.py (Send/Play scope, Cancel)
 │   ├── analyzer/            "BPM & Key"
 │   │   ├── tool.py          TOOL = ToolSpec(id='analyzer', title='BPM & Key', order=40, …)
 │   │   ├── dsp.py           The math: tempo and key from samples (numpy only; no files, no Qt)
@@ -196,6 +196,7 @@ audio-multitool/
     ├── test_polish.py       Keyboard shortcuts, screen-reader names, window size, header widths, per-system texts
     ├── test_access.py       V4.0: palette contrast, pictures of focus rings/colours, which control keeps a key, Activity focus, Settings/dialog/job names, announcements
     ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
+    ├── test_handoffs.py     V4.2: busy tools refuse Send/drops in words, no file picker while busy, intake messages
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -313,11 +314,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**.
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
-  - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus. `route_files` calls
-    the target widget's `accept_files(paths)`. `show_tool('settings')` shows the Settings page (`self.settings_page`; it is
+  - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
+    `route_files` calls the target widget's `accept_files(paths)` and returns its answer: None = taken, or the tool's
+    plain reason (busy). `show_tool('settings')` shows the Settings page (`self.settings_page`; it is
     not in `tool_widgets`), used by the **Open Settings** fix buttons of Details windows (V4.1).
   - **Drag and drop:** web links → Download; local files → the current page's `accept_files`
-    if it has one, else Library & Tags.
+    if it has one, else Library & Tags. A refusal (a busy page) is shown in the bottom bar in the error colour (V4.2).
   - `check_programs()`: PATH lookup only → bottom bar message.
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
@@ -572,6 +574,12 @@ rows without changing which song a row represents. Library & Tags uses its own m
 
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
+**V4.2 (UX-20): a send can be refused.** `bus.receiver` (the window's `route_files`) hands the files over and returns None
+or the target's reason; `send` returns that reason (and then neither emits `files` nor switches pages), and every sender
+shows it in its own status line (Library → Convert, Convert/Download → Library, Player → Edit tags). Nothing is queued for
+later. Without a receiver (tool tests with a bare Bus) every send is taken. `busy_note(tool, what)` = "Convert is busy. No
+files were added; try again when it finishes."; `intake_note(added, already, skipped, what=)` is the line after adding
+files and tells apart added / already in the list / nothing usable / nothing found (Convert, Library, BPM & Key).
 V3.55: `Bus.play(paths, now)` signal and `play_files(paths, now=True)`: a tool's Play (`now=True`) or Add to queue
 button. It drops paths that no longer exist and **returns them**, so the tool can say so; `play_note(paths, missing,
 now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
@@ -636,7 +644,9 @@ widget, constructed with `Context`) and `tests/`. Download, Library & Tags, Conv
 also have `cli.py` + `__main__.py`; the Player is GUI-only and has extra sound/EQ modules.
 
 A tool page can implement:
-- `accept_files(paths)`: receives "Send to" and drag-and-drop.
+- `accept_files(paths) -> str | None`: receives "Send to" and drag-and-drop; returns None when it takes the files, or
+  `busy_note(...)` while busy (V4.2). Library, Convert and BPM & Key also grey out Add files…/Add folder… while busy, and
+  Ctrl+O then says so instead of opening a file picker.
 - `can_close() -> bool`: asked before the window closes.
 
 ### 8.1 Download (`tools/downloader`)
@@ -726,6 +736,10 @@ ETA, File, and an unlabelled Play-button column) where each link is a bold row a
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
+**Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
+every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
+each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with
+nothing to send; Clear list empties `link_files` (Clear list is greyed out while downloads run).
 After **Cancel**, `_mark_cancelled` sets every row still waiting or mid-way (any status not in
 `FINISHED`: Done, Downloaded, Skipped…, Failed, Same cover, Cancelled) to "Cancelled" and stops
 its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system's own separator.
@@ -779,7 +793,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   Explicit" for the next export (in memory only).
 - **Export flow:** click Export → **save changes first** (`save(then=...)`) → `ExportDialog`
   (name suggested by `default_export_name`, `CoverPicker`, tick/untick tracks, Mark as
-  Explicit) → `export_many` as a Job.
+  Explicit) → `export_many` as a Job. **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
+  cancelled Job hands `None` to `on_done`; `_exported` then takes `job.result` and says "Spotify export cancelled: 1
+  exported…, 0 failed, 2 not exported" (a whole-job failure says "failed: <reason>", not "see Activity").
 
 ### 8.3 Convert (`tools/converter`)
 
@@ -791,17 +807,24 @@ mode, value… (`DEFAULTS`: FLAC).
 `preset_format` (WAV/AIFF follow bit depth), `modes_for` (bitrate/quality/default),
 `note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream),
 `collect`, `convert_many` (parallel, `NameOrder`, failures don't stop others, outputs in
-order), `capabilities_text`.
+order; V4.2 `on_output(index, path)` reports each file as soon as it is published, so a later Cancel cannot hide it),
+`capabilities_text`. `Item.made_with` = the `EncodeSettings` its `output` was made with.
 
 `convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
-(`WARNING_STATUS`) and the UI draws it in the amber `CHANGED` colour; failures stay red.
+(`WARNING_STATUS`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
 
 **`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
 **Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
-(`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes. Form columns have a 160 px minimum (was
+(`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes.
+**V4.2:** each finished file reaches the page at once (`_Relay.output` → `_output_made`), so after **Cancel** its row keeps Play,
+Send and Show, and `_stopped` says "Cancelled: 3 saved, 1 failed, 6 not converted." (rows never started say "Not converted
+(cancelled)"). **Convert** with nothing selected skips files already converted with exactly these settings
+(`_already_made`); a selected file is always converted again. Play/Send use only rows in the list (`result_paths`: the
+selected rows' outputs, else all; Clear and Remove take their results with them); Send reads "Send selected to Library (N)"
+or "Send all to Library (N)". Form columns have a 160 px minimum (was
 220, which made the page too wide for a 1366×768 screen); every form control has an accessible name.
 
 ### 8.4 BPM & Key (`tools/analyzer`)
@@ -1252,6 +1275,12 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.2 UI audit batch 3 (Mac, 6 December 2026): full offline suite **752 passed, 7 skipped** in 36 s (739 before; 13 new:
+  `tests/test_handoffs.py` 6, `tools/converter/tests/test_converter_results.py` 4 (one with real ffmpeg), 2 Download and 1
+  Library export-cancel test). Breaking the code on purpose (no early report of finished files; the Bus ignoring a refusal;
+  Convert redoing finished files; a cancelled export called a failure) failed 1, 2, 2 and 1 tests. Leaving old results in
+  Download's `link_files` after Clear made no test fail: Clear also restarts the link numbering, so they are overwritten anyway.
+  **Not run:** real drag and drop from Finder/Explorer, Windows locally (GitHub's check runs on push).
 - V4.1 UI audit batch 2 (Mac, 6 December 2026): full offline suite **739 passed, 7 skipped** in 37 s (715 before; 24 new:
   `tests/test_details.py` 13, `tools/downloader/tests/test_results.py` 8, a Windows Explorer command test in `test_platform.py`,
   one Details test each in the Convert and BPM & Key UI tests). Each new group was checked by breaking the code on purpose
@@ -1503,6 +1532,10 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **A window shortcut on a plain key takes it from the focused control** (Qt asks the shortcut first): Space from a button, arrows from a slider or folder row. Use `widgets.add_shortcut` (it installs the guard) and teach `keeps_key` about new control types; send test keys to the focused widget, not the window (`QTest.keyClick(window, …)` skips the focus widget and hides this bug).
 - **Qt gives the opening focus to the first button it finds** (it was Activity); with the focus ring that showed at start-up. The window now takes the focus itself.
 - **A test that adds a job to a window must pass `ask_before_close=False`** (or finish the job), else closing the test window opens "cancel running jobs?" and the test hangs.
+- **A list of "everything this page ever made" outlives the list on screen.** Download's `finished_files` and Convert's
+  `outputs` survived Clear, so Send to Library sent files from runs no longer shown. Keep results on the rows themselves.
+- **A cancelled Job hands `None` to `on_done`** even when its function returned (export_many does after Cancel): read
+  `job.result` when the state is Cancelled.
 - **A window opened with `open()` and no parent is deleted at once** (Python holds the only reference, and the function returns):
   nothing appears. `widgets.keep_until_closed` keeps it until it closes. `open()` rather than `exec()` also keeps tests from hanging.
 - **Never "fix" a missing path by creating it.** `show_in_explorer` used to `mkdir` any path that was not a file so its button
