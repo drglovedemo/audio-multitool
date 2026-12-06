@@ -107,6 +107,9 @@ class _Relay(QObject):
 
 class PlayerTab(QWidget):
     sidebar_menu_label = 'Recent folders'       # the ▾ next to the Player in the sidebar (see sidebar_menu)
+    # (song title, playing?) while a song is playing or paused, ('', False) otherwise: the window shows a small
+    # Pause/Play + Open Player control on every other page (UX-18). The window connects it; no tool imports the Player.
+    now_playing = Signal(str, bool)
 
     def __init__(self, ctx: Context):
         super().__init__()
@@ -384,10 +387,13 @@ class PlayerTab(QWidget):
         rows = self._selected_indexes()
         if not rows:
             return
-        if self.queue.remove(rows):
+        if self.queue.remove(rows):         # the playing song went: stop and show nothing (as before)
             self._stop()
-        self._refill()
-        self._show_now_playing(None)
+            self._refill()
+            self._show_now_playing(None)
+            return
+        self._refill()                      # another song went: the playing one keeps its title, cover and place
+        self._update_buttons()
 
     def clear_list(self):
         self._stop()
@@ -609,6 +615,11 @@ class PlayerTab(QWidget):
         self.repeat_button.setToolTip({logic.REPEAT_OFF: 'Repeat: off', logic.REPEAT_ALL: 'Repeat: the whole list',
                                        logic.REPEAT_ONE: 'Repeat: this song'}[self.queue.repeat])
         self.shuffle_button.setAccessibleName('Shuffle, ' + ('on' if self.queue.shuffle else 'off'))
+        current = self.queue.current
+        shown = (current.title, playing) if current is not None and self.state != 'stopped' else ('', False)
+        if shown != getattr(self, '_announced_playing', None):
+            self._announced_playing = shown
+            self.now_playing.emit(*shown)
         self.repeat_button.setAccessibleName(
             {logic.REPEAT_OFF: 'Repeat, off', logic.REPEAT_ALL: 'Repeat, whole list',
              logic.REPEAT_ONE: 'Repeat, this song'}[self.queue.repeat])

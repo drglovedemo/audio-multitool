@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
-                               QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
+                               QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import jobs as jobs_module
 from core import theme
@@ -176,9 +176,46 @@ class ActivityDrawer(QFrame):
         (self.tree if shown is self.panel else shown).setFocus(Qt.FocusReason.TabFocusReason)
 
 
+class _ShrinkingLabel(QLabel):
+    """One line that gives way when the bar is narrow, ending in "…" (the whole text stays in its tooltip)."""
+
+    def __init__(self):
+        super().__init__()
+        self.full = ''
+        self.setProperty('role', 'dim')
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+
+    def minimumSizeHint(self):                      # may shrink to a few letters; it wants its whole text
+        hint = super().minimumSizeHint()
+        hint.setWidth(40)
+        return hint
+
+    def set_full(self, text: str):
+        self.full = text
+        self.setToolTip(text)
+        self.setAccessibleName(text)
+        self._fit()
+        self.updateGeometry()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit()
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        hint.setWidth(min(260, self.fontMetrics().horizontalAdvance(self.full) + 4))
+        return hint
+
+    def _fit(self):
+        self.setText(self.fontMetrics().elidedText(self.full, Qt.TextElideMode.ElideRight, max(0, self.width())))
+
+
 class BottomBar(QFrame):
-    """One line at the bottom: the running job (or the last message) and the Activity toggle."""
+    """One line at the bottom: the running job (or the last message), the song playing (with Pause/Play and Open
+    Player, on every page but the Player's own, V4.6) and the Activity toggle."""
     toggle = Signal()
+    play_pause = Signal()
+    open_player = Signal()
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
         super().__init__(parent)
@@ -194,6 +231,9 @@ class BottomBar(QFrame):
         layout.setContentsMargins(20, 0, 12, 0)
         layout.setSpacing(12)
         self.text = label('', 'dim')
+        # The job or message line gives way first when the window is narrow (it never pushes the buttons off).
+        self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.text.setMinimumWidth(60)
         layout.addWidget(self.text, 1)
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
@@ -201,9 +241,42 @@ class BottomBar(QFrame):
         self.bar.setFixedWidth(180)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
+        self.playing = QWidget()                        # the song playing: shown while one plays or is paused
+        playing_box = QHBoxLayout(self.playing)
+        playing_box.setContentsMargins(0, 0, 0, 0)
+        playing_box.setSpacing(6)
+        self.playing_label = _ShrinkingLabel()
+        self.playing_label.setMaximumWidth(260)
+        playing_box.addWidget(self.playing_label, 1)
+        self.playing_button = button('Pause', self.play_pause.emit, 'ghost')
+        playing_box.addWidget(self.playing_button)
+        self.open_player_button = button('Open Player', self.open_player.emit, 'ghost', 'Go to the Player.')
+        playing_box.addWidget(self.open_player_button)
+        for fixed in (self.playing_button, self.open_player_button):
+            fixed.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.playing.setVisible(False)
+        self._song = ('', False)
+        self._on_player_page = False
+        layout.addWidget(self.playing)
         self.button = button('Activity', self.toggle.emit, 'ghost', 'Show every job and the technical log.')
         layout.addWidget(self.button)
         manager.added.connect(self._watch)
+
+    def show_playing(self, title: str, playing: bool):
+        """The Player's song ('' = none) and whether it plays (the button then says Pause) or is paused (Play)."""
+        self._song = (title, playing)
+        self.playing_label.set_full(title)
+        self.playing_button.setText('Pause' if playing else 'Play')
+        self.playing_button.setAccessibleName(f'{"Pause" if playing else "Play"} {title}')
+        self._show_playing()
+
+    def set_on_player_page(self, shown: bool):
+        """The Player has its own controls: the small one is hidden while its page is shown."""
+        self._on_player_page = shown
+        self._show_playing()
+
+    def _show_playing(self):
+        self.playing.setVisible(bool(self._song[0]) and not self._on_player_page)
 
     def _watch(self, job):
         job.changed.connect(self.refresh)
