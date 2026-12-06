@@ -41,6 +41,12 @@ def kinds(events, kind):
     return [value for k, value in events if k == kind]
 
 
+@pytest.fixture
+def instant_moves(monkeypatch):
+    """Act on an output change at the next tick instead of after DEVICE_SETTLE (tested on its own)."""
+    monkeypatch.setattr(output, 'DEVICE_SETTLE', 0.0)
+
+
 def test_plays_to_the_end_with_the_right_position_and_length(fakes):
     feeder, backend, clock, events, _ = make(fakes)
     feeder.post('play', 'song.mp3')
@@ -165,7 +171,7 @@ def test_volume_reaches_the_output_and_new_outputs(fakes):
     assert backend.sink.volume == 1.0
 
 
-def test_follows_the_system_to_a_new_default_output(fakes):
+def test_follows_the_system_to_a_new_default_output(fakes, instant_moves):
     fakes.FakeDecoder.seconds = 10.0
     feeder, backend, clock, events, notes = make(fakes)
     feeder.post('play', 'song.mp3')
@@ -186,7 +192,7 @@ def test_follows_the_system_to_a_new_default_output(fakes):
     assert feeder.position == pytest.approx(2.5, abs=0.012)
 
 
-def test_a_device_that_only_appears_is_ignored(fakes):
+def test_a_device_that_only_appears_is_ignored(fakes, instant_moves):
     """macOS reports a reconnecting device in two steps: it appears, then becomes the default."""
     feeder, backend, clock, events, _ = make(fakes)
     feeder.post('play', 'song.mp3')
@@ -200,7 +206,7 @@ def test_a_device_that_only_appears_is_ignored(fakes):
     assert len(backend.opened) == 2
 
 
-def test_a_device_change_while_paused_stays_paused(fakes):
+def test_a_device_change_while_paused_stays_paused(fakes, instant_moves):
     fakes.FakeDecoder.seconds = 5.0
     feeder, backend, clock, _, _ = make(fakes)
     feeder.post('play', 'song.mp3')
@@ -214,7 +220,7 @@ def test_a_device_change_while_paused_stays_paused(fakes):
     assert feeder.position == pytest.approx(1.0, abs=0.006)
 
 
-def test_a_device_change_when_not_playing_waits_for_the_next_play(fakes):
+def test_a_device_change_when_not_playing_waits_for_the_next_play(fakes, instant_moves):
     feeder, backend, clock, _, _ = make(fakes)
     feeder.post('play', 'song.mp3')
     run(feeder, clock, 1.2)                             # ended; the output stays open for the next song
@@ -277,15 +283,40 @@ def test_a_song_that_cannot_be_decoded_reports_the_error(fakes):
     assert feeder.state == output.STOPPED
 
 
-def test_a_broken_output_stops_with_a_message(fakes):
-    feeder, backend, clock, events, _ = make(fakes)
+def test_a_broken_output_is_reopened_and_playback_carries_on(fakes):
+    fakes.FakeDecoder.seconds = 3.0
+    feeder, backend, clock, events, notes = make(fakes)
     feeder.post('play', 'song.mp3')
-    run(feeder, clock, 0.1)
+    run(feeder, clock, 1.0)
     backend.sink.fail = 'IOError'
     run(feeder, clock, 0.05)
+    assert backend.opened[0][2].closed and len(backend.opened) == 2
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(1.0, abs=0.01)     # the same place
+    assert kinds(events, 'error') == [] and feeder.state == output.PLAYING
+    assert any('reported a problem (IOError)' in note and 'Reopening' in note for note in notes)
+    run(feeder, clock, 2.2)
+    assert kinds(events, 'ended') == ['song.mp3']
+
+
+def test_an_output_that_keeps_failing_pauses_with_a_message_and_play_carries_on(fakes):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.sinks['fail'] = 'FatalError'                 # every output opened from now on fails at once
+    backend.sink.fail = 'FatalError'
+    run(feeder, clock, 0.1)
+    assert len(backend.opened) == 1 + output.MAX_RECOVERIES
     [message] = kinds(events, 'error')
-    assert 'stopped working' in message
-    assert backend.opened[0][2].closed and feeder.state == output.STOPPED
+    assert message == output.NOT_RESPONDING.format(name='Speakers')
+    assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
+    assert feeder._sink is None and feeder._decoder is None         # nothing open, nothing decoding
+    backend.sinks['fail'] = ''                           # it works again
+    feeder.post('resume')
+    run(feeder, clock, 0.5)
+    assert feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(1.0, abs=0.01)
+    assert feeder.position == pytest.approx(1.5, abs=0.02)
 
 
 def test_a_dry_output_is_logged_as_a_dropout(fakes):
@@ -483,7 +514,7 @@ def test_a_seek_keeps_the_eq_and_a_new_song_starts_with_fresh_filters(fakes):
     assert feeder._eq is not None and feeder._eq is not first
 
 
-def test_a_new_output_device_gets_an_equalizer_at_its_own_rate(fakes):
+def test_a_new_output_device_gets_an_equalizer_at_its_own_rate(fakes, instant_moves):
     fakes.FakeDecoder.seconds = 5.0
     feeder, backend, clock, _, _ = make(fakes)
     feeder.post('eq', CUT_500, True)
@@ -538,3 +569,368 @@ def test_stopping_frees_the_equalizer(fakes):
     feeder.post('stop')
     feeder.tick()
     assert feeder._eq is None
+
+
+# ----- phase 6: when the output goes wrong, odd formats, bad songs, long plays -----
+
+HEADPHONES = output.Device(b'headphones', 'Headphones', 44100)
+
+
+def test_a_burst_of_output_changes_is_handled_once_after_it_settles(fakes):
+    """A Bluetooth output connecting can send several changes in a row: only the last default is opened."""
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default = fakes.AIRPODS
+    feeder.post('devices_changed')
+    run(feeder, clock, 0.05)
+    backend.default = HEADPHONES
+    feeder.post('devices_changed')
+    feeder.post('devices_changed')
+    run(feeder, clock, 0.1)
+    assert len(backend.opened) == 1                          # still settling
+    run(feeder, clock, output.DEVICE_SETTLE)
+    assert [device for device, _, _ in backend.opened] == [fakes.SPEAKERS, HEADPHONES]   # AirPods never opened
+    assert feeder.state == output.PLAYING
+
+
+def test_an_output_unplugged_with_nothing_to_replace_it_pauses_and_keeps_the_place(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default, backend.gone = None, {fakes.SPEAKERS.id}
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert kinds(events, 'error') == [output.DISCONNECTED.format(name='Speakers')]
+    assert feeder.state == output.PAUSED and backend.opened[0][2].closed
+    assert feeder._decoder is None and fakes.FakeDecoder.made[0].stopped          # ffmpeg ended too
+    held = feeder.position
+    assert held == pytest.approx(1.0, abs=0.01)
+    backend.default = fakes.AIRPODS                         # something is plugged in: it does not start by itself
+    feeder.post('devices_changed')
+    run(feeder, clock, 0.5)
+    assert feeder.state == output.PAUSED and len(backend.opened) == 1 and feeder.position == held
+    feeder.post('resume')                                   # Play carries on there, from the same place
+    run(feeder, clock, 0.5)
+    assert backend.opened[-1][0] is fakes.AIRPODS and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(held) and fakes.FakeDecoder.made[-1].rate == 48000
+    assert feeder.position == pytest.approx(held + 0.5, abs=0.02)
+
+
+def test_play_while_there_is_still_no_output_stays_paused_with_a_message(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default, backend.gone = None, {fakes.SPEAKERS.id}
+    feeder.post('devices_changed')
+    feeder.tick()
+    feeder.post('resume')
+    feeder.tick()
+    assert kinds(events, 'error')[-1] == output.NO_OUTPUT
+    assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
+
+
+def test_no_default_output_for_a_moment_while_ours_is_still_there_keeps_playing(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default = None                                  # but the speakers are still connected
+    feeder.post('devices_changed')
+    run(feeder, clock, 0.5)
+    assert feeder.state == output.PLAYING and len(backend.opened) == 1 and kinds(events, 'error') == []
+
+
+def test_a_new_output_that_cannot_be_opened_pauses_with_a_message(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default, backend.allow = fakes.AIRPODS, (lambda fmt: False)
+    feeder.post('devices_changed')
+    feeder.tick()
+    [message] = kinds(events, 'error')
+    assert '“AirPods” could not be opened' in message
+    assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
+    backend.allow = None
+    feeder.post('resume')
+    run(feeder, clock, 0.2)
+    assert feeder.state == output.PLAYING and backend.opened[-1][0] is fakes.AIRPODS
+
+
+def test_seeking_while_held_moves_the_place_for_when_play_is_pressed(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.default, backend.gone = None, {fakes.SPEAKERS.id}
+    feeder.post('devices_changed')
+    feeder.tick()
+    feeder.post('seek', 3.0)
+    feeder.tick()
+    assert feeder.position == 3.0 and feeder.state == output.PAUSED and feeder._decoder is None
+    backend.default = fakes.SPEAKERS
+    feeder.post('resume')
+    run(feeder, clock, 0.1)
+    assert fakes.FakeDecoder.made[-1].start_at == 3.0 and feeder.state == output.PLAYING
+
+
+def test_a_stuck_output_is_reopened_at_the_same_place(fakes):
+    fakes.FakeDecoder.seconds = 4.0
+    feeder, backend, clock, events, notes = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.sink.stuck = True                               # takes sound but plays none, with no error
+    run(feeder, clock, output.STALL_SECONDS + 0.1)
+    assert len(backend.opened) == 2 and backend.opened[0][2].closed
+    assert any('stopped taking sound' in note for note in notes)
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(1.0, abs=0.01)
+    run(feeder, clock, 3.2)
+    assert kinds(events, 'ended') == ['song.mp3'] and kinds(events, 'error') == []
+
+
+def test_an_output_that_keeps_getting_stuck_pauses_with_a_message(fakes):
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    backend.sinks['stuck'] = True
+    backend.sink.stuck = True
+    run(feeder, clock, (output.MAX_RECOVERIES + 1) * (output.STALL_SECONDS + 0.05) + 0.1)
+    assert len(backend.opened) == 1 + output.MAX_RECOVERIES
+    assert kinds(events, 'error') == [output.NOT_RESPONDING.format(name='Speakers')]
+    assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
+
+
+def test_an_output_that_recovers_for_a_while_gets_its_reopenings_back(fakes):
+    """Only reopenings close together give up: one now and then (a busy computer) never stops the music."""
+    fakes.FakeDecoder.seconds = 30.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    for _ in range(output.MAX_RECOVERIES + 2):
+        backend.sink.fail = 'IOError'
+        run(feeder, clock, output.RECOVERED_AFTER + 0.5)
+    assert len(backend.opened) == output.MAX_RECOVERIES + 3
+    assert kinds(events, 'error') == [] and feeder.state == output.PLAYING
+
+
+class SlowDecoder:
+    """The fake decoder, but ``hold`` makes it have nothing ready (ffmpeg slow, e.g. a file on a busy network drive)."""
+
+    def __init__(self, fakes):
+        self.fakes, self.made = fakes, []
+
+    def __call__(self, path, rate, start=0.0):
+        decoder = self.fakes.FakeDecoder(path, rate, start)
+        decoder.hold = False
+        read = decoder.read
+        decoder.read = lambda max_bytes: b'' if decoder.hold else read(max_bytes)
+        self.made.append(decoder)
+        return decoder
+
+
+def test_a_slow_decoder_is_a_logged_dropout_not_a_stuck_output(fakes):
+    fakes.FakeDecoder.seconds = 2.0
+    clock = fakes.Clock()
+    backend = fakes.FakeBackend(clock)
+    events, notes = [], []
+    slow = SlowDecoder(fakes)
+    feeder = Feeder(backend, lambda kind, value: events.append((kind, value)), decoder=slow, clock=clock,
+                    log=notes.append)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    slow.made[0].hold = True
+    run(feeder, clock, output.STALL_SECONDS * 2)
+    slow.made[0].hold = False
+    run(feeder, clock, 1.7)
+    assert len(backend.opened) == 1                                       # the output was fine: not reopened
+    assert sum('dropout' in note for note in notes) == 1
+    assert kinds(events, 'ended') == ['song.mp3']
+    assert bytes(backend.sink.played) == fakes.tone(2.0, 44100)           # every frame, once, after the gap
+
+
+def test_an_output_that_only_takes_mono_hears_both_channels_mixed(fakes):
+    feeder, backend, clock, events, notes = make(fakes, allow=lambda fmt: fmt.channels == 1)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    fmt = backend.opened[0][1]
+    assert (fmt.channels, fmt.sample, fmt.rate) == (1, output.FLOAT, 44100)
+    played = np.frombuffer(bytes(backend.sink.played), '<f4')
+    expected = np.frombuffer(fakes.tone(1.0, 44100), '<f4').reshape(-1, 2).mean(axis=1)
+    assert len(played) == 44100 and np.allclose(played, expected)
+    assert feeder.position == pytest.approx(1.0, abs=1e-6) and kinds(events, 'ended') == ['song.mp3']
+    assert any('Sound output: Speakers, float mono at 44100 Hz' in note for note in notes)
+
+
+def test_an_output_that_only_takes_16_bit_mono(fakes):
+    feeder, backend, clock, events, _ = make(fakes, allow=lambda fmt: fmt.channels == 1 and fmt.sample == output.INT16)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    assert backend.opened[0][1].frame_bytes == 2
+    played = np.frombuffer(bytes(backend.sink.played), '<i2')
+    assert len(played) == 44100 and feeder.position == pytest.approx(1.0, abs=1e-6)
+
+
+def test_to_output_mixes_two_different_channels_for_mono():
+    data = np.array([[0.5, -0.5], [1.0, 0.0], [0.25, 0.75]], '<f4').tobytes()
+    mono = np.frombuffer(output.to_output(data, output.SinkFormat(44100, output.FLOAT, 1)), '<f4')
+    assert mono.tolist() == [0.0, 0.5, 0.5]
+    assert output.to_output(data, output.SinkFormat(44100)) is data                       # float stereo: untouched
+
+
+def test_an_output_that_refuses_its_own_rate_gets_a_common_one_and_mono_is_the_last_resort(fakes):
+    odd = output.Device(b'odd', 'Odd interface', 96000)
+    feeder, backend, clock, _, _ = make(fakes, default=odd, allow=lambda fmt: fmt.rate == 44100 and fmt.channels == 2)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    assert backend.opened[0][1] == output.SinkFormat(44100, output.FLOAT, 2)
+    assert fakes.FakeDecoder.made[0].rate == 44100                    # ffmpeg resamples to it: never the wrong speed
+    assert [(f.rate, f.sample) for f in backend.tries] == [(96000, 'float'), (96000, 'int16'), (48000, 'float'),
+                                                            (48000, 'int16'), (44100, 'float')]
+    backend.allow = lambda fmt: fmt.channels == 1
+    backend.tries.clear()
+    feeder.post('stop')
+    feeder.post('play', 'song.mp3')
+    feeder.tick()
+    assert [f.channels for f in backend.tries] == [2] * 6 + [1]       # every stereo format before mono
+
+
+@pytest.mark.parametrize('rate', [88200, 96000])
+def test_hi_res_songs_play_at_the_right_speed_on_a_44k_output(fakes, tmp_path, rate):
+    path = make_tone(tmp_path / f'hires-{rate}.flac', seconds=1.0, rate=rate, frequency=1000)
+    clock = fakes.Clock()
+    backend = fakes.FakeBackend(clock, allow=lambda fmt: fmt.rate == 44100)
+    events = []
+    feeder = Feeder(backend, lambda kind, value: events.append((kind, value)), clock=clock)
+    feeder.post('play', path)
+    deadline = time.monotonic() + 20
+    while not kinds(events, 'ended') and time.monotonic() < deadline:
+        run(feeder, clock, 0.1, wait_for_decoder=True)
+    samples = np.frombuffer(bytes(backend.sink.played), '<f4').reshape(-1, 2)[:, 0]
+    assert len(samples) / 44100 == pytest.approx(1.0, abs=0.01)                    # the right length …
+    spectrum = np.abs(np.fft.rfft(samples * np.hanning(len(samples))))
+    assert np.argmax(spectrum) * 44100 / len(samples) == pytest.approx(1000, abs=3)   # … and the right pitch
+
+
+def test_a_song_with_no_sound_in_it_is_a_plain_message(fakes):
+    fakes.FakeDecoder.seconds = 0.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', '/music/silent.m4a')
+    run(feeder, clock, 0.1)
+    assert kinds(events, 'error') == ['“silent.m4a” could not be played: it has no sound in it.']
+    assert kinds(events, 'ended') == [] and feeder.state == output.STOPPED
+
+
+def test_seeking_past_the_end_ends_the_song_without_an_error(fakes):
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    feeder.post('seek', 30.0)
+    run(feeder, clock, 0.1)
+    assert kinds(events, 'ended') == ['song.mp3'] and kinds(events, 'error') == []
+
+
+def test_a_song_deleted_while_playing_fails_plainly_at_the_next_seek(fakes, tmp_path, instant_moves):
+    path = make_tone(tmp_path / 'short.wav', seconds=0.8)
+    clock = fakes.Clock()
+    backend = fakes.FakeBackend(clock)
+    events = []
+    feeder = Feeder(backend, lambda kind, value: events.append((kind, value)), clock=clock)
+    feeder.post('play', path)
+    run(feeder, clock, 0.05)
+    deadline = time.monotonic() + 10
+    while not feeder._decoder._done and time.monotonic() < deadline:
+        time.sleep(0.005)                       # ffmpeg has read the whole (short) file and closed it
+    path.unlink()
+    feeder.post('seek', 0.4)
+    deadline = time.monotonic() + 10
+    while not kinds(events, 'error') and time.monotonic() < deadline:
+        run(feeder, clock, 0.05, wait_for_decoder=True)
+    assert kinds(events, 'error') == ['“short.wav” could not be found (moved or deleted).']
+
+
+class EndlessDecoder:
+    """Hours of sound, made as it is read (constant memory), like ffmpeg on a 3-hour mix."""
+    finished, error = False, None
+
+    def __init__(self, path, rate, start=0.0):
+        self.block = np.frombuffer(tone(1.0, rate), '<f4').tobytes()
+        self.offset = 0
+
+    def start(self):
+        return self
+
+    def read(self, max_bytes):
+        n = max_bytes - max_bytes % stream.FRAME_BYTES
+        start = self.offset % len(self.block)
+        chunk = (self.block[start:] + self.block)[:n]
+        self.offset += len(chunk)
+        return chunk
+
+    def stop(self):
+        pass
+
+
+def tone(seconds, rate):
+    t = np.arange(int(seconds * rate)) / rate
+    return np.repeat((0.5 * np.sin(2 * np.pi * 440 * t)).astype('<f4'), 2).tobytes()
+
+
+def test_memory_does_not_grow_over_a_long_play(fakes):
+    import tracemalloc
+    clock = fakes.Clock()
+    backend = fakes.FakeBackend(clock, keep=False)
+    feeder = Feeder(backend, lambda kind, value: None, decoder=EndlessDecoder, clock=clock)
+    feeder.post('eq', (6, 3, 0, 0, -3, 0, 2, 0, 0, 0), True)          # the whole sound path, equalizer included
+    feeder.post('play', 'mix.mp3')
+
+    def play(seconds, step=0.02):
+        end = clock.t + seconds
+        while clock.t < end:
+            feeder.tick()
+            clock.t += step
+
+    play(20)                                                          # warm up (filters, numpy caches)
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        play(240)
+        grown = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    assert feeder.position == pytest.approx(260, abs=0.25)                # the last tick and the 40 ms in the output
+    assert backend.sink.played_bytes == pytest.approx(260 * 44100 * 8, rel=0.001)
+    assert grown < 256 * 1024, f'memory grew by {grown} bytes over 4 minutes of sound'
+
+
+def test_threads_and_ffmpeg_end_when_songs_end_or_are_skipped(fakes, tmp_path):
+    from core import proc
+    processes = []
+
+    class Watched(stream.Decoder):
+        def __init__(self, path, rate, start=0.0):
+            token = proc.CancelToken()
+            attach = token.attach
+            token.attach = lambda process: (processes.append(process), attach(process))
+            super().__init__(path, rate, start, token=token)
+
+    songs = [make_tone(tmp_path / f'{n}.wav', seconds=0.3) for n in range(3)]
+    long_song = make_tone(tmp_path / 'long.wav', seconds=30.0)
+    clock = fakes.Clock()
+    backend = fakes.FakeBackend(clock)
+    events = []
+    feeder = Feeder(backend, lambda kind, value: events.append((kind, value)), decoder=Watched, clock=clock)
+    feeder.post('play', long_song)
+    run(feeder, clock, 0.2, wait_for_decoder=True)
+    for path in songs:                                               # Next, Next, Next …
+        feeder.post('play', path)
+        deadline = time.monotonic() + 20
+        while kinds(events, 'ended').count(path) == 0 and time.monotonic() < deadline:
+            run(feeder, clock, 0.05, wait_for_decoder=True)
+    assert kinds(events, 'ended') == songs
+    assert len(processes) == 4 and all(process.poll() is not None for process in processes)   # no ffmpeg left
+    assert not [t for t in threading.enumerate() if t.name == 'player-decoder' and t.is_alive()]

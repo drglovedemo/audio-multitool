@@ -322,3 +322,87 @@ def test_play_files_with_an_unreadable_file_says_so_and_changes_nothing(qtbot, m
     tab.play_files([notes], True)
     qtbot.waitUntil(lambda: 'Nothing to play' in tab.status.text(), timeout=20000)
     assert len(tab.queue) == 0 and tab.queue.current is None
+
+
+# ----- phase 6: the output going away, quick Next presses, long mixes, the log -----
+
+def test_an_unplugged_output_pauses_with_a_message_and_play_carries_on(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    backend = tab.backends[0]
+    backend.default, backend.gone = None, {fakes.SPEAKERS.id}
+    backend.on_change()                                     # what QMediaDevices.audioOutputsChanged calls
+    wait_state(qtbot, tab, 'paused')
+    qtbot.waitUntil(lambda: 'was disconnected' in tab.status.text(), timeout=5000)
+    assert tab.status.property('role') == 'error'
+    assert playing_title(tab) == 'a' and not tab._failed    # the song is fine: nothing marked, nothing skipped
+    assert tab.play_button.accessibleName() == 'Play'
+    backend.default = fakes.AIRPODS                         # headphones plugged in again
+    tab.toggle_play()
+    wait_state(qtbot, tab, 'playing')
+    qtbot.waitUntil(lambda: tab.status.text() == '', timeout=5000)
+    assert backend.opened[-1][0] is fakes.AIRPODS and playing_title(tab) == 'a'
+
+
+def test_the_output_being_opened_is_named(make_tab):
+    tab = make_tab()
+    tab._state_changed('connecting')
+    tab._device_changed('AirPods Pro')
+    assert tab.status.text() == 'Connecting to “AirPods Pro”…'
+    tab._state_changed('playing')
+    assert tab.status.text() == ''
+    tab._device_changed('Speakers')                         # not connecting: nothing to say
+    assert tab.status.text() == ''
+
+
+def test_pressing_next_twice_quickly_skips_exactly_two_songs(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3', 'd.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    tab.next()
+    tab.next()
+    assert playing_title(tab) == 'c'
+    qtbot.waitUntil(lambda: Path(fakes.FakeDecoder.made[-1].path).name == 'c.mp3', timeout=5000)
+    qtbot.wait(200)
+    assert playing_title(tab) == 'c' and tab.state == 'playing'
+    assert [Path(d.path).name for d in fakes.FakeDecoder.made if not d.stopped] == ['c.mp3']   # one ffmpeg running
+
+
+def test_an_older_songs_end_or_error_arriving_after_next_is_ignored(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    first = tab.queue.tracks[0]
+    tab.next()
+    tab._song_ended(first.path)                             # in flight from the sound thread when Next was pressed
+    assert playing_title(tab) == 'b'
+    tab._error('“a.mp3” could not be played. ffmpeg said: broken')
+    assert playing_title(tab) == 'b' and not tab._failed    # b is not blamed for a's problem
+    assert 'a.mp3' in tab.status.text()
+
+
+def test_a_three_hour_mix_shows_its_length_and_can_be_sought_to_the_end(make_tab):
+    tab = make_tab()
+    mix = logic.PlayerTrack(Path('/music/mix.mp3'), 'mix', '', '', 3 * 3600.0)
+    tab.queue.add([mix])
+    tab._refill()
+    assert tab.table.item(0, ui.LENGTH).text() == '3:00:00'
+    tab.queue.select(0)
+    tab._show_now_playing(mix)
+    assert tab.seek_slider.maximum() == 3 * 3600 * 1000 and tab.total_label.text() == '3:00:00'
+    assert logic.time_text(3 * 3600 - 10) == '2:59:50'
+
+
+def test_the_sound_engines_notes_reach_the_apps_log(qtbot, isolated_settings, monkeypatch):
+    lines = []
+    tab = ui.PlayerTab(Context(isolated_settings, JobManager(), Bus(), lines.append, current_guard))
+    qtbot.addWidget(tab)
+    made = {}
+    monkeypatch.setattr(output, 'AudioOutput', lambda parent, **options: made.update(options) or 'engine')
+    assert tab._create_output() == 'engine'
+    made['log']('Sound dropout 1: the output ran dry (the computer was busy).')
+    assert lines == ['Player: Sound dropout 1: the output ran dry (the computer was busy).']

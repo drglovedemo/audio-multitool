@@ -13,6 +13,10 @@ Three layers, so most of it can be tested without a sound card:
 Phase 0 findings this follows (PLAYER_ROADMAP.md): the sink is created, fed and freed on the sound
 thread; its state is polled (PySide6 6.12 cannot deliver ``stateChanged``); Qt keeps playing to a
 device after the system switched away from it, so the Feeder restarts the sink on the new default.
+
+When the output goes wrong (phase 6) the Feeder never just stops: an output that reports an error or
+stops taking sound is reopened at the same place, and when no output can be opened playback is
+**held**: paused, with the song and the place kept and no sink open, so Play carries on later.
 """
 from __future__ import annotations
 
@@ -20,6 +24,7 @@ import queue
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 
@@ -31,6 +36,11 @@ from .eq_presets import PRESETS
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
 TICK_MS = 5                     # how often the sound thread tops the sink up
 POSITION_EVERY = 0.1            # seconds between position events
+DEVICE_SETTLE = 0.15            # s: a burst of output changes (Bluetooth connecting) is handled once, after this
+STALL_SECONDS = 1.5             # s: an output that holds sound this long without playing any is reopened
+MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER of good sound) before giving up
+RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count as "working again"
+RATES = (48000, 44100)          # tried when an output refuses its own sample rate
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
 NO_SCIPY = ('The equalizer could not start because the “scipy” package is not installed. Install the '
             'app\'s requirements again (see the README), or switch the equalizer off.')
@@ -38,6 +48,11 @@ NO_SCIPY = ('The equalizer could not start because the “scipy” package is no
 FLOAT, INT16 = 'float', 'int16'
 NO_OUTPUT = ('No sound output found. Connect speakers or headphones, or choose a sound output in '
              'your computer\'s sound settings, then press Play again.')
+DISCONNECTED = ('The sound output “{name}” was disconnected and no other one was found. Playback is paused: '
+                'connect speakers or headphones, then press Play.')
+NOT_RESPONDING = ('The sound output “{name}” stopped working. Playback is paused: press Play to try again, or '
+                  'choose another output in your computer\'s sound settings.')
+EMPTY = '“{name}” could not be played: it has no sound in it.'
 
 # Player states, as sent in 'state' events
 STOPPED, CONNECTING, PLAYING, PAUSED = 'stopped', 'connecting', 'playing', 'paused'
@@ -70,11 +85,28 @@ class NoSoundOutput(MultitoolError):
     """There is no sound output, or it cannot be opened."""
 
 
+def describe(fmt: SinkFormat) -> str:
+    """'float stereo at 48000 Hz', for the log."""
+    return f'{fmt.sample} {"stereo" if fmt.channels == 2 else "mono"} at {fmt.rate} Hz'
+
+
 def to_int16(data: bytes) -> bytes:
     """float32 samples → 16-bit samples, for an output that refuses float."""
     import numpy as np                  # only needed for 16-bit outputs
     samples = np.frombuffer(data, dtype='<f4')
     return (np.clip(samples, -1.0, 1.0) * 32767.0).astype('<i2').tobytes()
+
+
+def to_output(data: bytes, fmt: SinkFormat) -> bytes:
+    """Decoded float32 stereo bytes in the output's format: unchanged for a float stereo output (the
+    usual case), the two channels mixed for a mono one, 16-bit for one that refuses float."""
+    if fmt.channels == stream.CHANNELS and fmt.sample == FLOAT:
+        return data
+    if fmt.channels == 1:
+        import numpy as np
+        stereo = np.frombuffer(data, dtype='<f4').reshape(-1, stream.CHANNELS)
+        data = stereo.mean(axis=1, dtype=np.float32).astype('<f4').tobytes()
+    return to_int16(data) if fmt.sample == INT16 else data
 
 
 def _load_eq():
@@ -117,9 +149,13 @@ class Feeder:
         self._eq = None                 # eq.Equalizer for the song being played, only while the EQ is on
         self._eq_gains = FLAT           # the sliders, in dB
         self._eq_on = False             # off until the page says otherwise: sound passes untouched
-        self._devices_changed = False
+        self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
         self._last_position_event = None
         self._dropouts = 0
+        self._read = 0                  # decoder bytes taken since the song (or seek) started
+        self._played = 0                # sink bytes heard since then
+        self._progress_at = 0.0         # when the output last played something
+        self._recoveries = 0            # output reopenings in a row without RECOVERED_AFTER of good sound
         self.position = 0.0
         self.state = STOPPED
         self.closed = False
@@ -138,18 +174,25 @@ class Feeder:
                 command, args = self._commands.get_nowait()
             except queue.Empty:
                 break
-            try:
-                getattr(self, '_do_' + command)(*args)
-            except MultitoolError as error:
-                self._fail(str(error))
+            self._safely(getattr(self, '_do_' + command), *args)
+        if self._device_check_at is not None and self._clock() >= self._device_check_at:
+            self._device_check_at = None
+            self._safely(self._check_device)
         if self.state == PLAYING:
-            self._feed()
+            self._safely(self._feed)
+
+    def _safely(self, action, *args):
+        try:
+            action(*args)
+        except MultitoolError as error:
+            self._fail(str(error))
 
     def _do_play(self, path, start=0.0):
         self._stop_decoder()
         if self.state == PAUSED and self._sink:
             self._sink.resume()
         self._path = path
+        self._recoveries = 0
         self._ensure_sink()
         self._begin(start)
 
@@ -159,12 +202,24 @@ class Feeder:
             self._set_state(PAUSED)
 
     def _do_resume(self):
-        if self.state == PAUSED and self._sink:
+        if self.state != PAUSED:
+            return
+        if self._sink is not None:
             self._sink.resume()
+            self._progress_at = self._clock()
             self._set_state(PLAYING)
+        elif self._path is not None:            # held (the output went away): open whatever output there is now
+            at = self.position
+            self._recoveries = 0
+            if self._open_or_hold(at):
+                self._begin(at)
 
     def _do_seek(self, seconds):
         if self._path is None or self.state not in (PLAYING, PAUSED):
+            return
+        if self._sink is None:                  # held: only remember the new place for when Play is pressed
+            self._start = max(0.0, float(seconds))
+            self._set_position(self._start, force=True)
             return
         self._stop_decoder()
         self._begin(seconds, keep_state=True)
@@ -198,26 +253,82 @@ class Feeder:
             done.set()
 
     def _do_devices_changed(self):
-        """The list of outputs changed. Act only if the system's default output is now another
-        device (macOS reports a reconnecting device in two steps: it appears, then becomes the default)."""
+        """The list of outputs changed. Look at it once the burst of changes is over: a Bluetooth output
+        connecting can send several in a row, and macOS reports a reconnecting device in two steps."""
+        self._device_check_at = self._clock() + DEVICE_SETTLE
+
+    def _check_device(self):
+        """Act only if the system's default output is now another device, or ours went away with nothing
+        to replace it (playback is then held, with a message)."""
         if self._sink is None:
-            return
+            return                      # nothing open: the next Play opens whatever is the default then
         new = self.backend.default_output()
-        if new is None or new.id == self._device.id:
-            return                      # no replacement yet (phase 6 adds a message), or no real change
+        if new is not None and new.id == self._device.id:
+            return                      # no real change (a device only appeared, for example)
         if self.state not in (PLAYING, PAUSED):
             self._close_sink()          # the next Play opens the new default
             return
+        if new is None:
+            if not self.backend.has_output(self._device):
+                self._hold(DISCONNECTED.format(name=self._device.name))
+            return                      # ours is still there: keep using it
         self._log(f'Sound output changed to {new.name}; moving playback there.')
+        self._recoveries = 0
+        self._reopen()
+
+    # --- when the output goes wrong ---------------------------------------------------------------
+    def _reopen(self):
+        """Close the output and open the system's default again, carrying on at the same place (paused
+        stays paused). If no output can be opened, playback is held with a message."""
         at, paused = self.position, self.state == PAUSED
         self._stop_decoder()
         self._close_sink()
-        self._ensure_sink()
+        if not self._open_or_hold(at):
+            return
         self._begin(at)
         if paused:
             self._do_pause()
 
+    def _open_or_hold(self, at) -> bool:
+        try:
+            self._ensure_sink()
+            return True
+        except NoSoundOutput as error:
+            self._hold(str(error), at)
+            return False
+
+    def _recover(self, reason):
+        """The output reported an error or stopped taking sound: reopen it, a few times at most."""
+        self._recoveries += 1
+        if self._recoveries > MAX_RECOVERIES:
+            self._log(f'{reason} It was reopened {MAX_RECOVERIES} times without success.')
+            self._hold(NOT_RESPONDING.format(name=self._device.name))
+            return
+        self._log(f'{reason} Reopening it ({self._recoveries} of {MAX_RECOVERIES}).')
+        self._reopen()
+
+    def _hold(self, message, at=None):
+        """Stop sending sound but keep the song and the place, paused, so Play carries on (on whatever
+        output the computer has by then). Used when no output can be opened."""
+        at = self.position if at is None else at
+        self._stop_decoder()
+        self._close_sink()
+        self._recoveries = 0
+        self._start = at
+        self._set_position(at, force=True)
+        self._set_state(PAUSED)
+        self._log(message)
+        self.notify('error', message)
+
     # --- helpers -------------------------------------------------------------------------------
+    def _formats(self, device):
+        """What to ask the output for, best first: float, else 16-bit; its own rate, else 48 or 44.1 kHz;
+        stereo, else mono. ffmpeg resamples to the rate that was accepted, so nothing plays at the wrong speed."""
+        for channels in (stream.CHANNELS, 1):
+            for rate in dict.fromkeys((device.rate, *RATES)):
+                for sample in (FLOAT, INT16):
+                    yield SinkFormat(rate, sample, channels)
+
     def _ensure_sink(self):
         """Open the default output if no sink is open, or if the system switched to another one.
         Raises NoSoundOutput if there is none or it cannot be opened."""
@@ -231,20 +342,20 @@ class Feeder:
         self._set_state(CONNECTING)           # a Bluetooth output can take ~2 s to open
         self.notify('device', device.name)
         sink = None
-        for sample in (FLOAT, INT16):         # float first; 16-bit if the device refuses float
-            fmt = SinkFormat(device.rate, sample)
+        for fmt in self._formats(device):
             buffer_bytes = fmt.bytes_per_second * self._buffer_ms // 1000
             buffer_bytes -= buffer_bytes % fmt.frame_bytes
             try:
                 sink = self.backend.open(device, fmt, buffer_bytes)
                 break
             except MultitoolError as error:
-                self._log(f'{device.name} refused {sample} sound: {error}')
+                self._log(f'{device.name} refused {describe(fmt)}: {error}')
         if sink is None:
             raise NoSoundOutput(f'The sound output “{device.name}” could not be opened. Choose another '
                                 f'output in your computer\'s sound settings, then press Play again.')
         sink.set_volume(self._volume)
         self._sink, self._device, self._format = sink, device, fmt
+        self._log(f'Sound output: {device.name}, {describe(fmt)}.')
         self.notify('format', fmt)
 
     def _begin(self, start, keep_state=False):
@@ -256,6 +367,9 @@ class Feeder:
         # Up to BUFFER_MS of the old position may still be in the sink: it plays out first, and the
         # position maths below ignores it (played = written - buffered, never below 0).
         self._written = 0
+        self._read = 0
+        self._played = 0
+        self._progress_at = self._clock()
         self._was_idle = False
         self._pending = b''
         self._last_position_event = None
@@ -267,15 +381,15 @@ class Feeder:
         sink, fmt, decoder = self._sink, self._format, self._decoder
         error = sink.error()
         if error:
-            self._stop_decoder()
-            self._close_sink()
-            self._fail(f'The sound output stopped working ({error}). Press Play to try again.')
+            self._recover(f'The sound output {self._device.name} reported a problem ({error}).')
             return
         idle = sink.state() == 'idle'
         if idle and not self._was_idle and self._written and not decoder.finished:
             self._dropouts += 1
             self._log(f'Sound dropout {self._dropouts}: the output ran dry (the computer was busy).')
         self._was_idle = idle
+        if sink.buffered() <= 0:
+            self._progress_at = self._clock()   # nothing waiting to be played: the output cannot be stuck
         free = sink.free()
         while free >= fmt.frame_bytes:
             if not self._pending:
@@ -283,8 +397,8 @@ class Feeder:
                 data = decoder.read(want)
                 if not data:
                     break
-                data = self._equalize(data)
-                self._pending = to_int16(data) if fmt.sample == INT16 else data
+                self._read += len(data)
+                self._pending = to_output(self._equalize(data), fmt)
             taken = sink.write(self._pending[:free - free % fmt.frame_bytes])
             if taken <= 0:
                 break
@@ -292,10 +406,25 @@ class Feeder:
             self._pending = self._pending[taken:]
             free -= taken
         buffered = sink.buffered()
-        self._set_position(self._start + max(0, self._written - buffered) / fmt.bytes_per_second)
+        played = max(0, self._written - buffered)
+        now = self._clock()
+        if played > self._played:
+            self._played, self._progress_at = played, now
+            if played >= RECOVERED_AFTER * fmt.bytes_per_second:
+                self._recoveries = 0
+        elif buffered > 0 and sink.state() != 'suspended' and now - self._progress_at > STALL_SECONDS:
+            self._recover(f'The sound output {self._device.name} stopped taking sound.')
+            return
+        self._set_position(self._start + played / fmt.bytes_per_second)
         if decoder.finished and not self._pending and (buffered <= 0 or sink.state() == 'idle'):
             if decoder.error:
+                details = getattr(decoder, 'details', '')
+                if details:
+                    self._log(f'ffmpeg said: {details}')
                 self._fail(str(decoder.error))
+                return
+            if self._start == 0 and self._read == 0:
+                self._fail(EMPTY.format(name=Path(str(self._path)).name))
                 return
             self._set_position(self.position, force=True)
             self._stop_decoder()
@@ -413,6 +542,11 @@ class QtBackend:
             self._media.audioOutputsChanged.connect(on_change)
         self._qt_devices = {}
 
+    def has_output(self, device: Device) -> bool:
+        """Is this output still connected?"""
+        from PySide6.QtMultimedia import QMediaDevices
+        return any(bytes(output.id()) == device.id for output in QMediaDevices.audioOutputs())
+
     def default_output(self) -> Device | None:
         from PySide6.QtMultimedia import QMediaDevices
         device = QMediaDevices.defaultAudioOutput()
@@ -476,7 +610,7 @@ class AudioOutput(QObject):
     state_changed = Signal(str)          # STOPPED, CONNECTING, PLAYING, PAUSED
     position_changed = Signal(float)     # seconds, about 10 times a second while playing
     ended = Signal(object)               # the path that played to its end
-    error = Signal(str)                  # a message for the user; playback has stopped
+    error = Signal(str)                  # a message for the user; playback has stopped, or is held (paused)
     device_changed = Signal(str)         # name of the output being opened
     _shutdown = Signal()
 
