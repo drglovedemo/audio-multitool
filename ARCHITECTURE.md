@@ -446,7 +446,7 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 ### `core/media.py` (ffprobe, read-only)
 `MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
 recursively, no duplicates; used by Convert and BPM & Key).
-`probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`, `decoded_samples`,
+`probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
 estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
 `decoded_samples` (sums only the first CSV value per frame: ffprobe appends side data such as
@@ -587,7 +587,7 @@ not counted: the file is on disk, and files are never replaced.
   on a copy, verifies, and swaps it in.
 
 **`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
-buttons (Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
+buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
 Albums folder, Send to Library, Force download (hidden until a song was skipped)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
@@ -640,7 +640,7 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
-  Revert, Clear all metadata, Save, Export for Apple Music / Spotify, Send to Convert, context
+  Undo changes, Clear all metadata, Save selected / Save all changes, Export for Apple Music / Spotify, Send to Convert, context
   menu. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
 - **Export flow:** click Export → **save changes first** (`save(then=...)`) → `ExportDialog`
@@ -664,7 +664,8 @@ order), `capabilities_text`.
 
 **`ui.py` (`ConverterTab`):** file table (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
-Cancel, Open folder, Send to Library. On construction it starts the "Check FFmpeg encoders"
+Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
+**Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`). **Ctrl+O** = Add files…. Form columns have a 160 px minimum (was
 220, which made the page too wide for a 1366×768 screen); every form control has an accessible name.
 
@@ -841,7 +842,7 @@ hierarchy has to come from size, weight and brightness.
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~25 s on the Mac; V3.3: 317 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~25 s on the Mac; V3.35: 318 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
