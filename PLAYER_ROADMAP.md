@@ -10,9 +10,9 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 5 done (6 December 2026, branch `player-5-live-eq`, **V3.65**): the live equalizer in the Player. The owner's
-listening check passed on the Mac and the Windows PC. Phases 0-5 are done. Next: phase 6 (not started). The branch is merged into
-`main` only when the owner says yes.
+**Status:** phase 6 done (6 December 2026, branch `player-6-hardening`, **V3.7**): hardening and polish. The owner's check passed
+on the Mac and the Windows PC. Phases 0-6 are done. Next: phase 7 only if the owner asks. The branch is merged into `main` only
+when the owner says yes.
 
 ---
 
@@ -242,26 +242,27 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 ### Phase 6: Hardening and polish  ·  **V3.7**
 
-- [ ] **Sound device changes, the edge cases** (following the system output itself is built in
+- [x] **Sound device changes, the edge cases** (following the system output itself is built in
       phase 1): the device disappears with no replacement, a device that fails to open, two
       changes in quick succession (Bluetooth connecting), a device that only takes 16-bit or
       mono. Each gives a plain message and a way to continue.
-- [ ] **Sample rate or format mismatch** with the device: check the phase 1 behaviour (ffmpeg
+- [x] **Sample rate or format mismatch** with the device: check the phase 1 behaviour (ffmpeg
       resamples to what the sink wants) with odd rates (88.2/96 kHz files, a 44.1 kHz-only
       device); never play at the wrong speed.
-- [ ] **Bad files:** missing, damaged, unsupported, zero length, a very long file (a 3-hour mix),
+- [x] **Bad files:** missing, damaged, unsupported, zero length, a very long file (a 3-hour mix),
       a song deleted while playing. Each gives a plain message and playback moves on.
-- [ ] **Seek edge cases:** seeking past the end, seeking while paused, double-clicking Next.
-- [ ] **Resource use:** no growth in memory over a long play; threads end when a song ends;
-      `ffmpeg` is never left running (tests with the fake program; manual check on both computers).
-- [ ] **Underrun handling:** if the sink runs dry (a busy computer), the log says so and playback
+- [x] **Seek edge cases:** seeking past the end, seeking while paused, double-clicking Next.
+- [x] **Resource use:** no growth in memory over a long play; threads end when a song ends;
+      `ffmpeg` is never left running (tests with the fake program; manual check on both computers: Mac by script, Windows in
+      the owner's check).
+- [x] **Underrun handling:** if the sink runs dry (a busy computer), the log says so and playback
       recovers instead of freezing.
-- [ ] **Re-measure start-up** with the Player present; nothing slow before the window appears.
-- [ ] Settings → Advanced → Run tests includes the Player set and works.
-- [ ] **Full docs pass:** ARCHITECTURE.md (new "Gotchas" for sound, the Windows/Mac table, the
+- [x] **Re-measure start-up** with the Player present; nothing slow before the window appears.
+- [x] Settings → Advanced → Run tests includes the Player set and works.
+- [x] **Full docs pass:** ARCHITECTURE.md (new "Gotchas" for sound, the Windows/Mac table, the
       Findings that matter), README, CHANGELOG, this file's status.
-- [ ] A full end-to-end owner check on both computers: download → play → EQ → Edit tags → play the
-      saved copy.
+- [x] A full end-to-end owner check on both computers: download → play → EQ → Edit tags → play the
+      saved copy. **Passed on both computers** (owner's report, 6 December 2026), with the output and bad-file checks.
 
 ### Phase 7: Optional extras (only if the owner asks)
 
@@ -413,3 +414,32 @@ computers, with headphones and speakers, and **every step passed** (owner's repo
   is already a jump in the waveform, but with +12 dB of bass a small thump might have been heard right after a seek. The owner
   heard none (check 6), so no fix is needed; if it ever shows up, run a few milliseconds of the new sound through the equalizer first.
 - **Not done on purpose:** double-click a slider to reset it, a curve graphic, remembering that the sliders were open, a per-band Q.
+
+**Phase 6 (6 December 2026).** Built on branch `player-6-hardening` (V3.7). The whole suite passes on the Mac (647 passed, 7 skipped;
+39 new tests for phase 6). The owner then ran the whole phase 6 check (unplugging and reconnecting outputs while playing and while
+paused, Bluetooth, a missing and a deleted song, Next twice, a hi-res file, the download → EQ → Edit tags → play round trip, no
+ffmpeg left after closing, Run tests → Player) on the Mac and the Windows PC: **everything passed** (owner's report, 6 December 2026).
+The owner did not ask to change "unplugged headphones move the music to the speakers", so it stays.
+- **Choices made (all changeable):** when no output can be opened (ours unplugged with nothing else, the new one refuses to open,
+  or it keeps failing) playback is **held**: paused, place kept, ffmpeg killed, a plain message; Play carries on, on whatever
+  output exists then. A device appearing later does not start the music by itself. Unplugging headphones while another output
+  exists still **moves** the music there (phase 1's decision; many phone players pause instead: ask the owner). A broken or stuck
+  output is reopened by itself up to 3 times in a row (1.5 s of sound waiting in it with none played = stuck). Output changes
+  wait 0.15 s to settle, so a Bluetooth burst opens only the final output. Output formats: stereo before mono, the device's
+  own rate then 48/44.1 kHz, float before 16-bit.
+- **Bug found by a new test:** the stuck-output timer also counted time when the decoder had nothing to give, so the first refill
+  after a slow moment would have reopened a healthy output. It now only counts while sound waits in the output.
+- **Bug found while reading the code:** the page never passed a log to the sound engine, so its notes (output changes, dropouts)
+  were thrown away since V3.45. Fixed (`PlayerTab._engine_log`).
+- **Stale events:** pressing Next as a song ended could skip one song too many, and a previous song's error could be pinned on
+  the new song. The page now checks that an event is about the current song.
+- **Real Mac output, volume 0 (nothing to hear):** a 1.5 s, 96 kHz FLAC with the EQ on played at the speakers' 44.1 kHz rate,
+  "playing" 0.46 s after the request (first Play: scipy loading) and ended 1.53 s later with the position at 1.5 s; the log said
+  "Sound output: Altavoces del MacBook Pro, float stereo at 44100 Hz." (names are in the system's language); `has_output` found the
+  speakers and not a made-up device; no ffmpeg left running.
+- **Start-up (Mac, warm, offscreen, 4 runs):** window ready 0.23-0.24 s (phase 2: 0.24-0.25 s); no sound code loaded before it.
+- **Run tests:** `selftest.run(job, 'Player')` ran the Player set (307 passed) as the Settings button does.
+- **Memory:** 4 minutes of sound with the EQ on grew traced memory by less than 256 KB (the test's limit) after a 20 s warm-up.
+- **Not checked by me:** anything audible; a real output vanishing, failing or getting stuck (only with the fake sound card: Qt's
+  real behaviour then, especially on Windows, is what the owner's check shows); a real mono or 16-bit-only output; Windows at all
+  (GitHub runs the tests there on push).

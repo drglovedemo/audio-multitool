@@ -355,6 +355,7 @@ class PlayerTab(QWidget):
             self.audio.position_changed.connect(self._position_changed)
             self.audio.ended.connect(self._song_ended)
             self.audio.error.connect(self._error)
+            self.audio.device_changed.connect(self._device_changed)
             self.audio.set_volume(self.volume_slider.value() / 100)
             self.audio.set_eq(*self.eq_panel.state())
             QApplication.instance().aboutToQuit.connect(self.shutdown)
@@ -362,7 +363,15 @@ class PlayerTab(QWidget):
 
     def _create_output(self):
         from .output import AudioOutput
-        return AudioOutput(self)
+        return AudioOutput(self, log=self._engine_log)
+
+    def _engine_log(self, text: str):
+        """Notes from the sound thread (output changes, dropouts) for the app's log. Thread-safe: the log
+        is shown through a Qt signal."""
+        try:
+            self.ctx.log(f'Player: {text}')
+        except RuntimeError:                    # the window is closing
+            pass
 
     def play_row(self, row: int):
         if 0 <= row < len(self.queue):
@@ -444,12 +453,19 @@ class PlayerTab(QWidget):
             self._say('Connecting to the sound output…')
         self._update_buttons()
 
+    def _device_changed(self, name: str):
+        if self.state == 'connecting':
+            self._say(f'Connecting to “{name}”…')
+
     def _position_changed(self, seconds: float):
         if not self.seek_slider.isSliderDown():
             self.seek_slider.setValue(int(seconds * 1000))
             self.elapsed_label.setText(logic.time_text(seconds) or '0:00')
 
-    def _song_ended(self, _path):
+    def _song_ended(self, path):
+        track = self.queue.current
+        if track is None or path != track.path:
+            return                              # an older song's end, arriving just after Next was pressed
         self._failures = 0                      # a song played right to its end: the run of failures is over
         if self.queue.song_ended() is None:
             self._position_changed(0.0)
@@ -462,8 +478,9 @@ class PlayerTab(QWidget):
         self._say(message, error=True)
         self.ctx.log(f'Player: {message}')
         track = self.queue.current
-        if not message.startswith('“') or track is None:
-            return                              # the sound output or ffmpeg is the problem: skipping would not help
+        if track is None or not message.startswith(f'“{track.path.name}”'):
+            return                              # the sound output or ffmpeg is the problem (skipping would not help),
+                                                # or an older song's error arriving just after Next was pressed
         self._failed[id(track)] = message
         self._failures += 1
         self._mark_all()
