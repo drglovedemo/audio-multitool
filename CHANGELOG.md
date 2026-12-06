@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.0 — 6 December 2026
+
+- **New: Force download button** on the Download tab. When a song is skipped because it was downloaded before (for example one you deleted), a **Force download** button appears at the bottom, next to Send to Library. Click it to download those songs again. Only the links that had a skipped song are downloaded again; the button disappears once that's done, and it is greyed out while a download is running.
+- Songs still in your Downloads folder are never replaced: they stay as they are and are marked "Skipped (file already exists)".
+- The right-click **Download again** on a single link still works.
+
 ## V2.9 — 6 December 2026
 
 - **The app now runs on a Mac as well as on Windows.** One set of files for both; the Windows version works exactly as before.
