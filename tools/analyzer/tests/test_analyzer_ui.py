@@ -37,7 +37,7 @@ def wait(qtbot, tab):
 
 
 def column(tab, number):
-    return [tab.table.item(row, number).text() for row in range(tab.table.rowCount())]
+    return [song.text(number) for song in tab.table.songs()]
 
 
 def test_added_songs_are_analyzed(qtbot, tab, songs, fixture_dir):
@@ -54,7 +54,7 @@ def test_added_songs_are_analyzed(qtbot, tab, songs, fixture_dir):
 
     tab.accept_files([songs])                       # already in the list: not added twice
     wait(qtbot, tab)
-    assert tab.table.rowCount() == 3
+    assert len(tab.table.songs()) == 3
 
 
 def test_range_sorting_copy_and_csv(qtbot, tab, songs):
@@ -85,15 +85,15 @@ def test_analyze_again_remove_and_clear(qtbot, tab, songs):
     wait(qtbot, tab)
     tab.start()                                     # nothing left without a result
     assert 'already has a result' in tab.status.text()
-    tab.table.selectRow(0)
+    tab.table.setCurrentItem(tab.table.songs()[0])
     tab.start()                                     # the selected song again
     wait(qtbot, tab)
     assert column(tab, ui.BPM) == ['128', '110']
-    tab.table.selectRow(0)
+    tab.table.setCurrentItem(tab.table.songs()[0])
     tab.remove_selected()
     assert column(tab, ui.FILE) == ['b.wav'] and len(tab.entries) == 1
     tab.clear_list()
-    assert tab.table.rowCount() == 0 and not tab.copy_button.isEnabled()
+    assert tab.table.topLevelItemCount() == 0 and not tab.copy_button.isEnabled()
 
 
 def test_play_sends_the_selected_songs_to_the_player(qtbot, tab, songs):
@@ -103,7 +103,7 @@ def test_play_sends_the_selected_songs_to_the_player(qtbot, tab, songs):
     tab.ctx.bus.play.connect(lambda paths, now: got.append((paths, now)))
     tab.play_selected()
     assert got == [] and 'Select the songs' in tab.status.text()
-    tab.table.selectRow(1)
+    tab.table.setCurrentItem(tab.table.songs()[1])
     tab.play_selected(True)
     tab.play_selected(False)
     assert got == [([str(songs / 'a.wav')], True), ([str(songs / 'a.wav')], False)]
@@ -116,6 +116,6 @@ def test_play_a_song_that_was_deleted_says_so(qtbot, tab, songs):
     (songs / 'b.wav').unlink()
     got = []
     tab.ctx.bus.play.connect(lambda paths, now: got.append(paths))
-    tab.table.selectRow(0)
+    tab.table.setCurrentItem(tab.table.songs()[0])
     tab.play_selected()
     assert got == [] and 'b.wav could not be found' in tab.status.text()

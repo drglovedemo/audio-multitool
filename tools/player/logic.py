@@ -29,6 +29,7 @@ class PlayerTrack:
     album: str = ''
     length: float | None = None     # seconds; None when the file does not say
     has_cover: bool = False
+    folder: Path | None = None      # the folder it was added through (the list shows that folder as one row)
 
 
 def load_track(path, cancel=None) -> PlayerTrack:
@@ -94,18 +95,45 @@ def save_eq(on: bool, gains) -> None:
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:
-    """Songs for files and folders (media files inside folders, recursively), in the order given.
-    Returns the songs and plain-language notes about what could not be added."""
-    files, notes = media.collect(paths)
+    """Songs for files and folders (media files inside folders, recursively), in the order given; a song
+    found inside a folder remembers that folder (``folder``). Returns the songs and plain-language notes
+    about what could not be added."""
+    folder_of = {}
+    files, notes = media.collect(paths, folder_of=folder_of)
     outcomes = parallel.run_all(lambda _i, path: load_track(path, cancel), files,
                                 workers=parallel.file_workers(), cancel=cancel)
     tracks = []
     for path, outcome in zip(files, outcomes):
         if isinstance(outcome, PlayerTrack):
+            outcome.folder = folder_of.get(path)
             tracks.append(outcome)
         elif isinstance(outcome, MultitoolError):
             notes.append(f'{path.name} (cannot be played: {str(outcome).splitlines()[0][:120]})')
     return tracks, notes
+
+
+MAX_RECENT = 5
+
+
+def recent_folders() -> list[Path]:
+    """The folders last added in the Player, newest first (at most MAX_RECENT), always a clean list."""
+    saved = settings.current().section('player', {'recent_folders': []})['recent_folders']
+    if not isinstance(saved, list):
+        return []
+    folders = dict.fromkeys(Path(text) for text in saved if isinstance(text, str) and text)
+    return list(folders)[:MAX_RECENT]
+
+
+def remember_folders(folders) -> None:
+    """Remember the folders in opening order, with the newest first in settings."""
+    opened = list(dict.fromkeys(folders))
+    if opened:
+        recent = list(dict.fromkeys([*reversed(opened), *recent_folders()]))
+        save_options(recent_folders=[str(folder) for folder in recent[:MAX_RECENT]])
+
+
+def forget_folder(folder) -> None:
+    save_options(recent_folders=[str(f) for f in recent_folders() if f != folder])
 
 
 class Queue:

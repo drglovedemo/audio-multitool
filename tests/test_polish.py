@@ -94,7 +94,7 @@ def test_window_fits_a_small_screen():
 def test_library_headers_are_not_cut_off(window):
     from tools.library.ui import COLUMNS
     view = window.tool_widgets['library'].view
-    header = view.horizontalHeader()
+    header = view.header()
     track = [key for key, _, _ in COLUMNS].index('track')
     assert view.columnWidth(track) >= header_width(header, track)
 

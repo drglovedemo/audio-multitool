@@ -3,25 +3,28 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractTableModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QBrush, QColor, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
+from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
+                            QTimer, Signal)
+from PySide6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
-                               QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
+                               QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
 from core import safety, system, tags, theme
 from core.bus import play_note
 from core.errors import MultitoolError
+from core.folders import folder_title, group_by_folder
+from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
-from core.widgets import (EmptyHint, add_shortcut, button, confirm, header_width, label, page, show_in_explorer,
-                          style_table)
+from core.widgets import (EmptyHint, RowDelegate, add_shortcut, button, confirm, header_width, label, page,
+                          show_in_explorer, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
 
 # (key, header, width). Width 0 = shares the free space; the Comment column is hidden (it is in the editor).
-COLUMNS = [('file', 'File', 0), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
+COLUMNS = [('file', 'File', 160), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
            ('album_artist', 'Album Artist', 0), ('track', 'Track', 54), ('disc', 'Disc', 48),
            ('date', 'Year', 92), ('genre', 'Genre', 104), ('comment', 'Comment', 90),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
@@ -31,17 +34,110 @@ NONE_TEXT = '(none)'
 AUDIO_FILTER = 'Audio files (' + ' '.join('*' + e for e in tags.SUPPORTED_EXTENSIONS) + ');;All files (*.*)'
 
 
-class TrackModel(QAbstractTableModel):
+class Group:
+    """A folder that was added: one row in the list that opens to show the tracks inside it."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.tracks: list[logic.Track] = []
+        self.unsaved = 0
+        self.failed = 0
+
+    def recount(self):
+        self.unsaved = sum(t.changed for t in self.tracks)
+        self.failed = sum(t.status.startswith('Failed') for t in self.tracks)
+
+    def title(self) -> str:
+        """The folder's name and size; unsaved and failed tracks are counted here too, since a closed
+        folder hides them. The row spans every column, so the whole text fits."""
+        parts = [folder_title(self.folder), f'{len(self.tracks)} track{"" if len(self.tracks) == 1 else "s"}']
+        if self.unsaved:
+            parts.append(f'{self.unsaved} unsaved')
+        if self.failed:
+            parts.append(f'{self.failed} failed')
+        return '  ·  '.join(parts)
+
+
+class TrackModel(QAbstractItemModel):
+    """The tracks as a tree: a folder that was added is one row with its tracks under it; tracks added by
+    themselves are rows of their own. ``tracks`` is every track in the order shown (folders opened or not)."""
+
     def __init__(self):
         super().__init__()
-        self.tracks: list[logic.Track] = []
+        self.nodes: list = []                     # top level, in the order shown: a Group, or a track on its own
+        self._group_of: dict[int, Group] = {}     # id(track) -> the folder it is in
+        self._flat: list[logic.Track] | None = None
+        self._rows: dict[int, int] = {}           # id(node) -> its row in its parent
+        self._flat_position: dict[int, int] = {}  # id(track) -> its place in ``tracks``
+
+    # ----- reading -----
+    def _ensure(self):
+        if self._flat is not None:
+            return
+        flat, rows, position = [], {}, {}
+        for row, node in enumerate(self.nodes):
+            rows[id(node)] = row
+            for number, track in enumerate(node.tracks if isinstance(node, Group) else [node]):
+                if isinstance(node, Group):
+                    rows[id(track)] = number
+                position[id(track)] = len(flat)
+                flat.append(track)
+        self._flat, self._rows, self._flat_position = flat, rows, position
+
+    def _changed_structure(self):
+        self._flat = None
+
+    @property
+    def tracks(self) -> list[logic.Track]:
+        self._ensure()
+        return self._flat
+
+    def groups(self) -> list[Group]:
+        return [node for node in self.nodes if isinstance(node, Group)]
+
+    def group_of(self, track) -> Group | None:
+        return self._group_of.get(id(track))
+
+    def flat_position(self, track) -> int:
+        self._ensure()
+        return self._flat_position[id(track)]
+
+    def node_at(self, index):
+        return index.internalPointer() if index.isValid() else None
+
+    def track_at(self, index) -> logic.Track | None:
+        node = self.node_at(index)
+        return None if node is None or isinstance(node, Group) else node
+
+    def index_of(self, node, column: int = 0) -> QModelIndex:
+        """The index of a Group or of a track (wherever it is)."""
+        self._ensure()
+        return self.createIndex(self._rows[id(node)], column, node)
 
     # ----- shape -----
+    def index(self, row, column, parent=QModelIndex()):
+        if row < 0 or not 0 <= column < len(COLUMNS):
+            return QModelIndex()
+        if not parent.isValid():
+            return self.createIndex(row, column, self.nodes[row]) if row < len(self.nodes) else QModelIndex()
+        group = parent.internalPointer()
+        if isinstance(group, Group) and parent.column() == 0 and row < len(group.tracks):
+            return self.createIndex(row, column, group.tracks[row])
+        return QModelIndex()
+
+    def parent(self, child):
+        node = self.node_at(child)
+        group = None if node is None or isinstance(node, Group) else self._group_of.get(id(node))
+        return QModelIndex() if group is None else self.index_of(group)
+
     def rowCount(self, parent=QModelIndex()):
-        return 0 if parent.isValid() else len(self.tracks)
+        if not parent.isValid():
+            return len(self.nodes)
+        node = parent.internalPointer()
+        return len(node.tracks) if isinstance(node, Group) and parent.column() == 0 else 0
 
     def columnCount(self, parent=QModelIndex()):
-        return 0 if parent.isValid() else len(COLUMNS)
+        return len(COLUMNS)
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
@@ -52,10 +148,13 @@ class TrackModel(QAbstractTableModel):
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        if not index.isValid():
+        node = self.node_at(index)
+        if node is None:
             return None
-        track = self.tracks[index.row()]
         key = COLUMNS[index.column()][0]
+        if isinstance(node, Group):
+            return self._group_data(node, key, role)
+        track = node
         if role == Qt.ItemDataRole.DisplayRole:
             return self.text(track, key)
         if role == Qt.ItemDataRole.ToolTipRole:
@@ -76,6 +175,26 @@ class TrackModel(QAbstractTableModel):
         return None
 
     @staticmethod
+    def _group_data(group: Group, key: str, role):
+        if role == Qt.ItemDataRole.DisplayRole:
+            return group.title() if key == 'file' else None
+        if role == Qt.ItemDataRole.DecorationRole and key == 'file':
+            return folder_icon()
+        if role == Qt.ItemDataRole.FontRole and key == 'file':
+            font = QFont()
+            font.setBold(True)
+            return font
+        if role == Qt.ItemDataRole.ToolTipRole and key == 'file':
+            return str(group.folder)
+        if role == Qt.ItemDataRole.BackgroundRole and group.unsaved:
+            return QColor(theme.CHANGED)
+        if role == Qt.ItemDataRole.ForegroundRole and key == 'file' and group.failed:
+            return QColor(theme.ERROR)
+        if role == Qt.ItemDataRole.UserRole:
+            return bool(group.unsaved)
+        return None
+
+    @staticmethod
     def text(track: logic.Track, key: str) -> str:
         if key == 'file':
             return track.path.name
@@ -90,31 +209,72 @@ class TrackModel(QAbstractTableModel):
         return track.current.get(key, '')
 
     # ----- changes -----
-    def add(self, tracks: list[logic.Track]):
+    def add(self, tracks: list[logic.Track], folder: Path | None = None):
+        """Add tracks at the end: on their own, or (with ``folder``) inside that folder's row."""
         if not tracks:
             return
-        self.beginInsertRows(QModelIndex(), len(self.tracks), len(self.tracks) + len(tracks) - 1)
-        self.tracks.extend(tracks)
+        group = next((g for g in self.groups() if g.folder == folder), None) if folder is not None else None
+        if folder is None:
+            self.beginInsertRows(QModelIndex(), len(self.nodes), len(self.nodes) + len(tracks) - 1)
+            self.nodes.extend(tracks)
+            self._changed_structure()
+            self.endInsertRows()
+            return
+        if group is None:
+            group = Group(folder)
+            group.tracks = list(tracks)
+            self.beginInsertRows(QModelIndex(), len(self.nodes), len(self.nodes))
+            self.nodes.append(group)
+        else:
+            self.beginInsertRows(self.index_of(group), len(group.tracks), len(group.tracks) + len(tracks) - 1)
+            group.tracks.extend(tracks)
+        self._group_of.update({id(t): group for t in tracks})
+        self._changed_structure()
         self.endInsertRows()
+        self.refresh()
 
     def remove(self, tracks: list[logic.Track]):
         ids = {id(t) for t in tracks}
         self.beginResetModel()
-        self.tracks = [t for t in self.tracks if id(t) not in ids]
+        kept = []
+        for node in self.nodes:
+            if isinstance(node, Group):
+                node.tracks = [t for t in node.tracks if id(t) not in ids]
+                if node.tracks:
+                    kept.append(node)
+            elif id(node) not in ids:
+                kept.append(node)
+        self.nodes = kept
+        self._group_of = {id(t): g for g in self.groups() for t in g.tracks}
+        self._changed_structure()
         self.endResetModel()
 
     def refresh(self, tracks=None):
-        if self.tracks:
-            self.dataChanged.emit(self.index(0, 0), self.index(len(self.tracks) - 1, len(COLUMNS) - 1))
+        """Redraw every row (after an edit or a save), and recount each folder's unsaved and failed tracks."""
+        last = len(COLUMNS) - 1
+        for group in self.groups():
+            group.recount()
+        if self.nodes:
+            self.dataChanged.emit(self.index(0, 0), self.index(len(self.nodes) - 1, last))
+        for group in self.groups():
+            self.dataChanged.emit(self.index(0, 0, self.index_of(group)),
+                                  self.index(len(group.tracks) - 1, last, self.index_of(group)))
 
     def set_order(self, tracks: list[logic.Track]):
-        """Show the same tracks in a new order, keeping the selection on the same tracks."""
+        """Show the same tracks in the order given, keeping the selection on the same tracks. Inside a folder
+        the tracks follow that order; folders keep their places, and tracks that are on their own take
+        turns in their own places."""
         self.layoutAboutToBeChanged.emit()
         old = self.persistentIndexList()
-        moved = [self.tracks[i.row()] for i in old]
-        self.tracks = list(tracks)
-        position = {id(t): row for row, t in enumerate(self.tracks)}
-        self.changePersistentIndexList(old, [self.index(position[id(t)], i.column()) for t, i in zip(moved, old)])
+        moved = [(self.node_at(i), i.column()) for i in old]
+        position = {id(t): n for n, t in enumerate(tracks)}
+        for group in self.groups():
+            group.tracks.sort(key=lambda t: position[id(t)])
+        places = [row for row, node in enumerate(self.nodes) if not isinstance(node, Group)]
+        for row, track in zip(places, sorted((self.nodes[r] for r in places), key=lambda t: position[id(t)])):
+            self.nodes[row] = track
+        self._changed_structure()
+        self.changePersistentIndexList(old, [self.index_of(node, column) for node, column in moved])
         self.layoutChanged.emit()
 
     def sort(self, column, order=Qt.SortOrder.AscendingOrder):
@@ -124,10 +284,26 @@ class TrackModel(QAbstractTableModel):
                          reverse=order == Qt.SortOrder.DescendingOrder)
         self.set_order(ordered)
 
+    def can_move(self, moving: list[logic.Track], target: int) -> bool:
+        """Tracks can only be moved inside their own folder (or among the tracks that are on their own).
+        ``target`` is a place in ``tracks`` (the tracks land before the one now there; len = the end)."""
+        homes = {id(self.group_of(t)) if self.group_of(t) else 0 for t in moving}
+        if len(homes) != 1:
+            return False
+        group = self.group_of(moving[0])
+        if group is not None:
+            first = self.flat_position(group.tracks[0])
+            return first <= target <= first + len(group.tracks)
+        for other in self.groups():
+            first = self.flat_position(other.tracks[0])
+            if first < target < first + len(other.tracks):
+                return False
+        return True
 
-class TrackView(QTableView):
-    """The table. In reorder mode, rows can be dragged (or moved with Alt+Up/Down)."""
-    move_requested = Signal(int)          # target row for the selected tracks
+
+class TrackView(QTreeView):
+    """The list of tracks. In reorder mode, tracks can be dragged (or moved with Alt+Up/Down) inside their folder."""
+    move_requested = Signal(int)          # place (in the model's ``tracks``) the selected tracks should land before
     step_requested = Signal(int)          # -1 up, +1 down
 
     def __init__(self):
@@ -135,7 +311,34 @@ class TrackView(QTableView):
         self.reorder = False
         self._press: QPoint | None = None
         self._dragging = False
-        self._drop_row = -1
+        self._drop: tuple[int, int] | None = None       # (place to land before, y of the line)
+        self._open: set[int] = set()
+        self.setRootIsDecorated(True)
+        self.setIndentation(20)
+        self.setAllColumnsShowFocus(True)
+        self.setExpandsOnDoubleClick(True)
+
+    def setModel(self, model):
+        super().setModel(model)
+        model.modelAboutToBeReset.connect(self._remember_open)
+        model.modelReset.connect(self._restore_open)
+        model.modelReset.connect(self._span_folders)
+        model.rowsInserted.connect(self._span_folders)
+
+    def _span_folders(self, *_):
+        """A folder's row is one wide cell (its name would not fit in the narrow File column)."""
+        model = self.model()
+        for row, node in enumerate(model.nodes):
+            if isinstance(node, Group):
+                self.setFirstColumnSpanned(row, QModelIndex(), True)
+
+    def _remember_open(self):
+        self._open = {id(g) for g in self.model().groups() if self.isExpanded(self.model().index_of(g))}
+
+    def _restore_open(self):
+        for group in self.model().groups():
+            if id(group) in self._open:
+                self.expand(self.model().index_of(group))
 
     def keyPressEvent(self, event):
         if self.reorder and event.modifiers() & Qt.KeyboardModifier.AltModifier and \
@@ -148,7 +351,8 @@ class TrackView(QTableView):
         self._press = None
         if self.reorder and event.button() == Qt.MouseButton.LeftButton:
             index = self.indexAt(event.position().toPoint())
-            if index.isValid() and self.selectionModel().isRowSelected(index.row(), QModelIndex()) and \
+            if index.isValid() and self.model().track_at(index) is not None and \
+                    self.selectionModel().isRowSelected(index.row(), index.parent()) and \
                     not event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier):
                 self._press = event.position().toPoint()
                 return          # keep the selection for dragging
@@ -160,7 +364,7 @@ class TrackView(QTableView):
                 self._dragging = True
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
             if self._dragging:
-                self._drop_row = self._row_at(event.position().toPoint().y())
+                self._drop = self._drop_at(event.position().toPoint())
                 self.viewport().update()
             return
         super().mouseMoveEvent(event)
@@ -168,12 +372,13 @@ class TrackView(QTableView):
     def mouseReleaseEvent(self, event):
         if self._press is not None:
             if self._dragging:
-                target = self._drop_row
+                target = self._drop
                 self._dragging = False
-                self._drop_row = -1
+                self._drop = None
                 self.unsetCursor()
                 self.viewport().update()
-                self.move_requested.emit(target)
+                if target is not None:
+                    self.move_requested.emit(target[0])
             else:
                 index = self.indexAt(self._press)
                 if index.isValid():
@@ -183,29 +388,37 @@ class TrackView(QTableView):
             return
         super().mouseReleaseEvent(event)
 
-    def _row_at(self, y: int) -> int:
-        """Insertion point (0..rowCount) nearest to y."""
-        rows = self.model().rowCount()
-        row = self.rowAt(y)
-        if row < 0:
-            return rows if y > 0 else 0
-        top = self.rowViewportPosition(row)
-        return row + (1 if y > top + self.rowHeight(row) / 2 else 0)
+    def _drop_at(self, point: QPoint) -> tuple[int, int] | None:
+        """Where a dragged track would land if let go at ``point``: (place to land before, y of the line),
+        or None where nothing can land (on a folder's own row, or past the end of an closed folder)."""
+        model = self.model()
+        index = self.indexAt(point)
+        if index.isValid():
+            track = model.track_at(index)
+            if track is None:
+                return None
+            rect = self.visualRect(index)
+            after = point.y() > rect.center().y()
+            return model.flat_position(track) + (1 if after else 0), rect.bottom() if after else rect.top()
+        if not model.nodes:
+            return None
+        last = model.nodes[-1]
+        if isinstance(last, Group):
+            if not self.isExpanded(model.index_of(last)):
+                return None
+            last = last.tracks[-1]
+        rect = self.visualRect(model.index_of(last))
+        return model.flat_position(last) + 1, rect.bottom()
 
     def paintEvent(self, event):
         super().paintEvent(event)
-        if self._dragging and self._drop_row >= 0:
-            rows = self.model().rowCount()
-            if self._drop_row < rows:
-                y = self.rowViewportPosition(self._drop_row)
-            else:
-                y = self.rowViewportPosition(rows - 1) + self.rowHeight(rows - 1) if rows else 0
+        if self._dragging and self._drop is not None:
             painter = QPainter(self.viewport())
             painter.setPen(QPen(QColor(theme.TEAL), 3))
-            painter.drawLine(0, y, self.viewport().width(), y)
+            painter.drawLine(0, self._drop[1], self.viewport().width(), self._drop[1])
 
 
-class ChangedRowDelegate(QStyledItemDelegate):
+class ChangedRowDelegate(RowDelegate):
     """Unsaved rows stay amber when selected (a darker amber), as in the old tagger."""
     def paint(self, painter, option, index):
         if index.data(Qt.ItemDataRole.UserRole) and option.state & QStyle.StateFlag.State_Selected:
@@ -279,11 +492,10 @@ class LibraryTab(QWidget):
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.view.setItemDelegate(ChangedRowDelegate(self.view))
-        header = self.view.horizontalHeader()
+        header = self.view.header()
         header.setSectionsMovable(False)
         header.setStretchLastSection(False)
         header.setMinimumSectionSize(40)
-        self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         header.ensurePolished()     # header text in the app's font, so its width can be measured
         for column, (key, _, width) in enumerate(COLUMNS):
             if width:
@@ -296,7 +508,7 @@ class LibraryTab(QWidget):
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self.view.selectionModel().selectionChanged.connect(self.update_editor)
-        self.view.doubleClicked.connect(lambda index: show_in_explorer(self.model.tracks[index.row()].path))
+        self.view.doubleClicked.connect(self._double_clicked)
         self.view.move_requested.connect(self.move_selected_to)
         self.view.step_requested.connect(self.move_selected_by)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -431,8 +643,18 @@ class LibraryTab(QWidget):
 
     # ----- helpers -----
     def selected(self) -> list[logic.Track]:
-        rows = sorted({index.row() for index in self.view.selectionModel().selectedRows()})
-        return [self.model.tracks[row] for row in rows]
+        """The selected tracks in the order shown; a selected folder counts as all its tracks."""
+        chosen: set[int] = set()
+        for index in self.view.selectionModel().selectedRows():
+            node = self.model.node_at(index)
+            for track in (node.tracks if isinstance(node, Group) else [node]):
+                chosen.add(id(track))
+        return [track for track in self.model.tracks if id(track) in chosen]
+
+    def _double_clicked(self, index):
+        track = self.model.track_at(index)
+        if track is not None:                   # a folder row just opens or closes
+            show_in_explorer(track.path)
 
     def busy(self) -> bool:
         """True from starting a job until its results have been taken in."""
@@ -483,7 +705,8 @@ class LibraryTab(QWidget):
         known = {str(t.path).casefold() for t in self.model.tracks}
 
         def work(job):
-            files, skipped, from_folder = logic.collect(paths)
+            folder_of = {}
+            files, skipped, _ = logic.collect(paths, folder_of=folder_of)
             files = [f for f in files if str(f).casefold() not in known]
             tracks = []
             for number, file in enumerate(files):
@@ -495,9 +718,10 @@ class LibraryTab(QWidget):
                 except MultitoolError as error:
                     skipped.append(f'{file.name} ({error})')
             job.report(100, f'Read {len(tracks)} file(s)' + (f', skipped {len(skipped)}' if skipped else ''))
-            return tracks, skipped, from_folder
+            return tracks, skipped, folder_of
 
-        self.job = self.ctx.jobs.submit(f'Read {len(paths)} item(s)', 'Library', work, on_done=self._loaded)
+        self.job = self.ctx.jobs.submit(f'Read {len(paths)} item(s)', 'Library', work,
+                                        on_done=self._loaded)
         self.set_busy(True)
         self.status.setText('Reading tags…')
 
@@ -506,10 +730,10 @@ class LibraryTab(QWidget):
         if result is None:
             self.status.setText('Adding files was cancelled or failed (see Activity).')
             return
-        tracks, skipped, from_folder = result
-        self.model.add(tracks)
-        if from_folder and tracks:
-            self.model.set_order(logic.album_order(self.model.tracks))
+        tracks, skipped, folder_of = result
+        for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
+            # a folder's tracks are shown in album order; tracks added one by one stay in the order given
+            self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
         self.status.setText(f'Added {len(tracks)} file(s). {len(self.model.tracks)} in the list.'
                             + (f' Skipped {len(skipped)}.' if skipped else ''))
@@ -540,7 +764,7 @@ class LibraryTab(QWidget):
 
     # ----- ordering -----
     def sort_by_album(self):
-        self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.view.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.model.set_order(logic.album_order(self.model.tracks))
 
     def toggle_reorder(self):
@@ -548,8 +772,9 @@ class LibraryTab(QWidget):
         self.view.reorder = on
         self.view.setSortingEnabled(not on)
         if on:
-            self.view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-            self.status.setText(f'Reorder mode: drag the selected rows, or press {system.ALT_KEY}+Up/Down. Track numbers follow.')
+            self.view.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+            self.status.setText(f'Reorder mode: drag the selected rows, or press {system.ALT_KEY}+Up/Down. '
+                                'Tracks move inside their folder. Track numbers follow.')
         else:
             self.status.setText('Reorder mode off.')
 
@@ -557,15 +782,19 @@ class LibraryTab(QWidget):
         moving = self.selected()
         if not moving or self.busy():
             return
+        if not self.model.can_move(moving, target):
+            self.status.setText('Tracks can only be moved inside their own folder (or among the tracks '
+                                'that were added one by one).')
+            return
         self._apply_order(logic.move_block(self.model.tracks, moving, target), moving)
 
     def move_selected_by(self, step: int):
         moving = self.selected()
         if not moving or self.busy():
             return
-        rows = [self.model.tracks.index(t) for t in moving]
+        rows = [self.model.flat_position(t) for t in moving]
         target = min(rows) - 1 if step < 0 else max(rows) + 2
-        if target < 0 or target > len(self.model.tracks):
+        if target < 0 or target > len(self.model.tracks) or not self.model.can_move(moving, target):
             return
         self._apply_order(logic.move_block(self.model.tracks, moving, target), moving)
 
@@ -574,8 +803,7 @@ class LibraryTab(QWidget):
         logic.renumber(self.model.tracks)
         selection = QItemSelection()
         for track in moving:
-            row = self.model.tracks.index(track)
-            selection.select(self.model.index(row, 0), self.model.index(row, len(COLUMNS) - 1))
+            selection.select(self.model.index_of(track, 0), self.model.index_of(track, len(COLUMNS) - 1))
         self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
         self.refresh()
         self.update_editor()
@@ -704,7 +932,8 @@ class LibraryTab(QWidget):
         index = self.view.indexAt(point)
         if not index.isValid():
             return
-        track = self.model.tracks[index.row()]
+        node = self.model.node_at(index)
+        shown = node.folder if isinstance(node, Group) else node.path          # a folder row shows its folder
         menu = QMenu(self)
         play = QAction('Play', menu)
         play.triggered.connect(lambda: self.play_selected(True))
@@ -714,7 +943,7 @@ class LibraryTab(QWidget):
         menu.addAction(queue)
         menu.addSeparator()
         reveal = QAction(f'Show in {system.FILE_MANAGER}', menu)
-        reveal.triggered.connect(lambda: show_in_explorer(track.path))
+        reveal.triggered.connect(lambda: show_in_explorer(shown))
         menu.addAction(reveal)
         remove = QAction('Remove from list', menu)
         remove.triggered.connect(self.remove_selected)

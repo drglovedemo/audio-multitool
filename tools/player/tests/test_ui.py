@@ -71,7 +71,7 @@ def fill(tab, *names):
 
 
 def titles(tab):
-    return [tab.table.item(row, ui.TITLE).text() for row in range(tab.table.rowCount())]
+    return [song.text(ui.TITLE) for song in tab.table.songs()]
 
 
 def playing_title(tab):
@@ -91,10 +91,10 @@ def test_added_files_show_their_tags_and_the_sources_are_untouched(qtbot, make_t
     before = snapshot(folder)
     tab = make_tab()
     tab.accept_files([folder, fixture_dir / 'red.jpg'])
-    qtbot.waitUntil(lambda: tab.table.rowCount() == 2, timeout=30000)
+    qtbot.waitUntil(lambda: len(tab.table.songs()) == 2, timeout=30000)
     assert titles(tab) == ['First', 'two']                   # no tags: the file name
-    assert tab.table.item(0, ui.ARTIST).text() == 'Ann'
-    assert tab.table.item(0, ui.LENGTH).text() == '0:02'
+    assert tab.table.songs()[0].text(ui.ARTIST) == 'Ann'
+    assert tab.table.songs()[0].text(ui.LENGTH) == '0:02'
     qtbot.waitUntil(lambda: 'Not added' in tab.status.text(), timeout=5000)
     assert 'red.jpg' in tab.status.text()                    # a picture cannot be played: said plainly
     assert snapshot(folder) == before
@@ -107,7 +107,8 @@ def test_play_next_and_previous(qtbot, make_tab, fakes):
     wait_state(qtbot, tab, 'playing')
     assert playing_title(tab) == 'b'
     assert tab.title_label.text() == 'b' and tab.detail_label.text() == 'Artist · Album'
-    assert tab.table.item(1, ui.MARK).icon().isNull() is False and tab.table.item(0, ui.MARK).icon().isNull()
+    rows = tab.table.songs()
+    assert rows[1].icon(ui.TITLE).isNull() is False and rows[0].icon(ui.TITLE).isNull()
     tab.next()
     assert playing_title(tab) == 'c'
     tab.previous()                                           # played under 3 s: the song before
@@ -177,7 +178,7 @@ def test_a_song_that_cannot_be_decoded_is_said_plainly_and_the_next_one_plays(qt
     tab.play_row(0)
     qtbot.waitUntil(lambda: playing_title(tab) == 'good' and tab.state == 'playing', timeout=10000)
     assert 'bad1.mp3' in tab.status.text() and 'could not be played' in tab.status.text()
-    assert 'could not be played' in tab.table.item(0, ui.TITLE).toolTip()
+    assert 'could not be played' in tab.table.songs()[0].toolTip(ui.TITLE)
 
 
 def test_when_every_song_fails_it_stops_instead_of_looping(qtbot, make_tab, fakes):
@@ -205,15 +206,15 @@ def test_remove_and_clear(qtbot, make_tab):
     fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
     tab.play_row(1)
     wait_state(qtbot, tab, 'playing')
-    tab.table.selectRow(0)
+    tab.table.setCurrentItem(tab.table.songs()[0])
     tab.remove_selected()
     assert titles(tab) == ['b', 'c'] and playing_title(tab) == 'b'
-    tab.table.selectRow(0)
+    tab.table.setCurrentItem(tab.table.songs()[0])
     tab.remove_selected()                                    # the playing song: sound stops
     wait_state(qtbot, tab, 'stopped')
     assert titles(tab) == ['c'] and tab.title_label.text() == 'Nothing playing'
     tab.clear_list()
-    assert tab.table.rowCount() == 0 and not tab.play_button.isEnabled()
+    assert tab.table.topLevelItemCount() == 0 and not tab.play_button.isEnabled()
 
 
 def test_edit_tags_sends_the_song_to_library(qtbot, make_tab, tmp_path):
@@ -238,7 +239,7 @@ def test_add_files_button_uses_the_file_dialog(qtbot, make_tab, monkeypatch, tmp
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([str(song)], ''))
     tab = make_tab()
     tab.add_files_button.click()
-    qtbot.waitUntil(lambda: tab.table.rowCount() == 1, timeout=30000)
+    qtbot.waitUntil(lambda: len(tab.table.songs()) == 1, timeout=30000)
 
 
 def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
@@ -250,7 +251,7 @@ def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
     assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all'}
     other = make_tab()
     assert other.volume_slider.value() == 35 and other.queue.shuffle and other.queue.repeat == 'all'
-    assert other.table.rowCount() == 0                       # the old list is not reopened
+    assert other.table.topLevelItemCount() == 0                       # the old list is not reopened
 
 
 def test_volume_reaches_the_sound_output(qtbot, make_tab):
@@ -390,7 +391,7 @@ def test_a_three_hour_mix_shows_its_length_and_can_be_sought_to_the_end(make_tab
     mix = logic.PlayerTrack(Path('/music/mix.mp3'), 'mix', '', '', 3 * 3600.0)
     tab.queue.add([mix])
     tab._refill()
-    assert tab.table.item(0, ui.LENGTH).text() == '3:00:00'
+    assert tab.table.songs()[0].text(ui.LENGTH) == '3:00:00'
     tab.queue.select(0)
     tab._show_now_playing(mix)
     assert tab.seek_slider.maximum() == 3 * 3600 * 1000 and tab.total_label.text() == '3:00:00'

@@ -94,6 +94,8 @@ QPushButton[nav="true"] {{ background: transparent; border: none; border-radius:
     padding: 9px 12px; text-align: left; font-size: 10.5pt; }}
 QPushButton[nav="true"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
 QPushButton[nav="true"]:checked {{ background: {p['nav_active']}; color: {p['text']}; font-weight: 600; }}
+QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 3px; }}
+QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
 
 /* cards */
 QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};

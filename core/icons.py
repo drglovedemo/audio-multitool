@@ -106,10 +106,19 @@ def _speaker(p: QPainter):
     p.drawArc(QRectF(11, 8, 8, 8), -50 * 16, 100 * 16)
 
 
+def _folder(p: QPainter):
+    p.drawPath(_lines([(3.5, 7), (3.5, 18.5), (20.5, 18.5), (20.5, 9), (11, 9), (9.5, 6), (3.5, 6), (3.5, 7)]))
+
+
+def _chevron_down(p: QPainter):
+    p.drawPath(_lines([(6, 9.5), (12, 15.5), (18, 9.5)]))
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
         'analyzer': _analyzer, 'settings': _settings, 'player': _player,
         'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
-        'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker}
+        'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker,
+        'folder': _folder, 'chevron_down': _chevron_down}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:
