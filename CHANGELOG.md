@@ -9,6 +9,22 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.0 — 6 December 2026
+
+This is the first part of the UI audit: easier to read, easier to use with the keyboard, and better for screen readers. Nothing about how files are saved or converted changed.
+
+- **Warnings are readable.** "Done, with a warning" in Convert was dark brown on a dark table (almost invisible); it is now amber. The grey instruction shown in empty lists ("Add songs to play them…") is brighter too.
+- **Text boxes and drop-down lists have a clearer outline**, and the percentage inside a Download progress bar can be read (before, white text sat on bright teal).
+- **You can see where the keyboard is.** Press **Tab** and the button, list, tick box or text box you are on gets a clear outline. Buttons only get it when you reach them with Tab, so nothing is left outlined after a mouse click, and the app no longer starts with an outlined button.
+- **Keys go to the control you are using.** In the Player, **Space** and **Left / Right** still play, pause and skip. But when you have moved onto a button with Tab, Space now presses that button; on a slider (volume, equalizer, seek bar), Left / Right move that slider; on a folder row in the list, they open and close the folder. Before, the Player took those keys away from every control.
+- **The Player's seek bar works with the keyboard.** Tab to it, then Left / Right move 5 seconds, Page Up / Page Down 30 seconds, Home goes back to the start. A screen reader says "1:05 of 3:40" instead of a long number.
+- **Enter plays the song** you have selected in the Player's list (on a folder row it opens or closes the folder).
+- **Activity works with the keyboard.** Opening it with the keyboard puts you inside its list; **Esc** closes it and puts you back where you were. With the mouse nothing moves.
+- **Screen readers hear what each control is for**: the folder and program boxes in Settings ("ffmpeg program path", "Browse for ffmpeg"), the speed boxes, the test list, the album and export windows (track lists, Move up/down, cover preview), and each job's own Cancel button ("Cancel job: Convert 12 file(s) to MP3"). When a job finishes or a message appears, screen readers are told once; progress ticks are not announced.
+- Not verified here: how this sounds in VoiceOver, NVDA or Narrator, and how it looks on Windows (including 125–200% scaling). Both still need a check on real computers.
+
+---
+
 ## V3.9 — 6 December 2026
 
 - Setup now uses a private Python environment on Windows as well as Mac, with the correct double-click launcher and commands for each computer.

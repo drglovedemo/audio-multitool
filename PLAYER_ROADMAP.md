@@ -154,6 +154,9 @@ position and length. The first real listening check waits for phase 2.
       **Edit tags** button (sends the song to Library & Tags through the Bus). Empty state hint.
       Add files…/Add folder…/Remove/Clear, **Ctrl+O** = Add files…, drag and drop (`accept_files`).
 - [x] **Keyboard:** Space = play/pause, Left/Right = back/forward 5 s (when the page is shown).
+      V4.0 (UI audit UX-07): a control that has the focus keeps the keys it uses itself (Space on a button reached with
+      Tab, Left/Right on a slider or a folder row). The seek bar is now reachable with Tab and has its own keys (5 s /
+      30 s / Home), and Enter plays the focused song.
 - [x] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
       the old queue at start-up (nothing slow at start-up, and files may have moved).
 - [x] **Never blocks the window:** all decoding and output on background threads. Closing the

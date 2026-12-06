@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.9 (6 December 2026, documentation audit).
+Last updated: V4.0 (6 December 2026, UI audit batch 1: readable colours, keyboard focus, screen-reader names).
 
 ---
 
@@ -193,6 +193,7 @@ audio-multitool/
     ├── test_platform.py     Windows/Mac differences: settings folder, PATH, Finder, cancel kills the process tree, icons, Mac app
     ├── test_reliability.py  Disk-full/permission errors, temp-folder clean-up, damaged-manifest backup, hash check
     ├── test_polish.py       Keyboard shortcuts, screen-reader names, window size, header widths, per-system texts
+    ├── test_access.py       V4.0: palette contrast, pictures of focus rings/colours, which control keeps a key, Activity focus, Settings/dialog/job names, announcements
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -318,6 +319,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
+  - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
+    hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
+    `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
+    `WA_KeyboardFocusChange`, which Qt sets for Tab focus, or a screen reader is active, `QAccessible.isActive()`), so a
+    mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
+    buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
     jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
     tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
@@ -344,8 +351,16 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
   after its window closed).
+- V4.0 names: each job row's Cancel is "Cancel job: <title>" and its bar "Progress of <title>"; the list is "Jobs", the log
+  "Technical log"; the bottom bar's Activity button says "Activity, N running, shown/hidden" instead of the ▾ sign.
+  `ActivityDrawer.focus_content()` focuses the open tab. `BottomBar._announce(key)` sends a screen-reader **Alert** event
+  once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
+  no job is running, so progress is never announced. Real screen-reader behaviour is not verified.
 
 ### `app/settings_page.py` (`SettingsPage`)
+V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
+"Files created by the app") and its visible label is its `setBuddy`; the program status labels are renamed with their result
+("ffmpeg: found, …", "yt-dlp: problem: …") because a label's accessible name replaces its text.
 The groups sit in a frameless `QScrollArea` (V3.3): the page needs about 1000 px of height, so on a
 smaller window it scrolls instead of squeezing the groups on top of each other.
 Group boxes, top to bottom:
@@ -564,10 +579,22 @@ V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` t
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).
+V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Tab, not by a mouse click; `button()`,
+`Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
+keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
+focused control sees it, so a plain-key shortcut (Space, Left, Right, as in the Player) used to take those keys from
+buttons, sliders, tab bars and folder rows. `add_shortcut` with an unmodified key creates one application-wide `_KeyGuard`
+filter (about 0.3 µs per event) that answers Qt's "shortcut override" question with `keeps_key`: Space for a button or
+drop-down, Left/Right for a slider, tab bar, button (they move the focus), or a tree's folder row (has children). A
+button/drop-down only keeps keys when the window has `WA_KeyboardFocusChange` (focus by Tab); a button focused by a mouse
+click or by the window opening does not, so Space still plays and pauses. Qt never clears that flag when the mouse is used
+instead of the focus moving, so the same filter clears it on every mouse press. Text boxes already keep their keys through Qt's own rule. Add new controls to `keeps_key` if a plain-key
+shortcut would take a key they use.
 
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
-export popups.
+export popups. V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+pixels", "that file is not an image"); the buttons say which cover they belong to.
 
 ### `core/theme.py`
 See section 11.
@@ -968,7 +995,13 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Playing:** `_ensure_output()` creates the `AudioOutput` on the first Play (`_create_output` is the one place tests
   replace with a fake sound card) and connects its signals. Double-click a row = play it. `toggle_play` (button and
   **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward
-  (`skip`, only while the page is shown); the seek bar has no keyboard focus so it does not steal those keys. Previous
+  (`skip`, only while the page is shown) **unless the focused control keeps the key** (`core.widgets.keeps_key`, V4.0: a
+  button reached with Tab keeps Space and the arrows, a slider or folder row keeps Left/Right). **Enter** (and the keypad's)
+  plays the focused song or opens/closes a focused folder row (`_play_current`, a `WidgetShortcut` on the list: Qt on a Mac
+  treats Enter in a list as "rename", so the list's own `activated` signal cannot be used). The seek bar (`SeekSlider`) has
+  `TabFocus` (Tab only, so a click leaves no outline) and its own keys: Left/Right/Down/Up ±5 s, Page Up/Down ±30 s, Home =
+  start, End ignored; each emits `sought` like a mouse release. Its accessible description is "1:05 of 3:40", updated once a
+  second. Previous
   restarts the song if it has played more than 3 s (`RESTART_AFTER`), else goes to the song before. Seeking past the end
   is held 0.5 s before it. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
   and the bar returns to 0:00.
@@ -1054,7 +1087,10 @@ icons and `.venv` are excluded by `.gitignore`. Never commit the user's files or
   selection, nav_active, danger, changed…). Current: dark `#0f1319` background, teal
   `#5fd3bc` primary. To restyle, change the five colours at `PALETTE = palette_from(...)`.
 - Short names used across tools: `BACK, PANEL, INPUT, BORDER, TEXT, DIM, SELECT, TEAL,
-  PRIMARY, CHANGED, CHANGED_SELECT, ERROR, OK`.
+  PRIMARY, CHANGED, CHANGED_SELECT, ERROR, WARNING, OK`. **`CHANGED` is a dark background tint for edited rows: never use
+  it as a text colour** (it was, for Convert's "Done, with a warning", at 1.5:1). Warning *text* is `WARNING`
+  (`palette['warning']`, amber `#e0a526`, `QLabel[role="warning"]`). V4.0 also added `control_border` (outline of text boxes
+  and drop-down lists, 3.2:1) and `bar_fill` (progress bars that print a number inside, text 4.6:1; the thin bars keep teal).
 - **One style sheet** `QSS = build_qss(PALETTE)`, applied to the whole app. Widgets are styled
   by **role properties** rather than per-widget CSS: `label(..., 'title'|'brand'|'section'|
   'heading'|'dim'|'error'|'ok'|'empty')`, `button(..., role='primary'|'ghost'|'danger'|
@@ -1108,6 +1144,14 @@ research links were retrieved; the Impeccable, TechRadar and Spotify URLs below 
 - **Contrast, measured (V2.9):** main text 15.5:1, dim text 5.8:1 (5.4:1 on the sidebar), teal
   on the background 10.2:1, button text on teal 10.2:1, errors 6.2:1. Only disabled text is
   lower (3.2:1), on purpose. Re-measure after changing the palette.
+  **Re-measured V4.0:** warning text 8.5:1 on the page, 8.2:1 on alternating rows, 5.3:1 on a selected row; empty-list hints
+  (now the dim colour) 5.8:1 (they were `faint`, 3.2:1); text-box outlines 3.2:1 (were 1.4:1); progress number on its fill
+  4.6:1 (was 1.5:1). In a *selected* row Qt draws all text in the selection colour (9.7:1), whatever colour the item has,
+  so a selected row loses its error/warning colour but never its readability (checked on a rendered tree).
+- **Keyboard focus ring (V4.0):** buttons get a 2 px outline in the text colour (teal on the sidebar), with the padding
+  reduced by 1 px so nothing moves; check boxes a 1 px outline; text boxes, drop-downs, spin boxes, tables and lists a teal
+  border (as text boxes already had). Qt style sheets cannot tell a mouse click from the keyboard, so buttons use the `TabFocus`
+  policy (`widgets.tab_focus`) and only ever get focus from Tab. Verified on rendered pictures (`tests/test_access.py`).
 - **Dense, table-first pages:** the work happens in tables and short button rows, with no hero
   area and no intro text. Hierarchy comes from the page title, bold row/heading text, and dim
   versus normal text (`label` roles), not from decoration.
@@ -1168,6 +1212,13 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.0 UI audit batch 1 (Mac, 6 December 2026): full offline suite **715 passed, 7 skipped** in 35 s (676 before; 39 new:
+  `tests/test_access.py` 30, Player keyboard tests in `tools/player/tests/test_ui.py` 8, a Convert warning-colour test, name
+  checks added to the export/album window tests). Each new group was checked by breaking the code on purpose (the key guard
+  always saying no; the focus rings removed; warning text back to the dark tint and hints back to `faint`): 7, 7 and 6 tests
+  failed. **Not run:** Windows (GitHub's check runs on push), real screen readers (VoiceOver, NVDA, Narrator), Windows
+  125/150/200% scaling. The two historical Windows failures below were not reproduced (Mac only). Start-up re-measured
+  (Mac, offscreen, 3 runs): window ready 0.16 s, first event-loop tick 0.18 s, no numpy, scipy or QtMultimedia loaded.
 - V3.9 documentation audit (Mac, 6 December 2026): full offline suite **676 passed,
   7 skipped** in 35.23 s, using `.venv/bin/python -m pytest -q` outside the sandbox.
   The initial restricted run had one failure, `tests/test_platform.py::test_mac_app_is_built`
@@ -1305,7 +1356,8 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
-| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S; Space, Left, Right in the Player | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S (tooltips use the native spelling); Space/Left/Right are plain keys |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S; Space, Left, Right, Enter in the Player; Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S (tooltips use the native spelling); the others are plain keys |
+| Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
@@ -1402,6 +1454,10 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **Importing scipy freezes whatever thread does it** (~0.3 s warm, seconds the first time after an install). The Player's
   equalizer is therefore imported on a plain thread when the sound output is created, never on the GUI thread and never
   mid-song; and the page reads the bands and presets from `eq_presets.py` (no scipy) so the window opens without it.
+- **A window shortcut on a plain key takes it from the focused control** (Qt asks the shortcut first): Space from a button, arrows from a slider or folder row. Use `widgets.add_shortcut` (it installs the guard) and teach `keeps_key` about new control types; send test keys to the focused widget, not the window (`QTest.keyClick(window, …)` skips the focus widget and hides this bug).
+- **Qt gives the opening focus to the first button it finds** (it was Activity); with the focus ring that showed at start-up. The window now takes the focus itself.
+- **A test that adds a job to a window must pass `ask_before_close=False`** (or finish the job), else closing the test window opens "cancel running jobs?" and the test hangs.
+- **A `QLabel`'s accessible name replaces its text** for screen readers: only set one when it carries the whole message (the program check results do), never on a label whose text changes.
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can

@@ -46,6 +46,9 @@ def palette_from(text: str, background: str, primary: str, secondary: str, accen
         'primary_hover': mix(primary, text, 0.25),
         'on_primary': background,
         'danger': '#ef6b73',
+        'warning': '#e0a526',                           # readable amber for warning TEXT (changed is only a tint)
+        'control_border': mix(background, text, 0.42),  # outline of text boxes and lists: 3:1 against the page
+        'bar_fill': mix(background, primary, 0.5),      # progress bars that print a number inside the fill
         'changed': mix(background, '#e0a526', 0.22),   # rows with unsaved edits
         'changed_selected': mix(background, '#e0a526', 0.38),
     }
@@ -59,6 +62,7 @@ P = PALETTE
 BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['raised'], P['border']
 TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['primary'], P['primary']
 CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['danger'], P['primary']
+WARNING = P['warning']      # text colour for warnings. CHANGED is a dark background tint: never use it for text
 
 # On a Mac the system font is used (no font-family rule), and text sizes are scaled: Qt counts a
 # point as 1/72 inch on a Mac but 1/96 inch on Windows, so the same "10pt" would look much smaller.
@@ -86,7 +90,8 @@ QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
 QLabel[role="dim"] {{ color: {p['muted']}; }}
 QLabel[role="error"] {{ color: {p['danger']}; }}
 QLabel[role="ok"] {{ color: {p['primary']}; }}
-QLabel[role="empty"] {{ color: {p['faint']}; font-size: 11pt; }}
+QLabel[role="warning"] {{ color: {p['warning']}; }}
+QLabel[role="empty"] {{ color: {p['muted']}; font-size: 11pt; }}
 
 /* sidebar */
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['line']}; }}
@@ -142,15 +147,16 @@ QPushButton:checked {{ background: {p['nav_active']}; border-color: {p['primary'
 
 /* inputs */
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-    background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px; padding: 5px 8px;
+    background: {p['raised']}; border: 1px solid {p['control_border']}; border-radius: 6px; padding: 5px 8px;
     selection-background-color: {p['selection']}; }}
-QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {p['primary']}; }}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
+    border-color: {p['primary']}; }}
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['surface']};
     border-color: {p['line']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
-QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px;
+QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['control_border']}; padding: 4px;
     selection-background-color: {p['selection']}; outline: 0; }}
-QCheckBox {{ spacing: 8px; }}
+QCheckBox {{ spacing: 8px; border: 1px solid transparent; border-radius: 4px; padding: 1px 3px; }}
 QCheckBox::indicator, QListView::indicator {{ width: 16px; height: 16px; border-radius: 4px;
     background: {p['raised']}; border: 1px solid {p['muted']}; }}
 QCheckBox::indicator:hover, QListView::indicator:hover {{ border-color: {p['primary']}; }}
@@ -167,9 +173,9 @@ QHeaderView::section {{ background: {p['surface']}; color: {p['muted']}; border:
 QTableCornerButton::section {{ background: {p['surface']}; border: none; }}
 QProgressBar {{ background: {p['raised']}; border: none; border-radius: 4px; text-align: center;
     color: {p['text']}; font-size: 8.5pt; min-height: 14px; max-height: 14px; }}
-QProgressBar::chunk {{ background: {p['primary']}; border-radius: 4px; }}
+QProgressBar::chunk {{ background: {p['bar_fill']}; border-radius: 4px; }}
 QProgressBar[role="thin"] {{ min-height: 4px; max-height: 4px; border-radius: 2px; }}
-QProgressBar[role="thin"]::chunk {{ border-radius: 2px; }}
+QProgressBar[role="thin"]::chunk {{ background: {p['primary']}; border-radius: 2px; }}
 
 /* scrollbars */
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
@@ -187,6 +193,20 @@ QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 6px 12px;
     border-bottom: 2px solid transparent; }}
 QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['primary']}; }}
 QTabBar::tab:hover {{ color: {p['text']}; }}
+
+/* keyboard focus: a 2 px ring. The padding shrinks by 1 px so nothing moves. Buttons only take focus with the
+   Tab key (core.widgets.tab_focus), so the ring never lingers after a mouse click. */
+QPushButton:focus, QPushButton[role="ghost"]:focus, QPushButton[role="danger"]:focus {{
+    border: 2px solid {p['text']}; padding: 5px 13px; }}
+QPushButton[role="primary"]:focus {{ border: 2px solid {p['text']}; padding: 5px 17px; }}
+QPushButton[role="icon"]:focus {{ border: 2px solid {p['text']}; padding: 5px 9px; }}
+QPushButton[role="segment"]:focus {{ border: 2px solid {p['text']}; padding: 5px 15px; }}
+QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['text']}; padding: 5px 15px 5px 14px; }}
+QPushButton[nav="true"]:focus {{ border: 2px solid {p['primary']}; padding: 7px 10px; }}
+QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['primary']}; padding: 1px; }}
+QCheckBox:focus {{ border: 1px solid {p['text']}; }}
+QTableView:focus, QTreeView:focus, QListView:focus {{ border: 1px solid {p['primary']}; }}
+QTabBar::tab:selected:focus {{ background: {p['hover']}; }}
 
 /* bottom bar, menus, splitters */
 QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}

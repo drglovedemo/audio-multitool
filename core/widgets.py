@@ -5,9 +5,10 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QFrame, QLabel, QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
+                               QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QTreeView, QWidget)
 
 from . import system
 
@@ -34,7 +35,14 @@ def button(text: str, slot=None, role: str | None = None, tip: str = '') -> QPus
     if tip:
         widget.setToolTip(tip)
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
+    tab_focus(widget)
     return widget
+
+
+def tab_focus(widget: QWidget):
+    """Make a button reachable with the Tab key but not by a mouse click, so its keyboard focus ring (see
+    ``core.theme``) appears only for people using the keyboard, never as a leftover after a click."""
+    widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
 
 def shortcut_text(keys: str) -> str:
@@ -47,11 +55,72 @@ def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = No
     ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip."""
     shortcut = QShortcut(QKeySequence(keys), parent)
     shortcut.activated.connect(slot)
+    if QKeySequence(keys)[0].keyboardModifiers() == Qt.KeyboardModifier.NoModifier:
+        _key_guard()                        # a plain key (Space, Left…) must not take over a control that uses it
     if shown_on is not None:
         tip = shown_on.toolTip()
         text = f'Shortcut: {shortcut_text(keys)}'
         shown_on.setToolTip(f'{tip}\n{text}' if tip else text)
     return shortcut
+
+
+# ---------- plain-key shortcuts and the control that has the focus ----------
+
+_ARROWS = (Qt.Key.Key_Left, Qt.Key.Key_Right)
+
+
+def keeps_key(widget, key) -> bool:
+    """True when the focused ``widget`` uses this plain key itself, so a window shortcut must leave it alone:
+    Space presses a button or opens a drop-down; Left/Right move a slider or a tab bar, move the focus from one
+    button to the next, or open and close a folder row of a tree.
+    A button or drop-down only counts when the person got there with the keyboard (Tab): a button that has the
+    focus from a mouse click or from the window opening does not keep the keys, so Space still plays and pauses."""
+    keyboard = widget.window().testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange)
+    if key == Qt.Key.Key_Space:
+        return keyboard and isinstance(widget, (QAbstractButton, QComboBox))
+    if key in _ARROWS:
+        if isinstance(widget, (QAbstractSlider, QTabBar)):
+            return True
+        if isinstance(widget, QAbstractButton):
+            return keyboard
+        if isinstance(widget, QTreeView):
+            current = widget.currentIndex()
+            return current.isValid() and widget.model().hasChildren(current)
+    return False
+
+
+class _KeyGuard(QObject):
+    """One filter on the whole application (it costs about 0.3 microseconds per event) that does two things.
+    1. Qt offers a key to the window's shortcuts *before* the focused control sees it; here the control is asked first
+       (``keeps_key``) by answering the "shortcut override" question for it.
+    2. A mouse press ends "keyboard mode" (Qt sets ``WA_KeyboardFocusChange`` when Tab moves the focus, but never
+       clears it when the mouse is used instead of moving the focus), so a button that is still focused from earlier
+       does not keep Space once the person is back on the mouse."""
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if kind == QEvent.Type.ShortcutOverride:
+            if (isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier
+                    and keeps_key(obj, event.key())):
+                event.accept()
+                return True
+        elif kind == QEvent.Type.MouseButtonPress and isinstance(obj, QWidget):
+            window = obj.window()
+            if window.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange):
+                window.setAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange, False)
+        return False
+
+
+_guard: _KeyGuard | None = None
+
+
+def _key_guard():
+    global _guard
+    app = QApplication.instance()
+    if _guard is None and app is not None:
+        _guard = _KeyGuard(app)
+        app.installEventFilter(_guard)
+    return _guard
 
 
 def panel() -> QFrame:
@@ -201,6 +270,7 @@ class Segmented(QWidget):
             item.setProperty('role', 'segment')
             item.setProperty('pos', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
             item.setCursor(Qt.CursorShape.PointingHandCursor)
+            tab_focus(item)
             self.group.addButton(item)
             self.buttons[key] = item
             layout.addWidget(item)
