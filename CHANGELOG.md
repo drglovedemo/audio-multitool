@@ -9,6 +9,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.6 — 7 December 2026
+
+The seventh part of the UI audit: the Player and the hand-offs between tools.
+
+- **Fixed: removing a different song from the Player's list no longer blanks "now playing".** Before, the song kept playing but the Player showed "Nothing playing", with no cover, length or seek bar. Removing the song that is playing still stops it, as before.
+- **Pause the music from any page.** While a song plays (or is paused), the bar at the bottom of the window shows its title with **Pause / Play** and **Open Player**, so you don't have to go to the Player to stop it. It is hidden on the Player's own page.
+- **Edit tags lands on the right song.** In the Player, Edit tags now opens Library & Tags with exactly that song selected, also when it was already in the list.
+- **Send to Convert asks about unsaved edits.** Convert works from the files on disk, so if a track has unsaved tag edits you choose **Save edits and send** or **Send saved files** (the line at the bottom then says how many edits were left out). Before, the edits were silently missing from the converted file.
+
+---
+
 ## V4.5 — 7 December 2026
 
 The sixth part of the UI audit: clearer editing in Library & Tags, a look ahead before exporting, and covers you can trust.

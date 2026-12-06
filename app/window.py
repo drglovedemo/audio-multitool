@@ -251,6 +251,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
+        self._connect_player()
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
@@ -322,6 +323,18 @@ class MainWindow(QMainWindow):
         except Exception:
             self.sink.write(traceback.format_exc())
             return 'The files could not be added (the technical log under Activity says why).'
+
+    def _connect_player(self):
+        """The small Pause/Play + Open Player control in the bottom bar (UX-18), if the Player loaded."""
+        player = self.tool_widgets.get('player')
+        signal = getattr(player, 'now_playing', None)
+        if signal is None:
+            return
+        signal.connect(self.bottom_bar.show_playing)
+        self.bottom_bar.play_pause.connect(player.toggle_play)
+        self.bottom_bar.open_player.connect(lambda: self.show_tool('player'))
+        self.tabs.changed.connect(lambda _i: self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player))
+        self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player)
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""

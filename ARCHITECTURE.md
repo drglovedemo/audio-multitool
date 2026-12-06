@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.5 (7 December 2026, UI audit batch 6: mixed values and edit markers, export preview, reliable covers).
+Last updated: V4.6 (7 December 2026, UI audit batch 7: Player removal fix, playback from every page, accurate handoffs).
 
 ---
 
@@ -198,6 +198,7 @@ audio-multitool/
     ├── test_access.py       V4.0: palette contrast, pictures of focus rings/colours, which control keeps a key, Activity focus, Settings/dialog/job names, announcements
     ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
     ├── test_handoffs.py     V4.2: busy tools refuse Send/drops in words, no file picker while busy, intake messages
+    ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -353,7 +354,11 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 
 ### `app/activity.py`
 - **`BottomBar`**: one line: the running job's message/progress, or the last message
-  (`show_message(text, error=)`), plus the Activity toggle button.
+  (`show_message(text, error=)`), plus the Activity toggle button. **V4.6 (UX-18):** while the Player has a song playing or
+  paused, a small control shows its title (`_ShrinkingLabel`, ends in "…" when narrow), **Pause/Play** and **Open Player**, on
+  every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
+  window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
+  when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
   status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
@@ -812,7 +817,10 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
-  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu.
+  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
+  reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
+  (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
+  were not included) or Cancel.
   **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
   unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
   box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
@@ -1114,7 +1122,12 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Connecting:** `device_changed` → `_device_changed(name)`: while connecting the status line names the output
   ("Connecting to “AirPods Pro”…"); it is cleared once the song plays.
 - **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
-- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
+- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone, or Library's busy message. Library
+  then **selects that song** (also when it was already in the list; `LibraryTab.accept_files` remembers the files given and
+  `select_paths` selects them after loading, opening a closed folder row). The Player has no tag editor of its own.
+- **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
+  seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
+  it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
@@ -1310,6 +1323,10 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.6 UI audit batch 7 (Mac, 7 December 2026): full offline suite **773 passed, 7 skipped** in 37 s (768 before; 5 new:
+  `tests/test_cross_tool.py` 3, two Player tests). The old removal test removed another song but never checked the now-playing
+  text, which is how UX-04 went unnoticed. Breaking the code on purpose (the old removal bug; Edit tags not selecting;
+  unsaved edits sent silently) failed a test each time. The bottom bar was checked as a picture at 960 and 1440 px wide.
 - V4.5 UI audit batch 6 (Mac, 7 December 2026): full offline suite **768 passed, 7 skipped** in 37 s (761 before; 7 new in
   `tools/library/tests/test_editor_clarity.py`). Breaking the code on purpose (a late cover shown; `<keep>` back in the box; a
   refused image clearing the preview; the preview ignoring copies) failed 1, 1, 1 and 2 tests. The editor and export window

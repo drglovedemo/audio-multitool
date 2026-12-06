@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import threading
 
 from pathlib import Path
@@ -718,8 +719,14 @@ class LibraryTab(QWidget):
 
     # ----- loading -----
     def accept_files(self, paths) -> str | None:
-        """Files sent or dropped here. Returns None when they are being added, or why not (busy)."""
-        return self.load(paths)
+        """Files sent or dropped here. Returns None when they are being added, or why not (busy). The files given
+        (not the contents of folders) are selected afterwards, also when they were already in the list, so Edit tags
+        in the Player lands on exactly that song (UX-18)."""
+        self._select_after = {os.path.normcase(os.path.realpath(p)) for p in paths if os.path.isfile(p)}
+        refusal = self.load(paths)
+        if refusal:
+            self._select_after = set()
+        return refusal
 
     def add_files(self):
         if self.busy():                             # Ctrl+O while busy: say so instead of opening the picker
@@ -782,9 +789,30 @@ class LibraryTab(QWidget):
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
         self.status.setText(intake_note(len(tracks), already, len(skipped)) + f' {len(self.model.tracks)} in the list.')
+        wanted, self._select_after = getattr(self, '_select_after', set()), set()
+        if wanted:
+            self.select_paths(wanted)
         if skipped:
             listing = '\n'.join(skipped[:40]) + (f'\n…and {len(skipped) - 40} more' if len(skipped) > 40 else '')
             QMessageBox.information(self, 'Skipped files', f'Skipped {len(skipped)} file(s):\n\n{listing}')
+
+    def select_paths(self, wanted: set[str]):
+        """Select (and scroll to) the tracks at these paths (normalised with normcase + realpath), new or not."""
+        found = [t for t in self.model.tracks if os.path.normcase(os.path.realpath(t.path)) in wanted]
+        if not found:
+            return
+        selection = QItemSelection()
+        for track in found:
+            index = self.model.index_of(track)
+            selection.select(index, index.siblingAtColumn(len(COLUMNS) - 1))
+        for track in found:                         # a song inside a closed folder row: open the row
+            parent = self.model.parent(self.model.index_of(track))
+            if parent.isValid():
+                self.view.expand(parent)
+        self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        self.view.setCurrentIndex(self.model.index_of(found[0]))
+        self.view.scrollTo(self.model.index_of(found[0]))
+        self.update_editor()
 
     def remove_selected(self):
         chosen = self.selected()
@@ -1236,10 +1264,38 @@ class LibraryTab(QWidget):
         self.status.setText(text)
 
     def send_to_convert(self):
-        tracks = self.selected() or self.model.tracks
+        """Send the selected tracks (or all) to Convert. Convert reads files on disk, so unsaved edits are never sent
+        silently: the person chooses to save them first or to send the saved files without them (UX-18)."""
+        tracks = list(self.selected() or self.model.tracks)
+        unsaved = [t for t in tracks if t.changed]
+        if unsaved:
+            answer = self.ask_unsaved_for_convert(len(unsaved))
+            if answer is None:
+                return
+            if answer == 'save':
+                self.save(unsaved, then=lambda: self._send_to_convert(tracks, left_out=sum(t.changed for t in tracks)))
+                return
+        self._send_to_convert(tracks, left_out=len(unsaved))
+
+    def ask_unsaved_for_convert(self, count: int) -> str | None:
+        """'save', 'as_is' or None (cancel). A separate method so tests can answer it."""
+        box = QMessageBox(QMessageBox.Icon.Question, 'Unsaved edits',
+                          f'{count} of the tracks to convert have unsaved edits. Convert works from the files on disk, '
+                          'so those edits are only included if they are saved first.', parent=self)
+        save = box.addButton('Save edits and send', QMessageBox.ButtonRole.AcceptRole)
+        as_is = box.addButton('Send saved files', QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(save)
+        box.exec()
+        return {id(save): 'save', id(as_is): 'as_is'}.get(id(box.clickedButton()))
+
+    def _send_to_convert(self, tracks, left_out: int = 0):
         refusal = self.ctx.bus.send('converter', [str(t.path) for t in tracks])
         if refusal:
             self.status.setText(refusal)
+        elif left_out:
+            self.status.setText(f'Sent {len(tracks)} file(s) to Convert as they are on disk; {left_out} unsaved '
+                                f'edit{"" if left_out == 1 else "s"} not included.')
 
     def can_close(self) -> bool:
         unsaved = sum(t.changed for t in self.model.tracks)

@@ -554,3 +554,37 @@ def test_enter_plays_the_focused_song_or_opens_the_focused_folder_and_a_double_c
     first = tab.table.songs()[0]
     tab.table.itemDoubleClicked.emit(first, 0)
     assert played == [first.payload]                        # a double-click still plays it, once
+
+
+def test_removing_another_song_keeps_the_now_playing_display(qtbot, make_tab):
+    """UX-04: removing B while A plays leaves A's title, length, seek range and playback alone."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    before = (tab.title_label.text(), tab.total_label.text(), tab.seek_slider.maximum())
+    shown = []
+    tab.now_playing.connect(lambda title, playing: shown.append((title, playing)))
+    tab.table.setCurrentItem(tab.table.songs()[1])
+    tab.remove_selected()
+    assert titles(tab) == ['a', 'c'] and playing_title(tab) == 'a' and tab.state == 'playing'
+    assert (tab.title_label.text(), tab.total_label.text(), tab.seek_slider.maximum()) == before
+    assert before[0] == 'a' and tab.seek_slider.isEnabled()
+    assert ('', False) not in shown                       # the bottom-bar control is not told "nothing playing"
+    tab.table.setCurrentItem(tab.table.songs()[0])
+    tab.remove_selected()                                 # removing A itself still stops, as before
+    wait_state(qtbot, tab, 'stopped')
+    assert tab.title_label.text() == 'Nothing playing' and shown[-1] == ('', False)
+
+
+def test_now_playing_tells_the_window_what_plays(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    shown = []
+    tab.now_playing.connect(lambda title, playing: shown.append((title, playing)))
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    assert shown[-1] == ('a', True)
+    tab.toggle_play()
+    wait_state(qtbot, tab, 'paused')
+    assert shown[-1] == ('a', False)
