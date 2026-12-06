@@ -25,9 +25,11 @@ class Job(QObject):
     finished = Signal(object)      # result (None if failed or cancelled)
     failed = Signal(str)
 
-    def __init__(self, title: str, tool: str, fn, parent=None):
+    def __init__(self, title: str, tool: str, fn, parent=None, ask_before_close: bool = True):
         super().__init__(parent)
         self.title = title
+        # False for quick background checks that can simply be stopped when the window closes.
+        self.ask_before_close = ask_before_close
         self.tool = tool
         self.fn = fn
         self.token = CancelToken()
@@ -97,9 +99,13 @@ class JobManager(QObject):
         self.jobs: list[Job] = []
         self._log = log
 
-    def submit(self, title: str, tool: str, fn, *, on_done=None, on_failed=None, start=True) -> Job:
-        """Create and start a job. Call from the GUI thread."""
-        job = Job(title, tool, fn, parent=self)
+    def submit(self, title: str, tool: str, fn, *, on_done=None, on_failed=None, start=True,
+               ask_before_close: bool = True) -> Job:
+        """Create and start a job. Call from the GUI thread.
+
+        ask_before_close=False: closing the window stops this job without asking (for quick checks).
+        """
+        job = Job(title, tool, fn, parent=self, ask_before_close=ask_before_close)
         if self._log:
             job.logged.connect(self._log)
         if on_done:
