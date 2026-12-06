@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.65 (6 December 2026; Player phase 5, the live equalizer; listening check passed on Mac and Windows; branch `player-5-live-eq`).
+Last updated: V3.7 (6 December 2026; Player phase 6, hardening: output changes and failures, odd output formats, bad files, stale events; owner's check passed on Mac and Windows; branch `player-6-hardening`).
 
 ---
 
@@ -93,7 +93,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-5 done; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-6 built; phase 7 is optional extras; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -262,6 +262,8 @@ These are deliberate design decisions. Don't break them without the owner agreei
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
 window + style sheet), which is unavoidable.
+**Re-measured V3.7 (Mac, warm, offscreen, 4 runs, with all five tools):** window ready 0.23-0.24 s, first event-loop tick
+0.24-0.26 s; `scipy`, `numpy`, `PySide6.QtMultimedia` and `tools.player.output` are not loaded by then.
 
 **What was made lazy for speed (V2.6), don't undo:**
 - The Settings page **does not** run `ffmpeg -version` / `yt-dlp --version` while being built.
@@ -749,7 +751,7 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
-### 8.5 Player (`tools/player`): page, engine and live equalizer (phases 1-5 of PLAYER_ROADMAP.md)
+### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of PLAYER_ROADMAP.md)
 
 Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
@@ -813,12 +815,18 @@ to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes
 returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
 then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
 ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new position.**
+**Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
+("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
+"Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
+"Input/output error" → could not be read any more); anything else keeps "ffmpeg said: …". ffmpeg's own last lines stay in
+`Decoder.details`, which the Feeder writes to the log. There is no "file exists?" check before ffmpeg: a missing ffmpeg
+must win (it affects every song), and ffmpeg's "No such file" says the same thing.
 
 **`output.py`:**
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
   (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
-  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out and tops
-  the sink up. Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
+  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out, looks at the outputs if a
+  change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
 - **The live EQ** (V3.65): the Feeder keeps the sliders (`_eq_gains`, ten dB values) and `_eq_on` (off until told: a Feeder on its
@@ -836,25 +844,44 @@ ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.
 - **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
-  the `connecting` state covers): always the system's **default output at its own sample rate** (AirPods
-  48 kHz, MacBook speakers 44.1 kHz), stereo **float32**, else **16-bit** (`to_int16` converts with
-  numpy). Sink buffer `BUFFER_MS` = 40 ms. No output, or one that refuses both formats → `NoSoundOutput`
-  (a `MultitoolError`) with a plain message (`NO_OUTPUT`). The next song reuses the open sink; `stop`
-  closes it.
-- **Following the system output:** `devices_changed` (from `QMediaDevices.audioOutputsChanged`) acts only
-  when the default output is now another device (macOS reports a reconnecting device in two steps: it
-  appears, then becomes the default). Playing or paused: the sink is reopened on the new default and
-  decoding restarts at the current position (paused stays paused). Not playing: the sink is closed and
-  the next Play opens the new default. A default that vanishes with no replacement is left to phase 6.
-- **Polling, not signals:** `sink.state()` / `sink.error()` are read in `tick` (PySide6 6.12 cannot
-  deliver `QAudioSink.stateChanged`). A fatal sink error stops playback with a message; the sink going
-  idle while sound is still to come is logged as a dropout.
+  the `connecting` state covers): always the system's **default output**. `_formats` tries, best first: stereo before mono;
+  the device's **own sample rate** (AirPods 48 kHz, MacBook speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
+  before **16-bit** (V3.7 added the other rates and mono). ffmpeg always resamples to the rate the sink accepted, so nothing
+  plays at the wrong speed; `to_output` mixes the two channels for a mono output and converts to 16-bit (`to_int16`, numpy)
+  when needed; float stereo passes untouched. Every open writes one log line (`Sound output: <name>, float stereo at 44100 Hz.`;
+  the name is in the system's language, e.g. "Altavoces del MacBook Pro"), and each refused format one more. Sink buffer
+  `BUFFER_MS` = 40 ms. No output, or one that refuses every format → `NoSoundOutput` (a `MultitoolError`) with a plain message
+  (`NO_OUTPUT`). The next song reuses the open sink; `stop` closes it.
+- **Following the system output:** `devices_changed` (from `QMediaDevices.audioOutputsChanged`) only schedules a look at
+  the outputs `DEVICE_SETTLE` (0.15 s) later; more changes in that time push it back, so a burst (a Bluetooth output
+  connecting) is handled once, on the final default (`_check_device`). It acts only when the default output is now another
+  device (macOS reports a reconnecting device in two steps: it appears, then becomes the default). Playing or paused: the
+  sink is reopened on the new default and decoding restarts at the current position (paused stays paused; `_reopen`). Not
+  playing: the sink is closed and the next Play opens the new default. **No default at all:** if our output is still
+  connected (`backend.has_output`) nothing happens; if it is gone, playback is **held** (`DISCONNECTED`).
+- **Held (V3.7):** when no output can be opened (ours vanished with no replacement, the new default refuses to open, or the
+  output keeps failing) the Feeder `_hold`s: it kills ffmpeg, closes the sink, keeps the song and the position, goes to
+  `paused` and sends the message as an `error` event. Nothing then runs. `resume` (the Play button) opens whatever is the
+  default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
+  `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
+- **Recovering a broken or stuck output (V3.7):** `sink.state()` / `sink.error()` are polled in `tick` (PySide6 6.12 cannot
+  deliver `QAudioSink.stateChanged`). A fatal error (`OpenError`, `IOError`, `FatalError`), or sound waiting in the sink
+  with none played for `STALL_SECONDS` (1.5 s), makes `_recover` reopen the default output at the same place and log why.
+  After `MAX_RECOVERIES` (3) reopenings in a row, playback is held with `NOT_RESPONDING`; `RECOVERED_AFTER` (2 s) of sound
+  played after a reopening gives the count back, so a rare hiccup on a busy computer never stops the music. The stall timer
+  only runs while something is waiting in the sink: a slow decoder (nothing to give) is a logged **dropout**, not a stuck
+  output (the sink going idle while sound is still to come is logged as `Sound dropout N`).
+- **Empty songs (V3.7):** a song that ends having given no sound at all, from its start, is an error (`EMPTY`: “x” could not
+  be played: it has no sound in it), so the page skips it like a broken one instead of looping through it with repeat.
+  A seek past the real end (tags say longer) just ends the song.
 - `QtBackend` (created on the sound thread; it imports QtMultimedia, so that loads only on first play):
-  `default_output()` → `Device(id, name, rate)`, `open(device, SinkFormat, buffer_bytes)` → `QtSink`.
+  `default_output()` → `Device(id, name, rate)`, `has_output(device)` (still in `QMediaDevices.audioOutputs()`),
+  `open(device, SinkFormat, buffer_bytes)` → `QtSink`.
   `QtSink` maps Qt's calls to `free`, `buffered`, `write`, `state`, `error`, `suspend`, `resume`,
   `set_volume`, `close` (stopped and freed on the sound thread). Tests use a fake with the same methods
   (`tools/player/tests/conftest.py`), driven by a clock the test moves.
-- `AudioOutput(QObject)`: owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
+- `AudioOutput(QObject)` (`log=`: where the Feeder's notes go; the page passes `PlayerTab._engine_log`, which writes
+  `Player: …` to the app's log, thread-safe): owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
   `resume`, `seek`, `set_volume`, `set_eq(gains, on)`, `stop` return at once; the signals `state_changed`, `position_changed`,
   `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
   ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
@@ -902,11 +929,16 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   restarts the song if it has played more than 3 s (`RESTART_AFTER`), else goes to the song before. Seeking past the end
   is held 0.5 s before it. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
   and the bar returns to 0:00.
-- **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names a song (it starts
-  with `“`, as the decoder's messages do) that song is marked, and the next one starts; if **every** song in a row fails
-  (`_failures` reaches the list length; only a song that plays to its end resets it) it stops instead of looping. Other
-  problems (no sound output, the output stopped, ffmpeg missing) stop playback without skipping, since the next song
-  would fail the same way.
+- **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names **the current** song
+  (it starts with `“<current file name>”`, as the decoder's messages do) that song is marked, and the next one starts; if
+  **every** song in a row fails (`_failures` reaches the list length; only a song that plays to its end resets it) it stops
+  instead of looping. Other problems (no sound output, the output gone or held, ffmpeg missing) do not skip, since the next
+  song would fail the same way; a held output shows as **paused** (Play carries on).
+- **Stale events (V3.7):** events come from the sound thread through queued signals, so one about the previous song can arrive
+  just after Next was pressed. `_song_ended(path)` ignores a path that is not the current song's, and `_error` only blames the
+  current song if the message names it. Without this, a song ending as Next was pressed skipped one song too many.
+- **Connecting:** `device_changed` → `_device_changed(name)`: while connecting the status line names the output
+  ("Connecting to “AirPods Pro”…"); it is cleared once the song plays.
 - **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
 - **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
@@ -1085,7 +1117,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~30 s on the Mac; V3.65: 608 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~33 s on the Mac; V3.7: 647 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -1116,6 +1148,20 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   Custom, Reset, on/off, mouse and keys, screen-reader names, dimming), the remembered and damaged settings, what reaches the sound
   engine, and the page's minimum height. Each engine test was checked by breaking `output.py` on purpose (no equalizing, no bypass,
   no equalizer at a start): a test failed every time.
+- **Phase 6's tests** (V3.7): `tests/test_output.py` (fake sound card, see its `FakeBackend` options `allow`, `gone`, `sinks`,
+  and `FakeSink.stuck`): a burst of output changes opens only the last default; an unplugged output with nothing else pauses
+  and keeps the place, Play carries on (also on a new device, at its rate), still nothing stays paused; no default for a
+  moment while ours is still there keeps playing; a new output that will not open pauses; seeking while held; a broken or
+  stuck output is reopened at the same place, one that keeps failing pauses, one that recovers for a while gets its tries
+  back; a slow decoder is a dropout, not a stuck output; mono, 16-bit mono, an odd preferred rate (and the order formats are
+  tried in); 88.2 and 96 kHz files through real ffmpeg on a 44.1 kHz output have the right length **and pitch** (FFT peak);
+  an empty song; seeking past the end; a song deleted while playing; **memory** over 4 minutes of sound with the EQ on
+  (tracemalloc, less than 256 KB growth, an endless decoder and a sink that only counts); **ffmpeg and decoder threads end**
+  when songs end or are skipped (real ffmpeg). `tests/test_stream.py`: the plain ffmpeg messages, a missing, empty and
+  soundless file, a fast seek three hours in. `tests/test_ui.py`: unplugged output on the page, the output's name while
+  connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
+  log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
+  on purpose: a test failed every time.
 - **GitHub Actions** (`.github/workflows/tests.yml`): `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.
@@ -1198,6 +1244,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
 | Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
+| Player sound output (`tools/player/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Owner's outputs: DT 900 PRO X headphones and a Behringer UMC202HD interface (phase 0 moved between them by ear). Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del MacBook Pro"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
 
 **Mac setup:** `brew install python ffmpeg yt-dlp deno`, `python3 -m venv .venv`,
 `.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python -m app.shortcut --desktop`,
@@ -1273,6 +1320,16 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **PySide6 6.12 audio quirks:** `QAudioSink.stateChanged` cannot be connected (poll `state()` instead),
   and `sink.error()` is not the same enum type as `QAudio.Error`, so `sink.error() != QAudio.Error.NoError`
   is always True: compare `sink.error().name`. Both found while building the Player (phases 0 and 1).
+- **Sound outputs fail quietly (Player, V3.7).** Qt keeps "playing" to an output that went away, with no error (phase 0), so
+  the app follows the system's default itself, checks `has_output` when there is no default, and treats sound sitting in the
+  output for 1.5 s as a stuck output. Only count that time while sound is actually waiting: the first version also counted the
+  time the decoder had nothing to give, so the first refill after a slow moment looked "stuck" and reopened the output (a test
+  caught it).
+- **Events from the sound thread can be about the previous song.** They arrive through queued signals, so an "ended" or an
+  error sent just before Next was pressed reaches the page after it. Check that the event is about the current song before
+  acting on it (`PlayerTab._song_ended`, `_error`).
+- **A song with no sound "ends" at once.** Without a check, repeat-all through such files would loop forever, so a song that
+  gives no sound from its start is an error (`output.EMPTY`) and goes through the page's "every song failed" stop.
 - **Importing scipy freezes whatever thread does it** (~0.3 s warm, seconds the first time after an install). The Player's
   equalizer is therefore imported on a plain thread when the sound output is created, never on the GUI thread and never
   mid-song; and the page reads the bands and presets from `eq_presets.py` (no scipy) so the window opens without it.

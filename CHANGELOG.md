@@ -9,6 +9,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.7 — 6 December 2026
+
+- **The Player copes better when the sound output changes or goes wrong.**
+  - If your headphones or speakers are unplugged and the computer has no other sound output, the music **pauses** and keeps its place. The page says what happened; plug something in and press **Play** to carry on from the same spot.
+  - If the new output cannot be opened, or stops working while a song plays, the Player first tries to reopen it by itself, without losing your place. Only if that keeps failing does it pause with a message.
+  - Bluetooth headphones that take a moment to connect no longer make the sound jump back and forth between outputs.
+  - Sound outputs that only take mono sound, 16-bit sound or an unusual sample rate now work too. High-resolution songs (88.2 or 96 kHz) always play at the right speed and pitch.
+  - While it connects, the page names the output, for example "Connecting to “AirPods Pro”…".
+- **Clearer messages for songs that cannot be played**: "could not be found (moved or deleted)", "is damaged or is not a sound file", "has no sound in it", "the app is not allowed to read it". The next song then plays, as before.
+- Pressing **Next** twice quickly now always skips exactly two songs. Before, a song ending at that same moment could skip one more, or mark the wrong song as failed.
+- The app's log (Activity → Log) now shows the Player's own notes: which output it plays on and in what format, output changes, and short dropouts when the computer is busy. Before, those notes were lost.
+- Checked, with nothing to change: the app still opens just as fast (the sound code loads on the first Play), memory stays flat over long plays, and no ffmpeg is left running after songs end or are skipped.
+
+---
+
 ## V3.65 — 6 December 2026
 
 - **New: a live equalizer in the Player.** Under the seek bar there is now a row with **Show equalizer**, **EQ off / EQ on**, a list of presets and **Reset**. **Show equalizer** opens ten sliders (31 Hz up to 16 kHz, each from −12 to +12 dB). Drag them while a song plays and you hear the change right away, without clicks.
