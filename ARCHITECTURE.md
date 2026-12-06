@@ -839,6 +839,47 @@ hierarchy has to come from size, weight and brightness.
   group things that belong together, and they carry labels, so they are functional rather than
   decorative; don't add more nesting. The error tab title uses a "⚠" character.
 
+### Player and EQ: design research and direction (phase 0, December 2026)
+
+**Research 1 (signs of AI-made design), re-checked for the Player:** the tells listed above still
+match current lists ([How to detect AI slop](https://github.com/Laith0003/ux-skill/wiki/How-to-detect-AI-slop-in-your-design),
+[7 signs a UI has been vibe coded](https://www.thefountaininstitute.com/blog/signs-vibe-coded-ui),
+[Impeccable anti-patterns](https://www.mintlify.com/pbakaus/impeccable/concepts/anti-patterns)). New for
+a player: gradient or glowing "now playing" panels, blurred album art behind everything, bouncy
+animations, and a spectrum or curve graphic that is only decoration.
+
+**Research 2 (well-made players and EQs):**
+[MacStories on Doppler for Mac](https://www.macstories.net/reviews/doppler-for-mac-offers-an-excellent-album-and-artist-focused-listening-experience-for-your-owned-music-collection/)
+(praised for an uncluttered, album-first layout with a plain queue),
+[MusicBee review](https://www.ghacks.net/2015/04/21/musicbee-review-the-ultimate-music-player/?amp)
+(its seek bar shows the time you would jump to while hovering),
+[foobar2000 review](https://techradar.com/reviews/pc-mac/software/audio-software/foobar2000-review-1326087/review)
+(powerful but its default look divides people: density without hierarchy),
+[EQ preset UX](https://screensdesign.com/articles/mobile-audio-equalizer-preset-controls-ux/)
+(an explicit EQ on/off next to a Flat preset),
+a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equalizer-with-numeric-values-and-reference-lines/idi-p/7477735)
+(users want dB numbers and reference lines on EQ sliders), and
+[WCAG 1.4.11 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)
+(slider tracks, handles and focus rings need 3:1 against what is next to them).
+
+**Direction for the Player page (same palette and roles as the rest of the app, no new colours):**
+- **Now playing** at the top: cover (about 96 px, square, no shadow), title in bold, artist and
+  album in dim text, **Edit tags** as a ghost button. No blurred art background.
+- **Transport row** under it: previous, play/pause, next. Play/pause is the only teal-filled
+  button on the page. Shuffle and repeat are line icons that turn teal when on. Volume is a short
+  slider at the right end.
+- **Seek bar** full width, elapsed time left and total right in fixed-width digits; hovering shows
+  the time you would jump to (as MusicBee does).
+- **Queue** below, in the same table style as the other pages. The playing row is marked with a
+  small drawn play icon and bold text, not a coloured background (selection already uses one).
+- **EQ panel** (collapsible): ten vertical sliders with the dB value above each and the frequency
+  below in dim text; one faint 0 dB line across all ten; the track is filled in teal from 0 dB to
+  the handle, so boosts and cuts read at a glance as bars up or down from the line. Handle in the
+  text colour; track, handle and focus ring at 3:1 contrast or better. Preset menu, **EQ on/off**
+  and **Reset** in one short row. When the EQ is off the sliders dim but stay usable.
+- Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
+  meters.
+
 ---
 
 ## 12. Tests

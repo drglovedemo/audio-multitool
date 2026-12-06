@@ -10,7 +10,8 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** not started. Next: phase 0.
+**Status:** phase 0 done (6 December 2026): the plan stands, with the changes noted under Findings.
+Next: phase 1.
 
 ---
 
@@ -40,8 +41,7 @@ visual meters, loudness matching, media keys, video playback.
    stream and sound output) is the same either way, and live is what was asked for.
 5. **scipy** is the planned filter engine (`sosfilt` keeps its state between chunks). It is imported
    only when the Player first plays, like numpy (start-up rule, ARCHITECTURE section 4 rule 11).
-   Fallback if scipy does not install on both computers: numpy-only filters (more work). **Decided in
-   phase 0.**
+   **Confirmed in phase 0:** scipy works on both computers; the numpy-only fallback is not needed.
 6. **All sound code that can be separated from Qt is.** Same split as every tool: pure, testable
    code (`eq.py`, `logic.py`) and Qt code (`output.py`, `ui.py`). The sound output is replaceable in
    tests by a fake one, because the GitHub test computers have no sound card.
@@ -74,23 +74,23 @@ version, adds a CHANGELOG entry, and updates ARCHITECTURE.md and README.md in th
 find out later: whether scipy installs, how sound behaves on each computer, and how long the
 delay between a slider and what you hear is.
 
-- [ ] **scipy check:** does `scipy` install and import on the Windows PC (Python 3.15), the Mac
+- [x] **scipy check:** does `scipy` install and import on the Windows PC (Python 3.15), the Mac
       (3.14) and the GitHub test machines (3.14)? If not on one of them, switch to the numpy-only
       fallback and say so in Findings.
-- [ ] **Throwaway prototype** (in the scratchpad, **not committed**): ffmpeg decodes a song to raw
+- [x] **Throwaway prototype** (in the scratchpad, **not committed**): ffmpeg decodes a song to raw
       32-bit float stereo → apply one EQ band with `scipy.signal.sosfilt` → `QAudioSink` in push
       mode. Run it on the **Mac and the Windows PC**.
-- [ ] **Measure and write down:** the buffer size that plays without crackle; the delay from
+- [x] **Measure and write down:** the buffer size that plays without crackle; the delay from
       changing a band to hearing it; CPU use while playing (Activity Monitor / Task Manager); what
       the sink's preferred sample rate and format are on each computer.
-- [ ] **Check device changes:** unplug headphones or switch the output while playing. What does Qt
+- [x] **Check device changes:** unplug headphones or switch the output while playing. What does Qt
       do? (Plan phase 6 around the answer.)
-- [ ] **Design research** (the owner's design rule): look up the current tell-tale signs of
+- [x] **Design research** (the owner's design rule): look up the current tell-tale signs of
       AI-made design, and what good design looks like for a music player and an EQ panel. Write a
       few lines and the chosen direction into ARCHITECTURE.md section 11 ("Design research and
       direction"). Check at least: how well-made players lay out the queue, the seek bar and EQ
       sliders; that sliders are readable at a glance in a dark theme.
-- [ ] Write the results into "Findings" below and confirm or change decisions 3 and 5.
+- [x] Write the results into "Findings" below and confirm or change decisions 3 and 5.
 
 **Done when:** the owner has heard a song through the prototype's EQ on both computers, the numbers
 are in Findings, and the plan below still stands (or is corrected).
@@ -112,11 +112,27 @@ Everything the Player needs that is not a widget. All of it testable without sou
       thread (never the GUI thread), reports **played position** (bytes written minus what is still
       buffered), volume, pause/resume, and "stopped" when the song ends. It takes the sound source
       as a plain object so tests can replace the real sink with a fake one.
+- [ ] **Open the sink in the device's own format** every time: ask the device for its preferred
+      sample rate (the AirPods want 48 kHz, the MacBook speakers 44.1 kHz), use stereo float32,
+      fall back to 16-bit if float is refused, and have ffmpeg resample to that rate (`-ar`).
+- [ ] **Follow the system output** (moved here from phase 6; phase 0 showed it is needed and
+      cheap): Qt keeps playing on the device it opened even after the system switches (AirPods
+      put in the case kept "playing" there, silently, with no error). Listen to
+      `QMediaDevices.audioOutputsChanged`; when the system default is no longer the device we
+      play on, restart the sink on the new default at the current position (the same restart as
+      a seek). Only act when the default really changed: macOS sends the change in two steps
+      (device appears, then becomes the default).
+- [ ] **Poll the sink's state** in the feeder loop (`sink.state()`, `sink.error()`) instead of
+      connecting to `stateChanged`: PySide6 6.12 cannot deliver that signal's argument
+      ("Cannot call meta function … QAudio::State").
+- [ ] Opening a Bluetooth output can take about 2 s: it happens on the sound thread, never the
+      GUI thread, and the page can say "Connecting…" meanwhile.
 - [ ] A **plain "No sound output found" error** (`MultitoolError`) when the computer has no usable
       output.
 - [ ] Tests: queue behaviour (shuffle keeps every song once, repeat modes, removing the current
       song), the ffmpeg command line for start and seek, the stream reader with a fake program,
-      the output with a fake sink (position maths, pause, end of song, cancel kills ffmpeg).
+      the output with a fake sink (position maths, pause, end of song, cancel kills ffmpeg),
+      following a changed default device (fake device list), the format fallback.
 
 **Done when:** the tests can play a generated tone through the fake sink and get the right
 position and length. The first real listening check waits for phase 2.
@@ -181,7 +197,9 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
   - **Smooth changes:** a slider move ramps the gain over a few tens of milliseconds, so there is
     no click.
   - **No clipping:** an automatic preamp lowers the level by the biggest boost; a soft limiter is
-    the safety net. (Boost bass +12 dB on a loud song would otherwise crackle.)
+    the safety net. (Boost bass +12 dB on a loud song would otherwise crackle.) Keep the limiter
+    on even when the EQ is flat: phase 0 found that loud MP3/M4A songs already decode slightly
+    above full scale (a few hundred samples per song).
   - Bands above the Nyquist frequency (half the sample rate) are switched off, not computed.
 - [ ] Presets as data: **Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness**. Values are
       tuned by ear on both computers in phase 5, then fixed.
@@ -201,7 +219,8 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 ### Phase 5: Live EQ in the Player  ·  **V3.65**
 
 - [ ] `output.py`/feeder: run each decoded chunk through the EQ before it goes to the sink. Keep the
-      sink buffer small (value from phase 0) so a slider is heard quickly.
+      sink buffer small so a slider is heard quickly: **40 ms** (phase 0: 20 ms was clean on both
+      computers; 40 ms doubles the margin for a busier computer and still feels instant).
 - [ ] **EQ panel** in the Player page (collapsible, so it does not crowd a small window): ten
       vertical sliders with the dB value and frequency, a preset menu, **EQ on/off**, **Reset**.
       Sliders react while dragging. Screen-reader names ("62 Hz, plus 3 dB").
@@ -221,11 +240,13 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 ### Phase 6: Hardening and polish  ·  **V3.7**
 
-- [ ] **Sound device changes** (headphones in/out, Bluetooth connecting): behaviour from phase 0
-      findings. At minimum a plain message and a way to continue. Ideally playback follows the new
-      device.
-- [ ] **Sample rate or format mismatch** with the device: resample in ffmpeg (`-ar`) to what the
-      sink wants, never play at the wrong speed.
+- [ ] **Sound device changes, the edge cases** (following the system output itself is built in
+      phase 1): the device disappears with no replacement, a device that fails to open, two
+      changes in quick succession (Bluetooth connecting), a device that only takes 16-bit or
+      mono. Each gives a plain message and a way to continue.
+- [ ] **Sample rate or format mismatch** with the device: check the phase 1 behaviour (ffmpeg
+      resamples to what the sink wants) with odd rates (88.2/96 kHz files, a 44.1 kHz-only
+      device); never play at the wrong speed.
 - [ ] **Bad files:** missing, damaged, unsupported, zero length, a very long file (a 3-hour mix),
       a song deleted while playing. Each gives a plain message and playback moves on.
 - [ ] **Seek edge cases:** seeking past the end, seeking while paused, double-clicking Next.
@@ -262,9 +283,48 @@ settings.json, never in the output folder); media keys / Now Playing on Mac; lou
 
 ## 6. Findings
 
-*(Filled in as the work goes. Nothing measured yet.)*
+*(Filled in as the work goes.)*
 
-- Phase 0: scipy install check on Windows / Mac / GitHub:
-- Phase 0: buffer size that plays cleanly (Mac / Windows):
-- Phase 0: slider-to-sound delay (Mac / Windows):
-- Phase 0: what Qt does when the sound device changes:
+**Phase 0 (6 December 2026).** The prototype (ffmpeg → one `sosfilt` peaking band → `QAudioSink`
+in push mode, fed by a `QTimer` on its own `QThread`, sink created in that thread) was run by the
+owner on the Mac (M5 Pro, AirPods Pro 3 and the built-in speakers) and the Windows PC (Beyerdynamic
+DT 900 PRO X headphones and a Behringer UMC202HD interface). It was not committed.
+
+- **scipy:** 1.18.1 has ready-made wheels for Windows Python 3.15, Mac Python 3.14 and the GitHub
+  machines (3.14). Installed and used on the Mac (`.venv`) and the Windows PC. GitHub will first
+  install it in phase 1 (add `scipy` to `requirements.txt` there). Import time on the Mac:
+  `scipy.signal` ~0.29 s warm (5.4 s the very first time, while Python compiles it), so it must
+  stay a lazy import on the first Play. Decision 5 confirmed.
+- **Buffer size:** 20 ms played clean on both computers (the owner's ears). Smaller was not
+  judged. Qt gave exactly the size asked for on the Mac
+  (10–300 ms). Use 40 ms in the Player (see phase 5).
+- **Slider-to-sound delay:** "feels instant" on both, at 20 ms, even through AirPods (Bluetooth adds
+  its own delay but it was not noticeable). EQ on/off (the E key) likewise.
+- **Own thread:** freezing the window for 1 s did not interrupt the sound on either computer.
+  Freezing the sound thread itself gave an audible gap that the prototype counted as a dropout
+  (the sink goes to Idle), so dropouts can be detected. Decision 3 confirmed.
+- **Formats the devices want (Mac):** AirPods 48 kHz stereo float, MacBook speakers 44.1 kHz stereo
+  float. So the rate changes with the device: ask every time the sink is opened. Windows: not
+  measured (no results text), but it played correctly on both devices.
+- **CPU (Mac):** the whole prototype, window included, ~11 % of one core at 20–80 ms; the one EQ
+  band about 1 % (8–12 ms of work per second of music, most of it per-call overhead, so ten bands
+  in one `sosfilt` call should cost far less than ten times that). Windows: not measured. ffmpeg's
+  own use was not measured on either.
+- **Clipping:** a few hundred samples per song came out above full scale even with the boost's
+  preamp: the songs themselves decode slightly above 0 dBFS (normal for loud lossy files). The
+  phase 4 limiter must work with the EQ flat too.
+- **Device changes:** Qt does **not** move playback by itself. With the AirPods put in their case
+  the sink kept "playing" to them, silently, with no error, until Stop and Play opened the new
+  default. Following the system's default in the app (listen to
+  `QMediaDevices.audioOutputsChanged`, restart the sink on the new default at the current
+  position) worked on both computers: AirPods ↔ speakers on the Mac, DT 900 PRO X ↔ UMC202HD on
+  Windows, "instant" by ear. macOS reports a reconnecting device in two steps (it appears, then
+  becomes the default), and opening the AirPods took ~2 s (Bluetooth). Moved into phase 1.
+- **PySide6 6.12 quirk:** connecting to `QAudioSink.stateChanged` fails ("Cannot call meta function
+  … because parameter 0 of type QAudio::State cannot be converted"). Poll `sink.state()` and
+  `sink.error()` in the feeder loop instead.
+- **Clean-up:** stopping kills ffmpeg, and closing while playing left no ffmpeg running (checked
+  automatically on the Mac; not checked on Windows). The sink and its timer must be stopped and freed on the sound thread (a blocking call
+  into that thread before `quit()`), or Qt warns "Timers cannot be stopped from another thread".
+- **Seek by restarting ffmpeg:** the first decoded sound arrives 25–50 ms after starting ffmpeg
+  (Mac), so seeking and device moves by restarting ffmpeg are fast enough.
