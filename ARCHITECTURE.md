@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.3 (6 December 2026, UI audit batch 4: the "again" buttons keep the original request and never skip).
+Last updated: V4.4 (6 December 2026, UI audit batch 5: Export saves edits only after its window is confirmed).
 
 ---
 
@@ -806,9 +806,12 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   Undo changes, Clear all metadata, Save selected / Save all changes, Export for Apple Music / Spotify, Send to Convert, context
   menu. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
-- **Export flow:** click Export → **save changes first** (`save(then=...)`) → `ExportDialog`
-  (name suggested by `default_export_name`, `CoverPicker`, tick/untick tracks, Mark as
-  Explicit) → `export_many` as a Job. **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
+- **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
+  `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
+  so and the button reads **Save edits and export**) → only after it is confirmed, the **ticked** tracks with edits are
+  saved (`save(changed, then=_export_saved)`; a file that cannot be saved is named and the person chooses whether to export
+  the rest) → `export_many` as a Job with the tracks that are saved. Cancel saves nothing and keeps every edit; unticked
+  tracks are never saved by an export. (Before V4.4 every edit was saved before the window even opened.) **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
   cancelled Job hands `None` to `on_done`; `_exported` then takes `job.result` and says "Spotify export cancelled: 1
   exported…, 0 failed, 2 not exported" (a whole-job failure says "failed: <reason>", not "see Activity").
 
@@ -1290,6 +1293,9 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.4 UI audit batch 5 (Mac, 6 December 2026): full offline suite **761 passed, 7 skipped** in 37 s (759 before); two old export tests that described
+  the old order (save first) were rewritten, plus tests for unticked tracks and the window's button text. Saving every shown
+  track instead of the ticked ones made a test fail.
 - V4.3 UI audit batch 4 (Mac, 6 December 2026): full offline suite **759 passed, 7 skipped** in 36 s (752 before; 7 new in
   `tools/downloader/tests/test_again.py`, with a fake yt-dlp that writes real files). Breaking the code on purpose ("again"
   downloading straight into the folder; a retry forgetting the songs that worked; a retry built from the current controls;
