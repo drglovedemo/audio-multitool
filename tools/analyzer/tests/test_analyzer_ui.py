@@ -94,3 +94,28 @@ def test_analyze_again_remove_and_clear(qtbot, tab, songs):
     assert column(tab, ui.FILE) == ['b.wav'] and len(tab.entries) == 1
     tab.clear_list()
     assert tab.table.rowCount() == 0 and not tab.copy_button.isEnabled()
+
+
+def test_play_sends_the_selected_songs_to_the_player(qtbot, tab, songs):
+    tab.accept_files([songs / 'b.wav', songs / 'a.wav'])
+    wait(qtbot, tab)
+    got = []
+    tab.ctx.bus.play.connect(lambda paths, now: got.append((paths, now)))
+    tab.play_selected()
+    assert got == [] and 'Select the songs' in tab.status.text()
+    tab.table.selectRow(1)
+    tab.play_selected(True)
+    tab.play_selected(False)
+    assert got == [([str(songs / 'a.wav')], True), ([str(songs / 'a.wav')], False)]
+    assert 'Added 1 song to the Player' in tab.status.text()
+
+
+def test_play_a_song_that_was_deleted_says_so(qtbot, tab, songs):
+    tab.accept_files([songs / 'b.wav'])
+    wait(qtbot, tab)
+    (songs / 'b.wav').unlink()
+    got = []
+    tab.ctx.bus.play.connect(lambda paths, now: got.append(paths))
+    tab.table.selectRow(0)
+    tab.play_selected()
+    assert got == [] and 'b.wav could not be found' in tab.status.text()

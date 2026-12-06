@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import parallel, safety, theme
+from core.bus import play_note
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, page, show_in_explorer,
@@ -19,7 +20,8 @@ from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, pag
 from . import logic
 from .album_ui import AlbumDialog
 
-COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File']
+COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File', '']
+PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
 # Row statuses that are a final result; any other status after Cancel becomes "Cancelled".
 FINISHED = ('Done', 'Downloaded', 'Skipped', 'Failed', 'Same cover', 'Cancelled')
 
@@ -124,7 +126,7 @@ class DownloaderTab(QWidget):
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
-        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60)):
+        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60), (PLAY_COLUMN, 64)):
             self.table.setColumnWidth(column, width)
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -261,11 +263,25 @@ class DownloaderTab(QWidget):
 
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
+        if row < 0:
+            return
+        menu = QMenu(self)
         index = next((i for i, r in self.url_rows.items() if r == row), None)
         if index is None or self.batch_kinds[index] != 'download':
+            if self._playable(row):                     # a song under a playlist, or an album row
+                for text, now in (('Play', True), ('Add to queue', False)):
+                    action = QAction(text, menu)
+                    action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
+                    menu.addAction(action)
+                menu.exec(self.table.viewport().mapToGlobal(point))
             return
         url = self.batch_urls[index]
-        menu = QMenu(self)
+        if self._playable(row):
+            for text, now in (('Play', True), ('Add to queue', False)):
+                action = QAction(text, menu)
+                action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
+                menu.addAction(action)
+            menu.addSeparator()
         again = QAction('Download again (even if downloaded before)', menu)
         again.triggered.connect(lambda: self.download_again(url))
         again.setEnabled(not (self.job is not None and self.job.active))
@@ -274,6 +290,43 @@ class DownloaderTab(QWidget):
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
         menu.addAction(copy)
         menu.exec(self.table.viewport().mapToGlobal(point))
+
+    # ----- playing -----
+    def _playable(self, row: int) -> list[str]:
+        """The files (or the album folder) a row stands for that exist now: its own File cell, or, for a
+        playlist's or link's own row, the File cells of its songs."""
+        def cell_path(r):
+            cell = self.table.item(r, 5)
+            path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
+            return path if path and Path(path).exists() else None
+        index = next((i for i, r in self.url_rows.items() if r == row), None)
+        if index is not None and self.batch_kinds[index] == 'artwork':
+            return []
+        own = cell_path(row)
+        if own:
+            return [own]
+        if index is None:
+            return []
+        songs = sorted(r for (i, _key), r in self.rows.items() if i == index)
+        return [p for p in (cell_path(r) for r in songs) if p]
+
+    def _refresh_play_button(self, row: int):
+        """A Play button in the last column, only on rows whose songs are on disk."""
+        if not self._playable(row):
+            self.table.removeCellWidget(row, PLAY_COLUMN)
+            return
+        if self.table.cellWidget(row, PLAY_COLUMN) is None:
+            play = button('Play', lambda _=False, row_item=self.table.item(row, 0): self.play_row(
+                self.table.row(row_item), True), 'ghost', 'Play in the Player (right-click for Add to queue).')
+            play.setAccessibleName('Play ' + self.table.item(row, 0).text().strip(' ↳'))
+            self.table.setCellWidget(row, PLAY_COLUMN, play)
+
+    def play_row(self, row: int, now: bool = True):
+        paths = self._playable(row)
+        if not paths:
+            self.summary.setText('That song is not on disk (moved or deleted), so it cannot be played.')
+            return
+        self.summary.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
     def start_album(self):
         """Ask which tracks make the album (and its name and cover), then download them into Albums."""
@@ -451,6 +504,9 @@ class DownloaderTab(QWidget):
             cell.setText(Path(item.file).name)
             cell.setToolTip(item.file)
             cell.setData(Qt.ItemDataRole.UserRole, item.file)
+            self._refresh_play_button(row)
+            if url_row is not None and url_row != row:
+                self._refresh_play_button(url_row)
 
     def _update_header(self, index: int, url_row: int, n_entries):
         """A playlist's own row shows overall progress across its items."""
@@ -498,6 +554,8 @@ class DownloaderTab(QWidget):
                 cell.setText(str(Path(safety.ALBUMS, folder.name)))
                 cell.setToolTip(str(folder))
                 cell.setData(Qt.ItemDataRole.UserRole, str(folder))
+            if not artwork:
+                self._refresh_play_button(row)
 
     def _reveal_row(self, index):
         cell = self.table.item(index.row(), 5)

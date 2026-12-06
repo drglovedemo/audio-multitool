@@ -96,3 +96,23 @@ def test_bad_combination_is_reported_per_file(qtbot, tab, sources):
     wait(qtbot, tab)
     assert tab.table.item(0, 2).text().startswith('Failed')
     assert '1 failed' in tab.status.text()
+
+
+def test_play_only_after_converting_and_sends_the_converted_files(qtbot, tab, sources):
+    got = []
+    tab.ctx.bus.play.connect(lambda paths, now: got.append((paths, now)))
+    tab.accept_files([sources / 'tone.mp3'])
+    wait(qtbot, tab)
+    assert not tab.play_button.isEnabled()
+    tab.play_outputs()
+    assert got == [] and 'Convert the files first' in tab.status.text()
+    tab.start()
+    wait(qtbot, tab)
+    assert tab.play_button.isEnabled()
+    made = tab.items[0].output
+    tab.play_outputs(True)
+    tab.play_outputs(False)
+    assert got == [([str(made)], True), ([str(made)], False)]
+    made.unlink()                                       # moved or deleted afterwards: a plain message
+    tab.play_outputs()
+    assert len(got) == 2 and 'could not be found' in tab.status.text()

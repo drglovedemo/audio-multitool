@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.45 (6 December 2026; the Player page is in the sidebar, playing without an EQ; EQ comes in phases 4-5).
+Last updated: V3.55 (6 December 2026; Play / Add to queue buttons in Download, Library & Tags, Convert and BPM & Key; EQ comes in phases 4-5).
 
 ---
 
@@ -93,7 +93,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-2 done; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-3 done; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -122,7 +122,7 @@ audio-multitool/
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF legacy chunks)
-│   ├── bus.py               "Send to" between tools (Qt signals)
+│   ├── bus.py               "Send to" and "Play" between tools (Qt signals), play_note texts
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette, the Qt style sheet (QSS), app icon drawing, .ico and .icns writers
 │   ├── icons.py             Sidebar icons drawn in code (used when the Windows icon font is missing, i.e. on a Mac)
@@ -137,7 +137,7 @@ audio-multitool/
 │   │   ├── ui.py            DownloaderTab
 │   │   ├── album_ui.py      AlbumDialog ("Download as album" popup)
 │   │   ├── cli.py / __main__.py   python -m tools.downloader
-│   │   └── tests/           test_downloader.py, test_album.py
+│   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py
 │   ├── library/
 │   │   ├── tool.py          TOOL = ToolSpec(id='library', title='Library & Tags', order=20, …)
 │   │   ├── logic.py         Track model, load, edit, sort, renumber, save, Apple/Spotify export (no Qt)
@@ -170,6 +170,7 @@ audio-multitool/
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
+    ├── test_play_buttons.py Bus.play_files, play_note, the window routing Play requests to the Player
     ├── test_encode.py, test_parallel.py, test_safety.py, test_tags.py
     ├── test_platform.py     Windows/Mac differences: settings folder, PATH, Finder, cancel kills the process tree, icons, Mac app
     ├── test_reliability.py  Disk-full/permission errors, temp-folder clean-up, damaged-manifest backup, hash check
@@ -511,6 +512,11 @@ hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). 
 
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
+V3.55: `Bus.play(paths, now)` signal and `play_files(paths, now=True)`: a tool's Play (`now=True`) or Add to queue
+button. It drops paths that no longer exist and **returns them**, so the tool can say so; `play_note(paths, missing,
+now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
+(moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
+switching pages. Tools never import the Player; only the Bus connects them.
 
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
@@ -740,7 +746,7 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
-### 8.5 Player (`tools/player`): page and engine, no EQ yet (phases 1-2 of PLAYER_ROADMAP.md)
+### 8.5 Player (`tools/player`): page and engine, no EQ yet (phases 1-3 of PLAYER_ROADMAP.md)
 
 Plays songs; a live EQ is planned (phases 4-5). **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
@@ -817,6 +823,13 @@ marker, Title, Artist, Album, Length; the playing row is bold with a teal play m
 the reason as a tooltip); one status line. Same palette and roles as the other pages; play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
+- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
+  `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
+  join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
+  (`PLAY_COLUMN`) with a Play button per row (only while the file or album folder exists; a playlist's own row plays
+  its songs; `_playable(row)`), Library `play_selected` (plays the saved file, warns about unsaved edits), Convert
+  `play_outputs` (converted files only, button greyed until something is converted), BPM & Key `play_selected`.
+  Each has a right-click Play / Add to queue. Messages go in each page's own status line (no dialogs).
 - **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
@@ -1007,7 +1020,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~28 s on the Mac; V3.45: 413 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~28 s on the Mac; V3.55: 429 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
