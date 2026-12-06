@@ -1,8 +1,11 @@
 # Audio Multitool
 
-One app (Windows and Mac) for downloading, tagging and converting audio, and finding the BPM and key of songs. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
+One app (Windows and Mac) for downloading, tagging, converting and playing audio, with a live equalizer and offline BPM and key detection. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
 
-**Your original files are never changed.** Everything the app makes is written as a new file in its own output folder.
+**Your original files are never changed.** Songs, artwork and reports are saved in the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
+
+For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists changes;
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the code and maintenance rules.
 
 ## Tools
 
@@ -62,12 +65,14 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 ## Setup (Windows)
 
-1. Install **Python 3.12 or newer** from [python.org](https://www.python.org/).
-2. Install the Python packages:
+1. Install **Python 3.14 or 3.15** from [python.org](https://www.python.org/) (the automated checks use 3.14). Enable **Add Python to PATH** if the installer offers it.
+2. Open the project folder in File Explorer. Click the address bar, type `powershell`, and press Enter. Create the project's private Python environment and install its packages:
    ```powershell
-   python -m pip install -r requirements.txt
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-3. Install the external programs and make sure they're on your PATH (or point to them in Settings):
+   These commands use this project's packages without affecting other projects. You do not need to activate the environment.
+3. Install the external programs:
    ```powershell
    winget install Gyan.FFmpeg
    winget install yt-dlp.yt-dlp
@@ -76,10 +81,18 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
    - **ffmpeg + ffprobe**: reading and converting audio
    - **yt-dlp**: downloading
    - **Deno**: helps yt-dlp with YouTube
-4. Start the app by double-clicking `run.pyw`, or create shortcuts:
+4. Close and reopen PowerShell from the project folder so it sees the newly installed programs. Create the double-click shortcuts using this project's Python:
    ```powershell
-   python -m app.shortcut --desktop
+   .\.venv\Scripts\python.exe -m app.shortcut --desktop
    ```
+   Double-click **Audio Multitool.lnk** in the project folder or on the Desktop. This shortcut uses the private environment; double-clicking `run.pyw` directly may use a different Python. If you move or rename the project folder or recreate `.venv`, run the shortcut command again.
+5. Check everything works: in the app, Settings → Advanced → Run tests. Settings → Programs lets you choose program locations if they were not found automatically.
+
+To start with the console visible (to see errors), run this from the project folder:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.main
+```
 
 ## Setup (Mac)
 
@@ -87,10 +100,9 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
    ```bash
    brew install python ffmpeg yt-dlp deno
    ```
-   (Python 3.12 or newer. Homebrew's ffmpeg has no Ogg Vorbis encoder, so Convert doesn't offer Ogg Vorbis; everything else works.)
-2. In Terminal, go to the project folder and set up its own Python environment:
+   Use Python 3.12–3.15; the Mac development environment and automated checks use 3.14. Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
+2. In Terminal, type `cd ` (with a space), drag the project folder from Finder into Terminal, and press Enter. Then set up its own Python environment:
    ```bash
-   cd path/to/audio-multitool
    python3 -m venv .venv
    .venv/bin/python -m pip install -r requirements.txt
    ```
@@ -98,21 +110,26 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
    ```bash
    .venv/bin/python -m app.shortcut --desktop
    ```
-   This creates **Audio Multitool.app** (in the project folder and on the Desktop). Double-click it, or drag it to the Dock. If you move or rename the project folder, run this command again. If the app doesn't start, look at `~/Library/Logs/Audio Multitool.log`.
+   This creates **Audio Multitool.app** (in the project folder and on the Desktop). Double-click it, or drag it to the Dock. If you move or rename the project folder or recreate `.venv`, run this command again. If the app doesn't start, look at `~/Library/Logs/Audio Multitool.log`.
 4. Check everything works: in the app, Settings → Advanced → Run tests.
 
 To start with the console visible (to see errors): `.venv/bin/python -m app.main`.
 
+When setting up another computer, repeat its setup steps to create a new `.venv` and launcher;
+do not copy those from the other computer. Your music and settings are kept separately from git.
+
 ## Command line
 
-Each tool also runs without the window:
+Download, Library & Tags, Convert and BPM & Key also run without the window. From the project folder on Windows:
 
 ```powershell
-python -m tools.downloader --help
-python -m tools.library --help
-python -m tools.converter --help
-python -m tools.analyzer --help
+.\.venv\Scripts\python.exe -m tools.downloader --help
+.\.venv\Scripts\python.exe -m tools.library --help
+.\.venv\Scripts\python.exe -m tools.converter --help
+.\.venv\Scripts\python.exe -m tools.analyzer --help
 ```
+
+On a Mac, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. The Player is available in the app only.
 
 ## Project layout
 
@@ -120,18 +137,28 @@ python -m tools.analyzer --help
 app/      the window: sidebar, Activity log, Settings
 core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
 tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key, player)
-          each has logic.py (the work), ui.py (its page), cli.py and tests/
+          each has logic.py (the work), ui.py (its page) and tests/
+          the first four also have cli.py and __main__.py for command-line use
 ```
 
 Tools never import from each other, so each one can be changed on its own. Colours all come from one palette in `core/theme.py`.
 
 ## Tests
 
+From the project folder on Windows:
+
 ```powershell
-python -m pytest -q
-python -m pytest -q --online -m online   # also tests a real download
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q --online -m online   # only real-download tests
 ```
 
-The tests take about 25 seconds on the Mac and need ffmpeg and yt-dlp installed. GitHub also runs them on a Windows and a Mac computer every time a change is pushed (the **Actions** tab of the repository shows the result).
+On a Mac:
 
-On a Mac use the project's own Python: `.venv/bin/python -m pytest -q` (the same goes for the `python -m tools...` commands above: use `.venv/bin/python`).
+```bash
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q --online -m online   # only real-download tests
+```
+
+The ordinary run skips online tests; add `--online` without `-m online` to run everything, including real downloads. Tests need ffmpeg, ffprobe and yt-dlp on PATH, even if you set their paths in the app. They use temporary settings and test sounds, leaving your music and real settings alone. Allow roughly a minute on the Mac; timing varies by computer.
+
+GitHub also runs the offline tests on Windows and macOS for every push and pull request (the repository's **Actions** tab shows the result). Current results and known problems are recorded in [ARCHITECTURE.md, section 12](ARCHITECTURE.md#12-tests).
