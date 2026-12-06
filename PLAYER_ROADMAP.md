@@ -10,9 +10,9 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 6 built (6 December 2026, branch `player-6-hardening`, **V3.7**): hardening and polish. Tests pass on the Mac;
-**the owner's check on the Mac and the Windows PC is still to come** (phase 6 section). Phases 0-5 are done. Next: the owner's
-phase 6 check; phase 7 only if the owner asks. The branch is merged into `main` only when the owner says yes.
+**Status:** phase 6 done (6 December 2026, branch `player-6-hardening`, **V3.7**): hardening and polish. The owner's check passed
+on the Mac and the Windows PC. Phases 0-6 are done. Next: phase 7 only if the owner asks. The branch is merged into `main` only
+when the owner says yes.
 
 ---
 
@@ -261,8 +261,8 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 - [x] Settings → Advanced → Run tests includes the Player set and works.
 - [x] **Full docs pass:** ARCHITECTURE.md (new "Gotchas" for sound, the Windows/Mac table, the
       Findings that matter), README, CHANGELOG, this file's status.
-- [ ] A full end-to-end owner check on both computers: download → play → EQ → Edit tags → play the
-      saved copy. **(Waiting for the owner's report, with the output and bad-file checks.)**
+- [x] A full end-to-end owner check on both computers: download → play → EQ → Edit tags → play the
+      saved copy. **Passed on both computers** (owner's report, 6 December 2026), with the output and bad-file checks.
 
 ### Phase 7: Optional extras (only if the owner asks)
 
@@ -416,7 +416,10 @@ computers, with headphones and speakers, and **every step passed** (owner's repo
 - **Not done on purpose:** double-click a slider to reset it, a curve graphic, remembering that the sliders were open, a per-band Q.
 
 **Phase 6 (6 December 2026).** Built on branch `player-6-hardening` (V3.7). The whole suite passes on the Mac (647 passed, 7 skipped;
-39 new tests for phase 6). The owner's check on both computers is still to come.
+39 new tests for phase 6). The owner then ran the whole phase 6 check (unplugging and reconnecting outputs while playing and while
+paused, Bluetooth, a missing and a deleted song, Next twice, a hi-res file, the download → EQ → Edit tags → play round trip, no
+ffmpeg left after closing, Run tests → Player) on the Mac and the Windows PC: **everything passed** (owner's report, 6 December 2026).
+The owner did not ask to change "unplugged headphones move the music to the speakers", so it stays.
 - **Choices made (all changeable):** when no output can be opened (ours unplugged with nothing else, the new one refuses to open,
   or it keeps failing) playback is **held**: paused, place kept, ffmpeg killed, a plain message; Play carries on, on whatever
   output exists then. A device appearing later does not start the music by itself. Unplugging headphones while another output
