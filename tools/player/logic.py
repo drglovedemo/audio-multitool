@@ -11,7 +11,7 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
-from core import media, tags
+from core import media, parallel, settings, tags
 from core.errors import MultitoolError
 
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
@@ -39,10 +39,52 @@ def load_track(path, cancel=None) -> PlayerTrack:
     fields = info.fields if info else {}
     length = info.duration if info else None
     if not length:
-        length = media.duration(media.probe(path, cancel=cancel))
+        probed = media.probe(path, cancel=cancel)
+        media.first_audio(probed)                # a file with no sound (a picture, a text file) is refused
+        length = media.duration(probed)
     return PlayerTrack(path=path, title=fields.get('title') or path.stem, artist=fields.get('artist', ''),
                        album=fields.get('album', ''), length=length,
                        has_cover=bool(info and info.cover_count))
+
+
+def time_text(seconds) -> str:
+    """1:05, or 1:02:05 for an hour or more; empty when the length is not known."""
+    if seconds is None or seconds < 0:
+        return ''
+    seconds = int(seconds)
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
+
+
+DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF}      # volume in percent
+
+
+def options() -> dict:
+    """The Player's remembered settings (volume, shuffle, repeat), always valid."""
+    saved = settings.current().section('player', DEFAULTS)
+    volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
+    return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
+            'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF}
+
+
+def save_options(**values):
+    settings.current().update_section('player', **values)
+
+
+def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:
+    """Songs for files and folders (media files inside folders, recursively), in the order given.
+    Returns the songs and plain-language notes about what could not be added."""
+    files, notes = media.collect(paths)
+    outcomes = parallel.run_all(lambda _i, path: load_track(path, cancel), files,
+                                workers=parallel.file_workers(), cancel=cancel)
+    tracks = []
+    for path, outcome in zip(files, outcomes):
+        if isinstance(outcome, PlayerTrack):
+            tracks.append(outcome)
+        elif isinstance(outcome, MultitoolError):
+            notes.append(f'{path.name} (cannot be played: {str(outcome).splitlines()[0][:120]})')
+    return tracks, notes
 
 
 class Queue:

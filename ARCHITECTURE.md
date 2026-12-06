@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.35 + Player phase 1 (6 December 2026; the Player engine is in, not yet in the sidebar).
+Last updated: V3.45 (6 December 2026; the Player page is in the sidebar, playing without an EQ; EQ comes in phases 4-5).
 
 ---
 
@@ -33,7 +33,7 @@ Last updated: V3.35 + Player phase 1 (6 December 2026; the Player engine is in, 
 
 ## 1. What the app is
 
-A desktop app (Python + Qt, using **PySide6**) with four tools and a Settings page:
+A desktop app (Python + Qt, using **PySide6**) with five tools and a Settings page:
 
 | Sidebar | Package | What it does |
 |---|---|---|
@@ -41,6 +41,7 @@ A desktop app (Python + Qt, using **PySide6**) with four tools and a Settings pa
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
+| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. Live EQ comes later (see `PLAYER_ROADMAP.md`). |
 | **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
@@ -58,7 +59,7 @@ plain language.
 - `deno`: yt-dlp needs it for YouTube. The app only checks that it exists.
 
 **Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key and the
-Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ, planned for phase 4; imported only when the
+Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ, planned for phase 4; not used yet; will be imported only when the
 Player plays); for tests
 `pytest>=9.2`, `pytest-qt>=4.5`. Developed on Python 3.15 (Windows) and 3.14 (Mac).
 
@@ -92,7 +93,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-1 done; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-2 done; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -158,13 +159,14 @@ audio-multitool/
 │   │   ├── cli.py / __main__.py   python -m tools.analyzer
 │   │   └── tests/           conftest.py (made-up music with known BPM/key), test_dsp.py,
 │   │                        test_analyzer.py, test_analyzer_ui.py
-│   └── player/              The Player (engine only so far; not in the sidebar until phase 2, see 8.5)
-│       ├── tool.py          TOOL = None (the registry skips it); phase 2 makes it a ToolSpec, order=50
+│   └── player/              The Player (see 8.5)
+│       ├── tool.py          TOOL = ToolSpec(id='player', title='Player', order=50, …)
+│       ├── ui.py            PlayerTab (queue table, now playing, transport, seek bar, volume), SeekSlider
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py
+│                            test_output.py, test_ui.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -287,11 +289,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Drag and drop:** web links → Download; local files → the current page's `accept_files`
     if it has one, else Library & Tags.
   - `check_programs()`: PATH lookup only → bottom bar message.
-  - **Shortcuts** (`_add_shortcuts`, V3.3): Ctrl+1…Ctrl+4 the tools in sidebar order, Ctrl+5
-    Settings. Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
+  - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
+    Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
-    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all.
+    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
@@ -303,7 +306,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 - `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports
   `tools.<name>.tool`, requires `TOOL = ToolSpec(...)`. Failures are captured as tracebacks.
   A tool that is not finished yet writes `TOOL = None` and is skipped (no sidebar entry, no
-  error page); the Player uses this until phase 2.
+  error page). Nothing uses it at the moment (the Player used it until V3.45).
 - `widget_class(spec)` imports `'package.module:ClassName'` from `spec.widget`.
 
 ### `app/activity.py`
@@ -337,7 +340,7 @@ Group boxes, top to bottom:
 
 ### `app/selftest.py`
 - `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
-  `BPM & Key`, `App and shared parts`).
+  `BPM & Key`, `Player`, `App and shared parts`).
 - `command(suite, online)` → `[python, -m, pytest, <folders>, -v, --tb=short, --color=no, -p no:cacheprovider, (--online)]`.
   `python()` swaps `pythonw.exe` for `python.exe`.
 - `run(job, suite, online)`: runs pytest via `proc.stream(..., cwd=ROOT)`, parses
@@ -737,11 +740,12 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
-### 8.5 Player (`tools/player`), engine only so far (phase 1 of PLAYER_ROADMAP.md)
+### 8.5 Player (`tools/player`): page and engine, no EQ yet (phases 1-2 of PLAYER_ROADMAP.md)
 
-Will play songs with a live EQ. **Playing only reads files**, so nothing here uses `OutputGuard`.
-Phase 1 built everything except the page; `tool.py` says `TOOL = None`, so the sidebar does not show
-it yet. The plan, the open questions and the measured numbers are in `PLAYER_ROADMAP.md` ("Findings").
+Plays songs; a live EQ is planned (phases 4-5). **Playing only reads files**, so nothing here uses `OutputGuard`.
+Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
+BPM & Key, Settings moved to Ctrl+6, videos play as sound only). The plan and the measured numbers are in
+`PLAYER_ROADMAP.md` ("Findings").
 
 **Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
 own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
@@ -803,8 +807,41 @@ ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new
 - `AudioOutput(QObject)`: owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
   `resume`, `seek`, `set_volume`, `stop` return at once; the signals `state_changed`, `position_changed`,
   `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
-  ffmpeg and frees the sink on the sound thread, then ends the thread. The page (phase 2) must call it
-  when the window closes, and should import `output` only on the first Play (start-up rule).
+  ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
+  in `shutdown()` (window close) and imports `output` only on the first Play (start-up rule).
+
+**The page (`ui.py`, `PlayerTab`, V3.45).** Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+*now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
+next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song table (`COLUMNS`: a play
+marker, Title, Artist, Album, Length; the playing row is bold with a teal play mark; a song that failed is red with
+the reason as a tooltip); one status line. Same palette and roles as the other pages; play/pause is the only teal-filled
+button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
+`speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
+- **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
+  item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
+  cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
+  sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+- **Playing:** `_ensure_output()` creates the `AudioOutput` on the first Play (`_create_output` is the one place tests
+  replace with a fake sound card) and connects its signals. Double-click a row = play it. `toggle_play` (button and
+  **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward
+  (`skip`, only while the page is shown); the seek bar has no keyboard focus so it does not steal those keys. Previous
+  restarts the song if it has played more than 3 s (`RESTART_AFTER`), else goes to the song before. Seeking past the end
+  is held 0.5 s before it. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
+  and the bar returns to 0:00.
+- **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names a song (it starts
+  with `“`, as the decoder's messages do) that song is marked, and the next one starts; if **every** song in a row fails
+  (`_failures` reaches the list length; only a song that plays to its end resets it) it stops instead of looping. Other
+  problems (no sound output, the output stopped, ffmpeg missing) stop playback without skipping, since the next song
+  would fail the same way.
+- **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
+- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
+- **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
+  the volume and calls `AudioOutput.close()`.
+- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`). `logic.options()`
+  always returns valid values (bad ones fall back). Volume is saved 0.4 s after the slider stops.
+- **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the
+  difference is noise). A test starts the whole window in a fresh Python and checks that `PySide6.QtMultimedia`, `scipy`
+  and `tools.player.output` are not loaded.
 
 ---
 
@@ -839,7 +876,7 @@ ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows) or `~/Library/Application Support/Audio Multitool/settings.json` (Mac); top-level keys + `downloader`, `converter`, `analyzer` sections. `cookies_browser` holds only a browser name, never sign-in data |
+| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows) or `~/Library/Application Support/Audio Multitool/settings.json` (Mac); top-level keys + `downloader`, `converter`, `analyzer`, `player` sections. `cookies_browser` holds only a browser name, never sign-in data |
 | Download history | `download-archive.txt`, `video-archive.txt` in the same folder as settings.json |
 | Output folder | Default `~/Music/Audio Multitool` (Settings → Output folder) |
 | Manifest of created files | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
@@ -866,7 +903,7 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
   by **role properties** rather than per-widget CSS: `label(..., 'title'|'brand'|'section'|
   'heading'|'dim'|'error'|'ok'|'empty')`, `button(..., role='primary'|'ghost'|'danger'|
   'segment')` (ghost buttons: a faint `line` outline at rest and the `hover` shade + `border` on
-  hover, V3.3, so they don't read as plain text), `QFrame[role="card"|"panel"]`, `QProgressBar[role="thin"]`, sidebar buttons
+  hover, V3.3, so they don't read as plain text), `QFrame[role="card"|"panel"]`, `QProgressBar[role="thin"]`, `QPushButton[role="icon"]` (flat icon-only buttons, V3.45), `QSlider` (grey track, teal filled part, text-coloured handle; the Player's seek and volume bars), sidebar buttons
   `[nav="true"]`. Object names: `Sidebar`, `Pages`, `Page`, `BottomBar`, `Drawer`, `Log`.
   Change a role at runtime with `widgets.set_role`.
 - Font `'Segoe UI Variable Text', 'Segoe UI'` 10pt on Windows. On a Mac no font family is set
@@ -875,7 +912,7 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
   10pt looks far too small. The log uses `Menlo` on a Mac (a missing font makes Qt slow down at start-up).
   Sidebar icons are glyphs from the Windows icon fonts `Segoe Fluent Icons` / `Segoe MDL2
   Assets` (`ICONS` map); when those fonts are missing (a Mac) `core/icons.py` draws simple line
-  icons for downloader, library, converter, analyzer and settings (add a drawing function when adding a tool).
+  icons for downloader, library, converter, analyzer, player and settings (add a drawing function when adding a tool; the Player's transport icons are drawn there too). Player sidebar glyph: Play, U+E768.
   BPM & Key uses the stopwatch glyph (U+E916). New pages reuse the existing roles and palette
   (e.g. "unsure" values in `DIM`, errors in `ERROR`); no new colours.
 - App icon drawn in code (`_draw_icon`: dark disc, teal ring, white note), `app_icon()`
@@ -970,7 +1007,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~25 s on the Mac; Player phase 1: 391 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~28 s on the Mac; V3.45: 413 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -1060,7 +1097,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
-| Shortcuts (`Ctrl+…` in code) | Ctrl+1…5, Ctrl+O, Ctrl+S | Qt maps Ctrl to Cmd: ⌘1…5, ⌘O, ⌘S (tooltips use the native spelling) |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S; Space, Left, Right in the Player | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S (tooltips use the native spelling); Space/Left/Right are plain keys |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |

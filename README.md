@@ -16,6 +16,7 @@ One app (Windows and Mac) for downloading, tagging and converting audio, and fin
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
 | **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. |
+| **Player** | Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. (An equalizer is planned.) |
 | **Settings** | Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
 Files can be passed between tools with the **Send to** buttons.
@@ -26,9 +27,11 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 
 | Keys | What it does |
 |---|---|
-| Ctrl+1 … Ctrl+4 | Download, Library & Tags, Convert, BPM & Key |
-| Ctrl+5 | Settings |
-| Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key) |
+| Ctrl+1 … Ctrl+5 | Download, Library & Tags, Convert, BPM & Key, Player |
+| Ctrl+6 | Settings |
+| Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key, Player) |
+| Space | Play / pause (Player) |
+| Left / Right | Back / forward 5 seconds (Player) |
 | Ctrl+S | Save all changes (Library & Tags) |
 
 ## Output folder
@@ -96,7 +99,7 @@ python -m tools.analyzer --help
 ```
 app/      the window: sidebar, Activity log, Settings
 core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
-tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key)
+tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key, player)
           each has logic.py (the work), ui.py (its page), cli.py and tests/
 ```
 

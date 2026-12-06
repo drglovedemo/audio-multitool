@@ -10,8 +10,9 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 1 done (6 December 2026, branch `player-1-engine`): the sound engine is built and
-tested with a fake sound card; it is not in the sidebar yet. Phase 0 done the same day. Next: phase 2.
+**Status:** phase 2 built (6 December 2026, branch `player-2-page`, V3.45): the Player page is in the sidebar and
+tested with a fake sound card; **waiting for the owner's listening check on the Mac and the Windows PC**. Phases 0 and 1
+are done. Next after the check: phase 3.
 
 ---
 
@@ -55,9 +56,9 @@ suggested answer.
 
 | Question | Needed by | Suggested answer |
 |---|---|---|
-| Where does Player go in the sidebar? | phase 2 | After BPM & Key, before Settings (`order=50`). |
-| Shortcuts: Ctrl+1…Ctrl+4 are tools, Ctrl+5 is Settings. Adding a fifth tool means Ctrl+1…5 tools and **Ctrl+6 Settings**. OK? | phase 2 | Yes. Update `window._add_shortcuts`, `tests/test_polish.py`, README table. |
-| Play videos from the `Videos` folder (sound only)? | phase 2 | Yes, ffmpeg decodes their sound anyway. |
+| Where does Player go in the sidebar? | phase 2 | After BPM & Key, before Settings (`order=50`). **Decided 6 Dec: yes.** |
+| Shortcuts: Ctrl+1…Ctrl+4 are tools, Ctrl+5 is Settings. Adding a fifth tool means Ctrl+1…5 tools and **Ctrl+6 Settings**. OK? | phase 2 | **Decided 6 Dec: yes.** Update `window._add_shortcuts`, `tests/test_polish.py`, README table. |
+| Play videos from the `Videos` folder (sound only)? | phase 2 | **Decided 6 Dec: yes.** ffmpeg decodes their sound anyway. |
 | Should the EQ apply to the **whole app** or just the Player? | phase 4 | Just the Player (only thing that plays sound). |
 
 ---
@@ -139,28 +140,28 @@ position and length. The first real listening check waits for phase 2.
 
 ### Phase 2: The Player page  ·  **V3.45**
 
-- [ ] Register the tool: `tool.py` (`order=50`), sidebar icon (`theme.ICONS['player']`, plus a
+- [x] Register the tool: `tool.py` (`order=50`), sidebar icon (`theme.ICONS['player']`, plus a
       drawn icon in `core/icons.py` for the Mac), `selftest.SUITES` gets a "Player" set.
-- [ ] **Shortcuts renumbered** (see open questions): `window._add_shortcuts`, tooltips,
+- [x] **Shortcuts renumbered** (see open questions): `window._add_shortcuts`, tooltips,
       `tests/test_polish.py`, README shortcut table.
-- [ ] `tools/player/ui.py` (`PlayerTab`, `widgets.page(self)`): queue table (title, artist, album,
+- [x] `tools/player/ui.py` (`PlayerTab`, `widgets.page(self)`): queue table (title, artist, album,
       length, playing marker), transport buttons drawn in the app's own icon style, seek bar with
       elapsed / total time, volume, shuffle, repeat. Now-playing area with the cover and tags.
       **Edit tags** button (sends the song to Library & Tags through the Bus). Empty state hint.
       Add files…/Add folder…/Remove/Clear, **Ctrl+O** = Add files…, drag and drop (`accept_files`).
-- [ ] **Keyboard:** Space = play/pause, Left/Right = back/forward 5 s (when the page is shown).
-- [ ] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
+- [x] **Keyboard:** Space = play/pause, Left/Right = back/forward 5 s (when the page is shown).
+- [x] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
       the old queue at start-up (nothing slow at start-up, and files may have moved).
-- [ ] **Never blocks the window:** all decoding and output on background threads. Closing the
+- [x] **Never blocks the window:** all decoding and output on background threads. Closing the
       window stops playback and kills ffmpeg (`closeEvent`, `can_close` not needed).
-- [ ] **Start-up stays fast:** `scipy`, `QtMultimedia` and the sound code are imported on the first
+- [x] **Start-up stays fast:** `scipy`, `QtMultimedia` and the sound code are imported on the first
       Play, not when the window opens. Re-measure start-up (ARCHITECTURE section 5) and write the
       new number down.
-- [ ] Accessible names on every control (screen readers), as the other pages have.
-- [ ] Tests (hidden window, fake output): adding files, play/next/previous, seek updates the
+- [x] Accessible names on every control (screen readers), as the other pages have.
+- [x] Tests (hidden window, fake output): adding files, play/next/previous, seek updates the
       position, a song that fails to decode shows a plain message and moves on, accept_files,
       shortcuts, accessible names, remembered settings.
-- [ ] Docs: ARCHITECTURE.md (section 1 table, section 3 layout, new section 8.5, section 15
+- [x] Docs: ARCHITECTURE.md (section 1 table, section 3 layout, new section 8.5, section 15
       differences table, the design direction), README tool table and shortcuts, CHANGELOG.
 
 **Listening check (ask the owner to run it on both computers and report back):** play an MP3, an M4A and a FLAC; seek around; pause;
@@ -350,3 +351,14 @@ passes on the Mac (391 passed, 7 skipped). Also played through the **real** Mac 
 - Not checked: Windows (GitHub runs the tests there on push, but nothing played through a real Windows
   output in this phase); following a real device change (only with fakes; phase 0 proved the method by
   ear); a real 16-bit-only output.
+
+**Phase 2 (6 December 2026).** Built the page (`tools/player/ui.py`), registered the tool, moved Settings to Ctrl+6.
+Tests: 413 passed, 7 skipped on the Mac (22 new for the page and its logic). Looked at an offscreen picture of the page
+(layout fine at 1080 px wide). Nothing played through a real sound output in this phase: the owner's listening check
+(phase 2 section) is still open.
+- **Start-up (Mac, warm, offscreen, 3 runs each):** window ready 0.24-0.25 s with the Player, 0.27 s on `main` without it: no
+  measurable cost (the page imports no sound code). Windows not measured.
+- **Bug the tests caught:** resetting the "songs that failed in a row" counter when a song *starts* made a list of unplayable
+  songs loop forever with repeat all. It now resets only when a song plays to its end or the user presses a button.
+- **Not done on purpose (not in the phase):** drag-to-reorder in the list (the engine's `Queue.move` is ready), saving the list,
+  a right-click menu, showing the output device's name.

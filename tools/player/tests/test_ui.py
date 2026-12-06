@@ -1,0 +1,299 @@
+"""The Player page in a hidden window, with a fake sound card and fake decoder (no real sound)."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog
+
+from conftest import make_tone
+from core.bus import Bus
+from core.errors import MediaError
+from core.jobs import JobManager
+from core.safety import current_guard
+from core.toolkit import Context
+from tools.player import logic, output, ui
+
+pytestmark = pytest.mark.gui
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class PickyDecoder:
+    """Like the fake decoder, but a file called bad*.mp3 cannot be decoded."""
+
+    def __init__(self, fakes):
+        self.fakes = fakes
+
+    def __call__(self, path, rate, start=0.0):
+        decoder = self.fakes.FakeDecoder(path, rate, start)
+        if Path(path).name.startswith('bad'):
+            decoder.data, decoder.error = b'', MediaError(f'“{Path(path).name}” could not be played. ffmpeg said: broken')
+        return decoder
+
+
+@pytest.fixture
+def make_tab(qtbot, isolated_settings, monkeypatch, fakes):
+    made = []
+
+    def build(seconds=1.0, speed=5.0, decoder=None):
+        fakes.FakeDecoder.seconds = seconds
+        ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+        tab = ui.PlayerTab(ctx)
+        qtbot.addWidget(tab)
+        backends = []
+
+        def backend_factory(on_change):
+            backends.append(fakes.FakeBackend(fakes.Clock(speed=speed), on_change=on_change))
+            return backends[-1]
+
+        monkeypatch.setattr(tab, '_create_output', lambda: output.AudioOutput(
+            tab, backend_factory=backend_factory, decoder=decoder or fakes.FakeDecoder))
+        tab.backends = backends
+        made.append(tab)
+        return tab
+
+    yield build
+    for tab in made:
+        tab.shutdown()
+
+
+def songs(*names):
+    return [logic.PlayerTrack(Path(f'/music/{name}'), name.rsplit('.', 1)[0], 'Artist', 'Album', 1.0) for name in names]
+
+
+def fill(tab, *names):
+    tab.queue.add(songs(*names))
+    tab._refill()
+
+
+def titles(tab):
+    return [tab.table.item(row, ui.TITLE).text() for row in range(tab.table.rowCount())]
+
+
+def playing_title(tab):
+    return tab.queue.current.title if tab.queue.current else None
+
+
+def wait_state(qtbot, tab, state):
+    qtbot.waitUntil(lambda: tab.state == state, timeout=10000)
+
+
+def test_added_files_show_their_tags_and_the_sources_are_untouched(qtbot, make_tab, tmp_path, fixture_dir):
+    from conftest import snapshot
+    folder = tmp_path / 'Music'
+    folder.mkdir()
+    make_tone(folder / 'one.mp3', seconds=2.0, metadata={'title': 'First', 'artist': 'Ann', 'album': 'Disc'})
+    make_tone(folder / 'two.flac', seconds=3.0)
+    before = snapshot(folder)
+    tab = make_tab()
+    tab.accept_files([folder, fixture_dir / 'red.jpg'])
+    qtbot.waitUntil(lambda: tab.table.rowCount() == 2, timeout=30000)
+    assert titles(tab) == ['First', 'two']                   # no tags: the file name
+    assert tab.table.item(0, ui.ARTIST).text() == 'Ann'
+    assert tab.table.item(0, ui.LENGTH).text() == '0:02'
+    qtbot.waitUntil(lambda: 'Not added' in tab.status.text(), timeout=5000)
+    assert 'red.jpg' in tab.status.text()                    # a picture cannot be played: said plainly
+    assert snapshot(folder) == before
+
+
+def test_play_next_and_previous(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
+    tab.play_row(1)
+    wait_state(qtbot, tab, 'playing')
+    assert playing_title(tab) == 'b'
+    assert tab.title_label.text() == 'b' and tab.detail_label.text() == 'Artist · Album'
+    assert tab.table.item(1, ui.MARK).icon().isNull() is False and tab.table.item(0, ui.MARK).icon().isNull()
+    tab.next()
+    assert playing_title(tab) == 'c'
+    tab.previous()                                           # played under 3 s: the song before
+    assert playing_title(tab) == 'b'
+    tab.next()
+    tab.next()                                               # past the last song: stays on it
+    assert playing_title(tab) == 'c' and 'last song' in tab.status.text()
+
+
+def test_play_button_pauses_and_resumes_and_space_does_the_same(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    tab.toggle_play()
+    assert 'first' in tab.status.text()                      # empty list: asks for songs
+    fill(tab, 'a.mp3')
+    tab.toggle_play()                                        # nothing chosen yet: starts the first song
+    wait_state(qtbot, tab, 'playing')
+    assert tab.play_button.accessibleName() == 'Pause'
+    tab.toggle_play()
+    wait_state(qtbot, tab, 'paused')
+    assert tab.play_button.accessibleName() == 'Play'
+    tab.toggle_play()
+    wait_state(qtbot, tab, 'playing')
+
+
+def test_seeking_moves_the_position_and_the_labels(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.queue.tracks[0].length = 30.0
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    assert tab.seek_slider.maximum() == 30000 and tab.total_label.text() == '0:30'
+    tab.seek(20.0)
+    qtbot.waitUntil(lambda: tab.audio.position >= 20.0, timeout=5000)
+    assert tab.elapsed_label.text() == '0:20'
+    tab.skip(5)
+    qtbot.waitUntil(lambda: tab.audio.position >= 25.0, timeout=5000)
+    tab.skip(-100)                                           # never before the start
+    qtbot.waitUntil(lambda: tab.audio.position < 2.0, timeout=5000)
+    tab.seek(999)                                            # never past the end
+    qtbot.waitUntil(lambda: tab.audio.position >= 29.0, timeout=5000)
+
+
+def test_a_song_that_ends_starts_the_next_and_the_last_one_stops(qtbot, make_tab):
+    tab = make_tab(seconds=0.5, speed=10.0)
+    fill(tab, 'a.mp3', 'b.mp3')
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: playing_title(tab) == 'b', timeout=10000)
+    qtbot.waitUntil(lambda: tab.state == 'stopped' and tab.elapsed_label.text() == '0:00', timeout=10000)
+    assert playing_title(tab) == 'b'
+
+
+def test_repeat_one_keeps_playing_the_same_song(qtbot, make_tab):
+    tab = make_tab(seconds=0.5, speed=10.0)
+    fill(tab, 'a.mp3', 'b.mp3')
+    tab.cycle_repeat()
+    tab.cycle_repeat()
+    assert tab.queue.repeat == logic.REPEAT_ONE
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: len([d for d in tab.audio._feeder._make_decoder.made if d.path.name == 'a.mp3']) >= 3,
+                    timeout=10000)
+    assert playing_title(tab) == 'a'
+
+
+def test_a_song_that_cannot_be_decoded_is_said_plainly_and_the_next_one_plays(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0, decoder=PickyDecoder(fakes))
+    fill(tab, 'bad1.mp3', 'good.mp3')
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: playing_title(tab) == 'good' and tab.state == 'playing', timeout=10000)
+    assert 'bad1.mp3' in tab.status.text() and 'could not be played' in tab.status.text()
+    assert 'could not be played' in tab.table.item(0, ui.TITLE).toolTip()
+
+
+def test_when_every_song_fails_it_stops_instead_of_looping(qtbot, make_tab, fakes):
+    tab = make_tab(decoder=PickyDecoder(fakes))
+    fill(tab, 'bad1.mp3', 'bad2.mp3')
+    tab.cycle_repeat()                                       # repeat all would otherwise go round forever
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: len(tab._failed) == 2, timeout=10000)
+    qtbot.wait(300)
+    assert tab.state == 'stopped' and len(fakes.FakeDecoder.made) == 2
+
+
+def test_no_sound_output_is_a_plain_message_and_does_not_skip_songs(qtbot, make_tab, fakes, monkeypatch):
+    tab = make_tab()
+    fill(tab, 'a.mp3', 'b.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    tab._error(output.NO_OUTPUT)
+    assert tab.status.text() == output.NO_OUTPUT
+    assert playing_title(tab) == 'a' and not tab._failed
+
+
+def test_remove_and_clear(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
+    tab.play_row(1)
+    wait_state(qtbot, tab, 'playing')
+    tab.table.selectRow(0)
+    tab.remove_selected()
+    assert titles(tab) == ['b', 'c'] and playing_title(tab) == 'b'
+    tab.table.selectRow(0)
+    tab.remove_selected()                                    # the playing song: sound stops
+    wait_state(qtbot, tab, 'stopped')
+    assert titles(tab) == ['c'] and tab.title_label.text() == 'Nothing playing'
+    tab.clear_list()
+    assert tab.table.rowCount() == 0 and not tab.play_button.isEnabled()
+
+
+def test_edit_tags_sends_the_song_to_library(qtbot, make_tab, tmp_path):
+    tab = make_tab()
+    sent = []
+    tab.ctx.bus.files.connect(lambda target, paths: sent.append((target, paths)))
+    assert not tab.edit_button.isEnabled()
+    song = make_tone(tmp_path / 'x.mp3', seconds=1.0)
+    tab.queue.add([logic.PlayerTrack(song, 'x')])
+    tab._refill()
+    tab.queue.select(0)
+    tab._update_buttons()
+    tab.edit_tags()
+    assert sent == [('library', [str(song)])]
+    song.unlink()
+    tab.edit_tags()                                          # gone: a plain message, nothing sent
+    assert len(sent) == 1 and 'not there any more' in tab.status.text()
+
+
+def test_add_files_button_uses_the_file_dialog(qtbot, make_tab, monkeypatch, tmp_path):
+    song = make_tone(tmp_path / 'y.wav', seconds=1.0)
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([str(song)], ''))
+    tab = make_tab()
+    tab.add_files_button.click()
+    qtbot.waitUntil(lambda: tab.table.rowCount() == 1, timeout=30000)
+
+
+def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
+    tab = make_tab()
+    tab.volume_slider.setValue(35)
+    tab.toggle_shuffle()
+    tab.cycle_repeat()
+    qtbot.waitUntil(lambda: logic.options()['volume'] == 35, timeout=3000)
+    assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all'}
+    other = make_tab()
+    assert other.volume_slider.value() == 35 and other.queue.shuffle and other.queue.repeat == 'all'
+    assert other.table.rowCount() == 0                       # the old list is not reopened
+
+
+def test_volume_reaches_the_sound_output(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    tab.volume_slider.setValue(40)
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    tab.volume_slider.setValue(25)
+    qtbot.waitUntil(lambda: tab.backends[0].sink.volume == pytest.approx(0.25), timeout=3000)
+
+
+def test_controls_have_names_for_screen_readers(make_tab):
+    tab = make_tab()
+    for name in ('Play', 'Previous song', 'Next song', 'Volume', 'Position in the song', 'Songs to play',
+                 'Shuffle, off', 'Repeat, off'):
+        assert any(w.accessibleName() == name for w in tab.findChildren(object) if hasattr(w, 'accessibleName')), name
+    tab.toggle_shuffle()
+    tab.cycle_repeat()
+    assert tab.shuffle_button.accessibleName() == 'Shuffle, on'
+    assert tab.repeat_button.accessibleName() == 'Repeat, whole list'
+
+
+def test_closing_stops_the_sound_and_ffmpeg(qtbot, make_tab):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    decoder = tab.audio._feeder._decoder
+    tab.shutdown()
+    assert not tab.audio._thread.isRunning()
+    assert tab.backends[0].sink.closed and (decoder is None or decoder.stopped)
+
+
+def test_the_page_costs_nothing_at_startup():
+    """Building the whole window must not load the sound engine, Qt Multimedia or scipy."""
+    code = ('import os, sys; os.environ["QT_QPA_PLATFORM"]="offscreen"\n'
+            'from PySide6.QtWidgets import QApplication\n'
+            'app = QApplication([])\n'
+            'from app.window import MainWindow\n'
+            'w = MainWindow()\n'
+            'assert "player" in w.tool_widgets\n'
+            'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "tools.player.output") if m in sys.modules]\n'
+            'print("LOADED", bad)\n')
+    done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert 'LOADED []' in done.stdout, done.stdout + done.stderr
