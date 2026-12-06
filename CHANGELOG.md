@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.1 — 6 December 2026
+
+The second part of the UI audit: problems are easier to read and to act on, and "Show in Finder / Explorer" no longer makes things up.
+
+- **Showing a file that is gone no longer creates anything.** Before, double-clicking a file that had been moved or deleted (for example in Settings → Files created by the app) quietly made an empty *folder* with the song's name. Now the app says "“song.mp3” was moved or deleted" and offers **Open containing folder** when that folder still exists. The Open folder buttons work as before.
+- **A Details window for every problem.** Right-click a row and choose **Details…**, or select it and press **⌘I** (Mac) / **Ctrl+I** (Windows), in Download, Convert, BPM & Key and Activity (where Enter and double-click work too). It shows the whole message, which you can select and **Copy**, so you no longer need to hover over a cut-off cell. For a browser sign-in problem it has an **Open Settings** button; for a missing program in Activity too.
+- **Download says what really happened.** After a run the line at the bottom says, for example, "8 downloaded, 2 failed, 3 skipped (downloaded before)". When nothing could be downloaded it starts with "Nothing downloaded" and is shown in red, never as a success.
+- **Download as album explains problems inside its own window.** It used to say "see Activity" while Activity was hidden behind it. Now the reason is shown in the window, with a **Details…** button for the full list.
+- **Failed tests in Settings → Advanced** have a **Details…** button showing which tests failed and why, instead of pointing to the log.
+- Not done yet: a "Retry failed" button (planned with the download-retry fix in a later part). Not checked here: Finder and Explorer opening for real (the tests record the command instead), screen readers, and Windows on a real PC.
+
+---
+
 ## V4.0 — 6 December 2026
 
 This is the first part of the UI audit: easier to read, easier to use with the keyboard, and better for screen readers. Nothing about how files are saved or converted changed.

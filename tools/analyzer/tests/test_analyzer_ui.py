@@ -119,3 +119,13 @@ def test_play_a_song_that_was_deleted_says_so(qtbot, tab, songs):
     tab.table.setCurrentItem(tab.table.songs()[0])
     tab.play_selected()
     assert got == [] and 'b.wav could not be found' in tab.status.text()
+
+
+def test_a_song_that_could_not_be_analyzed_has_its_reason_in_details(qtbot, tab, fixture_dir):
+    """UX-09: right-click → Details… (or ⌘I / Ctrl+I) shows the whole reason, without hovering."""
+    tab.accept_files([fixture_dir / 'red.jpg'])
+    wait(qtbot, tab)
+    dialog = tab.show_row_details(tab.table.songs()[0])
+    assert dialog.summary.text() == 'red.jpg: could not be analyzed'
+    assert 'Notes: This file has no audio.' in dialog.text() and str(fixture_dir / 'red.jpg') in dialog.text()
+    dialog.close()

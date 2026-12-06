@@ -10,11 +10,12 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
 
 from core import safety, theme
 from core.bus import play_note
+from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled
 from core.folders import group_by_folder
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer
+from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
 
 from . import logic
 
@@ -108,6 +109,7 @@ class AnalyzerTab(QWidget):
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
+        add_details_key(self.table, self.show_row_details)
         EmptyHint(self.table, 'Add songs to find their BPM and key — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
@@ -118,7 +120,7 @@ class AnalyzerTab(QWidget):
         self.play_button = button('Play', lambda: self.play_selected(True), 'ghost',
                                   'Play the selected songs in the Player (right-click for Add to queue).')
         actions.addWidget(self.play_button)
-        actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.REPORTS)),
+        actions.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.REPORTS), self),
                                  'ghost', 'Open the “Reports” folder, where saved lists go.'))
         self.copy_button = button('Copy results', self.copy_results, 'ghost',
                                   'Copy the list (in its current order) to paste into Excel, Numbers or a document.')
@@ -348,7 +350,8 @@ class AnalyzerTab(QWidget):
         self._set_enabled()
 
     def _context_menu(self, point):
-        if self.table.itemAt(point) is None:
+        hit = self.table.itemAt(point)
+        if hit is None:
             return
         menu = QMenu(self)
         play = QAction('Play', menu)
@@ -357,7 +360,21 @@ class AnalyzerTab(QWidget):
         queue = QAction('Add to queue', menu)
         queue.triggered.connect(lambda: self.play_selected(False))
         menu.addAction(queue)
+        if not isinstance(hit, GroupItem):
+            menu.addSeparator()
+            add_details_action(menu, lambda: self.show_row_details(hit))
         menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def show_row_details(self, song=None):
+        """The Details window of a song's row (the current row when none is given): its result, every note in full
+        and, for a song that could not be analyzed, the whole reason, without hovering."""
+        song = self.table.currentItem() if song is None else song
+        if song is None or isinstance(song, GroupItem):
+            return None
+        entry = song.payload
+        summary = f'{entry.path.name}: ' + ('could not be analyzed' if entry.error else
+                                             'analyzed' if entry.result else song.text(NOTES))
+        return show_details(self, 'BPM & Key details', summary, tree_item_text(song, COLUMNS))  # File: its full path
 
     def play_selected(self, now: bool = True):
         """Play (or only queue) the selected songs in the Player."""
@@ -370,7 +387,7 @@ class AnalyzerTab(QWidget):
 
     def _reveal(self, song, _column=0):
         if not isinstance(song, GroupItem):         # a folder row opens and closes
-            show_in_explorer(song.payload.path)
+            show_file(song.payload.path, self)
 
     def shown_results(self) -> list[logic.Result]:
         """Results in the table's current order and BPM range."""

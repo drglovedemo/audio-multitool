@@ -1,0 +1,148 @@
+"""What a finished Download run says, and the Details of a failed row (UX-09 of the V3.85 UI audit).
+
+yt-dlp is never run: ``logic.download`` (or the program's output) is replaced by a fake.
+"""
+from pathlib import Path
+
+import pytest
+from PySide6.QtWidgets import QApplication
+
+from core import details
+from core.bus import Bus
+from core.errors import MultitoolError
+from core.jobs import JobManager
+from core.safety import current_guard
+from core.toolkit import Context
+from tools.downloader import logic, ui
+from tools.downloader.album_ui import AlbumDialog
+
+THIS_FILE = Path(__file__)          # a file that exists, standing in for a downloaded song
+
+
+def test_run_summary_never_makes_failures_look_like_success():
+    assert logic.run_summary(8, 3, 2) == '8 downloaded, 2 failed, 3 skipped (downloaded before).'
+    assert logic.run_summary(0, 0, 2) == 'Nothing downloaded: 2 failed.'
+    assert logic.run_summary(0, 4, 0) == 'Nothing downloaded: 4 skipped (downloaded before).'
+    assert logic.run_summary(1, 0, 0) == '1 downloaded.'
+    assert logic.run_summary(2, 1, 0, artwork=True) == '2 artwork image(s) saved, 1 skipped (duplicate).'
+    assert logic.run_summary(1, 0, 0, unfinished=2) == '1 downloaded, 2 link(s) not finished (cancelled).'
+    assert logic.run_summary(0, 0, 0) == 'Nothing was saved.'
+
+
+def test_sign_in_problems_are_recognised_by_the_setting_they_name():
+    assert logic.is_sign_in_problem(logic.COOKIE_LOCKED)
+    assert all(logic.is_sign_in_problem(message) for _a, _b, message in logic.COOKIE_ERRORS)
+    assert not logic.is_sign_in_problem('Private video')
+
+
+@pytest.fixture
+def tab(qtbot, isolated_settings):
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    widget = ui.DownloaderTab(ctx)
+    qtbot.addWidget(widget)
+    yield widget
+    for dialog in [w for w in QApplication.topLevelWidgets() if isinstance(w, details.DetailsDialog)]:
+        dialog.close()
+
+
+def run(qtbot, tab, urls):
+    tab.urls.setPlainText('\n'.join(urls))
+    tab.start()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+
+
+@pytest.mark.gui
+def test_a_mixed_run_counts_downloads_failures_and_skips(qtbot, tab, monkeypatch):
+    outcomes = {
+        'https://site/a': logic.Result('https://site/a', files=[THIS_FILE, THIS_FILE]),
+        'https://site/b': logic.Result('https://site/b', errors=['Private video', logic.COOKIE_LOCKED]),
+        'https://site/c': logic.Result('https://site/c', skipped=3),
+    }
+    monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: outcomes[request.url])
+    run(qtbot, tab, list(outcomes))
+    assert tab.summary.text() == ('2 downloaded, 2 failed, 3 skipped (downloaded before). '
+                                  'Right-click a row → Details… to see why.')
+    assert tab.summary.property('role') == 'dim'          # something was saved: not shown as an error
+
+
+@pytest.mark.gui
+def test_a_run_where_everything_failed_is_shown_as_a_problem(qtbot, tab, monkeypatch):
+    monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: logic.Result(request.url, errors=['Private video']))
+    run(qtbot, tab, ['https://site/a'])
+    assert tab.summary.text().startswith('Nothing downloaded: 1 failed.')
+    assert tab.summary.property('role') == 'error'
+    tab.urls.setPlainText('')
+    tab.start()                                           # the next message is not red any more
+    assert tab.summary.property('role') == 'dim'
+
+
+@pytest.mark.gui
+def test_a_long_sign_in_error_is_readable_in_details_and_sign_in_data_stays_hidden(qtbot, tab, monkeypatch):
+    """The real yt-dlp output parser, with a fake program printing a cookie and Chrome's locked-database error."""
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        on_stderr('[debug] Cookie: SID=secret-sign-in-value')
+        on_stderr('ERROR: Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271')
+        return 1
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    run(qtbot, tab, ['https://site/song'])
+    dialog = tab.show_row_details(tab.url_rows[0])
+    text = dialog.text()
+    assert logic.COOKIE_LOCKED in text                    # the whole message, no hovering or wider column needed
+    assert 'https://site/song' in text
+    assert dialog.action_button.text() == 'Open Settings'
+    shown = []
+    tab.ctx.bus.show_tool.connect(shown.append)
+    dialog.action_button.click()
+    assert shown == ['settings']
+    summary, log = details.job_text(tab.job)              # the job's Details (Activity) keep the cookie hidden
+    assert 'secret-sign-in-value' not in log + summary + text and '[hidden]' in log
+
+
+@pytest.mark.gui
+def test_details_key_opens_the_current_row(qtbot, tab, monkeypatch):
+    from PySide6.QtCore import Qt
+    monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: logic.Result(request.url, errors=['Private video']))
+    run(qtbot, tab, ['https://site/a'])
+    tab.show()
+    tab.activateWindow()
+    qtbot.waitExposed(tab)
+    qtbot.waitUntil(tab.isActiveWindow)              # shortcuts only reach the active window
+    tab.table.setCurrentCell(0, 0)
+    tab.table.setFocus()
+    qtbot.keyClick(tab.table, Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyRelease(tab, Qt.Key.Key_Control)
+    [dialog] = [w for w in QApplication.topLevelWidgets() if isinstance(w, details.DetailsDialog) and w.isVisible()]
+    assert 'Private video' in dialog.text()
+
+
+@pytest.mark.gui
+def test_album_links_that_cannot_be_read_are_explained_inside_the_album_window(qtbot, tab):
+    def failing(urls, **kw):
+        kw['log']('yt-dlp said: HTTP Error 403')
+        raise MultitoolError(f'The links could not be read. {logic.COOKIE_LOCKED}')
+
+    dialog = AlbumDialog(tab, tab.ctx, ['https://site/set'], lister=failing)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.details_button.isVisibleTo(dialog), timeout=10000)
+    assert dialog.status.text() == 'The links could not be read.' and 'Activity' not in dialog.status.text()
+    assert logic.COOKIE_LOCKED in dialog.problems.text()
+    shown = dialog.show_problem_details()
+    assert shown.parent() is dialog                       # on top of the album window, not behind it
+    assert 'HTTP Error 403' in shown.text() and shown.action_button.text() == 'Open Settings'
+    shown.close()
+
+
+@pytest.mark.gui
+def test_every_album_listing_problem_is_in_the_details(qtbot, tab):
+    def partly(urls, **kw):
+        return [logic.Listing(urls[0], 'Set', [logic.AlbumTrack('https://site/one', 'one')],
+                              errors=[f'Track {n}: Private video' for n in range(9)])]
+
+    dialog = AlbumDialog(tab, tab.ctx, ['https://site/set'], lister=partly)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.tracks.count() == 1, timeout=10000)
+    assert '9 problem(s)' in dialog.problems.text() and '3 more (see Details)' in dialog.problems.text()
+    shown = dialog.show_problem_details()
+    assert all(f'Track {n}: Private video' in shown.text() for n in range(9)) and shown.action_button is None
+    shown.close()

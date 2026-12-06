@@ -232,7 +232,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.stack.setObjectName('Pages')
         content.addWidget(self.stack, 1)
-        self.drawer = ActivityDrawer(self.jobs, self.log_view)
+        self.drawer = ActivityDrawer(self.jobs, self.log_view, open_settings=lambda: self.show_tool('settings'))
         self.drawer.setVisible(False)
         self._focus_before_drawer = None        # where the focus was when Activity opened (keyboard users only)
         add_shortcut(self.drawer, 'Escape', self.toggle_drawer).setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -246,7 +246,8 @@ class MainWindow(QMainWindow):
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         self.load_tools()
-        self.tabs.addTab(SettingsPage(self.ctx), 'Settings', 'settings', bottom=True)
+        self.settings_page = SettingsPage(self.ctx)
+        self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
@@ -303,7 +304,8 @@ class MainWindow(QMainWindow):
                          shown_on=self.tabs.buttons[index])
 
     def show_tool(self, tool_id: str):
-        widget = self.tool_widgets.get(tool_id)
+        """Switch to a tool's page, or to Settings (``'settings'``, used by the Open Settings fix buttons)."""
+        widget = self.settings_page if tool_id == 'settings' else self.tool_widgets.get(tool_id)
         if widget is not None:
             self.tabs.setCurrentWidget(widget)
 

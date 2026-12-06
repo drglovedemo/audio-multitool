@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QHBoxLayout, QLineEdi
 
 from core import safety
 from core.album_form import CoverPicker
+from core.details import job_text, show_details
 from core.toolkit import Context
 from core.widgets import button, label, set_role
 
@@ -79,9 +80,18 @@ class AlbumDialog(QDialog):
         self.tracks.itemChanged.connect(lambda _item: self._update())
         self.tracks.model().rowsMoved.connect(lambda *_: self._update())
         layout.addWidget(self.tracks, 1)
+        problems = QHBoxLayout()
         self.problems = label('', 'error', wrap=True)
         self.problems.setVisible(False)
-        layout.addWidget(self.problems)
+        problems.addWidget(self.problems, 1)
+        # The whole problem, on top of this window (Activity is behind it while it is open).
+        self.details_button = button('Details…', self.show_problem_details, 'ghost',
+                                     'Every problem in full, as text you can copy.')
+        self.details_button.setAccessibleName('Details of the problems reading the links')
+        self.details_button.setVisible(False)
+        problems.addWidget(self.details_button, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(problems)
+        self.problem_lines: list[str] = []
 
         self.cover_picker = CoverPicker('Album cover (optional)', 'Embedded in every song of the album. Without '
                                         'one, each song keeps its own artwork from the site.')
@@ -113,8 +123,11 @@ class AlbumDialog(QDialog):
     def _listed(self, listings):
         if listings is None:
             if self.job.state != 'Cancelled':
-                self.status.setText('The links could not be read (see Activity).')
+                self.status.setText('The links could not be read.')
                 set_role(self.status, 'error')
+                self.problems.setText(self.job.error or self.job.message or 'Reading the links failed.')
+                self.problems.setVisible(True)
+                self.details_button.setVisible(True)
             return
         self.listings = listings
         tracks = logic.album_tracks(listings)
@@ -130,11 +143,30 @@ class AlbumDialog(QDialog):
         self.tracks.blockSignals(False)
         errors = [f'{listing.url}: {error}' for listing in listings for error in listing.errors]
         if errors:
-            self.problems.setText(f'{len(errors)} problem(s) reading the links:\n' + '\n'.join(errors[:6]))
+            self.problem_lines = errors
+            more = f'\n… and {len(errors) - 6} more (see Details).' if len(errors) > 6 else ''
+            self.problems.setText(f'{len(errors)} problem(s) reading the links:\n' + '\n'.join(errors[:6]) + more)
             self.problems.setVisible(True)
+            self.details_button.setVisible(True)
         if not self._name_edited and not self.name.text().strip():
             self.name.setText(logic.default_album_name(listings))
         self._update()
+
+    def show_problem_details(self):
+        """Every problem reading the links, in full, with what the reading job wrote to the log."""
+        summary, log = job_text(self.job)
+        if self.problem_lines:
+            summary = f'{len(self.problem_lines)} problem(s) reading the links'
+            log = '\n'.join(self.problem_lines) + ('\n\n' + log if log else '')
+        action = None
+        if logic.is_sign_in_problem(log):
+            action = ('Open Settings', self._open_settings)
+        return show_details(self, 'Album links: details', summary, log, action)
+
+    def _open_settings(self):
+        """Close this window (nothing is downloaded) and show Settings, where the sign-in browser is chosen."""
+        self.reject()
+        self.ctx.bus.show_tool.emit('settings')
 
     def _name_changed(self, _text):
         self._name_edited = True

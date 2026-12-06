@@ -3,20 +3,24 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QPlainTextEdit, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
                                QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import jobs as jobs_module
 from core import theme
-from core.widgets import button, label, set_role, tab_focus
+from core.details import add_details_action, add_details_key, job_text, show_details
+from core.errors import ToolMissing
+from core.widgets import add_shortcut, button, label, set_role, tab_focus
 
 
 class ActivityPanel(QWidget):
-    """Every job from every tool, newest first, with progress and Cancel."""
+    """Every job from every tool, newest first, with progress and Cancel. Double-click, Enter, ⌘I / Ctrl+I or
+    right-click → Details… shows a job's whole message and its log lines (``show_details``)."""
 
-    def __init__(self, manager: jobs_module.JobManager, parent=None):
+    def __init__(self, manager: jobs_module.JobManager, parent=None, open_settings=None):
         super().__init__(parent)
         self.manager = manager
+        self.open_settings = open_settings          # offered as the fix when a program is missing
         self.items: dict[jobs_module.Job, QTreeWidgetItem] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -36,6 +40,12 @@ class ActivityPanel(QWidget):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.tree.setColumnWidth(column, width)
         layout.addWidget(self.tree)
+        self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
+        for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
+            add_shortcut(self.tree, keys, self.show_details).setContext(Qt.ShortcutContext.WidgetShortcut)
+        add_details_key(self.tree, self.show_details)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._context_menu)
         manager.added.connect(self.add)
 
     def add(self, job: jobs_module.Job):
@@ -87,6 +97,28 @@ class ActivityPanel(QWidget):
         if cancel is not None:
             cancel.setVisible(job.active)
 
+    def job_at(self, item: QTreeWidgetItem | None):
+        return next((job for job, shown in self.items.items() if shown is item), None) if item else None
+
+    def show_details(self, item: QTreeWidgetItem | None = None):
+        """The Details window of a job (the current row when no row is given)."""
+        job = self.job_at(item or self.tree.currentItem())
+        if job is None:
+            return None
+        summary, details = job_text(job)
+        action = None
+        if isinstance(job.problem, ToolMissing) and self.open_settings is not None:
+            action = ('Open Settings', self.open_settings)
+        return show_details(self, 'Job details', summary, details, action)
+
+    def _context_menu(self, point):
+        item = self.tree.itemAt(point)
+        if item is None:
+            return
+        menu = QMenu(self)
+        add_details_action(menu, lambda: self.show_details(item))
+        menu.exec(self.tree.viewport().mapToGlobal(point))
+
     def clear_finished(self):
         for job, item in list(self.items.items()):
             if not job.active:
@@ -112,13 +144,13 @@ class LogView(QPlainTextEdit):
 class ActivityDrawer(QFrame):
     """Opens above the bottom bar: the job list and the technical log."""
 
-    def __init__(self, manager: jobs_module.JobManager, log_view: LogView, parent=None):
+    def __init__(self, manager: jobs_module.JobManager, log_view: LogView, parent=None, open_settings=None):
         super().__init__(parent)
         self.setObjectName('Drawer')
         self.setFixedHeight(240)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 8, 20, 8)
-        self.panel = ActivityPanel(manager)
+        self.panel = ActivityPanel(manager, open_settings=open_settings)
         self.tabs = tabs = QTabWidget()
         tabs.setAccessibleName('Activity')
         tabs.setDocumentMode(True)

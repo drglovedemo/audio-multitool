@@ -304,7 +304,7 @@ def test_open_albums_folder_button(tab, monkeypatch):
     from core.safety import current_guard
     from tools.downloader import ui
     opened = []
-    monkeypatch.setattr(ui, 'show_in_explorer', opened.append)
+    monkeypatch.setattr(ui, 'open_folder', lambda path, parent=None: opened.append(path))
     tab.albums_button.click()
     albums = current_guard().root / safety.ALBUMS
     assert opened == [albums] and albums.is_dir()
