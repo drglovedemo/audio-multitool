@@ -2,17 +2,18 @@
 from __future__ import annotations
 
 import dataclasses
+import threading
 
 from pathlib import Path
 
 from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
-                            QTimer, Signal)
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
+                            QObject, QTimer, QUrl, Signal)
+from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
-from core import safety, system, tags, theme
+from core import icons, safety, system, tags, theme
 from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
@@ -20,7 +21,7 @@ from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
 from core.widgets import (EmptyHint, RowDelegate, add_shortcut, button, confirm, header_width, label, page,
-                          show_file, style_table)
+                          set_role, show_file, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -33,6 +34,8 @@ COLUMNS = [('file', 'File', 160), ('title', 'Title', 0), ('artist', 'Artist', 0)
 HIDDEN_COLUMNS = {'comment'}
 EDITOR_ROWS = [('title', 'artist', 'album'), ('album_artist', 'track', 'disc'), ('date', 'genre', 'comment')]
 NONE_TEXT = '(none)'
+MIXED_TEXT = 'Multiple values — unchanged'   # shown (not as a value) where the selected tracks differ
+EDITED_MARK = ' •'                            # after a field's name while it has unsaved edits
 AUDIO_FILTER = 'Audio files (' + ' '.join('*' + e for e in tags.SUPPORTED_EXTENSIONS) + ');;All files (*.*)'
 
 
@@ -204,7 +207,9 @@ class TrackModel(QAbstractItemModel):
             return track.format
         if key == 'cover':
             return logic.cover_label(track)
-        if key == 'status':
+        if key == 'status':        # unsaved edits are said in words too, not only by the amber row (UX-13)
+            if track.changed and not track.status.startswith('Failed'):
+                return 'Unsaved'          # short: the Status column is narrow
             return track.status
         if key == 'explicit' and not track.can_explicit:
             return 'n/a'
@@ -443,12 +448,20 @@ class FieldEdit(QLineEdit):
         QTimer.singleShot(0, self.selectAll)
 
 
+class _CoverRelay(QObject):
+    """Brings a cover read on a helper thread back to the window: (request number, image bytes or None, caption)."""
+    ready = Signal(int, object, str)
+
+
 class LibraryTab(QWidget):
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
         self.ctx = ctx
         self.job = None
+        self._cover_request = 0                # only the newest cover read is shown (UX-19)
+        self._cover_relay = _CoverRelay()
+        self._cover_relay.ready.connect(self._cover_ready)
         self._busy = False
         self.loading = False          # True while the editor is filled from the selection
         self.snapshot: dict[int, dict] = {}
@@ -536,13 +549,27 @@ class LibraryTab(QWidget):
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(6)
+        self.field_labels: dict[str, QLabel] = {}
+        self.keep_actions: dict[str, QAction] = {}
         for row, keys in enumerate(EDITOR_ROWS):
             for col, key in enumerate(keys):
-                grid.addWidget(label(LABELS[key]), row, col * 2)
+                name = label(LABELS[key])
+                self.field_labels[key] = name
+                grid.addWidget(name, row, col * 2)
                 box = FieldEdit()
+                name.setBuddy(box)
                 box.setAccessibleName(LABELS[key])
                 box.setProperty('field', key)
                 box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
+                # Shown on a field whose selected tracks had different values, once it was typed in:
+                # puts each track's own value back.
+                keep = box.addAction(QIcon(icons.line_icon('undo', theme.TEXT, 16)),
+                                     QLineEdit.ActionPosition.TrailingPosition)
+                keep.setToolTip('Keep individual values: put back each track’s own value for this field.')
+                keep.setText('Keep individual values')
+                keep.triggered.connect(lambda _=False, key=key: self.keep_individual(key))
+                keep.setVisible(False)
+                self.keep_actions[key] = keep
                 self.boxes[key] = box
                 if key == 'genre':
                     holder = QHBoxLayout()
@@ -571,8 +598,9 @@ class LibraryTab(QWidget):
         actions = QHBoxLayout()
         self.number_button = button('Number tracks', self.number_tracks,
                                     tip='The selected rows, top to bottom, become track 1, 2, 3…')
-        self.revert_button = button('Undo changes', self.revert_selected, 'ghost',
-                                    'Forget unsaved edits on the selected tracks.')
+        self.revert_button = button('Revert selected edits', self.revert_selected, 'ghost',
+                                    'Forget every unsaved edit on the selected tracks: all fields, the cover and '
+                                    'Clear all metadata. Files already saved are not changed.')
         self.clear_meta_button = button('Clear all metadata…', self.clear_metadata, 'danger')
         self.save_selected_button = button('Save selected', lambda: self.save(self.selected()), None,
                                            'Saved files go to “Tagged”; your originals are never changed.')
@@ -834,10 +862,17 @@ class LibraryTab(QWidget):
                                     else 'Select tracks to edit')
         self.loading = True
         self.snapshot = {id(t): dict(t.current) for t in chosen}
+        self.mixed = set()
         for key, box in self.boxes.items():
             box.setEnabled(has)
-            box.setText(logic.shared_value(chosen, key) if chosen else '')
+            value = logic.shared_value(chosen, key) if chosen else ''
+            if value == logic.KEEP_TEXT:            # the tracks differ: an empty box that says so, not a value
+                self.mixed.add(key)
+                value = ''
+            box.setText(value)
+            box.setPlaceholderText(MIXED_TEXT if key in self.mixed else '')
             box.setCursorPosition(0)
+            self.keep_actions[key].setVisible(False)
         self.genre_presets.setEnabled(has)
         self.genre_presets.setCurrentIndex(0)
         self.explicit_box.clear()
@@ -845,7 +880,8 @@ class LibraryTab(QWidget):
         if able:
             value = logic.shared_value(able, 'explicit')
             if value == logic.KEEP_TEXT:
-                self.explicit_box.addItem(logic.KEEP_TEXT)
+                self.explicit_box.addItem(MIXED_TEXT)
+                value = MIXED_TEXT
             self.explicit_box.addItems([NONE_TEXT, 'Explicit', 'Clean'])
             self.explicit_box.setCurrentText(value or NONE_TEXT)
         elif chosen:
@@ -855,7 +891,29 @@ class LibraryTab(QWidget):
                        self.cover_button, self.remove_cover_button):
             widget.setEnabled(has)
         self.loading = False
+        self._mark_edited(chosen)
         self.update_cover(chosen)
+
+    def _mark_edited(self, chosen):
+        """A field with unsaved edits on a selected track says so in words (its name gets " •" and screen readers hear
+        "edited, not saved"), not only through the amber row colour (UX-13)."""
+        for key, name in self.field_labels.items():
+            edited = any(t.current.get(key, '') != t.original.get(key, '') for t in chosen)
+            name.setText(LABELS[key] + (EDITED_MARK if edited else ''))
+            name.setToolTip('Edited, not saved yet' if edited else '')
+            self.boxes[key].setAccessibleName(LABELS[key] + (', edited, not saved' if edited else '')
+                                              + (', multiple values' if key in self.mixed else ''))
+            set_role(name, 'warning' if edited else None)
+
+    def keep_individual(self, key: str):
+        """Put back each selected track's own value for a field whose tracks had different values."""
+        logic.apply_edit(self.selected(), key, logic.KEEP_TEXT, self.snapshot)
+        self.loading = True
+        self.boxes[key].setText('')
+        self.loading = False
+        self.keep_actions[key].setVisible(False)
+        self.refresh()
+        self._mark_edited(self.selected())
 
     def update_cover(self, chosen):
         if not chosen:
@@ -863,8 +921,32 @@ class LibraryTab(QWidget):
             self.cover_preview.setText('')
             self.cover_caption.setText('No track selected')
             return
-        data, caption = logic.preview_cover(chosen[0])
-        if len(chosen) > 1:
+        self._cover_request += 1
+        request, first, several = self._cover_request, chosen[0].snapshot(), len(chosen) > 1
+        if first.cover is not logic.KEEP:           # a pending change is in memory: nothing to read
+            self._cover_ready(request, *logic.preview_cover(first), several)
+            return
+        self.cover_preview.setPixmap(QPixmap())
+        self.cover_preview.setText('…')
+        self.cover_caption.setText('Reading the cover…')
+
+        def read():                                 # the file may be on a slow drive: never on the window's thread
+            try:
+                data, caption = logic.preview_cover(first)
+            except OSError:
+                data, caption = None, 'Preview unavailable'
+            try:
+                self._cover_relay.ready.emit(request, data, ('First selected track: ' + caption[0].lower()
+                                                             + caption[1:]) if several else caption)
+            except RuntimeError:                    # the window closed meanwhile
+                pass
+        threading.Thread(target=read, name='cover preview', daemon=True).start()
+
+    def _cover_ready(self, request: int, data, caption: str, several: bool = False):
+        """Show a cover, unless the selection changed since it was asked for (a late answer is dropped)."""
+        if request != self._cover_request:
+            return
+        if several and not caption.startswith('First selected track'):
             caption = 'First selected track: ' + caption[0].lower() + caption[1:]
         pixmap = QPixmap()
         if data and pixmap.loadFromData(data):
@@ -877,10 +959,15 @@ class LibraryTab(QWidget):
         self.cover_caption.setText(caption)
 
     def field_edited(self, key: str, text: str):
+        """Typing sets this one field on every selected track (an emptied box removes the tag). Clicking into or
+        leaving a field changes nothing."""
         if self.loading:
             return
         logic.apply_edit(self.selected(), key, text, self.snapshot)
+        if key in self.mixed:
+            self.keep_actions[key].setVisible(True)
         self.refresh()
+        self._mark_edited(self.selected())
 
     def genre_preset(self, index: int):
         if index <= 0:
@@ -894,8 +981,10 @@ class LibraryTab(QWidget):
         if self.loading:
             return
         text = self.explicit_box.currentText()
-        logic.apply_edit(self.selected(), 'explicit', '' if text == NONE_TEXT else text, self.snapshot)
+        value = logic.KEEP_TEXT if text == MIXED_TEXT else '' if text == NONE_TEXT else text
+        logic.apply_edit(self.selected(), 'explicit', value, self.snapshot)
         self.refresh()
+        self._mark_edited(self.selected())
 
     def number_tracks(self):
         chosen = self.selected()
@@ -1104,7 +1193,7 @@ class LibraryTab(QWidget):
         failed = [r for r in results if r.error]
         asked = len(choice.tracks) if choice is not None else len(results)
         folder = done[0].path.parent if done else None
-        where = f'{target.subfolder}\\{folder.name}' if folder else target.subfolder
+        where = str(Path(target.subfolder, folder.name)) if folder else target.subfolder     # this system's separator
         if cancelled:
             self.status.setText(f'{target.name} export cancelled: {len(done)} exported into “{where}”, '
                                 f'{len(failed)} failed, {asked - len(results)} not exported. Report: {report.name}')
@@ -1120,11 +1209,14 @@ class LibraryTab(QWidget):
         if target is logic.SPOTIFY and choice is not None and choice.explicit:
             text += '\n\nThe Explicit tag was written, but Spotify won’t show an E badge for local files.'
         box.setText(text)
-        open_button = box.addButton('Open folder', QMessageBox.ButtonRole.AcceptRole)
+        open_button = box.addButton('Open export folder', QMessageBox.ButtonRole.AcceptRole)
+        report_button = box.addButton('Open report', QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
         if box.clickedButton() is open_button:
             show_file(folder or report, self)
+        elif box.clickedButton() is report_button:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(report)))      # the system's text editor
 
     def cancel(self):
         if self.job is not None:

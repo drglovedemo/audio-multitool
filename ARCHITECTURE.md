@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.4 (6 December 2026, UI audit batch 5: Export saves edits only after its window is confirmed).
+Last updated: V4.5 (7 December 2026, UI audit batch 6: mixed values and edit markers, export preview, reliable covers).
 
 ---
 
@@ -160,7 +160,7 @@ audio-multitool/
 │   │   ├── ui.py            LibraryTab, TrackModel/TrackView (folder tree), editor panel
 │   │   ├── export_ui.py     ExportDialog (name, cover, Explicit, which tracks)
 │   │   ├── cli.py / __main__.py   python -m tools.library
-│   │   └── tests/           test_library.py, test_library_ui.py
+│   │   └── tests/           test_library.py, test_library_ui.py, test_editor_clarity.py (mixed values, export preview, covers)
 │   ├── converter/
 │   │   ├── tool.py          TOOL = ToolSpec(id='converter', title='Convert', order=30, …)
 │   │   ├── logic.py         Options, presets → EncodeSettings, inspect, convert_many (no Qt)
@@ -631,7 +631,10 @@ window), Convert and BPM & Key.
 
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
-export popups. V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+export popups. V4.5 (UX-19): a file that cannot be read or is not an image is refused with a message under the buttons
+("… is not an image this app can use. The previous cover is still selected.") and the preview keeps showing the cover that is
+really chosen. `square=True` (Spotify export) previews the centred square crop and says so ("Cropped to the centred square
+(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
 pixels", "that file is not an image"); the buttons say which cover they belong to.
 
 ### `core/theme.py`
@@ -768,8 +771,8 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - Loading: `collect(paths)` (files + folders recursively, supported extensions only),
   `load_track(path)`. The UI loads in a Job. Within each added folder, tracks start in
   `album_order` (album artist, album, disc, track, path).
-- Editing helpers: `shared_value` (shows `<keep>` when selected tracks differ), `apply_edit`
-  (typing `<keep>` back restores each track's own value), `clear_metadata`, `set_cover`,
+- Editing helpers: `shared_value` (returns the `KEEP_TEXT` sentinel when selected tracks differ; since V4.5 the editor never
+  shows it as text), `apply_edit` (the sentinel restores each track's own value from the snapshot), `clear_metadata`, `set_cover`,
   `remove_cover`, `renumber` / `number_tracks` (1, 2, 3… keeping `/12` totals), `move_block`,
   sort keys (`column_key`, `track_order` also reads leading numbers in file names). `GENRES`
   presets.
@@ -793,18 +796,32 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
     (even a single song), plus a text report `<Target> export report <date>.txt` in the
     export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
+  - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
+    a helper thread) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
+    current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
+    song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
 **`ui.py`:**
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
   Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
-  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber.
+  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber, and
+  (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
-  Undo changes, Clear all metadata, Save selected / Save all changes, Export for Apple Music / Spotify, Send to Convert, context
-  menu. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
+  Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
+  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu.
+  **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
+  unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
+  box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
+  was typed in, an undo icon in the box (**Keep individual values**, `keep_actions`) puts each track's own value back. A
+  field with unsaved edits on a selected track gets " •" after its name in the warning colour, and "edited, not saved" in
+  its accessible name (`_mark_edited`).
+  **Cover preview (V4.5, UX-19):** `update_cover` reads the file's cover on a helper thread (`_CoverRelay`), shows "Reading
+  the cover…" meanwhile, and drops any answer that is not for the newest request (`_cover_request`), so fast clicking never
+  shows another track's cover. A pending cover in memory is shown at once. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
 - **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
   `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
@@ -1293,6 +1310,10 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.5 UI audit batch 6 (Mac, 7 December 2026): full offline suite **768 passed, 7 skipped** in 37 s (761 before; 7 new in
+  `tools/library/tests/test_editor_clarity.py`). Breaking the code on purpose (a late cover shown; `<keep>` back in the box; a
+  refused image clearing the preview; the preview ignoring copies) failed 1, 1, 1 and 2 tests. The editor and export window
+  were also looked at as rendered pictures (the Status column was too narrow for "Edited, not saved", hence "Unsaved").
 - V4.4 UI audit batch 5 (Mac, 6 December 2026): full offline suite **761 passed, 7 skipped** in 37 s (759 before); two old export tests that described
   the old order (save first) were rewritten, plus tests for unticked tracks and the window's button text. Saving every shown
   track instead of the ticked ones made a test fail.

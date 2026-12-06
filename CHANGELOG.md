@@ -9,6 +9,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.5 — 7 December 2026
+
+The sixth part of the UI audit: clearer editing in Library & Tags, a look ahead before exporting, and covers you can trust.
+
+- **No more "<keep>".** When the selected tracks have different values in a field, the box is now empty and says "Multiple values — unchanged" in grey. Clicking into it or out of it changes nothing. Typing sets that field on all selected tracks; emptying it removes that tag. Changed your mind? The little arrow in the box (**Keep individual values**) puts each track's own value back.
+- **You can see what you edited without relying on colour.** A field you changed gets a dot after its name (for example "Title •"), and changed rows say **Unsaved** in the Status column, as well as being amber.
+- **"Undo changes" is now "Revert selected edits"**, and its tip says exactly what it forgets (all fields, the cover and Clear all metadata, on the selected tracks).
+- **The export window tells you what will happen before you export**: which files are already MP3 (or AAC for Apple) and are copied as they are, keeping their quality ("320 kbps" then only applies to the others), and which extra tags such as lyrics or ReplayGain are not carried over.
+- **Spotify's square cover is shown before export.** A cover that isn't square is previewed cropped to the centre, with a note like "Cropped to the centred square (1200 × 1200 of 1600 × 1200)".
+- **A picture that can't be used no longer confuses the cover.** Choosing a file that isn't an image (or can't be read) shows a clear message, and the preview keeps showing the cover that is still chosen.
+- **Covers in Library & Tags load in the background**, so clicking quickly through songs never shows another song's cover and never freezes the window on a slow drive.
+- When an export finishes, the message has **Open export folder** and **Open report**, and the folder name uses your system's own separator.
+
+---
+
 ## V4.4 — 6 December 2026
 
 The fifth part of the UI audit: exporting no longer saves anything before you say so.
