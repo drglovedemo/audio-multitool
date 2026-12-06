@@ -696,7 +696,7 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
   - `QT_QPA_PLATFORM=offscreen`: windows are never shown; mouse/keyboard never used.
   - **`isolated_settings` (autouse)**: every test gets its own settings file and output folder
     in `tmp_path`. Tests never touch the real settings or music.
-  - `fixture_dir` (session): tones in every format (mp3, m4a, flac, wav, ogg, opus, wma, aiff,
+  - `fixture_dir` (session; the `.ogg` falls back to ffmpeg's own `vorbis` encoder when `libvorbis` is missing, as on a Mac): tones in every format (mp3, m4a, flac, wav, ogg, opus, wma, aiff,
     aac) with tags, plus red.jpg / blue.png, generated with ffmpeg. `sources`: a private copy.
   - `samples`: copies of the owner's real samples from `../audio-tagger-codex/test-samples`
     (skipped if that folder doesn't exist).
@@ -715,8 +715,10 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
   noticeable change or feature in one part, **+1** big change to major parts.
 - Every change gets a `CHANGELOG.md` entry, newest first, written for the owner (plain
   language, what they'll notice). Commit messages start with the version: `V2.7: …`.
-- Branches: `main` (what the owner uses) and `rebuild` (working branch). Both are on GitHub
-  (`drglovedemo/audio-multitool`). Changes so far were fast-forwarded to `main`.
+- Branches: `main` (what the owner uses on Windows and Mac). Each change goes on its own new
+  branch (`macos-port`, `bpm-key`, ...), is pushed to GitHub (`drglovedemo/audio-multitool`),
+  and is fast-forwarded into `main` only when the owner says so. The old `rebuild` branch is
+  no longer used; finished change branches can be deleted.
 - Line endings: **LF** (`.gitattributes`). On Windows, Python's `write_text` writes CRLF:
   write bytes or fix line endings before committing.
 - Don't commit audio, video, images, settings or shortcuts (`.gitignore`).
