@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.85 (6 December 2026, browser sign-in failure reporting, branch `codex/brave-sign-in-errors`).
+Last updated: V3.9 (6 December 2026, documentation audit).
 
 ---
 
@@ -54,14 +54,19 @@ plain language.
 
 **External programs** (not Python packages; found on PATH or set in Settings):
 - `ffmpeg` and `ffprobe`: reading, converting and exporting audio.
-- `yt-dlp`: downloading. It's a PyInstaller one-file exe, so **it takes about 1 s (more when
-  cold) just to start**. Never run it on the GUI thread or at startup.
+- `yt-dlp`: downloading. The Windows standalone build unpacks itself at each start, taking
+  about 1 s or more when cold; pip and Homebrew installations differ. Never run it on the GUI
+  thread or at startup.
 - `deno`: yt-dlp needs it for YouTube. The app only checks that it exists.
 
 **Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key and the
 Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ filters, `tools/player/eq.py`; must be imported only when the
 Player plays, never at start-up); for tests
 `pytest>=9.2`, `pytest-qt>=4.5`. Developed on Python 3.15 (Windows) and 3.14 (Mac).
+Use a project-local `.venv` on both systems. GitHub checks Python 3.14; the installed numpy
+and scipy packages require at least Python 3.12, and installed PySide6 supports Python below 3.16.
+Versions in `requirements.txt` are minimums,
+not a locked environment; package and external-program updates can change behaviour.
 
 ---
 
@@ -69,13 +74,17 @@ Player plays, never at start-up); for tests
 
 | How | Command / file |
 |---|---|
-| Normal use, Windows (no console window) | Double-click `run.pyw`, or the `Audio Multitool.lnk` shortcut |
+| Normal use, Windows (no console window) | Double-click `Audio Multitool.lnk`, created using `.\.venv\Scripts\python.exe -m app.shortcut --desktop`. Directly opening `run.pyw` uses Windows' Python file association and may miss `.venv` |
 | Normal use, Mac | Double-click `Audio Multitool.app` (messages go to `~/Library/Logs/Audio Multitool.log`) |
-| Make shortcuts / the Mac app | `python -m app.shortcut` (project folder) or `python -m app.shortcut --desktop`. On the Mac use `.venv/bin/python`; the app has that Python's path inside, so rerun it if the project folder moves |
-| With a console (to see errors) | `python -m app.main` (Mac: `.venv/bin/python -m app.main`) |
-| Open files straight into Library & Tags | `pythonw run.pyw file1.mp3 file2.flac` (any existing paths given are sent to Library) |
-| Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help`, `python -m tools.analyzer --help` |
-| Tests | `python -m pytest -q` (add `--online` for real downloads); or in the app: Settings → Advanced → Run tests. GitHub runs them on Windows and macOS for every push (`.github/workflows/tests.yml`) |
+| Make shortcuts / the Mac app | `python -m app.shortcut` (project folder) or `python -m app.shortcut --desktop`; use the `.venv` Python below. Both launchers store fixed paths: recreate them after moving the project or recreating `.venv` |
+| With a console (to see errors) | `python -m app.main` |
+| Open files straight into Library & Tags | `python run.pyw file1.mp3 file2.flac` (any existing paths given are sent to Library) |
+| Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help`, `python -m tools.analyzer --help`. The Player has no CLI |
+| Tests | `python -m pytest -q` (add `--online` to include real downloads; `--online -m online` runs only online tests); or Settings → Advanced → Run tests. GitHub runs the offline tests on Windows and macOS for every push and pull request (`.github/workflows/tests.yml`) |
+
+In this file, `python` in commands means the project's interpreter: `.venv/bin/python` on
+Mac, `.\.venv\Scripts\python.exe` in Windows PowerShell. Run commands from the project root;
+activation is not needed. Full setup steps are in README.md.
 
 `run.pyw` only adds the project folder to `sys.path` and calls `app.main.main()`.
 
@@ -93,15 +102,18 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-6 built; phase 7 is optional extras; delete when finished)
+├── AGENTS.md                The same project instructions for Codex; keep aligned with CLAUDE.md
+├── PLAYER_ROADMAP.md        Completed Player/EQ plan and findings (phases 0-6 merged; retain as history; phase 7 optional)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
-├── .venv/                   (Mac) the project's own Python environment; not in git
+├── .venv/                   The project's own Python environment on both systems; not in git
+├── Audio Multitool.lnk      (Windows) generated shortcut to the .venv Python; not in git
 ├── Audio Multitool.app/     (Mac) generated by app/shortcut.py; not in git
 ├── assets/                  Audio Multitool.ico (generated by app/shortcut.py; not in git)
 │
 ├── app/                     The window: shell, sidebar, Activity, Settings
+│   ├── __init__.py          Makes app a package
 │   ├── main.py              main(): QApplication, theme, MainWindow, event loop
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
@@ -185,9 +197,12 @@ audio-multitool/
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
 
+Every tool package also has `__init__.py`, which makes it a Python package.
+
 **The split inside every tool:** `logic.py` does the work and contains **no Qt/window code**,
-so it can run from the command line (`cli.py`) and be tested directly. `ui.py` is the page and
-only calls into `logic.py`. Keep it that way.
+so it can be tested directly. The first four tools also expose it through `cli.py`; the Player
+uses separate stream, output and EQ modules described in 8.5. `ui.py` builds the page and
+coordinates background work through these modules and shared code. Keep that separation.
 
 ---
 
@@ -197,8 +212,10 @@ These are deliberate design decisions. Don't break them without the owner agreei
 
 1. **Source files are never changed.** Files the user loads (their music library) are only
    ever *read*. Edits are written to a copy in the output folder.
-2. **Every write goes through `core.safety.OutputGuard`.** Nothing is written outside the
-   output folder (`OutputGuard.check` raises `UnsafePath`). The one writer that isn't the app's
+2. **Every media, artwork and report write goes through `core.safety.OutputGuard`.** These
+   outputs stay inside the output folder (`OutputGuard.check` raises `UnsafePath`). Settings,
+   download history and generated launchers/icons use their own locations (sections 6 and 10);
+   they are not media outputs and do not use the guard. The one media writer that isn't the app's
    own code is **yt-dlp**: it writes download files itself, but only into folders the guard
    gave it (`-P home:<guard folder> -P temp:<guard workspace>`, `--no-overwrites`), and the app
    records them afterwards (rule 4).
@@ -207,7 +224,7 @@ These are deliberate design decisions. Don't break them without the owner agreei
    may be replaced (`replace_own`), e.g. saving tags again on a file in `Tagged`. Saving tags
    first checks that the file still has the SHA-256 the manifest recorded; a file another program
    changed since is treated as not the app's, and a new copy goes into `Tagged` (V3.1).
-4. **Every created file is recorded** in `<output>/.multitool-manifest.json` with its SHA-256,
+4. **Every published media, artwork or report file is recorded** in `<output>/.multitool-manifest.json` with its SHA-256,
    source and kind. Settings → "Files created by the app" shows this list. Files the app
    publishes are recorded by `finalize`/`replace_own`; downloads are recorded **after** yt-dlp
    reports them (`MT_FILE`), also when the download is cancelled or fails (V3.1).
@@ -347,7 +364,7 @@ Group boxes, top to bottom:
 5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`).
 6. **Files created by the app**: table from `guard.entries()` (manifest), double-click
-   shows the file in Explorer.
+   shows the file in Explorer or Finder.
 
 ### `app/selftest.py`
 - `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
@@ -559,8 +576,9 @@ See section 11.
 
 ## 8. The tools (`tools/`)
 
-Every tool package has the same shape: `tool.py` (the `ToolSpec`), `logic.py` (work, no Qt),
-`ui.py` (the page widget, constructed with `Context`), `cli.py` + `__main__.py`, `tests/`.
+Every tool package has `tool.py` (the `ToolSpec`), `logic.py` (work, no Qt), `ui.py` (the page
+widget, constructed with `Context`) and `tests/`. Download, Library & Tags, Convert and BPM & Key
+also have `cli.py` + `__main__.py`; the Player is GUI-only and has extra sound/EQ modules.
 
 A tool page can implement:
 - `accept_files(paths)`: receives "Send to" and drag-and-drop.
@@ -620,7 +638,8 @@ not counted: the file is on disk, and files are never replaced.
   recording is in a `finally` (`_record_files`), so files yt-dlp reported with `MT_FILE` are
   recorded even when the download is cancelled or fails (V3.1); albums use `download` per track,
   so the same holds for them.
-- `update_ytdlp()`: `yt-dlp -U`.
+- `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
+  identifies its Python; otherwise a plain message gives the manual update command (see section 15).
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
   track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest
   cover (`original` first), up to 6 at once, saved in order into `Artwork`. A cover shared by a
@@ -638,7 +657,7 @@ not counted: the file is on disk, and files are never replaced.
 **`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
 buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
 Albums folder, Send to Library, Force download (hidden until a song was skipped)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
-ETA, File) where each link is a bold row and playlist items appear under it. `_run(...)`
+ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
@@ -783,10 +802,10 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 (`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, only while it is on) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
 
 **`logic.py`** (no Qt):
-- `PlayerTrack(path, title, artist, album, length, has_cover)`, compared by identity (`eq=False`), so the
+- `PlayerTrack(path, title, artist, album, length, has_cover, folder)`, compared by identity (`eq=False`), so the
   same file can be in the list twice. `load_track(path)`: tags via `tags.read_tags`; files mutagen
   cannot read (videos, `.mka`…) get the file name as title and their length from `media.probe`; an
-  unreadable file raises `MediaError`.
+  unreadable file raises `MediaError`. `load_many` records each track's added folder in `folder`.
 - `Queue`: the shown list (`tracks`) and the current song. `add`, `play_next` (right after the current
   song), `remove(indexes)` (returns True if the current song went: nothing is current then, and
   `next()`/`previous()` carry on from where it was), `move(indexes, to)`, `clear`, `select(index)`.
@@ -931,7 +950,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - The page forwards `changed` to `AudioOutput.set_eq` and starts a 0.4 s timer that saves the settings; on the first Play it
   sends the current state before the `play` command, so the first song already has it.
 - **Size:** the sliders like 96 px of height but shrink to 56 px, and the list may shrink to 40 px, so the page's minimum height is
-  about 381 px with the sliders hidden and 493 px with them shown (a 960×600 window leaves 504 px; a test checks ≤ 504).- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
+  about 381 px with the sliders hidden and 493 px with them shown (a 960×600 window leaves 504 px; a test checks ≤ 504).
+- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
   `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
   join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
   (`PLAY_COLUMN`) with a Play button per row (only while the file or album folder exists; a playlist's own row plays
@@ -966,7 +986,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
-- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), and since V3.65 `eq_on`
+- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
+  (up to five paths, newest first; V3.8), and since V3.65 `eq_on`
   (default true) and `eq_gains` (ten whole dB values, default all 0). `logic.options()` and `logic.eq_options()` always return
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
@@ -1014,12 +1035,15 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 | Manifest of created files | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers older than 24 h are swept after start-up) |
 | App icon | `assets\Audio Multitool.ico` (Windows, generated); Mac: inside `Audio Multitool.app` |
+| Double-click launcher | `Audio Multitool.lnk` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` also creates one on the Desktop |
+| Mac launcher log | `~/Library/Logs/Audio Multitool.log` (messages appended by the generated `.app`) |
 
 Output subfolders in use: `Downloads` (audio, playlists in subfolders), `Videos`, `Albums`,
 `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>` (+ reports),
 `Reports` (BPM & Key CSV lists).
 
-Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore`).
+Settings/history live outside the repository by default, and generated music, shortcuts,
+icons and `.venv` are excluded by `.gitignore`. Never commit the user's files or secrets.
 
 ---
 
@@ -1073,6 +1097,10 @@ cost clarity. Use dark grey, not pure black, and off-white text, not pure white;
 separate layers by shade; dark backgrounds expose weak spacing and type hierarchy, so
 hierarchy has to come from size, weight and brightness.
 
+**Reference check (6 December 2026):** the Sound On Sound URL above could not be retrieved
+by the web checker; retained as a historical reference, not freshly verified evidence. The other
+research links were retrieved; the Impeccable, TechRadar and Spotify URLs below were refreshed.
+
 **The direction the app follows (don't drift from it):**
 - **One dark-grey palette with one accent** (teal `#5fd3bc`), all shades mixed from five
   colours in `core/theme.py`. No gradients, no glow, no glass, no shadows: layers are told apart
@@ -1099,7 +1127,7 @@ hierarchy has to come from size, weight and brightness.
 **Research 1 (signs of AI-made design), re-checked for the Player:** the tells listed above still
 match current lists ([How to detect AI slop](https://github.com/Laith0003/ux-skill/wiki/How-to-detect-AI-slop-in-your-design),
 [7 signs a UI has been vibe coded](https://www.thefountaininstitute.com/blog/signs-vibe-coded-ui),
-[Impeccable anti-patterns](https://www.mintlify.com/pbakaus/impeccable/concepts/anti-patterns)). New for
+[Impeccable anti-patterns](https://impeccable.style/slop/)). New for
 a player: gradient or glowing "now playing" panels, blurred album art behind everything, bouncy
 animations, and a spectrum or curve graphic that is only decoration.
 
@@ -1108,11 +1136,11 @@ animations, and a spectrum or curve graphic that is only decoration.
 (praised for an uncluttered, album-first layout with a plain queue),
 [MusicBee review](https://www.ghacks.net/2015/04/21/musicbee-review-the-ultimate-music-player/?amp)
 (its seek bar shows the time you would jump to while hovering),
-[foobar2000 review](https://techradar.com/reviews/pc-mac/software/audio-software/foobar2000-review-1326087/review)
+[foobar2000 review](https://www.techradar.com/reviews/pc-mac/software/audio-software/foobar2000-review-1326087/review)
 (powerful but its default look divides people: density without hierarchy),
 [EQ preset UX](https://screensdesign.com/articles/mobile-audio-equalizer-preset-controls-ux/)
 (an explicit EQ on/off next to a Flat preset),
-a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equalizer-with-numeric-values-and-reference-lines/idi-p/7477735)
+a [Spotify community request](https://community.spotify.com/forum/en/discussion/7477735/equalizer-with-numeric-values-and-reference-lines)
 (users want dB numbers and reference lines on EQ sliders), and
 [WCAG 1.4.11 non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)
 (slider tracks, handles and focus rings need 3:1 against what is next to them).
@@ -1140,17 +1168,29 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- V3.85 Windows check: downloader parser tests **54 passed, 2 skipped**; full suite
+- V3.9 documentation audit (Mac, 6 December 2026): full offline suite **676 passed,
+  7 skipped** in 35.23 s, using `.venv/bin/python -m pytest -q` outside the sandbox.
+  The initial restricted run had one failure, `tests/test_platform.py::test_mac_app_is_built`
+  (`iconutil` could not create the app icon); that test passed outside the sandbox, both
+  alone and in the full suite. No application fix was needed. No real downloads or listening
+  checks were run. Windows was not run locally; the push starts GitHub's Windows/macOS checks.
+- Documentation checks: all six Markdown files checked for local links/anchors, balanced
+  code fences and LF endings; project instruction files match; version references agree.
+  The four tool CLIs and `app.shortcut` all returned `--help` successfully. Setup instructions
+  were compared with the launcher code; a fresh install on either system was not attempted.
+- Historical V3.85 Windows check: downloader parser tests **54 passed, 2 skipped**; full suite
   **674 passed, 7 skipped, 2 failed**. Both failures also reproduce with the unchanged V3.8
   downloader: `test_album_cover_in_another_image_format` and `test_spotify_export`.
   The installed ffmpeg reads temporary `.img` covers as GEM and fails conversion; unresolved,
-  separate from browser sign-in. Real signed-in downloads and macOS were not checked in this change.
-- Run: `python -m pytest -q` (~33 s on the Mac; V3.7: 647 passed, 7 skipped there), `--online` for real downloads,
+  separate from browser sign-in. Neither test failed in this audit's Mac run; a fresh Windows
+  run is needed to establish whether that ffmpeg-specific problem remains there.
+- Run: `python -m pytest -q` (allow roughly a minute on the Mac; timing varies), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
 - `conftest.py`:
-  - `QT_QPA_PLATFORM=offscreen`: windows are never shown; mouse/keyboard never used.
+  - `QT_QPA_PLATFORM=offscreen`: windows are never shown; Qt tests simulate input without
+    taking over the user's real mouse or keyboard.
   - **`isolated_settings` (autouse)**: every test gets its own settings file and output folder
     in `tmp_path`. Tests never touch the real settings or music.
   - `fixture_dir` (session; the `.ogg` falls back to ffmpeg's own `vorbis` encoder when `libvorbis` is missing, as on a Mac): tones in every format (mp3, m4a, flac, wav, ogg, opus, wma, aiff,
@@ -1190,7 +1230,8 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
   log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
   on purpose: a test failed every time.
-- **GitHub Actions** (`.github/workflows/tests.yml`): `python -m pytest -q` on `windows-latest` and
+- **GitHub Actions** (`.github/workflows/tests.yml`): on pushes, pull requests or a manual run,
+  `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.
 - A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
@@ -1209,9 +1250,9 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   language, what they'll notice). Commit messages start with the version: `V2.7: …`.
 - Every push runs the tests on Windows and macOS on GitHub (see section 12).
 - Branches: `main` (what the owner uses on Windows and Mac). Each change goes on its own new
-  branch (`macos-port`, `bpm-key`, ...), is pushed to GitHub (`drglovedemo/audio-multitool`),
-  and is merged into `main` only when the owner says so. Once merged, a change branch is deleted
-  (all old branches, `rebuild` included, were deleted on 6 December 2026; only `main` remains).
+  `codex/` branch, is committed and pushed to GitHub (`drglovedemo/audio-multitool`), and is
+  merged into `main` only when the owner says so. A branch can be deleted after its merge;
+  use git/GitHub to check current branches rather than keeping a changing inventory here.
 - Line endings: **LF** (`.gitattributes`). On Windows, Python's `write_text` writes CRLF:
   write bytes or fix line endings before committing.
 - Don't commit audio, video, images, settings or shortcuts (`.gitignore`).

@@ -1,7 +1,8 @@
 # Player and live EQ: roadmap
 
-Plan for adding a **Player** tool (with a live equalizer) to Audio Multitool. Written 6 December
-2026 at V3.35. Nothing here is built yet.
+Completed plan for adding a **Player** tool (with a live equalizer) to Audio Multitool.
+Written 6 December 2026 at V3.35; phases 0–6 shipped by V3.7. Retained as the history of the
+decisions, measurements and listening checks. ARCHITECTURE.md describes the current implementation.
 
 **For the AI session working from this file.** Do one phase per session, the one you were asked
 for, and nothing from later phases. Read ARCHITECTURE.md and CLAUDE.md first. In the same commit as
@@ -10,9 +11,11 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 6 done (6 December 2026, branch `player-6-hardening`, **V3.7**): hardening and polish. The owner's check passed
-on the Mac and the Windows PC. Phases 0-6 are done. Next: phase 7 only if the owner asks. The branch is merged into `main` only
-when the owner says yes.
+**Status:** phases 0–6 complete and merged into `main` (phase 6: **V3.7**, 6 December 2026).
+The owner's checks passed on the Mac and Windows PC. No phase is waiting for implementation or
+listening approval. Phase 7 extras are optional and begin only if the owner asks; each new change
+still requires the owner's approval before merging. Findings below describe checks at each phase,
+not the latest test run (see ARCHITECTURE.md section 12).
 
 ---
 
@@ -24,7 +27,7 @@ when the owner says yes.
   BPM & Key. It adds the song to the Player and plays it.
 - An **Edit tags** button in the Player that sends the song to Library & Tags. The Player does not
   get its own tag or artwork editor (Library already does it safely; a second one would drift).
-- A **live 10-band equalizer** with presets, a Flat/On switch, and settings remembered between runs.
+- A **live 10-band equalizer** with presets, an EQ off/on switch, and settings remembered between runs.
 
 **Not in this roadmap** (possible later, see phase 7): saved playlists, gapless or crossfade,
 visual meters, loudness matching, media keys, video playback.
@@ -32,7 +35,8 @@ visual meters, loudness matching, media keys, video playback.
 ## 2. Design decisions already made
 
 1. **Playing only reads files.** The ground rules in ARCHITECTURE.md section 4 still hold: the
-   Player never writes anything, so it does not touch `OutputGuard`.
+   Player never writes media files, so it does not touch `OutputGuard`. Its preferences and
+   recent folder names are saved through the shared settings code.
 2. **The Player is its own tool** in `tools/player/` and never imports another tool. Other tools
    ask it to play through `core/bus.py` (a new "play these files" signal).
 3. **Sound path:** `ffmpeg` decodes to raw audio (stdout) → the app's EQ (numpy/scipy) → Qt's
@@ -197,11 +201,11 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
   - **State carried between chunks**, so chunk size never changes the sound.
   - **Smooth changes:** a slider move ramps the gain over a few tens of milliseconds, so there is
     no click.
-  - **No clipping:** an automatic preamp lowers the level by the biggest boost; a soft limiter is
+  - **No clipping:** an automatic preamp lowers the level by the peak of the combined filter curve; a soft limiter is
     the safety net. (Boost bass +12 dB on a loud song would otherwise crackle.) Keep the limiter
     on even when the EQ is flat: phase 0 found that loud MP3/M4A songs already decode slightly
     above full scale (a few hundred samples per song).
-  - Bands above the Nyquist frequency (half the sample rate) are switched off, not computed.
+  - Bands above 90% of the Nyquist frequency (half the sample rate) are switched off, not computed.
 - [x] Presets as data: **Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness**. Values are
       tuned by ear on both computers in phase 5, then fixed.
 - [x] Tests (all automatic, the heart of this phase):
@@ -277,7 +281,7 @@ settings.json, never in the output folder); media keys / Now Playing on Mac; lou
 | Risk | What we do |
 |---|---|
 | Crackling or gaps on one computer | Phase 0 measures buffer sizes on both; phase 6 handles underruns; the feeder never runs on the GUI thread. |
-| scipy does not install somewhere | Checked in phase 0; numpy-only filters are the fallback. |
+| scipy does not install somewhere | Checked in phase 0 on both computers; scipy is required. If missing, playback stops with an install message; no fallback was built. |
 | Sound code can't be tested on GitHub (no sound card) | Pure code tested for real; the sink is replaced by a fake in tests; listening checks the owner must run are listed per phase. |
 | Start-up gets slower | Lazy imports on first Play; start-up re-measured in phases 2 and 6. |
 | The Mac and Windows differ | Differences go in `core/system.py` and the table in ARCHITECTURE section 15; nothing breaks the other system. |

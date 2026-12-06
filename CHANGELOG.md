@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.9 — 6 December 2026
+
+- Setup now uses a private Python environment on Windows as well as Mac, with the correct double-click launcher and commands for each computer.
+- Corrected outdated Player roadmap notes and project instructions, and clarified how output copies, settings and command-line tools work.
+- Updated the architecture guide's file list and testing notes so a future session can pick up the project accurately. App features are unchanged.
+
+---
+
 ## V3.85 — 6 December 2026
 
 - A browser sign-in failure reported twice by yt-dlp now appears as one failed link, instead of two failed songs.
@@ -69,7 +77,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - A song that cannot be played is named in a plain message and the next one starts. If the sound output goes away, it follows your computer's new output (for example when AirPods go into their case).
 - **Settings moved from Ctrl+5 to Ctrl+6** (Cmd+6 on a Mac), because Ctrl+5 now opens the Player.
 - Settings → Advanced → Run tests has a new "Player" set.
-- Not there yet: the equalizer (planned). Play buttons in the other pages came in V3.55.
+- At this version, the equalizer was still planned (added in V3.65). Play buttons in the other pages came in V3.55.
 
 ## V3.35 — 6 December 2026
 
