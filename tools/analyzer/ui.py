@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFile
 from core import safety, theme
 from core.errors import Cancelled
 from core.toolkit import Context
-from core.widgets import EmptyHint, button, label, page, show_in_explorer, style_table
+from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
 
 from . import logic
 
@@ -63,6 +63,7 @@ class AnalyzerTab(QWidget):
         top = QHBoxLayout()
         top.setSpacing(8)
         self.add_files_button = button('Add files…', self.add_files)
+        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
         self.add_folder_button = button('Add folder…', self.add_folder)
         top.addWidget(self.add_folder_button)
@@ -73,6 +74,7 @@ class AnalyzerTab(QWidget):
         top.addStretch()
         top.addWidget(label('BPM range'))
         self.range_box = QComboBox()
+        self.range_box.setAccessibleName('BPM range')
         self.range_box.addItems(list(logic.RANGES))
         self.range_box.setCurrentText(logic.options()['bpm_range'])
         self.range_box.setToolTip('Automatic shows each song at the speed it most likely feels like.\n'
@@ -83,6 +85,7 @@ class AnalyzerTab(QWidget):
         layout.addLayout(top)
 
         self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setAccessibleName('BPM and key results')
         self.table.setHorizontalHeaderLabels(COLUMNS)
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

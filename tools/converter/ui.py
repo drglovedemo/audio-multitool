@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialo
 from core import safety, theme
 from core.errors import MultitoolError
 from core.toolkit import Context
-from core.widgets import EmptyHint, button, label, page, show_in_explorer, style_table
+from core.widgets import EmptyHint, add_shortcut, button, label, page, show_in_explorer, style_table
 
 from . import logic
 
@@ -41,7 +41,9 @@ class ConverterTab(QWidget):
         layout.setSpacing(12)
         top = QHBoxLayout()
         top.setSpacing(8)
-        top.addWidget(button('Add files…', self.add_files))
+        add_files = button('Add files…', self.add_files)
+        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=add_files)
+        top.addWidget(add_files)
         top.addWidget(button('Add folder…', self.add_folder))
         self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected files off the list.')
         top.addWidget(self.remove_button)
@@ -53,6 +55,7 @@ class ConverterTab(QWidget):
         layout.addLayout(top)
 
         self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setAccessibleName('Files to convert')
         self.table.setHorizontalHeaderLabels(COLUMNS)
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -70,6 +73,7 @@ class ConverterTab(QWidget):
         stream_row.setContentsMargins(0, 0, 0, 0)
         stream_row.addWidget(label('This file has several audio streams. Convert:'))
         self.stream_box = QComboBox()
+        self.stream_box.setAccessibleName('Audio stream to convert')
         self.stream_box.setMinimumWidth(420)
         self.stream_box.activated.connect(self._stream_chosen)
         stream_row.addWidget(self.stream_box)
@@ -111,11 +115,12 @@ class ConverterTab(QWidget):
                 [('Rate control', self.mode), ('Value', self.amount)]]
         for r, row in enumerate(rows):
             for c, (text, widget) in enumerate(row):
+                widget.setAccessibleName(text)
                 grid.addWidget(label(text), r, c * 2)
                 grid.addWidget(widget, r, c * 2 + 1)
         for c in (1, 3, 5):
             grid.setColumnStretch(c, 1)
-            grid.setColumnMinimumWidth(c, 220)
+            grid.setColumnMinimumWidth(c, 160)      # 220 made the page too wide for a 1366×768 screen
         self.note = label('', 'dim', wrap=True)
         self.note.setVisible(False)
         grid.addWidget(self.note, 3, 0, 1, 8)

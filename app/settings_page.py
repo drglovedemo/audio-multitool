@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
-                               QHBoxLayout, QHeaderView, QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
+                               QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import parallel, proc, system
 from core.errors import MultitoolError
@@ -47,7 +48,16 @@ class SettingsPage(QWidget):
         self._check_number = 0
         self._checked_once = False
         self.programs_checked.connect(self.show_programs)
-        layout = QVBoxLayout(self)
+        # The page is taller than a small screen: it scrolls instead of squeezing the groups together.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(4)
 
@@ -138,7 +148,7 @@ class SettingsPage(QWidget):
         grid = QGridLayout(box)
         grid.addWidget(label('Run the app’s automatic tests to check that the tools work on this computer. '
                              'They use test sounds in a temporary folder: your settings, music and output folder '
-                             'are never touched. All tools takes a few minutes.', 'dim', True), 0, 0, 1, 5)
+                             'are never touched.', 'dim', True), 0, 0, 1, 5)
         self.test_suite = QComboBox()
         self.test_suite.addItems(list(selftest.SUITES))
         self.test_suite.setToolTip('Which tool to test. "App and shared parts" covers the window, tags, '
@@ -231,7 +241,7 @@ class SettingsPage(QWidget):
             set_role(self.status[name], 'ok' if ok else 'error')
         found = report['deno'][0]
         self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
-                          '✗ deno not found: YouTube downloads may fail. Install it with: winget install DenoLand.Deno')
+                          f'✗ deno not found: YouTube downloads may fail. Install it with: {system.DENO_INSTALL}')
         set_role(self.deno, 'ok' if found else 'error')
 
     # ----- advanced: tests -----

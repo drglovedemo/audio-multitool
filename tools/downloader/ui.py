@@ -20,6 +20,8 @@ from . import logic
 from .album_ui import AlbumDialog
 
 COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File']
+# Row statuses that are a final result; any other status after Cancel becomes "Cancelled".
+FINISHED = ('Done', 'Downloaded', 'Skipped', 'Failed', 'Same cover', 'Cancelled')
 
 
 class _Relay(QObject):
@@ -50,6 +52,7 @@ class DownloaderTab(QWidget):
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
         self.urls = QPlainTextEdit()
+        self.urls.setAccessibleName('Links to download')
         self.urls.setPlaceholderText('YouTube, SoundCloud, Bandcamp… one link per line')
         self.urls.setFixedHeight(92)
         layout.addWidget(self.urls)
@@ -60,6 +63,7 @@ class DownloaderTab(QWidget):
         self.mode_switch.on_change(lambda _value: self._mode_changed())
         row.addWidget(self.mode_switch)
         self.rule = QComboBox()
+        self.rule.setAccessibleName('Audio format')
         for key, (text, _) in logic.AUDIO_RULES.items():
             self.rule.addItem(text, key)
         self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
@@ -67,6 +71,7 @@ class DownloaderTab(QWidget):
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
         row.addWidget(self.rule)
         self.playlist = QComboBox()
+        self.playlist.setAccessibleName('Playlist links')
         for text, key in (('Playlist links: ask', logic.PLAYLIST_ASK), ('Playlist links: just the video',
                                                                           logic.PLAYLIST_VIDEO),
                           ('Playlist links: whole playlist', logic.PLAYLIST_ALL)):
@@ -99,6 +104,7 @@ class DownloaderTab(QWidget):
         art_row.setSpacing(10)
         art_row.addWidget(label('SoundCloud artwork', 'section'))
         self.art_urls = QLineEdit()
+        self.art_urls.setAccessibleName('SoundCloud artwork link')
         self.art_urls.setPlaceholderText('Track, set or profile link')
         self.art_urls.setToolTip('Saves only the full-size cover art (no audio) into the “Artwork” folder.\n'
                                  'For a set, every track’s artwork is saved; identical covers are saved once.')
@@ -111,6 +117,7 @@ class DownloaderTab(QWidget):
         layout.addWidget(art)
 
         self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setAccessibleName('Downloads')
         self.table.setHorizontalHeaderLabels(COLUMNS)
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -367,14 +374,34 @@ class DownloaderTab(QWidget):
         self.cancel_button.setVisible(False)
         self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
-        for index, row in self.url_rows.items():
-            status = self.table.item(row, 1)
-            if status and status.text() in ('Waiting', 'Working…'):
-                status.setText('Cancelled' if state == 'Cancelled' else status.text())
+        if state == 'Cancelled':
+            self._mark_cancelled()
         self.summary.setText(f'{len(self.finished_files)} file(s) downloaded'
                              + (f', {self.artwork_count} artwork image(s) saved' if self.artwork_count else '')
                              + ' this session.'
                              + (' Cancelled.' if state == 'Cancelled' else ''))
+
+    def _mark_cancelled(self):
+        """After Cancel, every row that was still waiting or mid-way says so (finished rows keep their result)."""
+        link_rows = set(self.url_rows.values())
+        for row in range(self.table.rowCount()):
+            status = self.table.item(row, 1)
+            if status is None:
+                continue
+            if row in link_rows:
+                unfinished = status.text() in ('Waiting', 'Working…')
+            else:
+                text = status.data(Qt.ItemDataRole.UserRole) or status.text()
+                unfinished = not text.startswith(FINISHED) and not status.text().startswith('Failed')
+            if unfinished:
+                status.setText('Cancelled')
+                status.setToolTip('Cancelled')
+                status.setData(Qt.ItemDataRole.UserRole, 'Cancelled')
+                bar = self.table.cellWidget(row, 2)
+                if bar is not None and bar.maximum() == 0:
+                    bar.setRange(0, 100)            # stop the "busy" animation
+                for column in (3, 4):
+                    self.table.item(row, column).setText('')
 
     # ----- table -----
     def _add_row(self, title: str, status: str, bold=False, indent=False) -> int:
@@ -468,7 +495,7 @@ class DownloaderTab(QWidget):
             if result.kind == 'album' and files:
                 folder = files[0].parent
                 cell = self.table.item(row, 5)
-                cell.setText(f'{safety.ALBUMS}\\{folder.name}')
+                cell.setText(str(Path(safety.ALBUMS, folder.name)))
                 cell.setToolTip(str(folder))
                 cell.setData(Qt.ItemDataRole.UserRole, str(folder))
 

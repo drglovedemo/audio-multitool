@@ -16,9 +16,20 @@ One app (Windows and Mac) for downloading, tagging and converting audio, and fin
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
 | **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. |
-| **Settings** | Output folder, program locations, speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
+| **Settings** | Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
 Files can be passed between tools with the **Send to** buttons.
+
+## Keyboard shortcuts
+
+On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut.
+
+| Keys | What it does |
+|---|---|
+| Ctrl+1 … Ctrl+4 | Download, Library & Tags, Convert, BPM & Key |
+| Ctrl+5 | Settings |
+| Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key) |
+| Ctrl+S | Save all changes (Library & Tags) |
 
 ## Output folder
 
@@ -97,5 +108,7 @@ Tools never import from each other, so each one can be changed on its own. Colou
 python -m pytest -q
 python -m pytest -q --online -m online   # also tests a real download
 ```
+
+The tests take about 25 seconds on the Mac and need ffmpeg and yt-dlp installed. GitHub also runs them on a Windows and a Mac computer every time a change is pushed (the **Actions** tab of the repository shows the result).
 
 On a Mac use the project's own Python: `.venv/bin/python -m pytest -q` (the same goes for the `python -m tools...` commands above: use `.venv/bin/python`).

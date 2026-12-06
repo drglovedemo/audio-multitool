@@ -1,0 +1,47 @@
+# Runs the app's automatic tests on Windows and macOS for every push and pull request.
+# Real downloads (--online) are not run here.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      QT_QPA_PLATFORM: offscreen          # no screen on the test machines
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      # ffmpeg/ffprobe do the audio work; yt-dlp must be installed for the download tests, which fake its
+      # output but still look the program up (as the app does). Same programs as in README.md's setup.
+      - name: Install ffmpeg and yt-dlp (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg yt-dlp -y --no-progress
+
+      - name: Install ffmpeg and yt-dlp (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg yt-dlp
+
+      - name: Install Python packages
+        run: python -m pip install -r requirements.txt
+
+      - name: Show program versions
+        run: |
+          ffmpeg -version
+          yt-dlp --version
+
+      - name: Run tests
+        run: python -m pytest -q
