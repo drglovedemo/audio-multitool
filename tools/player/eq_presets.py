@@ -8,7 +8,7 @@ from __future__ import annotations
 BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)   # Hz
 MAX_GAIN = 12.0                 # dB, up and down
 
-# Gains per band, in BANDS order. Starting values; the owner's listening check in phase 5 may change them.
+# Gains per band, in BANDS order. Checked by ear on both computers in phase 5 and fixed.
 PRESETS = {
     'Flat':         (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
     'Bass boost':   (6, 5, 4, 2, 0, 0, 0, 0, 0, 0),
