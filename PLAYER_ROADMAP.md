@@ -10,8 +10,8 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 0 done (6 December 2026): the plan stands, with the changes noted under Findings.
-Next: phase 1.
+**Status:** phase 1 done (6 December 2026, branch `player-1-engine`): the sound engine is built and
+tested with a fake sound card; it is not in the sidebar yet. Phase 0 done the same day. Next: phase 2.
 
 ---
 
@@ -99,37 +99,37 @@ are in Findings, and the plan below still stands (or is corrected).
 
 Everything the Player needs that is not a widget. All of it testable without sound.
 
-- [ ] `tools/player/__init__.py`, `tool.py` (not registered until phase 2), `logic.py`:
+- [x] `tools/player/__init__.py`, `tool.py` (not registered until phase 2), `logic.py`:
       `PlayerTrack` (path, title, artist, album, length, cover available), queue model
       (`Queue`: add, play next, remove, move, shuffle, repeat modes, current index), reading
       display tags through `core/tags.read_tags` and length through `core/media`. No Qt.
-- [ ] `core/proc.py`: add a **binary streaming reader** (`stream_bytes(args, on_chunk, cancel)`,
+- [x] `core/proc.py`: add a **binary streaming reader** (`stream_bytes(args, on_chunk, cancel)`,
       or similar) next to `stream`. `stream` reads text lines; audio needs raw bytes. Same rules:
       no shell, kill the whole process tree on cancel, no console window on Windows.
-- [ ] `tools/player/stream.py`: build the ffmpeg command (`-ss <start> -i file -vn -f f32le -ac 2
+- [x] `tools/player/stream.py`: build the ffmpeg command (`-ss <start> -i file -vn -f f32le -ac 2
       -ar <rate> -`), start/stop/seek (seek = restart ffmpeg at the new position). No Qt.
-- [ ] `tools/player/output.py` (Qt): `AudioOutput` wraps `QAudioSink` in push mode, runs a feeder
+- [x] `tools/player/output.py` (Qt): `AudioOutput` wraps `QAudioSink` in push mode, runs a feeder
       thread (never the GUI thread), reports **played position** (bytes written minus what is still
       buffered), volume, pause/resume, and "stopped" when the song ends. It takes the sound source
       as a plain object so tests can replace the real sink with a fake one.
-- [ ] **Open the sink in the device's own format** every time: ask the device for its preferred
+- [x] **Open the sink in the device's own format** every time: ask the device for its preferred
       sample rate (the AirPods want 48 kHz, the MacBook speakers 44.1 kHz), use stereo float32,
       fall back to 16-bit if float is refused, and have ffmpeg resample to that rate (`-ar`).
-- [ ] **Follow the system output** (moved here from phase 6; phase 0 showed it is needed and
+- [x] **Follow the system output** (moved here from phase 6; phase 0 showed it is needed and
       cheap): Qt keeps playing on the device it opened even after the system switches (AirPods
       put in the case kept "playing" there, silently, with no error). Listen to
       `QMediaDevices.audioOutputsChanged`; when the system default is no longer the device we
       play on, restart the sink on the new default at the current position (the same restart as
       a seek). Only act when the default really changed: macOS sends the change in two steps
       (device appears, then becomes the default).
-- [ ] **Poll the sink's state** in the feeder loop (`sink.state()`, `sink.error()`) instead of
+- [x] **Poll the sink's state** in the feeder loop (`sink.state()`, `sink.error()`) instead of
       connecting to `stateChanged`: PySide6 6.12 cannot deliver that signal's argument
       ("Cannot call meta function … QAudio::State").
-- [ ] Opening a Bluetooth output can take about 2 s: it happens on the sound thread, never the
+- [x] Opening a Bluetooth output can take about 2 s: it happens on the sound thread, never the
       GUI thread, and the page can say "Connecting…" meanwhile.
-- [ ] A **plain "No sound output found" error** (`MultitoolError`) when the computer has no usable
+- [x] A **plain "No sound output found" error** (`MultitoolError`) when the computer has no usable
       output.
-- [ ] Tests: queue behaviour (shuffle keeps every song once, repeat modes, removing the current
+- [x] Tests: queue behaviour (shuffle keeps every song once, repeat modes, removing the current
       song), the ffmpeg command line for start and seek, the stream reader with a fake program,
       the output with a fake sink (position maths, pause, end of song, cancel kills ffmpeg),
       following a changed default device (fake device list), the format fallback.
@@ -328,3 +328,25 @@ DT 900 PRO X headphones and a Behringer UMC202HD interface). It was not committe
   into that thread before `quit()`), or Qt warns "Timers cannot be stopped from another thread".
 - **Seek by restarting ffmpeg:** the first decoded sound arrives 25–50 ms after starting ffmpeg
   (Mac), so seeking and device moves by restarting ffmpeg are fast enough.
+
+**Phase 1 (6 December 2026).** Built `tools/player/` (`logic.py`, `stream.py`, `output.py`, `tool.py` with
+`TOOL = None`, which the registry now skips) and `proc.stream_bytes`. 73 new tests; the whole suite
+passes on the Mac (391 passed, 7 skipped). Also played through the **real** Mac output, at volume 0
+(nothing to hear, so the owner's listening check still waits for phase 2):
+- A 1.5 s MP3 ended 1.53 s after "playing" began; position events came about every 0.1 s and the last
+  one said 1.5 s. Opening the MacBook speakers took ~40 ms.
+- Pause, seek to 2.0 s while paused, and resume all behaved: the position held while paused, read 2.0
+  right after the seek and 2.48 half a second after resuming; a 48 kHz FLAC was resampled for the
+  44.1 kHz speakers and ended on time.
+- Closing while a song played left no ffmpeg running (checked by process name).
+- **New PySide6 quirk:** `QAudioSink.error()` is not the same enum type as `QAudio.Error`, so
+  `sink.error() != QAudio.Error.NoError` is always True and every sink looked broken. Compare
+  `.name` instead (`output.QtBackend.open`).
+- Design choices made here: ffmpeg always decodes to float32 (16-bit outputs get a numpy conversion in
+  the feeder), so the EQ in phase 4 always works on floats. A seek keeps the sink instead of resetting
+  it: up to 40 ms of the old position plays out first (not counted in the position). Commands reach the
+  sound thread through a queue that `tick()` empties every 5 ms, so the playing logic (`Feeder`) has no
+  Qt in it and is tested without threads.
+- Not checked: Windows (GitHub runs the tests there on push, but nothing played through a real Windows
+  output in this phase); following a real device change (only with fakes; phase 0 proved the method by
+  ear); a real 16-bit-only output.

@@ -1,0 +1,217 @@
+"""The Player's song list: what a song shows, and the order songs play in. No Qt, no sound.
+
+``load_track`` reads what the Player displays (tags through ``core.tags``, length through
+``core.media``). ``Queue`` is the list of songs with the play-order rules: play next, remove,
+move, shuffle and repeat. Songs are told apart by identity, so the same file can be in the list
+twice.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from pathlib import Path
+
+from core import media, tags
+from core.errors import MultitoolError
+
+REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
+REPEAT_MODES = (REPEAT_OFF, REPEAT_ALL, REPEAT_ONE)
+
+
+@dataclass(eq=False)
+class PlayerTrack:
+    path: Path
+    title: str
+    artist: str = ''
+    album: str = ''
+    length: float | None = None     # seconds; None when the file does not say
+    has_cover: bool = False
+
+
+def load_track(path, cancel=None) -> PlayerTrack:
+    """What the Player shows for one file. Files without readable tags (videos, odd formats) still
+    play: the title is then the file name. Raises MediaError when ffprobe cannot read the file."""
+    path = Path(path)
+    try:
+        info = tags.read_tags(path)
+    except MultitoolError:
+        info = None
+    fields = info.fields if info else {}
+    length = info.duration if info else None
+    if not length:
+        length = media.duration(media.probe(path, cancel=cancel))
+    return PlayerTrack(path=path, title=fields.get('title') or path.stem, artist=fields.get('artist', ''),
+                       album=fields.get('album', ''), length=length,
+                       has_cover=bool(info and info.cover_count))
+
+
+class Queue:
+    """The Player's list of songs and which one is playing.
+
+    The list order is what the page shows. With shuffle on, songs play in a separate random order
+    in which every song comes once per round; the shown list does not move.
+    """
+
+    def __init__(self, rng: random.Random | None = None):
+        self._rng = rng or random.Random()
+        self._tracks: list[PlayerTrack] = []
+        self._shuffled: list[PlayerTrack] = []
+        self._current: PlayerTrack | None = None
+        self._gap: tuple[PlayerTrack | None, PlayerTrack | None] = (None, None)   # around a removed current song
+        self.shuffle = False
+        self.repeat = REPEAT_OFF
+
+    # --- reading -------------------------------------------------------------------------------
+    def __len__(self) -> int:
+        return len(self._tracks)
+
+    @property
+    def tracks(self) -> tuple[PlayerTrack, ...]:
+        return tuple(self._tracks)
+
+    @property
+    def current(self) -> PlayerTrack | None:
+        return self._current
+
+    @property
+    def current_index(self) -> int | None:
+        return self._index(self._current)
+
+    def play_order(self) -> list[PlayerTrack]:
+        return list(self._shuffled if self.shuffle else self._tracks)
+
+    def _index(self, track, within=None) -> int | None:
+        if track is None:
+            return None
+        for i, other in enumerate(self._tracks if within is None else within):
+            if other is track:
+                return i
+        return None
+
+    # --- changing the list ---------------------------------------------------------------------
+    def add(self, tracks) -> None:
+        """Add songs at the end of the list (with shuffle on: at random places still to come)."""
+        tracks = list(tracks)
+        self._tracks.extend(tracks)
+        if self.shuffle:
+            here = self._index(self._current, self._shuffled)
+            first = 0 if here is None else here + 1
+            for track in tracks:
+                self._shuffled.insert(self._rng.randint(first, len(self._shuffled)), track)
+
+    def play_next(self, tracks) -> None:
+        """Insert songs right after the one playing (or at the start), in the list and the play order."""
+        tracks = list(tracks)
+        here = self.current_index
+        at = 0 if here is None else here + 1
+        self._tracks[at:at] = tracks
+        if self.shuffle:
+            here = self._index(self._current, self._shuffled)
+            at = 0 if here is None else here + 1
+            self._shuffled[at:at] = tracks
+
+    def remove(self, indexes) -> bool:
+        """Remove the songs at these list positions. Returns True if the playing song was one of them:
+        nothing is current then, and next()/previous() continue from where it was."""
+        doomed = {id(self._tracks[i]) for i in indexes if 0 <= i < len(self._tracks)}
+        removed_current = id(self._current) in doomed
+        if removed_current:
+            order = self.play_order()
+            here = self._index(self._current, order)
+            before = [t for t in order[:here] if id(t) not in doomed]
+            after = [t for t in order[here + 1:] if id(t) not in doomed]
+            self._gap = (before[-1] if before else None, after[0] if after else None)
+            self._current = None
+        self._tracks = [t for t in self._tracks if id(t) not in doomed]
+        self._shuffled = [t for t in self._shuffled if id(t) not in doomed]
+        self._gap = tuple(None if id(t) in doomed else t for t in self._gap)
+        return removed_current
+
+    def move(self, indexes, to: int) -> list[int]:
+        """Move the songs at these positions so they sit together before position ``to`` (counted
+        before the move; ``len`` = the end). Returns their new positions. Play order is unchanged."""
+        rows = sorted({i for i in indexes if 0 <= i < len(self._tracks)})
+        moving = [self._tracks[i] for i in rows]
+        to = max(0, min(to, len(self._tracks))) - sum(1 for i in rows if i < to)
+        rest = [t for i, t in enumerate(self._tracks) if i not in rows]
+        self._tracks = rest[:to] + moving + rest[to:]
+        return list(range(to, to + len(moving)))
+
+    def clear(self) -> None:
+        self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
+
+    # --- modes ---------------------------------------------------------------------------------
+    def set_shuffle(self, on: bool) -> None:
+        """Shuffle on: a new random order with the playing song first. Off: the list order again."""
+        self.shuffle = bool(on)
+        if self.shuffle:
+            self._reshuffle(first=self._current)
+
+    def set_repeat(self, mode: str) -> None:
+        if mode not in REPEAT_MODES:
+            raise ValueError(f'unknown repeat mode {mode!r}')
+        self.repeat = mode
+
+    def _reshuffle(self, first=None, avoid=None):
+        rest = [t for t in self._tracks if t is not first]
+        self._rng.shuffle(rest)
+        if avoid is not None and len(rest) > 1 and rest[0] is avoid:
+            rest.append(rest.pop(0))            # never the same song twice in a row
+        self._shuffled = ([first] if first is not None else []) + rest
+
+    # --- moving through the list ---------------------------------------------------------------
+    def select(self, index: int) -> PlayerTrack:
+        """The user picked a song (double-click). With shuffle on, a new round starts from it."""
+        track = self._tracks[index]
+        self._current, self._gap = track, (None, None)
+        if self.shuffle:
+            self._reshuffle(first=track)
+        return track
+
+    def next(self) -> int | None:
+        """Go to the next song (the Next button). Returns its list position, or None at the end."""
+        order = self.play_order()
+        if not order:
+            return self._set(None)
+        if self._current is None:
+            gap_next = self._gap[1]
+            if gap_next is not None:
+                return self._set(gap_next)
+            if self._gap[0] is not None:          # the removed song was the last one
+                return self._wrap()
+            return self._set(order[0])
+        here = self._index(self._current, order)
+        if here + 1 < len(order):
+            return self._set(order[here + 1])
+        return self._wrap()
+
+    def _wrap(self) -> int | None:
+        """Past the last song: start again with repeat all; otherwise None (the playing song stays current)."""
+        if self.repeat != REPEAT_ALL:
+            return None
+        if self.shuffle:
+            self._reshuffle(avoid=self._current)
+        return self._set(self.play_order()[0])
+
+    def previous(self) -> int | None:
+        """Go to the song before (the Previous button). Returns its list position, or None at the
+        start (the playing song stays current; the page can start it again from the beginning)."""
+        order = self.play_order()
+        if not order:
+            return self._set(None)
+        if self._current is None and self._gap[0] is not None:
+            return self._set(self._gap[0])
+        here = self._index(self._current, order)
+        if here:
+            return self._set(order[here - 1])
+        return self._set(order[-1]) if self.repeat == REPEAT_ALL else None
+
+    def song_ended(self) -> int | None:
+        """The playing song reached its end: what plays now (the same song with repeat one)."""
+        if self.repeat == REPEAT_ONE and self._current is not None:
+            return self.current_index
+        return self.next()
+
+    def _set(self, track) -> int | None:
+        self._current, self._gap = track, (None, None)
+        return self._index(track)
