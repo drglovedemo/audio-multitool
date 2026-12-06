@@ -9,6 +9,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.85 — 6 December 2026
+
+- A browser sign-in failure reported twice by yt-dlp now appears as one failed link, instead of two failed songs.
+- When Brave or another browser locks its sign-in data, the error starts with what to do: close the browser completely and retry. It also explains using None for public links or signing in with Firefox instead. Hover over the error to read the full message.
+
+---
+
 ## V3.8 — 6 December 2026
 
 - **Add folder…** shows one collapsed row per folder in Library & Tags, Convert, BPM & Key and Player. Click the arrow beside a folder to show or hide its songs. Select the folder row to work with all its songs at once.

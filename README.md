@@ -23,6 +23,24 @@ Files can be passed between tools with the **Send to** buttons.
 
 In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
 
+## Browser sign-in for downloads
+
+Leave **Settings → Use sign-in from browser** set to **None** for links that do not need an account.
+For a link that needs sign-in, first sign in to that site in the selected browser.
+
+On Windows, Brave, Chrome and Edge can lock their sign-in data while running. If the download
+says the data is locked:
+
+1. Exit the selected browser completely, then retry the download.
+2. If it still says locked, save any work in that browser, press **Ctrl+Shift+Esc** to open
+   Task Manager, and end any remaining processes for that browser. Retry with the browser closed.
+3. For a public link, select **None** and retry. If sign-in is needed, sign in to the site in
+   Firefox, then select **Firefox** in the app instead.
+
+An **encrypted** sign-in error is a different problem; closing the browser may not fix it.
+Try signing in with Firefox and selecting it instead. The app does not bypass browser protections.
+Hover over a failed download's status to read its full error message.
+
 ## Keyboard shortcuts
 
 On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut.

@@ -628,6 +628,36 @@ def test_sign_in_problems_have_plain_messages(guard, monkeypatch, line, words):
     assert len(result.errors) == 1 and words in result.errors[0]
 
 
+@pytest.mark.parametrize('repeat', [
+    'ERROR: Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271',
+    'yt_dlp.utils.DownloadError: Could not copy Chrome cookie database.',
+])
+def test_repeated_browser_failure_counts_as_one_failed_link(guard, monkeypatch, repeat):
+    first = 'ERROR: Could not copy Chrome cookie database.'
+    monkeypatch.setattr(logic.proc, 'stream', scripted_ytdlp([('err', first), ('err', repeat)], code=1))
+    logged, updates = [], []
+    result = logic.download(logic.Request(ZOO), guard, log=logged.append, on_update=updates.append)
+    assert len(result.errors) == len(result.items) == len(updates) == 1
+    assert result.items[0].error == result.errors[0]
+    assert result.items[0].status == 'Failed'
+    assert first in logged and repeat in logged
+    assert not result.files
+
+
+@pytest.mark.parametrize('error', [
+    'ERROR: This track is not available',
+    'ERROR: Could not copy Chrome cookie database.',
+])
+def test_repeated_track_errors_still_count_each_track(error):
+    result = logic.Result(ZOO)
+    parser = logic.OutputParser(result)
+    for track in ('one', 'two'):
+        parser.stdout('MT_ITEM ' + json.dumps({'id': track, 'title': track}))
+        parser.stderr(error)
+    assert len(result.errors) == len(result.items) == 2
+    assert all(item.status == 'Failed' for item in result.items)
+
+
 def test_cookie_values_never_reach_the_log():
     logged = []
     parser = logic.OutputParser(logic.Result('u'), log=logged.append)

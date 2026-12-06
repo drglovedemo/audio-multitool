@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.8 (6 December 2026, collapsible folder rows and Player recent folders, branch `folder-rows-and-recent-folders`).
+Last updated: V3.85 (6 December 2026, browser sign-in failure reporting, branch `codex/brave-sign-in-errors`).
 
 ---
 
@@ -607,6 +607,11 @@ not counted: the file is on disk, and files are never replaced.
   Access on macOS, encrypted data) are checked first, also on non-`ERROR:` lines (Safari's
   PermissionError). Every logged line passes `hide_cookies` (a `Cookie:`/`Set-Cookie:` value
   becomes `[hidden]`), so sign-in data never reaches the log.
+  V3.85: repeated browser errors with the same friendly message and no current track create
+  only one failed row/error; raw lines are still logged. Errors on separate current tracks
+  still count separately. The locked-data message leads with closing the browser, mentions
+  Windows background processes, and offers None for public links or Firefox for sign-in.
+  This does not unlock the database or silently retry without the chosen sign-in.
 - If yt-dlp exits 0 but there is no `MT_FILE`, no recognised skip and no error, `download` adds
   `UNREADABLE` ("yt-dlp finished but the app could not understand its output. Try Update yt-dlp."):
   yt-dlp's output format has probably changed.
@@ -1135,6 +1140,11 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
+- V3.85 Windows check: downloader parser tests **54 passed, 2 skipped**; full suite
+  **674 passed, 7 skipped, 2 failed**. Both failures also reproduce with the unchanged V3.8
+  downloader: `test_album_cover_in_another_image_format` and `test_spotify_export`.
+  The installed ffmpeg reads temporary `.img` covers as GEM and fails conversion; unresolved,
+  separate from browser sign-in. Real signed-in downloads and macOS were not checked in this change.
 - Run: `python -m pytest -q` (~33 s on the Mac; V3.7: 647 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
