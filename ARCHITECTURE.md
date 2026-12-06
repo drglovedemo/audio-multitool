@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.2 (6 December 2026, UI audit batch 3: results that follow the list, Cancel keeps finished files, busy tools say no).
+Last updated: V4.3 (6 December 2026, UI audit batch 4: the "again" buttons keep the original request and never skip).
 
 ---
 
@@ -152,7 +152,8 @@ audio-multitool/
 │   │   ├── ui.py            DownloaderTab
 │   │   ├── album_ui.py      AlbumDialog ("Download as album" popup)
 │   │   ├── cli.py / __main__.py   python -m tools.downloader
-│   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py, test_results.py (run summary, Details)
+│   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py, test_results.py (run summary, Details),
+│   │                        test_again.py (Download again, Retry failed, Download skipped again)
 │   ├── library/
 │   │   ├── tool.py          TOOL = ToolSpec(id='library', title='Library & Tags', order=20, …)
 │   │   ├── logic.py         Track model, load, edit, sort, renumber, save, Apple/Spotify export (no Qt)
@@ -236,7 +237,8 @@ These are deliberate design decisions. Don't break them without the owner agreei
    `.multitool-xxxx` temp folder inside the target folder, deleted afterwards). The finished
    file is then published with `finalize` (hard link, or exclusive copy) or `replace_own`.
    Downloads are the exception: yt-dlp builds in the workspace (`-P temp:`) and moves the
-   finished file into the folder itself (never replacing one: `--no-overwrites`).
+   finished file into the folder itself (never replacing one: `--no-overwrites`). An "again" download (V4.3) is not:
+   yt-dlp finishes it in the workspace and the app publishes it with `finalize` ("name (1)" if the name is taken).
    Temp folders a crash or force-quit left behind are deleted later by a background sweep
    (`OutputGuard.sweep_workspaces`, see section 5).
 6. **Verify after writing.** Saving tags checks that the tags read back as asked, the cover is
@@ -656,20 +658,33 @@ A tool page can implement:
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
-YouTube/SoundCloud downloaders' archives are merged in (read-only). Right-click → **Download
-again** ignores the history (still never overwrites files). The **Force download** button
-(V3.0) does the same for every link that had songs skipped because of the history: the tab
-remembers those links in `skipped_links` (filled in `_on_url_done` when `Result.skipped > 0`,
-kind `download` only), shows the button only while that set is not empty, greys it out while a
-job runs (`_update_force_button`), and re-runs just those links with `use_history=False`
-(`force_download` → `_download_ignoring_history`). "Skipped (file already exists)" songs are
-not counted: the file is on disk, and files are never replaced.
+YouTube/SoundCloud downloaders' archives are merged in (read-only). A normal Download skips songs in the history and
+songs whose file is already in the folder (yt-dlp's `--no-overwrites`; since V4.3 both count as `Result.skipped`).
+
+**The "again" buttons (V4.3, UX-10; the owner's rule: an "again" download never skips).** The page keeps each link's
+`Request` (`requests[index]`) and `Result` (`results[index]`), so these reuse exactly what was first asked for (audio or
+video, format, whole playlist or one video), whatever the controls say now:
+- Right-click → **Download again (even if downloaded before)** = `logic.again(request)`: the whole link again.
+- **Retry failed (N)** (links in `failed_links`) and **Download skipped again (N)** (links in `skipped_links`; was "Force
+  download" until V4.2) = `logic.retry(request, result)`: the same, but leaving out the songs that run finished
+  (`Request.done`, yt-dlp archive names "youtube <id>" taken from `Item.archive_id`). Right-click → **Retry failed songs**
+  does it for one link. The buttons show only while there is something to do, greyed out while downloads run
+  (`_update_force_button`).
+- An "again" request has `use_history=False` and **`new_copy=True`**: `download` gives yt-dlp an empty folder of its own
+  (`<workspace>/finished`), so it never finds the song "already downloaded", then `_publish_copies` publishes each finished
+  file into the real folder (playlist subfolders kept) with `guard.finalize`: a taken name becomes "name (1).ext", nothing is
+  replaced, the file is recorded, and the row and `Result.files` point at the published file. This runs in a `finally` inside
+  the workspace, so Cancel keeps finished songs. A retry's `done` list is written to `<workspace>/finished-before.txt` and
+  passed as `--download-archive` (never the long-term history); its archive lines are counted as `Result.already` ("done in
+  the earlier run"), not as skipped (`OutputParser(retry=True)`). Albums do not use `new_copy`: an album folder that is reused
+  keeps its existing songs and only adds new ones, as its window says.
 
 **`logic.py`:**
 - `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
 - `is_video_in_playlist(url)`: `watch?v=X&list=Y` links → the UI asks "just this video or the
   whole playlist?".
-- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template).
+- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
+  `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
   - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0.
   - `VIDEO_ARGS`: MP4 video + M4A audio.
@@ -731,7 +746,7 @@ problem and the reading job's log lines; a Details window opened from it is its 
 
 **`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
 buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
-Albums folder, Send to Library, Force download (hidden until a song was skipped)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
+Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
@@ -1275,6 +1290,11 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.3 UI audit batch 4 (Mac, 6 December 2026): full offline suite **759 passed, 7 skipped** in 36 s (752 before; 7 new in
+  `tools/downloader/tests/test_again.py`, with a fake yt-dlp that writes real files). Breaking the code on purpose ("again"
+  downloading straight into the folder; a retry forgetting the songs that worked; a retry built from the current controls;
+  publishing after the temp folder is gone) failed 1, 2, 1 and 1 tests. A batch 3 test that picked "the last row" was flaky
+  (links run in parallel) and now finds the row by its file. **Not run:** real yt-dlp downloads (`--online`), Windows locally.
 - V4.2 UI audit batch 3 (Mac, 6 December 2026): full offline suite **752 passed, 7 skipped** in 36 s (739 before; 13 new:
   `tests/test_handoffs.py` 6, `tools/converter/tests/test_converter_results.py` 4 (one with real ffmpeg), 2 Download and 1
   Library export-cancel test). Breaking the code on purpose (no early report of finished files; the Bus ignoring a refusal;
@@ -1472,6 +1492,8 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `safety.resolve`.
 - **SoundCloud sets list tracks without titles**: `title_from_link` derives a temporary title;
   the real one appears once the track downloads.
+- **Links download in parallel**, so rows and results arrive in any order: a test must find a row by its link or file,
+  never by "the last row" (a batch 3 test did, and failed now and then).
 - **yt-dlp "already downloaded"/archive messages** must be recognized (`_ARCHIVE_SKIP`,
   `_EXISTS`), or rows look like "100%, 0 downloaded" with no explanation.
 - **MP3 fingerprints** hash the bytes between ID3v2 and ID3v1 rather than ffprobe packets,
