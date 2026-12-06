@@ -97,3 +97,5 @@ Tools never import from each other, so each one can be changed on its own. Colou
 python -m pytest -q
 python -m pytest -q --online -m online   # also tests a real download
 ```
+
+On a Mac use the project's own Python: `.venv/bin/python -m pytest -q` (the same goes for the `python -m tools...` commands above: use `.venv/bin/python`).
