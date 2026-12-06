@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDial
                                QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget)
 
 from core import safety, system, tags, theme
+from core.bus import play_note
 from core.errors import MultitoolError
 from core.tags import LABELS
 from core.toolkit import Context
@@ -404,6 +405,10 @@ class LibraryTab(QWidget):
         self.cancel_button = button('Cancel', self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         export.addWidget(self.cancel_button)
+        self.play_button = button('Play', lambda: self.play_selected(True), 'ghost',
+                                  'Play the selected songs in the Player (right-click for Add to queue). '
+                                  'Plays the file as it is saved on disk, without unsaved edits.')
+        export.addWidget(self.play_button)
         self.send_button = button('Send to Convert', self.send_to_convert, 'ghost',
                                   'Open the selected files (or all) in Convert.')
         export.addWidget(self.send_button)
@@ -701,6 +706,13 @@ class LibraryTab(QWidget):
             return
         track = self.model.tracks[index.row()]
         menu = QMenu(self)
+        play = QAction('Play', menu)
+        play.triggered.connect(lambda: self.play_selected(True))
+        menu.addAction(play)
+        queue = QAction('Add to queue', menu)
+        queue.triggered.connect(lambda: self.play_selected(False))
+        menu.addAction(queue)
+        menu.addSeparator()
         reveal = QAction(f'Show in {system.FILE_MANAGER}', menu)
         reveal.triggered.connect(lambda: show_in_explorer(track.path))
         menu.addAction(reveal)
@@ -849,6 +861,19 @@ class LibraryTab(QWidget):
     def cancel(self):
         if self.job is not None:
             self.job.cancel()
+
+    def play_selected(self, now: bool = True):
+        """Play (or only queue) the selected songs in the Player, as they are on disk."""
+        chosen = self.selected()
+        if not chosen:
+            self.status.setText('Select the songs to play first.')
+            return
+        paths = [t.path for t in chosen]
+        text = play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now)
+        unsaved = sum(t.changed for t in chosen)
+        if unsaved:
+            text += f' It plays the saved file; {unsaved} unsaved edit{"" if unsaved == 1 else "s"} not included.'
+        self.status.setText(text)
 
     def send_to_convert(self):
         tracks = self.selected() or self.model.tracks

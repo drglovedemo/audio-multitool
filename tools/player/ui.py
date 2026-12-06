@@ -243,19 +243,31 @@ class PlayerTab(QWidget):
         if folder:
             self.load([folder])
 
-    def load(self, paths):
-        """Read the songs in the background, then put them at the end of the list."""
+    def play_files(self, paths, now: bool = True):
+        """From another tool's Play / Add to queue button (through the Bus). ``now``: the songs go
+        right after the one playing and the first one starts; otherwise they join the end of the list."""
+        self.load(paths, play_now=now)
+
+    def load(self, paths, play_now: bool = False):
+        """Read the songs in the background, then put them in the list (at the end, or, with
+        ``play_now``, right after the playing song, and start the first of them)."""
         self._say('Reading songs…')
         self.ctx.jobs.submit(f'Add {len(paths)} item(s) to the Player', 'Player',
-                             lambda job: logic.load_many(paths, job.token), on_done=self._loaded,
+                             lambda job: logic.load_many(paths, job.token),
+                             on_done=lambda found: self._loaded(found, play_now),
                              on_failed=lambda error: self._say(str(error), error=True), ask_before_close=False)
 
-    def _loaded(self, found):
+    def _loaded(self, found, play_now: bool = False):
         if found is None:
             return
         tracks, notes = found
-        self.queue.add(tracks)
+        if play_now and tracks:
+            self.queue.play_next(tracks)
+        else:
+            self.queue.add(tracks)
         self._refill()
+        if play_now and tracks:
+            self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
         if tracks:
             self._say(f'Added {len(tracks)} song{"" if len(tracks) == 1 else "s"}.'
                       + (f' Not added: {"; ".join(notes[:3])}' if notes else ''), error=bool(notes))
