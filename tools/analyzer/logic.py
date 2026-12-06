@@ -1,0 +1,242 @@
+"""BPM & Key: find the tempo and musical key of songs, fully offline. No window code here.
+
+FFmpeg (already used by the app) decodes each file to mono samples; ``dsp`` does the math
+with numpy. Nothing is sent anywhere and source files are only read. The one thing written
+is an optional CSV list of results, in the output folder's ``Reports`` subfolder.
+"""
+from __future__ import annotations
+
+import csv
+import importlib
+import io
+from dataclasses import dataclass, replace
+from datetime import datetime
+from pathlib import Path
+
+from core import media, parallel, proc, safety, settings
+from core.errors import MediaError, MultitoolError
+from core.safety import OutputGuard
+
+MAX_SECONDS = 600        # longer files (DJ mixes, podcasts): only the first 10 minutes are analyzed
+MIN_SECONDS = 4.0
+SILENT_RMS = 1e-4
+
+AUTOMATIC = 'Automatic'
+RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
+          '80–160': (80, 160), '90–180': (90, 180)}
+DEFAULTS = {'bpm_range': AUTOMATIC}
+
+# Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
+MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+MINOR_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
+
+# Below these the result is shown as unsure.
+SURE_BEAT = 0.25         # how clearly the beat repeats (0..1)
+SURE_KEY_SCORE = 0.5     # match with the best key profile (correlation)
+SURE_KEY_MARGIN = 0.03   # lead over the second-best key
+
+MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS
+collect = media.collect
+
+
+def options() -> dict:
+    return settings.current().section('analyzer', DEFAULTS)
+
+
+def save_options(**values):
+    settings.current().update_section('analyzer', **values)
+
+
+def key_name(tonic: int, minor: bool) -> str:
+    return f'{(MINOR_NAMES if minor else MAJOR_NAMES)[tonic % 12]} {"minor" if minor else "major"}'
+
+
+def camelot(tonic: int, minor: bool) -> str:
+    """Camelot code: C major = 8B, A minor = 8A; neighbours on the wheel mix well."""
+    number = (7 * tonic + (5 if minor else 8)) % 12 or 12
+    return f'{number}{"A" if minor else "B"}'
+
+
+def camelot_order(code: str) -> tuple[int, str]:
+    """Sort key: 1A, 1B, 2A, 2B … 12B."""
+    return (int(code[:-1]), code[-1]) if code else (99, '')
+
+
+def bpm_text(bpm: float) -> str:
+    """128 for a whole number, else one decimal (127.5)."""
+    return f'{round(bpm)}' if abs(bpm - round(bpm)) < 0.05 else f'{bpm:.1f}'
+
+
+@dataclass
+class Result:
+    path: Path
+    bpm: float | None = None
+    bpm_alternative: float | None = None
+    beat_strength: float = 0.0
+    key: str = ''                   # e.g. "A minor"; empty: no pitched sound
+    camelot: str = ''
+    key_alternative: str = ''       # the runner-up, when the key is unsure
+    key_score: float = 0.0
+    key_margin: float = 0.0
+    tuning_cents: float = 0.0
+    seconds: float = 0.0
+    partial: bool = False           # only the first MAX_SECONDS were analyzed
+
+    @property
+    def bpm_sure(self) -> bool:
+        return self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
+
+    @property
+    def key_sure(self) -> bool:
+        return bool(self.key) and self.key_score >= SURE_KEY_SCORE and self.key_margin >= SURE_KEY_MARGIN
+
+    def bpm_text(self) -> str:
+        return '' if self.bpm is None else bpm_text(self.bpm)
+
+    def notes(self) -> list[str]:
+        """Plain-language remarks about how sure the result is."""
+        notes = []
+        if self.bpm is None:
+            notes.append('No steady beat found')
+        elif self.bpm_alternative is not None:
+            notes.append(f'Could also be {bpm_text(self.bpm_alternative)} BPM')
+        elif self.beat_strength < SURE_BEAT:
+            notes.append('Weak beat: BPM may be off')
+        if not self.key:
+            notes.append('No clear key')
+        elif not self.key_sure:
+            notes.append(f'Key unsure, could also be {self.key_alternative}' if self.key_alternative
+                         else 'Key unsure')
+        if self.partial:
+            notes.append(f'Only the first {MAX_SECONDS // 60} minutes were analyzed')
+        return notes
+
+    def status(self) -> str:
+        return ' · '.join(self.notes()) or 'Done'
+
+
+def _dsp():
+    """The math module (imported only when needed: numpy takes a moment to load)."""
+    try:
+        return importlib.import_module(f'{__package__}.dsp')
+    except ImportError as error:
+        raise MultitoolError('BPM & Key needs the numpy package, which is not installed. Open a terminal in the '
+                             'app folder and run:  python -m pip install -r requirements.txt') from error
+
+
+def check_ready():
+    """Raise a plain-language error if numpy (needed for the analysis) is missing."""
+    _dsp()
+
+
+def decode(path: Path, *, cancel=None):
+    """The first audio stream as mono float32 samples at dsp.RATE (at most MAX_SECONDS)."""
+    dsp = _dsp()
+    import numpy as np
+    path = Path(path)
+    if not path.is_file():
+        raise MediaError(f'Not found: {path}')
+    args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0',
+            '-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(dsp.RATE), '-f', 'f32le', '-']
+    result = proc.run(args, cancel=cancel, check=False, text=False)
+    if result.returncode:
+        detail = result.stderr.strip().splitlines()[-1:] or ['']
+        if 'matches no streams' in result.stderr or 'does not contain any stream' in result.stderr:
+            raise MediaError('This file has no audio.')
+        raise MediaError(f'FFmpeg could not read this file. {detail[0]}'.strip())
+    return np.frombuffer(result.stdout, np.float32)
+
+
+def fold(bpm: float, low: float, high: float) -> float:
+    """Halve or double ``bpm`` until it lies in low..high (when the range allows it)."""
+    while bpm < low and bpm * 2 <= high * 1.0001:
+        bpm *= 2
+    while bpm > high and bpm / 2 >= low * 0.9999:
+        bpm /= 2
+    return bpm
+
+
+def in_range(result: Result, bpm_range: str) -> Result:
+    """The result as shown for a BPM range: BPM halved/doubled into it (the song's own
+    analysis is kept, so changing the range needs no new analysis)."""
+    span = RANGES.get(bpm_range)
+    if not span or result.bpm is None:
+        return result
+    bpm = round(fold(result.bpm, *span), 2)
+    alternative = result.bpm_alternative
+    if alternative is not None:
+        alternative = round(fold(alternative, *span), 2)
+        if abs(alternative - bpm) < 0.5:
+            alternative = None
+    return replace(result, bpm=bpm, bpm_alternative=alternative)
+
+
+def analyze_samples(path: Path, samples) -> Result:
+    """BPM and key of already-decoded samples (see ``decode``)."""
+    dsp = _dsp()
+    import numpy as np
+    seconds = len(samples) / dsp.RATE
+    if seconds < MIN_SECONDS:
+        raise MediaError(f'Too short: BPM & Key needs at least {MIN_SECONDS:.0f} seconds of audio.')
+    if float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) < SILENT_RMS:
+        raise MediaError('This file is silent.')
+    tempo = dsp.estimate_tempo(samples)
+    key = dsp.estimate_key(samples)
+    result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
+                    key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
+                    seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5)
+    if key.tonic is not None:
+        result.key, result.camelot = key_name(key.tonic, key.minor), camelot(key.tonic, key.minor)
+        if key.runner_up is not None:
+            result.key_alternative = key_name(*key.runner_up)
+    return result
+
+
+def analyze(path, *, cancel=None) -> Result:
+    """BPM and key of one file (BPM as found; see ``in_range``)."""
+    samples = decode(path, cancel=cancel)
+    if cancel is not None:
+        cancel.check()
+    return analyze_samples(path, samples)
+
+
+def analyze_many(paths: list[Path], *, cancel=None,
+                 on_result=lambda index, outcome: None, workers: int | None = None) -> list:
+    """Analyze several files at once. Returns one outcome per file, in order: a Result, or the
+    MultitoolError that file raised. ``on_result`` is called as each file finishes."""
+    def one(index, path):
+        try:
+            result = analyze(path, cancel=cancel)
+        except MultitoolError as error:
+            on_result(index, error)
+            raise
+        on_result(index, result)
+        return result
+    return parallel.run_all(one, paths, workers=workers or parallel.file_workers(), cancel=cancel)
+
+
+# ---------------------------------------------------------------- sharing results
+
+HEADER = ['File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder']
+
+
+def rows(results: list[Result]) -> list[list[str]]:
+    return [[r.path.name, r.bpm_text(), r.key, r.camelot, '; '.join(r.notes()), str(r.path.parent)]
+            for r in results]
+
+
+def as_text(results: list[Result]) -> str:
+    """Tab-separated, with a header line: pastes straight into Excel, Numbers or Google Sheets."""
+    return '\n'.join('\t'.join(row) for row in [HEADER, *rows(results)]) + '\n'
+
+
+def save_csv(results: list[Result], guard: OutputGuard) -> Path:
+    """Write the results as a new CSV file in Reports (never replaces a file)."""
+    buffer = io.StringIO()
+    csv.writer(buffer, lineterminator='\r\n').writerows([HEADER, *rows(results)])
+    stamp = datetime.now()
+    with guard.workspace(safety.REPORTS) as workspace:
+        temp = workspace / 'results.csv'
+        temp.write_bytes(buffer.getvalue().encode('utf-8-sig'))     # the BOM lets Excel read accents
+        return guard.finalize(temp, guard.folder(safety.REPORTS), f'BPM and key {stamp:%Y-%m-%d %H-%M}.csv',
+                              kind='report')

@@ -109,8 +109,8 @@ def _env():
 
 
 def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None,
-        check: bool = True) -> subprocess.CompletedProcess:
-    """Run a program to completion and return its decoded output."""
+        check: bool = True, text: bool = True) -> subprocess.CompletedProcess:
+    """Run a program to completion and return its decoded output (``text=False``: stdout as bytes)."""
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
@@ -131,12 +131,12 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
         if cancel:
             cancel.detach(process)
     result = subprocess.CompletedProcess(args, process.returncode,
-                                         out.decode('utf-8', 'replace'), err.decode('utf-8', 'replace'))
+                                         out.decode('utf-8', 'replace') if text else out, err.decode('utf-8', 'replace'))
     if cancel:
         cancel.check()
     if check and result.returncode:
         raise ProcessFailed(f'{Path(args[0]).stem} failed (exit code {result.returncode}): '
-                            f'{_tail(result.stderr or result.stdout)}')
+                            f'{_tail(result.stderr or (result.stdout if text else ""))}')
     return result
 
 

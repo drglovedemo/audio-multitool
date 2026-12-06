@@ -9,6 +9,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.8 — 6 December 2026
+
+- **New section: BPM & Key** (in the sidebar, under Convert). Add songs or a whole folder, or drop them on the window, and each song gets its:
+  - **BPM** (tempo), accurate to a tenth of a beat per minute.
+  - **Key**, for example "A minor".
+  - **Camelot code**, for example "8A": the code DJs use to mix songs that sound good together (same number or one step apart).
+- **Works fully offline.** Everything is worked out on your computer; nothing is uploaded anywhere. Your songs are only read, never changed.
+- Songs are analyzed as soon as you add them, several at a time (about a second per song). Click a column header to sort, for example by BPM or by Camelot code.
+- **When the app isn't sure, it says so.** The Notes column shows, for example, "Could also be 85 BPM" (half or double speed is the most common mix-up with any BPM detector) or "Key unsure, could also be C major", and unsure values are greyed.
+- **BPM range** (top right): Automatic, or a range such as 70–140. With a range, every BPM is halved or doubled to fit, like the BPM range setting in DJ software. The list updates at once.
+- **Copy results** puts the list on the clipboard to paste into Excel or a document. **Save as CSV** saves it as a spreadsheet file in the `Reports` folder.
+- Very long files (DJ mixes) are analyzed for their first 10 minutes, and the Notes column says so.
+- Settings → Advanced → Run tests has a new **BPM & Key** test set.
+- **Needs one new package, numpy.** Install it once with `python -m pip install -r requirements.txt`. Without it, the rest of the app works and BPM & Key tells you how to install it.
+
 ## V2.7 — 5 December 2026
 
 - **New: Settings → Advanced → Run tests.** Runs the app's own automatic tests to check that the tools work on this computer: pick All tools, Download, Library & Tags, Convert, or App and shared parts. Progress shows in the bottom bar and under Activity (where you can also cancel), and the result appears under the button, with any failed tests listed. Tick **Include online tests** to also test a real download. The tests use test sounds in a temporary folder and never touch your settings, music or output folder. Needs `pytest` and `pytest-qt` (in `requirements.txt`).

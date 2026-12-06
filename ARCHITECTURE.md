@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V2.7 (5 December 2026).
+Last updated: V2.8 (6 December 2026).
 
 ---
 
@@ -33,13 +33,14 @@ Last updated: V2.7 (5 December 2026).
 
 ## 1. What the app is
 
-A desktop app (Python + Qt, using **PySide6**) with three tools and a Settings page:
+A desktop app (Python + Qt, using **PySide6**) with four tools and a Settings page:
 
 | Sidebar | Package | What it does |
 |---|---|---|
 | **Download** | `tools/downloader` | Downloads audio/video with **yt-dlp** from YouTube, SoundCloud and 1,000+ sites. Also *Download as album* and *SoundCloud artwork*. |
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
+| **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
 | **Settings** | `app/settings_page.py` | Output folder, program paths, speed, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
@@ -56,7 +57,8 @@ plain language.
   cold) just to start**. Never run it on the GUI thread or at startup.
 - `deno`: yt-dlp needs it for YouTube. The app only checks that it exists.
 
-**Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`; for tests
+**Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key only,
+imported lazily, see 8.4); for tests
 `pytest>=9.2`, `pytest-qt>=4.5`. Developed on Python 3.15.
 
 ---
@@ -69,7 +71,7 @@ plain language.
 | Make shortcuts | `python -m app.shortcut` (project folder) or `python -m app.shortcut --desktop` |
 | With a console (to see errors) | `python -m app.main` |
 | Open files straight into Library & Tags | `pythonw run.pyw file1.mp3 file2.flac` (any existing paths given are sent to Library) |
-| Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help` |
+| Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help`, `python -m tools.analyzer --help` |
 | Tests | `python -m pytest -q` (add `--online` for real downloads); or in the app: Settings → Advanced → Run tests |
 
 `run.pyw` only adds the project folder to `sys.path` and calls `app.main.main()`.
@@ -134,12 +136,20 @@ audio-multitool/
 │   │   ├── export_ui.py     ExportDialog (name, cover, Explicit, which tracks)
 │   │   ├── cli.py / __main__.py   python -m tools.library
 │   │   └── tests/           test_library.py, test_library_ui.py
-│   └── converter/
-│       ├── tool.py          TOOL = ToolSpec(id='converter', title='Convert', order=30, …)
-│       ├── logic.py         Options, presets → EncodeSettings, inspect, convert_many (no Qt)
-│       ├── ui.py            ConverterTab
-│       ├── cli.py / __main__.py   python -m tools.converter
-│       └── tests/           test_converter.py, test_converter_ui.py
+│   ├── converter/
+│   │   ├── tool.py          TOOL = ToolSpec(id='converter', title='Convert', order=30, …)
+│   │   ├── logic.py         Options, presets → EncodeSettings, inspect, convert_many (no Qt)
+│   │   ├── ui.py            ConverterTab
+│   │   ├── cli.py / __main__.py   python -m tools.converter
+│   │   └── tests/           test_converter.py, test_converter_ui.py
+│   └── analyzer/            "BPM & Key"
+│       ├── tool.py          TOOL = ToolSpec(id='analyzer', title='BPM & Key', order=40, …)
+│       ├── dsp.py           The math: tempo and key from samples (numpy only; no files, no Qt)
+│       ├── logic.py         Decode with ffmpeg, Result, Camelot, BPM ranges, analyze_many, CSV (no Qt)
+│       ├── ui.py            AnalyzerTab
+│       ├── cli.py / __main__.py   python -m tools.analyzer
+│       └── tests/           conftest.py (made-up music with known BPM/key), test_dsp.py,
+│                            test_analyzer.py, test_analyzer_ui.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -275,7 +285,7 @@ Group boxes, top to bottom:
 
 ### `app/selftest.py`
 - `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
-  `App and shared parts`).
+  `BPM & Key`, `App and shared parts`).
 - `command(suite, online)` → `[python, -m, pytest, <folders>, -v, --tb=short, --color=no, -p no:cacheprovider, (--online)]`.
   `python()` swaps `pythonw.exe` for `python.exe`.
 - `run(job, suite, online)`: runs pytest via `proc.stream(..., cwd=ROOT)`, parses
@@ -316,8 +326,8 @@ pointing at `pythonw.exe run.pyw`, in the project folder and optionally on the r
 
 ### `core/safety.py`
 - Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
-  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` and `Reports` are
-  defined but currently unused; export reports go into the export's own folder.)
+  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
+  export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
 - `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
   trailing dots/spaces, length). Valid names are returned unchanged.
 - `resolve(path)`: `Path.resolve()` but never the `\\?\C:\…` long form (Windows sometimes
@@ -339,8 +349,9 @@ pointing at `pythonw.exe run.pyw`, in the project folder and optionally on the r
 - `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')`.
 - `exe(name)`: Settings path if set (must exist), else `shutil.which` (cached per PATH;
   re-checked if the file disappeared). Raises `ToolMissing` with a helpful message.
-- `run(args, cancel=, timeout=, check=)`: run to completion; UTF-8 decode; `ProcessFailed` with
-  the last lines of stderr.
+- `run(args, cancel=, timeout=, check=, text=True)`: run to completion; UTF-8 decode
+  (`text=False`: stdout stays bytes, e.g. raw PCM from ffmpeg); `ProcessFailed` with the last
+  lines of stderr.
 - `stream(args, on_stdout=, on_stderr=, cancel=, cwd=)`: line-by-line callbacks (stderr on a
   helper thread); returns exit code; `Cancelled` if cancelled.
 - Always: no shell, `CREATE_NO_WINDOW`, `PYTHONUTF8=1`, stdin closed.
@@ -365,6 +376,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
 
 ### `core/media.py` (ffprobe, read-only)
+`MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
+recursively, no duplicates; used by Convert and BPM & Key).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`, `decoded_samples`,
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
 hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
@@ -534,6 +547,58 @@ order), `capabilities_text`.
 Cancel, Open folder, Send to Library. On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`).
 
+### 8.4 BPM & Key (`tools/analyzer`)
+
+Finds tempo, key and Camelot code. **Fully offline**: ffmpeg decodes, numpy computes, nothing
+goes over the network. Sources are only read; the only file written is an optional CSV.
+
+**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`).
+
+**`dsp.py`** (numpy only, mono float32 at `RATE` = 22050 Hz):
+- **Tempo** (`estimate_tempo → Tempo(bpm, strength, alternative)`):
+  1. `onset_curve`: STFT 1024/hop 256 (86 frames/s) → 36 log-spaced bands, `log1p(100·E)`,
+     positive frame-to-frame increase. Summed separately for **low (<200 Hz), middle
+     (200–2500) and high (>2500)** regions, each normalized so they get an equal say
+     (otherwise hi-hats outvote the kick and slow songs come out doubled). `MIN_FLUX`: a
+     steady tone has no onsets → no BPM.
+  2. Coarse score on a 0.25-BPM grid, 50–220: `sqrt(repeat × fourier) × prior`. `repeat` =
+     autocorrelation at the beat length (also high at half tempo); `fourier` = average
+     12-s-window Fourier tempogram (also high at double tempo); both high only at the beat.
+     `prior` = log-Gaussian around 120 BPM (1 octave). `strength` = repeat at the winner;
+     below `NO_BEAT` (0.1) → no BPM.
+  3. Refine ±1.5 BPM in 0.01 steps with `_pulse`: one zero-padded 2²⁰-point FFT of the whole
+     onset curve, magnitudes at the tempo and its 2nd–4th multiples. Within 0.05 of a whole
+     number → snapped (most produced music is at whole BPMs).
+  4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
+     and inside 70–180 → shown as "Could also be …".
+- **Key** (`estimate_key → Key(tonic, minor, score, margin, runner_up, tuning_cents)`):
+  STFT 16384/hop 4096 (1.35 Hz bins), 52–2000 Hz. `estimate_tuning`: weighted circular mean of
+  the 60 strongest spectral peaks' offset from equal temperament (A = 440 Hz). `chroma`: bins
+  folded into 12 pitch classes with a triangular weight (0 at a quarter-tone), √magnitude.
+  `key_scores`: Pearson correlation with the 24 rotated **Sha'ath (KeyFinder) profiles**
+  (`MAJOR_PROFILE`, `MINOR_PROFILE`). `margin` = best − second best.
+- Speed: ~1 s for a 10-minute song (all FFTs; profiled).
+
+**`logic.py`:** `check_ready`/`_dsp` (import `dsp` lazily; a missing numpy becomes a
+`MultitoolError` with the install command), `decode` (ffmpeg → `-map 0:a:0 -ac 1 -ar 22050
+-f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`),
+`analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
+`analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
+found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
+language), `fold` / **`in_range`** (applies the BPM range at display time, so changing the
+range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), `camelot`
+(C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
+(128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
+Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo; a sortable
+table (`COLUMNS`: File, BPM, Key, Camelot, Notes; `_Cell` sorts by `SORT_ROLE`: numbers,
+Camelot order; rows found by the entry id in `ID_ROLE`, since sorting moves them; no sort until
+a header is clicked, so the added order is kept); Open folder (Reports), Copy results, Save as
+CSV, Cancel, Analyze. **Added songs are analyzed automatically**; Analyze re-runs the selected
+songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
+error colour. Results arrive per song through `_Relay.result`.
+
 ---
 
 ## 9. Threads and background jobs
@@ -564,7 +629,7 @@ job (`ask_before_close=False`).
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\Audio Multitool\settings.json` (top-level keys + `downloader`, `converter` sections) |
+| Settings | `%APPDATA%\Audio Multitool\settings.json` (top-level keys + `downloader`, `converter`, `analyzer` sections) |
 | Download history | `%APPDATA%\Audio Multitool\download-archive.txt`, `video-archive.txt` |
 | Output folder | Default `%USERPROFILE%\Music\Audio Multitool` (Settings → Output folder) |
 | Manifest of created files | `<output>\.multitool-manifest.json` |
@@ -572,7 +637,8 @@ job (`ask_before_close=False`).
 | App icon | `assets\Audio Multitool.ico` (generated) |
 
 Output subfolders in use: `Downloads` (audio, playlists in subfolders), `Videos`, `Albums`,
-`Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>` (+ reports).
+`Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>` (+ reports),
+`Reports` (BPM & Key CSV lists).
 
 Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore`).
 
@@ -594,6 +660,8 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
   Change a role at runtime with `widgets.set_role`.
 - Font `'Segoe UI Variable Text', 'Segoe UI'` 10pt. Sidebar icons are glyphs from the Windows
   icon fonts `Segoe Fluent Icons` / `Segoe MDL2 Assets` (`ICONS` map); empty if missing.
+  BPM & Key uses the stopwatch glyph (U+E916). New pages reuse the existing roles and palette
+  (e.g. "unsure" values in `DIM`, errors in `ERROR`); no new colours.
 - App icon drawn in code (`_draw_icon`: dark disc, teal ring, white note), `app_icon()`
   (cached QIcon), `save_ico()` (multi-size .ico for the shortcut).
 
@@ -601,7 +669,7 @@ Nothing of the user's (settings, music, shortcuts, icons) is in git (`.gitignore
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~45 s, 205 tests + 3 skipped), `--online` for real downloads,
+- Run: `python -m pytest -q` (~45 s, 243 tests + 3 skipped), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -713,6 +781,15 @@ Testing must happen on the Mac itself (Claude Code on the MacBook in the cloned 
   (the export report says so).
 - **pythonw has no console**: anything that needs output (pytest from Run tests) uses
   `python.exe`.
+- **BPM: half/double tempo is the classic mistake.** Hi-hats on every 8th note make a 90 BPM
+  song look like 180. The fixes that worked: give low/middle/high sounds an equal say in the
+  onset curve, combine autocorrelation (biased slow) with the Fourier tempogram (biased fast),
+  a prior around 120 BPM, and say "Could also be …" plus the BPM range setting for the rest.
+  A ±1-frame tolerance on the autocorrelation made the coarse guess land several BPM off;
+  the whole-song `_pulse` FFT is what gives 0.01 BPM precision. Made-up test grooves with
+  white-noise hi-hats as loud as the kick are unrealistic (even people hear double time).
+- **numpy is imported only inside the analysis job** (`logic._dsp`), never at start-up
+  (start-up rule) and so the rest of the app works without it.
 - **Packaging as an .exe was considered and declined** (owner only uses it themselves). If
   ever needed: PyInstaller **one-folder** (one-file would unpack on every start and undo the
   start-up speed); Run tests won't work in a packaged build.

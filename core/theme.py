@@ -59,7 +59,7 @@ CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['dan
 
 FONT = "'Segoe UI Variable Text', 'Segoe UI'"
 ICON_FONT = ['Segoe Fluent Icons', 'Segoe MDL2 Assets']   # built into Windows 10/11
-ICONS = {'downloader': '', 'library': '', 'converter': '', 'audiotools': '',
+ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': '', 'audiotools': '',
          'health': '', 'settings': '', 'activity': '', 'warning': ''}
 
 

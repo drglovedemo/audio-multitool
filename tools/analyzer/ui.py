@@ -1,0 +1,373 @@
+"""BPM & Key tab: a list of songs with their tempo, key and Camelot code."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView,
+                               QMessageBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from core import safety, theme
+from core.errors import Cancelled
+from core.toolkit import Context
+from core.widgets import EmptyHint, button, label, page, show_in_explorer, style_table
+
+from . import logic
+
+COLUMNS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']
+FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMNS))
+ID_ROLE = Qt.ItemDataRole.UserRole
+SORT_ROLE = Qt.ItemDataRole.UserRole + 1
+WAITING, NOT_DONE = 'Waiting', 'Not analyzed'
+
+
+class _Cell(QTableWidgetItem):
+    """A table cell that sorts by its sort key (numbers as numbers, keys in Camelot order)."""
+
+    def __lt__(self, other):
+        mine, theirs = self.data(SORT_ROLE), other.data(SORT_ROLE)
+        if mine is None or theirs is None:
+            return super().__lt__(other)
+        return mine < theirs
+
+
+class _Relay(QObject):
+    result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
+
+
+class _Entry:
+    def __init__(self, path: Path):
+        self.path = path
+        self.result: logic.Result | None = None
+        self.error = ''
+
+
+class AnalyzerTab(QWidget):
+    def __init__(self, ctx: Context):
+        super().__init__()
+        page(self)
+        self.ctx = ctx
+        self.entries: dict[int, _Entry] = {}
+        self._next_id = 0
+        self.job = None
+        self._busy = False
+        self._queued: set[int] = set()      # songs waiting for, or in, the running analysis
+        self._failure = ''
+        self.relay = _Relay()
+        self.relay.result.connect(self._show_result)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setSpacing(12)
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        self.add_files_button = button('Add files…', self.add_files)
+        top.addWidget(self.add_files_button)
+        self.add_folder_button = button('Add folder…', self.add_folder)
+        top.addWidget(self.add_folder_button)
+        self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected songs off the list.')
+        top.addWidget(self.remove_button)
+        self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
+        top.addWidget(self.clear_button)
+        top.addStretch()
+        top.addWidget(label('BPM range'))
+        self.range_box = QComboBox()
+        self.range_box.addItems(list(logic.RANGES))
+        self.range_box.setCurrentText(logic.options()['bpm_range'])
+        self.range_box.setToolTip('Automatic shows each song at the speed it most likely feels like.\n'
+                                  'A range halves or doubles every BPM to fit (85 or 170 becomes 85 in 70–140),\n'
+                                  'like the BPM range setting in DJ software.')
+        self.range_box.currentTextChanged.connect(self._range_changed)
+        top.addWidget(self.range_box)
+        layout.addLayout(top)
+
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
+        style_table(self.table)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSortingEnabled(True)
+        self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
+        for column, width in ((FILE, 420), (BPM, 90), (KEY, 120), (CAMELOT, 90)):
+            self.table.setColumnWidth(column, width)
+        self.table.horizontalHeader().setSectionResizeMode(NOTES, QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeaderItem(CAMELOT).setToolTip(
+            'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
+            '(8A–8B), mix well.')
+        self.table.doubleClicked.connect(self._reveal)
+        EmptyHint(self.table, 'Add songs to find their BPM and key — or drop them on this window.')
+        layout.addWidget(self.table, 1)
+
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        self.status = label('', 'dim')
+        actions.addWidget(self.status, 1)
+        actions.addWidget(button('Open folder', lambda: show_in_explorer(self.ctx.guard().folder(safety.REPORTS)),
+                                 'ghost', 'Open the “Reports” folder, where saved lists go.'))
+        self.copy_button = button('Copy results', self.copy_results, 'ghost',
+                                  'Copy the list (in its current order) to paste into Excel, Numbers or a document.')
+        actions.addWidget(self.copy_button)
+        self.save_button = button('Save as CSV', self.save_csv, 'ghost',
+                                  'Save the list as a spreadsheet file in the “Reports” folder.')
+        actions.addWidget(self.save_button)
+        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        actions.addWidget(self.cancel_button)
+        self.start_button = button('Analyze', self.start, 'primary',
+                                   'Analyzes the selected songs, or every song that has no result yet.\n'
+                                   'Songs you add are analyzed automatically.')
+        actions.addWidget(self.start_button)
+        layout.addLayout(actions)
+        self._set_enabled()
+
+    # ----- state -----
+    def busy(self) -> bool:
+        return self._busy
+
+    def _set_busy(self, busy):
+        self._busy = busy
+        self._set_enabled()
+
+    def _set_enabled(self):
+        has_rows = bool(self.entries)
+        has_results = any(e.result for e in self.entries.values())
+        for widget in (self.add_files_button, self.add_folder_button, self.remove_button, self.clear_button):
+            widget.setEnabled(not self._busy)
+        self.start_button.setEnabled(not self._busy and has_rows)
+        self.copy_button.setEnabled(has_results)
+        self.save_button.setEnabled(has_results and not self._busy)
+        self.cancel_button.setVisible(self._busy)
+
+    # ----- rows -----
+    def _row_of(self, entry_id: int) -> int:
+        for row in range(self.table.rowCount()):
+            if self.table.item(row, FILE).data(ID_ROLE) == entry_id:
+                return row
+        return -1
+
+    def _ids(self, rows) -> list[int]:
+        return [self.table.item(row, FILE).data(ID_ROLE) for row in rows]
+
+    def _selected_rows(self) -> list[int]:
+        return sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+
+    def _fill_row(self, row: int, entry_id: int):
+        """Show an entry's result in the current BPM range (sorting paused by the caller)."""
+        entry = self.entries[entry_id]
+        result = logic.in_range(entry.result, self.range_box.currentText()) if entry.result else None
+        cells = [self.table.item(row, c) for c in range(len(COLUMNS))]
+        for cell in cells[BPM:]:
+            cell.setForeground(QColor(theme.TEXT))
+            cell.setToolTip('')
+        if result is None:
+            cells[BPM].setText('')
+            cells[BPM].setData(SORT_ROLE, (1, 0.0))
+            cells[KEY].setText('')
+            cells[KEY].setData(SORT_ROLE, logic.camelot_order(''))
+            cells[CAMELOT].setText('')
+            cells[CAMELOT].setData(SORT_ROLE, logic.camelot_order(''))
+            cells[NOTES].setText(entry.error or (WAITING if entry_id in self._queued else NOT_DONE))
+            cells[NOTES].setToolTip(entry.error)
+            cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.DIM))
+            return
+        cells[BPM].setText(result.bpm_text() or '—')
+        cells[BPM].setData(SORT_ROLE, (0, result.bpm) if result.bpm is not None else (1, 0.0))
+        cells[KEY].setText(result.key or '—')
+        cells[CAMELOT].setText(result.camelot or '—')
+        for column in (KEY, CAMELOT):
+            cells[column].setData(SORT_ROLE, logic.camelot_order(result.camelot))
+        if not result.bpm_sure:
+            cells[BPM].setForeground(QColor(theme.DIM))
+        if not result.key_sure:
+            for column in (KEY, CAMELOT):
+                cells[column].setForeground(QColor(theme.DIM))
+        notes = result.notes()
+        cells[NOTES].setText(' · '.join(notes))
+        cells[NOTES].setToolTip('\n'.join(notes))
+        cells[NOTES].setForeground(QColor(theme.DIM))
+
+    def _refresh_rows(self, ids=None):
+        self.table.setSortingEnabled(False)
+        for row in range(self.table.rowCount()):
+            entry_id = self.table.item(row, FILE).data(ID_ROLE)
+            if ids is None or entry_id in ids:
+                self._fill_row(row, entry_id)
+        self.table.setSortingEnabled(True)
+
+    def _range_changed(self, text):
+        logic.save_options(bpm_range=text)
+        self._refresh_rows()
+
+    # ----- adding files -----
+    def accept_files(self, paths):
+        self.load(paths)
+
+    def add_files(self):
+        files, _ = QFileDialog.getOpenFileNames(
+            self, 'Add songs', '',
+            'Audio and video files (' + ' '.join('*' + e for e in sorted(logic.MEDIA_EXTENSIONS)) + ');;All files (*.*)')
+        if files:
+            self.load(files)
+
+    def add_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, 'Add the songs in this folder (and subfolders)')
+        if folder:
+            self.load([folder])
+
+    def load(self, paths):
+        """Add files and folders to the list, then analyze the new songs."""
+        if self._busy:
+            self.status.setText('Wait for the current analysis to finish before adding songs.')
+            return
+        self.job = self.ctx.jobs.submit(f'Find songs in {len(paths)} item(s)', 'BPM & Key',
+                                        lambda job: logic.collect(paths), on_done=self._loaded)
+        self._set_busy(True)
+
+    def _loaded(self, found):
+        self._set_busy(False)
+        if found is None:
+            return
+        files, skipped = found
+        known = {str(e.path).casefold() for e in self.entries.values()}
+        new_ids = []
+        self.table.setSortingEnabled(False)
+        for path in files:
+            if str(path).casefold() in known:
+                continue
+            entry_id = self._next_id
+            self._next_id += 1
+            self.entries[entry_id] = _Entry(path)
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            for column in range(len(COLUMNS)):
+                self.table.setItem(row, column, _Cell())
+            name = self.table.item(row, FILE)
+            name.setText(path.name)
+            name.setToolTip(str(path))
+            name.setData(ID_ROLE, entry_id)
+            name.setData(SORT_ROLE, path.name.casefold())
+            self._fill_row(row, entry_id)
+            new_ids.append(entry_id)
+        self.table.setSortingEnabled(True)
+        self._set_enabled()
+        if skipped:
+            QMessageBox.information(self, 'Skipped', '\n'.join(skipped[:40]))
+        if new_ids:
+            self.analyze(new_ids)
+        elif files:
+            self.status.setText('These songs are already in the list.')
+
+    # ----- analyzing -----
+    def start(self):
+        rows = self._selected_rows()
+        ids = self._ids(rows) if rows else [i for i, e in self.entries.items() if e.result is None]
+        if not ids:
+            self.status.setText('Every song already has a result. Select songs to analyze them again.')
+            return
+        self.analyze(ids)
+
+    def analyze(self, ids: list[int]):
+        if self._busy or not ids:
+            return
+        paths = [self.entries[i].path for i in ids]
+        relay = self.relay
+        for entry_id in ids:
+            self.entries[entry_id].result = None
+            self.entries[entry_id].error = ''
+        self._queued = set(ids)
+        self._failure = ''
+        self._refresh_rows(self._queued)
+
+        def work(job):
+            logic.check_ready()
+            done = []
+
+            def finished(index, outcome):
+                relay.result.emit(ids[index], outcome)
+                done.append(index)
+                job.report(len(done) / len(paths) * 100, f'{len(done)} of {len(paths)}: {paths[index].name}')
+
+            outcomes = logic.analyze_many(paths, cancel=job.token, on_result=finished)
+            return sum(1 for o in outcomes if isinstance(o, logic.Result))
+
+        self.job = self.ctx.jobs.submit(f'Find BPM and key of {len(paths)} song(s)', 'BPM & Key', work,
+                                        on_done=lambda count: self._analyzed(count, len(paths)),
+                                        on_failed=self._failed)
+        self._set_busy(True)
+        self.status.setText(f'Analyzing {len(paths)} song(s)…')
+
+    def _show_result(self, entry_id, outcome):
+        entry = self.entries.get(entry_id)
+        if entry is None:
+            return
+        if isinstance(outcome, logic.Result):
+            entry.result = outcome
+        elif not isinstance(outcome, Cancelled):
+            entry.error = str(outcome)
+        self._queued.discard(entry_id)
+        self._refresh_rows({entry_id})
+        self._set_enabled()
+
+    def _analyzed(self, count, total):
+        self._set_busy(False)
+        queued, self._queued = self._queued, set()
+        self._refresh_rows(queued)
+        if count is None:
+            self.status.setText(self._failure or 'Analysis stopped. Click Analyze to finish the remaining songs.')
+            return
+        failed = total - count
+        self.status.setText(f'Analyzed {count} song(s).' + (f' {failed} could not be read — see Notes.' if failed else ''))
+
+    def _failed(self, message):
+        self._failure = message
+        self.status.setText(message)
+
+    def cancel(self):
+        if self.job is not None:
+            self.job.cancel()
+
+    # ----- list actions -----
+    def remove_selected(self):
+        for row in reversed(self._selected_rows()):
+            del self.entries[self.table.item(row, FILE).data(ID_ROLE)]
+            self.table.removeRow(row)
+        self._set_enabled()
+
+    def clear_list(self):
+        self.table.setRowCount(0)
+        self.entries.clear()
+        self._set_enabled()
+
+    def _reveal(self, index):
+        entry = self.entries.get(self.table.item(index.row(), FILE).data(ID_ROLE))
+        if entry is not None:
+            show_in_explorer(entry.path)
+
+    def shown_results(self) -> list[logic.Result]:
+        """Results in the table's current order and BPM range."""
+        bpm_range = self.range_box.currentText()
+        results = []
+        for entry_id in self._ids(range(self.table.rowCount())):
+            result = self.entries[entry_id].result
+            if result is not None:
+                results.append(logic.in_range(result, bpm_range))
+        return results
+
+    def copy_results(self):
+        results = self.shown_results()
+        if results:
+            QApplication.clipboard().setText(logic.as_text(results))
+            self.status.setText(f'Copied {len(results)} result(s). Paste them into a spreadsheet or document.')
+
+    def save_csv(self):
+        results = self.shown_results()
+        if not results or self._busy:
+            return
+        guard = self.ctx.guard()
+        self.job = self.ctx.jobs.submit('Save BPM and key list', 'BPM & Key', lambda job: logic.save_csv(results, guard),
+                                        on_done=self._saved, on_failed=self._failed)
+        self._set_busy(True)
+
+    def _saved(self, path):
+        self._set_busy(False)
+        if path is not None:
+            self.status.setText(f'Saved “{path.name}” in {safety.REPORTS}.')
