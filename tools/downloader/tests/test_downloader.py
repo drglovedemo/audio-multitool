@@ -311,7 +311,7 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     seen = []
 
     def fake_download(request, guard, on_update, log, cancel):
-        seen.append(request.use_history)
+        seen.append((request.use_history, request.new_copy))
         if request.use_history:
             item = logic.Item(id='1', title='Song', status='Skipped: downloaded before', progress=100.0)
             on_update(item)
@@ -326,9 +326,9 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     assert tab.table.item(0, 1).text() == '0 downloaded, 1 downloaded before'
-    tab.download_again(tab.batch_urls[0])
+    tab.download_again(0)
     qtbot.waitUntil(lambda: len(seen) == 2 and tab.start_button.isEnabled(), timeout=10000)
-    assert seen == [True, False]
+    assert seen == [(True, False), (False, True)]      # again: no history, a new copy if the file is there
     assert tab.table.item(tab.url_rows[1], 1).text() == '1 downloaded'
 
 

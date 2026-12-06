@@ -11,7 +11,7 @@ For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists c
 
 | Tool | What it does |
 |---|---|
-| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; the **Force download** button gets them again. |
+| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists. Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. These never skip: if the old file is still there, the new one is saved next to it as "name (1)". |
 | ↳ Download as album | Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first. |
 | ↳ SoundCloud artwork | Saves only the full-size cover art from SoundCloud tracks, sets or profiles into `Artwork`. |
 | **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |

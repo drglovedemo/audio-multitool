@@ -5,6 +5,7 @@ yt-dlp is never run: ``logic.download`` (or the program's output) is replaced by
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from core import details
@@ -171,7 +172,8 @@ def test_send_uses_only_rows_in_the_list_and_clear_resets_it(qtbot, tab, monkeyp
     assert tab.send_button.text() == 'Send all to Library (2)'
     tab.send_to_library()
     assert sorted(sent[-1]) == [str(tmp_path / 'b.m4a'), str(tmp_path / 'c.m4a')]   # batch A never comes back
-    song_row = max(tab.rows.values())                  # the song row under the last link (c)
+    song_row = next(r for r in tab.rows.values()      # links run in parallel: find c's song row by its file
+                    if tab.table.item(r, 5).data(Qt.ItemDataRole.UserRole) == str(tmp_path / 'c.m4a'))
     tab.table.selectRow(song_row)
     assert tab.send_button.text() == 'Send selected to Library (1)'
     tab.send_to_library()
