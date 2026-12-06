@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.9 — 6 December 2026
+
+- **The app now runs on a Mac as well as on Windows.** One set of files for both; the Windows version works exactly as before.
+- **Mac start-up:** run `python -m app.shortcut` once and you get **Audio Multitool.app** in the project folder. Double-click it, or drag it to the Dock or the Applications folder. It shows the app's own icon and name. (`python -m app.shortcut --desktop` also puts one on the Desktop.) If the app ever fails to start, its messages are in `~/Library/Logs/Audio Multitool.log`.
+- **On a Mac,** "Open folder" and "Show in Finder" open Finder, settings are kept in `~/Library/Application Support/Audio Multitool`, text is sized to look the same as on Windows, and the sidebar icons are drawn by the app (the Windows icon font doesn't exist on a Mac).
+- **Cancel now stops everything on a Mac.** Cancelling a download also stops the ffmpeg that yt-dlp had started.
+- The app finds ffmpeg, yt-dlp and deno in Homebrew's folders even when it is opened by double-click.
+- **Update yt-dlp** now also works when yt-dlp was installed with pip (the usual way on a Mac): it updates through pip. If the app can't tell how yt-dlp was installed, it shows the exact command to run.
+- Invisible `._song.mp3` copies that Macs leave on some drives are no longer picked up as songs when you add a folder.
+- Where a button or hint mentions a key or program, it names the right one for the computer ("Option" instead of "Alt", "Finder" instead of "Explorer").
+- The Ogg Vorbis preset only appears if ffmpeg has the `libvorbis` encoder. Homebrew's ffmpeg doesn't, so on this Mac Ogg Vorbis is simply not offered in Convert (Opus, FLAC, MP3 and the others work).
+- Tests: new tests for the Mac-specific parts; the tests no longer need `libvorbis` and no longer fail on the Mac for a Windows-style test path.
+
 ## V2.8 — 6 December 2026
 
 - **New section: BPM & Key** (in the sidebar, under Convert). Add songs or a whole folder, or drop them on the window, and each song gets its:

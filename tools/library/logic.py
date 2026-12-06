@@ -81,7 +81,7 @@ def collect(paths) -> tuple[list[Path], list[str], bool]:
         path = Path(raw)
         if path.is_dir():
             from_folder = True
-            candidates = sorted((p for p in path.rglob('*') if p.is_file()), key=lambda p: str(p).casefold())
+            candidates = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._')), key=lambda p: str(p).casefold())
         elif path.is_file():
             candidates = [path]
         else:

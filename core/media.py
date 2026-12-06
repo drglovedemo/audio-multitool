@@ -20,7 +20,7 @@ def collect(paths) -> tuple[list[Path], list[str]]:
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
-            found = sorted((p for p in path.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA_EXTENSIONS),
+            found = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._') and p.suffix.lower() in MEDIA_EXTENSIONS),
                            key=lambda p: str(p).casefold())
         elif path.is_file():
             found = [path]

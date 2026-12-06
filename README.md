@@ -1,6 +1,6 @@
 # Audio Multitool
 
-One Windows app for downloading, tagging and converting audio, and finding the BPM and key of songs. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
+One app (Windows and Mac) for downloading, tagging and converting audio, and finding the BPM and key of songs. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
 
 **Your original files are never changed.** Everything the app makes is written as a new file in its own output folder.
 
@@ -22,7 +22,7 @@ Files can be passed between tools with the **Send to** buttons.
 
 ## Output folder
 
-By default this is `Music\Audio Multitool` in your user folder. You can change it in Settings. Inside it:
+By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings. Inside it:
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
 
@@ -46,6 +46,28 @@ By default this is `Music\Audio Multitool` in your user folder. You can change i
    ```powershell
    python -m app.shortcut --desktop
    ```
+
+## Setup (Mac)
+
+1. Install [Homebrew](https://brew.sh/) if you don't have it, then in Terminal:
+   ```bash
+   brew install python ffmpeg yt-dlp deno
+   ```
+   (Python 3.12 or newer. Homebrew's ffmpeg has no Ogg Vorbis encoder, so Convert doesn't offer Ogg Vorbis; everything else works.)
+2. In Terminal, go to the project folder and set up its own Python environment:
+   ```bash
+   cd path/to/audio-multitool
+   python3 -m venv .venv
+   .venv/bin/python -m pip install -r requirements.txt
+   ```
+3. Make the double-click app:
+   ```bash
+   .venv/bin/python -m app.shortcut --desktop
+   ```
+   This creates **Audio Multitool.app** (in the project folder and on the Desktop). Double-click it, or drag it to the Dock. If you move or rename the project folder, run this command again. If the app doesn't start, look at `~/Library/Logs/Audio Multitool.log`.
+4. Check everything works: in the app, Settings → Advanced → Run tests.
+
+To start with the console visible (to see errors): `.venv/bin/python -m app.main`.
 
 ## Command line
 

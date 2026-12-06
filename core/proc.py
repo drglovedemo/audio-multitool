@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import subprocess
 import threading
 from pathlib import Path
@@ -17,6 +18,9 @@ from . import settings
 from .errors import Cancelled, ProcessFailed, ToolMissing
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+# Start every program with no console window (Windows) or as the leader of its own process group
+# (Mac), so that cancelling can stop the program together with everything it started.
+_POPEN_EXTRA = {'creationflags': NO_WINDOW} if os.name == 'nt' else {'start_new_session': True}
 TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
 
 
@@ -59,6 +63,11 @@ def kill_tree(process: subprocess.Popen):
     if os.name == 'nt':
         subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
                        capture_output=True, creationflags=NO_WINDOW)
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)      # the program and everything it started
+        except (ProcessLookupError, PermissionError):
+            pass
     if process.poll() is None:
         process.kill()
 
@@ -116,7 +125,7 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
         cancel.check()
     try:
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env())
+                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
     except OSError as error:
         raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
     if cancel:
@@ -150,7 +159,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
         cancel.check()
     try:
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env(), cwd=cwd,
+                                   stderr=subprocess.PIPE, env=_env(), cwd=cwd, **_POPEN_EXTRA,
                                    text=True, encoding='utf-8', errors='replace', bufsize=1)
     except OSError as error:
         raise ToolMissing(f'Cannot start {args[0]}: {error}') from error

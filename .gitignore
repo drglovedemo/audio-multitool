@@ -7,6 +7,10 @@ __pycache__/
 settings.json
 *.lnk
 *.ico
+*.icns
+*.app/
+.venv/
+.DS_Store
 
 # Never commit music, video or pictures. Tests generate their own fixtures in a
 # temporary folder, and the app writes its output outside this repository.

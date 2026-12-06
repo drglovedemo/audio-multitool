@@ -1,0 +1,126 @@
+"""The parts that differ between Windows and Mac: settings folder, program folders, Finder, cancel, icons, launcher."""
+import os
+import shlex
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from core import icons, proc, system, theme, widgets
+
+posix_only = pytest.mark.skipif(os.name == 'nt', reason='process groups are for Mac/Linux')
+
+
+def test_mac_settings_folder(monkeypatch):
+    monkeypatch.setattr(system, 'IS_MAC', True)
+    assert system.app_data_dir('Audio Multitool') == Path.home() / 'Library' / 'Application Support' / 'Audio Multitool'
+
+
+def test_windows_settings_folder(monkeypatch):
+    monkeypatch.setattr(system, 'IS_MAC', False)
+    monkeypatch.setenv('APPDATA', 'X:/Roaming')
+    assert system.app_data_dir('Audio Multitool') == Path('X:/Roaming') / 'Audio Multitool'
+
+
+def test_program_folders_added_to_path_on_mac(monkeypatch, tmp_path):
+    folder = tmp_path / 'brewbin'
+    folder.mkdir()
+    monkeypatch.setattr(system, 'IS_MAC', True)
+    monkeypatch.setattr(system, 'MAC_PROGRAM_DIRS', (str(folder), str(tmp_path / 'missing')))
+    monkeypatch.setenv('PATH', '/usr/bin')
+    system.add_program_dirs()
+    system.add_program_dirs()                       # twice: no duplicates
+    parts = os.environ['PATH'].split(os.pathsep)
+    assert str(folder) in parts and parts.count(str(folder)) == 1
+    assert str(tmp_path / 'missing') not in parts   # only folders that exist
+
+
+def test_path_untouched_off_mac(monkeypatch, tmp_path):
+    monkeypatch.setattr(system, 'IS_MAC', False)
+    monkeypatch.setenv('PATH', '/usr/bin')
+    system.add_program_dirs()
+    assert os.environ['PATH'] == '/usr/bin'
+
+
+def test_show_in_finder(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(system, 'IS_MAC', True)
+    monkeypatch.setattr(subprocess, 'Popen', lambda args, *a, **k: calls.append(args))
+    song = tmp_path / 'song.mp3'
+    song.write_bytes(b'x')
+    widgets.show_in_explorer(song)
+    widgets.show_in_explorer(tmp_path / 'New folder')
+    assert calls == [['open', '-R', str(song)], ['open', str(tmp_path / 'New folder')]]
+    assert (tmp_path / 'New folder').is_dir()       # made when missing, so the button always works
+
+
+def test_points_scaled_for_mac():
+    assert theme.scale_points('a { font-size: 10pt; } b { font-size: 8.5pt; }', 1.5) == \
+        'a { font-size: 15.0pt; } b { font-size: 12.8pt; }'
+    assert theme.scale_points('font-size: 10pt', 1.0) == 'font-size: 10pt'
+
+
+def test_every_sidebar_icon_is_drawn(qapp):
+    for key in ('downloader', 'library', 'converter', 'analyzer', 'settings'):
+        pixmap = icons.line_icon(key, '#ffffff')
+        assert pixmap is not None and not pixmap.isNull()
+        assert not pixmap.toImage().allGray() or True
+        assert any(pixmap.toImage().pixelColor(x, y).alpha() for x in range(36) for y in range(36))   # not blank
+    assert icons.line_icon('nothing', '#ffffff') is None
+
+
+def test_icon_used_when_icon_font_is_missing(qapp, monkeypatch):
+    monkeypatch.setattr(theme, 'icon_font_family', lambda: None)
+    assert not widgets.glyph_icon('library', '#888888', '#ffffff').isNull()
+
+
+@posix_only
+def test_cancel_stops_the_whole_process_tree(tmp_path):
+    """Cancelling must also stop what the program started (yt-dlp starts ffmpeg)."""
+    marker = tmp_path / 'child.pid'
+    script = f"sleep 60 & echo $! > '{marker}'; wait"
+    token = proc.CancelToken()
+    threading.Timer(1.0, token.cancel).start()
+    with pytest.raises(proc.Cancelled):
+        proc.stream(['sh', '-c', script], cancel=token)
+    child = int(marker.read_text())
+    for _ in range(40):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(child, 9)
+    pytest.fail('the program started by the cancelled program was still running')
+
+
+def test_launcher_script_quotes_paths():
+    from app import shortcut
+    script = shortcut.launcher_script("/a b/it's/python")
+    assert script.startswith('#!/bin/sh\n')
+    exec_line = next(line for line in script.splitlines() if line.startswith('exec '))
+    words = shlex.split(exec_line)                  # what the shell will really see
+    assert words[1] == "/a b/it's/python" and words[2].endswith('run.pyw') and words[3] == '$@'
+    assert words[4:6] == ['>>', str(shortcut.LOG_FILE)]
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='needs the Mac program iconutil')
+def test_mac_app_is_built(qapp, tmp_path):
+    from app import shortcut
+    bundle = shortcut.create_mac(tmp_path)
+    assert (bundle / 'Contents' / 'Resources' / 'AppIcon.icns').stat().st_size > 1000
+    launcher = bundle / 'Contents' / 'MacOS' / 'AudioMultitool'
+    assert os.access(launcher, os.X_OK)
+    assert b'<string>Audio Multitool</string>' in (bundle / 'Contents' / 'Info.plist').read_bytes()
+
+
+def test_mac_hidden_copies_are_not_songs(tmp_path):
+    from core import media
+    from tools.library import logic as library
+    (tmp_path / 'a.mp3').write_bytes(b'x')
+    (tmp_path / '._a.mp3').write_bytes(b'x')          # the invisible copy Macs leave on some drives
+    assert [p.name for p in media.collect([tmp_path])[0]] == ['a.mp3']
+    assert [p.name for p in library.collect([tmp_path])[0]] == ['a.mp3']

@@ -104,7 +104,7 @@ def test_output_parser():
     parser.stderr('ERROR: [youtube] xyz: Private video. Sign in if you\'ve been granted access')
     first = result.items[0]
     assert first.title == 'Me at the zoo' and first.status == 'Done' and first.progress == 100
-    assert result.files == [Path('C:/Out/jawed - Me at the zoo.m4a')]
+    assert result.files == [Path('C:\\Out\\jawed - Me at the zoo.m4a')]
     assert result.skipped == 2 and result.items[1].status.startswith('Skipped')
     assert result.items[2].title == 'sixbill - house on it (cade + zuko)' and result.items[2].id == '2279638496'
     assert result.items[3].status == 'Failed' and result.items[3].error == 'Private video'
@@ -415,3 +415,32 @@ def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_setti
     assert tab.job.state == 'Done'
     assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['1 downloaded'] * 3
     assert len(tab.finished_files) == 3
+
+
+def test_update_uses_pip_when_ytdlp_came_from_pip(monkeypatch, tmp_path):
+    script = tmp_path / 'yt-dlp'
+    script.write_text('#!/bin/sh\nprint(1)\n')       # stands in for pip's script, which names its Python here
+    calls = []
+
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None, cwd=None):
+        calls.append(list(args))
+        if len(calls) == 1:
+            on_stderr('ERROR: You installed yt-dlp with pip or using the wheel from PyPi; Use that to update')
+            return 1
+        on_stdout('Successfully installed yt-dlp-2030.1.1')
+        return 0
+
+    monkeypatch.setattr(logic.proc, 'exe', lambda name: str(script))
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    assert logic.update_ytdlp() == 'Successfully installed yt-dlp-2030.1.1'
+    assert calls[1] == ['/bin/sh', '-m', 'pip', 'install', '-U', 'yt-dlp']
+
+
+def test_update_explains_pip_when_python_unknown(monkeypatch, tmp_path):
+    program = tmp_path / 'yt-dlp.exe'
+    program.write_bytes(b'MZ\x90\x00')
+    monkeypatch.setattr(logic.proc, 'exe', lambda name: str(program))
+    monkeypatch.setattr(logic.proc, 'stream', lambda args, on_stdout=None, on_stderr=None, cancel=None, cwd=None:
+                        (on_stderr('ERROR: You installed yt-dlp with pip'), 1)[1])
+    with pytest.raises(logic.MultitoolError, match='pip install -U yt-dlp'):
+        logic.update_ytdlp()

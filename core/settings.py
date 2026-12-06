@@ -1,4 +1,5 @@
-"""User settings, stored as JSON in %APPDATA%\\Audio Multitool\\settings.json.
+"""User settings, stored as JSON in %APPDATA%\\Audio Multitool\\settings.json (Windows) or
+~/Library/Application Support/Audio Multitool/settings.json (Mac).
 
 Set the AUDIO_MULTITOOL_CONFIG environment variable to use a different file
 (the tests do this so they never touch your real settings).
@@ -10,6 +11,8 @@ import json
 import os
 import threading
 from pathlib import Path
+
+from . import system
 
 APP_NAME = 'Audio Multitool'
 
@@ -27,8 +30,7 @@ def config_path() -> Path:
     override = os.environ.get('AUDIO_MULTITOOL_CONFIG')
     if override:
         return Path(override)
-    base = os.environ.get('APPDATA') or str(Path.home())
-    return Path(base) / APP_NAME / 'settings.json'
+    return system.app_data_dir(APP_NAME) / 'settings.json'
 
 
 def _merge(defaults, saved):

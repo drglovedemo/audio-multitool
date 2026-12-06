@@ -1,0 +1,72 @@
+"""Which computer the app runs on, and the few things that differ between Windows and macOS."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+IS_WINDOWS = os.name == 'nt'
+IS_MAC = sys.platform == 'darwin'
+
+FILE_MANAGER = 'Finder' if IS_MAC else 'Explorer'     # the name shown on buttons and menus
+ALT_KEY = 'Option' if IS_MAC else 'Alt'                # the key Qt calls Alt
+
+# Programs installed with Homebrew or pip are not on the PATH of an app started from Finder.
+MAC_PROGRAM_DIRS = ('/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '~/.local/bin')
+
+
+def app_data_dir(app_name: str) -> Path:
+    """Where settings and download history live."""
+    if IS_MAC:
+        return Path.home() / 'Library' / 'Application Support' / app_name
+    return Path(os.environ.get('APPDATA') or str(Path.home())) / app_name
+
+
+def add_program_dirs() -> None:
+    """On a Mac, add the usual program folders to PATH (for this app and the programs it starts).
+
+    Without this, an app opened by double-click cannot find ffmpeg or deno, and yt-dlp cannot
+    find deno either, because Finder starts apps with a minimal PATH.
+    """
+    if not IS_MAC:
+        return
+    current = os.environ.get('PATH', '').split(os.pathsep)
+    wanted = [str(Path(sys.executable).parent)] + [os.path.expanduser(d) for d in MAC_PROGRAM_DIRS]
+    missing = [d for d in wanted if d not in current and os.path.isdir(d)]
+    if missing:
+        os.environ['PATH'] = os.pathsep.join(current + missing)
+
+
+def set_mac_app_name(name: str) -> None:
+    """Show ``name`` in the Mac menu bar and Dock instead of "Python" (Python's own bundle name).
+
+    Changes the app's name in memory only; nothing is written to disk. Failing only costs the name.
+    """
+    if not IS_MAC:
+        return
+    try:
+        import ctypes
+        import ctypes.util
+        objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library('objc'))
+        ctypes.cdll.LoadLibrary('/System/Library/Frameworks/Foundation.framework/Foundation')
+        objc.objc_getClass.restype = ctypes.c_void_p
+        objc.objc_getClass.argtypes = [ctypes.c_char_p]
+        objc.sel_registerName.restype = ctypes.c_void_p
+        objc.sel_registerName.argtypes = [ctypes.c_char_p]
+        send = objc.objc_msgSend
+
+        def call(target, selector, *args):
+            send.restype = ctypes.c_void_p
+            send.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + [ctypes.c_void_p] * len(args)
+            return send(target, objc.sel_registerName(selector.encode()), *args)
+
+        def string(text):
+            return call(objc.objc_getClass(b'NSString'), 'stringWithUTF8String:', text.encode())
+
+        bundle = call(objc.objc_getClass(b'NSBundle'), 'mainBundle')
+        info = call(bundle, 'infoDictionary')
+        if info:
+            for key in ('CFBundleName', 'CFBundleDisplayName'):
+                call(info, 'setObject:forKey:', string(name), string(key))
+    except Exception:
+        pass

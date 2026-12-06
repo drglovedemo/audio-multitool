@@ -15,6 +15,9 @@ def main(argv=None) -> int:
         # Own taskbar icon instead of Python's.
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('AudioMultitool.App')
+    from core import system
+    system.add_program_dirs()
+    system.set_mac_app_name('Audio Multitool')
     from PySide6.QtWidgets import QApplication
 
     from core.theme import QSS, app_icon

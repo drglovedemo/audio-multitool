@@ -26,12 +26,25 @@ FORMATS = {
     'm4a': ['-c:a', 'aac', '-b:a', '128k'],
     'flac': ['-c:a', 'flac'],
     'wav': ['-c:a', 'pcm_s16le'],
-    'ogg': ['-c:a', 'libvorbis'],
+    'ogg': ['-c:a', 'libvorbis'],      # see _ogg_fallback: some ffmpeg builds (Homebrew) lack libvorbis
     'opus': ['-c:a', 'libopus'],
     'wma': ['-c:a', 'wmav2'],
     'aiff': ['-c:a', 'pcm_s16be'],
     'aac': ['-c:a', 'aac', '-f', 'adts'],
 }
+
+
+def _ogg_fallback():
+    """Homebrew's ffmpeg has no libvorbis; ffmpeg's own (experimental) Vorbis encoder makes the test file."""
+    ffmpeg_path = shutil.which('ffmpeg')
+    if not ffmpeg_path:
+        return
+    listing = subprocess.run([ffmpeg_path, '-hide_banner', '-encoders'], capture_output=True, text=True).stdout
+    if 'libvorbis' not in listing:
+        FORMATS['ogg'] = ['-c:a', 'vorbis', '-strict', '-2']
+
+
+_ogg_fallback()
 
 
 def pytest_addoption(parser):

@@ -6,10 +6,13 @@ surfaces, borders, hover and selection shades are mixed from them.
 """
 from __future__ import annotations
 
+import re
 from functools import cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPixmap, QPolygonF
+
+from . import system
 
 
 # ---------- Palette ----------
@@ -57,7 +60,11 @@ BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['raised'], P['bord
 TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['primary'], P['primary']
 CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['danger'], P['primary']
 
-FONT = "'Segoe UI Variable Text', 'Segoe UI'"
+# On a Mac the system font is used (no font-family rule), and text sizes are scaled: Qt counts a
+# point as 1/72 inch on a Mac but 1/96 inch on Windows, so the same "10pt" would look much smaller.
+FONT = '' if system.IS_MAC else "font-family: 'Segoe UI Variable Text', 'Segoe UI'; "
+FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
+MONO = 'Menlo, monospace' if system.IS_MAC else "Consolas, 'Cascadia Mono', monospace"
 ICON_FONT = ['Segoe Fluent Icons', 'Segoe MDL2 Assets']   # built into Windows 10/11
 ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': '', 'audiotools': '',
          'health': '', 'settings': '', 'activity': '', 'warning': ''}
@@ -65,7 +72,7 @@ ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': 
 
 def build_qss(p: dict) -> str:
     return f"""
-* {{ font-family: {FONT}; font-size: 10pt; color: {p['text']}; }}
+* {{ {FONT}font-size: 10pt; color: {p['text']}; }}
 QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
 QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't black */
@@ -173,7 +180,7 @@ QTabBar::tab:hover {{ color: {p['text']}; }}
 /* bottom bar, menus, splitters */
 QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
 QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
-QPlainTextEdit#Log {{ font-family: Consolas, 'Cascadia Mono', monospace; font-size: 9pt;
+QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt;
     background: {p['background']}; }}
 QMenu {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
@@ -184,7 +191,14 @@ QMessageBox QLabel {{ min-width: 320px; }}
 """
 
 
-QSS = build_qss(PALETTE)
+def scale_points(qss: str, factor: float = FONT_SCALE) -> str:
+    """Multiply every 'NNpt' size in a style sheet (no change when the factor is 1)."""
+    if factor == 1:
+        return qss
+    return re.sub(r'(\d+(?:\.\d+)?)pt', lambda m: f'{float(m.group(1)) * factor:.1f}pt', qss)
+
+
+QSS = scale_points(build_qss(PALETTE))
 
 
 # ---------- icons ----------
@@ -261,3 +275,20 @@ def save_ico(path) -> bool:
     except OSError:
         return False
     return True
+
+
+def save_icns(path) -> bool:
+    """Write the .icns used by the Mac app (needs the `iconutil` program that comes with macOS)."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as temp:
+        iconset = Path(temp) / 'AppIcon.iconset'
+        iconset.mkdir()
+        for size in (16, 32, 128, 256, 512):
+            for scale in (1, 2):
+                name = f'icon_{size}x{size}{"@2x" if scale == 2 else ""}.png'
+                if not _draw_icon(size * scale).save(str(iconset / name), 'PNG'):
+                    return False
+        result = subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(path)], capture_output=True)
+        return result.returncode == 0
