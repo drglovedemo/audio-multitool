@@ -49,6 +49,12 @@ FILE_PRINT = 'after_move:MT_FILE %(filepath)j'
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 BROWSER_SETTING = 'Settings → Use sign-in from browser'
+COOKIE_LOCKED = (
+    'Close the browser completely, then try again: its sign-in data is locked. '
+    'On Windows, background browser processes may also need to exit. '
+    f'For a public link, choose None in {BROWSER_SETTING}; '
+    'if sign-in is needed, you can sign in to the site in Firefox and select Firefox there.'
+)
 COOKIE_ERRORS = [
     ('could not find', 'cookies database',
      f'Could not find the browser’s sign-in data. Check that the browser is installed and that you have '
@@ -56,9 +62,9 @@ COOKIE_ERRORS = [
     ('unsupported browser', '',
      f'yt-dlp does not know this browser. Choose another one in {BROWSER_SETTING}.'),
     ('could not copy', 'cookie database',
-     'The browser is keeping its sign-in data locked. Close the browser completely, then try again.'),
+     COOKIE_LOCKED),
     ('database is locked', '',
-     'The browser is keeping its sign-in data locked. Close the browser completely, then try again.'),
+     COOKIE_LOCKED),
     ('operation not permitted', 'cookies',
      'macOS did not allow reading Safari’s sign-in data. Open System Settings → Privacy & Security → Full Disk '
      f'Access and turn it on for the app that runs Audio Multitool, or choose another browser in {BROWSER_SETTING}.'),
@@ -390,7 +396,11 @@ class OutputParser:
         self.log(hide_cookies(line))
         # A sign-in problem can also arrive as a plain Python error line (e.g. Safari's PermissionError).
         cookie_trouble = cookie_error(line.translate(_APOSTROPHES).lower())
-        if line.startswith('ERROR:') or (cookie_trouble and cookie_trouble not in self.result.errors):
+        # yt-dlp may print the same browser failure again while unwinding its exception.
+        # It is one setup failure, not another failed song. Keep both raw lines in the log.
+        if cookie_trouble and cookie_trouble in self.result.errors and self.current is None:
+            return
+        if line.startswith('ERROR:') or cookie_trouble:
             message = friendly_error(line)
             self.result.errors.append(message)
             item = self.current
