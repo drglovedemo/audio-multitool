@@ -10,8 +10,8 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 2 done (6 December 2026, branch `player-2-page`, V3.45): the Player page is in the sidebar. The owner's
-listening check passed on the Mac and the Windows PC. Phases 0 and 1 are done. Next: phase 3.
+**Status:** phase 3 done (6 December 2026, branch `player-3-play-buttons`, V3.55): Play and Add to queue buttons are in Download,
+Library & Tags, Convert and BPM & Key. The owner's check passed on the Mac and the Windows PC. Phases 0-3 are done. Next: phase 4.
 
 ---
 
@@ -169,19 +169,19 @@ change volume; let a song end and see the next one start; close the window while
 
 ### Phase 3: Play buttons on the other tools  ·  **V3.55**
 
-- [ ] `core/bus.py`: add `play(paths)` (a new signal) and route it in `window.py` to the Player
+- [x] `core/bus.py`: add `play(paths)` (a new signal) and route it in `window.py` to the Player
       (`accept_files`-style, with "start playing now"). Tools only call the Bus; they never import
       the Player.
-- [ ] **Download:** a **Play** button on each finished song's row (the File cell area) and a
+- [x] **Download:** a **Play** button on each finished song's row (the File cell area) and a
       right-click **Play** entry. Appears only once the file exists. Playlist and album rows too.
-- [ ] **Library & Tags:** **Play** for the selected songs (button + right-click). Plays the file as
+- [x] **Library & Tags:** **Play** for the selected songs (button + right-click). Plays the file as
       it is on disk, so it says so if the song has unsaved edits (the tags shown are the saved ones).
-- [ ] **Convert** (finished outputs) and **BPM & Key** (the analyzed song): Play in the right-click
+- [x] **Convert** (finished outputs) and **BPM & Key** (the analyzed song): Play in the right-click
       menu and as a small button.
-- [ ] **Add to queue** next to **Play** (same menus), so a list can be built without interrupting.
-- [ ] Tests for each tool (the Bus signal is emitted with the right paths; a missing file is a
+- [x] **Add to queue** next to **Play** (same menus), so a list can be built without interrupting.
+- [x] Tests for each tool (the Bus signal is emitted with the right paths; a missing file is a
       plain message, not a crash).
-- [ ] Docs as in phase 2.
+- [x] Docs as in phase 2.
 
 **Check (ask the owner to run it and report back):** download a song, press Play on its row, hear it; send three songs from Library;
 check Add to queue; check that nothing else in those pages moved or got wider (a 1366×768 screen
@@ -361,3 +361,11 @@ Tests: 413 passed, 7 skipped on the Mac (22 new for the page and its logic). Loo
   songs loop forever with repeat all. It now resets only when a song plays to its end or the user presses a button.
 - **Not done on purpose (not in the phase):** drag-to-reorder in the list (the engine's `Queue.move` is ready), saving the list,
   a right-click menu, showing the output device's name.
+
+**Phase 3 (6 December 2026).** Play buttons built; 429 tests pass on the Mac (16 new). The owner's check (phase 3 section) was run afterwards:
+**both computers passed** (owner's report, 6 December 2026).
+- **Choices made:** Play does not switch to the Player page (you stay where you are; the page's status line confirms).
+  Library and BPM & Key get one **Play** button, and **Add to queue** lives in the right-click menu, to keep their bottom
+  rows from getting wider (the pages' minimum widths are exactly the same as before). Download gets a narrow extra column.
+- **Pre-existing, not touched:** the Download page's minimum width is about 1386 px (more than the 1080 px budget in section
+  16); it was like that before this phase.

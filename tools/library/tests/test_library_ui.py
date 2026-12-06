@@ -283,3 +283,21 @@ def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monke
     assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
     assert flac.status == 'Failed' and flac.changed and flac.path.parent == sources
     assert 'Saved 2 of 3' in tab.status.text()
+
+
+def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, sources):
+    load(qtbot, tab, [sources / 'tone.mp3'])
+    got = []
+    tab.ctx.bus.play.connect(lambda paths, now: got.append((paths, now)))
+    tab.play_selected()
+    assert got == [] and 'Select the songs' in tab.status.text()
+    select_rows(tab, [0])
+    tab.model.tracks[0].current['title'] = 'Changed but not saved'
+    tab.play_selected(True)
+    assert got == [([str(sources / 'tone.mp3')], True)]
+    assert '1 unsaved edit not included' in tab.status.text()
+    tab.play_selected(False)
+    assert got[-1] == ([str(sources / 'tone.mp3')], False)
+    (sources / 'tone.mp3').unlink()
+    tab.play_selected()
+    assert len(got) == 2 and 'could not be found' in tab.status.text()
