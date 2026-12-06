@@ -1,6 +1,7 @@
 # App
 PySide6>=6.12
 mutagen>=1.48
+numpy>=2.0          # BPM & Key analysis
 
 # Tests
 pytest>=9.2

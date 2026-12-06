@@ -21,10 +21,7 @@ RATES = ['Preserve', '8000', '16000', '22050', '24000', '32000', '44100', '48000
 CHANNELS = ['Preserve', '1', '2', '6', '8']
 BITS = ['16', '24', '32']
 PCM_PRESETS = {'WAV / PCM': 'le', 'AIFF / PCM': 'be'}
-# Extensions picked up when a folder is added (single files are always offered to FFmpeg).
-MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.oga', '.opus', '.wav', '.aif', '.aiff',
-                    '.wma', '.wv', '.ape', '.tta', '.ac3', '.eac3', '.dts', '.mka', '.mkv', '.webm', '.mov', '.caf',
-                    '.amr', '.au', '.w64', '.mpc', '.alac', '.avi', '.flv', '.3gp'}
+MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS   # picked up when a folder is added
 
 DEFAULTS = {'preset': 'FLAC', 'encoder': 'flac', 'muxer': 'flac', 'extension': 'flac', 'rate': 'Preserve',
             'channels': 'Preserve', 'bits': '16', 'mode': DEFAULT, 'amount': '192'}
@@ -191,25 +188,7 @@ def inspect_many(files, *, cancel=None, report=lambda done, total: None,
     return items, skipped
 
 
-def collect(paths) -> tuple[list[Path], list[str]]:
-    """Files as given, plus media files inside folders (recursively)."""
-    files, skipped, seen = [], [], set()
-    for raw in paths:
-        path = Path(raw)
-        if path.is_dir():
-            found = sorted((p for p in path.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA_EXTENSIONS),
-                           key=lambda p: str(p).casefold())
-        elif path.is_file():
-            found = [path]
-        else:
-            skipped.append(f'{path.name} (not found)')
-            continue
-        for file in found:
-            key = str(file.resolve()).casefold()
-            if key not in seen:
-                seen.add(key)
-                files.append(file.resolve())
-    return files, skipped
+collect = media.collect
 
 
 def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: OutputGuard, *, engine: Engine | None = None,

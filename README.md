@@ -1,6 +1,6 @@
 # Audio Multitool
 
-One Windows app for downloading, tagging and converting audio. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
+One Windows app for downloading, tagging and converting audio, and finding the BPM and key of songs. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
 
 **Your original files are never changed.** Everything the app makes is written as a new file in its own output folder.
 
@@ -15,6 +15,7 @@ One Windows app for downloading, tagging and converting audio. It replaces four 
 | ↳ Export for Apple Music | Saves your changes, then asks for a name, an optional cover for every song and "Mark as Explicit". Makes AAC 256 kbps `.m4a` files (copied without re-encoding if already AAC) in a new folder in `Apple Export`, one folder per export, even for a single song. |
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
+| **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. |
 | **Settings** | Output folder, program locations, speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
 Files can be passed between tools with the **Send to** buttons.
@@ -54,6 +55,7 @@ Each tool also runs without the window:
 python -m tools.downloader --help
 python -m tools.library --help
 python -m tools.converter --help
+python -m tools.analyzer --help
 ```
 
 ## Project layout
@@ -61,7 +63,7 @@ python -m tools.converter --help
 ```
 app/      the window: sidebar, Activity log, Settings
 core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
-tools/    one folder per tool (downloader, library, converter)
+tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key)
           each has logic.py (the work), ui.py (its page), cli.py and tests/
 ```
 

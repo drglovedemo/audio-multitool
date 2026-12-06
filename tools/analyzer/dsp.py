@@ -1,0 +1,250 @@
+"""The math behind BPM & Key: tempo and musical key from audio samples.
+
+Pure numpy: no files, no programs, no window code. Input is mono float32 audio at ``RATE``.
+
+Tempo
+    1. An onset curve ("how much new sound starts here") from the spectrogram: energy per
+       log-spaced band, log-compressed, frame-to-frame increase summed over the bands.
+    2. Its autocorrelation shows how often the pattern repeats. Every tempo from 50 to 220 BPM
+       is scored by the autocorrelation at its beat length, weighted towards ~120 BPM (so a
+       128 BPM song isn't called 64 or 256).
+    3. The winner is refined to 0.01 BPM by measuring how strongly the whole song pulses at
+       that exact speed (a Fourier sum over the full onset curve, plus its 2nd–4th multiples).
+
+Key
+    1. A chromagram: the spectrum (A1 to ~B6) folded into the 12 pitch classes, after
+       measuring how far the recording is tuned away from A = 440 Hz.
+    2. The 12 values are compared (correlation) with 24 key profiles, the expected share of
+       each pitch class in every major and minor key. The best match is the key.
+       Profiles: Ibrahim Sha'ath's (KeyFinder), tuned for recorded music.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+
+RATE = 22050
+MIN_SECONDS = 4.0
+
+# --- tempo settings ---
+ONSET_SIZE, ONSET_HOP = 1024, 256          # 46 ms frames, 86 per second
+FPS = RATE / ONSET_HOP
+ONSET_REGIONS = ((0, 200), (200, 2500), (2500, 1e9))   # Hz: low, middle, high sounds
+BPM_LOW, BPM_HIGH = 50.0, 220.0
+PRIOR_CENTER, PRIOR_OCTAVES = 120.0, 1.0   # preference for tempos near 120 BPM (log-Gaussian)
+NO_BEAT = 0.1                              # beat repeats less clearly than this: no BPM
+ALSO_RATIO = 0.4                           # half/double tempo scoring this share of the winner → "could also be"
+ALSO_LOW, ALSO_HIGH = 70.0, 180.0          # … if it is a usual song tempo
+MIN_FLUX = 0.2                             # average onset strength below this: no beat at all
+
+# --- key settings ---
+KEY_SIZE, KEY_HOP = 16384, 4096            # 0.74 s frames: 1.35 Hz per bin
+KEY_LOW_HZ, KEY_HIGH_HZ = 52.0, 2000.0
+
+# Sha'ath profiles, index 0 = the key's tonic (C for C major / C minor).
+MAJOR_PROFILE = np.array([6.6, 2.0, 3.5, 2.3, 4.6, 4.0, 2.5, 5.2, 2.4, 3.7, 2.3, 3.4])
+MINOR_PROFILE = np.array([6.5, 2.7, 3.5, 5.4, 2.6, 3.5, 2.5, 5.2, 4.0, 2.7, 4.3, 3.2])
+
+
+@dataclass
+class Tempo:
+    bpm: float | None          # None: no steady beat
+    strength: float            # 0..1, how clearly the beat repeats
+    alternative: float | None  # half or double tempo that scored almost as well
+
+
+@dataclass
+class Key:
+    tonic: int | None          # pitch class 0 = C … 11 = B; None: no pitched sound
+    minor: bool
+    score: float               # correlation of the best key, -1..1
+    margin: float              # best minus runner-up
+    runner_up: tuple[int, bool] | None
+    tuning_cents: float        # how far the recording is from A = 440 Hz
+
+
+# ---------------------------------------------------------------- helpers
+
+def _spectra(signal: np.ndarray, size: int, hop: int, chunk: int = 512):
+    """Magnitude spectra of Hann-windowed frames, a block of frames at a time (keeps memory low)."""
+    if len(signal) < size:
+        signal = np.pad(signal, (0, size - len(signal)))
+    frames = sliding_window_view(signal, size)[::hop]
+    window = np.hanning(size).astype(np.float32)
+    for start in range(0, len(frames), chunk):
+        yield np.abs(np.fft.rfft(frames[start:start + chunk] * window, axis=1)).astype(np.float32)
+
+
+def _band_matrix(size: int, bands: int = 36, low: float = 30.0, high: float = 10000.0):
+    """(bands × bins) 0/1 matrix grouping FFT bins into log-spaced bands, and each band's centre in Hz."""
+    freqs = np.fft.rfftfreq(size, 1 / RATE)
+    edges = np.geomspace(low, high, bands + 1)
+    index = np.searchsorted(edges, freqs) - 1
+    matrix = np.zeros((bands, len(freqs)), np.float32)
+    inside = (index >= 0) & (index < bands)
+    matrix[index[inside], np.nonzero(inside)[0]] = 1.0
+    used = matrix.sum(axis=1) > 0
+    return matrix[used], np.sqrt(edges[:-1] * edges[1:])[used]
+
+
+def _interp(values: np.ndarray, positions: np.ndarray) -> np.ndarray:
+    return np.interp(positions, np.arange(len(values)), values, right=0.0)
+
+
+# ---------------------------------------------------------------- tempo
+
+def onset_curve(signal: np.ndarray) -> np.ndarray:
+    """One value per frame (FPS per second): how much new sound starts, mean 0, std 1.
+
+    Low (kick, bass), middle (snare, voices) and high sounds (hi-hats) each get an equal say.
+    Otherwise hi-hats, which cover most of the bands, outvote the kick and snare that people
+    actually feel as the beat, and slow songs come out at double speed."""
+    bands, centers = _band_matrix(ONSET_SIZE)
+    energy = np.concatenate([np.log1p(100.0 * (block @ bands.T)) for block in _spectra(signal, ONSET_SIZE, ONSET_HOP)])
+    flux = np.maximum(np.diff(energy, axis=0), 0.0)
+    if flux.sum(axis=1).mean() < MIN_FLUX:          # a steady tone or near-silence: nothing starts
+        return np.zeros(len(flux))
+    width = int(FPS * 0.5) | 1
+    curve = np.zeros(len(flux))
+    for low, high in ONSET_REGIONS:
+        part = flux[:, (centers >= low) & (centers < high)].sum(axis=1)
+        # Remove slow loudness changes (half-second moving average), keep the peaks.
+        part = np.maximum(part - np.convolve(part, np.ones(width) / width, mode='same'), 0.0)
+        std = part.std()
+        if std > 1e-9:
+            curve += (part - part.mean()) / std
+    std = curve.std()
+    return curve / std if std > 1e-9 else np.zeros_like(curve)
+
+
+def _autocorrelation(curve: np.ndarray) -> np.ndarray:
+    n = len(curve)
+    spectrum = np.fft.rfft(curve, 2 * n)
+    acf = np.fft.irfft(spectrum * np.conj(spectrum))[:n]
+    return acf / acf[0] if acf[0] > 0 else np.zeros(n)
+
+
+def _pulse(curve: np.ndarray, bpms: np.ndarray, harmonics: int = 4) -> np.ndarray:
+    """How strongly the whole curve repeats at each tempo (Fourier magnitude + its multiples).
+    One long zero-padded FFT gives 0.005 BPM steps (enough for songs up to ~3 hours)."""
+    size = 1 << 20
+    magnitude = np.abs(np.fft.rfft(curve[:size], size))
+    total = np.zeros(len(bpms))
+    for k in range(1, harmonics + 1):
+        total += _interp(magnitude, bpms * k / 60.0 / FPS * size) / k
+    return total
+
+
+def _fourier_tempogram(curve: np.ndarray, bpms: np.ndarray) -> np.ndarray:
+    """Average strength of each tempo in ~12 s windows (Fourier magnitude of the onset curve)."""
+    size, hop, nfft = 1024, 256, 16384
+    if len(curve) < size:
+        curve = np.pad(curve, (0, size - len(curve)))
+    windows = sliding_window_view(curve, size)[::hop] * np.hanning(size)
+    magnitude = np.abs(np.fft.rfft(windows, nfft, axis=1)).mean(axis=0)
+    bins = bpms / 60.0 / FPS * nfft
+    return _interp(magnitude, bins)
+
+
+def estimate_tempo(signal: np.ndarray) -> Tempo:
+    """The tempo in BPM (50–220), refined to 0.01 BPM; whole numbers when within 0.05."""
+    curve = onset_curve(signal)
+    if not curve.any():
+        return Tempo(None, 0.0, None)
+    bpms = np.arange(BPM_LOW, BPM_HIGH + 0.25, 0.25)
+    # Two views of "this tempo repeats". The autocorrelation is also high at half the tempo
+    # (the pattern repeats every two beats too); the Fourier tempogram is also high at double
+    # the tempo (off-beats line up with a twice-as-fast grid). Both are high only at the beat.
+    acf = _autocorrelation(np.convolve(curve, [0.25, 0.5, 0.25], mode='same'))
+    lags = 60.0 * FPS / bpms
+    repeat = np.clip(np.max([_interp(acf, lags + d) for d in (-0.5, 0.0, 0.5)], axis=0), 0.0, 1.0)
+    fourier = _fourier_tempogram(curve, bpms)
+    fourier /= max(fourier.max(), 1e-12)
+    prior = np.exp(-0.5 * (np.log2(bpms / PRIOR_CENTER) / PRIOR_OCTAVES) ** 2)
+    score = np.sqrt(repeat * fourier) * prior
+    best = int(np.argmax(score))
+    strength = float(repeat[best])
+    if strength < NO_BEAT:
+        return Tempo(None, strength, None)
+    coarse = bpms[best]
+
+    # Refine to 0.01 BPM over the whole song.
+    fine = np.arange(coarse - 1.5, coarse + 1.5001, 0.01)
+    pulse = _pulse(curve, fine)
+    peak = int(np.argmax(pulse))
+    bpm = float(fine[peak]) if 0 < peak < len(fine) - 1 else float(coarse)
+    if abs(bpm - round(bpm)) < 0.05:
+        bpm = float(round(bpm))
+
+    # Half or double the tempo, if it scored nearly as well and is a usual song tempo.
+    alternative = None
+    for other in (bpm / 2, bpm * 2):
+        if ALSO_LOW <= other <= ALSO_HIGH:
+            rival = float(_interp(score, np.array([(other - BPM_LOW) / 0.25]))[0])
+            if rival >= ALSO_RATIO * score[best]:
+                alternative = other
+    return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None)
+
+
+# ---------------------------------------------------------------- key
+
+def estimate_tuning(spectrum: np.ndarray, freqs: np.ndarray) -> float:
+    """Offset from A = 440 Hz tuning in semitones (-0.5..0.5), from the spectrum's strongest peaks."""
+    inside = (freqs >= KEY_LOW_HZ) & (freqs <= KEY_HIGH_HZ)
+    s = spectrum
+    peaks = np.nonzero(inside[1:-1] & (s[1:-1] > s[:-2]) & (s[1:-1] >= s[2:]))[0] + 1
+    if len(peaks) == 0:
+        return 0.0
+    peaks = peaks[np.argsort(s[peaks])[-60:]]                    # the 60 loudest
+    a, b, c = np.log(s[peaks - 1] + 1e-12), np.log(s[peaks] + 1e-12), np.log(s[peaks + 1] + 1e-12)
+    shift = 0.5 * (a - c) / np.where(np.abs(a - 2 * b + c) > 1e-12, a - 2 * b + c, 1e-12)
+    freq = (peaks + np.clip(shift, -0.5, 0.5)) * (freqs[1] - freqs[0])
+    deviation = 12 * np.log2(freq / 440.0)
+    angle = 2 * np.pi * (deviation - np.round(deviation))
+    weights = s[peaks]
+    mean = np.angle(np.sum(weights * np.exp(1j * angle)))
+    return float(mean / (2 * np.pi))
+
+
+def chroma(signal: np.ndarray) -> tuple[np.ndarray, float]:
+    """12 pitch-class energies (C … B) for the whole signal, and the tuning offset in semitones."""
+    freqs = np.fft.rfftfreq(KEY_SIZE, 1 / RATE)
+    inside = np.nonzero((freqs >= KEY_LOW_HZ) & (freqs <= KEY_HIGH_HZ))[0]
+    total = np.zeros(len(freqs))
+    blocks = []
+    for block in _spectra(signal, KEY_SIZE, KEY_HOP, chunk=64):
+        total += block.sum(axis=0)
+        blocks.append(block[:, inside])
+    tuning = estimate_tuning(total, freqs)
+    pitch = 12 * np.log2(freqs[inside] / 440.0) + 69 - tuning
+    nearest = np.round(pitch)
+    weight = np.maximum(0.0, 1.0 - 2.0 * np.abs(pitch - nearest))   # 1 at the note, 0 a quarter-tone away
+    fold_matrix = np.zeros((len(inside), 12))
+    fold_matrix[np.arange(len(inside)), nearest.astype(int) % 12] = weight
+    values = np.zeros(12)
+    for block in blocks:
+        # Square root evens out loud bass against quieter upper notes.
+        values += (np.sqrt(block) @ fold_matrix).sum(axis=0)
+    return values, tuning
+
+
+def key_scores(values: np.ndarray) -> np.ndarray:
+    """(2 × 12) correlation with every key: row 0 major, row 1 minor; column = tonic."""
+    scores = np.zeros((2, 12))
+    for row, profile in enumerate((MAJOR_PROFILE, MINOR_PROFILE)):
+        for tonic in range(12):
+            scores[row, tonic] = np.corrcoef(values, np.roll(profile, tonic))[0, 1]
+    return scores
+
+
+def estimate_key(signal: np.ndarray) -> Key:
+    values, tuning = chroma(signal)
+    if values.sum() <= 1e-6 or np.allclose(values, values.mean()):
+        return Key(None, False, 0.0, 0.0, None, round(tuning * 100, 1))
+    scores = key_scores(values)
+    order = np.argsort(scores, axis=None)[::-1]
+    best, second = (divmod(int(i), 12) for i in order[:2])
+    return Key(best[1], bool(best[0]), float(scores[best]), float(scores[best] - scores[second]),
+               (second[1], bool(second[0])), round(tuning * 100, 1))

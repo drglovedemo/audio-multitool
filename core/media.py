@@ -8,6 +8,32 @@ from pathlib import Path
 from . import proc
 from .errors import MediaError
 
+# Extensions picked up when a folder is added (single files are always offered to FFmpeg).
+MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.oga', '.opus', '.wav', '.aif', '.aiff',
+                    '.wma', '.wv', '.ape', '.tta', '.ac3', '.eac3', '.dts', '.mka', '.mkv', '.webm', '.mov', '.caf',
+                    '.amr', '.au', '.w64', '.mpc', '.alac', '.avi', '.flv', '.3gp'}
+
+
+def collect(paths) -> tuple[list[Path], list[str]]:
+    """Files as given, plus media files (MEDIA_EXTENSIONS) inside folders (recursively)."""
+    files, skipped, seen = [], [], set()
+    for raw in paths:
+        path = Path(raw)
+        if path.is_dir():
+            found = sorted((p for p in path.rglob('*') if p.is_file() and p.suffix.lower() in MEDIA_EXTENSIONS),
+                           key=lambda p: str(p).casefold())
+        elif path.is_file():
+            found = [path]
+        else:
+            skipped.append(f'{path.name} (not found)')
+            continue
+        for file in found:
+            key = str(file.resolve()).casefold()
+            if key not in seen:
+                seen.add(key)
+                files.append(file.resolve())
+    return files, skipped
+
 
 def probe(path, *, chapters: bool = False, cancel=None) -> dict:
     path = Path(path)

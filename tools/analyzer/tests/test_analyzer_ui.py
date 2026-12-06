@@ -1,0 +1,96 @@
+"""BPM & Key tab in a hidden window."""
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from conftest import snapshot
+from core import safety
+from core.bus import Bus
+from core.jobs import JobManager
+from core.safety import current_guard
+from core.toolkit import Context
+from tools.analyzer import logic, ui
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def tab(qtbot, isolated_settings, monkeypatch):
+    monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
+    ctx = Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard)
+    widget = ui.AnalyzerTab(ctx)
+    qtbot.addWidget(widget)
+    return widget
+
+
+@pytest.fixture
+def songs(tmp_path, synth):
+    folder = tmp_path / 'Music'
+    folder.mkdir()
+    synth.write_wav(folder / 'b.wav', synth.song('E major', 110, 12))
+    synth.write_wav(folder / 'a.wav', synth.song('A minor', 128, 12))
+    return folder
+
+
+def wait(qtbot, tab):
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=60000)
+
+
+def column(tab, number):
+    return [tab.table.item(row, number).text() for row in range(tab.table.rowCount())]
+
+
+def test_added_songs_are_analyzed(qtbot, tab, songs, fixture_dir):
+    before = snapshot(songs)
+    tab.accept_files([songs / 'b.wav', songs / 'a.wav', fixture_dir / 'red.jpg'])
+    wait(qtbot, tab)
+    assert column(tab, ui.FILE) == ['b.wav', 'a.wav', 'red.jpg']         # the order they were added
+    assert column(tab, ui.BPM)[:2] == ['110', '128']
+    assert column(tab, ui.KEY)[:2] == ['E major', 'A minor']
+    assert column(tab, ui.CAMELOT)[:2] == ['12B', '8A']
+    assert column(tab, ui.NOTES)[2] == 'This file has no audio.'
+    assert 'Analyzed 2 song(s). 1 could not be read' in tab.status.text()
+    assert snapshot(songs) == before
+
+    tab.accept_files([songs])                       # already in the list: not added twice
+    wait(qtbot, tab)
+    assert tab.table.rowCount() == 3
+
+
+def test_range_sorting_copy_and_csv(qtbot, tab, songs):
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    assert column(tab, ui.BPM) == ['128', '110']    # folder order: a.wav, b.wav
+    tab.range_box.setCurrentText('60–120')          # shown again at once, no new analysis
+    assert column(tab, ui.BPM) == ['64', '110']
+    assert logic.options()['bpm_range'] == '60–120'
+    tab.table.sortByColumn(ui.BPM, Qt.SortOrder.DescendingOrder)
+    assert column(tab, ui.FILE) == ['b.wav', 'a.wav']
+    tab.table.sortByColumn(ui.CAMELOT, Qt.SortOrder.AscendingOrder)
+    assert column(tab, ui.CAMELOT) == ['8A', '12B']
+
+    tab.copy_results()
+    lines = QApplication.clipboard().text().splitlines()
+    assert lines[0].split('\t') == logic.HEADER and lines[1].split('\t')[:4] == ['a.wav', '64', 'A minor', '8A']
+
+    tab.save_csv()
+    wait(qtbot, tab)
+    saved = list((current_guard().root / safety.REPORTS).glob('*.csv'))
+    assert len(saved) == 1 and saved[0].name in tab.status.text()
+    assert '\n'.join(saved[0].read_text(encoding='utf-8-sig').splitlines()[1:]).count(',64,') == 1
+
+
+def test_analyze_again_remove_and_clear(qtbot, tab, songs):
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    tab.start()                                     # nothing left without a result
+    assert 'already has a result' in tab.status.text()
+    tab.table.selectRow(0)
+    tab.start()                                     # the selected song again
+    wait(qtbot, tab)
+    assert column(tab, ui.BPM) == ['128', '110']
+    tab.table.selectRow(0)
+    tab.remove_selected()
+    assert column(tab, ui.FILE) == ['b.wav'] and len(tab.entries) == 1
+    tab.clear_list()
+    assert tab.table.rowCount() == 0 and not tab.copy_button.isEnabled()
