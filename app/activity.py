@@ -63,7 +63,11 @@ class ActivityPanel(QWidget):
         if item is None:
             return
         status = job.state if not job.message else f'{job.state} · {job.message}'
-        item.setText(1, status)
+        try:
+            item.setText(1, status)
+        except RuntimeError:        # the window was closed while the job was still finishing
+            self.items.pop(job, None)
+            return
         item.setToolTip(1, job.error or status)
         item.setForeground(1, QColor(theme.ERROR if job.state == jobs_module.FAILED else theme.DIM))
         holder = self.tree.itemWidget(item, 2)

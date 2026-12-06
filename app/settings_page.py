@@ -7,13 +7,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
-                               QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
+                               QHBoxLayout, QHeaderView, QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import parallel, proc
 from core.errors import MultitoolError
+from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, page, set_role, show_in_explorer, style_table
+
+from . import selftest
 
 
 def program_report() -> dict[str, tuple[bool, str]]:
@@ -110,6 +113,28 @@ class SettingsPage(QWidget):
         grid.setColumnStretch(4, 1)
         layout.addWidget(box)
 
+        # --- advanced: the app's own tests ---
+        box = QGroupBox('Advanced')
+        grid = QGridLayout(box)
+        grid.addWidget(label('Run the app’s automatic tests to check that the tools work on this computer. '
+                             'They use test sounds in a temporary folder: your settings, music and output folder '
+                             'are never touched. All tools takes a few minutes.', 'dim', True), 0, 0, 1, 5)
+        self.test_suite = QComboBox()
+        self.test_suite.addItems(list(selftest.SUITES))
+        self.test_suite.setToolTip('Which tool to test. "App and shared parts" covers the window, tags, '
+                                   'safety and encoding used by every tool.')
+        self.test_online = QCheckBox('Include online tests')
+        self.test_online.setToolTip('Also download a short clip from the internet to test the Download tool.')
+        self.test_button = button('Run tests', self.run_tests, 'primary')
+        self.test_result = label('', 'dim', True)
+        grid.addWidget(label('Test'), 1, 0)
+        grid.addWidget(self.test_suite, 1, 1)
+        grid.addWidget(self.test_online, 1, 2)
+        grid.addWidget(self.test_button, 1, 3)
+        grid.setColumnStretch(4, 1)
+        grid.addWidget(self.test_result, 2, 0, 1, 5)
+        layout.addWidget(box)
+
         # --- created files ---
         box = QGroupBox('Files created by the app')
         inner = QVBoxLayout(box)
@@ -188,6 +213,29 @@ class SettingsPage(QWidget):
         self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
                           '✗ deno not found: YouTube downloads may fail. Install it with: winget install DenoLand.Deno')
         set_role(self.deno, 'ok' if found else 'error')
+
+    # ----- advanced: tests -----
+    def run_tests(self):
+        suite, online = self.test_suite.currentText(), self.test_online.isChecked()
+        self.test_button.setEnabled(False)
+        self.test_result.setText(f'Testing {suite}… Progress is shown in the bottom bar and under Activity.')
+        set_role(self.test_result, 'dim')
+        job = self.ctx.jobs.submit(f'Test: {suite}', 'settings', lambda job: selftest.run(job, suite, online),
+                                   start=False)
+        job.finished.connect(lambda result, job=job: self.tests_finished(job, result))
+        job.start()
+
+    def tests_finished(self, job, result):
+        self.test_button.setEnabled(True)
+        if result is not None:
+            self.test_result.setText(f'✓ All tests passed: {result.summary}')
+            set_role(self.test_result, 'ok')
+        elif job.state == CANCELLED:
+            self.test_result.setText('Tests cancelled.')
+            set_role(self.test_result, 'dim')
+        else:
+            self.test_result.setText(f'✗ {job.error}\nDetails are under Activity → Log.')
+            set_role(self.test_result, 'error')
 
     # ----- manifest -----
     def refresh(self):

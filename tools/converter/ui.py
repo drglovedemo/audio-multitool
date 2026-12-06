@@ -161,7 +161,8 @@ class ConverterTab(QWidget):
             return
         self.status.setText('Checking FFmpeg…')
         self.job = self.ctx.jobs.submit('Check FFmpeg encoders', 'Convert',
-                                        lambda job: logic.get_engine(refresh), on_done=self._discovered)
+                                        lambda job: logic.get_engine(refresh), on_done=self._discovered,
+                                        ask_before_close=False)
         self._set_busy(True)
 
     def _discovered(self, engine):

@@ -140,7 +140,7 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
     return result
 
 
-def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None = None) -> int:
+def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None = None, cwd=None) -> int:
     """Run a program, calling on_stdout/on_stderr with each output line as it arrives.
 
     Returns the exit code. Raises Cancelled if the token was cancelled.
@@ -150,7 +150,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
         cancel.check()
     try:
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env(),
+                                   stderr=subprocess.PIPE, creationflags=NO_WINDOW, env=_env(), cwd=cwd,
                                    text=True, encoding='utf-8', errors='replace', bufsize=1)
     except OSError as error:
         raise ToolMissing(f'Cannot start {args[0]}: {error}') from error

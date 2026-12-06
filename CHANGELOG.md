@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V2.7 — 5 December 2026
+
+- **New: Settings → Advanced → Run tests.** Runs the app's own automatic tests to check that the tools work on this computer: pick All tools, Download, Library & Tags, Convert, or App and shared parts. Progress shows in the bottom bar and under Activity (where you can also cancel), and the result appears under the button, with any failed tests listed. Tick **Include online tests** to also test a real download. The tests use test sounds in a temporary folder and never touch your settings, music or output folder. Needs `pytest` and `pytest-qt` (in `requirements.txt`).
+- Closing the window right after starting no longer asks about a running job when the only one is Convert's quick FFmpeg check.
+
+## V2.6 — 5 December 2026
+
+- **The app opens about twice as fast.** The program versions (ffmpeg, ffprobe, yt-dlp) are no longer checked before the window appears. The Settings page checks them in the background, all at once, the first time you open it ("Checking…" for about a second). The window now appears in about half a second instead of about 1.5 s.
+
 ## V2.55 — 5 December 2026
 
 - **New: Open Albums folder** button at the bottom of the Download tab, next to Open folder. It opens the `Albums` folder where Download as album saves its albums (and makes the folder if it isn't there yet).

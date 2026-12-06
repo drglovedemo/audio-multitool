@@ -15,7 +15,7 @@ One Windows app for downloading, tagging and converting audio. It replaces four 
 | ↳ Export for Apple Music | Saves your changes, then asks for a name, an optional cover for every song and "Mark as Explicit". Makes AAC 256 kbps `.m4a` files (copied without re-encoding if already AAC) in a new folder in `Apple Export`, one folder per export, even for a single song. |
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
-| **Settings** | Output folder, program locations, speed (how many files and downloads run at once), and a list of every file the app has created. |
+| **Settings** | Output folder, program locations, speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
 Files can be passed between tools with the **Send to** buttons.
 

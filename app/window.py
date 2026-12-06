@@ -263,7 +263,7 @@ class MainWindow(QMainWindow):
             if check and not check():
                 event.ignore()
                 return
-        active = self.jobs.active()
+        active = [job for job in self.jobs.active() if job.ask_before_close]
         if active and not confirm(self, 'Audio Multitool',
                                   f'{len(active)} job(s) are still running. Cancel them and close?'):
             event.ignore()
