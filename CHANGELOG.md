@@ -9,6 +9,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.3 — 6 December 2026
+
+- **Keyboard shortcuts** (on a Mac use Cmd instead of Ctrl): **Ctrl+1 … Ctrl+4** switch between Download, Library & Tags, Convert and BPM & Key; **Ctrl+5** opens Settings; **Ctrl+O** adds files in Library & Tags, Convert and BPM & Key; **Ctrl+S** is "Save all changes" in Library & Tags. Hover over a button to see its shortcut.
+- Screen readers (VoiceOver, Narrator) now get a name for boxes that have no label of their own, such as the Download format box and the tag fields.
+- **The window fits smaller screens.** It opens no bigger than your screen and can be made as small as 960×600, so it works on a 1366×768 laptop. The Settings page now scrolls instead of squeezing its sections together, and the Convert page fits a narrower window.
+- The Library "Track" column heading is no longer cut off.
+- Lighter buttons such as "Open folder" and "Clear list" now have a faint outline and light up when you point at them, so they no longer look like plain text.
+- After **Cancel** on the Download tab, songs that were half-way now say "Cancelled" instead of staying on "Downloading".
+- On a Mac, the hint for a missing deno now says `brew install deno` (Windows still shows the winget command). The album folder is shown with the right kind of slash on each computer. Settings → Advanced no longer promises how long the tests take.
+- The app's automatic tests now also run on GitHub, on a Windows and a Mac computer, every time a change is pushed.
+
 ## V3.2 — 6 December 2026
 
 - **Exports now tell you which tags they leave out.** Apple Music and Spotify exports only carry the usual tags (title, artist, album, track, cover…). Other tags such as lyrics, composer or ReplayGain are not copied into the new format; the export report now lists them for each song, for example "Not carried over: composer, lyrics, ReplayGain".

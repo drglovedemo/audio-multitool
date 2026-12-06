@@ -6,6 +6,7 @@ import threading
 import traceback
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit,
                                QPushButton, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -16,11 +17,26 @@ from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
-from core.widgets import confirm, glyph_icon, label, page
+from core.widgets import add_shortcut, confirm, glyph_icon, label, page
 
 from . import registry
 from .activity import ActivityDrawer, BottomBar, LogView
 from .settings_page import SettingsPage
+
+
+DEFAULT_SIZE = (1440, 900)
+MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
+
+
+def default_size() -> tuple[int, int]:
+    """1440×900, or less on a smaller screen: never larger than the screen space left for windows
+    (minus room for the title bar and frame), never smaller than MINIMUM_SIZE."""
+    screen = QGuiApplication.primaryScreen()
+    if screen is None:
+        return DEFAULT_SIZE
+    free = screen.availableGeometry()
+    return (max(MINIMUM_SIZE[0], min(DEFAULT_SIZE[0], free.width() - 16)),
+            max(MINIMUM_SIZE[1], min(DEFAULT_SIZE[1], free.height() - 40)))
 
 
 class LogSink(QObject):
@@ -108,8 +124,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.__version__}')
         self.setWindowIcon(app_icon())
-        self.resize(1440, 900)
-        self.setMinimumSize(1100, 700)
+        self.setMinimumSize(*MINIMUM_SIZE)
+        self.resize(*default_size())
         self.setAcceptDrops(True)
 
         self.sink = LogSink()
@@ -179,6 +195,7 @@ class MainWindow(QMainWindow):
         self.load_tools()
         self.tabs.addTab(SettingsPage(self.ctx), 'Settings', 'settings', bottom=True)
         self.tabs.setCurrentIndex(0)
+        self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
         self.bus.files.connect(self.route_files)
         QTimer.singleShot(200, self.check_programs)
@@ -203,6 +220,14 @@ class MainWindow(QMainWindow):
             index = self.tabs.addTab(widget, spec.title, spec.id)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
+
+    def _add_shortcuts(self):
+        """Ctrl+1 … Ctrl+4: the tools in sidebar order; Ctrl+5: Settings (Cmd on a Mac)."""
+        settings_index = self.tabs.count() - 1
+        pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(4, settings_index))] + [('Ctrl+5', settings_index)]
+        for keys, index in pairs:
+            add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
+                         shown_on=self.tabs.buttons[index])
 
     def show_tool(self, tool_id: str):
         widget = self.tool_widgets.get(tool_id)

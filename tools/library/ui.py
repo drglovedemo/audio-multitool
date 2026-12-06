@@ -13,7 +13,8 @@ from core import safety, system, tags, theme
 from core.errors import MultitoolError
 from core.tags import LABELS
 from core.toolkit import Context
-from core.widgets import EmptyHint, button, confirm, label, page, show_in_explorer, style_table
+from core.widgets import (EmptyHint, add_shortcut, button, confirm, header_width, label, page, show_in_explorer,
+                          style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -244,7 +245,9 @@ class LibraryTab(QWidget):
         # ----- top bar -----
         top = QHBoxLayout()
         top.setSpacing(8)
-        top.addWidget(button('Add files…', self.add_files))
+        add_files = button('Add files…', self.add_files)
+        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=add_files)
+        top.addWidget(add_files)
         top.addWidget(button('Add folder…', self.add_folder, tip='Adds every audio file in the folder and its subfolders.'))
         self.remove_button = button('Remove', self.remove_selected, 'ghost',
                                     'Take the selected files off the list (Delete key). Nothing is deleted.')
@@ -269,6 +272,7 @@ class LibraryTab(QWidget):
         # ----- table -----
         self.model = TrackModel()
         self.view = TrackView()
+        self.view.setAccessibleName('Tracks')
         self.view.setModel(self.model)
         style_table(self.view)
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -279,10 +283,12 @@ class LibraryTab(QWidget):
         header.setStretchLastSection(False)
         header.setMinimumSectionSize(40)
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        header.ensurePolished()     # header text in the app's font, so its width can be measured
         for column, (key, _, width) in enumerate(COLUMNS):
             if width:
                 header.setSectionResizeMode(column, header.ResizeMode.Fixed)
-                self.view.setColumnWidth(column, width)
+                # Never narrower than the header text (with room for the sort arrow): "Track" was cut off.
+                self.view.setColumnWidth(column, max(width, header_width(header, column)))
             else:
                 header.setSectionResizeMode(column, header.ResizeMode.Stretch)
             self.view.setColumnHidden(column, key in HIDDEN_COLUMNS)
@@ -317,6 +323,7 @@ class LibraryTab(QWidget):
             for col, key in enumerate(keys):
                 grid.addWidget(label(LABELS[key]), row, col * 2)
                 box = FieldEdit()
+                box.setAccessibleName(LABELS[key])
                 box.setProperty('field', key)
                 box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
                 self.boxes[key] = box
@@ -325,6 +332,7 @@ class LibraryTab(QWidget):
                     holder.setSpacing(6)
                     holder.addWidget(box, 1)
                     self.genre_presets = QComboBox()
+                    self.genre_presets.setAccessibleName('Genre presets')
                     self.genre_presets.addItem('Presets…')
                     self.genre_presets.addItems(logic.GENRES)
                     self.genre_presets.activated.connect(self.genre_preset)
@@ -334,6 +342,7 @@ class LibraryTab(QWidget):
                     grid.addWidget(box, row, col * 2 + 1)
         grid.addWidget(label('Explicit'), len(EDITOR_ROWS), 0)
         self.explicit_box = QComboBox()
+        self.explicit_box.setAccessibleName('Explicit')
         self.explicit_box.setToolTip('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
                                      'store the iTunes advisory tag. WMA cannot hold it.')
         self.explicit_box.activated.connect(self.explicit_chosen)
@@ -352,6 +361,7 @@ class LibraryTab(QWidget):
                                            'Saved files go to “Tagged”; your originals are never changed.')
         self.save_all_button = button('Save all changes', lambda: self.save(self.model.tracks), 'primary',
                                       'Saved files go to “Tagged”; your originals are never changed.')
+        add_shortcut(self, 'Ctrl+S', self.save_all_button.click, shown_on=self.save_all_button)
         for widget in (self.number_button, self.revert_button, self.clear_meta_button):
             actions.addWidget(widget)
         actions.addStretch()

@@ -113,8 +113,8 @@ QPushButton[role="primary"] {{ background: {p['primary']}; color: {p['on_primary
     font-weight: 600; padding: 6px 18px; }}
 QPushButton[role="primary"]:hover {{ background: {p['primary_hover']}; border-color: {p['primary_hover']}; }}
 QPushButton[role="primary"]:disabled {{ background: {p['raised']}; color: {p['faint']}; border-color: {p['raised']}; }}
-QPushButton[role="ghost"] {{ background: transparent; border: 1px solid transparent; color: {p['muted']}; }}
-QPushButton[role="ghost"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
+QPushButton[role="ghost"] {{ background: transparent; border: 1px solid {p['line']}; color: {p['muted']}; }}
+QPushButton[role="ghost"]:hover {{ background: {p['hover']}; border-color: {p['border']}; color: {p['text']}; }}
 QPushButton[role="ghost"]:disabled {{ background: transparent; border-color: transparent; }}
 QPushButton[role="danger"] {{ background: transparent; border: 1px solid {p['border']}; color: {p['text']}; }}
 QPushButton[role="danger"]:hover {{ background: {mix(p['background'], p['danger'], 0.25)};

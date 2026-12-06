@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFrame, QLabel, QMessageBox, QPushButton, QSizePolicy, QWidget
 
 from . import system
@@ -34,6 +35,23 @@ def button(text: str, slot=None, role: str | None = None, tip: str = '') -> QPus
         widget.setToolTip(tip)
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
     return widget
+
+
+def shortcut_text(keys: str) -> str:
+    """How a shortcut is written on this computer: "Ctrl+O" on Windows, "⌘O" on a Mac."""
+    return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
+
+
+def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = None) -> QShortcut:
+    """A keyboard shortcut written as "Ctrl+…" (Qt makes Ctrl the Cmd key on a Mac). It only works while
+    ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip."""
+    shortcut = QShortcut(QKeySequence(keys), parent)
+    shortcut.activated.connect(slot)
+    if shown_on is not None:
+        tip = shown_on.toolTip()
+        text = f'Shortcut: {shortcut_text(keys)}'
+        shown_on.setToolTip(f'{tip}\n{text}' if tip else text)
+    return shortcut
 
 
 def panel() -> QFrame:
@@ -94,6 +112,15 @@ def error(parent, title: str, text: str):
 
 
 # ---------- newer helpers (tables, empty states, segmented switches, icons) ----------
+
+HEADER_ROOM = 24     # px around a header's text: the section padding (8 + 8) and a little air
+
+
+def header_width(header, column: int) -> int:
+    """The width a table header section needs to show its whole text and the sort arrow."""
+    text = header.model().headerData(column, Qt.Orientation.Horizontal) if header.model() else ''
+    return header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM
+
 
 def style_table(view, row_height: int = 30):
     """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection."""

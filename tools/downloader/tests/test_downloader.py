@@ -652,3 +652,39 @@ def test_sign_in_setting_on_the_settings_page(qtbot, isolated_settings):
     assert [combo.itemData(i) for i in range(1, combo.count())] == [n for n, _ in system.COOKIE_BROWSERS]
     combo.setCurrentIndex(combo.findData('firefox'))
     assert isolated_settings.get('cookies_browser') == 'firefox' and logic.cookies_browser() == 'firefox'
+
+
+@pytest.mark.gui
+def test_cancel_marks_unfinished_rows_cancelled(qtbot, monkeypatch, isolated_settings):
+    import threading
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+    started = threading.Event()
+
+    items = []      # kept, like yt-dlp's Result keeps them: the tab tells rows apart by the item object
+
+    def fake_download(request, guard, on_update, log, cancel):
+        items.extend([logic.Item(id='1', title='Finished song', status='Done', progress=100.0, file=__file__),
+                      logic.Item(id='2', title='Half-way song', status='Downloading', progress=40.0),
+                      logic.Item(id='3', title='Being converted', status='Extracting audio', progress=None)])
+        for item in items:
+            on_update(item)
+        started.set()
+        while not cancel.cancelled:
+            cancel._event.wait(0.05)
+        raise Cancelled()
+
+    monkeypatch.setattr(logic, 'download', fake_download)
+    tab = DownloaderTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(tab)
+    tab.urls.setPlainText('https://soundcloud.com/a/set')
+    tab.start()
+    qtbot.waitUntil(lambda: started.is_set() and tab.table.rowCount() == 4, timeout=10000)
+    tab.cancel()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    statuses = [tab.table.item(row, 1).text() for row in range(4)]
+    assert statuses == ['Cancelled', 'Done', 'Cancelled', 'Cancelled']
+    assert tab.table.cellWidget(3, 2).maximum() == 100            # no endless "busy" bar
