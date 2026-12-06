@@ -124,3 +124,49 @@ def test_decoder_uses_the_ffmpeg_from_settings(tmp_path, isolated_settings):
     decoder = stream.Decoder(path, 44100).start()
     drain(decoder)
     assert isinstance(decoder.error, ToolMissing) and 'Settings' in str(decoder.error)
+
+
+# ----- phase 6: plain messages for songs that cannot be played -----
+
+@pytest.mark.parametrize('lines, expected', [
+    (['[in#0] Error opening input: No such file or directory'], '“a.mp3” could not be found (moved or deleted).'),
+    (['Error opening input: Permission denied'], '“a.mp3” could not be opened: the app is not allowed to read it.'),
+    (['Error opening input: Invalid data found when processing input'],
+     '“a.mp3” could not be played: it is damaged or is not a sound file.'),
+    (["Stream map '' matches no streams."], '“a.mp3” could not be played: it has no sound in it.'),
+    (['Error while decoding: Input/output error'],
+     '“a.mp3” stopped: the file could not be read any more (was its drive disconnected?).'),
+    (['something new', 'and odd'], '“a.mp3” could not be played. ffmpeg said: something new\nand odd'),
+    ([], '“a.mp3” could not be played.'),
+])
+def test_ffmpeg_errors_become_plain_messages(lines, expected):
+    error = stream.explain('a.mp3', lines)
+    assert isinstance(error, MediaError) and str(error) == expected
+
+
+def test_a_missing_song_is_said_plainly(tmp_path):
+    decoder = stream.Decoder(tmp_path / 'gone.mp3', 44100).start()
+    drain(decoder)
+    assert str(decoder.error) == '“gone.mp3” could not be found (moved or deleted).'
+    assert 'No such file' in decoder.details                           # ffmpeg's own words, for the log
+
+
+def test_an_empty_file_is_said_plainly(tmp_path):
+    path = tmp_path / 'empty.mp3'
+    path.write_bytes(b'')
+    decoder = stream.Decoder(path, 44100).start()
+    drain(decoder)
+    assert str(decoder.error) == '“empty.mp3” could not be played: it is damaged or is not a sound file.'
+
+
+def test_a_video_without_sound_is_said_plainly(tmp_path):
+    from conftest import ffmpeg
+    path = tmp_path / 'silent film.mp4'
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=1', path)
+    decoder = stream.Decoder(path, 44100).start()
+    drain(decoder)
+    assert str(decoder.error) == '“silent film.mp4” could not be played: it has no sound in it.'
+
+
+def test_a_seek_far_into_a_three_hour_mix_uses_a_fast_seek():
+    assert stream.ffmpeg_command('ffmpeg', 'mix.mp3', 44100, 3 * 3600 - 10)[5:7] == ['-ss', '10790.000']

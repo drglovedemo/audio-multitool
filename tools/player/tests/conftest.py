@@ -22,26 +22,30 @@ class Clock:
 
 
 class FakeSink:
-    """Plays (keeps) bytes at the format's rate as the clock moves. Same methods as output.QtSink."""
+    """Plays (keeps) bytes at the format's rate as the clock moves. Same methods as output.QtSink.
+    ``stuck``: takes sound but never plays it (a frozen output). ``keep=False``: only counts what it plays."""
 
-    def __init__(self, fmt, size, clock):
+    def __init__(self, fmt, size, clock, fail='', stuck=False, keep=True):
         self.fmt, self.size, self.clock = fmt, size, clock
         self.queued = bytearray()
         self.played = bytearray()
+        self.played_bytes = 0
         self.suspended = self.closed = False
         self.volume = None
-        self.fail = ''
+        self.fail, self.stuck, self.keep = fail, stuck, keep
         self._last = clock()
 
     def _update(self):
         now = self.clock()
         elapsed, self._last = now - self._last, now
-        if self.suspended or self.closed:
+        if self.suspended or self.closed or self.stuck:
             return
         n = int(elapsed * self.fmt.bytes_per_second)
         n -= n % self.fmt.frame_bytes
         n = min(n, len(self.queued))
-        self.played += self.queued[:n]
+        if self.keep:
+            self.played += self.queued[:n]
+        self.played_bytes += n
         del self.queued[:n]
 
     def free(self):
@@ -84,17 +88,27 @@ AIRPODS = output.Device(b'airpods', 'AirPods', 48000)
 
 
 class FakeBackend:
-    def __init__(self, clock, default=SPEAKERS, refuse=(), on_change=None):
+    """The computer's outputs. ``refuse``: sample types no output takes; ``allow(fmt)``: what formats
+    are taken; ``gone``: ids of outputs that were unplugged; ``sinks``: options for every new FakeSink."""
+
+    def __init__(self, clock, default=SPEAKERS, refuse=(), on_change=None, allow=None, **sinks):
         self.clock, self.default, self.refuse, self.on_change = clock, default, set(refuse), on_change
+        self.allow, self.sinks = allow, sinks
+        self.gone = set()
         self.opened = []          # (device, format, sink)
+        self.tries = []           # every format asked for
 
     def default_output(self):
         return self.default
 
+    def has_output(self, device):
+        return device.id not in self.gone
+
     def open(self, device, fmt, buffer_bytes):
-        if fmt.sample in self.refuse:
+        self.tries.append(fmt)
+        if fmt.sample in self.refuse or (self.allow and not self.allow(fmt)):
             raise output.NoSoundOutput(f'{fmt.sample} refused')
-        sink = FakeSink(fmt, buffer_bytes, self.clock)
+        sink = FakeSink(fmt, buffer_bytes, self.clock, **self.sinks)
         self.opened.append((device, fmt, sink))
         return sink
 
