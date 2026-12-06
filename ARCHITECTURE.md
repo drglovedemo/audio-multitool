@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.55 + Player phase 4 (6 December 2026; the EQ maths, `tools/player/eq.py`, not connected to playback yet; it ships with phase 5 as V3.65).
+Last updated: V3.65 (6 December 2026; Player phase 5, the live equalizer; listening check passed on Mac and Windows; branch `player-5-live-eq`).
 
 ---
 
@@ -41,7 +41,7 @@ A desktop app (Python + Qt, using **PySide6**) with five tools and a Settings pa
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
-| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. Live EQ comes later (see `PLAYER_ROADMAP.md`). |
+| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live 10-band **equalizer** (sliders, presets, on/off) shapes the sound (see 8.5). |
 | **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
@@ -93,7 +93,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-4 done; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-5 done; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -165,9 +165,11 @@ audio-multitool/
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
-│       ├── eq.py            The 10-band EQ maths: peaking filters, presets, preamp, limiter (numpy/scipy; no Qt, no files)
+│       ├── eq.py            The 10-band EQ maths: peaking filters, preamp, limiter (numpy/scipy; no Qt, no files)
+│       ├── eq_presets.py    The EQ's bands, ±12 dB limit and presets as plain data (no numpy/scipy: the page reads it at start-up)
+│       ├── eq_ui.py         EqPanel (ten BandSliders, preset menu, EQ on/off, Reset, show/hide); Qt only, no sound
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py, test_ui.py, test_eq.py
+│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -747,16 +749,16 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
-### 8.5 Player (`tools/player`): page and engine; EQ maths built, not connected yet (phases 1-4 of PLAYER_ROADMAP.md)
+### 8.5 Player (`tools/player`): page, engine and live equalizer (phases 1-5 of PLAYER_ROADMAP.md)
 
-Plays songs; the live EQ's maths exist (`eq.py`, phase 4) and are connected to playback in phase 5. **Playing only reads files**, so nothing here uses `OutputGuard`.
+Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
 Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
 BPM & Key, Settings moved to Ctrl+6, videos play as sound only). The plan and the measured numbers are in
 `PLAYER_ROADMAP.md` ("Findings").
 
 **Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
 own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
-(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`) will sit between the Decoder and the sink (phase 5).
+(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, only while it is on) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
 
 **`logic.py`** (no Qt):
 - `PlayerTrack(path, title, artist, album, length, has_cover)`, compared by identity (`eq=False`), so the
@@ -773,14 +775,16 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
   with the song that just played. A `random.Random` can be passed in (tests).
 
-**`eq.py`** (numpy + scipy, no Qt, no files; phase 4, not used by playback until phase 5):
+**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS`, `MAX_GAIN`, `PRESETS`, `CUSTOM` and `preset_for(gains)` (the preset the gains are exactly, else `'Custom'`). `eq.py` re-exports the first three (`eq.BANDS` still works). It exists so the page can read them when the window opens without loading scipy.
+
+**`eq.py`** (numpy + scipy, no Qt, no files; phase 4, used by playback since phase 5):
 - `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
   **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
   bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
   (another output device) needs a new `Equalizer`.
 - `Equalizer(rate, channels=2, gains=None)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
   float and returns float32 of the same shape; `set_gains(10 values)` / `set_gain(band, dB)` (clamped); `gains`,
-  `preamp`, `bands_in_use()`. One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+  `preamp`, `bands_in_use()`, `idle` (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
   to it like the other Feeder commands).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
 - **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
@@ -797,8 +801,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   always on, also when flat (loud MP3/M4A files decode slightly above full scale).
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
-- `PRESETS` (data): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Starting values, tuned by ear in
-  phase 5.
+- `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
 - Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter).
 - Tests (`tests/test_eq.py`, 145): see section 12.
 
@@ -813,11 +816,22 @@ ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new
 
 **`output.py`:**
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
-  (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `stop`, `devices_changed`,
+  (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
   `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out and tops
   the sink up. Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **The live EQ** (V3.65): the Feeder keeps the sliders (`_eq_gains`, ten dB values) and `_eq_on` (off until told: a Feeder on its
+  own plays untouched sound). While on, it has one `eq.Equalizer` for the song being played, made at the start of every song,
+  seek and device move (fresh filter memory) at the **open output's sample rate**, and dropped when the song stops. The `eq`
+  command calls `set_gains` (heard within about 0.1 s: the sink holds 40 ms and the equalizer spreads a change over 50 ms, so
+  no click); turning it on mid-song builds a flat one and ramps it in. **EQ off = bypass:** the sliders ramp to flat, and once
+  the equalizer is `idle` the chunks skip it altogether, so the sound is an exact copy of the decoder's (not even the limiter:
+  loud MP3/M4A songs reach the sink slightly above full scale, as before V3.65). EQ **on** always includes the limiter, also
+  with flat sliders. Sound already in the sink (up to 40 ms) is not re-processed. The equalizer module is imported by
+  `_load_eq`; `AudioOutput` starts that import on a plain thread when it is created (`_preload_eq`), because importing scipy
+  takes ~0.3 s warm (several seconds the very first time after installing) and must not freeze a playing song. If it is
+  missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
 - **Position** = where the decoder started + (bytes written to the sink − bytes still in the sink) ÷
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.
@@ -841,7 +855,7 @@ ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new
   `set_volume`, `close` (stopped and freed on the sound thread). Tests use a fake with the same methods
   (`tools/player/tests/conftest.py`), driven by a clock the test moves.
 - `AudioOutput(QObject)`: owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
-  `resume`, `seek`, `set_volume`, `stop` return at once; the signals `state_changed`, `position_changed`,
+  `resume`, `seek`, `set_volume`, `set_eq(gains, on)`, `stop` return at once; the signals `state_changed`, `position_changed`,
   `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
   ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
   in `shutdown()` (window close) and imports `output` only on the first Play (start-up rule).
@@ -853,7 +867,24 @@ marker, Title, Artist, Album, Length; the playing row is bold with a teal play m
 the reason as a tooltip); one status line. Same palette and roles as the other pages; play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
-- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
+
+**The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
+when the window opens). One header row that is always visible: **Show equalizer / Hide equalizer** (a ghost button; the equalizer
+works either way), **EQ off | EQ on** (`Segmented`), the preset menu and **Reset**. The ten `BandSlider`s (hidden at first, not
+remembered between runs) are in a block at most 900 px wide: the dB value above (`+3`, `0`, `−3`; dim at 0) and the frequency below
+(`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
+follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; Left/Right stay the page's 5-second skip): a faint line at 0 dB
+across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
+handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
+- `EqPanel.changed(gains, on)` is emitted for every change the user makes (slider, preset, Reset, on/off), never for `set_state`
+  (which loads remembered values). The **preset menu** shows the preset the sliders match exactly, else **Custom** (an entry that
+  exists only while it applies), so Reset or moving a slider back onto a preset shows its name again; choosing a preset sets the
+  sliders. Accessible names follow the value (`62 Hz, plus 3 dB`, `250 Hz, minus 5 dB`, `1 kHz, 0 dB`); the menu is
+  `Equalizer preset`, the switch `Equalizer on or off`.
+- The page forwards `changed` to `AudioOutput.set_eq` and starts a 0.4 s timer that saves the settings; on the first Play it
+  sends the current state before the `play` command, so the first song already has it.
+- **Size:** the sliders like 96 px of height but shrink to 56 px, and the list may shrink to 40 px, so the page's minimum height is
+  about 381 px with the sliders hidden and 493 px with them shown (a 960×600 window leaves 504 px; a test checks ≤ 504).- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
   `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
   join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
   (`PLAY_COLUMN`) with a Play button per row (only while the file or album folder exists; a playlist's own row plays
@@ -880,8 +911,11 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 - **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
-- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`). `logic.options()`
-  always returns valid values (bad ones fall back). Volume is saved 0.4 s after the slider stops.
+- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), and since V3.65 `eq_on`
+  (default true) and `eq_gains` (ten whole dB values, default all 0). `logic.options()` and `logic.eq_options()` always return
+  valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
+  out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
+  after the slider stops, and at once when the window closes.
 - **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the
   difference is noise). A test starts the whole window in a fresh Python and checks that `PySide6.QtMultimedia`, `scipy`
   and `tools.player.output` are not loaded.
@@ -1042,7 +1076,8 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   below in dim text; one faint 0 dB line across all ten; the track is filled in teal from 0 dB to
   the handle, so boosts and cuts read at a glance as bars up or down from the line. Handle in the
   text colour; track, handle and focus ring at 3:1 contrast or better. Preset menu, **EQ on/off**
-  and **Reset** in one short row. When the EQ is off the sliders dim but stay usable.
+  and **Reset** in one short row. When the EQ is off the sliders dim but stay usable. (Built in V3.65, see 8.5; the one row stays
+  visible when the sliders are hidden, so the preset and on/off can be used without opening them.)
 - Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
   meters.
 
@@ -1050,7 +1085,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~30 s on the Mac; V3.55 + Player phase 4: 574 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~30 s on the Mac; V3.65: 608 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -1074,6 +1109,13 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
   0 dBFS; the limiter bends without a corner and leaves normal sound alone; bands too high for the sample rate are
   off; presets are valid; one second of sound takes under 0.1 s. Each was checked by breaking `eq.py` on purpose
   (no filter memory, wrong gain formula, no smoothing, a too-small preamp, no limiter…): a test failed every time.
+- **The live EQ's tests** (V3.65): `tests/test_output.py` runs the Feeder with the fake sound card and checks the sound that reaches
+  it: EQ off is a byte-for-byte copy (and leaves a too-loud song alone), on changes it (a 440 Hz tone is cut ~10 dB), a slider move
+  is heard within 150 ms and makes no jump, turning it off returns to an exact copy, seek/new song/new device rate get a fresh
+  equalizer, it works on a 16-bit output, a missing scipy is a plain message. `tests/test_eq_ui.py` checks the panel (presets,
+  Custom, Reset, on/off, mouse and keys, screen-reader names, dimming), the remembered and damaged settings, what reaches the sound
+  engine, and the page's minimum height. Each engine test was checked by breaking `output.py` on purpose (no equalizing, no bypass,
+  no equalizer at a start): a test failed every time.
 - **GitHub Actions** (`.github/workflows/tests.yml`): `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.
@@ -1231,6 +1273,9 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **PySide6 6.12 audio quirks:** `QAudioSink.stateChanged` cannot be connected (poll `state()` instead),
   and `sink.error()` is not the same enum type as `QAudio.Error`, so `sink.error() != QAudio.Error.NoError`
   is always True: compare `sink.error().name`. Both found while building the Player (phases 0 and 1).
+- **Importing scipy freezes whatever thread does it** (~0.3 s warm, seconds the first time after an install). The Player's
+  equalizer is therefore imported on a plain thread when the sound output is created, never on the GUI thread and never
+  mid-song; and the page reads the bands and presets from `eq_presets.py` (no scipy) so the window opens without it.
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can

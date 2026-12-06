@@ -28,8 +28,8 @@ import math
 import numpy as np
 from scipy.signal import sosfilt
 
-BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)   # Hz
-MAX_GAIN = 12.0                 # dB, up and down
+from .eq_presets import BANDS, MAX_GAIN, PRESETS    # plain data, also read by the page at start-up
+
 Q = 1.41                        # one octave wide
 RAMP_SECONDS = 0.05             # a slider change is spread over this long
 STEP = 32                       # frames per step of a change (0.7 ms); 64 left a faint zipper at 1 kHz
@@ -37,16 +37,6 @@ SETTLED = 1e-10                 # a 0 dB band whose filter memory is below this 
 MAX_BAND_SHARE = 0.9            # bands above this share of half the sample rate are switched off
 KNEE = 0.89                     # the limiter leaves samples up to this alone (-1 dBFS)…
 CEILING = 0.99                  # … and never goes above this (just under full scale)
-
-# Gains per band, in BANDS order. Starting values: they are tuned by ear in phase 5, then fixed.
-PRESETS = {
-    'Flat':         (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    'Bass boost':   (6, 5, 4, 2, 0, 0, 0, 0, 0, 0),
-    'Bass cut':     (-6, -5, -4, -2, 0, 0, 0, 0, 0, 0),
-    'Vocal':        (-2, -2, -1, 0, 2, 3, 3, 2, 0, -1),
-    'Treble boost': (0, 0, 0, 0, 0, 0, 1, 3, 5, 6),
-    'Loudness':     (5, 4, 2, 0, -1, 0, 0, 1, 3, 4),
-}
 
 
 def peaking(freqs, gains_db, rate: float) -> np.ndarray:
@@ -130,6 +120,12 @@ class Equalizer:
     def gains(self) -> tuple[float, ...]:
         """The gains asked for (dB per band), even while a change is still being spread out."""
         return tuple(float(g) for g in self._target)
+
+    @property
+    def idle(self) -> bool:
+        """No change under way and no band being computed: apart from the limiter, the sound passes
+        through unchanged, so the Player may skip the equalizer altogether (EQ off)."""
+        return self._ramp_pos is None and not self._in_use.any()
 
     @property
     def preamp(self) -> float:

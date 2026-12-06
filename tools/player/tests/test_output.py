@@ -373,3 +373,168 @@ def test_audio_output_follows_a_new_default_and_close_stops_everything(qtbot, fa
 
 def test_stream_frame_size_matches_float_stereo():
     assert stream.FRAME_BYTES == output.SinkFormat(44100).frame_bytes == 8
+
+
+# ----- the live equalizer in the sound path (phase 5) -----
+
+CUT_500 = (0, 0, 0, 0, -12, 0, 0, 0, 0, 0)          # the 440 Hz test tone sits next to this band
+FLAT_GAINS = (0,) * 10
+
+
+def played_floats(sink, start, end, rate=44100):
+    """The left channel the sink has played between two times (seconds)."""
+    data = np.frombuffer(bytes(sink.played), dtype='<f4').reshape(-1, 2)
+    return data[int(start * rate):int(end * rate), 0]
+
+
+def rms(x):
+    return float(np.sqrt(np.mean(np.square(x.astype(np.float64)))))
+
+
+def test_eq_off_passes_the_sound_on_as_an_exact_copy(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, False)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    assert bytes(backend.sink.played) == fakes.tone(1.0, 44100)
+    assert feeder._eq is None
+
+
+def test_eq_off_leaves_loud_sound_alone_and_on_keeps_it_under_full_scale(fakes):
+    class Loud(fakes.FakeDecoder):
+        def __init__(self, path, rate, start=0.0):
+            super().__init__(path, rate, start)
+            self.data = (np.frombuffer(self.data, dtype='<f4') * 3.0).astype('<f4').tobytes()     # peaks at 1.5
+
+    for on, quiet in ((False, False), (True, True)):
+        feeder, backend, clock, _, _ = make(fakes)
+        feeder._make_decoder = Loud
+        feeder.post('eq', FLAT_GAINS, on)
+        feeder.post('play', 'song.mp3')
+        run(feeder, clock, 1.2)
+        peak = float(np.abs(np.frombuffer(bytes(backend.sink.played), dtype='<f4')).max())
+        assert (peak < 1.0) is quiet, (on, peak)
+
+
+def test_eq_on_changes_the_sound(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    assert feeder._eq is not None and feeder._eq.rate == 44100
+    run(feeder, clock, 0.7)
+    plain = np.frombuffer(fakes.tone(1.0, 44100), dtype='<f4').reshape(-1, 2)[:, 0]
+    assert len(backend.sink.played) == 44100 * 8                         # same length: the EQ adds no delay
+    assert rms(played_floats(backend.sink, 0.3, 0.9)) < 0.5 * rms(plain)    # 440 Hz is cut by about 10 dB
+
+
+def test_a_slider_move_while_playing_is_heard_quickly_and_without_a_jump(fakes):
+    fakes.FakeDecoder.seconds = 2.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    before = rms(played_floats(backend.sink, 0.3, 0.5))
+    feeder.post('eq', CUT_500, True)
+    run(feeder, clock, 0.5)
+    heard_at = None
+    for ms in range(0, 400, 10):                                         # first 10 ms block 15 % quieter
+        start = 0.5 + ms / 1000
+        if rms(played_floats(backend.sink, start, start + 0.01)) < 0.85 * before:
+            heard_at = ms
+            break
+    assert heard_at is not None and heard_at <= 150                      # 40 ms sink + 50 ms change, with margin
+    assert rms(played_floats(backend.sink, 0.9, 1.0)) < 0.5 * before
+    whole = played_floats(backend.sink, 0.0, 1.0)
+    assert float(np.abs(np.diff(whole)).max()) < 0.2                     # a 440 Hz sine at 0.5 never steps this much
+    assert feeder.position == pytest.approx(1.0, abs=0.012)
+
+
+def test_turning_the_eq_off_returns_to_an_exact_copy(fakes):
+    fakes.FakeDecoder.seconds = 3.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('eq', CUT_500, False)
+    run(feeder, clock, 1.5)
+    whole = fakes.tone(3.0, 44100)
+    tail = 44100 * 8 // 2                                                # the last half second heard so far
+    heard = bytes(backend.sink.played)
+    assert heard[-tail:] == whole[len(heard) - tail:len(heard)]
+    assert heard[:8 * 44100 // 10] != whole[:8 * 44100 // 10]            # and it was cut at the start
+    assert feeder._eq is None
+
+
+def test_a_seek_keeps_the_eq_and_a_new_song_starts_with_fresh_filters(fakes):
+    fakes.FakeDecoder.seconds = 4.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    first = feeder._eq
+    feeder.post('seek', 2.0)
+    run(feeder, clock, 0.6)
+    assert feeder._eq is not None and feeder._eq is not first
+    assert rms(played_floats(backend.sink, 0.8, 1.0)) < 0.5 * rms(np.frombuffer(
+        fakes.tone(1.0, 44100), dtype='<f4')[::2])
+    feeder.post('play', 'next.mp3')
+    feeder.tick()
+    assert feeder._eq is not None and feeder._eq is not first
+
+
+def test_a_new_output_device_gets_an_equalizer_at_its_own_rate(fakes):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    assert feeder._eq.rate == 44100
+    backend.default = fakes.AIRPODS
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert feeder._eq.rate == 48000
+
+
+def test_the_eq_also_works_on_a_16_bit_output(fakes):
+    feeder, backend, clock, _, _ = make(fakes, refuse={output.FLOAT})
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    data = np.frombuffer(bytes(backend.sink.played), dtype='<i2').reshape(-1, 2)[:, 0]
+    assert len(data) == 44100 and 0 < np.abs(data[13000:40000]).max() < 0.5 * 0.5 * 32767
+
+
+def test_setting_the_eq_before_a_song_is_remembered_for_it(fakes):
+    feeder, _, clock, events, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.tick()
+    assert feeder._eq is None                                            # nothing playing: nothing built yet
+    feeder.post('play', 'song.mp3')
+    feeder.tick()
+    assert feeder._eq is not None and feeder._eq.gains[4] == -12
+
+
+def test_a_missing_scipy_is_a_plain_message(fakes, monkeypatch):
+    def missing():
+        raise ImportError('No module named scipy')
+    monkeypatch.setattr(output, '_load_eq', missing)
+    feeder, _, clock, events, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    feeder.tick()
+    messages = kinds(events, 'error')
+    assert messages and 'scipy' in messages[0] and 'Traceback' not in messages[0]
+    assert feeder.state == output.STOPPED
+
+
+def test_stopping_frees_the_equalizer(fakes):
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, _, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    assert feeder._eq is not None
+    feeder.post('stop')
+    feeder.tick()
+    assert feeder._eq is None
