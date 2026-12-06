@@ -1,7 +1,8 @@
 # App
 PySide6>=6.12
 mutagen>=1.48
-numpy>=2.0          # BPM & Key analysis
+numpy>=2.0          # BPM & Key analysis, Player
+scipy>=1.18         # Player EQ (filters; imported only when the Player plays)
 
 # Tests
 pytest>=9.2

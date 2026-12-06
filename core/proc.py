@@ -191,6 +191,56 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
     return process.returncode
 
 
+def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None = None,
+                 chunk_size: int = 65536) -> int:
+    """Run a program and call ``on_chunk(data)`` with raw stdout bytes as they arrive.
+
+    For raw audio (e.g. ffmpeg writing f32le to stdout), where ``stream`` would split text lines.
+    Chunks are at most ``chunk_size`` bytes and may be any length (not aligned to audio frames).
+    ``on_chunk`` may block: the program then waits too (the pipe fills up). stderr lines go to
+    ``on_stderr`` from a helper thread. Same rules as ``stream``: no shell, no console window,
+    the whole process tree is killed on cancel. Returns the exit code; raises Cancelled if cancelled.
+    """
+    args = [str(a) for a in args]
+    if cancel:
+        cancel.check()
+    try:
+        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
+    except OSError as error:
+        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+    if cancel:
+        cancel.attach(process)
+
+    def pump_errors():
+        for raw in process.stderr:
+            if on_stderr:
+                on_stderr(raw.decode('utf-8', 'replace').rstrip('\r\n'))
+
+    reader = threading.Thread(target=pump_errors, daemon=True)
+    reader.start()
+    try:
+        while True:
+            data = process.stdout.read1(chunk_size)
+            if not data:
+                break
+            on_chunk(data)
+        process.wait()
+        reader.join()
+    finally:
+        if process.poll() is None:
+            kill_tree(process)
+            process.wait()
+        reader.join(timeout=5)
+        process.stdout.close()
+        process.stderr.close()
+        if cancel:
+            cancel.detach(process)
+    if cancel:
+        cancel.check()
+    return process.returncode
+
+
 def version(name: str) -> str:
     """First line of a program's version output, e.g. 'ffmpeg version N-121938...'."""
     flag = '--version' if name in ('yt-dlp', 'deno') else '-version'

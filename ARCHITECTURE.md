@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.35 (6 December 2026).
+Last updated: V3.35 + Player phase 1 (6 December 2026; the Player engine is in, not yet in the sidebar).
 
 ---
 
@@ -57,8 +57,9 @@ plain language.
   cold) just to start**. Never run it on the GUI thread or at startup.
 - `deno`: yt-dlp needs it for YouTube. The app only checks that it exists.
 
-**Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key only,
-imported lazily, see 8.4); for tests
+**Python packages** (`requirements.txt`): `PySide6>=6.12`, `mutagen>=1.48`, `numpy>=2.0` (BPM & Key and the
+Player, imported lazily, see 8.4), `scipy>=1.18` (the Player's EQ, planned for phase 4; imported only when the
+Player plays); for tests
 `pytest>=9.2`, `pytest-qt>=4.5`. Developed on Python 3.15 (Windows) and 3.14 (Mac).
 
 ---
@@ -91,7 +92,7 @@ audio-multitool/
 ├── CHANGELOG.md             Update log, newest first; also explains the version-number rules
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
-├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (not built yet; delete when finished)
+├── PLAYER_ROADMAP.md        Plan for the Player tool and live EQ (phases 0-1 done; delete when finished)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
@@ -149,14 +150,21 @@ audio-multitool/
 │   │   ├── ui.py            ConverterTab
 │   │   ├── cli.py / __main__.py   python -m tools.converter
 │   │   └── tests/           test_converter.py, test_converter_ui.py
-│   └── analyzer/            "BPM & Key"
-│       ├── tool.py          TOOL = ToolSpec(id='analyzer', title='BPM & Key', order=40, …)
-│       ├── dsp.py           The math: tempo and key from samples (numpy only; no files, no Qt)
-│       ├── logic.py         Decode with ffmpeg, Result, Camelot, BPM ranges, analyze_many, CSV (no Qt)
-│       ├── ui.py            AnalyzerTab
-│       ├── cli.py / __main__.py   python -m tools.analyzer
-│       └── tests/           conftest.py (made-up music with known BPM/key), test_dsp.py,
-│                            test_analyzer.py, test_analyzer_ui.py
+│   ├── analyzer/            "BPM & Key"
+│   │   ├── tool.py          TOOL = ToolSpec(id='analyzer', title='BPM & Key', order=40, …)
+│   │   ├── dsp.py           The math: tempo and key from samples (numpy only; no files, no Qt)
+│   │   ├── logic.py         Decode with ffmpeg, Result, Camelot, BPM ranges, analyze_many, CSV (no Qt)
+│   │   ├── ui.py            AnalyzerTab
+│   │   ├── cli.py / __main__.py   python -m tools.analyzer
+│   │   └── tests/           conftest.py (made-up music with known BPM/key), test_dsp.py,
+│   │                        test_analyzer.py, test_analyzer_ui.py
+│   └── player/              The Player (engine only so far; not in the sidebar until phase 2, see 8.5)
+│       ├── tool.py          TOOL = None (the registry skips it); phase 2 makes it a ToolSpec, order=50
+│       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
+│       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
+│       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
+│       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
+│                            test_output.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -164,7 +172,8 @@ audio-multitool/
     ├── test_platform.py     Windows/Mac differences: settings folder, PATH, Finder, cancel kills the process tree, icons, Mac app
     ├── test_reliability.py  Disk-full/permission errors, temp-folder clean-up, damaged-manifest backup, hash check
     ├── test_polish.py       Keyboard shortcuts, screen-reader names, window size, header widths, per-system texts
-    └── test_selftest.py     The Run-tests command builder and output parser
+    ├── test_selftest.py     The Run-tests command builder and output parser
+    └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
 
 **The split inside every tool:** `logic.py` does the work and contains **no Qt/window code**,
@@ -293,6 +302,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 ### `app/registry.py`
 - `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports
   `tools.<name>.tool`, requires `TOOL = ToolSpec(...)`. Failures are captured as tracebacks.
+  A tool that is not finished yet writes `TOOL = None` and is skipped (no sidebar entry, no
+  error page); the Player uses this until phase 2.
 - `widget_class(spec)` imports `'package.module:ClassName'` from `spec.widget`.
 
 ### `app/activity.py`
@@ -421,6 +432,10 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
   lines of stderr.
 - `stream(args, on_stdout=, on_stderr=, cancel=, cwd=)`: line-by-line callbacks (stderr on a
   helper thread); returns exit code; `Cancelled` if cancelled.
+- `stream_bytes(args, on_chunk, on_stderr=, cancel=, chunk_size=65536)`: the same for raw binary
+  stdout (the Player's decoded audio): `on_chunk(bytes)` with chunks of any length (not aligned to
+  audio frames; `read1`). `on_chunk` may block (the program then waits on the full pipe); if it
+  raises, the program is killed and the exception passes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
@@ -722,6 +737,75 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`.
 
+### 8.5 Player (`tools/player`), engine only so far (phase 1 of PLAYER_ROADMAP.md)
+
+Will play songs with a live EQ. **Playing only reads files**, so nothing here uses `OutputGuard`.
+Phase 1 built everything except the page; `tool.py` says `TOOL = None`, so the sidebar does not show
+it yet. The plan, the open questions and the measured numbers are in `PLAYER_ROADMAP.md` ("Findings").
+
+**Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
+own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
+(`output.QtSink`) → the speakers. The EQ (phase 4) will sit between the Decoder and the sink.
+
+**`logic.py`** (no Qt):
+- `PlayerTrack(path, title, artist, album, length, has_cover)`, compared by identity (`eq=False`), so the
+  same file can be in the list twice. `load_track(path)`: tags via `tags.read_tags`; files mutagen
+  cannot read (videos, `.mka`…) get the file name as title and their length from `media.probe`; an
+  unreadable file raises `MediaError`.
+- `Queue`: the shown list (`tracks`) and the current song. `add`, `play_next` (right after the current
+  song), `remove(indexes)` (returns True if the current song went: nothing is current then, and
+  `next()`/`previous()` carry on from where it was), `move(indexes, to)`, `clear`, `select(index)`.
+  `next()` / `previous()` return the new list position, or `None` at the end/start (the current song
+  stays current). `song_ended()` = `next()`, except **repeat one** replays the same song (the Next
+  button still moves on). **Shuffle** keeps a separate random play order (`play_order()`) in which every
+  song comes once per round; the shown list never moves; turning it on or picking a song starts a new
+  round from the current song; with **repeat all** a new round is shuffled at the end, never starting
+  with the song that just played. A `random.Random` can be passed in (tests).
+
+**`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
+`-ss <start> -i <file> -map 0:a:0 -vn -f f32le -ac 2 -ar <rate> -` (`-ss` before `-i` is a fast seek;
+left out at 0). Always float32 stereo; ffmpeg resamples to the output's own rate.
+`Decoder(path, rate, start)`: `start()` runs ffmpeg through `proc.stream_bytes` on a thread and keeps up
+to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes)` never waits and
+returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
+then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
+ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new position.**
+
+**`output.py`:**
+- `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
+  (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `stop`, `devices_changed`,
+  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out and tops
+  the sink up. Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
+  `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
+  `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **Position** = where the decoder started + (bytes written to the sink − bytes still in the sink) ÷
+  bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
+  still plays out first and is not counted.
+- **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
+  the `connecting` state covers): always the system's **default output at its own sample rate** (AirPods
+  48 kHz, MacBook speakers 44.1 kHz), stereo **float32**, else **16-bit** (`to_int16` converts with
+  numpy). Sink buffer `BUFFER_MS` = 40 ms. No output, or one that refuses both formats → `NoSoundOutput`
+  (a `MultitoolError`) with a plain message (`NO_OUTPUT`). The next song reuses the open sink; `stop`
+  closes it.
+- **Following the system output:** `devices_changed` (from `QMediaDevices.audioOutputsChanged`) acts only
+  when the default output is now another device (macOS reports a reconnecting device in two steps: it
+  appears, then becomes the default). Playing or paused: the sink is reopened on the new default and
+  decoding restarts at the current position (paused stays paused). Not playing: the sink is closed and
+  the next Play opens the new default. A default that vanishes with no replacement is left to phase 6.
+- **Polling, not signals:** `sink.state()` / `sink.error()` are read in `tick` (PySide6 6.12 cannot
+  deliver `QAudioSink.stateChanged`). A fatal sink error stops playback with a message; the sink going
+  idle while sound is still to come is logged as a dropout.
+- `QtBackend` (created on the sound thread; it imports QtMultimedia, so that loads only on first play):
+  `default_output()` → `Device(id, name, rate)`, `open(device, SinkFormat, buffer_bytes)` → `QtSink`.
+  `QtSink` maps Qt's calls to `free`, `buffered`, `write`, `state`, `error`, `suspend`, `resume`,
+  `set_volume`, `close` (stopped and freed on the sound thread). Tests use a fake with the same methods
+  (`tools/player/tests/conftest.py`), driven by a clock the test moves.
+- `AudioOutput(QObject)`: owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
+  `resume`, `seek`, `set_volume`, `stop` return at once; the signals `state_changed`, `position_changed`,
+  `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
+  ffmpeg and frees the sink on the sound thread, then ends the thread. The page (phase 2) must call it
+  when the window closes, and should import `output` only on the first Play (start-up rule).
+
 ---
 
 ## 9. Threads and background jobs
@@ -743,6 +827,8 @@ error colour. Results arrive per song through `_Relay.result`.
   the GUI thread automatically (queued connection). Tools use a small `_Relay(QObject)` with
   signals for row updates. `SettingsPage` uses its own `programs_checked` signal.
 - **Inside a job, batches** use `parallel.run_all` with `file_workers()` / `download_workers()`.
+- **The Player is not a Job:** playback runs on its own long-lived sound `QThread` (`output.AudioOutput`)
+  plus one decoder thread per song (`stream.Decoder`), see 8.5. Nothing about it shows in Activity.
 - Signals emitted after a widget was deleted raise `RuntimeError` in PySide6: catch it when a
   background thread may outlive the window (see `SettingsPage.check_programs`,
   `ActivityPanel.update_job`).
@@ -884,7 +970,7 @@ a [Spotify community request](https://community.spotify.com/t5/Live-Ideas/Equali
 
 ## 12. Tests
 
-- Run: `python -m pytest -q` (~25 s on the Mac; V3.35: 318 passed, 7 skipped there), `--online` for real downloads,
+- Run: `python -m pytest -q` (~25 s on the Mac; Player phase 1: 391 passed, 7 skipped there), `--online` for real downloads,
   or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
 - `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
   cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
@@ -1054,6 +1140,9 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
   run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).
   `system.ssl_context()` falls back to macOS's own `/etc/ssl/cert.pem`. Never turn verification off.
+- **PySide6 6.12 audio quirks:** `QAudioSink.stateChanged` cannot be connected (poll `state()` instead),
+  and `sink.error()` is not the same enum type as `QAudio.Error`, so `sink.error() != QAudio.Error.NoError`
+  is always True: compare `sink.error().name`. Both found while building the Player (phases 0 and 1).
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can

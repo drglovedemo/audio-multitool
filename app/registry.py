@@ -24,6 +24,8 @@ def discover() -> list[LoadedTool]:
             continue
         try:
             spec = importlib.import_module(f'tools.{module.name}.tool').TOOL
+            if spec is None:           # a tool that is not finished yet says TOOL = None: not shown
+                continue
             if not isinstance(spec, ToolSpec):
                 raise TypeError('tool.py must define TOOL = ToolSpec(...)')
             found.append(LoadedTool(module.name, spec))
