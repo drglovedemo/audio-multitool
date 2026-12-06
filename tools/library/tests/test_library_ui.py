@@ -2,7 +2,7 @@
 import shutil
 
 import pytest
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QPushButton
 
 from conftest import snapshot
 from core import safety, tags
@@ -218,6 +218,9 @@ def test_export_window(qtbot, tab, sources, fixture_dir):
     dialog = ExportDialog(tab, tab.ctx, logic.APPLE, tracks, explicit=True)
     qtbot.addWidget(dialog)
     assert dialog.name.text() == 'Fixture Album' and dialog.explicit.isChecked()
+    assert dialog.name.accessibleName() == 'Album or folder name' and dialog.tracks.accessibleName() == 'Tracks to export'
+    names = {b.accessibleName() for b in dialog.findChildren(QPushButton) if b.accessibleName()}
+    assert {'Select all tracks to export', 'Select no tracks to export'} <= names     # UX-08
     assert dialog.ok_button.isEnabled() and dialog.status.text() == '2 of 2 track(s) selected'
     assert str(current_guard().root / safety.APPLE / 'Fixture Album') in dialog.where.text()
     assert not dialog.album_note.isVisible() and dialog.album_note.text() == ''

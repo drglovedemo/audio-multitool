@@ -42,8 +42,11 @@ class AlbumDialog(QDialog):
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
 
-        layout.addWidget(label('Album name', 'section'))
+        name_label = label('Album name', 'section')
+        layout.addWidget(name_label)
         self.name = QLineEdit()
+        name_label.setBuddy(self.name)
+        self.name.setAccessibleName('Album name')
         self.name.setPlaceholderText('Album name (also the name of its folder)')
         self.name.textEdited.connect(self._name_changed)
         layout.addWidget(self.name)
@@ -51,17 +54,24 @@ class AlbumDialog(QDialog):
         layout.addWidget(self.where)
 
         heading = QHBoxLayout()
-        heading.addWidget(label('Tracks', 'section'))
+        tracks_label = label('Tracks', 'section')
+        heading.addWidget(tracks_label)
         self.status = label(f'Reading {len(self.urls)} link(s)…', 'dim')
         heading.addWidget(self.status, 1)
         self.all_button = button('Select all', lambda: self._check_all(True), 'ghost')
         self.none_button = button('Select none', lambda: self._check_all(False), 'ghost')
         self.up_button = button('Move up', lambda: self._move(-1), 'ghost', 'Move the selected track up.')
         self.down_button = button('Move down', lambda: self._move(1), 'ghost', 'Move the selected track down.')
-        for widget in (self.all_button, self.none_button, self.up_button, self.down_button):
+        for widget, words in ((self.all_button, 'Select all tracks for the album'),
+                              (self.none_button, 'Select no tracks for the album'),
+                              (self.up_button, 'Move the selected track up'),
+                              (self.down_button, 'Move the selected track down')):
+            widget.setAccessibleName(words)
             heading.addWidget(widget)
         layout.addLayout(heading)
         self.tracks = QListWidget()
+        tracks_label.setBuddy(self.tracks)
+        self.tracks.setAccessibleName('Tracks to include in the album')
         self.tracks.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.tracks.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.tracks.setToolTip('Ticked tracks go into the album, in this order (drag to reorder).')

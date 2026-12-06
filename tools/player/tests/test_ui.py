@@ -16,6 +16,7 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
 from tools.player import logic, output, ui
+from tools.player.eq_ui import BandSlider
 
 pytestmark = pytest.mark.gui
 
@@ -407,3 +408,149 @@ def test_the_sound_engines_notes_reach_the_apps_log(qtbot, isolated_settings, mo
     assert tab._create_output() == 'engine'
     made['log']('Sound dropout 1: the output ran dry (the computer was busy).')
     assert lines == ['Player: Sound dropout 1: the output ran dry (the computer was busy).']
+
+
+
+
+# --- keyboard use (UX-07): Space, Left and Right keep working as playback keys, except while the control that has
+# --- the focus uses that key itself (a button, a slider, a folder row); the seek bar's own keys; Enter on the queue.
+# --- Keys are sent to the widget that has the focus, never to the real keyboard.
+
+@pytest.fixture
+def tab(qtbot, make_tab):
+    page = make_tab()
+    page.resize(900, 700)
+    page.show()
+    page.activateWindow()
+    qtbot.waitExposed(page)
+    page.skipped = []
+    page.skip = page.skipped.append            # the Left / Right shortcuts call self.skip(±5)
+    return page
+
+
+def by_keyboard(widget):
+    """Give a widget the focus the way the Tab key does."""
+    widget.setFocus(Qt.FocusReason.TabFocusReason)
+    widget.window().setAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange, True)
+
+
+def by_mouse(widget):
+    widget.setFocus(Qt.FocusReason.MouseFocusReason)
+    widget.window().setAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange, False)
+
+
+def test_space_presses_a_button_that_has_keyboard_focus(qtbot, tab, monkeypatch):
+    opened = []
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: (opened.append(True) or [], ''))
+    by_keyboard(tab.add_files_button)
+    qtbot.keyClick(tab.add_files_button, Qt.Key.Key_Space)
+    assert opened == [True]
+    assert tab.status.text() == ''                          # and it did not also try to play
+
+
+def test_space_still_plays_when_a_button_only_has_the_focus_from_the_mouse_or_the_window_opening(qtbot, tab,
+                                                                                                  monkeypatch):
+    opened = []
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: (opened.append(True) or [], ''))
+    by_mouse(tab.add_files_button)
+    qtbot.keyClick(tab.add_files_button, Qt.Key.Key_Space)
+    assert opened == []
+    assert tab.status.text() == ui.NO_SONGS                 # the Space shortcut ran
+
+
+def test_left_and_right_belong_to_the_volume_slider_while_it_has_the_focus(qtbot, tab):
+    tab.volume_slider.setValue(50)
+    by_mouse(tab.volume_slider)
+    qtbot.keyClick(tab.volume_slider, Qt.Key.Key_Right)
+    qtbot.keyClick(tab.volume_slider, Qt.Key.Key_Left)
+    qtbot.keyClick(tab.volume_slider, Qt.Key.Key_Left)
+    assert tab.volume_slider.value() == 49
+    assert tab.skipped == []
+    qtbot.keyClick(tab.volume_slider, Qt.Key.Key_Space)    # Space is not a slider key: it still plays and pauses
+    assert tab.status.text() == ui.NO_SONGS
+
+
+def test_left_and_right_belong_to_an_equalizer_band_while_it_has_the_focus(qtbot, tab):
+    tab.eq_panel.toggle_button.click()
+    band = tab.eq_panel.sliders[3]
+    assert band.isVisible() and isinstance(band, BandSlider)
+    by_keyboard(band)
+    before = band.value()
+    qtbot.keyClick(band, Qt.Key.Key_Right)
+    qtbot.keyClick(band, Qt.Key.Key_Up)
+    assert band.value() == before + 2 and tab.skipped == []
+
+
+def test_arrows_open_and_close_a_folder_row_but_skip_on_a_song_row(qtbot, tab):
+    folder = Path('/music/Album')
+    tab.queue.add([logic.PlayerTrack(Path('/music/Album/a.mp3'), 'a', length=100.0, folder=folder),
+                   logic.PlayerTrack(Path('/music/Album/b.mp3'), 'b', length=100.0, folder=folder),
+                   logic.PlayerTrack(Path('/music/loose.mp3'), 'loose', length=100.0)])
+    tab._refill()
+    group = tab.table.groups()[0]
+    assert not group.isExpanded()
+    tab.table.setCurrentItem(group)
+    by_keyboard(tab.table)
+    qtbot.keyClick(tab.table, Qt.Key.Key_Right)
+    assert group.isExpanded() and tab.skipped == []         # the arrow opened the folder
+    qtbot.keyClick(tab.table, Qt.Key.Key_Left)
+    assert not group.isExpanded() and tab.skipped == []
+    tab.table.setCurrentItem(tab.table.songs()[2])          # the loose song: no folder to open
+    qtbot.keyClick(tab.table, Qt.Key.Key_Right)
+    qtbot.keyClick(tab.table, Qt.Key.Key_Left)
+    assert tab.skipped == [ui.SKIP_SECONDS, -ui.SKIP_SECONDS]
+
+
+def test_the_seek_bar_can_be_reached_with_tab_and_has_its_own_keys(qtbot, tab):
+    seek = tab.seek_slider
+    assert seek.focusPolicy() == Qt.FocusPolicy.TabFocus      # keyboard only: a click leaves no outline behind
+    seek.setEnabled(True)
+    seek.setRange(0, 100_000)
+    seek.setValue(10_000)
+    by_keyboard(seek)
+    got = []
+    seek.sought.connect(got.append)
+    qtbot.keyClick(seek, Qt.Key.Key_Right)
+    qtbot.keyClick(seek, Qt.Key.Key_Left)
+    qtbot.keyClick(seek, Qt.Key.Key_Left)
+    qtbot.keyClick(seek, Qt.Key.Key_PageUp)
+    qtbot.keyClick(seek, Qt.Key.Key_PageDown)
+    qtbot.keyClick(seek, Qt.Key.Key_Home)
+    assert got == [15_000, 10_000, 5_000, 35_000, 5_000, 0]
+    qtbot.keyClick(seek, Qt.Key.Key_End)                      # no jump past the last second
+    assert got[-1] == 0 and tab.skipped == []
+
+
+def test_the_seek_bar_tells_a_screen_reader_the_time_not_milliseconds(tab):
+    seek = tab.seek_slider
+    assert seek.accessibleDescription() == ''
+    seek.setRange(0, 100_000)
+    seek.setValue(65_000)
+    assert seek.accessibleDescription() == '1:05 of 1:40'
+    seek.setValue(65_400)                                     # still the same second: unchanged
+    assert seek.accessibleDescription() == '1:05 of 1:40'
+    seek.setRange(0, 0)
+    assert seek.accessibleDescription() == ''
+
+
+def test_enter_plays_the_focused_song_or_opens_the_focused_folder_and_a_double_click_still_plays(qtbot, tab):
+    folder = Path('/music/Album')
+    tab.queue.add([logic.PlayerTrack(Path('/music/Album/a.mp3'), 'a', length=100.0, folder=folder),
+                   logic.PlayerTrack(Path('/music/b.mp3'), 'b', length=100.0)])
+    tab._refill()
+    played = []
+    tab.play_track = played.append
+    by_keyboard(tab.table)
+    loose = tab.table.songs()[1]
+    tab.table.setCurrentItem(loose)
+    qtbot.keyClick(tab.table, Qt.Key.Key_Return)
+    qtbot.keyClick(tab.table, Qt.Key.Key_Enter)             # the keypad's Enter too
+    assert played == [loose.payload, loose.payload]
+    played.clear()
+    group = tab.table.groups()[0]
+    tab.table.setCurrentItem(group)
+    qtbot.keyClick(tab.table, Qt.Key.Key_Return)
+    assert group.isExpanded() and played == []              # a folder row opens instead
+    first = tab.table.songs()[0]
+    tab.table.itemDoubleClicked.emit(first, 0)
+    assert played == [first.payload]                        # a double-click still plays it, once

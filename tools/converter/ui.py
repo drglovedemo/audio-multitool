@@ -458,7 +458,7 @@ class ConverterTab(QWidget):
             if text.startswith('Failed'):
                 song.setForeground(2, QColor(theme.ERROR))
             elif text.startswith(logic.WARNING_STATUS):
-                song.setForeground(2, QColor(theme.CHANGED))
+                song.setForeground(2, QColor(theme.WARNING))
 
     def _converted(self, result):
         self._set_busy(False)
