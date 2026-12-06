@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
                                QLineEdit, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -14,11 +16,34 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, page, set_role, show_in_explorer, style_table
 
 
+def program_report() -> dict[str, tuple[bool, str]]:
+    """Version (or error) of every external program, plus whether deno is installed.
+
+    Each program is started at the same time: yt-dlp alone can take a second or more
+    to answer (it unpacks itself on every start), so this never runs on the GUI thread.
+    """
+    def one(name):
+        try:
+            return name, (True, proc.version(name)[:70])
+        except MultitoolError as error:
+            return name, (False, str(error))
+
+    with ThreadPoolExecutor(max_workers=len(proc.TOOLS)) as pool:
+        report = dict(pool.map(one, proc.TOOLS))
+    report['deno'] = (shutil.which('deno') is not None, '')
+    return report
+
+
 class SettingsPage(QWidget):
+    programs_checked = Signal(int, object)      # check number, program_report()
+
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
         self.ctx = ctx
+        self._check_number = 0
+        self._checked_once = False
+        self.programs_checked.connect(self.show_programs)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(4)
@@ -104,8 +129,8 @@ class SettingsPage(QWidget):
         bar.addWidget(button('Refresh', self.refresh, 'ghost'))
         inner.addLayout(bar)
         layout.addWidget(box, 1)
-        self.check_programs()
-        self.refresh()
+        # Programs are checked and the file list is filled the first time the page is shown
+        # (showEvent), so neither slows down starting the app.
 
     # ----- output folder -----
     def pick_output(self):
@@ -135,15 +160,31 @@ class SettingsPage(QWidget):
             self.check_programs()
 
     def check_programs(self):
-        for name in proc.TOOLS:
-            widget = self.status[name]
+        """Ask every program for its version in the background; show_programs() fills in the answers."""
+        self._checked_once = True
+        self._check_number += 1
+        number = self._check_number
+        for widget in [*self.status.values(), self.deno]:
+            widget.setText('Checking…')
+            set_role(widget, 'dim')
+
+        def work():
+            report = program_report()
             try:
-                widget.setText(f'✓ {proc.version(name)[:70]}')
-                set_role(widget, 'ok')
-            except MultitoolError as error:
-                widget.setText(f'✗ {error}')
-                set_role(widget, 'error')
-        found = shutil.which('deno')
+                self.programs_checked.emit(number, report)
+            except RuntimeError:        # the window was closed while the programs were answering
+                pass
+
+        threading.Thread(target=work, name='multitool-program-check', daemon=True).start()
+
+    def show_programs(self, number: int, report: dict):
+        if number != self._check_number:        # an older check finished after a newer one started
+            return
+        for name in proc.TOOLS:
+            ok, text = report[name]
+            self.status[name].setText(f'✓ {text}' if ok else f'✗ {text}')
+            set_role(self.status[name], 'ok' if ok else 'error')
+        found = report['deno'][0]
         self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
                           '✗ deno not found: YouTube downloads may fail. Install it with: winget install DenoLand.Deno')
         set_role(self.deno, 'ok' if found else 'error')
@@ -170,4 +211,6 @@ class SettingsPage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if not self._checked_once:
+            self.check_programs()
         self.refresh()
