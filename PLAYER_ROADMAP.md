@@ -1,0 +1,269 @@
+# Player and live EQ: roadmap
+
+Plan for adding a **Player** tool (with a live equalizer) to Audio Multitool. Written 6 December
+2026 at V3.35. Nothing here is built yet.
+
+**How to use this file.** Work one phase per chat. Start each chat with: "Read ARCHITECTURE.md and
+PLAYER_ROADMAP.md, then do phase N." When a phase is merged, tick its boxes here and update the
+status line below, in the same commit. If a phase teaches something new (a measured number, a
+surprise), write it in "Findings" at the bottom.
+
+**Status:** not started. Next: phase 0.
+
+**Model and effort (suggested).** Claude Opus 5.5.
+- **High effort:** phase 0 (the unknowns), phase 4 (the EQ maths), phase 6 (hardening).
+- **Normal effort is enough:** phases 1, 2, 3, 5 (they follow patterns the app already has).
+
+---
+
+## 1. What we are building
+
+- A **Player** page in the sidebar: a queue of songs, play/pause, previous/next, a seek bar,
+  volume, shuffle and repeat, with the current song's cover and tags shown.
+- A **play button on songs** in Download (once a song is downloaded), Library & Tags, Convert and
+  BPM & Key. It adds the song to the Player and plays it.
+- An **Edit tags** button in the Player that sends the song to Library & Tags. The Player does not
+  get its own tag or artwork editor (Library already does it safely; a second one would drift).
+- A **live 10-band equalizer** with presets, a Flat/On switch, and settings remembered between runs.
+
+**Not in this roadmap** (possible later, see phase 7): saved playlists, gapless or crossfade,
+visual meters, loudness matching, media keys, video playback.
+
+## 2. Design decisions already made
+
+1. **Playing only reads files.** The ground rules in ARCHITECTURE.md section 4 still hold: the
+   Player never writes anything, so it does not touch `OutputGuard`.
+2. **The Player is its own tool** in `tools/player/` and never imports another tool. Other tools
+   ask it to play through `core/bus.py` (a new "play these files" signal).
+3. **Sound path:** `ffmpeg` decodes to raw audio (stdout) → the app's EQ (numpy/scipy) → Qt's
+   `QAudioSink` (Qt Multimedia, already inside the PySide6 packages). Qt's ready-made player
+   (`QMediaPlayer`) is not used because it has no EQ.
+4. **Live EQ from the start**, not "restart playback on every change": most of the work (decode
+   stream and sound output) is the same either way, and live is what was asked for.
+5. **scipy** is the planned filter engine (`sosfilt` keeps its state between chunks). It is imported
+   only when the Player first plays, like numpy (start-up rule, ARCHITECTURE section 4 rule 11).
+   Fallback if scipy does not install on both computers: numpy-only filters (more work). **Decided in
+   phase 0.**
+6. **All sound code that can be separated from Qt is.** Same split as every tool: pure, testable
+   code (`eq.py`, `logic.py`) and Qt code (`output.py`, `ui.py`). The sound output is replaceable in
+   tests by a fake one, because the GitHub test computers have no sound card.
+7. **No new colours, no emoji icons.** Transport icons (play, pause, next…) are drawn in
+   `core/icons.py` and glyphs for Windows follow `theme.ICONS`.
+
+## 3. Open questions for the owner (answer before the phase that needs them)
+
+| Question | Needed by | Suggested answer |
+|---|---|---|
+| Where does Player go in the sidebar? | phase 2 | After BPM & Key, before Settings (`order=50`). |
+| Shortcuts: Ctrl+1…Ctrl+4 are tools, Ctrl+5 is Settings. Adding a fifth tool means Ctrl+1…5 tools and **Ctrl+6 Settings**. OK? | phase 2 | Yes. Update `window._add_shortcuts`, `tests/test_polish.py`, README table. |
+| Play videos from the `Videos` folder (sound only)? | phase 2 | Yes, ffmpeg decodes their sound anyway. |
+| Should the EQ apply to the **whole app** or just the Player? | phase 4 | Just the Player (only thing that plays sound). |
+
+---
+
+## 4. Phases
+
+Each phase is one branch (`player-0-prototype`, `player-1-engine`, …), tested, pushed, and merged
+into `main` only when the owner says yes (project rule). Every phase that changes the app bumps the
+version, adds a CHANGELOG entry, and updates ARCHITECTURE.md and README.md in the same commit.
+
+### Phase 0: Prove the risky parts (no app changes)  ·  no version bump
+
+**Why first:** three things could change the plan, and they are cheap to check now and expensive to
+find out later: whether scipy installs, how sound behaves on each computer, and how long the
+delay between a slider and what you hear is.
+
+- [ ] **scipy check:** does `scipy` install and import on the Windows PC (Python 3.15), the Mac
+      (3.14) and the GitHub test machines (3.14)? If not on one of them, switch to the numpy-only
+      fallback and say so in Findings.
+- [ ] **Throwaway prototype** (in the scratchpad, **not committed**): ffmpeg decodes a song to raw
+      32-bit float stereo → apply one EQ band with `scipy.signal.sosfilt` → `QAudioSink` in push
+      mode. Run it on the **Mac and the Windows PC**.
+- [ ] **Measure and write down:** the buffer size that plays without crackle; the delay from
+      changing a band to hearing it; CPU use while playing (Activity Monitor / Task Manager); what
+      the sink's preferred sample rate and format are on each computer.
+- [ ] **Check device changes:** unplug headphones or switch the output while playing. What does Qt
+      do? (Plan phase 6 around the answer.)
+- [ ] **Design research** (the owner's design rule): look up the current tell-tale signs of
+      AI-made design, and what good design looks like for a music player and an EQ panel. Write a
+      few lines and the chosen direction into ARCHITECTURE.md section 11 ("Design research and
+      direction"). Check at least: how well-made players lay out the queue, the seek bar and EQ
+      sliders; that sliders are readable at a glance in a dark theme.
+- [ ] Write the results into "Findings" below and confirm or change decisions 3 and 5.
+
+**Done when:** the owner has heard a song through the prototype's EQ on both computers, the numbers
+are in Findings, and the plan below still stands (or is corrected).
+
+### Phase 1: Sound engine (no window yet)  ·  no version of its own; ships with phase 2
+
+Everything the Player needs that is not a widget. All of it testable without sound.
+
+- [ ] `tools/player/__init__.py`, `tool.py` (not registered until phase 2), `logic.py`:
+      `PlayerTrack` (path, title, artist, album, length, cover available), queue model
+      (`Queue`: add, play next, remove, move, shuffle, repeat modes, current index), reading
+      display tags through `core/tags.read_tags` and length through `core/media`. No Qt.
+- [ ] `core/proc.py`: add a **binary streaming reader** (`stream_bytes(args, on_chunk, cancel)`,
+      or similar) next to `stream`. `stream` reads text lines; audio needs raw bytes. Same rules:
+      no shell, kill the whole process tree on cancel, no console window on Windows.
+- [ ] `tools/player/stream.py`: build the ffmpeg command (`-ss <start> -i file -vn -f f32le -ac 2
+      -ar <rate> -`), start/stop/seek (seek = restart ffmpeg at the new position). No Qt.
+- [ ] `tools/player/output.py` (Qt): `AudioOutput` wraps `QAudioSink` in push mode, runs a feeder
+      thread (never the GUI thread), reports **played position** (bytes written minus what is still
+      buffered), volume, pause/resume, and "stopped" when the song ends. It takes the sound source
+      as a plain object so tests can replace the real sink with a fake one.
+- [ ] A **plain "No sound output found" error** (`MultitoolError`) when the computer has no usable
+      output.
+- [ ] Tests: queue behaviour (shuffle keeps every song once, repeat modes, removing the current
+      song), the ffmpeg command line for start and seek, the stream reader with a fake program,
+      the output with a fake sink (position maths, pause, end of song, cancel kills ffmpeg).
+
+**Done when:** the tests can play a generated tone through the fake sink and get the right
+position and length. The first real listening check waits for phase 2.
+
+### Phase 2: The Player page  ·  **V3.45**
+
+- [ ] Register the tool: `tool.py` (`order=50`), sidebar icon (`theme.ICONS['player']`, plus a
+      drawn icon in `core/icons.py` for the Mac), `selftest.SUITES` gets a "Player" set.
+- [ ] **Shortcuts renumbered** (see open questions): `window._add_shortcuts`, tooltips,
+      `tests/test_polish.py`, README shortcut table.
+- [ ] `tools/player/ui.py` (`PlayerTab`, `widgets.page(self)`): queue table (title, artist, album,
+      length, playing marker), transport buttons drawn in the app's own icon style, seek bar with
+      elapsed / total time, volume, shuffle, repeat. Now-playing area with the cover and tags.
+      **Edit tags** button (sends the song to Library & Tags through the Bus). Empty state hint.
+      Add files…/Add folder…/Remove/Clear, **Ctrl+O** = Add files…, drag and drop (`accept_files`).
+- [ ] **Keyboard:** Space = play/pause, Left/Right = back/forward 5 s (when the page is shown).
+- [ ] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
+      the old queue at start-up (nothing slow at start-up, and files may have moved).
+- [ ] **Never blocks the window:** all decoding and output on background threads. Closing the
+      window stops playback and kills ffmpeg (`closeEvent`, `can_close` not needed).
+- [ ] **Start-up stays fast:** `scipy`, `QtMultimedia` and the sound code are imported on the first
+      Play, not when the window opens. Re-measure start-up (ARCHITECTURE section 5) and write the
+      new number down.
+- [ ] Accessible names on every control (screen readers), as the other pages have.
+- [ ] Tests (hidden window, fake output): adding files, play/next/previous, seek updates the
+      position, a song that fails to decode shows a plain message and moves on, accept_files,
+      shortcuts, accessible names, remembered settings.
+- [ ] Docs: ARCHITECTURE.md (section 1 table, section 3 layout, new section 8.5, section 15
+      differences table, the design direction), README tool table and shortcuts, CHANGELOG.
+
+**Manual check (owner, both computers):** play an MP3, an M4A and a FLAC; seek around; pause;
+change volume; let a song end and see the next one start; close the window while playing (no stray
+`ffmpeg` left running; Task Manager / Activity Monitor).
+
+### Phase 3: Play buttons on the other tools  ·  **V3.55**
+
+- [ ] `core/bus.py`: add `play(paths)` (a new signal) and route it in `window.py` to the Player
+      (`accept_files`-style, with "start playing now"). Tools only call the Bus; they never import
+      the Player.
+- [ ] **Download:** a **Play** button on each finished song's row (the File cell area) and a
+      right-click **Play** entry. Appears only once the file exists. Playlist and album rows too.
+- [ ] **Library & Tags:** **Play** for the selected songs (button + right-click). Plays the file as
+      it is on disk, so it says so if the song has unsaved edits (the tags shown are the saved ones).
+- [ ] **Convert** (finished outputs) and **BPM & Key** (the analyzed song): Play in the right-click
+      menu and as a small button.
+- [ ] **Add to queue** next to **Play** (same menus), so a list can be built without interrupting.
+- [ ] Tests for each tool (the Bus signal is emitted with the right paths; a missing file is a
+      plain message, not a crash).
+- [ ] Docs as in phase 2.
+
+**Manual check:** download a song, press Play on its row, hear it; send three songs from Library;
+check Add to queue; check that nothing else in those pages moved or got wider (a 1366×768 screen
+leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
+
+### Phase 4: The EQ maths (no window)  ·  no version of its own; ships with phase 5
+
+- [ ] `tools/player/eq.py` (numpy/scipy only, no Qt, no files, like `analyzer/dsp.py`):
+  - 10 bands at 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±12 dB each (**peaking filters**,
+    the standard "audio EQ cookbook" formulas), cascaded; a band that is at 0 dB costs nothing.
+  - Works at any sample rate (coefficients depend on it), stereo, float32.
+  - **State carried between chunks**, so chunk size never changes the sound.
+  - **Smooth changes:** a slider move ramps the gain over a few tens of milliseconds, so there is
+    no click.
+  - **No clipping:** an automatic preamp lowers the level by the biggest boost; a soft limiter is
+    the safety net. (Boost bass +12 dB on a loud song would otherwise crackle.)
+  - Bands above the Nyquist frequency (half the sample rate) are switched off, not computed.
+- [ ] Presets as data: **Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness**. Values are
+      tuned by ear on both computers in phase 5, then fixed.
+- [ ] Tests (all automatic, the heart of this phase):
+  - Flat in = flat out (within rounding).
+  - A sine wave at a band's frequency comes out louder or quieter by that band's setting (±0.2 dB),
+    and a frequency far away is unchanged.
+  - **Chunked == whole:** processing in many small chunks gives the same result as one big call.
+  - Changing a band mid-stream has no jump bigger than a small limit (no click).
+  - The anti-clipping preamp keeps a full-scale sine under 0 dBFS with every band at +12 dB.
+  - 44.1 kHz and 48 kHz, mono and stereo.
+  - Speed: one second of audio processes in a small fraction of a second (a generous bound so it
+        does not fail on slow test computers).
+
+**Done when:** the tests pass on Windows and macOS in GitHub.
+
+### Phase 5: Live EQ in the Player  ·  **V3.65**
+
+- [ ] `output.py`/feeder: run each decoded chunk through the EQ before it goes to the sink. Keep the
+      sink buffer small (value from phase 0) so a slider is heard quickly.
+- [ ] **EQ panel** in the Player page (collapsible, so it does not crowd a small window): ten
+      vertical sliders with the dB value and frequency, a preset menu, **EQ on/off**, **Reset**.
+      Sliders react while dragging. Screen-reader names ("62 Hz, plus 3 dB").
+- [ ] Settings section `player` remembers the EQ on/off state, the slider values and the last
+      preset. The preset menu shows "Custom" as soon as a slider is moved by hand.
+- [ ] Tests: the panel reads and writes the EQ settings, presets set the sliders, "off" bypasses the
+      EQ (exact copy of the input), remembered settings load, accessible names.
+- [ ] Docs as in phase 2.
+
+**Manual check (owner, both computers, with headphones and speakers):**
+1. Play a song and drag the 62 Hz slider up and down: bass changes within a fraction of a second,
+   with no click or crackle.
+2. Drag fast, and drag with the window being resized.
+3. Try each preset, and EQ on/off while playing.
+4. A loud song with every band at +12: it should not crackle.
+5. Seek while the EQ is on.
+
+### Phase 6: Hardening and polish  ·  **V3.7**
+
+- [ ] **Sound device changes** (headphones in/out, Bluetooth connecting): behaviour from phase 0
+      findings. At minimum a plain message and a way to continue. Ideally playback follows the new
+      device.
+- [ ] **Sample rate or format mismatch** with the device: resample in ffmpeg (`-ar`) to what the
+      sink wants, never play at the wrong speed.
+- [ ] **Bad files:** missing, damaged, unsupported, zero length, a very long file (a 3-hour mix),
+      a song deleted while playing. Each gives a plain message and playback moves on.
+- [ ] **Seek edge cases:** seeking past the end, seeking while paused, double-clicking Next.
+- [ ] **Resource use:** no growth in memory over a long play; threads end when a song ends;
+      `ffmpeg` is never left running (tests with the fake program; manual check on both computers).
+- [ ] **Underrun handling:** if the sink runs dry (a busy computer), the log says so and playback
+      recovers instead of freezing.
+- [ ] **Re-measure start-up** with the Player present; nothing slow before the window appears.
+- [ ] Settings → Advanced → Run tests includes the Player set and works.
+- [ ] **Full docs pass:** ARCHITECTURE.md (new "Gotchas" for sound, the Windows/Mac table, the
+      Findings that matter), README, CHANGELOG, this file's status.
+- [ ] A full end-to-end owner check on both computers: download → play → EQ → Edit tags → play the
+      saved copy.
+
+### Phase 7: Optional extras (only if the owner asks)
+
+Each is its own small branch. Order of usefulness: saved playlists (a small file next to
+settings.json, never in the output folder); media keys / Now Playing on Mac; loudness matching
+(equal volume between songs); a level meter; gapless playback; crossfade.
+
+---
+
+## 5. Risks and what we do about them
+
+| Risk | What we do |
+|---|---|
+| Crackling or gaps on one computer | Phase 0 measures buffer sizes on both; phase 6 handles underruns; the feeder never runs on the GUI thread. |
+| scipy does not install somewhere | Checked in phase 0; numpy-only filters are the fallback. |
+| Sound code can't be tested on GitHub (no sound card) | Pure code tested for real; the sink is replaced by a fake in tests; the owner's manual checks are listed per phase. |
+| Start-up gets slower | Lazy imports on first Play; start-up re-measured in phases 2 and 6. |
+| The Mac and Windows differ | Differences go in `core/system.py` and the table in ARCHITECTURE section 15; nothing breaks the other system. |
+| Page gets too crowded for a small screen | The EQ panel collapses; widths checked against the 1366×768 budget. |
+| A test that opens a dialog hangs | Player errors are shown in the bottom bar and the page, not in a modal box, and the tests use the fake sink. |
+
+## 6. Findings
+
+*(Filled in as the work goes. Nothing measured yet.)*
+
+- Phase 0: scipy install check on Windows / Mac / GitHub:
+- Phase 0: buffer size that plays cleanly (Mac / Windows):
+- Phase 0: slider-to-sound delay (Mac / Windows):
+- Phase 0: what Qt does when the sound device changes:
