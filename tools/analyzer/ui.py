@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
                                QVBoxLayout, QWidget)
 
 from core import safety, theme
-from core.bus import play_note
+from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled
 from core.folders import group_by_folder
@@ -208,10 +208,14 @@ class AnalyzerTab(QWidget):
         self._refresh_rows()
 
     # ----- adding files -----
-    def accept_files(self, paths):
-        self.load(paths)
+    def accept_files(self, paths) -> str | None:
+        """Songs sent or dropped here. Returns None when they are being added, or why not (busy)."""
+        return self.load(paths)
 
     def add_files(self):
+        if self._busy:                              # Ctrl+O while busy: say so instead of opening the picker
+            self.status.setText(busy_note('BPM & Key', 'songs'))
+            return
         files, _ = QFileDialog.getOpenFileNames(
             self, 'Add songs', '',
             'Audio and video files (' + ' '.join('*' + e for e in sorted(logic.MEDIA_EXTENSIONS)) + ');;All files (*.*)')
@@ -219,15 +223,19 @@ class AnalyzerTab(QWidget):
             self.load(files)
 
     def add_folder(self):
+        if self._busy:
+            self.status.setText(busy_note('BPM & Key', 'songs'))
+            return
         folder = QFileDialog.getExistingDirectory(self, 'Add the songs in this folder (and subfolders)')
         if folder:
             self.load([folder])
 
-    def load(self, paths):
-        """Add files and folders to the list, then analyze the new songs."""
+    def load(self, paths) -> str | None:
+        """Add files and folders to the list, then analyze the new songs. Returns None, or why not (busy)."""
         if self._busy:
-            self.status.setText('Wait for the current analysis to finish before adding songs.')
-            return
+            note = busy_note('BPM & Key', 'songs')
+            self.status.setText(note)
+            return note
 
         def work(job):
             folder_of = {}
@@ -237,6 +245,7 @@ class AnalyzerTab(QWidget):
         self.job = self.ctx.jobs.submit(f'Find songs in {len(paths)} item(s)', 'BPM & Key',
                                         work, on_done=self._loaded)
         self._set_busy(True)
+        return None
 
     def _loaded(self, found):
         self._set_busy(False)
@@ -265,8 +274,8 @@ class AnalyzerTab(QWidget):
             QMessageBox.information(self, 'Skipped', '\n'.join(skipped[:40]))
         if new_ids:
             self.analyze(new_ids)
-        elif files:
-            self.status.setText('These songs are already in the list.')
+        else:                   # nothing new: already in the list, nothing usable, or nothing found
+            self.status.setText(intake_note(0, len(files), len(skipped), what='song'))
 
     # ----- analyzing -----
     def start(self):

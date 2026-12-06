@@ -143,6 +143,7 @@ class Item:
     status: str = 'Ready'
     output: Path | None = None
     notices: list[str] = field(default_factory=list)
+    made_with: object = None        # the EncodeSettings ``output`` was made with (Convert again skips it)
 
 
 def describe(stream: dict) -> str:
@@ -193,11 +194,12 @@ collect = media.collect
 
 
 def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: OutputGuard, *, engine: Engine | None = None,
-                 cancel=None, on_status=lambda index, text: None, progress=lambda p: None,
-                 log=lambda line: None, workers: int | None = None) -> list[Path | None]:
+                 cancel=None, on_status=lambda index, text: None, on_output=lambda index, path: None,
+                 progress=lambda p: None, log=lambda line: None, workers: int | None = None) -> list[Path | None]:
     """Convert each item into the Converted folder, several at a time. A failing file is reported and
-    the rest continue. Outputs keep the order of ``items`` (None where a file failed). Cancel raises
-    Cancelled; files that were already finished stay in the Converted folder."""
+    the rest continue. Outputs keep the order of ``items`` (None where a file failed). ``on_output(index, path)``
+    reports each finished file as soon as it is published, so a later Cancel (which raises Cancelled) never hides
+    the files that were already made: they stay in the Converted folder and the page knows about them."""
     engine = engine or get_engine()
     engine.validate(encode_settings)
     meter = parallel.Progress(len(items), progress)
@@ -246,6 +248,7 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
                       + (f'  ({"; ".join(notices)})' if notices else ''))
         else:
             on_status(number, 'Done → ' + output.name + (f'  ({"; ".join(notices)})' if notices else ''))
+        on_output(number, output)
         return output
 
     outcomes = parallel.run_all(one, items, workers=workers or parallel.file_workers(), cancel=cancel)

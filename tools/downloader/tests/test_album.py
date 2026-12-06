@@ -296,7 +296,7 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     assert seen == [[SET]] and tab.urls.toPlainText() == ''
     assert tab.table.item(0, 0).text() == 'Soulhack' and tab.table.item(0, 1).text() == '1 downloaded'
     assert tab.table.item(0, 5).text() == str(Path('Albums', 'Soulhack'))     # the system's own separator
-    assert len(tab.finished_files) == 1 and tab.send_button.isEnabled()
+    assert len(tab.result_paths()[0]) == 1 and tab.send_button.isEnabled()
 
 
 @pytest.mark.gui

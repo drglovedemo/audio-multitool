@@ -9,6 +9,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.2 — 6 December 2026
+
+The third part of the UI audit: buttons act on what you can see, Cancel no longer hides finished work, and a busy tool says so.
+
+- **Send to Library only sends what the list shows.** In Download and Convert it used to send every file from earlier runs, even after **Clear**. Now it sends the selected rows, or every row in the list, and the button says which: "Send selected to Library (2)" or "Send all to Library (12)". After Clear there is nothing to send, so the button greys out. The same goes for Convert's **Play**.
+- **Cancel in Convert keeps what was finished.** Each file is ready the moment it is converted, so after Cancel its row can still be played, sent and shown in Finder/Explorer. The line at the bottom says, for example, "Cancelled: 3 saved, 1 failed, 6 not converted." Files that never started say "Not converted (cancelled)".
+- **Convert again picks up where it stopped.** With nothing selected, it skips files already converted with exactly the same settings. Select a file to convert it again anyway; change the format and everything is converted again.
+- **A cancelled Apple Music / Spotify export says "cancelled"**, not "failed", and counts the files that were finished and kept.
+- **A busy tool says no instead of seeming to accept.** Sending files to Convert or Library & Tags while it is working, or dropping files on it, now shows "Convert is busy. No files were added; try again when it finishes." in the tool you sent from (or at the bottom of the window). Nothing is queued for later. While a tool is busy its **Add files…** and **Add folder…** buttons are greyed out, ⌘O / Ctrl+O explains instead of opening a file window, and Download's **Clear list** waits for the downloads.
+- **Adding files says what happened**: added, "already in the list", "could not be used (not audio or video)", or "no audio or video files were found there".
+- Not checked here: real drag and drop from Finder or Explorer, and Windows on a real PC.
+
+---
+
 ## V4.1 — 6 December 2026
 
 The second part of the UI audit: problems are easier to read and to act on, and "Show in Finder / Explorer" no longer makes things up.

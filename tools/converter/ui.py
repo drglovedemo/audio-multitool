@@ -7,13 +7,13 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QGr
                                QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from core import safety, theme
-from core.bus import play_note
+from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
 from core.folders import group_by_folder
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
+from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, set_role, show_file
 
 from . import logic
 
@@ -22,6 +22,7 @@ COLUMNS = ['Source file', 'Audio stream', 'Status / output']
 
 class _Relay(QObject):
     status = Signal(int, str)       # row, text (from the conversion thread)
+    output = Signal(object, object)  # Item, the file just made for it (from the conversion thread)
 
 
 class ConverterTab(QWidget):
@@ -31,12 +32,12 @@ class ConverterTab(QWidget):
         self.ctx = ctx
         self.engine = None
         self.items: list[logic.Item] = []
-        self.outputs: list = []
         self.job = None
         self._busy = False
         self._filling = False
         self.relay = _Relay()
         self.relay.status.connect(self._row_status)
+        self.relay.output.connect(self._output_made)
         opts = logic.options()
 
         layout = QVBoxLayout(self)
@@ -44,10 +45,11 @@ class ConverterTab(QWidget):
         layout.setSpacing(12)
         top = QHBoxLayout()
         top.setSpacing(8)
-        add_files = button('Add files…', self.add_files)
-        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=add_files)
-        top.addWidget(add_files)
-        top.addWidget(button('Add folder…', self.add_folder))
+        self.add_files_button = button('Add files…', self.add_files)
+        add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
+        top.addWidget(self.add_files_button)
+        self.add_folder_button = button('Add folder…', self.add_folder)
+        top.addWidget(self.add_folder_button)
         self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected files off the list.')
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
@@ -153,14 +155,16 @@ class ConverterTab(QWidget):
         self.play_button.setEnabled(False)
         actions.addWidget(self.play_button)
         self.send_button = button('Send to Library', self.send_to_library, 'ghost',
-                                  'Open the converted files in Library & Tags.')
+                                  'Open the converted files in Library & Tags: those of the selected rows, or all of '
+                                  'them. Only files shown in the list are sent.')
         self.send_button.setEnabled(False)
         actions.addWidget(self.send_button)
         self.cancel_button = button('Cancel', self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         actions.addWidget(self.cancel_button)
         self.start_button = button('Convert', self.start, 'primary',
-                                   'Converts the selected files (or all of them) into the “Converted” folder.')
+                                   'Converts the selected files into the “Converted” folder. With nothing selected, '
+                                   'every file not yet converted with these settings.')
         actions.addWidget(self.start_button)
         layout.addLayout(actions)
 
@@ -171,7 +175,7 @@ class ConverterTab(QWidget):
     def discover(self, refresh=False):
         if self._busy:
             return
-        self.status.setText('Checking FFmpeg…')
+        self._say('Checking FFmpeg…')
         self.job = self.ctx.jobs.submit('Check FFmpeg encoders', 'Convert',
                                         lambda job: logic.get_engine(refresh), on_done=self._discovered,
                                         ask_before_close=False)
@@ -181,7 +185,7 @@ class ConverterTab(QWidget):
         self._set_busy(False)
         if engine is None:
             self.engine = None
-            self.status.setText('FFmpeg could not be checked. Set its path in Settings, then click Capabilities.')
+            self._say('FFmpeg could not be checked. Set its path in Settings, then click Capabilities.', error=True)
             self._set_enabled()
             return
         self.engine = engine
@@ -198,7 +202,7 @@ class ConverterTab(QWidget):
         self.muxer.setCurrentText(opts['muxer'])
         self._filling = False
         self._apply_preset(keep_mode=True)
-        self.status.setText('')
+        self._say('')
 
     def show_capabilities(self):
         if self.engine is None:
@@ -278,9 +282,11 @@ class ConverterTab(QWidget):
         self.mode.setEnabled(self.mode.count() > 1)
         self.amount.setEnabled(self.mode.currentText() != logic.DEFAULT)
         self.start_button.setEnabled(ready and bool(self.items))
-        for widget in (self.remove_button, self.clear_button, self.stream_box):
+        for widget in (self.remove_button, self.clear_button, self.stream_box, self.add_files_button,
+                       self.add_folder_button):
             widget.setEnabled(not self._busy)
         self.cancel_button.setVisible(self._busy)
+        self._update_result_buttons()
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -290,10 +296,14 @@ class ConverterTab(QWidget):
         return self._busy
 
     # ----- files -----
-    def accept_files(self, paths):
-        self.load(paths)
+    def accept_files(self, paths) -> str | None:
+        """Files sent or dropped here. Returns None when they are being added, or why not (busy)."""
+        return self.load(paths)
 
     def add_files(self):
+        if self._busy:                              # Ctrl+O while busy: say so instead of opening the picker
+            self._say(busy_note('Convert'))
+            return
         files, _ = QFileDialog.getOpenFileNames(self, 'Add audio or video files', '',
                                                 'Media files (' + ' '.join('*' + e for e in sorted(logic.MEDIA_EXTENSIONS))
                                                 + ');;All files (*.*)')
@@ -301,35 +311,46 @@ class ConverterTab(QWidget):
             self.load(files)
 
     def add_folder(self):
+        if self._busy:
+            self._say(busy_note('Convert'))
+            return
         folder = QFileDialog.getExistingDirectory(self, 'Add the audio files in this folder (and subfolders)')
         if folder:
             self.load([folder])
 
-    def load(self, paths):
+    def load(self, paths) -> str | None:
+        """Add files and folders (inspected in the background). Returns None, or why nothing is added (busy)."""
         if self._busy:
-            self.status.setText('Wait for the current job to finish before adding files.')
-            return
+            note = busy_note('Convert')
+            self._say(note)
+            return note
         known = {str(i.path).casefold() for i in self.items}
 
         def work(job):
             folder_of = {}
             files, skipped = logic.collect(paths, folder_of=folder_of)
-            files = [f for f in files if str(f).casefold() not in known]
+            fresh = [f for f in files if str(f).casefold() not in known]
             items, failed = logic.inspect_many(
-                files, cancel=job.token,
+                fresh, cancel=job.token,
                 report=lambda done, total: job.report(done / max(1, total) * 100, f'Inspected {done} of {total}'))
             job.report(100, f'Added {len(items)} file(s)')
-            return group_by_folder(folder_of, items, lambda item: item.path), skipped + failed
+            return group_by_folder(folder_of, items, lambda item: item.path), skipped + failed, len(files) - len(fresh)
 
         self.job = self.ctx.jobs.submit(f'Inspect {len(paths)} item(s)', 'Convert', work,
                                         on_done=self._loaded)
         self._set_busy(True)
+        return None
+
+    def _say(self, text: str, error: bool = False):
+        self.status.setText(text)
+        set_role(self.status, 'error' if error else 'dim')
 
     def _loaded(self, result):
         self._set_busy(False)
         if result is None:
             return
-        groups, skipped = result
+        groups, skipped, already = result
+        added = sum(len(found) for _folder, found in groups)
         for folder, found in groups:
             group = self.table.group_for(folder) if folder else None
             for item in found:
@@ -337,7 +358,8 @@ class ConverterTab(QWidget):
                 song = self.table.add_song([item.path.name, self._stream_text(item), 'Ready'], item, group)
                 song.setToolTip(0, str(item.path))
         self._set_enabled()
-        self.status.setText(f'{len(self.items)} file(s) in the list.' + (f' Skipped {len(skipped)}.' if skipped else ''))
+        self._say(intake_note(added, already, len(skipped)) + f' {len(self.items)} in the list.',
+                  error=not added and bool(skipped))
         if skipped:
             QMessageBox.information(self, 'Skipped files', '\n'.join(skipped[:40]))
 
@@ -356,6 +378,7 @@ class ConverterTab(QWidget):
         return self.table.song_for(self.items[row])
 
     def _selection_changed(self):
+        self._update_result_buttons()
         rows = self._selected_rows()
         self.stream_box.clear()
         item = self.items[rows[0]] if len(rows) == 1 else None
@@ -384,8 +407,27 @@ class ConverterTab(QWidget):
 
     def clear_list(self):
         self.table.clear_all()
-        self.items.clear()
+        self.items.clear()          # their results go too: Send and Play only ever use files shown in the list
         self._set_enabled()
+
+    # ----- results shown in the list (UX-02) -----
+    def result_paths(self, existing: bool = True) -> tuple[list, bool]:
+        """The converted files that Play and Send use: those of the selected rows when any of them has one, else
+        those of every row in the list (``existing``: only files still on disk). Also says whether that is the
+        selection. Nothing from rows that were removed or cleared ever comes back."""
+        rows = self._selected_rows()
+        chosen = [self.items[row] for row in rows if self.items[row].output]
+        selection = bool(chosen)
+        if not selection:
+            chosen = [item for item in self.items if item.output]
+        return [item.output for item in chosen if not existing or item.output.is_file()], selection
+
+    def _update_result_buttons(self):
+        paths, selection = self.result_paths()
+        count = f' ({len(paths)})' if paths else ''
+        self.send_button.setText(f'Send selected to Library{count}' if selection else f'Send all to Library{count}')
+        self.send_button.setEnabled(bool(paths))
+        self.play_button.setEnabled(bool(paths))
 
     def _context_menu(self, point):
         hit = self.table.itemAt(point)
@@ -420,13 +462,12 @@ class ConverterTab(QWidget):
         return show_details(self, 'Convert details', f'{item.path.name}: {song.text(2)}', '\n\n'.join(lines))
 
     def play_outputs(self, now: bool = True):
-        """Play (or only queue) the converted files of the selected rows, or all converted files."""
-        rows = self._selected_rows() or range(len(self.items))
-        paths = [self.items[row].output for row in rows if self.items[row].output]
+        """Play (or only queue) the converted files of the selected rows, or all converted files in the list."""
+        paths, _selection = self.result_paths(existing=False)       # the Bus names the ones moved or deleted
         if not paths:
-            self.status.setText('Nothing converted yet to play. Convert the files first.')
+            self._say('Nothing converted yet to play. Convert the files first.')
             return
-        self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+        self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
     def _reveal(self, song, _column=0):
         if isinstance(song, GroupItem):
@@ -443,7 +484,13 @@ class ConverterTab(QWidget):
         except MultitoolError as error:
             QMessageBox.warning(self, 'Check the settings', str(error))
             return
-        rows = self._selected_rows() or list(range(len(self.items)))
+        rows = self._selected_rows()
+        if not rows:            # nothing selected: every file not yet converted with exactly these settings
+            rows = [row for row, item in enumerate(self.items) if not self._already_made(item, settings)]
+            if not rows:
+                self._say('Every file in the list is already converted with these settings. Select files to convert '
+                          'them again.')
+                return
         items = [self.items[r] for r in rows]
         guard = self.ctx.guard()
         engine = self.engine
@@ -455,6 +502,7 @@ class ConverterTab(QWidget):
                 if text.startswith(('Converting', 'Done')):
                     job.report(message=f'{index + 1} of {len(items)}: {items[index].path.name}')
             outputs = logic.convert_many(items, settings, guard, engine=engine, cancel=job.token, on_status=status,
+                                         on_output=lambda index, path: relay.output.emit((items[index], settings), path),
                                          progress=lambda p: job.report(p), log=job.log)
             done = sum(1 for o in outputs if o)
             job.report(100, f'Converted {done} of {len(items)}')
@@ -463,10 +511,21 @@ class ConverterTab(QWidget):
         for row in rows:
             self._song(row).setText(2, 'Waiting')
             self._song(row).setForeground(2, QColor(theme.TEXT))
+        self.running = items
         self.job = self.ctx.jobs.submit(f'Convert {len(items)} file(s) to {settings.extension.upper()}', 'Convert',
                                         work, on_done=self._converted)
         self._set_busy(True)
-        self.status.setText(f'Converting {len(items)} file(s)…')
+        self._say(f'Converting {len(items)} file(s)…')
+
+    @staticmethod
+    def _already_made(item, settings) -> bool:
+        return item.made_with == settings and item.output is not None and item.output.is_file()
+
+    def _output_made(self, made, path):
+        """A file finished (even if Cancel comes later): its row can Play, Send and Show it from now on."""
+        item, settings = made
+        item.output, item.made_with = path, settings
+        self._update_result_buttons()
 
     def _row_status(self, row, text):
         if 0 <= row < len(self.items):
@@ -481,28 +540,43 @@ class ConverterTab(QWidget):
     def _converted(self, result):
         self._set_busy(False)
         if result is None:
-            for song in self.table.songs():
-                if song.text(2) in ('Waiting',) or song.text(2).startswith('Converting'):
-                    song.setText(2, 'Cancelled')
-            self.status.setText('Conversion cancelled or stopped (see Activity).')
+            self._stopped()
             return
-        made = []
-        for row, output in result:
-            if output:
-                self.items[row].output = output
-                made.append(output)
-        self.outputs.extend(made)
-        self.send_button.setEnabled(bool(self.outputs))
-        self.play_button.setEnabled(bool(self.outputs))
-        failed = len(result) - len(made)
-        self.status.setText(f'Converted {len(made)} file(s) into “{safety.CONVERTED}”.'
-                            + (f' {failed} failed — see the Status column.' if failed else ''))
+        made = sum(1 for _row, output in result if output)
+        failed = len(result) - made
+        self._update_result_buttons()
+        self._say(f'Converted {made} file(s) into “{safety.CONVERTED}”.'
+                  + (f' {failed} failed (right-click a row → Details…).' if failed else ''), error=bool(failed and not made))
+
+    def _stopped(self):
+        """After Cancel (or a failure of the whole job): say how each file of the run ended. Files that were
+        finished keep their output, so their rows still Play, Send and Show them (UX-03)."""
+        saved = failed = not_done = 0
+        for item in getattr(self, 'running', []):
+            song = self.table.song_for(item)
+            text = song.text(2) if song is not None else ''
+            if text.startswith(('Done', logic.WARNING_STATUS)):
+                saved += 1
+            elif text.startswith('Failed'):
+                failed += 1
+            else:
+                not_done += 1
+                if song is not None:
+                    song.setText(2, 'Not converted (cancelled)' if text == 'Waiting' else 'Cancelled')
+                    song.setToolTip(2, song.text(2))
+        self._update_result_buttons()
+        cancelled = self.job is not None and self.job.state == 'Cancelled'
+        reason = 'Cancelled' if cancelled else f'Stopped: {(self.job.error if self.job else "") or "the job failed"}'
+        self._say(f'{reason}: {saved} saved, {failed} failed, {not_done} not converted.', error=not cancelled)
 
     def cancel(self):
         if self.job is not None:
             self.job.cancel()
 
     def send_to_library(self):
-        files = [str(p) for p in self.outputs if p.is_file()]
+        """Send the converted files shown in the list (the selected rows', or all) to Library & Tags."""
+        files, _selection = self.result_paths()
         if files:
-            self.ctx.bus.send('library', files)
+            refusal = self.ctx.bus.send('library', files)
+            if refusal:
+                self._say(refusal, error=True)
