@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V3.3 (6 December 2026).
+Last updated: V3.35 (6 December 2026).
 
 ---
 
@@ -932,6 +932,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
 | Shortcuts (`Ctrl+…` in code) | Ctrl+1…5, Ctrl+O, Ctrl+S | Qt maps Ctrl to Cmd: ⌘1…5, ⌘O, ⌘S (tooltips use the native spelling) |
+| https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
 | Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
@@ -1007,6 +1008,9 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - **Page widths (V3.3, real size):** Download needs ~1150 px for its control row, Convert ~975,
   Library ~970, Settings ~1000 px of *height* (hence its scroll area). Add to a row only with that
   budget in mind: a 1366×768 screen leaves about 1080 × 560 px for a page.
+- **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
+  run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).
+  `system.ssl_context()` falls back to macOS's own `/etc/ssl/cert.pem`. Never turn verification off.
 - **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can

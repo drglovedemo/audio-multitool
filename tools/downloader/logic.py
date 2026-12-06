@@ -543,7 +543,7 @@ def fetch(url: str, cancel=None, timeout: float = 30) -> bytes:
     import urllib.request   # here, not at the top: it costs ~30 ms of start-up and is only needed for covers
     request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
     chunks = []
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout, context=system.ssl_context()) as response:
         while block := response.read(256 * 1024):
             if cancel is not None:
                 cancel.check()
