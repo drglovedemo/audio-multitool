@@ -123,3 +123,13 @@ def test_mac_hidden_copies_are_not_songs(tmp_path):
     (tmp_path / '._a.mp3').write_bytes(b'x')          # the invisible copy Macs leave on some drives
     assert [p.name for p in media.collect([tmp_path])[0]] == ['a.mp3']
     assert [p.name for p in library.collect([tmp_path])[0]] == ['a.mp3']
+
+
+def test_https_context_always_has_certificates_and_checks_them():
+    """python.org Python on a Mac has no certificates of its own: artwork downloads failed (V3.35 fix)."""
+    import ssl
+    from core import system
+    context = system.ssl_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    if system.IS_MAC:
+        assert context.cert_store_stats()['x509_ca'] > 0

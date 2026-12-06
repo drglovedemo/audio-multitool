@@ -9,6 +9,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V3.35 — 6 December 2026
+
+- **Fixed on the Mac: SoundCloud artwork could not be downloaded.** The Python used on the Mac has no list of trusted websites of its own, so every secure image download was refused. The app now uses the list that comes with macOS. Security checks stay fully on. Windows was not affected.
+
 ## V3.3 — 6 December 2026
 
 - **Keyboard shortcuts** (on a Mac use Cmd instead of Ctrl): **Ctrl+1 … Ctrl+4** switch between Download, Library & Tags, Convert and BPM & Key; **Ctrl+5** opens Settings; **Ctrl+O** adds files in Library & Tags, Convert and BPM & Key; **Ctrl+S** is "Save all changes" in Library & Tags. Hover over a button to see its shortcut.

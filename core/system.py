@@ -14,6 +14,21 @@ ALT_KEY = 'Option' if IS_MAC else 'Alt'                # the key Qt calls Alt
 # The command that installs deno (yt-dlp needs it for YouTube), shown when it is missing.
 DENO_INSTALL = 'brew install deno' if IS_MAC else 'winget install DenoLand.Deno'
 
+# Trusted web certificates that come with macOS. Python from python.org has none of its own until its
+# "Install Certificates" step is run, so every https download would fail with CERTIFICATE_VERIFY_FAILED.
+MAC_CERTIFICATES = '/etc/ssl/cert.pem'
+
+
+def ssl_context():
+    """A normal, fully checking https context. If this Python has no trusted certificates (python.org
+    Python on a Mac), the ones macOS ships are used instead; certificates are always checked."""
+    import ssl
+    context = ssl.create_default_context()
+    if IS_MAC and not context.cert_store_stats()['x509_ca'] and os.path.isfile(MAC_CERTIFICATES):
+        context.load_verify_locations(cafile=MAC_CERTIFICATES)
+    return context
+
+
 # Browsers yt-dlp can borrow a sign-in from (--cookies-from-browser): (yt-dlp's name, shown name).
 # Safari only exists on a Mac.
 COOKIE_BROWSERS = (('chrome', 'Chrome'), ('firefox', 'Firefox'), ('edge', 'Edge'), ('brave', 'Brave')) + \
