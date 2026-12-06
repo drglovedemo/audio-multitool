@@ -10,9 +10,8 @@ the phase's work, tick its boxes here, update the status line below, and write a
 listening check, tell the owner exactly what to try and wait for the result before calling the
 phase done.
 
-**Status:** phase 2 built (6 December 2026, branch `player-2-page`, V3.45): the Player page is in the sidebar and
-tested with a fake sound card; **waiting for the owner's listening check on the Mac and the Windows PC**. Phases 0 and 1
-are done. Next after the check: phase 3.
+**Status:** phase 2 done (6 December 2026, branch `player-2-page`, V3.45): the Player page is in the sidebar. The owner's
+listening check passed on the Mac and the Windows PC. Phases 0 and 1 are done. Next: phase 3.
 
 ---
 
@@ -355,7 +354,7 @@ passes on the Mac (391 passed, 7 skipped). Also played through the **real** Mac 
 **Phase 2 (6 December 2026).** Built the page (`tools/player/ui.py`), registered the tool, moved Settings to Ctrl+6.
 Tests: 413 passed, 7 skipped on the Mac (22 new for the page and its logic). Looked at an offscreen picture of the page
 (layout fine at 1080 px wide). Nothing played through a real sound output in this phase: the owner's listening check
-(phase 2 section) is still open.
+(phase 2 section) was run afterwards: **both computers passed** (owner's report, 6 December 2026).
 - **Start-up (Mac, warm, offscreen, 3 runs each):** window ready 0.24-0.25 s with the Player, 0.27 s on `main` without it: no
   measurable cost (the page imports no sound code). Windows not measured.
 - **Bug the tests caught:** resetting the "songs that failed in a row" counter when a song *starts* made a list of unplayable
