@@ -190,6 +190,7 @@ class MainWindow(QMainWindow):
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}
+        self._warmed_up = False             # warm_up() done (V6.05)
 
         central = QWidget()
         page(central)
@@ -492,6 +493,23 @@ class MainWindow(QMainWindow):
                       'force-quit: ' + ', '.join(str(path.relative_to(guard.root)) for path in removed))
 
         threading.Thread(target=work, name='sweep-temp-folders', daemon=True).start()
+
+    def warm_up(self):
+        """Let each tool get ready for its first use once the window is up (V6.05): a tool may have ``warm_up()``
+        (the Player starts its sound engine). Only ``app.main`` calls this, never the tests. A tool that fails here is
+        only logged: it gets ready on first use instead, and says so then if it really cannot. Only the first call
+        does anything."""
+        if self._warmed_up:
+            return
+        self._warmed_up = True
+        for tool_id, widget in self.tool_widgets.items():
+            ready = getattr(widget, 'warm_up', None)
+            if ready is None:
+                continue
+            try:
+                ready()
+            except Exception:
+                self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
 
     def closeEvent(self, event):
         for widget in self.tool_widgets.values():

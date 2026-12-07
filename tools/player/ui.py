@@ -1,8 +1,9 @@
 """Player tab: a list of songs to play, with play/pause, previous/next, seek, volume, shuffle and repeat.
 
-Playing only reads files. The sound engine (``output``, which loads Qt Multimedia) is imported on the
-first Play, so the Player costs nothing at start-up. The page never waits for sound: decoding and
-output run on their own threads, and what happens arrives here as signals.
+Playing only reads files. The sound engine (``output``, which loads Qt Multimedia on its own thread) is
+created by ``warm_up`` once the window is up (V6.05), or at the first Play, so the Player costs nothing
+before the window appears. The page never waits for sound: decoding and output run on their own threads,
+and what happens arrives here as signals.
 """
 from __future__ import annotations
 
@@ -132,7 +133,7 @@ class PlayerTab(QWidget):
         page(self)
         self.ctx = ctx
         self.queue = logic.Queue()
-        self.audio = None                   # AudioOutput, created on the first Play
+        self.audio = None                   # AudioOutput, created by warm_up or on the first Play
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
@@ -518,8 +519,18 @@ class PlayerTab(QWidget):
         self._say('')
 
     # ----- playing -----
+    def warm_up(self):
+        """Get the sound engine ready before the first Play (V6.05, PERFORMANCE_AUDIT P2): its sound thread loads Qt
+        Multimedia in the background, and the equalizer's maths start loading too, but only while the EQ is on
+        (numpy and scipy take ~50 MB). The output device itself is not opened: that waits for a song, so Bluetooth
+        headphones are not woken and the output is not kept busy. The window calls this after it appears."""
+        audio = self._ensure_output()
+        if self.eq_panel.on():
+            audio.preload_eq()
+
     def _ensure_output(self):
-        """The sound engine, created on the first Play (it loads Qt Multimedia, so not at start-up)."""
+        """The sound engine, created by ``warm_up`` or on the first Play (it loads Qt Multimedia, so not before the
+        window is up)."""
         if self.audio is None:
             self.audio = self._create_output()
             self.audio.state_changed.connect(self._state_changed)
@@ -535,7 +546,7 @@ class PlayerTab(QWidget):
 
     def _create_output(self):
         from .output import AudioOutput
-        return AudioOutput(self, log=self._engine_log)
+        return AudioOutput(self, log=self._engine_log, preload_eq=False)    # the page decides when (see warm_up)
 
     def _engine_log(self, text: str):
         """Notes from the sound thread (output changes, dropouts) for the app's log. Thread-safe: the log
@@ -563,7 +574,9 @@ class PlayerTab(QWidget):
         track = self.queue.current
         if track is None:
             return
-        self._ensure_output().play(track.path, start)
+        audio = self._ensure_output()
+        audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
+        audio.play(track.path, start)
         self._show_now_playing(track)
         self._position_changed(start)
         self._mark_all()
