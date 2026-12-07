@@ -1,0 +1,317 @@
+"""V5.1: opening audio files with Audio Multitool from Explorer/Finder. One running copy (other copies hand their files
+over and quit), files gathered in a sensible order, audio to the Player and anything else to Library & Tags, the Windows
+registration (a fake registry everywhere; the real one, under test-only names, only on Windows), the Mac app's audio
+types, and the Settings group. No default app is ever changed: tests use test-only names and made-up extensions."""
+from __future__ import annotations
+
+import os
+import plistlib
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QEvent, QUrl
+from PySide6.QtGui import QDesktopServices, QFileOpenEvent
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from app import fileassoc, single
+from core import media, system
+from core.errors import MultitoolError
+
+pytestmark = pytest.mark.gui
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def name(monkeypatch):
+    """A socket name of this test's own, so no real running copy of the app is ever reached."""
+    value = f'amt-test-{uuid.uuid4().hex[:10]}'
+    monkeypatch.setenv(single.NAME_ENV, value)
+    return value
+
+
+# ----- order -----
+
+def test_a_selection_is_put_in_folder_then_natural_name_order_without_repeats():
+    given = ['/m/b/10 c.wav', '/m/b/02 b.wav', '/m/a/Z.mp3', '/m/b/1 a.wav', '/m/b/02 b.wav', '/m/a/y.mp3']
+    assert single.in_order(given) == ['/m/a/y.mp3', '/m/a/Z.mp3', '/m/b/1 a.wav', '/m/b/02 b.wav', '/m/b/10 c.wav']
+
+
+def test_the_socket_name_is_per_user_and_can_be_changed_for_tests(monkeypatch):
+    monkeypatch.delenv(single.NAME_ENV, raising=False)
+    assert single.server_name().startswith('AudioMultitool-')
+    monkeypatch.setenv(single.NAME_ENV, 'a b/c')
+    assert single.server_name() == 'a_b_c'
+
+
+# ----- one running copy -----
+
+HAND_OVER = ('import sys\nfrom PySide6.QtCore import QCoreApplication\napp = QCoreApplication([])\n'
+             'from app import single\nhanded, server = single.claim(sys.argv[1:])\nprint("HANDED" if handed else "MINE")\n')
+
+
+def start_copy(*files):
+    """Another start of the app, as Explorer makes one per selected file (only the hand-over part)."""
+    return subprocess.Popen([sys.executable, '-c', HAND_OVER, *files], cwd=ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ))
+
+
+def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qtbot, name):
+    handed, server = single.claim([], name)
+    assert not handed and server is not None
+    incoming = single.Incoming(server)
+    batches = []
+    incoming.ready.connect(batches.append)
+    files = [f'/music/{n} song.mp3' for n in (7, 3, 12, 1, 5)]
+    copies = [start_copy(file) for file in files]                 # all at once, like Explorer with five songs
+    qtbot.waitUntil(lambda: all(c.poll() is not None for c in copies), timeout=30000)
+    assert [c.stdout.read().strip() for c in copies] == ['HANDED'] * 5    # none became a second window
+    qtbot.waitUntil(lambda: bool(batches), timeout=5000)
+    assert batches == [[f'/music/{n} song.mp3' for n in (1, 3, 5, 7, 12)]]  # one batch, in name order
+    server.close()
+
+
+def test_a_start_without_files_only_brings_the_window_forward(qtbot, name):
+    handed, server = single.claim([], name)
+    incoming = single.Incoming(server)
+    woken = []
+    incoming.wake.connect(lambda: woken.append(True))
+    copy = start_copy()
+    qtbot.waitUntil(lambda: copy.poll() is not None and bool(woken), timeout=30000)
+    assert copy.stdout.read().strip() == 'HANDED'
+    server.close()
+
+
+def test_a_copy_that_crashed_does_not_block_the_next_start(qtbot, name):
+    handed, server = single.claim([], name)
+    server.close()                                                # nobody answers any more
+    handed, again = single.claim(['/music/a.mp3'], name)
+    assert not handed and again is not None and again.isListening()
+    again.close()
+
+
+def test_the_macs_open_file_events_are_gathered_too(qtbot):
+    incoming = single.Incoming()
+    batches = []
+    incoming.ready.connect(batches.append)
+    for path in ('/m/2.mp3', '/m/1.mp3'):                         # Finder sends one event per file
+        assert incoming.eventFilter(QApplication.instance(), QFileOpenEvent(path))
+    qtbot.waitUntil(lambda: bool(batches), timeout=3000)
+    assert batches == [['/m/1.mp3', '/m/2.mp3']]
+    assert not incoming.eventFilter(QApplication.instance(), QEvent(QEvent.Type.Show))
+
+
+# ----- what opened files do -----
+
+@pytest.fixture
+def window(qtbot, monkeypatch):
+    from app.window import MainWindow
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.played, win.sent = [], []
+    monkeypatch.setattr(win.tool_widgets['player'], 'play_files', lambda paths, now: win.played.append((paths, now)))
+    win.bus.files.connect(lambda target, paths: win.sent.append((target, paths)))
+    return win
+
+
+def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, tmp_path, monkeypatch):
+    monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)     # Library's "Skipped files" (not a song)
+    songs = [tmp_path / '1 a.mp3', tmp_path / '2 b.flac']
+    video, folder = tmp_path / 'clip.mp4', tmp_path / 'Album'
+    for path in (*songs, video):
+        path.write_bytes(b'x')
+    folder.mkdir()
+    window.show_tool('library')
+    window.open_paths([str(p) for p in songs])
+    assert window.played == [([str(p) for p in songs], True)]          # the first plays, the rest queue
+    assert window.tabs.currentWidget() is window.tool_widgets['player'] and window.sent == []
+    window.played.clear()
+    window.open_paths([str(video), str(folder)])
+    assert window.played == [] and window.sent == [('library', [str(video), str(folder)])]
+    qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish
+
+
+def test_only_audio_types_are_offered_never_video():
+    assert {'.mp3', '.flac', '.wav', '.m4a', '.ogg', '.opus', '.aiff'} <= media.AUDIO_EXTENSIONS
+    assert not media.AUDIO_EXTENSIONS & {'.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.3gp'}
+    assert fileassoc.audio_extensions() == sorted(media.AUDIO_EXTENSIONS)
+
+
+# ----- Windows: the registry, as values (checked everywhere) -----
+
+class FakeRegistry:
+    """A registry in a dict: {key: {name: (data, kind)}}."""
+
+    def __init__(self, seed=None):
+        self.keys = {key: dict(values) for key, values in (seed or {}).items()}
+
+    def set(self, value):
+        self.keys.setdefault(value.key, {})[value.name] = (value.data, value.kind)
+
+    def get(self, key, name):
+        return self.keys.get(key, {}).get(name, (None,))[0]
+
+    def delete_value(self, key, name):
+        self.keys.get(key, {}).pop(name, None)
+
+    def delete_tree(self, key):
+        for other in [k for k in self.keys if k == key or k.startswith(key + '\\')]:
+            del self.keys[other]
+
+
+PATHS = (Path(r'C:\Music Tools\audio-multitool\.venv\Scripts\pythonw.exe'),
+         Path(r'C:\Music Tools\audio-multitool\run.pyw'), Path(r'C:\Music Tools\audio-multitool\assets\a.ico'))
+
+
+def test_the_windows_registration_is_per_user_and_never_sets_a_default():
+    values = fileassoc.windows_values(*PATHS)
+    by = {(v.key, v.name): v for v in values}
+    prog = r'Software\Classes\AudioMultitool.AudioFile.1'
+    command = by[(prog + r'\shell\open\command', '')].data
+    assert command == rf'"{PATHS[0]}" "{PATHS[1]}" "%1"'                       # quoted: the folder has a space
+    assert by[(prog + r'\shell\open', 'MultiSelectModel')].data == 'Player'      # a selection of up to 100 songs
+    assert by[(prog, 'AllowSilentDefaultTakeOver')].kind == fileassoc.NONE      # Windows never makes it default itself
+    assert by[(prog + r'\Application', 'ApplicationName')].data == 'Audio Multitool'
+    assert by[(r'Software\RegisteredApplications', 'Audio Multitool')].data == r'Software\AudioMultitool\Capabilities'
+    for extension in fileassoc.audio_extensions():
+        assert by[(rf'Software\Classes\{extension}\OpenWithProgids', 'AudioMultitool.AudioFile.1')].kind == 'none'
+        assert by[(r'Software\AudioMultitool\Capabilities\FileAssociations', extension)].data == fileassoc.PROG_ID
+    assert not any('.mp4' in v.key or '.mkv' in v.key or v.name in ('.mp4', '.mkv') for v in values)
+    for value in values:              # nothing that decides a default: an extension key itself, UserChoice, the machine
+        key = value.key.lower()
+        if key.startswith('software\\classes\\.'):
+            assert key.endswith('\\openwithprogids'), value
+        assert 'userchoice' not in key and not key.startswith(('hkey_local', 'software\\microsoft'))
+
+
+def test_setting_up_and_removing_leaves_other_apps_alone():
+    other = {r'Software\Classes\.mp3\OpenWithProgids': {'VLC.mp3': ('', 'none')},
+             r'Software\RegisteredApplications': {'VLC': ('Software\\VideoLAN\\Capabilities', 'sz')},
+             r'Software\Classes\.mp3': {'': ('VLC.mp3', 'sz')}}
+    registry = FakeRegistry(other)
+    fileassoc.set_up_windows(registry, paths=PATHS)
+    assert fileassoc.windows_state(registry, pythonw=Path(r'C:\elsewhere\pythonw.exe')) == 'moved'
+    assert registry.get(r'Software\Classes\.mp3', '') == 'VLC.mp3'                      # the default is untouched
+    fileassoc.remove_windows(registry)
+    assert all(registry.keys.get(key) == values for key, values in other.items())     # other apps exactly as before
+    assert not any('AudioMultitool' in key or any('AudioMultitool' in n or 'Audio Multitool' in n for n in values)
+                   for key, values in registry.keys.items())
+    assert fileassoc.windows_state(registry) == 'off'
+
+
+def test_the_state_says_when_it_is_set_up_for_this_folder():
+    registry = FakeRegistry()
+    fileassoc.set_up_windows(registry, paths=(PATHS[0], fileassoc.ROOT / 'run.pyw', PATHS[2]))
+    assert fileassoc.windows_state(registry, pythonw=PATHS[0]) == 'on'
+
+
+def test_the_default_apps_link():
+    assert fileassoc.default_apps_link() == 'ms-settings:defaultapps?registeredAppUser=Audio%20Multitool'
+
+
+@pytest.mark.skipif(not system.IS_WINDOWS, reason='the real registry exists only on Windows')
+def test_the_real_registry_under_test_only_names_is_written_and_removed():
+    names = fileassoc.test_names(f'Pytest{uuid.uuid4().hex[:6]}')
+    extensions = ['.amtestaudio']                                   # a made-up type: no real file type is touched
+    real = fileassoc.WindowsRegistry()
+    try:
+        fileassoc.set_up_windows(real, names, extensions, PATHS)
+        prog = fileassoc.CLASSES + names.prog_id
+        assert real.get(prog + r'\shell\open\command', '') == fileassoc.open_command(PATHS[0], PATHS[1])
+        assert real.get(prog + r'\shell\open', 'MultiSelectModel') == 'Player'
+        assert real.get(fileassoc.REGISTERED, names.app_name) == names.app_key + r'\Capabilities'
+        assert real.get(r'Software\Classes\.amtestaudio\OpenWithProgids', names.prog_id) in ('', None, b'')
+        assert fileassoc.windows_state(real, names, PATHS[0]) == 'moved'
+    finally:
+        fileassoc.remove_windows(real, names, extensions)
+        real.delete_tree(r'Software\Classes\.amtestaudio')
+    assert real.get(fileassoc.CLASSES + names.prog_id + r'\shell\open\command', '') is None
+    assert real.get(fileassoc.REGISTERED, names.app_name) is None
+
+
+# ----- macOS -----
+
+def test_the_mac_app_declares_audio_as_a_viewer_that_takes_no_default():
+    types = fileassoc.document_types()
+    assert all(t['CFBundleTypeRole'] == 'Viewer' and t['LSHandlerRank'] == 'Alternate' for t in types)
+    assert types[0]['LSItemContentTypes'] == ['public.audio']
+    extensions = types[1]['CFBundleTypeExtensions']
+    assert 'mp3' in extensions and 'flac' in extensions and not {'mp4', 'mkv', 'mov'} & set(extensions)
+    assert fileassoc.lsregister_command(Path('/x/A.app')) == [system.LSREGISTER, '-f', '/x/A.app']
+
+
+@pytest.mark.skipif(not system.IS_MAC, reason='the .app is made only on a Mac (iconutil)')
+def test_the_made_mac_app_has_the_audio_types(tmp_path):
+    from app.shortcut import create_mac
+    bundle = create_mac(tmp_path)
+    info = plistlib.loads((bundle / 'Contents' / 'Info.plist').read_bytes())
+    assert info['CFBundleDocumentTypes'] == fileassoc.document_types()
+
+
+def test_registering_with_launch_services_is_checked(tmp_path):
+    ran = []
+    good = fileassoc.set_up_mac(tmp_path / 'A.app', run=lambda args, **k: ran.append(args) or
+                                subprocess.CompletedProcess(args, 0, '', ''))
+    assert good == tmp_path / 'A.app' and ran == [fileassoc.lsregister_command(tmp_path / 'A.app')]
+    with pytest.raises(MultitoolError) as problem:
+        fileassoc.set_up_mac(tmp_path / 'A.app', run=lambda args, **k: subprocess.CompletedProcess(args, 1, '', 'nope'))
+    assert 'did not accept' in str(problem.value) and 'nope' in str(problem.value)
+
+
+# ----- the Settings group -----
+
+@pytest.fixture
+def settings_page(qtbot, isolated_settings):
+    from app.settings_page import SettingsPage
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    page = SettingsPage(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(page)
+    return page
+
+
+def test_settings_set_up_on_a_mac_makes_and_registers_the_app(qtbot, settings_page, monkeypatch):
+    from app import settings_page as module
+    monkeypatch.setattr(module.system, 'IS_MAC', True)
+    monkeypatch.setattr(module.system, 'IS_WINDOWS', False)
+    done = []
+    monkeypatch.setattr(module.fileassoc, 'set_up_mac', lambda: done.append(True))
+    settings_page.open_with_setup.click()
+    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == module.OPEN_WITH_MAC_DONE, timeout=5000)
+    assert done == [True] and 'Change All' in settings_page.open_with_note.text()
+
+
+def test_settings_set_up_on_windows_opens_default_apps_and_remove_undoes_it(qtbot, settings_page, monkeypatch):
+    from app import settings_page as module
+    monkeypatch.setattr(module.system, 'IS_MAC', False)
+    monkeypatch.setattr(module.system, 'IS_WINDOWS', True)
+    registry = FakeRegistry()
+    set_up, remove = fileassoc.set_up_windows, fileassoc.remove_windows          # the real ones, on a fake registry
+    monkeypatch.setattr(module.fileassoc, 'set_up_windows', lambda: set_up(registry, paths=PATHS))
+    monkeypatch.setattr(module.fileassoc, 'remove_windows', lambda: remove(registry))
+    opened = []
+    monkeypatch.setattr(QDesktopServices, 'openUrl', lambda url: opened.append(url.toString()))
+    settings_page.open_with_setup.click()
+    qtbot.waitUntil(lambda: bool(opened), timeout=5000)
+    assert opened == [QUrl(fileassoc.default_apps_link()).toString()]
+    assert 'Open with → Choose another app' in settings_page.open_with_note.text() and registry.keys
+    settings_page.open_with_remove.click()
+    assert 'Removed' in settings_page.open_with_note.text()
+    assert not any('AudioMultitool' in key for key in registry.keys)
+
+
+def test_settings_says_plainly_when_setting_up_fails(qtbot, settings_page, monkeypatch):
+    from app import settings_page as module
+    monkeypatch.setattr(module.system, 'IS_MAC', True)
+
+    def refuse():
+        raise MultitoolError('macOS did not accept the app as a choice for audio files.')
+    monkeypatch.setattr(module.fileassoc, 'set_up_mac', refuse)
+    settings_page.open_with_setup.click()
+    qtbot.waitUntil(lambda: settings_page.open_with_note.text().startswith('That did not work'), timeout=5000)
+    assert settings_page.open_with_note.property('role') == 'error' and settings_page.open_with_setup.isEnabled()

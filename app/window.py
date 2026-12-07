@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 import threading
 import traceback
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
@@ -11,8 +12,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, proc, safety, settings, theme
-from core.bus import Bus
+from core import icons, media, proc, safety, settings, theme
+from core.bus import Bus, play_note
 from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
@@ -352,6 +353,35 @@ class MainWindow(QMainWindow):
             handler(paths, now)
         except Exception:
             self.sink.write(traceback.format_exc())
+
+    def open_paths(self, paths: list):
+        """Files the computer asked the app to open (Explorer/Finder "Open with", a double-click once the app is the
+        default, or ``run.pyw file …``), already in order. Audio files go to the Player, which comes to the front: the
+        first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
+        as before V5.1."""
+        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS and Path(p).is_file()]
+        other = [p for p in paths if p not in audio]
+        names = ', '.join(Path(p).name for p in paths[:5]) + (' …' if len(paths) > 5 else '')
+        self.sink.write(f'Asked to open {len(paths)} item(s): {names}')
+        print(f'Asked to open {len(paths)} item(s): {names}', flush=True)    # also in the Mac launcher's log file
+        if audio:
+            missing = self.bus.play_files(audio, now=True)
+            self.show_tool('player')
+            if missing:
+                self.bottom_bar.show_message(play_note(audio, missing), error=True)
+        if other:
+            refusal = self.bus.send('library', other, show=not audio)
+            if refusal:
+                self.bottom_bar.show_message(refusal, error=True)
+        self.bring_forward()
+
+    def bring_forward(self):
+        """Show the window in front (another start of the app, or files opened from Explorer/Finder)."""
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     def toggle_drawer(self):
         """Open or close Activity. Opening moves the keyboard focus into it; closing gives the focus back to
