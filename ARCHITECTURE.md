@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.25 (7 December 2026, speed-audit findings for P5-P7 recorded in PERFORMANCE_AUDIT.md).
+Last updated: V6.4 (7 December 2026, YouTube playlists download in parts at the same time).
 
 ---
 
@@ -827,7 +827,8 @@ video, format, whole playlist or one video), whatever the controls say now:
     get a subfolder).
   - `--no-overwrites --no-post-overwrites`, `-P home:<Downloads> -P temp:<workspace>`,
     `--concurrent-fragments 4`, `--embed-metadata`, thumbnail embedded as JPG,
-    `--ffmpeg-location`.
+    `--ffmpeg-location`. (Measured V6.4: `--concurrent-fragments` changes nothing for YouTube audio, 28 s with 1 or 4.)
+  - `items=` (V6.4): `--playlist-items <part>` for one part of a playlist (below).
   - Machine-readable output via `--print` / `--progress-template` with prefixes:
     `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
@@ -845,6 +846,26 @@ video, format, whole playlist or one video), whatever the controls say now:
   still count separately. The locked-data message leads with closing the browser, mentions
   Windows background processes, and offers None for public links or Firefox for sign-in.
   This does not unlock the database or silently retry without the chosen sign-in.
+- **A playlist in parts at the same time (V6.4).** `download` first asks `_split_plan`: only when `split_candidate`
+  (a YouTube link with one `list=` starting with `SPLIT_LISTS` = `PL` (playlists) or `OLAK5uy_` (albums); a song link
+  inside one only with `PLAYLIST_ALL`; never `PLAYLIST_VIDEO`, Mixes `RD…` (they change each time), channels, SoundCloud
+  or other sites) and "Downloads at once" is 2 or more, it lists the playlist (`list_tracks`, ~1 s) and `split_parts`
+  makes W = min(Downloads at once, songs) parts `k::W` (part k: songs k, k+W, k+2W…; yt-dlp's own `--playlist-items`
+  slices, so every song is in exactly one part whatever the count). No split (one go, exactly as before) for fewer
+  than 2 songs, any listing error (logged), or two songs with the same title (casefolded): in parallel they could get
+  the same file name. Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
+  `OutputParser` and `Result`, own retry archive copy, `_publish_copies`/`_record_files` in `finally`); `download`
+  runs them with `run_all`, merges the Results (items, files, errors, skipped, already, first non-zero exit code) and
+  raises `Cancelled` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
+  yt-dlp itself names the playlist folder, and tags and numbers are the same as in one go (checked on a real 16-song
+  album: identical names, tags, covers and audio fingerprints; 31.1 s → 15.6 s with 3 parts). `ITEM_PRINT` carries
+  `playlist_count` and `Item.n_entries` prefers it: with `--playlist-items`, yt-dlp's `n_entries` counts only the part.
+  Several yt-dlp share `download-archive.txt` (yt-dlp locks it for each line it adds).
+- **`SLOTS` (V6.4):** at most `download_workers()` yt-dlp downloads (and listings for a split) run at once in the whole
+  app (`_Slots.use(cancel)`, a condition variable; the limit is read at every start; Cancel while waiting raises
+  `Cancelled`). Needed because links already run `download_workers()` at a time on the page and each can now have
+  parts. Only a running yt-dlp holds a slot (never a thread waiting for its parts), so it cannot deadlock. Tests:
+  `tools/downloader/tests/test_parts.py` (removing the cap fails them: 4 ran at once with a limit of 2).
 - If yt-dlp exits 0 but there is no `MT_FILE`, no recognised skip and no error, `download` adds
   `UNREADABLE` ("yt-dlp finished but the app could not understand its output. Try Update yt-dlp."):
   yt-dlp's output format has probably changed.
@@ -1582,6 +1603,14 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.4 playlists in parts (local Mac): **978 passed, 9 skipped** in 48 s. New `tools/downloader/tests/test_parts.py` (23):
+  which links split, the parts, `--playlist-items` in the command, "n/16" from `playlist_count`, every song once and
+  recorded with each part in its own temp folder, the cap across two playlists, Downloads at once 1 = no parts, same
+  title twice and a failed listing fall back to one go, single songs are never listed, Cancel keeps finished songs.
+  `test_again.py`'s fake yt-dlp now lists and honours `--playlist-items`, so Retry failed is checked with parts.
+  Real download (Mac, a 16-song YouTube album, temp folders): 31.1 s in one go, 15.6 s in 3 parts, identical files.
+  **Not checked:** a real download through the page (rows and the playlist row's progress; the page code is
+  unchanged), Windows, other playlist sizes, and how YouTube reacts to long runs of downloads at once.
 - V6.2 Player rows appended (local Mac): **955 passed, 9 skipped** in 46 s; the new test (appended rows equal a full redraw:
   nested folders, a new run of the same folder, a loose file, an open folder, the play mark) fails without the change.
   Known, also on V5.85: `tests/test_folders.py::test_add_folder_button_and_disclosure_arrow[converter]` times out when run
