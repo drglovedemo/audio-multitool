@@ -122,6 +122,9 @@ the tool named, and keep ARCHITECTURE.md section 4's ground rules (no blocking w
 changed, fast start-up).
 
 ### P1. Hand over to the running copy before loading the window toolkit (opening a song, app open)
+- **Done in V5.95** (`app/handover.py`, Python's own socket/pipe, no Qt at all). Mac, `drive.py` warm: second copy exits
+  at 46-48 ms (was 175-196), first sound handed to the output at 82-87 ms (was 201-219; first song of a session 201, was
+  350). Cold start unchanged. `verify.py`: no interruptions, name order kept. Windows not measured.
 - **Now:** a copy started by Finder/Explorer imports PySide6.QtWidgets and creates a `QApplication` before `single.claim()`
   (`app/main.py`). Handing over takes ~170-180 ms on the Mac. Of that, ~20 ms is Python itself.
 - **Do:** in `main()`, try the hand-over first, using only what it needs: QtNetwork's `QLocalSocket` works without an

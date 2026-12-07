@@ -9,6 +9,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.95 — 7 December 2026
+
+Opening a song from Explorer or Finder while the app is already open is faster.
+
+- The song now starts about **0.09 s** after you open it (before: about 0.2 s; the first song after the app started: 0.2 s instead of 0.35 s). Measured on the Mac by starting the app from the command line, as Explorer does on Windows.
+- Why: each song Explorer opens starts a small extra copy of the app whose only job is to pass the song to the open window. That copy used to load the whole window toolkit first; now it passes the song straight away and quits after about 0.05 s (before: about 0.18 s).
+- Opening five songs together still plays one and queues the other four in name order, without interruptions (checked with the songs started 0 to 300 ms apart, app open and closed).
+- Starting the app itself is unchanged (about 0.6 s from start to the first sound on the Mac).
+- On a Mac, Finder usually sends songs to the open window without starting a copy at all, so you will notice this most on Windows. It still needs measuring on the Windows PC.
+
+---
+
 ## V5.85 — 7 December 2026
 
 - Project notes for Claude and Codex now say to merge a change into `main` as soon as GitHub's tests pass, without asking. No change to the app.
