@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.85 — 7 December 2026
+
+- Project notes for Claude and Codex now say to merge a change into `main` as soon as GitHub's tests pass, without asking. No change to the app.
+
+---
+
 ## V5.8 — 7 December 2026
 
 No change to how the app works.
