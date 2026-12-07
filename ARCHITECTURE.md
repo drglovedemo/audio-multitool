@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.75 (7 December 2026, Start here summary added; V6.7 fixed a flaky Windows test; last app code change V6.45, no Play button on downloaded artwork).
+Last updated: V6.8 (7 December 2026, no alert sound for the start-up Ready message; V6.75 added the Start here summary; V6.7 fixed a flaky Windows test; last app code change V6.45, no Play button on downloaded artwork).
 
 ---
 
@@ -432,7 +432,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   Status column shows) and its last log lines (`job.lines()`); a `ToolMissing` failure offers **Open Settings** (the window
   passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
   once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
-  no job is running, so progress is never announced. Real screen-reader behaviour is not verified.
+  no job is running, so progress is never announced. `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` is true on the owner's PC). Real screen-reader behaviour is not verified.
 
 ### `app/settings_page.py` (`SettingsPage`)
 V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
