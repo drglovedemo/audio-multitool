@@ -63,13 +63,17 @@ def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qt
     assert not handed and server is not None
     incoming = single.Incoming(server)
     batches = []
-    incoming.ready.connect(batches.append)
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
     files = [f'/music/{n} song.mp3' for n in (7, 3, 12, 1, 5)]
     copies = [start_copy(file) for file in files]                 # all at once, like Explorer with five songs
     qtbot.waitUntil(lambda: all(c.poll() is not None for c in copies), timeout=30000)
     assert [c.stdout.read().strip() for c in copies] == ['HANDED'] * 5    # none became a second window
-    qtbot.waitUntil(lambda: bool(batches), timeout=5000)
-    assert batches == [[f'/music/{n} song.mp3' for n in (1, 3, 5, 7, 12)]]  # one batch, in name order
+    qtbot.waitUntil(lambda: sum(len(paths) for paths, _ in batches) == 5, timeout=10000)
+    # Usually one batch in name order. On a slow computer (GitHub's Windows machine) the copies can arrive in parts:
+    # then each part is in order and every part after the first says it belongs to the same selection.
+    assert sorted(p for paths, _ in batches for p in paths) == sorted(files)
+    assert all(paths == single.in_order(paths) for paths, _ in batches)
+    assert [more for _, more in batches] == [False] + [True] * (len(batches) - 1)
     server.close()
 
 
@@ -95,11 +99,11 @@ def test_a_copy_that_crashed_does_not_block_the_next_start(qtbot, name):
 def test_the_macs_open_file_events_are_gathered_too(qtbot):
     incoming = single.Incoming()
     batches = []
-    incoming.ready.connect(batches.append)
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
     for path in ('/m/2.mp3', '/m/1.mp3'):                         # Finder sends one event per file
         assert incoming.eventFilter(QApplication.instance(), QFileOpenEvent(path))
     qtbot.waitUntil(lambda: bool(batches), timeout=3000)
-    assert batches == [['/m/1.mp3', '/m/2.mp3']]
+    assert batches == [(['/m/1.mp3', '/m/2.mp3'], False)]
     assert not incoming.eventFilter(QApplication.instance(), QEvent(QEvent.Type.Show))
 
 
@@ -112,7 +116,7 @@ def window(qtbot, monkeypatch):
     win = MainWindow()
     qtbot.addWidget(win)
     win.played, win.sent = [], []
-    monkeypatch.setattr(win.tool_widgets['player'], 'play_files', lambda paths, now: win.played.append((paths, now)))
+    monkeypatch.setattr(win.tool_widgets['player'], 'open_files', lambda paths, more: win.played.append((paths, more)))
     win.bus.files.connect(lambda target, paths: win.sent.append((target, paths)))
     return win
 
@@ -126,12 +130,30 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     folder.mkdir()
     window.show_tool('library')
     window.open_paths([str(p) for p in songs])
-    assert window.played == [([str(p) for p in songs], True)]          # the first plays, the rest queue
+    assert window.played == [([str(p) for p in songs], False)]         # a new selection: the first plays, the rest queue
     assert window.tabs.currentWidget() is window.tool_widgets['player'] and window.sent == []
     window.played.clear()
     window.open_paths([str(video), str(folder)])
     assert window.played == [] and window.sent == [('library', [str(video), str(folder)])]
     qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish
+
+
+def test_files_arriving_late_belong_to_the_same_selection_and_a_later_open_does_not(qtbot, monkeypatch):
+    """The fix found by GitHub's Windows run (V5.3): a batch that starts within FOLLOW_MS of the last file is "more" of
+    the same selection; one long after is a new open (it plays at once)."""
+    monkeypatch.setattr(single, 'BATCH_MS', 50)
+    incoming = single.Incoming()
+    incoming._timer.setInterval(50)
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    incoming.add(['/m/3.mp3'])
+    qtbot.waitUntil(lambda: len(batches) == 1, timeout=3000)
+    incoming.add(['/m/1.mp3', '/m/12.mp3'])                     # soon after: the rest of the selection
+    qtbot.waitUntil(lambda: len(batches) == 2, timeout=3000)
+    monkeypatch.setattr(single, 'FOLLOW_MS', 0)                 # as if a long time had passed
+    incoming.add(['/m/9.mp3'])
+    qtbot.waitUntil(lambda: len(batches) == 3, timeout=3000)
+    assert batches == [(['/m/3.mp3'], False), (['/m/1.mp3', '/m/12.mp3'], True), (['/m/9.mp3'], False)]
 
 
 def test_only_audio_types_are_offered_never_video():

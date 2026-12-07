@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.3 — 7 December 2026
+
+A fix for opening many songs at once from Explorer.
+
+- **Fixed:** when you select several songs in Explorer and open them, Windows starts the app once per song. On a busy or slow computer those can reach the app in parts. Before, a later part interrupted the song that had just started and the order got mixed up. Now songs arriving within two seconds of each other count as one selection: the first plays, and the rest join the queue in name order without interrupting it. (GitHub's Windows check found this.)
+- One side effect: if you open another song within two seconds of the last one, it joins the queue instead of playing at once.
+
+---
+
 ## V5.2 — 7 December 2026
 
 A few quiet animations where things used to jump.
