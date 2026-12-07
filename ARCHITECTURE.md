@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.8 (7 December 2026, UI audit batch 9: simpler Convert options, BPM & Key scope, output folder checks).
+Last updated: V4.9 (7 December 2026, the Player's big "now playing" view).
 
 ---
 
@@ -186,8 +186,9 @@ audio-multitool/
 │       ├── eq.py            The 10-band EQ maths: peaking filters, preamp, limiter (numpy/scipy; no Qt, no files)
 │       ├── eq_presets.py    The EQ's bands, ±12 dB limit and presets as plain data (no numpy/scipy: the page reads it at start-up)
 │       ├── eq_ui.py         EqPanel (ten BandSliders, preset menu, EQ on/off, Reset, show/hide); Qt only, no sound
+│       ├── nowplaying.py    CoverView (cover scaled from the full-size picture) and LinesLabel (wraps, then "…") for the big view
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py
+│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py, test_big_view.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -1169,10 +1170,22 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
   seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
   it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
+- **Big view (V4.9):** **Big view / List view** (a ghost button after Edit tags, **Ctrl+B**, ⌘B; tooltip and accessible name
+  follow the state) switches `big_view`. `_apply_view` hides the small cover and its words, the EQ panel and the list, and shows
+  `big_panel`: a `nowplaying.CoverView` (stretch 1: the largest square its room allows, at the bottom centre; scaled each time
+  from the full-size `QImage`, cached per size, never from a shrunk copy; without a cover a `surface` square with a `line` edge,
+  no text), then `LinesLabel`s for title (`big_title` role, 22 pt), artist (`big`, 14 pt) and album (`big_dim`, 12 pt), centred,
+  at most two lines each, the last ending in "…" (the whole text in the tooltip and the accessible name, "Song playing: …").
+  The add row (`add_row`) is hidden only while the list has songs, so an empty big view still offers Add files…/Add folder…;
+  drops and Ctrl+O work in both views. Transport, seek bar, volume, Edit tags and the status line stay. Remembered as
+  `player.big_view`. `nowplaying.COVER_MIN` (120 px) keeps the 960×600 window from scrolling (a test checks 960×600 and
+  1440×900, also with 30% wider text). The same song starting again (repeat one, Previous) keeps its cover instead of
+  reading it again. The normal view's title and "artist · album" are one-line `LinesLabel`s too (V4.9 fix: a long name made
+  the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
-  (up to five paths, newest first; V3.8), and since V3.65 `eq_on`
+  (up to five paths, newest first; V3.8), `big_view` (V4.9, default false), and since V3.65 `eq_on`
   (default true) and `eq_gains` (ten whole dB values, default all 0). `logic.options()` and `logic.eq_options()` always return
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
@@ -1244,7 +1257,7 @@ icons and `.venv` are excluded by `.gitignore`. Never commit the user's files or
   (`palette['warning']`, amber `#e0a526`, `QLabel[role="warning"]`). V4.0 also added `control_border` (outline of text boxes
   and drop-down lists, 3.2:1) and `bar_fill` (progress bars that print a number inside, text 4.6:1; the thin bars keep teal).
 - **One style sheet** `QSS = build_qss(PALETTE)`, applied to the whole app. Widgets are styled
-  by **role properties** rather than per-widget CSS: `label(..., 'title'|'brand'|'section'|
+  by **role properties** rather than per-widget CSS (V4.9 added `big_title`, `big`, `big_dim` for the Player's big view): `label(..., 'title'|'brand'|'section'|
   'heading'|'dim'|'error'|'ok'|'empty')`, `button(..., role='primary'|'ghost'|'danger'|
   'segment')` (ghost buttons: a faint `line` outline at rest and the `hover` shade + `border` on
   hover, V3.3, so they don't read as plain text), `QFrame[role="card"|"panel"]`, `QProgressBar[role="thin"]`, `QPushButton[role="icon"]` (flat icon-only buttons, V3.45), `QSlider` (grey track, teal filled part, text-coloured handle; the Player's seek and volume bars), sidebar buttons
@@ -1364,6 +1377,12 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.9 big "now playing" view (Mac, 7 December 2026): full offline suite **812 passed, 7 skipped** in 42 s (797 before; 15
+  new: `tools/player/tests/test_big_view.py` 11, the big-view layout test in `tests/test_layout.py` ×4 (960×600 and 1440×900,
+  normal and 30% wider text); two settings tests now also expect `big_view`). Breaking the code on purpose (the list not hidden;
+  the add row hidden on an empty list; the cover scaled from the last small copy; text never ending in "…"; the choice not
+  saved; the normal view's plain label back) failed a test each time. Pictures at 960×600 and 1440×900 were looked at (with
+  and without a cover, a two-line title, an empty list). Start-up (Mac, offscreen, 5 runs): first tick 0.29 s (0.28 s before).
 - V4.8 UI audit batch 9 (Mac, 7 December 2026): full offline suite **797 passed, 7 skipped** in 41 s (785 before; 12 new:
   `tests/test_tool_clarity.py` 8, a BPM & Key UI test, the wider-text layout test ×2, Convert in the whole-button test). Breaking
   the code on purpose (encoder fields always shown; a relative output folder accepted; Open folder ignoring results; the scope
@@ -1545,7 +1564,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
-| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I (tooltips use the native spelling); the others are plain keys |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details), Ctrl+B (Player big view); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I, ⌘B (tooltips use the native spelling); the others are plain keys |
 | Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
