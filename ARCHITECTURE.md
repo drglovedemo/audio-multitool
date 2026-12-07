@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.2 (7 December 2026, restrained animations: core/motion.py).
+Last updated: V5.3 (7 December 2026, songs of one Explorer selection arriving in parts join the queue in order).
 
 ---
 
@@ -445,13 +445,20 @@ Group boxes, top to bottom:
   access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
   `fileassoc`); they all hand over to the first.
 - `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
-  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (300 ms) after the
-  last arrival it emits `ready(in_order(files))`: no repeats, by folder, then by name with numbers in number order.
+  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (500 ms) after the
+  last arrival it emits `ready(in_order(files), more)`: no repeats, by folder, then by name with numbers in number order
+  (`core.folders.natural_key`). **V5.3:** `more` is True when the batch began within `FOLLOW_MS` (2 s) of the previous batch's
+  last file: the rest of the same selection arriving late (GitHub's slow Windows machine split five copies into parts; before,
+  each part was "play now" and interrupted the last). Trade-off: a song opened on purpose within 2 s of the last one queues.
 - Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
   and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
   script launcher that `exec`s Python is enough: no AppleScript applet needed.
-- `MainWindow.open_paths(paths)`: audio files (`core.media.AUDIO_EXTENSIONS`, existing files) → `bus.play_files(now=True)`
-  and the Player page shown; anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+- `MainWindow.open_paths(paths, more)`: audio files (`core.media.AUDIO_EXTENSIONS`, existing files) → the Player's
+  `open_files(paths, more)` (V5.3; the window calls the page directly, as `route_play` does) and the Player page shown. A new
+  selection plays its first song and queues the rest (`load(play_now=True)`), remembering its songs (`_opened`); `more` loads
+  the late songs and calls `logic.Queue.add_to_group(selection, new, key)`: they go after the selection's last song, then the
+  selection's songs after the current one are put back in name order in their own places; the current song and every other
+  song stay where they are; anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
@@ -1519,6 +1526,11 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V5.3 late-arriving selection (Mac, 7 December 2026): full offline suite **937 passed, 8 skipped** (934 before; 3 new: the
+  `more` timing in `tests/test_open_files.py`, `Queue.add_to_group` in `test_logic.py`, late songs on the page in `test_ui.py`;
+  the five-copies test now accepts the parts a slow computer makes, but checks each part is in order and every later part is
+  marked as the same selection). Found by GitHub's Windows run on `main` after the V5.2 merge. Breaking it 3 ways (never "same
+  selection", late songs not sorted, late songs interrupting) failed a test each time.
 - V5.2 animations (Mac, 7 December 2026): full offline suite **934 passed, 8 skipped** in 47 s (922 before; 12 new in
   `tests/test_motion.py`). The root `conftest.py` sets `AUDIO_MULTITOOL_MOTION=off`, so every other test runs without animation
   (unchanged results); `test_motion.py` switches them on and drives each animation with `setCurrentTime` (middle and end, no
@@ -1867,3 +1879,5 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `QScrollArea` with `widgetResizable` asks the page's `heightForWidth`, which a box layout answers with its parts' preferred
   heights, so a list that could shrink to its minimum made the page scroll instead. The Player's page (`ui._Content`) answers
   with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
+- **Copies of the app that Explorer starts together do not arrive together** on a slow or busy computer (V5.3, GitHub's Windows
+  machine): never assume one batch per selection. Later parts must join the queue, not interrupt (`Incoming` `more`).

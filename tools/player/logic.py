@@ -272,6 +272,31 @@ class Queue:
     def clear(self) -> None:
         self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
 
+    def add_to_group(self, group, new, key) -> None:
+        """Songs that belong with ``group`` (songs opened together from Explorer that arrived in parts, V5.3): put them
+        after the group's last song still in the list (or after the current song), then put the group's songs that are
+        still to come back in ``key`` order. The current song, songs before it and every other song stay where they are,
+        so nothing playing is interrupted."""
+        new = list(new)
+        if not new:
+            return
+        members = {id(t) for t in group}
+        present = [i for i, t in enumerate(self._tracks) if id(t) in members]
+        here = self.current_index
+        at = max(present + ([here] if here is not None else [])) + 1 if present or here is not None else len(self._tracks)
+        self._tracks[at:at] = new
+        if self.shuffle:
+            current = self._index(self._current, self._shuffled)
+            first = 0 if current is None else current + 1
+            for track in new:
+                self._shuffled.insert(self._rng.randint(first, len(self._shuffled)), track)
+        members |= {id(t) for t in new}
+        here = self.current_index
+        slots = [i for i, t in enumerate(self._tracks) if id(t) in members and (here is None or i > here)]
+        ordered = sorted((self._tracks[i] for i in slots), key=key)
+        for slot, track in zip(slots, ordered):
+            self._tracks[slot] = track
+
     # --- modes ---------------------------------------------------------------------------------
     def set_shuffle(self, on: bool) -> None:
         """Shuffle on: a new random order with the playing song first. Off: the list order again."""

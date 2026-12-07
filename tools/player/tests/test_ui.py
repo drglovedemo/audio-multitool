@@ -588,3 +588,18 @@ def test_now_playing_tells_the_window_what_plays(qtbot, make_tab):
     tab.toggle_play()
     wait_state(qtbot, tab, 'paused')
     assert shown[-1] == ('a', False)
+
+
+def test_late_songs_join_the_selection_in_name_order_without_interrupting(qtbot, tmp_path, fixture_dir, make_tab):
+    """V5.3: songs opened together from Explorer that reach the app in parts (a slow computer)."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    song = lambda n: tmp_path / f'{n} song.mp3'                 # noqa: E731
+    for n in (1, 3, 5, 12):
+        song(n).write_bytes((fixture_dir / 'tone.mp3').read_bytes())
+    tab.open_files([str(song(3))])
+    qtbot.waitUntil(lambda: tab.queue.current is not None, timeout=20000)
+    playing = tab.queue.current
+    tab.open_files([str(song(12)), str(song(1)), str(song(5))], more=True)
+    qtbot.waitUntil(lambda: len(tab.queue) == 4, timeout=20000)
+    assert tab.queue.current is playing                          # nothing was interrupted
+    assert [t.path.name for t in tab.queue.tracks] == ['3 song.mp3', '1 song.mp3', '5 song.mp3', '12 song.mp3']
