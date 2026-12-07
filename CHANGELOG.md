@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.25 — 7 December 2026
+
+No change to how the app works.
+
+- The speed audit (`PERFORMANCE_AUDIT.md`) now records what the remaining items found. Saving tags is slowest for FLAC files, because the check that proves the music itself was not changed takes 0.1-0.7 s per FLAC file; Convert spends up to 0.7 s per long file checking that the result is complete. Both could be made faster by changing how those checks work, which waits for your decision. Two smaller ideas were measured and dropped because they would not help noticeably.
+- The Mac speed measurements were taken again with this version, so later changes can be compared with it.
+
+---
+
 ## V6.2 — 7 December 2026
 
 - With a very long list in the Player, adding songs no longer makes the window pause. Adding 10 songs to a list of 2,000 used to freeze the window for about 0.06 s (0.15 s at 5,000 songs); now it takes about 0.004 s (0.009 s). The new songs are added to the list instead of the whole list being drawn again.
