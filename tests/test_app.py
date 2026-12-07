@@ -103,3 +103,28 @@ def test_warm_up_readies_every_tool_once_and_a_failing_one_is_only_logged(qtbot,
     win.warm_up()                                       # the timer, the first song and the command line may all ask
     assert calls == ['ready']
     assert len(lines) == 1 and 'broken could not get ready early' in lines[0] and 'no sound card' in lines[0]
+
+
+def test_no_part_of_the_window_is_shown_as_a_window_of_its_own_while_it_is_built(qtbot):
+    """V6.15: showing a widget before it is put into the page makes it a separate window for a moment (the Settings
+    page's "Open audio files" group did, costing ~30 ms of every start on a Mac; on Windows its Remove button too)."""
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    stray = []
+
+    class Spy(QObject):
+        def eventFilter(self, watched, event):
+            if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget) and watched.isWindow()
+                    and watched.windowType().name not in ('ToolTip', 'Popup')):
+                stray.append(f'{type(watched).__name__} {watched.objectName()!r}')
+            return False
+
+    spy = Spy()
+    QApplication.instance().installEventFilter(spy)
+    try:
+        win = MainWindow()
+        qtbot.addWidget(win)
+    finally:
+        QApplication.instance().removeEventFilter(spy)
+    assert stray == []

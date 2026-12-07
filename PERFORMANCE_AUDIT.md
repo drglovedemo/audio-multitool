@@ -154,6 +154,13 @@ changed, fast start-up).
   Player: preload the EQ only when it is on. Start-up must not get slower: re-measure the window timing.
 
 ### P3. Show the window sooner on a cold start
+- **V6.1, partly.** Found on the real display: the Settings page took 53 ms because it showed a widget before it had a
+  parent (a stray window). Fixed: first paint ~363 ms (was ~380), cold open first sound ~15 ms sooner. Step 1 (lazy
+  Activity log) gained ~5 ms only (the 25 ms is Qt's text engine starting, paid by the next text field): dropped.
+  Step 3 (`tools.downloader.logic` later): its cost is mutagen, imported next by other tools anyway: dropped. Step 2
+  (other pages after `show()`): upper bound ~93 ms sooner window (270 ms), not done: the ~80 ms of page building would then
+  run while a song opened with the app starts (dropout risk with a 40 ms buffer), the sidebar needs placeholder pages, and
+  tests reach into pages right after `MainWindow()`. Owner's decision.
 - **Now:** ~370 ms from Python start to first paint. Window build ~140 ms, show ~75 ms.
 - **Do, in order of safety:**
   1. Create the Activity drawer's contents (the job list and the log view) when it is first opened. Buffer log lines until
