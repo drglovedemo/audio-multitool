@@ -9,6 +9,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.2 — 7 December 2026
+
+- With a very long list in the Player, adding songs no longer makes the window pause. Adding 10 songs to a list of 2,000 used to freeze the window for about 0.06 s (0.15 s at 5,000 songs); now it takes about 0.004 s (0.009 s). The new songs are added to the list instead of the whole list being drawn again.
+- Not changed: filling an empty list with thousands of songs at once (those rows have to be made either way: about 0.07 s for 2,000), and removing songs, which still redraws the list. Measured on the Mac.
+
+---
+
 ## V6.1 — 7 December 2026
 
 - The window appears a little sooner: about 0.36 s after the app starts instead of 0.38 s (measured on the Mac), and a song opened with the app starts about 0.02 s sooner too.
