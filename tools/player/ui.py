@@ -106,6 +106,16 @@ class SeekSlider(QSlider):
             event.accept()
 
 
+class _Content(QWidget):
+    """The page inside its scroll area. Once something on the page wraps (the equalizer's header row, the now-playing
+    text), the scroll area sizes the page by its *preferred* height for the width, so the list could not give up the room
+    it prefers (192 px) down to its minimum (170 px) and the page scrolled on a small window (2 px on Windows' taller
+    controls). This makes the page ask only for the height its parts need at their minimum."""
+
+    def heightForWidth(self, width: int) -> int:
+        return self.layout().totalMinimumHeightForWidth(width)
+
+
 class _Relay(QObject):
     cover = Signal(object, object)          # the song, the picture bytes (or None)
 
@@ -145,7 +155,7 @@ class PlayerTab(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        content = QWidget()
+        content = _Content()
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
