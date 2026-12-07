@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.75 — 7 December 2026
+
+Songs you open from Finder or Explorer start much sooner.
+
+- **With the app already open**, a song starts about 0.2 s after you open it (before: about 0.7 s). **With the app closed**, about 0.65 s after the app starts (before: about 1.1 s). Measured on the Mac.
+- Before, the app waited half a second to collect every song of a selection before playing any. Now the first song plays at once and the others join the queue in name order when they arrive, without interrupting it.
+- Two things work a little differently: when you open several songs together, the one that plays first is whichever reaches the app first (the others still follow in name order), and a song you open less than half a second after the previous ones joins the queue instead of playing.
+
+---
+
 ## V5.65 — 7 December 2026
 
 - **Fixed:** if the Player could not read a song you opened from Explorer or Finder, every song you opened that way afterwards was ignored until you restarted the app. Now the error is shown and later songs open normally.
