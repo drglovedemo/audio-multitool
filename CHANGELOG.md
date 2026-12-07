@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.05 — 7 December 2026
+
+The first song after the app starts begins sooner, especially with the equalizer on.
+
+- The Player now gets its sound engine ready in the background about a second after the window appears (or at once when the app was started to open songs), instead of at the first song. It does not open your speakers or headphones until a song plays, so Bluetooth headphones are not woken up early.
+- **App open, first song you play or open:** about 0.13 s (before: 0.2 s with the equalizer off, **0.5 s with it on**). Later songs were already this fast and are unchanged.
+- **App closed, opened with a song:** about 0.54 s to the first sound with the equalizer off (before: 0.6 s) and about 0.92 s with it on (before: 0.97 s). With the equalizer on, most of the wait is loading the equalizer's maths; starting that even earlier made the window appear 0.35 s later, so it was not done.
+- With the equalizer on, its maths are loaded a second after start-up instead of at the first song, so the app uses about 100 MB more memory from then on even if you never play anything. With the equalizer off, about 10 MB more.
+- The window appears just as fast as before. While the engine gets ready the window can pause for up to about 0.02 s once, which you should not notice.
+- Opening five songs together still plays one and queues the others in name order. Measured on the Mac; still needs measuring on the Windows PC.
+
+---
+
 ## V5.95 — 7 December 2026
 
 Opening a song from Explorer or Finder while the app is already open is faster.

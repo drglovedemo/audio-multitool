@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.95 (7 December 2026, hand-over before Qt loads; PERFORMANCE_AUDIT.md P1).
+Last updated: V6.05 (7 December 2026, sound engine ready before the first song; PERFORMANCE_AUDIT.md P2).
 
 ---
 
@@ -311,6 +311,11 @@ These are deliberate design decisions. Don't break them without the owner agreei
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
+4b. **V6.05 (PERFORMANCE_AUDIT P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
+   use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
+   sound thread then gets ready while the window is shown), by `incoming.ready` before `open_paths` (a Mac's Finder sends
+   songs as events, not on the command line), and by `QTimer.singleShot(WARM_UP_MS = 1000)`; only the first call does
+   anything. Not called in tests (it would start a real sound thread). A failure is only logged.
 5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
    `incoming` like any others; `app.exec()`.
 
@@ -770,6 +775,8 @@ A tool page can implement:
   `busy_note(...)` while busy (V4.2). Library, Convert and BPM & Key also grey out Add files…/Add folder… while busy, and
   Ctrl+O then says so instead of opening a file picker.
 - `can_close() -> bool`: asked before the window closes.
+- `warm_up()` (V6.05): get ready for the first use once the window is up (`MainWindow.warm_up`, section 5). Must return at
+  once: slow work goes to a thread. Only the Player has one.
 
 ### 8.1 Download (`tools/downloader`)
 
@@ -1164,7 +1171,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   out limiting over 50 ms while the automatic preamp stays active. Samples already in the output buffer finish playing
   with their original settings.
 - The equalizer module is imported by
-  `_load_eq`; `AudioOutput` starts that import on a plain thread when it is created (`_preload_eq`), because importing scipy
+  `_load_eq`; `AudioOutput.preload_eq()` starts that import once on a plain thread (`_preload_eq`): the page calls it at
+  every Play (only the first does anything) and, since V6.05, in `warm_up` when the EQ is on. `AudioOutput(preload_eq=True)`
+  still preloads at creation for other callers; the page passes False and decides itself. Preloaded because importing scipy
   takes ~0.3 s warm (several seconds the very first time after installing) and must not freeze a playing song. If it is
   missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
 - **Position** = where the decoder started + (bytes written to the sink − bytes still in the sink) ÷
@@ -1212,7 +1221,8 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `resume`, `seek`, `set_volume`, `set_eq(gains, on)`, `stop` return at once; the signals `state_changed`, `position_changed`,
   `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
   ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
-  in `shutdown()` (window close) and imports `output` only on the first Play (start-up rule).
+  in `shutdown()` (window close) and imports `output` only in `warm_up` or on the first Play, never before the window is
+  up (start-up rule).
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
@@ -1273,8 +1283,16 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.
-- **Playing:** `_ensure_output()` creates the `AudioOutput` on the first Play (`_create_output` is the one place tests
-  replace with a fake sound card) and connects its signals. Double-click a row = play it. `toggle_play` (button and
+- **Playing:** `_ensure_output()` creates the `AudioOutput` in `warm_up()` (V6.05) or on the first Play
+  (`_create_output` is the one place tests replace with a fake sound card) and connects its signals. **`warm_up()`**
+  creates it early: the sound thread loads Qt Multimedia and makes the backend in the background (~70 ms of the first
+  Play before), and the EQ maths start loading if the EQ is on. It never opens the output device (that waits for a song:
+  opening it early can wake Bluetooth headphones and keeps the output busy; the first open still costs ~40 ms on the Mac).
+  Measured (Mac, `perf/open_timing/drive.py`): app open, first song 132 ms EQ off (was 201) and 135 ms EQ on (was 501);
+  cold open 532-549 ms EQ off (was 585-613), 911-932 ms EQ on (was 964-990). Window stall around the warm-up 13-16 ms
+  (EQ off) / ~21 ms (EQ on), 6-9 ms without. Memory: ~+10 MB (Qt Multimedia) early; with the EQ on ~+100 MB peak (numpy,
+  scipy) at ~1 s instead of at the first song. Tried and dropped: importing the EQ maths at the very start of a cold open
+  (window shown 0.35 s later for 30 ms earlier sound: one Python thread runs at a time). Double-click a row = play it. `toggle_play` (button and
   **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward
   (`skip`, only while the page is shown) **unless the focused control keeps the key** (`core.widgets.keeps_key`, V4.0: a
   button reached with Tab keeps Space and the arrows, a slider or folder row keeps Left/Right). **Enter** (and the keypad's)
@@ -1556,6 +1574,12 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.05 sound engine ready early (local Mac): **953 passed, 9 skipped** in 47 s. New: `test_app.py` warm-up runs once and a
+  failing tool is only logged; `tools/player/tests/test_ui.py` warm-up opens no output and loads the EQ maths only when the
+  EQ is on (else at the first Play, once), `AudioOutput.preload_eq` runs once. `verify.py`: one song played and four queued
+  in name order in all 10 cases (3 runs). App closed with five copies at the same instant, the last copy can arrive
+  ~1.7 s after the start, as a second late group: also on V5.85 (the copies take turns on the lock while the first copy
+  builds its window, and `QLockFile` waits longer each try). Correct, but a possible later improvement.
 - V5.95 hand-over before Qt (local Mac): **949 passed, 9 skipped** in 47 s. New in `tests/test_open_files.py`: a copy
   hands over the fast way (prints SENT; the test copies now start exactly as `app.main` does), the fast way gives up at once
   when nobody runs and on a crashed copy's socket, and Python's socket path equals Qt's. `perf/open_timing/verify.py`: one

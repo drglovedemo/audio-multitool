@@ -137,6 +137,10 @@ changed, fast start-up).
   must still be usable for blocking calls: check on GitHub's Windows run.
 
 ### P2. Get the sound system ready before the first song (first song of every session)
+- **Done in V6.05** (`MainWindow.warm_up` → `PlayerTab.warm_up`; device not opened early; EQ maths early only when on).
+  Mac, app open, first song: 132 ms EQ off (was 201), 135 ms EQ on (was 501). Cold: 532-549 ms EQ off (was 585-613),
+  911-932 ms EQ on (was 964-990). Starting the EQ import at the very start of a cold open was tried and dropped (window
+  0.35 s later). Windows not measured.
 - **Now:** the Player creates its `AudioOutput` (sound thread, Qt Multimedia) on the first Play (~80 ms). The output device
   opens on the first song (~50-70 ms). The equalizer's numpy/scipy import (`output._preload_eq`) only starts when
   `AudioOutput` is created, so with the EQ on the first song waits ~260-400 ms for it. **New users have the EQ on by
