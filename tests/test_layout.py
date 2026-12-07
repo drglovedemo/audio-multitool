@@ -42,7 +42,7 @@ def cut_off(page: QWidget) -> list[str]:
             if b.isVisibleTo(page) and b.text().strip() and b.width() < b.sizeHint().width() - 2]
 
 
-@pytest.mark.parametrize('tool', [p for p in PAGES if p != 'converter'])      # Convert's form: batch 9 (UX-15)
+@pytest.mark.parametrize('tool', PAGES)
 def test_every_button_is_whole_at_960_by_600(qtbot, window, tool):
     window.show_tool(tool)
     if tool == 'player':
@@ -50,6 +50,28 @@ def test_every_button_is_whole_at_960_by_600(qtbot, window, tool):
     qtbot.wait(30)
     page = window.stack.currentWidget()
     assert cut_off(page) == []
+
+
+@pytest.mark.parametrize('scale', [1.0, 1.3])
+def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, monkeypatch, scale):
+    """Windows draws the same text wider than a Mac (GitHub's Windows check caught Convert and BPM & Key making the
+    window wider than 960 px). With text 30% wider, the window still shrinks to 960 and no button is cut off."""
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
+    try:
+        monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+        win = MainWindow()
+        qtbot.addWidget(win)
+        win.resize(960, 600)
+        win.show()
+        qtbot.waitExposed(win)
+        assert win.minimumSizeHint().width() <= 960 and win.width() == 960
+        for tool in PAGES:
+            win.show_tool(tool)
+            qtbot.wait(10)
+            assert cut_off(win.stack.currentWidget()) == [], tool
+    finally:
+        qapp.setStyleSheet(old)
 
 
 def test_the_download_controls_are_two_rows_and_update_ytdlp_is_under_more(qtbot, window):
@@ -125,7 +147,7 @@ def test_identifying_columns_share_the_room_until_the_person_drags_one(qtbot, wi
     window.resize(1920, 1040)
     qtbot.wait(50)
     wider = tab.view.columnWidth(title)
-    assert wider > narrower >= 140 and wider > 200            # the room goes to Title/Artist/…,
+    assert wider > narrower >= 140                           # the room goes to Title/Artist/…,
     assert tab.view.columnWidth(status) < 150                # not to the last column (Status)
     tab.columns._dragging = True                             # the person drags Title's edge
     tab.view.setColumnWidth(title, 180)

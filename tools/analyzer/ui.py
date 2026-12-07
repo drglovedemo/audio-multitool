@@ -14,6 +14,7 @@ from core.details import add_details_action, add_details_key, show_details, tree
 from core.errors import Cancelled
 from core.folders import group_by_folder
 from core.columns import Columns
+from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
@@ -74,8 +75,7 @@ class AnalyzerTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
-        top = QHBoxLayout()
-        top.setSpacing(8)
+        top = FlowRow()                     # wraps on a narrow window (wider Windows text, UX-11)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -85,8 +85,11 @@ class AnalyzerTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
-        top.addStretch()
-        top.addWidget(label('BPM range'))
+        range_pair = QWidget()                # the label and its menu stay together when the row wraps
+        range_row = QHBoxLayout(range_pair)
+        range_row.setContentsMargins(0, 0, 0, 0)
+        range_name = label('BPM range')
+        range_row.addWidget(range_name)
         self.range_box = QComboBox()
         self.range_box.setAccessibleName('BPM range')
         self.range_box.addItems(list(logic.RANGES))
@@ -95,7 +98,9 @@ class AnalyzerTab(QWidget):
                                   'A range halves or doubles every BPM to fit (85 or 170 becomes 85 in 70–140),\n'
                                   'like the BPM range setting in DJ software.')
         self.range_box.currentTextChanged.connect(self._range_changed)
-        top.addWidget(self.range_box)
+        range_name.setBuddy(self.range_box)
+        range_row.addWidget(self.range_box)
+        top.addWidget(range_pair)
         layout.addLayout(top)
 
         self.table = FolderTree(COLUMNS, 'BPM and key results')
@@ -110,18 +115,21 @@ class AnalyzerTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, 'Add songs to find their BPM and key — or drop them on this window.')
+        EmptyHint(self.table, 'Add songs to analyze them automatically — or drop them on this window.')
         layout.addWidget(self.table, 1)
 
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
+        actions = FlowRow(align='right')    # wraps on a narrow window; the status line sits under it
+        # What Copy and CSV leave out, shown before they are used (UX-16); hidden when every song has a result.
+        self.scope = label('', 'dim', wrap=True)
+        self.scope.setVisible(False)
+        layout.addWidget(self.scope)
         self.status = label('', 'dim')
-        actions.addWidget(self.status, 1)
+        self.status.setWordWrap(True)
         self.play_button = button('Play', lambda: self.play_selected(True), 'ghost',
                                   'Play the selected songs in the Player (right-click for Add to queue).')
         actions.addWidget(self.play_button)
-        actions.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.REPORTS), self),
-                                 'ghost', 'Open the “Reports” folder, where saved lists go.'))
+        actions.addWidget(button('Open folder', self.open_reports_folder, 'ghost',
+                                 'Open the folder of the last saved list, or the “Reports” folder.'))
         self.copy_button = button('Copy results', self.copy_results, 'ghost',
                                   'Copy the list (in its current order) to paste into Excel, Numbers or a document.')
         actions.addWidget(self.copy_button)
@@ -133,8 +141,10 @@ class AnalyzerTab(QWidget):
         self.start_button = button('Analyze', self.start, 'primary',
                                    'Analyzes the selected songs, or every song that has no result yet.\n'
                                    'Songs you add are analyzed automatically.')
+        self.table.itemSelectionChanged.connect(self._set_enabled)
         actions.addWidget(self.start_button)
         layout.addLayout(actions)
+        layout.addWidget(self.status)
         self._set_enabled()
 
     # ----- state -----
@@ -146,13 +156,27 @@ class AnalyzerTab(QWidget):
         self._set_enabled()
 
     def _set_enabled(self):
-        has_rows = bool(self.entries)
-        has_results = any(e.result for e in self.entries.values())
+        entries = list(self.entries.values())
+        ready = sum(1 for e in entries if e.result)
+        failed = sum(1 for e in entries if not e.result and e.error)
+        unfinished = len(entries) - ready - failed
         for widget in (self.add_files_button, self.add_folder_button, self.remove_button, self.clear_button):
             widget.setEnabled(not self._busy)
-        self.start_button.setEnabled(not self._busy and has_rows)
-        self.copy_button.setEnabled(has_results)
-        self.save_button.setEnabled(has_results and not self._busy)
+        # The button says what it will analyze (UX-16): the selection, or what has no result yet.
+        selected = len(self._selected_ids())
+        if selected:
+            self.start_button.setText(f'Analyze selected ({selected})')
+        else:
+            remaining = failed + unfinished
+            self.start_button.setText(f'Analyze remaining ({remaining})' if remaining else 'Analyze')
+        self.start_button.setEnabled(not self._busy and bool(selected or failed + unfinished))
+        self.copy_button.setText(f'Copy results ({ready})' if ready else 'Copy results')
+        self.save_button.setText(f'Save as CSV ({ready})' if ready else 'Save as CSV')
+        self.copy_button.setEnabled(bool(ready))
+        self.save_button.setEnabled(bool(ready) and not self._busy)
+        note = logic.scope_note(ready, failed, unfinished) if ready else ''
+        self.scope.setText(note)
+        self.scope.setVisible(bool(note))
         self.cancel_button.setVisible(self._busy)
 
     # ----- rows -----
@@ -399,6 +423,11 @@ class AnalyzerTab(QWidget):
         if not isinstance(song, GroupItem):         # a folder row opens and closes
             show_file(song.payload.path, self)
 
+    def open_reports_folder(self):
+        """Where the last CSV really went (also after the output folder changed, UX-17), else the current Reports."""
+        last = getattr(self, 'last_report', None)
+        open_folder(last.parent if last is not None and last.is_file() else self.ctx.guard().folder(safety.REPORTS), self)
+
     def shown_results(self) -> list[logic.Result]:
         """Results in the table's current order and BPM range."""
         bpm_range = self.range_box.currentText()
@@ -413,13 +442,16 @@ class AnalyzerTab(QWidget):
         results = self.shown_results()
         if results:
             QApplication.clipboard().setText(logic.as_text(results))
-            self.status.setText(f'Copied {len(results)} result(s). Paste them into a spreadsheet or document.')
+            left = len(self.entries) - len(results)
+            self.status.setText(f'Copied {len(results)} result(s)' + (f' ({left} without a result left out)' if left else '')
+                                + '. Paste them into a spreadsheet or document.')
 
     def save_csv(self):
         results = self.shown_results()
         if not results or self._busy:
             return
         guard = self.ctx.guard()
+        self._saved_count = len(results)
         self.job = self.ctx.jobs.submit('Save BPM and key list', 'BPM & Key', lambda job: logic.save_csv(results, guard),
                                         on_done=self._saved, on_failed=self._failed)
         self._set_busy(True)
@@ -427,4 +459,7 @@ class AnalyzerTab(QWidget):
     def _saved(self, path):
         self._set_busy(False)
         if path is not None:
-            self.status.setText(f'Saved “{path.name}” in {safety.REPORTS}.')
+            left = len(self.entries) - self._saved_count
+            self.status.setText(f'Saved {self._saved_count} result(s) in “{path.name}” in {safety.REPORTS}.'
+                                + (f' {left} without a result left out.' if left else ''))
+            self.last_report = path

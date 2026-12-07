@@ -176,9 +176,9 @@ class DownloaderTab(QWidget):
                                    'is replaced.')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
-        bottom.addWidget(button('Open folder', lambda: open_folder(
-            self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS), self),
-            'ghost'))
+        bottom.addWidget(button('Open folder', self.open_results_folder, 'ghost',
+                                'Open the folder of the newest download in this list, or the “Downloads” (or “Videos”) '
+                                'folder.'))
         self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
                                     'Open the “Albums” folder, where Download as album saves its albums.')
         bottom.addWidget(self.albums_button)
@@ -671,6 +671,16 @@ class DownloaderTab(QWidget):
         path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
         if path:
             show_file(path, self)
+
+    def open_results_folder(self):
+        """Where the newest download in the list really went (also after the output folder changed in Settings,
+        UX-17), else the current output's Downloads or Videos folder."""
+        made = [path for index in sorted(self.link_files) for path in self.link_files[index] if path.exists()]
+        if made:
+            open_folder(made[-1].parent, self)
+            return
+        open_folder(self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS),
+                    self)
 
     def open_albums(self):
         """Open Albums in the file manager (it is made the first time, so the button always works)."""

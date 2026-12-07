@@ -306,7 +306,7 @@ def test_settings_controls_have_names_and_their_labels_point_at_them(qtbot, wind
     assert page.parallel_downloads.accessibleName() == 'Downloads at once'
     assert page.test_suite.accessibleName() == 'Which tests to run'
     assert page.cookies_browser.accessibleName() == 'Use sign-in from browser'
-    assert page.table.accessibleName() == 'Files created by the app'
+    assert page.table.accessibleName() == 'Files created in this output folder'
     buddies = {label.text(): label.buddy() for label in page.findChildren(type(page.deno)) if label.buddy()}
     assert buddies['ffmpeg'] is page.paths['ffmpeg'] and buddies['Files at once'] is page.parallel_files
     assert buddies['Test'] is page.test_suite and buddies['Use sign-in from browser'] is page.cookies_browser

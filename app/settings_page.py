@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDia
                                QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import parallel, proc, system
+from core import parallel, proc, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
@@ -64,7 +64,9 @@ class SettingsPage(QWidget):
 
         # --- output folder ---
         box = QGroupBox('Output folder')
-        row = QHBoxLayout(box)
+        column = QVBoxLayout(box)
+        row = QHBoxLayout()
+        column.addLayout(row)
         self.output = QLineEdit(ctx.settings.get('output_root'))
         self.output.setAccessibleName('Output folder')
         self.output.editingFinished.connect(self.save_output)
@@ -76,6 +78,10 @@ class SettingsPage(QWidget):
         open_button = button('Open', lambda: open_folder(self.ctx.guard().folder(), self))
         open_button.setAccessibleName('Open the output folder')
         row.addWidget(open_button)
+        # What a change means, or why a typed folder cannot be used (UX-17)
+        self.output_note = label('', 'dim', True)
+        self.output_note.setVisible(False)
+        column.addWidget(self.output_note)
         layout.addWidget(box)
 
         # --- programs ---
@@ -193,10 +199,10 @@ class SettingsPage(QWidget):
         layout.addWidget(box)
 
         # --- created files ---
-        box = QGroupBox('Files created by the app')
+        box = QGroupBox('Files created in this output folder')
         inner = QVBoxLayout(box)
         self.table = QTableWidget(0, 4)
-        self.table.setAccessibleName('Files created by the app')
+        self.table.setAccessibleName('Files created in this output folder')
         self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -225,11 +231,27 @@ class SettingsPage(QWidget):
             self.save_output()
 
     def save_output(self):
+        """Use a typed or chosen folder for new jobs, once it is checked (a whole path, not a file, writable). Jobs
+        already running keep the folder they started with, and files already made are not moved: the note says so."""
         text = self.output.text().strip()
-        if text and text != self.ctx.settings.get('output_root'):
-            self.ctx.settings.set('output_root', str(Path(text)))
-            self.ctx.log(f'Output folder set to {text}')
-            self.refresh()
+        if text == self.ctx.settings.get('output_root'):
+            return
+        folder, problem = safety.check_output_folder(text)
+        if folder is None:
+            self.output_note.setText(f'{problem} The output folder is still {self.ctx.settings.get("output_root")}.')
+            set_role(self.output_note, 'error')
+            self.output_note.setVisible(True)
+            return
+        self.output.setText(str(folder))
+        if str(folder) == self.ctx.settings.get('output_root'):
+            return
+        self.ctx.settings.set('output_root', str(folder))
+        self.ctx.log(f'Output folder set to {folder}')
+        self.output_note.setText('New jobs will use this folder. Files already made stay where they are (nothing is '
+                                 'moved), and jobs already running finish in the old folder.')
+        set_role(self.output_note, 'dim')
+        self.output_note.setVisible(True)
+        self.refresh()
 
     # ----- programs -----
     def pick_exe(self, name):
