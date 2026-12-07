@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.0 (7 December 2026, the equalizer's 3-20 typed bands and the limiter switch).
+Last updated: V5.1 (7 December 2026, opening audio files with the app from Explorer/Finder; one running copy).
 
 ---
 
@@ -78,7 +78,8 @@ not a locked environment; package and external-program updates can change behavi
 | Normal use, Mac | Double-click `Audio Multitool.app` (messages go to `~/Library/Logs/Audio Multitool.log`) |
 | Make shortcuts / the Mac app | `python -m app.shortcut` (project folder) or `python -m app.shortcut --desktop`; use the `.venv` Python below. Both launchers store fixed paths: recreate them after moving the project or recreating `.venv` |
 | With a console (to see errors) | `python -m app.main` |
-| Open files straight into Library & Tags | `python run.pyw file1.mp3 file2.flac` (any existing paths given are sent to Library) |
+| Open files | `python run.pyw file1.mp3 file2.flac`: since V5.1 audio files play in the Player (the first at once, the rest queued, in name order); other existing paths (videos, folders) go to Library & Tags. If the app is already running, they go to that window (`app/single.py`) |
+| Open audio files from Explorer/Finder | Settings → Open audio files with Audio Multitool → Set up, then choose the app once in Open with (README; `app/fileassoc.py`) |
 | Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help`, `python -m tools.analyzer --help`. The Player has no CLI |
 | Tests | `python -m pytest -q` (add `--online` to include real downloads; `--online -m online` runs only online tests); or Settings → Advanced → Run tests. GitHub runs the offline tests on Windows and macOS for every push and pull request (`.github/workflows/tests.yml`) |
 
@@ -120,7 +121,9 @@ audio-multitool/
 │   ├── activity.py          BottomBar, ActivityDrawer, ActivityPanel (job list), LogView
 │   ├── settings_page.py     Settings page (output folder, programs, speed, Advanced/tests, created files)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
-│   └── shortcut.py          Creates the Windows .lnk shortcut + .ico, or the Mac .app + .icns
+│   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files from argv/other copies/Mac events, in order)
+│   ├── fileassoc.py         "Open with" for audio files: Windows registry values (HKCU) and removal, Mac document types + lsregister
+│   └── shortcut.py          Creates the Windows .lnk shortcut + .ico, or the Mac .app + .icns (with the audio document types)
 │
 ├── core/                    Shared by every tool. Tools only import from here, never from each other
 │   ├── __init__.py          __version__ (shown in the window title)
@@ -204,6 +207,7 @@ audio-multitool/
     ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
     ├── test_layout.py       V4.7: every button whole at 960×600 (also with 30% wider text), Download rows, editor reflow, Activity, columns
     ├── test_tool_clarity.py V4.8: Convert shows only what applies, field errors, output folder checks, Open folder follows results
+    ├── test_open_files.py   V5.1: one running copy (real separate processes), order, Mac open events, audio→Player, registry (fake; real on Windows), Mac types, Settings
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -274,7 +278,10 @@ These are deliberate design decisions. Don't break them without the owner agreei
    Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
    has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
    bar and Dock say "Audio Multitool" instead of "Python" (changes the name in memory only).
-2. Import PySide6 and create `QApplication`; set the name, icon (`theme.app_icon()`, drawn
+2. Import PySide6 and create `QApplication`. **V5.1:** `single.claim(files)` (files = existing paths on the command line): under a
+   lock file it tries to hand them to a copy already running (local socket); if that works this copy returns 0 at once (about
+   0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`, installed
+   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms). Then set the name, icon (`theme.app_icon()`, drawn
    once and cached), the `Fusion` style and the style sheet `theme.QSS`.
 3. `MainWindow()`:
    - Creates the log sink, `settings.current()`, `Bus`, `JobManager`, and the `Context`.
@@ -289,7 +296,8 @@ These are deliberate design decisions. Don't break them without the owner agreei
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
-5. `window.show()`, send any file paths from the command line to Library, `app.exec()`.
+5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
+   `incoming` like any others; `app.exec()`.
 
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
@@ -401,10 +409,15 @@ Group boxes, top to bottom:
    browser's sign-in only while downloading and the app stores nothing but the name.
 4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
    (`parallel_downloads`, 1–8).
-5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
+5. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
+   `set_up_mac` as a Job; on Windows it then opens the Default apps page (`default_apps_link`). The note under the buttons says
+   what to do next (Open with → … → Always / Get Info → Change All…), or the state on Windows (set up, or set up for another
+   folder: press Set up again), or the plain reason it failed. **Remove** (Windows only) runs `remove_windows`. A failed job
+   also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set up" text would replace the error.
+6. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-6. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
+7. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
    shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
    The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
@@ -420,13 +433,56 @@ Group boxes, top to bottom:
   other → "could not run". Missing pytest → install hint.
 - Only works when running from source (needs Python + the test files).
 
+### `app/single.py` (V5.1): one running copy
+- `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app).
+- `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
+  `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line `{"files": [...]}`, then
+  waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only
+  access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
+  `fileassoc`); they all hand over to the first.
+- `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
+  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (300 ms) after the
+  last arrival it emits `ready(in_order(files))`: no repeats, by folder, then by name with numbers in number order.
+- Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
+  and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
+  script launcher that `exec`s Python is enough: no AppleScript applet needed.
+- `MainWindow.open_paths(paths)`: audio files (`core.media.AUDIO_EXTENSIONS`, existing files) → `bus.play_files(now=True)`
+  and the Player page shown; anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+  "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
+
+### `app/fileassoc.py` (V5.1): "Open with" for audio files
+No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
+- **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID
+  `AudioMultitool.AudioFile.1` (FriendlyTypeName, `AllowSilentDefaultTakeOver`, DefaultIcon, `Application` subkey with
+  ApplicationName/Icon/Description, `shell\open` with `MultiSelectModel = Player` (up to 100 selected files; Document would
+  stop at 15), `command` = `"<pythonw.exe>" "<run.pyw>" "%1"`), the ProgID under every audio extension's `OpenWithProgids`,
+  `Software\AudioMultitool\Capabilities` (+ `FileAssociations`) and `Software\RegisteredApplications`. An extension's own
+  default value and `UserChoice` are never written. `windows_removal` deletes only the app's own keys and its single values in
+  shared keys. `WindowsRegistry` wraps `winreg`; tests use a dict (`FakeRegistry`), and on Windows a real round trip under
+  `test_names()` and a made-up extension. `notify_shell()` = `SHChangeNotify(SHCNE_ASSOCCHANGED)`. `windows_state()`:
+  off / on / moved (the command points elsewhere: set up again). `default_apps_link()` =
+  `ms-settings:defaultapps?registeredAppUser=Audio%20Multitool` (the app's own page on Windows 11 with the 2023 updates; Windows
+  10 shows the general page).
+- **Name in Open with (not verified on Windows):** Microsoft names an app by its program file (`Applications\<exe>\FriendlyAppName`,
+  else the file's description: "Python" for `pythonw.exe`); setting that for `pythonw.exe` would rename every Python program, so
+  it is not done. The ProgID's `Application\ApplicationName` (what browsers register; described by third-party guides, not
+  Microsoft's pages) and `Capabilities\ApplicationName` (documented, Default apps) carry "Audio Multitool".
+- **Mac:** `document_types()` → `CFBundleDocumentTypes` in the `.app` (`app/shortcut.py`): `public.audio` plus the audio
+  extensions themselves (types like .wv/.ape/.mka are only named on a Mac with VLC installed), role Viewer, rank Alternate.
+  `set_up_mac()` makes the `.app` again in the project folder and runs `lsregister -f` (`system.LSREGISTER`); a refusal is a plain
+  `MultitoolError`.
+- Sources checked (December 2026): Microsoft Learn "Default Programs", "Application Registration", "Programmatic Identifiers",
+  "Verbs and File Associations", "How to Employ the Verb Selection Model", "Launch the Default Apps settings page"; Apple's
+  "Core Foundation Keys" (CFBundleDocumentTypes, LSHandlerRank, CFBundleTypeRole).
+
 ### `app/shortcut.py`
 Writes `assets/Audio Multitool.ico` (`theme.save_ico`) and a `.lnk` (via PowerShell/WScript)
 pointing at `pythonw.exe run.pyw`, in the project folder and optionally on the real Desktop
 (handles renamed/OneDrive desktops). On a Mac it builds `Audio Multitool.app` instead: a
 `Contents/MacOS/AudioMultitool` shell script (cd to the project, `exec` the Python that ran the
 command with `run.pyw`, messages appended to `~/Library/Logs/Audio Multitool.log`), `Info.plist`
-and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
+and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since V5.1 its `Info.plist` has
+`CFBundleDocumentTypes` (`fileassoc.document_types()`), so Finder offers it for audio files.
 
 ---
 
@@ -534,7 +590,7 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
 
 ### `core/media.py` (ffprobe, read-only)
-`MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
+`MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
 recursively, no duplicates, used by Convert, BPM & Key and Player).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
@@ -1273,6 +1329,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 | App icon | `assets\Audio Multitool.ico` (Windows, generated); Mac: inside `Audio Multitool.app` |
 | Double-click launcher | `Audio Multitool.lnk` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` also creates one on the Desktop |
 | Mac launcher log | `~/Library/Logs/Audio Multitool.log` (messages appended by the generated `.app`) |
+| "Open with" registration (V5.1) | Windows: `HKEY_CURRENT_USER\Software\Classes\AudioMultitool.AudioFile.1`, the `OpenWithProgids` value of each audio extension, `HKCU\Software\AudioMultitool`, a `HKCU\Software\RegisteredApplications` value (Settings → Remove deletes them). Mac: Launch Services' record of `Audio Multitool.app` |
+| One running copy (V5.1) | a lock file and a local socket named `AudioMultitool-<user>` in the system's temp folder |
 
 Output subfolders in use: `Downloads` (audio, playlists in subfolders), `Videos`, `Albums`,
 `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>` (+ reports),
@@ -1415,6 +1473,14 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V5.1 opening audio files (Mac, 7 December 2026): full offline suite **921 passed, 8 skipped** in 48 s (903 before; 18 new in
+  `tests/test_open_files.py`, plus one that runs only on Windows: the real registry under test-only names). The hand-over test
+  starts five real separate copies at once. Breaking the code on purpose 7 ways (no ordering, never handing over, audio sent to
+  Library, writing an extension's default, removing other apps' Open-with entries, rank Owner on the Mac, ignoring Finder's open
+  events) failed tests every time. Checked by hand on this Mac with a test copy of the `.app` (then unregistered and deleted):
+  `open -a` cold and while running; the default apps for MP3/WAV/M4A/FLAC/OGG were the same afterwards. **Not run:** anything on
+  Windows (Explorer, Settings → Default apps, the name shown in Open with); GitHub's Windows run covers the registry code and
+  the named-pipe hand-over.
 - V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **903 passed, 7 skipped** in 46 s (812 before; 91
   new: `test_eq.py` +26 (typed bands, 3 and 20 bands, ±12 dB at 20 bands, add/remove/retune clicks, limiter off/on, limiter
   clicks, chunk sizes, 20-band cost), `test_eq_bands.py` 41 (parsing, texts, preset curves, free frequency, no numpy at start-up,
@@ -1598,12 +1664,13 @@ the tool's `DEFAULTS` + `settings.current().section/update_section('<tool>')`.
 
 One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
 `IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
-`set_mac_app_name`) or guarded by `os.name`.
+`set_mac_app_name`, `LSREGISTER`) or guarded by `os.name`.
 
 | Spot | Windows | macOS |
 |---|---|---|
 | Start | `run.pyw` / `.lnk` (`app/shortcut.py`) | `Audio Multitool.app` made by `app/shortcut.py` (needs `iconutil`) |
 | `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
+| Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
 | `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
 | Finding programs | PATH | PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
@@ -1637,7 +1704,7 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `Python.app`, so macOS knows it by Python's bundle id; the name and icon are the only things changed.
 - The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
   The Python path inside it is fixed when it is made.
-- Not done: opening files dropped on the app icon (drag them onto the window instead); a
+- Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). Not done: a
   packaged, standalone Mac app.
 
 ---
@@ -1734,3 +1801,9 @@ then Settings → Advanced → Run tests (steps are in README.md).
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can
   split on spaces; otherwise the update message gives the terminal command.
+- **A failed Job emits `finished(None)` as well as `failed(message)`** (V5.1): an `on_done` that does not check for `None`
+  overwrites the error the `on_failed` just showed (Settings → Open audio files did, a test caught it).
+- **Library & Tags shows a "Skipped files" message box** (`QMessageBox.information`, it waits) when it is handed something it
+  cannot read; a test that sends it such a file must replace that box, or it hangs.
+- **Explorer starts the app once per selected file** for a command-line verb (V5.1), all at the same moment: anything done at
+  start-up before the window (the hand-over) must be quick and safe to run 100 times at once (`app/single.py`, a lock file).

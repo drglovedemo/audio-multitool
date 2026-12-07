@@ -83,6 +83,7 @@ def launcher_script(python: str) -> str:
 
 
 def create_mac(folder: Path) -> Path:
+    from .fileassoc import document_types
     from PySide6.QtGui import QGuiApplication
     from core.theme import save_icns
     _app = QGuiApplication.instance() or QGuiApplication(['shortcut'])
@@ -100,7 +101,9 @@ def create_mac(folder: Path) -> Path:
     plist = {'CFBundleName': 'Audio Multitool', 'CFBundleDisplayName': 'Audio Multitool',
              'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'AudioMultitool',
              'CFBundleIconFile': 'AppIcon', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1',
-             'NSHighResolutionCapable': True}
+             'NSHighResolutionCapable': True,
+             # V5.1: offered in Finder's "Open with" for audio files (Viewer, rank Alternate: never takes a default)
+             'CFBundleDocumentTypes': document_types()}
     (bundle / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps(plist))
     return bundle
 

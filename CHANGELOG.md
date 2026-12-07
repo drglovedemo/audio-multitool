@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.1 — 7 December 2026
+
+Audio Multitool can be the app that opens your audio files, instead of VLC.
+
+- **Settings → Open audio files with Audio Multitool → Set up** makes the app a choice in "Open with" for audio files (.mp3, .flac, .wav, .m4a, .ogg, .opus and the other audio types; not videos). Then you pick it once yourself: on Windows, right-click a song → Open with → Choose another app → Audio Multitool → Always; on a Mac, Get Info (⌘I) → Open with → Audio Multitool → Change All…. The README has the steps. Neither system lets an app make itself the default, and the app never changes a default on its own.
+- **Opening songs plays them.** A song you open this way plays in the Player at once, and the Player comes to the front. If you open several together, the first plays and the rest queue after it in name order.
+- **Only one window.** If the app is already open, the songs go to that window instead of opening a second one. Opening the app again just brings its window forward.
+- `run.pyw song.mp3` (and the shortcut with a song) now plays the song in the Player; anything that isn't an audio file still goes to Library & Tags.
+- On Windows, **Remove** in the same place takes the app off "Open with" again. If you move the project folder, press Set up again.
+- Not checked on a real Windows computer yet: whether Windows' "Open with" list shows the name "Audio Multitool" (rather than "Python") and its icon.
+
+---
+
 ## V5.0 — 7 December 2026
 
 The equalizer can have your own bands, and its limiter can be switched off.

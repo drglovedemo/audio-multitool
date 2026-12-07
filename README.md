@@ -126,6 +126,24 @@ To start with the console visible (to see errors): `.venv/bin/python -m app.main
 When setting up another computer, repeat its setup steps to create a new `.venv` and launcher;
 do not copy those from the other computer. Your music and settings are kept separately from git.
 
+## Open audio files with Audio Multitool (instead of VLC)
+
+You can make Audio Multitool the app that opens your audio files. Double-clicking a song, or choosing several and opening them together, plays them in the Player: the first starts at once and the others queue after it, in name order. If the app is already open, the songs go to that window (it never opens a second one). Only audio files are offered: .mp3, .m4a, .m4b, .aac, .flac, .ogg, .oga, .opus, .wav, .aif, .aiff, .wma, .wv, .ape, .tta, .ac3, .eac3, .dts, .mka, .caf, .amr, .au, .w64, .mpc and .alac. Videos are not, so they keep opening in VLC.
+
+Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
+
+**Windows**
+1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
+2. In File Explorer, right-click an audio file (for example an .mp3) → **Open with** → **Choose another app** → **Audio Multitool** → **Always**. Repeat for each file type you want (.flac, .wav…).
+3. To undo: **Settings → Remove** in the app, then pick another app in step 2.
+
+**Mac**
+1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
+2. In Finder, select an audio file, press **⌘I** (Get Info) → **Open with** → choose **Audio Multitool** → **Change All…** → **Continue**. Repeat for each file type you want.
+3. To undo: choose another app in step 2.
+
+If you move or rename the project folder or recreate `.venv`, press **Set up** again (as with the shortcut).
+
 ## Command line
 
 Download, Library & Tags, Convert and BPM & Key also run without the window. From the project folder on Windows:
