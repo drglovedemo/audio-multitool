@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.4 (6 December 2026, delayed Explorer file opens and overlapping Player reads).
+Last updated: V5.5 (6 December 2026, documentation check).
 
 ---
 
@@ -1071,7 +1071,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 - `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
   float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
   and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
-  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for) (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
   to it like the other Feeder commands).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
 - **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
@@ -1127,17 +1127,14 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
 - **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
   and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
-  builds a flat equalizer with the limiter out and ramps both in; turning it off ramps the bands to 0 and the limiter out, and the
+  starts the bands flat and ramps toward the selected gains and limiter setting; turning it off ramps the bands to 0 and the limiter out, and the
   chunks skip the equalizer once it `passes_through` (before V5.0 the limiter stopped at once, which could click on a loud song).
   The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.
-- **The live EQ** (V3.65): the Feeder keeps the sliders (`_eq_gains`, ten dB values) and `_eq_on` (off until told: a Feeder on its
-  own plays untouched sound). While on, it has one `eq.Equalizer` for the song being played, made at the start of every song,
-  seek and device move (fresh filter memory) at the **open output's sample rate**, and dropped when the song stops. The `eq`
-  command calls `set_gains` (heard within about 0.1 s: the sink holds 40 ms and the equalizer spreads a change over 50 ms, so
-  no click); turning it on mid-song builds a flat one and ramps it in. **EQ off = bypass:** the sliders ramp to flat, and once
-  the equalizer is `idle` the chunks skip it altogether, so the sound is an exact copy of the decoder's (not even the limiter:
-  loud MP3/M4A songs reach the sink slightly above full scale, as before V3.65). EQ **on** always includes the limiter, also
-  with flat sliders. Sound already in the sink (up to 40 ms) is not re-processed. The equalizer module is imported by
+- The Feeder remembers one gain per frequency (3–20 bands in the Player). Starting a song, seeking or moving to another
+  output gives the filters fresh memory at the output's sample rate. The limiter defaults to on. Switching it off blends
+  out limiting over 50 ms while the automatic preamp stays active. Samples already in the output buffer finish playing
+  with their original settings.
+- The equalizer module is imported by
   `_load_eq`; `AudioOutput` starts that import on a plain thread when it is created (`_preload_eq`), because importing scipy
   takes ~0.3 s warm (several seconds the very first time after installing) and must not freeze a playing song. If it is
   missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
@@ -1477,12 +1474,10 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
   the time you would jump to (as MusicBee does).
 - **Queue** below, in the same table style as the other pages. The playing row is marked with a
   small drawn play icon and bold text, not a coloured background (selection already uses one).
-- **EQ panel** (collapsible; V5.0: 3-20 bands, each with a frequency box under it, see 8.5): ten vertical sliders with the dB value above each and the frequency
-  below in dim text; one faint 0 dB line across all ten; the track is filled in teal from 0 dB to
-  the handle, so boosts and cuts read at a glance as bars up or down from the line. Handle in the
-  text colour; track, handle and focus ring at 3:1 contrast or better. Preset menu, **EQ on/off**
-  and **Reset** in one short row. When the EQ is off the sliders dim but stay usable. (Built in V3.65, see 8.5; the one row stays
-  visible when the sliders are hidden, so the preset and on/off can be used without opening them.)
+- **EQ panel:** Each of the 3–20 bands has a vertical slider, a gain readout above it and an editable frequency below it.
+  The sliders share a 0 dB reference line. Teal fill between that line and each handle shows the size and direction of
+  the adjustment. The band area scrolls sideways when needed. The header controls wrap to fit the page. Collapsing
+  the sliders keeps the preset and EQ on/off controls available (see section 8.5).
 - Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
   meters.
 
@@ -1537,7 +1532,9 @@ real screens or Windows.
   Discarding the timestamp made that test fail. Mixed old/new arrivals in both orders and overlapping Player
   reads also failed on the unfinished patch. The tests cover a failed first read, the Windows time conversion
   and fallback, and (on Windows) the creation time of a real child process. Mac offscreen first-window timing,
-  alternating three warm runs per version: median **0.373 s** for both V5.3 and V5.4.
+  alternating three warm runs per version: median **0.373 s** for both V5.3 and V5.4. On merged V5.4
+  (a6d92cc), Windows passed 939 tests with 8 skipped and macOS passed 942 with 9 skipped.
+  [GitHub test run](https://github.com/drglovedemo/audio-multitool/actions/runs/47756436079).
 - V5.3 late-arriving selection (Mac, 7 December 2026): full offline suite **937 passed, 8 skipped** (934 before; 3 new: the
   `more` timing in `tests/test_open_files.py`, `Queue.add_to_group` in `test_logic.py`, late songs on the page in `test_ui.py`;
   the five-copies test now accepts the parts a slow computer makes, but checks each part is in order and every later part is
