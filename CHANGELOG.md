@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.75 — 7 December 2026
+
+No change to how the app works.
+
+- The project notes no longer mention the "max" effort level; they now say never to use it, matching your own rules.
+- ARCHITECTURE.md has a short "Start here" summary at the top, so a new chat can get oriented without reading all 2,000 lines.
+
+---
+
 ## V6.7 — 7 December 2026
 
 No change to how the app works.
