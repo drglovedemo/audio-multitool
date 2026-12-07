@@ -2,6 +2,10 @@
 
 - **Read `ARCHITECTURE.md` first.** It explains how the whole app is organized and works.
   Update it in the same commit whenever a change affects anything it describes.
+- **Effort level:** before each task the owner gives, weigh which effort level fits it (low, medium, high, xhigh,
+  max), say in one line which you picked and why, and set it if the session allows (otherwise tell the owner which to
+  pick). Questions and small edits: low/medium; features and fixes: high; work touching safety checks, `OutputGuard`,
+  the owner's files or many parts, or hard bugs: xhigh; max only on request. Re-weigh if the task grows or shrinks.
 - The owner is not a programmer: explain things in plain language, and write changelog
   entries and UI text for a non-technical reader.
 - Every change: bump `core/__init__.py` `__version__` by the rules at the top of
