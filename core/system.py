@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
+
+_FIRST_IMPORTED = time.time()           # close to when this program started (core.system is imported first)
 
 IS_WINDOWS = os.name == 'nt'
 IS_MAC = sys.platform == 'darwin'
@@ -40,6 +43,26 @@ COOKIE_BROWSERS = (('chrome', 'Chrome'), ('firefox', 'Firefox'), ('edge', 'Edge'
 
 # Programs installed with Homebrew or pip are not on the PATH of an app started from Finder.
 MAC_PROGRAM_DIRS = ('/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '~/.local/bin')
+
+
+def process_started() -> float:
+    """When this program started (seconds since 1970). Windows: the process's creation time, so the copies Explorer
+    starts for one selection of songs all report nearly the same moment, however slowly each then runs (V5.4).
+    Elsewhere (a Mac opens a selection with one message, not copies): the time this module was first imported."""
+    if IS_WINDOWS:
+        try:
+            import ctypes
+            from ctypes import wintypes
+            times = [wintypes.FILETIME() for _ in range(4)]
+            kernel = ctypes.windll.kernel32
+            kernel.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+            if kernel.GetProcessTimes(kernel.GetCurrentProcess(), *(ctypes.byref(t) for t in times)):
+                created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime     # 100 ns steps since 1601
+                return created / 1e7 - 11644473600.0
+        except (AttributeError, OSError):
+            pass
+    return _FIRST_IMPORTED
 
 
 def app_data_dir(app_name: str) -> Path:

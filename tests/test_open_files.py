@@ -8,8 +8,10 @@ import os
 import plistlib
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QEvent, QUrl
@@ -77,6 +79,32 @@ def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qt
     server.close()
 
 
+def test_a_copy_delayed_before_handover_queues_its_file(qtbot, name, tmp_path):
+    _, server = single.claim([], name)
+    incoming = single.Incoming(server)
+    incoming._timer.setInterval(0)
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    marker = tmp_path / 'ready'
+    code = ('import sys; from pathlib import Path; from PySide6.QtCore import QCoreApplication; '
+            'app = QCoreApplication([]); from app import single; Path(sys.argv[1]).touch(); '
+            'input(); sys.exit(0 if single.claim(["late.mp3"])[0] else 1)')
+    with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE) as copy:
+        try:
+            qtbot.waitUntil(marker.exists, timeout=15000)
+            incoming.add(['first.mp3'])
+            qtbot.waitUntil(lambda: len(batches) == 1)
+            copy.stdin.write(b'go\n')
+            copy.stdin.flush()
+            qtbot.waitUntil(lambda: copy.poll() is not None, timeout=15000)
+            assert copy.returncode == 0
+            qtbot.waitUntil(lambda: len(batches) == 2)
+            assert batches == [(['first.mp3'], False), (['late.mp3'], True)]
+        finally:
+            if copy.poll() is None:
+                copy.terminate()
+
+
 def test_a_start_without_files_only_brings_the_window_forward(qtbot, name):
     handed, server = single.claim([], name)
     incoming = single.Incoming(server)
@@ -138,22 +166,58 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish
 
 
-def test_files_arriving_late_belong_to_the_same_selection_and_a_later_open_does_not(qtbot, monkeypatch):
-    """The fix found by GitHub's Windows run (V5.3): a batch that starts within FOLLOW_MS of the last file is "more" of
-    the same selection; one long after is a new open (it plays at once)."""
-    monkeypatch.setattr(single, 'BATCH_MS', 50)
+@pytest.mark.parametrize('late_first', [True, False])
+def test_delayed_copies_queue_and_a_new_open_starts_even_if_they_arrive_together(qtbot, monkeypatch, late_first):
+    now = 100.0
+    monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
     incoming = single.Incoming()
-    incoming._timer.setInterval(50)
+    incoming._timer.setInterval(0)
     batches = []
     incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
-    incoming.add(['/m/3.mp3'])
-    qtbot.waitUntil(lambda: len(batches) == 1, timeout=3000)
-    incoming.add(['/m/1.mp3', '/m/12.mp3'])                     # soon after: the rest of the selection
-    qtbot.waitUntil(lambda: len(batches) == 2, timeout=3000)
-    monkeypatch.setattr(single, 'FOLLOW_MS', 0)                 # as if a long time had passed
-    incoming.add(['/m/9.mp3'])
-    qtbot.waitUntil(lambda: len(batches) == 3, timeout=3000)
-    assert batches == [(['/m/3.mp3'], False), (['/m/1.mp3', '/m/12.mp3'], True), (['/m/9.mp3'], False)]
+
+    incoming.add(['/m/3.mp3'], started=99)
+    qtbot.waitUntil(lambda: len(batches) == 1)
+    now += 10  # much later than V5.3's two-second window
+    incoming.add(['/m/12.mp3'], started=99)
+    qtbot.waitUntil(lambda: len(batches) == 2)
+    now += 1
+    mixed = [('/m/1.mp3', 99), ('/m/new.mp3', now)]
+    for path, started in mixed if late_first else reversed(mixed):
+        incoming.add([path], started=started)
+    qtbot.waitUntil(lambda: any('/m/new.mp3' in paths for paths, _ in batches))
+    incoming.add(['/m/finder.mp3'])  # Finder events have no sender process
+    qtbot.waitUntil(lambda: batches[-1][0] == ['/m/finder.mp3'])
+    assert batches == [(['/m/3.mp3'], False), (['/m/12.mp3'], True), (['/m/1.mp3'], True),
+                       (['/m/new.mp3'], False), (['/m/finder.mp3'], False)]
+
+
+def test_windows_creation_time_conversion_and_fallback(monkeypatch):
+    import ctypes
+
+    ticks = (11644473600 + 1234) * 10_000_000
+    available = True
+
+    def get_process_times(handle, creation, *unused):
+        assert handle == 42
+        creation._obj.dwHighDateTime = ticks >> 32
+        creation._obj.dwLowDateTime = ticks & 0xffffffff
+        return available
+
+    kernel = SimpleNamespace(GetCurrentProcess=lambda: 42, GetProcessTimes=get_process_times)
+    monkeypatch.setattr(ctypes, 'windll', SimpleNamespace(kernel32=kernel), raising=False)
+    monkeypatch.setattr(system, 'IS_WINDOWS', True)
+    assert system.process_started() == 1234
+    available = False
+    assert system.process_started() == system._FIRST_IMPORTED
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Explorer uses the Windows process creation time')
+def test_windows_reports_the_creation_time_even_when_python_starts_late():
+    before = time.time()
+    code = ('import time; observed = time.time(); time.sleep(0.05); from core import system; '
+            'print(system.process_started(), observed)')
+    started, observed = map(float, subprocess.check_output([sys.executable, '-c', code], cwd=ROOT).split())
+    assert before <= started <= observed
 
 
 def test_only_audio_types_are_offered_never_video():
