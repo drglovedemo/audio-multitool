@@ -6,11 +6,12 @@
   max), say in one line which you picked and why, and set it if the session allows (otherwise tell the owner which to
   pick). Questions and small edits: low/medium; features and fixes: high; work touching safety checks, `OutputGuard`,
   the owner's files or many parts, or hard bugs: xhigh; max only on request. Re-weigh if the task grows or shrinks.
-- **Hand easy tasks to a cheaper model:** if, after weighing it, a task is easy (a question, a small clear
-  edit, a simple docs change), don't do it on Opus: say so in one line, suggest Haiku (very easy) or Sonnet
-  (easy to normal), and give the owner a ready-to-copy handoff prompt in a code block that stands on its own
-  (this folder, read CLAUDE.md and ARCHITECTURE.md first, exactly what to do, what done looks like, decisions
-  already made). Do it here only if the owner then says so.
+- **Right-sized model, both ways:** after weighing a task, if it is easy (a question, a small clear edit, a
+  simple docs change) and you are a big model (Opus), don't do it: suggest Haiku (very easy) or Sonnet (easy to
+  normal). If you are a cheaper model and the task is too hard for you (tricky bugs, safety checks, `OutputGuard`,
+  the owner's files, many parts), don't attempt it: suggest Opus. Either way give the owner a ready-to-copy
+  handoff prompt in a code block that stands on its own (this folder, read CLAUDE.md and ARCHITECTURE.md first,
+  exactly what to do, what done looks like, decisions already made). Do it here only if the owner then says so.
 - The owner is not a programmer: explain things in plain language, and write changelog
   entries and UI text for a non-technical reader.
 - Every change: bump `core/__init__.py` `__version__` by the rules at the top of
