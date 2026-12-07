@@ -386,3 +386,20 @@ def test_the_page_tells_the_panel_the_outputs_sample_rate(qtbot, make_tab):     
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
     qtbot.waitUntil(lambda: tab.eq_panel._rate == 44100, timeout=3000)
+
+
+def test_the_page_only_scrolls_when_its_parts_do_not_fit_at_their_smallest(qtbot, make_tab):     # noqa: F811
+    """GitHub's Windows run (V5.0): with the header row able to wrap, the page was sized by the list's preferred height
+    (192 px) instead of its minimum (170), so it scrolled by 2 px at 960×600 on Windows' taller controls. A height between
+    the two shows the same thing on any computer."""
+    tab = make_tab()
+    tab.resize(720, 504)
+    tab.show()
+    qtbot.waitExposed(tab)
+    content = tab.scroll.widget()
+    smallest = content.heightForWidth(content.width())
+    preferred = content.layout().totalHeightForWidth(content.width())
+    assert smallest < preferred
+    tab.resize(720, smallest + 4)
+    qtbot.wait(50)
+    assert tab.scroll.verticalScrollBar().maximum() == 0 and tab.table.height() >= ui.LIST_MIN_HEIGHT
