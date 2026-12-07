@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.4 — 6 December 2026
+
+- On a busy Windows PC, songs opened together in Explorer can reach the Player several seconds apart. The songs that arrive late now join the queue without restarting playback. Once the first group reaches the Player, you can open another song to play it, even while the Player is reading the earlier files.
+
+---
+
 ## V5.3 — 7 December 2026
 
 A fix for opening many songs at once from Explorer.

@@ -7,6 +7,7 @@ output run on their own threads, and what happens arrives here as signals.
 from __future__ import annotations
 
 import threading
+from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
@@ -136,6 +137,7 @@ class PlayerTab(QWidget):
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
+        self._open_requests = deque()
         self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
         self._volume_timer = QTimer(self)
         self._volume_timer.setSingleShot(True)
@@ -344,6 +346,12 @@ class PlayerTab(QWidget):
         """Songs the computer asked the app to open (Explorer/Finder; through the window, V5.1). The first plays at once
         and the rest queue after it. ``more``: the rest of the same selection, arriving late (V5.3): they join that
         selection's songs in name order and never interrupt the one playing."""
+        self._open_requests.append((paths, more))
+        if len(self._open_requests) == 1:
+            self._read_next_open()
+
+    def _read_next_open(self):
+        paths, more = self._open_requests[0]
         if more and self._opened:
             self.load(paths, opened='more')
         else:
@@ -354,9 +362,19 @@ class PlayerTab(QWidget):
         """Read the songs in the background, then put them in the list (at the end, or, with
         ``play_now``, right after the playing song, and start the first of them)."""
         self._say('Reading songs…')
+
+        def finished(found):
+            if opened and not self._open_requests:  # the window closed during the read
+                return
+            self._loaded(found, play_now, opened)
+            if opened:
+                self._open_requests.popleft()
+                if self._open_requests:
+                    self._read_next_open()
+
         self.ctx.jobs.submit(f'Add {len(paths)} item(s) to the Player', 'Player',
                              lambda job: logic.load_many(paths, job.token),
-                             on_done=lambda found: self._loaded(found, play_now, opened),
+                             on_done=finished,
                              on_failed=lambda error: self._say(str(error), error=True), ask_before_close=False)
 
     def _loaded(self, found, play_now: bool = False, opened: str | None = None):
@@ -797,6 +815,7 @@ class PlayerTab(QWidget):
     # ----- closing -----
     def shutdown(self):
         """Stop the sound and end ffmpeg (the window calls this when it closes)."""
+        self._open_requests.clear()
         self._volume_timer.stop()
         self._eq_timer.stop()
         self._save_volume()

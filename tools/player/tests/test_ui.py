@@ -603,3 +603,33 @@ def test_late_songs_join_the_selection_in_name_order_without_interrupting(qtbot,
     qtbot.waitUntil(lambda: len(tab.queue) == 4, timeout=20000)
     assert tab.queue.current is playing                          # nothing was interrupted
     assert [t.path.name for t in tab.queue.tracks] == ['3 song.mp3', '1 song.mp3', '5 song.mp3', '12 song.mp3']
+
+
+def test_open_batches_keep_their_order_while_the_first_is_still_being_read(make_tab, monkeypatch):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    reads = []
+    monkeypatch.setattr(tab.ctx.jobs, 'submit', lambda *args, on_done, **kwargs: reads.append(on_done))
+    monkeypatch.setattr(tab, 'play_row', lambda row: tab.queue.select(row))
+
+    tab.open_files(['3.mp3'])
+    tab.open_files(['1.mp3'], more=True)
+    tab.open_files(['new.mp3'])
+    assert len(reads) == 1
+    reads[0]((songs('3.mp3'), []))
+    assert playing_title(tab) == '3' and len(reads) == 2
+    reads[1]((songs('1.mp3'), []))
+    assert playing_title(tab) == '3' and titles(tab) == ['3', '1'] and len(reads) == 3
+    reads[2]((songs('new.mp3'), []))
+    assert playing_title(tab) == 'new'
+
+
+def test_next_song_can_start_if_the_first_read_failed_or_was_cancelled(make_tab, monkeypatch):
+    tab = make_tab()
+    reads = []
+    monkeypatch.setattr(tab.ctx.jobs, 'submit', lambda *args, on_done, **kwargs: reads.append(on_done))
+    monkeypatch.setattr(tab, 'play_row', lambda row: tab.queue.select(row))
+    tab.open_files(['unreadable.mp3'])
+    tab.open_files(['good.mp3'], more=True)
+    reads[0](None)
+    reads[1]((songs('good.mp3'), []))
+    assert playing_title(tab) == 'good'
