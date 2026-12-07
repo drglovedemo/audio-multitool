@@ -172,6 +172,10 @@ changed, fast start-up).
 - **Risk:** medium. Tests that reach into pages right after `MainWindow()` will need the pages built.
 
 ### P4. Player: cheaper list updates for very large queues
+- **Done in V6.2** (`_append_rows`). Adding 10 songs: 300 → 11 ms to 1.5; 2,000 → 60 ms to 4; 5,000 → 149 ms to 9.
+  Filling an empty list is unchanged (67 ms at 2,000). Note: bench.py's "longest window freeze while adding" (~70 ms) is
+  the same at 300 and 2,000 songs, so it is not the list: most likely the 7 tag-reading threads holding Python's lock
+  while the window waits. Not investigated further.
 - **Now:** every add or remove redraws the whole list (`_refill`): 62 ms at 2,000 songs, on the window's thread. Adding
   2,000 songs freezes the window for at most ~67 ms.
 - **Do:** only if the owner uses queues in the thousands: add new rows instead of redrawing everything when songs are

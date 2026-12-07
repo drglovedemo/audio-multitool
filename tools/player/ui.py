@@ -138,6 +138,7 @@ class PlayerTab(QWidget):
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
         self._folder_rows = []
+        self._tail = (None, {})             # the last run of songs shown: its folder and folder rows (see _add_rows)
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
         self._open_requests = deque()
         self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
@@ -401,9 +402,10 @@ class PlayerTab(QWidget):
             self._opened = list(tracks)
         if play_now and tracks:
             self.queue.play_next(tracks)
+            self._refill()
         else:
             self.queue.add(tracks)
-        self._refill()
+            self._append_rows(tracks)
         if play_now and tracks:
             self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
         if tracks:
@@ -419,12 +421,33 @@ class PlayerTab(QWidget):
         (a run of songs from the same folder; another tool's Play can split a folder in two)."""
         self._folder_rows.clear()
         self.table.clear_all()
-        folder = None
-        by_path = {}
-        for track in self.queue.tracks:
+        self._tail = (None, {})
+        self._add_rows(self.queue.tracks)
+        self._open_folders.intersection_update(group.folder for group in self._folder_rows)
+        for group in self._folder_rows:
+            group.setExpanded(group.folder in self._open_folders)
+        self._mark_folders()
+        self._update_buttons()
+
+    def _append_rows(self, tracks):
+        """Rows for songs just added at the end of the queue, without redrawing the others (V6.2, PERFORMANCE_AUDIT
+        P4: the whole list took ~60 ms at 2,000 songs and ~150 ms at 5,000). The same rows ``_refill`` would make:
+        a song from the same folder as the last one joins its folder row."""
+        known = len(self._folder_rows)
+        self._add_rows(tracks)
+        for group in self._folder_rows[known:]:
+            group.setExpanded(group.folder in self._open_folders)
+        self._mark_folders()
+        self._update_buttons()
+
+    def _add_rows(self, tracks):
+        """Add song rows (and the folder rows they need) at the end of the list, carrying on from ``_tail``: the
+        folder of the last song shown and the rows of that run of songs (``_refill`` starts it afresh)."""
+        folder, by_path = self._tail
+        for track in tracks:
             if track.folder != folder:
                 folder = track.folder
-                by_path.clear()  # a Play request may split an imported folder into separate queue runs
+                by_path = {}     # a Play request may split an imported folder into separate queue runs
                 if folder is not None:
                     by_path[folder] = self.table.add_group(folder)
                     self._folder_rows.append(by_path[folder])
@@ -442,11 +465,7 @@ class PlayerTab(QWidget):
                                        track, group)
             song.setTextAlignment(LENGTH, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._mark_song(song, track)
-        self._open_folders.intersection_update(group.folder for group in self._folder_rows)
-        for group in self._folder_rows:
-            group.setExpanded(group.folder in self._open_folders)
-        self._mark_folders()
-        self._update_buttons()
+        self._tail = (folder, by_path)
 
     def _folder_toggled(self, item):
         if isinstance(item, GroupItem):

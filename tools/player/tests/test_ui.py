@@ -700,3 +700,43 @@ def test_the_engine_loads_the_equalizer_only_when_asked(qtbot, fakes, monkeypatc
         assert loads == ['eq']
     finally:
         engine.close()
+
+
+def _tree_snapshot(tab):
+    """Every row as (text, open?, play mark?, children), in the order shown."""
+    def rows(parent):
+        out = []
+        for i in range(parent.childCount()):
+            item = parent.child(i)
+            out.append((item.text(0), item.isExpanded(), not item.icon(0).isNull() and item.icon(0).cacheKey() != 0,
+                        rows(item)))
+        return out
+    return rows(tab.table.invisibleRootItem())
+
+
+def test_songs_added_at_the_end_get_the_rows_a_full_redraw_would_make(qtbot, make_tab):
+    """V6.2 (PERFORMANCE_AUDIT P4): adding at the end adds rows instead of redrawing the whole list."""
+    tab = make_tab()
+    root, other = Path('/music/Root'), Path('/music/Other')
+
+    def songs_in(folder, *names):
+        return [logic.PlayerTrack(folder / name, Path(name).stem, 'A', 'B', 1.0, folder=folder) for name in names]
+
+    tab._loaded((songs_in(root, 'Artist/Album/1.mp3', 'Artist/Album/2.mp3', 'x.mp3'), []))
+    tab.queue.select(0)
+    tab._mark_all()
+    artist = next(group for group in tab._folder_rows if group.folder == root / 'Artist')
+    artist.setExpanded(True)                                  # the person opened a folder: it stays open
+    redraws = []
+    original = tab._refill
+    tab._refill = lambda: (redraws.append(1), original())
+    tab._loaded((songs_in(root, 'Artist/Album/3.mp3', 'Artist/Other/4.mp3', 'y.mp3'), []))    # same run, new subfolder
+    tab._loaded((songs_in(other, '5.mp3'), []))                                               # another folder
+    tab._loaded(([logic.PlayerTrack(Path('/music/loose.mp3'), 'loose', 'A', 'B', 1.0)], []))   # a single file
+    tab._loaded((songs_in(root, 'Artist/Album/6.mp3'), []))   # the first folder again: a new run, as _refill shows it
+    assert redraws == []
+    appended = _tree_snapshot(tab)
+    original()
+    assert _tree_snapshot(tab) == appended
+    assert sorted(id(song.payload) for song in tab.table.songs()) == sorted(id(t) for t in tab.queue.tracks)
+    assert len(tab.table.songs()) == 9 and len(tab._folder_rows) == 8

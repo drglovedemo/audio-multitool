@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.1 (7 December 2026, Settings no longer makes a stray window at start-up; PERFORMANCE_AUDIT.md P3).
+Last updated: V6.2 (7 December 2026, Player adds rows at the end instead of redrawing; PERFORMANCE_AUDIT.md P4).
 
 ---
 
@@ -667,7 +667,7 @@ in `folder_of`. This records the first input that supplied the file, including f
 a link. `group_by_folder` uses those records to group songs for display. Convert, BPM & Key and Player
 use `FolderTree`, a `QTreeWidget` with collapsed folder rows and child song rows. Each song row carries
 its page's corresponding object, so selecting a folder can act on all its songs and sorting can move
-rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
+rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Since V6.2 (PERFORMANCE_AUDIT P4) songs added at the end of the queue (`Queue.add`) get their rows from `_append_rows` instead of a full `_refill`: both use `_add_rows`, which carries on from `_tail` (the folder of the last song shown and that run's folder rows), so the rows are exactly those a redraw makes (a test compares them). Play-now, late songs of an opened selection, removing and clearing still redraw. Adding 10 songs to 2,000: 4 ms (was 60); to 5,000: 9 ms (was 149). Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
 
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
@@ -1582,6 +1582,10 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.2 Player rows appended (local Mac): **955 passed, 9 skipped** in 46 s; the new test (appended rows equal a full redraw:
+  nested folders, a new run of the same folder, a loose file, an open folder, the play mark) fails without the change.
+  Known, also on V5.85: `tests/test_folders.py::test_add_folder_button_and_disclosure_arrow[converter]` times out when run
+  right after `tools/player` and `tests/test_open_files.py` in one pytest call; the normal full run passes.
 - V6.1 Settings stray window (local Mac): **954 passed, 9 skipped** in 47 s; the new stray-window test fails without the fix.
 - V6.05 sound engine ready early (local Mac): **953 passed, 9 skipped** in 47 s. New: `test_app.py` warm-up runs once and a
   failing tool is only logged; `tools/player/tests/test_ui.py` warm-up opens no output and loads the EQ maths only when the
