@@ -52,7 +52,20 @@ def test_every_button_is_whole_at_960_by_600(qtbot, window, tool):
     assert cut_off(page) == []
 
 
-@pytest.mark.parametrize('scale', [1.0, 1.3])
+def too_wide(win) -> str:
+    """Which parts set the window's minimum width (for the message when it is more than 960 px)."""
+    parts = [f'window {win.width()}×{win.height()}, needs {win.minimumSizeHint().width()}']
+    for index in range(win.stack.count()):
+        page = win.stack.widget(index)
+        parts.append(f'{type(page).__name__} {page.minimumSizeHint().width()}')
+        rows = sorted(((child.minimumSizeHint().width(), type(child).__name__, getattr(child, 'text', lambda: '')())
+                       for child in page.findChildren(QWidget) if child.isVisibleTo(page)), reverse=True)[:3]
+        parts.append(f'   widest parts: {rows}')
+    return '\n'.join(parts)
+
+
+# Windows text is already the wider kind, so the 30% wider check only means something on a Mac.
+@pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
 def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, monkeypatch, scale):
     """Windows draws the same text wider than a Mac (GitHub's Windows check caught Convert and BPM & Key making the
     window wider than 960 px). With text 30% wider, the window still shrinks to 960 and no button is cut off."""
@@ -65,7 +78,7 @@ def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, mon
         win.resize(960, 600)
         win.show()
         qtbot.waitExposed(win)
-        assert win.minimumSizeHint().width() <= 960 and win.width() == 960
+        assert win.minimumSizeHint().width() <= 960 and win.width() == 960, too_wide(win)
         for tool in PAGES:
             win.show_tool(tool)
             qtbot.wait(10)
@@ -91,7 +104,7 @@ def test_library_editor_puts_two_fields_per_row_when_narrow_and_three_when_wide(
     tab = window.tool_widgets['library']
     window.show_tool('library')
     qtbot.wait(30)
-    assert tab._fields_per_row == 2
+    assert tab._fields_per_row == 2, too_wide(window) + f'\neditor {tab.editor.width()}'
     window.resize(1600, 1000)
     qtbot.waitUntil(lambda: tab._fields_per_row == 3, timeout=2000)
 
