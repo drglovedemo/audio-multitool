@@ -9,6 +9,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.8 — 7 December 2026
+
+The ninth and last part of the UI audit: Convert is simpler, BPM & Key says exactly what it copies, and changing the output folder is safer.
+
+- **Convert shows only what applies.** Pick a preset and you see just its settings: FLAC shows sample rate and channels; MP3 adds Rate control and, when you choose one, "Bitrate (kbps)" or "Quality (0 to 9, lower is better)" instead of the vague "Value"; WAV adds bit depth. The encoder, container and extension appear under **Advanced options** only when you choose the Advanced preset, which still offers everything FFmpeg can do.
+- **Convert points at a wrong setting.** If a number isn't valid (for example a bitrate of "lots"), the message appears right under the form and the cursor jumps to that box, instead of a pop-up. If FFmpeg could not be found, a **Check FFmpeg again** button appears.
+- **BPM & Key says what it will do.** The button reads **Analyze selected (2)** or **Analyze remaining (3)**; **Copy results (12)** and **Save as CSV (12)** show how many results they hold, and a line above them says what is left out ("2 that could not be analyzed are left out"), so a partial list is never mistaken for the whole batch.
+- **Changing the output folder is checked and explained.** In Settings, a folder you type is checked first (a whole path, not a file, somewhere the app may write); if it can't be used, a red note says why and the old folder stays. When it changes, a note says that new jobs use it and nothing already made is moved. The list below is now called "Files created in this output folder".
+- **Open folder follows your results.** In Download, Convert and BPM & Key, Open folder opens where the files in the list really are, even if you changed the output folder since.
+- **Fits Windows too.** GitHub's Windows check showed that Windows' slightly wider text made Convert and BPM & Key too wide for the smallest window; their button rows now wrap like the others.
+
+---
+
 ## V4.7 — 7 December 2026
 
 The eighth part of the UI audit: everything fits a small window, and you decide how wide the table columns are.

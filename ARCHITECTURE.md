@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.7 (7 December 2026, UI audit batch 8: the smallest window, resizable and choosable columns).
+Last updated: V4.8 (7 December 2026, UI audit batch 9: simpler Convert options, BPM & Key scope, output folder checks).
 
 ---
 
@@ -201,7 +201,8 @@ audio-multitool/
     ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
     ├── test_handoffs.py     V4.2: busy tools refuse Send/drops in words, no file picker while busy, intake messages
     ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
-    ├── test_layout.py       V4.7: every button whole at 960×600, Download rows, editor reflow, Activity height, columns
+    ├── test_layout.py       V4.7: every button whole at 960×600 (also with 30% wider text), Download rows, editor reflow, Activity, columns
+    ├── test_tool_clarity.py V4.8: Convert shows only what applies, field errors, output folder checks, Open folder follows results
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -384,7 +385,10 @@ V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffm
 The groups sit in a frameless `QScrollArea` (V3.3): the page needs about 1000 px of height, so on a
 smaller window it scrolls instead of squeezing the groups on top of each other.
 Group boxes, top to bottom:
-1. **Output folder**: line edit + Choose… + Open. Saves `output_root`.
+1. **Output folder**: line edit + Choose… + Open. Saves `output_root`. V4.8 (UX-17): a typed or chosen folder is checked first
+   (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it may not exist yet) and normalised;
+   a refused one gets a red note and the old folder stays; an accepted one gets the note "New jobs will use this folder. Files
+   already made stay where they are (nothing is moved), and jobs already running finish in the old folder."
 2. **Programs**: path box per program (`tool_paths`; empty = find on PATH), Browse…, status
    label; deno status (the install hint is `system.DENO_INSTALL`: `brew install deno` on a Mac,
    `winget install DenoLand.Deno` on Windows); "Check again". Checks run in the background (see section 5):
@@ -399,7 +403,7 @@ Group boxes, top to bottom:
 5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-6. **Files created by the app**: table from `guard.entries()` (manifest), double-click
+6. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
    shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
    The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
@@ -757,6 +761,9 @@ from the log lines a job keeps (`hide_cookies` runs before `job.log`). The album
 itself (not "see Activity", which is behind it) and has a **Details…** button (`show_problem_details`) listing every
 problem and the reading job's log lines; a Details window opened from it is its child, so it appears on top.
 
+**Open folder (V4.8, UX-17)** opens the folder of the newest download in the list (where it really went), else the current
+Downloads/Videos folder.
+
 **`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
 format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
 album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
@@ -870,6 +877,15 @@ order; V4.2 `on_output(index, path)` reports each file as soon as it is publishe
 `convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
 (`WARNING_STATUS`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
 
+**Form (V4.8, UX-15):** each label sits with its control in a `FlowRow` (nothing cut off on a small window). Shown are only the
+controls that apply (`_set_enabled`): Preset, Sample rate, Channels always; Rate control when the encoder has more than one; the
+number when it is not "Encoder default", labelled by `logic.amount_label` ("Bitrate (kbps)" or "Quality (0 to 9, lower is
+better)", not "Value"); PCM bit depth for WAV/AIFF; Audio encoder, Container and Extension under **Advanced options** only with
+the Advanced preset. A setting that cannot be used raises `logic.FieldProblem` (with `.field`): the message appears under the
+form in the error colour and the field gets the focus (other problems still open a message box). **Check FFmpeg again** appears
+when FFmpeg could not be checked. **Open folder** opens the folder of the newest converted file in the list (where it really
+went, also after the output folder changed, UX-17), else the current Converted folder. The top and action rows wrap.
+
 **`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
@@ -927,6 +943,13 @@ range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), 
 (C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**Scope (V4.8, UX-16):** the empty list says "Add songs to analyze them automatically". The main button says what it will do:
+**Analyze selected (N)** or **Analyze remaining (N)** (songs without a result), greyed out when there is nothing to do. **Copy
+results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what
+they leave out ("Copy and CSV include the 12 songs with a result; 2 that could not be analyzed are left out."); the status
+after Copy/Save says it again. Copy and CSV use the BPM range shown and include the uncertainty notes. **Open folder** opens
+where the last list was saved (`last_report`), else the current Reports folder. The top and action rows wrap.
 
 **`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
 tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
@@ -1340,6 +1363,11 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.8 UI audit batch 9 (Mac, 7 December 2026): full offline suite **797 passed, 7 skipped** in 41 s (785 before; 12 new:
+  `tests/test_tool_clarity.py` 8, a BPM & Key UI test, the wider-text layout test ×2, Convert in the whole-button test). Breaking
+  the code on purpose (encoder fields always shown; a relative output folder accepted; Open folder ignoring results; the scope
+  line hidden) failed a test each. **Batch 8 alone fails GitHub's Windows check** (3 layout tests, the wider Windows text); batch
+  9 fixes it, so merge batch 9 (it contains batch 8), not batch 8 on its own.
 - V4.7 UI audit batch 8 (Mac, 7 December 2026): full offline suite **785 passed, 7 skipped** in 38 s (773 before); 12 new in `tests/test_layout.py` and
   the Player height test rewritten. Every page was also looked at as pictures at 960×600 and 1920×1040. Breaking the code on
   purpose (no editor reflow; fitting over a dragged width; the Player list squashed; Activity fixed at 240 px) failed a test
@@ -1598,7 +1626,9 @@ then Settings → Advanced → Run tests (steps are in README.md).
   Library ~970, Settings ~1000 px of *height* (hence its scroll area). A 960×600 window leaves about 694 × 504 px for a
   page. V4.7: Download's controls are two rows, button rows that can grow use `core.flow.FlowRow` (they wrap), Library
   and the Player scroll, and `tests/test_layout.py` checks that every button on every page is drawn whole at 960×600 (it
-  measures with the style sheet at real scale). Convert's form is the one page still too wide (fixed in batch 9).
+  measures with the style sheet at real scale). V4.8: GitHub's Windows check found that Windows text is wider: Convert's and BPM &
+  Key's button rows kept the window from shrinking below ~1000 px there. Their rows wrap now, and a test repeats the check with
+  the text 30% wider (`scale_points(..., 1.3)`), which the batch 8 pages fail.
 - **A `QStackedWidget` is as tall as its tallest page**, so the Activity splitter can only take what every page can spare.
 - **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
   run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).

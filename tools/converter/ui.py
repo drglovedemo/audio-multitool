@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
-                               QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu,
+                               QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from core import safety, theme
 from core.bus import busy_note, intake_note, play_note
@@ -12,6 +12,7 @@ from core.details import add_details_action, add_details_key, show_details, tree
 from core.errors import MultitoolError
 from core.folders import group_by_folder
 from core.columns import Columns
+from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, set_role, show_file
@@ -44,8 +45,7 @@ class ConverterTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
-        top = QHBoxLayout()
-        top.setSpacing(8)
+        top = FlowRow()                     # wraps on a narrow window (wider Windows text, UX-11)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -55,7 +55,6 @@ class ConverterTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
-        top.addStretch()
         top.addWidget(button('Capabilities', self.show_capabilities, 'ghost',
                              'Every audio encoder and container your FFmpeg offers.'))
         layout.addLayout(top)
@@ -85,18 +84,23 @@ class ConverterTab(QWidget):
         layout.addWidget(self.stream_row)
 
         # ----- format -----
+        # UX-15: the preset and the controls that apply to it; the encoder, container and extension only under
+        # "Advanced options" (shown with the Advanced preset). Each label sits with its control in a row that wraps,
+        # so nothing is cut off on a small window.
         box = QGroupBox('Output format')
         self.form = box
-        grid = QGridLayout(box)
-        grid.setHorizontalSpacing(10)
+        form = QVBoxLayout(box)
+        form.setSpacing(10)
         self.preset = QComboBox()
+        self.preset.setMinimumWidth(170)
         self.encoder = QComboBox()
         self.muxer = QComboBox()
         for combo in (self.encoder, self.muxer):
             combo.setEditable(False)
             combo.setMaxVisibleItems(20)
+            combo.setMinimumWidth(150)
         self.extension = QLineEdit(opts['extension'])
-        self.extension.setMaximumWidth(120)
+        self.extension.setMaximumWidth(100)
         self.rate = QComboBox()
         self.rate.setEditable(True)
         self.rate.addItems(logic.RATES)
@@ -105,27 +109,49 @@ class ConverterTab(QWidget):
         self.channels.setEditable(True)
         self.channels.addItems(logic.CHANNELS)
         self.channels.setCurrentText(opts['channels'])
+        for combo in (self.rate, self.channels):
+            combo.setMinimumWidth(120)          # room for “Preserve”
         self.bits = QComboBox()
         self.bits.addItems(logic.BITS)
         self.bits.setCurrentText(opts['bits'])
         self.mode = QComboBox()
         self.amount = QLineEdit(opts['amount'])
-        self.amount.setMaximumWidth(120)
-        rows = [[('Preset', self.preset), ('Audio encoder', self.encoder), ('Container', self.muxer),
-                 ('Extension', self.extension)],
-                [('Sample rate (Hz)', self.rate), ('Channels', self.channels), ('PCM bit depth', self.bits)],
-                [('Rate control', self.mode), ('Value', self.amount)]]
-        for r, row in enumerate(rows):
-            for c, (text, widget) in enumerate(row):
-                widget.setAccessibleName(text)
-                grid.addWidget(label(text), r, c * 2)
-                grid.addWidget(widget, r, c * 2 + 1)
-        for c in (1, 3, 5):
-            grid.setColumnStretch(c, 1)
-            grid.setColumnMinimumWidth(c, 160)      # 220 made the page too wide for a 1366×768 screen
+        self.amount.setMaximumWidth(90)
+        self.fields: dict[str, tuple[QWidget, QLabel, QWidget]] = {}     # Choice attribute -> (pair, label, control)
+
+        def pair(key: str, text: str, control: QWidget) -> QWidget:
+            holder = QWidget()
+            row = QHBoxLayout(holder)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            name = label(text)
+            name.setBuddy(control)
+            control.setAccessibleName(text)
+            row.addWidget(name)
+            row.addWidget(control)
+            self.fields[key] = (holder, name, control)
+            return holder
+
+        basic = FlowRow(spacing=16)
+        for key, text, control in (('preset', 'Preset', self.preset), ('mode', 'Rate control', self.mode),
+                                   ('amount', 'Bitrate (kbps)', self.amount), ('bits', 'PCM bit depth', self.bits),
+                                   ('rate', 'Sample rate (Hz)', self.rate), ('channels', 'Channels', self.channels)):
+            basic.addWidget(pair(key, text, control))
+        form.addLayout(basic)
+        self.advanced = QWidget()
+        advanced = QVBoxLayout(self.advanced)
+        advanced.setContentsMargins(0, 4, 0, 0)
+        advanced.setSpacing(6)
+        advanced.addWidget(label('Advanced options', 'section'))
+        advanced_row = FlowRow(spacing=16)
+        for key, text, control in (('encoder', 'Audio encoder', self.encoder), ('muxer', 'Container', self.muxer),
+                                   ('extension', 'Extension', self.extension)):
+            advanced_row.addWidget(pair(key, text, control))
+        advanced.addLayout(advanced_row)
+        form.addWidget(self.advanced)
         self.note = label('', 'dim', wrap=True)
         self.note.setVisible(False)
-        grid.addWidget(self.note, 3, 0, 1, 8)
+        form.addWidget(self.note)
         self.preset.setToolTip('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
                                'A quarter-second test conversion checks the settings before the full file.\n'
                                'Sample rate and channels are kept when the format supports them; changes are '
@@ -141,12 +167,15 @@ class ConverterTab(QWidget):
             edit.textEdited.connect(self._form_changed)
         self._saved_choice = opts
 
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
+        actions = FlowRow(align='right')    # wraps on a narrow window; the status line sits under it
         self.status = label('Checking FFmpeg…', 'dim')
-        actions.addWidget(self.status, 1)
-        actions.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.CONVERTED), self),
-                                 'ghost', 'Open the “Converted” folder.'))
+        self.status.setWordWrap(True)
+        self.recheck_button = button('Check FFmpeg again', lambda: self.discover(refresh=True), None,
+                                     'Look for FFmpeg again, for example after setting its path in Settings.')
+        self.recheck_button.setVisible(False)
+        actions.addWidget(self.recheck_button)
+        actions.addWidget(button('Open folder', self.open_results_folder, 'ghost',
+                                 'Open the folder of the converted files in this list, or the “Converted” folder.'))
         self.play_button = button('Play', lambda: self.play_outputs(True), 'ghost',
                                   'Play the converted files in the Player: the selected ones, or all of them '
                                   '(right-click for Add to queue).')
@@ -165,6 +194,7 @@ class ConverterTab(QWidget):
                                    'every file not yet converted with these settings.')
         actions.addWidget(self.start_button)
         layout.addLayout(actions)
+        layout.addWidget(self.status)
 
         self._set_enabled()
         self.discover()
@@ -183,7 +213,8 @@ class ConverterTab(QWidget):
         self._set_busy(False)
         if engine is None:
             self.engine = None
-            self._say('FFmpeg could not be checked. Set its path in Settings, then click Capabilities.', error=True)
+            self._say('FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.',
+                      error=True)
             self._set_enabled()
             return
         self.engine = engine
@@ -265,6 +296,7 @@ class ConverterTab(QWidget):
         choice = self.choice()
         note = logic.note_for(choice)
         self.note.setText(note)
+        set_role(self.note, 'dim')
         self.note.setVisible(bool(note))
         if self.engine is not None:
             logic.save_options(**{key: getattr(choice, key) for key in logic.DEFAULTS})
@@ -273,12 +305,22 @@ class ConverterTab(QWidget):
     def _set_enabled(self):
         ready = self.engine is not None and not self._busy
         advanced = self.preset.currentText() == logic.ADVANCED
+        pcm = self.preset.currentText() in logic.PCM_PRESETS
         self.form.setEnabled(ready)
         for widget in (self.encoder, self.muxer, self.extension):
             widget.setEnabled(advanced)
-        self.bits.setEnabled(self.preset.currentText() in logic.PCM_PRESETS)
+        self.bits.setEnabled(pcm)
         self.mode.setEnabled(self.mode.count() > 1)
         self.amount.setEnabled(self.mode.currentText() != logic.DEFAULT)
+        # Only what applies is shown (UX-15): MP3 shows rate control (and the number when it is not the default),
+        # FLAC and WAV do not; PCM bit depth only for WAV/AIFF; the encoder fields only for Advanced.
+        self.advanced.setVisible(advanced)
+        self.fields['bits'][0].setVisible(pcm)
+        self.fields['mode'][0].setVisible(self.mode.count() > 1)
+        self.fields['amount'][0].setVisible(self.mode.count() > 1 and self.mode.currentText() != logic.DEFAULT)
+        self.fields['amount'][1].setText(logic.amount_label(self.encoder.currentText(), self.mode.currentText()))
+        self.amount.setAccessibleName(self.fields['amount'][1].text())
+        self.recheck_button.setVisible(self.engine is None and not self._busy)
         self.start_button.setEnabled(ready and bool(self.items))
         for widget in (self.remove_button, self.clear_button, self.stream_box, self.add_files_button,
                        self.add_folder_button):
@@ -479,6 +521,15 @@ class ConverterTab(QWidget):
         try:
             settings = logic.build_settings(self.choice())
             self.engine.validate(settings)
+        except logic.FieldProblem as error:          # point at the field: message under the form, focus on it
+            self.note.setText(str(error))
+            set_role(self.note, 'error')
+            self.note.setVisible(True)
+            control = self.fields.get(error.field, (None, None, None))[2]
+            if control is not None and control.isVisible():
+                control.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._say('Check the setting marked under “Output format”.', error=True)
+            return
         except MultitoolError as error:
             QMessageBox.warning(self, 'Check the settings', str(error))
             return
@@ -570,6 +621,12 @@ class ConverterTab(QWidget):
     def cancel(self):
         if self.job is not None:
             self.job.cancel()
+
+    def open_results_folder(self):
+        """The folder the newest converted file in the list really went to (also after the output folder was changed
+        in Settings, UX-17), or the current output's "Converted" folder when there is none."""
+        made = [item.output for item in self.items if item.output is not None and item.output.is_file()]
+        open_folder(made[-1].parent if made else self.ctx.guard().folder(safety.CONVERTED), self)
 
     def send_to_library(self):
         """Send the converted files shown in the list (the selected rows', or all) to Library & Tags."""
