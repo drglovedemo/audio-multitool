@@ -130,8 +130,8 @@ def test_the_macs_open_file_events_are_gathered_too(qtbot):
     incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
     for path in ('/m/2.mp3', '/m/1.mp3'):                         # Finder sends one event per file
         assert incoming.eventFilter(QApplication.instance(), QFileOpenEvent(path))
-    qtbot.waitUntil(lambda: bool(batches), timeout=3000)
-    assert batches == [(['/m/1.mp3', '/m/2.mp3'], False)]
+    qtbot.waitUntil(lambda: len(batches) == 2, timeout=3000)
+    assert batches == [(['/m/2.mp3'], False), (['/m/1.mp3'], True)]     # the first plays at once, the second queues
     assert not incoming.eventFilter(QApplication.instance(), QEvent(QEvent.Type.Show))
 
 
@@ -166,8 +166,7 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish
 
 
-@pytest.mark.parametrize('late_first', [True, False])
-def test_delayed_copies_queue_and_a_new_open_starts_even_if_they_arrive_together(qtbot, monkeypatch, late_first):
+def test_delayed_copies_queue_and_a_new_open_later_plays(qtbot, monkeypatch):
     now = 100.0
     monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
     incoming = single.Incoming()
@@ -176,19 +175,17 @@ def test_delayed_copies_queue_and_a_new_open_starts_even_if_they_arrive_together
     incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
 
     incoming.add(['/m/3.mp3'], started=99)
-    qtbot.waitUntil(lambda: len(batches) == 1)
+    qtbot.waitUntil(lambda: not incoming._timer.isActive())
     now += 10  # much later than V5.3's two-second window
-    incoming.add(['/m/12.mp3'], started=99)
+    incoming.add(['/m/12.mp3'], started=99)                     # started with the selection: queues
     qtbot.waitUntil(lambda: len(batches) == 2)
     now += 1
-    mixed = [('/m/1.mp3', 99), ('/m/new.mp3', now)]
-    for path, started in mixed if late_first else reversed(mixed):
-        incoming.add([path], started=started)
-    qtbot.waitUntil(lambda: any('/m/new.mp3' in paths for paths, _ in batches))
+    incoming.add(['/m/new.mp3'], started=now)                   # a later, separate open: plays
+    qtbot.waitUntil(lambda: len(batches) == 3 and not incoming._timer.isActive())
     incoming.add(['/m/finder.mp3'])  # Finder events have no sender process
     qtbot.waitUntil(lambda: batches[-1][0] == ['/m/finder.mp3'])
-    assert batches == [(['/m/3.mp3'], False), (['/m/12.mp3'], True), (['/m/1.mp3'], True),
-                       (['/m/new.mp3'], False), (['/m/finder.mp3'], False)]
+    assert batches == [(['/m/3.mp3'], False), (['/m/12.mp3'], True), (['/m/new.mp3'], False),
+                       (['/m/finder.mp3'], False)]
 
 
 def test_windows_creation_time_conversion_and_fallback(monkeypatch):
@@ -402,3 +399,32 @@ def test_settings_says_plainly_when_setting_up_fails(qtbot, settings_page, monke
     settings_page.open_with_setup.click()
     qtbot.waitUntil(lambda: settings_page.open_with_note.text().startswith('That did not work'), timeout=5000)
     assert settings_page.open_with_note.property('role') == 'error' and settings_page.open_with_setup.isEnabled()
+
+
+def test_the_first_song_is_handed_on_at_once_and_the_rest_of_the_selection_follows(qtbot, monkeypatch):
+    """V5.75: no waiting before the first song; copies started together (even arriving much later) only queue."""
+    now = 100.0
+    monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
+    incoming = single.Incoming()
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    incoming.add(['/m/3.mp3'], started=99.6)
+    assert batches == [(['/m/3.mp3'], False)]                  # at once, before any timer
+    incoming.add(['/m/12.mp3'], started=99.7)
+    incoming.add(['/m/1.mp3'], started=100.4)                  # started after the handover, but with the selection
+    qtbot.waitUntil(lambda: len(batches) == 2, timeout=3000)
+    assert batches[1] == (['/m/1.mp3', '/m/12.mp3'], True)
+    now = 130.0
+    incoming.add(['/m/later.mp3'], started=129.9)              # a new open much later plays
+    assert batches[2] == (['/m/later.mp3'], False)
+
+
+def test_files_wait_while_held_and_go_together_on_release(qtbot):
+    incoming = single.Incoming(held=True)
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    incoming.add(['/m/2.mp3'])
+    incoming.add(['/m/1.mp3'])
+    assert batches == []
+    incoming.release()
+    assert batches == [(['/m/1.mp3', '/m/2.mp3'], False)]
