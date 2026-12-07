@@ -2,10 +2,11 @@
 
 - **Read `ARCHITECTURE.md` first.** It explains how the whole app is organized and works.
   Update it in the same commit whenever a change affects anything it describes.
-- **Effort level:** before each task the owner gives, weigh which effort level fits it (low, medium, high, xhigh,
-  max), say in one line which you picked and why, and set it if the session allows (otherwise tell the owner which to
+- **Effort level:** before each task the owner gives, weigh which effort level fits it (low, medium, high, xhigh),
+  say in one line which you picked and why, and set it if the session allows (otherwise tell the owner which to
   pick). Questions and small edits: low/medium; features and fixes: high; work touching safety checks, `OutputGuard`,
-  the owner's files or many parts, or hard bugs: xhigh; max only on request. Re-weigh if the task grows or shrinks.
+  the owner's files or many parts, or hard bugs: xhigh. Never use max: the owner is on small plans
+  and it only uses up their limits. Re-weigh if the task grows or shrinks.
 - **Right-sized model, both ways:** after weighing a task, if it is easy (a question, a small clear edit, a
   simple docs change) and you are a big model (Opus), don't do it: suggest Haiku (very easy) or Sonnet (easy to
   normal). If you are a cheaper model and the task is too hard for you (tricky bugs, safety checks, `OutputGuard`,
