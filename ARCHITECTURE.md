@@ -6,9 +6,27 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.7 (7 December 2026, flaky Windows test fixed; last app code change V6.45, no Play button on downloaded artwork).
+Last updated: V6.75 (7 December 2026, Start here summary added; V6.7 fixed a flaky Windows test; last app code change V6.45, no Play button on downloaded artwork).
 
 ---
+
+## Start here (short version)
+
+Read this first; read the numbered sections only for the part you are changing.
+
+- **What:** a PySide6 desktop app with five tools (Download, Library & Tags, Convert, BPM & Key, Player) and Settings.
+  One codebase for Windows and macOS.
+- **Layout:** `app/` is the window shell; `core/` is shared code; `tools/<name>/` is one tool each (`logic.py` does the
+  work, `ui.py` is the screen, `cli.py` the command line, `tests/` its tests). Tools import only from `core`, never from
+  each other; they talk through `core/bus.py`.
+- **Ground rules (section 4):** source files are never changed; every file the app writes goes through `OutputGuard`
+  (`core/safety.py`) and never overwrites; slow work runs in background jobs; start-up stays fast.
+- **Run and test:** use the project's `.venv` (`.\.venv\Scripts\python.exe` on Windows, `.venv/bin/python` on Mac).
+  `python -m pytest -q`; GitHub runs the offline tests on Windows and macOS.
+- **Making a change:** bump `core/__init__.py` `__version__`, add a CHANGELOG entry, update this file in the same
+  commit, and use a new `codex/` branch (section 13; recipes in section 14; Windows/Mac differences in section 15).
+- **History:** the test results (section 12) and lessons (section 16) are long; search them rather than reading top
+  to bottom.
 
 ## Contents
 
