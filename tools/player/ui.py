@@ -368,15 +368,22 @@ class PlayerTab(QWidget):
             if opened and not self._open_requests:  # the window closed during the read
                 return
             self._loaded(found, play_now, opened)
-            if opened:
+            next_open()
+
+        def failed(error):
+            self._say(str(error), error=True)
+            next_open()
+
+        def next_open():
+            """An opened request is finished (read or failed): start the next one, so a failure never blocks later opens."""
+            if opened and self._open_requests:
                 self._open_requests.popleft()
                 if self._open_requests:
                     self._read_next_open()
 
         self.ctx.jobs.submit(f'Add {len(paths)} item(s) to the Player', 'Player',
                              lambda job: logic.load_many(paths, job.token),
-                             on_done=finished,
-                             on_failed=lambda error: self._say(str(error), error=True), ask_before_close=False)
+                             on_done=finished, on_failed=failed, ask_before_close=False)
 
     def _loaded(self, found, play_now: bool = False, opened: str | None = None):
         if found is None:
