@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.8 — 7 December 2026
+
+- The app no longer makes a Windows alert sound each time it opens. The cause was the "Ready" message at the bottom after start-up, which also sends a screen-reader alert; on a PC where any program listens for those (as on yours), Windows plays its alert sound for it. "Ready" is now shown quietly. Real messages, such as errors or a finished job, still send the alert for screen readers.
+
+---
+
 ## V6.75 — 7 December 2026
 
 No change to how the app works.

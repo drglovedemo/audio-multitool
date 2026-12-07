@@ -292,9 +292,13 @@ class BottomBar(QFrame):
         finished = [j for j in self.manager.jobs if not j.active]
         return finished[-1] if finished else None
 
-    def show_message(self, text: str, error: bool = False):
+    def show_message(self, text: str, error: bool = False, announce: bool = True):
+        """``announce=False`` shows the words without the screen-reader alert (Windows plays a sound for each alert
+        when anything on the PC listens for them), for a message that is not news, such as "Ready" at start-up."""
         self._message, self._error = text, error
         self._message_serial += 1
+        if not announce:
+            self._announced = ('message', self._message_serial)
         self._message_after = self._last_finished()     # newer jobs replace this message
         self.refresh()
 
