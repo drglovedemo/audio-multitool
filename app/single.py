@@ -11,14 +11,13 @@ Finder may also start it, or send files to the copy already running. So:
   selection is handed on at once so it plays without delay; the rest of the selection follows in a sensible order (by
   folder, then by name, with numbers in number order) and joins the queue without interrupting it.
 
-Qt's network module adds about 3 ms to the start (measured on a Mac), so it is used rather than a home-made socket.
+V5.95: a copy first tries ``handover.send``, the same message through Python's own socket or pipe, before Qt is even
+loaded (about 0.13 s faster on the Mac). ``claim`` is the fallback and the way the first copy starts listening.
 """
 from __future__ import annotations
 
-import getpass
 import json
 import os
-import re
 import time
 from pathlib import Path
 
@@ -28,17 +27,12 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from core import system
 from core.folders import natural_key
 
+from .handover import NAME_ENV, server_name  # noqa: F401  (the socket's name; also used before Qt loads)
+
 BATCH_MS = 500                  # the rest of a selection: gathered until nothing new has come for this long
 SPREAD_S = 1.0                  # copies of the app started within this of a selection's first copy belong to it
 CONNECT_MS = 1000               # waiting for the running copy to answer the socket
 LOCK_MS = 10000                 # waiting for the other copies starting at the same moment
-NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
-
-
-def server_name() -> str:
-    """The socket's name: one per user (and per test, through ``AUDIO_MULTITOOL_INSTANCE``)."""
-    name = os.environ.get(NAME_ENV) or f'AudioMultitool-{getpass.getuser()}'
-    return re.sub(r'[^A-Za-z0-9_.-]', '_', name)
 
 
 def in_order(paths) -> list[str]:
