@@ -240,7 +240,8 @@ def test_the_mac_app_declares_audio_as_a_viewer_that_takes_no_default():
     assert types[0]['LSItemContentTypes'] == ['public.audio']
     extensions = types[1]['CFBundleTypeExtensions']
     assert 'mp3' in extensions and 'flac' in extensions and not {'mp4', 'mkv', 'mov'} & set(extensions)
-    assert fileassoc.lsregister_command(Path('/x/A.app')) == [system.LSREGISTER, '-f', '/x/A.app']
+    bundle = Path('/x/A.app')
+    assert fileassoc.lsregister_command(bundle) == [system.LSREGISTER, '-f', str(bundle)]
 
 
 @pytest.mark.skipif(not system.IS_MAC, reason='the .app is made only on a Mac (iconutil)')
