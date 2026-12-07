@@ -9,6 +9,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.2 — 7 December 2026
+
+A few quiet animations where things used to jump.
+
+- **The cover fades** from one song's to the next, instead of blinking empty while the new one is read.
+- **Big view and List view** fade in the part that appears.
+- **Show / Hide equalizer** opens and closes the sliders smoothly, so the song list slides instead of jumping.
+- **Presets, Reset and Standard bands** move the slider handles to their new places instead of making them jump (the sound changes at once; only the drawing moves). A slider you are dragging never moves by itself.
+- **Activity** slides open and closed.
+- The small **Pause/Play** control at the bottom fades in when a song starts while you are on another page.
+- Every animation takes a fifth to a quarter of a second, slows down gently at the end and never bounces. Pressing a button again half-way turns it round from where it is.
+- **Settings → Animations → Use animations** switches them all off. They are also off when your computer is set to reduce motion (macOS: Accessibility → Display → Reduce motion; Windows: Accessibility → Visual effects → Animation effects).
+
+---
+
 ## V5.1 — 7 December 2026
 
 Audio Multitool can be the app that opens your audio files, instead of VLC.

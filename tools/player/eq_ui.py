@@ -14,7 +14,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
                                QStyle, QVBoxLayout, QWidget)
 
-from core import theme
+from core import motion, theme
 from core.flow import FlowRow
 from core.widgets import Segmented, button, label, set_role, tab_focus
 
@@ -60,6 +60,25 @@ class BandSlider(QSlider):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.dimmed = False                          # the equalizer is off: drawn quietly, still usable
+        self.drawn: float | None = None              # where the handle is drawn while it glides (V5.2), else the value
+
+    def glide_from(self, before: float):
+        """Draw the handle moving from ``before`` to the value (a preset, Reset): the value itself is already set."""
+        start = self.drawn if self.drawn is not None else before
+
+        def step(value):
+            self.drawn = value
+            self.update()
+
+        def done():
+            self.drawn = None
+            self.update()
+        motion.tween(self, 'glide', start, self.value(), step, duration=motion.NORMAL, done=done)
+
+    def _stop_gliding(self):
+        if motion.stop(self, 'glide') or self.drawn is not None:
+            self.drawn = None
+            self.update()
 
     def sizeHint(self) -> QSize:
         return QSize(BAND_MIN_WIDTH, SLIDER_HEIGHT)
@@ -87,6 +106,7 @@ class BandSlider(QSlider):
     # ----- mouse: a click jumps there, dragging follows -----
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
+            self._stop_gliding()                     # never animate what the person is dragging
             self.setFocus(Qt.FocusReason.MouseFocusReason)
             self.setSliderDown(True)
             self.setSliderPosition(self._value_at(event.position().y()))
@@ -108,7 +128,7 @@ class BandSlider(QSlider):
         quiet = self.dimmed
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        width, zero, at = self.width(), self._y(0), self._y(self.value())
+        width, zero, at = self.width(), self._y(0), self._y(self.value() if self.drawn is None else self.drawn)
         centre = width / 2
 
         painter.setPen(QPen(QColor(palette['border']), 1))
@@ -251,6 +271,7 @@ class EqPanel(QWidget):
             area.addWidget(note)
         layout.addWidget(self.bands_widget)
         self.bands_widget.setVisible(False)
+        self._sliders_shown = False
         self._band_buttons = (self.add_button, self.remove_button, self.standard_button)
         for widget in self._band_buttons:                 # shown with the sliders (they act on them)
             widget.setVisible(False)
@@ -293,9 +314,11 @@ class EqPanel(QWidget):
         self._dim(not on)
         self._update_limiter()
 
-    def _set_bands(self, freqs, gains, focus: int | None = None):
+    def _set_bands(self, freqs, gains, focus: int | None = None, glide: bool = False):
         """Show these bands (sorted low to high), reusing columns. ``focus``: the band whose box gets the keyboard focus
-        afterwards (a typed frequency keeps the focus after the bands are sorted again)."""
+        afterwards (a typed frequency keeps the focus after the bands are sorted again). ``glide``: the handles move to
+        their new places (a preset, Reset, Standard bands; V5.2) instead of jumping."""
+        before = [column.slider.value() for column in self.columns]
         pairs = sorted(zip((int(f) for f in freqs), (int(round(g)) for g in gains)))
         self._freqs = [f for f, _ in pairs]
         while len(self.columns) < len(pairs):
@@ -315,6 +338,9 @@ class EqPanel(QWidget):
                 column.slider.setValue(pairs[index][1])
                 column.slider.blockSignals(False)
         active = self.columns[:len(pairs)]
+        if glide:
+            for column, old in zip(active, before):
+                column.slider.glide_from(old)
         self.sliders = [column.slider for column in active]
         self.value_labels = [column.value for column in active]
         self.columns_widget.setMaximumWidth(BAND_MAX_WIDTH * len(pairs))
@@ -409,14 +435,28 @@ class EqPanel(QWidget):
 
     # ----- what the user does -----
     def toggle_sliders(self):
-        show = not self.bands_widget.isVisibleTo(self)
-        self.bands_widget.setVisible(show)
+        """Show or hide the sliders. Since V5.2 they open and close over ``motion.NORMAL`` instead of the list below
+        jumping; pressing again half-way turns round from where they are."""
+        show = not self._sliders_shown
+        self._sliders_shown = show
+        area = self.bands_widget
         for widget in self._band_buttons:
             widget.setVisible(show)
         text = 'Hide equalizer' if show else 'Show equalizer'
         self.toggle_button.setText(text)
         self.toggle_button.setAccessibleName(text)
+        # turning round half-way starts from the height it has got to (its limit is the animated value)
+        start = area.maximumHeight() if motion.running(self, 'reveal') else (0 if show else area.height())
+        area.setVisible(True)
         self._fit_scroll()
+        target = area.sizeHint().height() if show else 0
+        area.setMaximumHeight(start)
+
+        def done():
+            area.setMaximumHeight(16777215)          # QWIDGETSIZE_MAX: free again
+            area.setVisible(show)
+        motion.tween(self, 'reveal', start, target, lambda value: area.setMaximumHeight(round(value)),
+                     duration=motion.NORMAL, done=done)
 
     def _changed(self):
         self.changed.emit(*self.state())
@@ -429,11 +469,11 @@ class EqPanel(QWidget):
     def _preset_chosen(self, index: int):
         name = self.preset_box.itemText(index)
         if name in PRESETS:
-            self._set_bands(self._freqs, preset_gains(name, self._freqs))
+            self._set_bands(self._freqs, preset_gains(name, self._freqs), glide=True)
             self._changed()
 
     def reset(self):
-        self._set_bands(self._freqs, [0] * len(self._freqs))
+        self._set_bands(self._freqs, [0] * len(self._freqs), glide=True)
         self._changed()
 
     def add_band(self):
@@ -461,7 +501,7 @@ class EqPanel(QWidget):
             return
         gains = [int(round(g)) for g in interpolate(self._freqs, self.gains(), BANDS)]
         self._say()
-        self._set_bands(list(BANDS), gains)
+        self._set_bands(list(BANDS), gains, glide=True)
         self._dim(not self.on())
         self._changed()
 

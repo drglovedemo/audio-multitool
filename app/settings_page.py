@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDia
                                QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import parallel, proc, safety, system
+from core import motion, parallel, proc, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
@@ -177,6 +177,21 @@ class SettingsPage(QWidget):
             grid.addWidget(speed_label, 0, column * 2)
             grid.addWidget(spin, 0, column * 2 + 1)
         grid.setColumnStretch(4, 1)
+        layout.addWidget(box)
+
+        # --- animations (V5.2) ---
+        box = QGroupBox('Animations')
+        grid = QGridLayout(box)
+        self.animations = QCheckBox('Use animations')
+        self.animations.setChecked(ctx.settings.get(motion.SETTING) is not False)
+        self.animations.setToolTip('Short, quiet movements when something appears or moves, for example Activity '
+                                   'opening. Off: everything changes at once.')
+        self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
+        grid.addWidget(self.animations, 0, 0)
+        self.reduced_motion = label('Your computer asks for less motion, so nothing moves.', 'dim', True)
+        self.reduced_motion.setVisible(motion.system_reduces_motion())
+        grid.addWidget(self.reduced_motion, 0, 1)
+        grid.setColumnStretch(1, 1)
         layout.addWidget(box)
 
         # --- opening audio files from Explorer / Finder (V5.1) ---
