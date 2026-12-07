@@ -24,7 +24,7 @@ For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists c
 
 Files can be passed between tools with the **Send to** buttons. They send what the list shows: the selected rows, or every row if none is selected (the button says which). If the other tool is busy, nothing is sent and the app says so.
 
-In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
+In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. In the Player, expand the added folder and then its subfolders to browse your music. Selecting a subfolder selects the songs inside it, including songs in deeper folders. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
 
 ## Browser sign-in for downloads
 

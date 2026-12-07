@@ -210,3 +210,32 @@ def test_a_menu_that_fails_shows_nothing_and_writes_to_the_log(window):
     assert window._sidebar_menu_of(Broken())() == []
     assert any('boom' in line for line in lines)
     assert window._sidebar_menu_of(object()) is None
+
+
+def test_player_import_keeps_nested_albums_and_removes_only_selected_branch(qtbot, window, tmp_path, fixture_dir):
+    root = tmp_path / 'Music'
+    names = ['Artist A/Album/song.mp3', 'Artist B/Album/song.mp3', 'loose.mp3']
+    for name in names:
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(fixture_dir / 'tone.mp3', path)
+    player = window.tool_widgets['player']
+    player.load([root])
+    qtbot.waitUntil(lambda: len(player.queue.tracks) == 3, timeout=30000)
+    group = player.table.groups()[0]
+    assert group.text(0) == 'Music  ·  3 songs'
+    artist = group.child(0)
+    album = artist.child(0)
+    assert artist.folder == root / 'Artist A' and album.folder == artist.folder / 'Album'
+    assert group.child(1).child(0).folder == root / 'Artist B' / 'Album'
+    assert group.child(2).payload.path == root / 'loose.mp3'
+    for row in (group, artist, album):
+        row.setExpanded(True)
+    player._refill()
+    group = player.table.groups()[0]
+    artist = group.child(0)
+    assert group.isExpanded() and artist.isExpanded() and artist.child(0).isExpanded()
+    player.table.setCurrentItem(artist)
+    player.remove_selected()
+    assert [track.path for track in player.queue.tracks] == [root / name for name in names[1:]]
+    assert player.table.groups()[0].text(0) == 'Music  ·  2 songs'

@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.5 (6 December 2026, documentation check).
+Last updated: V5.6 (6 December 2026, nested folders in the Player).
 
 ---
 
@@ -625,7 +625,7 @@ in `folder_of`. This records the first input that supplied the file, including f
 a link. `group_by_folder` uses those records to group songs for display. Convert, BPM & Key and Player
 use `FolderTree`, a `QTreeWidget` with collapsed folder rows and child song rows. Each song row carries
 its page's corresponding object, so selecting a folder can act on all its songs and sorting can move
-rows without changing which song a row represents. Library & Tags uses its own model for sorting and reordering.
+rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
 
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
@@ -1527,6 +1527,7 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V5.6 nested Player folders (local Mac): **943 passed, 9 skipped**. The folder import test covers two artists with identically named albums, a song directly in the root, expansion after redraw, and removing one artist from the queue.
 - V5.4 Explorer handover (local Mac): **942 passed, 9 skipped** in 47.4 s. A five-process test exercises
   simultaneous launches. A separate process waits until the first batch is delivered before sending its file.
   Discarding the timestamp made that test fail. Mixed old/new arrivals in both orders and overlapping Player
