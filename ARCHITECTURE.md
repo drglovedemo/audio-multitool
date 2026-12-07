@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.8 (7 December 2026, performance audit; see PERFORMANCE_AUDIT.md).
+Last updated: V5.95 (7 December 2026, hand-over before Qt loads; PERFORMANCE_AUDIT.md P1).
 
 ---
 
@@ -128,6 +128,7 @@ audio-multitool/
 │   ├── activity.py          BottomBar, ActivityDrawer, ActivityPanel (job list), LogView
 │   ├── settings_page.py     Settings page (output folder, programs, speed, Advanced/tests, created files)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
+│   ├── handover.py          V5.95: hands files to the running copy with Python's own socket/pipe before Qt loads; server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files from argv/other copies/Mac events, in order)
 │   ├── fileassoc.py         "Open with" for audio files: Windows registry values (HKCU) and removal, Mac document types + lsregister
 │   └── shortcut.py          Creates the Windows .lnk shortcut + .ico, or the Mac .app + .icns (with the audio document types)
@@ -283,6 +284,11 @@ These are deliberate design decisions. Don't break them without the owner agreei
 
 `run.pyw` → `app.main.main()`:
 
+0. **V5.95 (PERFORMANCE_AUDIT P1):** `handover.send(files)` (files = existing paths on the command line), before anything
+   else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
+   JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
+   started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
+   Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
 1. On Windows, set the AppUserModelID (so the taskbar shows the app's icon, not Python's). On a
    Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
    has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
@@ -444,8 +450,21 @@ Group boxes, top to bottom:
   other → "could not run". Missing pytest → install hint.
 - Only works when running from source (needs Python + the test files).
 
+### `app/handover.py` (V5.95): the hand-over without Qt
+- `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app);
+  `single` re-exports it and `NAME_ENV`.
+- `send(paths, name=None) -> bool`: Mac/Linux connect an `AF_UNIX` socket to `socket_path(name)` = `$TMPDIR/<name>`, which
+  is where `QLocalServer` listens (Qt's `QDir.tempPath()`; a test checks they match). Without `TMPDIR` a Mac asks the
+  system for Qt's folder, which Python cannot, so it returns False. Windows opens `\\.\pipe\<name>` with
+  `_winapi.CreateFile` (waits up to 1 s with `WaitNamedPipe` when every pipe instance is busy), writes, then polls
+  `PeekNamedPipe` for the "ok" (a blocking read could hang, and closing a handle during a read blocks on Windows).
+- **True once the message is written**, even without the "ok", so nothing is ever sent twice; False only before that.
+- Why not Qt's `QLocalSocket` without an application: importing QtCore alone is ~47 ms, and a `QLocalServer` made before
+  the `QApplication` has no event dispatcher ("QSocketNotifier: current thread's event dispatcher…"), so listening stays
+  in `single.claim`, after the `QApplication`.
+
 ### `app/single.py` (V5.1): one running copy
-- `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app).
+- `server_name()`: from `app/handover.py` (V5.95).
 - `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
   `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line carrying `files` and the sender’s `started` timestamp, then
   waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only
@@ -463,7 +482,7 @@ Group boxes, top to bottom:
   exists wait and go as one selection. On Windows, `core.system.process_started` reads the process creation time with
   GetProcessTimes; otherwise (or on a Mac) it uses the time core.system was first imported. Measured on the Mac (V5.75): a
   song opened while the app runs starts sounding about 0.2 s after the open (0.73 s with V5.6's wait); a cold start about
-  0.65 s after launch (about 1.1 s). Copies started 0-300 ms apart never interrupted in either case.
+  0.65 s after launch (about 1.1 s). V5.95 (hand-over before Qt): about 0.085 s while the app runs. Copies started 0-300 ms apart never interrupted in either case.
 - Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
   and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
   script launcher that `exec`s Python is enough: no AppleScript applet needed.
@@ -1537,6 +1556,10 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V5.95 hand-over before Qt (local Mac): **949 passed, 9 skipped** in 47 s. New in `tests/test_open_files.py`: a copy
+  hands over the fast way (prints SENT; the test copies now start exactly as `app.main` does), the fast way gives up at once
+  when nobody runs and on a crashed copy's socket, and Python's socket path equals Qt's. `perf/open_timing/verify.py`: one
+  song played and four queued in name order in all 10 cases. **Not run locally:** the Windows pipe; GitHub's Windows run covers it.
 - V5.75 first song at once (local Mac): see CHANGELOG for the measured times; open-files tests updated for the new rule.
 - V5.6 nested Player folders (local Mac): **943 passed, 9 skipped**. The folder import test covers two artists with identically named albums, a song directly in the root, expansion after redraw, and removing one artist from the queue.
 - V5.4 Explorer handover (local Mac): **942 passed, 9 skipped** in 47.4 s. A five-process test exercises
