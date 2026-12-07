@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.55 — 7 December 2026
+
+No change to how the app works.
+
+- Project notes for Claude and Codex now say to hand easy tasks to a cheaper model (Haiku or Sonnet) with a ready-to-copy prompt, instead of doing them on Opus.
+
+---
+
 ## V6.5 — 7 December 2026
 
 No change to how the app works.
