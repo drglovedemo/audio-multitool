@@ -9,6 +9,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.4 — 7 December 2026
+
+YouTube playlists and albums download about twice as fast.
+
+- A YouTube playlist or album is now downloaded several songs at a time, as many as **Settings → Speed → Downloads at once** (3 unless you changed it). A 16-song album took **16 s instead of 31 s** on the Mac.
+- The songs are the same as before: the same playlist folder, file names, tags, covers and "3/16" numbers, and the download history still skips songs you already have. Retry failed, Download again and Cancel work as before.
+- **Downloads at once** now counts every download in the app together, so pasting several playlists does not start dozens of downloads at the same time.
+- Left as before (one song after another): YouTube Mixes (they change every time they are opened), channels, SoundCloud and other sites, and a playlist with two songs of the same title.
+- Found while measuring: the yt-dlp program on the Mac was too old for YouTube (every song failed with "Access denied (403)"). It was updated. If YouTube downloads fail, use **More ▾ → Update yt-dlp** first.
+
+---
+
 ## V6.3 — 7 December 2026
 
 - Project notes for Claude and Codex now say to choose how much effort to put into each task before starting it, and to say which level was picked. No change to the app.

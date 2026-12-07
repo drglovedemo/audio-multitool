@@ -15,7 +15,9 @@ import json
 import os
 import re
 import struct
+import threading
 from collections import deque
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,8 +46,12 @@ DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK,
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')
 PP_TEMPLATE = 'postprocess:MT_PP %(progress.{status,postprocessor})j'
-ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,artist,playlist_title,playlist_index,n_entries,'
+ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,artist,playlist_title,playlist_index,n_entries,playlist_count,'
               'webpage_url,extractor_key})j')
+# YouTube playlists (PL…) and albums (OLAK5uy_…) keep their order, so a playlist can be downloaded in parts at the same
+# time (V6.4): part k takes songs k, k+W, k+2W… Mixes (RD…) change each time they are opened, channels can gain a song
+# meanwhile, and other sites are left alone: those download in one go, as before.
+SPLIT_LISTS = ('PL', 'OLAK5uy_')
 FILE_PRINT = 'after_move:MT_FILE %(filepath)j'
 
 ANSI = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
@@ -222,7 +228,8 @@ def cookies_browser() -> str:
 
 
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
-                  ffmpeg: str | None = None, archive: Path | None = None) -> list[str]:
+                  ffmpeg: str | None = None, archive: Path | None = None, items: str | None = None) -> list[str]:
+    """``items``: only these songs of a playlist (``--playlist-items``, e.g. ``2::3``: songs 2, 5, 8…)."""
     if request.mode not in ('audio', 'video'):
         raise MultitoolError(f'Unknown mode {request.mode!r}')
     if request.mode == 'audio' and request.audio_rule not in AUDIO_RULES:
@@ -252,11 +259,92 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args.append('--no-playlist')
     elif request.playlist == PLAYLIST_ALL:
         args.append('--yes-playlist')
+    if items:
+        args += ['--playlist-items', items]
     browser = cookies_browser()
     if browser:
         args += ['--cookies-from-browser', browser]     # yt-dlp reads the sign-in itself; the app never sees it
     args += ['--', request.url]
     return args
+
+
+# ---------- a playlist in parts at the same time (V6.4) ----------
+
+def split_candidate(request: Request) -> bool:
+    """Could this link download in parts at the same time? Only a YouTube playlist or album (``SPLIT_LISTS``), and a
+    song link inside one only when the whole playlist was chosen."""
+    if request.playlist == PLAYLIST_VIDEO:
+        return False
+    parsed = urlparse(request.url)
+    host = parsed.netloc.lower().rsplit('@', 1)[-1].split(':')[0]
+    if host not in ('youtu.be', 'youtube.com') and not host.endswith('.youtube.com'):
+        return False
+    lists = parse_qs(parsed.query).get('list') or []
+    if len(lists) != 1 or not lists[0].startswith(SPLIT_LISTS):
+        return False
+    return request.playlist == PLAYLIST_ALL or not is_video_in_playlist(request.url)
+
+
+def split_parts(listing: Listing, workers: int) -> list[str]:
+    """The ``--playlist-items`` of each part (part k: songs k, k+W, k+2W…), or [] to download in one go: fewer than
+    two songs or parts, a problem while listing, or two songs with the same title (at the same time they could end up
+    with the same file name; one after the other the second is skipped as already there, as before)."""
+    count = len(listing.tracks)
+    parts = min(workers, count)
+    if listing.errors or parts < 2:
+        return []
+    titles = [track.title.strip().casefold() for track in listing.tracks]
+    if len(set(titles)) != len(titles):
+        return []
+    return [f'{k}::{parts}' for k in range(1, parts + 1)]
+
+
+class _Slots:
+    """At most ``parallel.download_workers()`` ("Downloads at once") yt-dlp programs downloading at the same time in
+    the whole app, also when links and their playlist parts run together. Read at every start, so a new setting
+    applies to the next download."""
+
+    def __init__(self):
+        self._busy = 0
+        self._changed = threading.Condition()
+
+    @contextmanager
+    def use(self, cancel=None):
+        with self._changed:
+            while self._busy >= max(1, parallel.download_workers()):
+                if cancel is not None and cancel.cancelled:
+                    raise Cancelled()
+                self._changed.wait(0.2)
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._busy -= 1
+                self._changed.notify_all()
+
+
+SLOTS = _Slots()
+
+
+def _split_plan(request: Request, log, cancel) -> list[str]:
+    """List a playlist first (about a second) to decide whether it downloads in parts (``split_parts``)."""
+    if not split_candidate(request) or parallel.download_workers() < 2:
+        return []
+    try:
+        with SLOTS.use(cancel):
+            listing = list_tracks(request.url, playlist=request.playlist, log=log, cancel=cancel)
+    except Cancelled:
+        raise
+    except (MultitoolError, OSError) as error:
+        log(f'Could not list the playlist first ({explain(error) or error}); it downloads in one go.')
+        return []
+    parts = split_parts(listing, parallel.download_workers())
+    if parts:
+        log(f'The playlist has {len(listing.tracks)} songs: downloading them {len(parts)} at a time.')
+    else:
+        log('The playlist downloads in one go (too few songs, a song listed twice, or a problem while listing).')
+    return parts
 
 
 # ---------- output parsing ----------
@@ -392,9 +480,10 @@ class OutputParser:
         if line.startswith('MT_ITEM '):
             data = self._json(line)
             key, ident = str(data.get('extractor_key') or ''), str(data.get('id') or '')
+            # playlist_count: the whole playlist. n_entries counts only the songs this yt-dlp was given (a part).
             self.current = Item(id=ident, title=str(data.get('title') or data.get('id') or ''),
                                 status='Downloading', playlist_index=data.get('playlist_index'),
-                                n_entries=data.get('n_entries'),
+                                n_entries=data.get('playlist_count') or data.get('n_entries'),
                                 archive_id=f'{key.lower()} {ident}' if key and ident else '')
             self.result.items.append(self.current)
             self.on_update(self.current)
@@ -494,13 +583,52 @@ class OutputParser:
 
 def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda item: None,
              log=lambda line: None, cancel=None) -> Result:
-    """Download one URL (a track, playlist, set, channel...) into the output folder."""
+    """Download one URL (a track, playlist, set, channel...) into the output folder. A YouTube playlist or album is
+    listed first and, when that is safe, downloaded in parts at the same time (V6.4, ``split_parts``): every part
+    sees the whole playlist, so folders, file names, tags and the "3/16" numbers are the same as in one go."""
     subfolder = safety.VIDEOS if request.mode == 'video' else safety.DOWNLOADS
     if request.folder:
         subfolder = request.folder[0]
     home = guard.folder(*(request.folder or (subfolder,)))
     archive = archive_path(request.mode)
     archive.parent.mkdir(parents=True, exist_ok=True)
+
+    def part(items=None):
+        return _download_part(request, guard, subfolder, home, archive, items, on_update, log, cancel)
+
+    parts = _split_plan(request, log, cancel)
+    if not parts:
+        result = part()
+    else:
+        outcomes = parallel.run_all(lambda _number, items: part(items), parts, workers=len(parts), cancel=cancel)
+        result = Result(request.url)
+        problem = None
+        for outcome in outcomes:
+            if isinstance(outcome, Result):
+                result.items += outcome.items
+                result.files += outcome.files
+                result.errors += outcome.errors
+                result.skipped += outcome.skipped
+                result.already += outcome.already
+                result.exit_code = result.exit_code or outcome.exit_code
+            elif outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
+                problem = Cancelled()       # every finished file is recorded already (each part does it)
+            elif problem is None:
+                problem = outcome
+        if problem is not None:
+            raise problem
+    if result.exit_code and not result.errors:
+        result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')
+    elif not result.exit_code and not (result.files or result.errors or result.skipped or result.already
+                                       or any(i.status.startswith('Skipped') for i in result.items)):
+        # Success, but no file, no "already downloaded" and no error: yt-dlp's output has changed.
+        result.errors.append(UNREADABLE)
+    return result
+
+
+def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, home: Path, archive: Path,
+                   items: str | None, on_update, log, cancel) -> Result:
+    """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder."""
     result = Result(request.url)
     retry = bool(request.done) and not request.use_history
     parser = OutputParser(result, on_update, log, retry=retry)
@@ -515,10 +643,12 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
             if retry:
                 archive = temp / 'finished-before.txt'
                 archive.write_bytes(''.join(f'{line}\n' for line in request.done).encode())
-            args = build_command(request, fresh or home, temp, archive=archive)
+            args = build_command(request, fresh or home, temp, archive=archive, items=items)
             log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
             try:
-                result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+                with SLOTS.use(cancel):
+                    result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr,
+                                                   cancel=cancel)
             finally:
                 if fresh is not None:       # also after Cancel or an error, before the temp folder is deleted
                     _publish_copies(result, fresh, home, guard, request.url, on_update, log)
@@ -526,12 +656,6 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
         # Also after Cancel or an error: every file yt-dlp finished is in the folder and must be listed.
         if not request.new_copy:
             _record_files(result.files, guard, request.url, log)
-    if result.exit_code and not result.errors:
-        result.errors.append(f'yt-dlp exited with code {result.exit_code}; see the Technical log.')
-    elif not result.exit_code and not (result.files or result.errors or result.skipped or result.already
-                                       or any(i.status.startswith('Skipped') for i in result.items)):
-        # Success, but no file, no "already downloaded" and no error: yt-dlp's output has changed.
-        result.errors.append(UNREADABLE)
     return result
 
 
