@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.1 — 7 December 2026
+
+- The window appears a little sooner: about 0.36 s after the app starts instead of 0.38 s (measured on the Mac), and a song opened with the app starts about 0.02 s sooner too.
+- Why: while the window was being built, one part of the Settings page was briefly made into a separate, hidden window of its own. On Windows its Remove button was too. Now they are only shown once they are in the page.
+- Also measured, but not changed because it would not help: making the Activity log and the Download tool load later (the time just moved elsewhere). Building the pages you do not see first after the window appears would show it about 0.09 s sooner, but is not done yet: see the notes for the owner.
+
+---
+
 ## V6.05 — 7 December 2026
 
 The first song after the app starts begins sooner, especially with the equalizer on.
