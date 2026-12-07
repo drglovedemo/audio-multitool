@@ -81,3 +81,25 @@ def test_speed_settings(qtbot, isolated_settings):
     page.parallel_downloads.setValue(2)
     assert isolated_settings.get('parallel_files') == 5 and parallel.file_workers() == 5
     assert parallel.download_workers() == 2
+
+
+def test_warm_up_readies_every_tool_once_and_a_failing_one_is_only_logged(qtbot, monkeypatch):
+    """V6.05 (PERFORMANCE_AUDIT P2): app.main calls MainWindow.warm_up; tools that have warm_up() get ready early."""
+    win = MainWindow()
+    qtbot.addWidget(win)
+    calls, lines = [], []
+
+    class Ready:
+        def warm_up(self):
+            calls.append('ready')
+
+    class Broken:
+        def warm_up(self):
+            raise RuntimeError('no sound card')
+
+    monkeypatch.setattr(win, 'tool_widgets', {'broken': Broken(), 'ready': Ready(), 'plain': object()})
+    monkeypatch.setattr(win.sink, 'write', lines.append)
+    win.warm_up()
+    win.warm_up()                                       # the timer, the first song and the command line may all ask
+    assert calls == ['ready']
+    assert len(lines) == 1 and 'broken could not get ready early' in lines[0] and 'no sound card' in lines[0]

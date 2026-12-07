@@ -51,8 +51,8 @@ def make_tab(qtbot, isolated_settings, monkeypatch, fakes):
             backends.append(fakes.FakeBackend(fakes.Clock(speed=speed), on_change=on_change))
             return backends[-1]
 
-        monkeypatch.setattr(tab, '_create_output', lambda: output.AudioOutput(
-            tab, backend_factory=backend_factory, decoder=decoder or fakes.FakeDecoder))
+        monkeypatch.setattr(tab, '_create_output', lambda: output.AudioOutput(      # as the page makes it
+            tab, backend_factory=backend_factory, decoder=decoder or fakes.FakeDecoder, preload_eq=False))
         tab.backends = backends
         made.append(tab)
         return tab
@@ -648,3 +648,55 @@ def test_a_failed_read_of_opened_songs_does_not_block_later_opens(make_tab, monk
     assert len(reads) == 2                                   # the next open is read, not stuck behind the failure
     reads[1][0]((songs('good.mp3'), []))
     assert playing_title(tab) == 'good'
+
+
+def test_warm_up_starts_the_engine_without_opening_the_output(qtbot, make_tab, monkeypatch):
+    """V6.05 (PERFORMANCE_AUDIT P2): the sound thread is ready before the first Play; no device is opened (Bluetooth
+    headphones are not woken) and the equalizer's maths load early only while the EQ is on."""
+    loads = []
+    monkeypatch.setattr(output, '_preload_eq', lambda: loads.append('eq'))
+    tab = make_tab()
+    monkeypatch.setattr(tab.eq_panel, 'on', lambda: False)
+    tab.warm_up()
+    engine = tab.audio
+    assert engine is not None
+    qtbot.waitUntil(lambda: len(tab.backends) == 1)     # the sound thread made its backend
+    qtbot.wait(50)
+    assert tab.backends[0].opened == [] and tab.state == 'stopped'
+    assert loads == []                                  # EQ off: numpy and scipy wait for the first Play
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: tab.state == 'playing')
+    assert tab.audio is engine and len(tab.backends) == 1
+    qtbot.waitUntil(lambda: loads == ['eq'])            # from the first Play on, as before
+
+
+def test_warm_up_loads_the_equalizer_early_when_it_is_on(qtbot, make_tab, monkeypatch):
+    loads = []
+    monkeypatch.setattr(output, '_preload_eq', lambda: loads.append('eq'))
+    tab = make_tab()
+    monkeypatch.setattr(tab.eq_panel, 'on', lambda: True)
+    tab.warm_up()
+    qtbot.waitUntil(lambda: loads == ['eq'])
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: tab.state == 'playing')
+    qtbot.wait(50)
+    assert loads == ['eq']                              # once only
+
+
+def test_the_engine_loads_the_equalizer_only_when_asked(qtbot, fakes, monkeypatch):
+    loads = []
+    monkeypatch.setattr(output, '_preload_eq', lambda: loads.append('eq'))
+    engine = output.AudioOutput(backend_factory=lambda on_change: fakes.FakeBackend(fakes.Clock()),
+                                decoder=fakes.FakeDecoder, preload_eq=False)
+    try:
+        qtbot.wait(50)
+        assert loads == []
+        engine.preload_eq()
+        engine.preload_eq()
+        qtbot.waitUntil(lambda: loads == ['eq'])
+        qtbot.wait(50)
+        assert loads == ['eq']
+    finally:
+        engine.close()

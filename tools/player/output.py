@@ -623,10 +623,12 @@ class AudioOutput(QObject):
     rate_changed = Signal(int)           # the sample rate of the output that was opened (V5.0: bands too high are off)
     _shutdown = Signal()
 
-    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None):
+    def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True):
         super().__init__(parent)
         self._feeder = Feeder(None, decoder=decoder, log=log)
-        threading.Thread(target=_preload_eq, name='player-eq-import', daemon=True).start()
+        self._eq_loading = False
+        if preload_eq:
+            self.preload_eq()
         self._thread = QThread()
         self._thread.setObjectName('player-sound')
         self._worker = _SoundThreadWorker(self._feeder, backend_factory)
@@ -636,6 +638,13 @@ class AudioOutput(QObject):
         self._shutdown.connect(self._worker.shutdown, Qt.ConnectionType.BlockingQueuedConnection)
         self._thread.started.connect(self._worker.setup)
         self._thread.start(QThread.Priority.TimeCriticalPriority)
+
+    def preload_eq(self):
+        """Start loading the equalizer's maths (numpy and scipy, ~0.3 s) on a background thread, once, so the sound
+        thread rarely waits for it. The Player calls it at the first Play, or earlier when the EQ is on (V6.05)."""
+        if not self._eq_loading:
+            self._eq_loading = True
+            threading.Thread(target=_preload_eq, name='player-eq-import', daemon=True).start()
 
     @property
     def position(self) -> float:
