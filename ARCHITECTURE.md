@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.75 (7 December 2026, opened songs start without waiting).
+Last updated: V5.8 (7 December 2026, performance audit; see PERFORMANCE_AUDIT.md).
 
 ---
 
@@ -105,6 +105,13 @@ audio-multitool/
 ├── CLAUDE.md                Short instructions for AI sessions (points here)
 ├── AGENTS.md                The same project instructions for Codex; keep aligned with CLAUDE.md
 ├── PLAYER_ROADMAP.md        Completed Player/EQ plan and findings (phases 0-6 merged; retain as history; phase 7 optional)
+├── PERFORMANCE_AUDIT.md     Speed measurements (V5.75) and the ranked list of speed-ups still to do (P1-P7)
+├── perf/                    Measuring tools for that audit (not part of the app, not run by the tests)
+│   ├── bench.py             Start-up, every tool's work, EQ CPU, window freezes, memory; writes perf/results-<system>.json
+│   ├── memory.py            Peak memory of the process (Mac and Windows)
+│   ├── results-darwin.json  The Mac baseline at V5.75
+│   └── open_timing/         drive.py (open → first sound, app closed/open), verify.py (several songs: no interruption,
+│                            order), probe/sitecustomize.py (the timing probe, loaded only through PYTHONPATH)
 ├── .gitattributes           All text files LF (except .bat/.ps1 CRLF)
 ├── .gitignore               No caches, .venv, settings, shortcuts (.lnk, .app), icons, or any audio/video/image files
 ├── .github/workflows/tests.yml  Runs the tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
