@@ -15,6 +15,7 @@ No change to how the app works.
 
 - The project notes were checked against the app and brought up to date: the newest download features, the test results, and the rule for when finished changes are merged.
 - The README now mentions that YouTube playlists download several songs at a time.
+- New rule in the project notes: changes that only touch notes and documents are not tested before they are saved.
 
 ---
 
