@@ -9,6 +9,60 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.2 — 7 December 2026
+
+A few quiet animations where things used to jump.
+
+- **The cover fades** from one song's to the next, instead of blinking empty while the new one is read.
+- **Big view and List view** fade in the part that appears.
+- **Show / Hide equalizer** opens and closes the sliders smoothly, so the song list slides instead of jumping.
+- **Presets, Reset and Standard bands** move the slider handles to their new places instead of making them jump (the sound changes at once; only the drawing moves). A slider you are dragging never moves by itself.
+- **Activity** slides open and closed.
+- The small **Pause/Play** control at the bottom fades in when a song starts while you are on another page.
+- Every animation takes a fifth to a quarter of a second, slows down gently at the end and never bounces. Pressing a button again half-way turns it round from where it is.
+- **Settings → Animations → Use animations** switches them all off. They are also off when your computer is set to reduce motion (macOS: Accessibility → Display → Reduce motion; Windows: Accessibility → Visual effects → Animation effects).
+
+---
+
+## V5.1 — 7 December 2026
+
+Audio Multitool can be the app that opens your audio files, instead of VLC.
+
+- **Settings → Open audio files with Audio Multitool → Set up** makes the app a choice in "Open with" for audio files (.mp3, .flac, .wav, .m4a, .ogg, .opus and the other audio types; not videos). Then you pick it once yourself: on Windows, right-click a song → Open with → Choose another app → Audio Multitool → Always; on a Mac, Get Info (⌘I) → Open with → Audio Multitool → Change All…. The README has the steps. Neither system lets an app make itself the default, and the app never changes a default on its own.
+- **Opening songs plays them.** A song you open this way plays in the Player at once, and the Player comes to the front. If you open several together, the first plays and the rest queue after it in name order.
+- **Only one window.** If the app is already open, the songs go to that window instead of opening a second one. Opening the app again just brings its window forward.
+- `run.pyw song.mp3` (and the shortcut with a song) now plays the song in the Player; anything that isn't an audio file still goes to Library & Tags.
+- On Windows, **Remove** in the same place takes the app off "Open with" again. If you move the project folder, press Set up again.
+- Not checked on a real Windows computer yet: whether Windows' "Open with" list shows the name "Audio Multitool" (rather than "Python") and its icon.
+
+---
+
+## V5.0 — 7 December 2026
+
+The equalizer can have your own bands, and its limiter can be switched off.
+
+- **3 to 20 bands.** Under each slider there is now a box with its frequency. Type a new one (62, 62 Hz, 1.5k, 1500 or 1.5 kHz, from 20 Hz to 20 kHz) and press Enter: the band moves there, keeps its setting, and the sliders sort themselves from low to high again. A frequency the equalizer can't use, or one another band already has, is explained under the sliders and the old one comes back.
+- **Add band** adds a band at 0 dB at a free frequency. **Remove** takes away the band you last clicked or typed in (its button says which, for example "Remove 1.5 kHz"). You can have 3 to 20 bands; at the limits the buttons are greyed and say why. These buttons show while the sliders are open. With many bands, the sliders scroll sideways inside the equalizer, so the page doesn't get wider.
+- **Standard bands** goes back to the usual ten (31 Hz to 16 kHz), keeping roughly the same shape. **Presets** also work on your own bands: they follow the same curve at your frequencies. On the standard ten they are exactly as before. Reset still puts every slider at 0.
+- **No clicks.** Adding, removing or moving a band while a song plays fades the change in over a twentieth of a second, like moving a slider.
+- **Limiter.** The **Limiter** box (ticked by default) keeps loud parts from going past the maximum, where they would sound harshly distorted. It works only while the equalizer is on. Unticking it asks first; while it is off, an amber note says "Limiter off: loud parts can distort". Switching it on or off fades over a twentieth of a second, so it doesn't click either.
+- If a band is too high for your current sound output (for example 20 kHz on an output running at 44.1 kHz), a note under the sliders says it is switched off there.
+- Your bands and the limiter setting are remembered. Your current ten sliders carry over unchanged.
+
+---
+
+## V4.9 — 7 December 2026
+
+The Player has a big "now playing" view.
+
+- **Big view.** Press **Big view** next to Edit tags (or Ctrl+B, ⌘B on a Mac). The cover fills the free space as a large square and grows with the window. The title, artist and album each get their own line in large text. Long names wrap onto a second line and then end in "…"; point at them to read the whole name. The song list, the equalizer and the add/remove buttons are hidden. Play, pause, next, shuffle, repeat, the seek bar, volume, Edit tags and the status line stay. **List view** (or Ctrl+B again) brings everything back.
+- **It stays sharp.** The cover is redrawn from the full-size picture every time the window changes size. A song without a cover shows a plain square of the same size.
+- **An empty list is not a dead end.** In big view, Add files… and Add folder… stay visible while the list is empty, and dropping songs on the window still works.
+- **Remembered.** The Player opens in the view you used last.
+- **Fixed:** a song with a very long artist or album name made the Player page wider than a small window, so the list needed scrolling sideways. The line now ends in "…" instead.
+
+---
+
 ## V4.8 — 7 December 2026
 
 The ninth and last part of the UI audit: Convert is simpler, BPM & Key says exactly what it copies, and changing the output folder is safer.

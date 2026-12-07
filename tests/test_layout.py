@@ -198,3 +198,75 @@ def test_a_flow_row_wraps_instead_of_cutting_buttons(qtbot, styled):
     qtbot.wait(20)
     assert all(b.width() >= b.sizeHint().width() for b in buttons)
     assert len({b.y() for b in buttons}) > 1
+
+
+# ---------- the Player's big view (V4.9) ----------
+
+@pytest.mark.parametrize('size', [(960, 600), (1440, 900)])
+@pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
+def test_the_players_big_view_fits_small_and_large_windows(qtbot, qapp, monkeypatch, size, scale):
+    """The big view at the smallest and the usual window, also with 30% wider text: no sideways or up-down scrolling,
+    no cut-off button, the cover a square that grows with the window, and a long title on at most two lines."""
+    from pathlib import Path
+    from tools.player import logic
+    from tools.player.nowplaying import COVER_MIN
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
+    try:
+        monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+        win = MainWindow()
+        qtbot.addWidget(win)
+        win.resize(*size)
+        win.show()
+        qtbot.waitExposed(win)
+        tab = win.tool_widgets['player']
+        win.show_tool('player')
+        song = logic.PlayerTrack(Path('/m/a.mp3'), 'A Song Title Long Enough To Need Two Lines In The Big View ' * 2,
+                                 'Artist', 'Album', 200.0)
+        tab.queue.add([song])
+        tab._refill()
+        tab._show_now_playing(song)
+        tab.set_big_view(True)
+        qtbot.wait(50)
+        assert win.width() == size[0], too_wide(win)
+        assert tab.scroll.horizontalScrollBar().maximum() == 0
+        assert tab.scroll.verticalScrollBar().maximum() == 0
+        assert cut_off(tab) == []
+        side = tab.big_cover.square().width()
+        assert side >= COVER_MIN and (size[0] < 1440 or side > 400)
+        assert tab.big_title.text().count('\n') <= 1
+    finally:
+        qapp.setStyleSheet(old)
+
+
+# ---------- the equalizer with up to 20 bands (V5.0) ----------
+
+@pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
+def test_twenty_equalizer_bands_scroll_inside_the_panel_at_960_by_600(qtbot, qapp, monkeypatch, scale):
+    """20 bands do not fit 960 px: the band block scrolls sideways inside the panel, the page never does, the header
+    wraps and no button is cut off (also with the limiter's note showing and 30% wider text)."""
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
+    try:
+        monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+        win = MainWindow()
+        qtbot.addWidget(win)
+        win.resize(960, 600)
+        win.show()
+        qtbot.waitExposed(win)
+        win.show_tool('player')
+        panel = win.tool_widgets['player'].eq_panel
+        panel.toggle_button.click()
+        for _ in range(10):                      # up to twenty (bounded: a broken button must fail, not hang)
+            panel.add_button.click()
+        panel._show_limiter(False)
+        panel._update_limiter()
+        qtbot.wait(50)
+        tab = win.tool_widgets['player']
+        assert len(panel.freqs()) == 20 and win.width() == 960, too_wide(win)
+        assert tab.scroll.horizontalScrollBar().maximum() == 0
+        assert panel.bands_scroll.horizontalScrollBar().maximum() > 0
+        assert panel.limiter_note.isVisible() and cut_off(tab) == []
+        assert all(column.width() >= 52 for column in panel.columns[:20])
+    finally:
+        qapp.setStyleSheet(old)

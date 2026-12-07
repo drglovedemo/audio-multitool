@@ -26,6 +26,9 @@ DEFAULTS = {
     # Browser whose sign-in yt-dlp may use (a name from system.COOKIE_BROWSERS); '' = none.
     # Only the name is stored, never any sign-in data.
     'cookies_browser': '',
+    # Small animations that soften things appearing or moving (core.motion, V5.2); off also when the computer asks
+    # for reduced motion.
+    'animations': True,
 }
 
 

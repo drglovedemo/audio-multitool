@@ -14,6 +14,10 @@ ALT_KEY = 'Option' if IS_MAC else 'Alt'                # the key Qt calls Alt
 # The command that installs deno (yt-dlp needs it for YouTube), shown when it is missing.
 DENO_INSTALL = 'brew install deno' if IS_MAC else 'winget install DenoLand.Deno'
 
+# macOS's Launch Services tool: registers an app's document types so Finder offers it in "Open with" (V5.1).
+LSREGISTER = ('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/'
+              'lsregister')
+
 # Trusted web certificates that come with macOS. Python from python.org has none of its own until its
 # "Install Certificates" step is run, so every https download would fail with CERTIFICATE_VERIFY_FAILED.
 MAC_CERTIFICATES = '/etc/ssl/cert.pem'

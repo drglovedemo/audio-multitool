@@ -64,9 +64,9 @@ def test_time_text():
 
 
 def test_remembered_settings_are_always_valid(isolated_settings):
-    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off'}
-    logic.save_options(volume=250, shuffle='yes', repeat='sideways')
-    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off'}
+    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off', 'big_view': False}
+    logic.save_options(volume=250, shuffle='yes', repeat='sideways', big_view='yes')
+    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off', 'big_view': False}
     logic.save_options(volume='loud')
     assert logic.options()['volume'] == 80
 

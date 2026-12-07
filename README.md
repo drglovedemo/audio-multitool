@@ -19,8 +19,8 @@ For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists c
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
 | **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
 | **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. |
-| **Player** | Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. The **Play** and **Add to queue** buttons and right-click entries in Download, Library & Tags, Convert and BPM & Key send songs here without switching pages. A **10-band equalizer** (31 Hz to 16 kHz, plus or minus 12 dB) works live while a song plays: sliders, ready-made presets (Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness), an on/off switch and Reset. Press **Show equalizer** to see the sliders. It changes only what you hear, never the files. If you unplug your headphones or change the sound output, the music moves to the computer's new output; if there is none left, it pauses and **Play** carries on from the same place. |
-| **Settings** | Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
+| **Player** | Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. The **Play** and **Add to queue** buttons and right-click entries in Download, Library & Tags, Convert and BPM & Key send songs here without switching pages. A live **equalizer** (plus or minus 12 dB per band) works while a song plays: sliders, ready-made presets (Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness), an on/off switch and Reset. Press **Show equalizer** to see the sliders. It starts with ten bands (31 Hz to 16 kHz); **Add band** and **Remove** (the band you last clicked) let you have 3 to 20, and you can type any frequency from 20 Hz to 20 kHz in the box under a slider (62, 1.5k, 1500 or 1.5 kHz all work). **Standard bands** goes back to the ten. The **Limiter** keeps loud parts from distorting; you can switch it off (the app asks first). It changes only what you hear, never the files. **Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The Player remembers which view you used. If you unplug your headphones or change the sound output, the music moves to the computer's new output; if there is none left, it pauses and **Play** carries on from the same place. |
+| **Settings** | Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), **Use animations**, **Open audio files with Audio Multitool**, a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
 Files can be passed between tools with the **Send to** buttons. They send what the list shows: the selected rows, or every row if none is selected (the button says which). If the other tool is busy, nothing is sent and the app says so.
 
@@ -57,6 +57,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Space | Play / pause (Player) |
 | Left / Right | Back / forward 5 seconds (Player) |
 | Enter | Play the selected song (Player); opens or closes a selected folder |
+| Ctrl+B | Big view / List view (Player) |
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
 | Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
@@ -124,6 +125,24 @@ To start with the console visible (to see errors): `.venv/bin/python -m app.main
 
 When setting up another computer, repeat its setup steps to create a new `.venv` and launcher;
 do not copy those from the other computer. Your music and settings are kept separately from git.
+
+## Open audio files with Audio Multitool (instead of VLC)
+
+You can make Audio Multitool the app that opens your audio files. Double-clicking a song, or choosing several and opening them together, plays them in the Player: the first starts at once and the others queue after it, in name order. If the app is already open, the songs go to that window (it never opens a second one). Only audio files are offered: .mp3, .m4a, .m4b, .aac, .flac, .ogg, .oga, .opus, .wav, .aif, .aiff, .wma, .wv, .ape, .tta, .ac3, .eac3, .dts, .mka, .caf, .amr, .au, .w64, .mpc and .alac. Videos are not, so they keep opening in VLC.
+
+Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
+
+**Windows**
+1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. Windows' Default apps page opens.
+2. In File Explorer, right-click an audio file (for example an .mp3) → **Open with** → **Choose another app** → **Audio Multitool** → **Always**. Repeat for each file type you want (.flac, .wav…).
+3. To undo: **Settings → Remove** in the app, then pick another app in step 2.
+
+**Mac**
+1. In the app: **Settings → Open audio files with Audio Multitool → Set up**. This makes **Audio Multitool.app** in the project folder again, now able to open audio files.
+2. In Finder, select an audio file, press **⌘I** (Get Info) → **Open with** → choose **Audio Multitool** → **Change All…** → **Continue**. Repeat for each file type you want.
+3. To undo: choose another app in step 2.
+
+If you move or rename the project folder or recreate `.venv`, press **Set up** again (as with the shortcut).
 
 ## Command line
 

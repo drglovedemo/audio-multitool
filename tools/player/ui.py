@@ -10,20 +10,21 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
                                QStyle, QToolTip, QVBoxLayout, QWidget)
 
-from core import icons, media, tags, theme
+from core import icons, media, motion, tags, theme
 from core.folders import folder_title
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role
+from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
 
 from . import logic
 from core.columns import Columns
 
 from .eq_ui import EqPanel
+from .nowplaying import CoverView, LinesLabel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
@@ -33,6 +34,7 @@ RESTART_AFTER = 3.0                 # Previous restarts the song when it has pla
 COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 NO_SONGS = 'Add songs to the list first.'
+BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 
 
 def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
@@ -104,6 +106,16 @@ class SeekSlider(QSlider):
             event.accept()
 
 
+class _Content(QWidget):
+    """The page inside its scroll area. Once something on the page wraps (the equalizer's header row, the now-playing
+    text), the scroll area sizes the page by its *preferred* height for the width, so the list could not give up the room
+    it prefers (192 px) down to its minimum (170 px) and the page scrolled on a small window (2 px on Windows' taller
+    controls). This makes the page ask only for the height its parts need at their minimum."""
+
+    def heightForWidth(self, width: int) -> int:
+        return self.layout().totalMinimumHeightForWidth(width)
+
+
 class _Relay(QObject):
     cover = Signal(object, object)          # the song, the picture bytes (or None)
 
@@ -143,14 +155,16 @@ class PlayerTab(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        content = QWidget()
+        content = _Content()
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
-        top = QHBoxLayout()
+        self.add_row = QWidget()                    # hidden in the big view while the list has songs
+        top = QHBoxLayout(self.add_row)
+        top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
@@ -162,33 +176,51 @@ class PlayerTab(QWidget):
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list and stop. Nothing is deleted.')
         top.addWidget(self.clear_button)
         top.addStretch()
-        layout.addLayout(top)
+        layout.addWidget(self.add_row)
 
         # now playing
         now = QHBoxLayout()
         now.setSpacing(16)
-        self.cover = QLabel()
+        self.cover = CoverView()                    # scaled from the full-size picture, cross-fades (V5.2)
         self.cover.setFixedSize(COVER_SIZE, COVER_SIZE)
-        self.cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover.setProperty('role', 'panel')
-        self.cover.setAccessibleName('Cover of the song playing')
         now.addWidget(self.cover)
-        words = QVBoxLayout()
+        self.now_words = QWidget()                  # the small cover and these words give way to the big view
+        words = QVBoxLayout(self.now_words)
+        words.setContentsMargins(0, 0, 0, 0)
         words.setSpacing(2)
-        self.title_label = label('Nothing playing', 'title')
-        self.title_label.setAccessibleName('Song playing')
-        self.title_label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        # one line each, ending in "…" when too long (a long name used to push the page wider than the window)
+        self.title_label = LinesLabel('title', 1, 'Song playing', Qt.AlignmentFlag.AlignLeft)
         words.addStretch()
         words.addWidget(self.title_label)
-        self.detail_label = label('', 'dim')
-        self.detail_label.setAccessibleName('Artist and album')
+        self.detail_label = LinesLabel('dim', 1, 'Artist and album', Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.detail_label)
         words.addStretch()
-        now.addLayout(words, 1)
+        now.addWidget(self.now_words, 1)
+        now.addStretch()                            # takes the room when the words are hidden (big view)
         self.edit_button = button('Edit tags', self.edit_tags, 'ghost',
                                   'Open this song in Library & Tags to change its tags or cover.')
         now.addWidget(self.edit_button, 0, Qt.AlignmentFlag.AlignBottom)
+        self.view_button = button('Big view', self.toggle_big_view, 'ghost')
+        add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
+        now.addWidget(self.view_button, 0, Qt.AlignmentFlag.AlignBottom)
         layout.addLayout(now)
+
+        # the big view: the cover as large as the room allows, then title, artist and album on lines of their own
+        self.big_panel = QWidget()
+        big = QVBoxLayout(self.big_panel)
+        big.setContentsMargins(0, 0, 0, 0)
+        big.setSpacing(4)
+        self.big_cover = CoverView()
+        big.addWidget(self.big_cover, 1)
+        big.addSpacing(8)
+        self.big_title = LinesLabel('big_title', 2, 'Song playing')
+        self.big_artist = LinesLabel('big', 2, 'Artist')
+        self.big_album = LinesLabel('big_dim', 2, 'Album')
+        for widget in (self.big_title, self.big_artist, self.big_album):
+            big.addWidget(widget)
+        self.big_panel.setVisible(False)
+        layout.addWidget(self.big_panel, 1)
+        self._cover_image = QImage()            # the full-size cover of the song playing (both views scale from it)
 
         # transport
         transport = QHBoxLayout()
@@ -240,7 +272,8 @@ class PlayerTab(QWidget):
 
         # equalizer
         remembered = logic.eq_options()
-        self.eq_panel = EqPanel(remembered['gains'], remembered['on'])
+        self.eq_panel = EqPanel(remembered['gains'], remembered['on'], freqs=remembered['freqs'],
+                                limiter=remembered['limiter'])
         self.eq_panel.changed.connect(self._eq_changed)
         layout.addWidget(self.eq_panel)
 
@@ -268,7 +301,9 @@ class PlayerTab(QWidget):
 
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
-        self._update_buttons()
+        self.big_view = saved['big_view']
+        self._show_now_playing(None)
+        self._apply_view(animate=False)             # never animate at start-up
 
     # ----- small builders -----
     def _icon_button(self, name, text, slot):
@@ -426,8 +461,9 @@ class PlayerTab(QWidget):
             self.audio.ended.connect(self._song_ended)
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
+            self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
             self.audio.set_volume(self.volume_slider.value() / 100)
-            self.audio.set_eq(*self.eq_panel.state())
+            self._send_eq()
             QApplication.instance().aboutToQuit.connect(self.shutdown)
         return self.audio
 
@@ -567,20 +603,31 @@ class PlayerTab(QWidget):
 
     # ----- what is shown -----
     def _show_now_playing(self, track):
+        same = track is not None and track is getattr(self, '_shown_track', None)
+        self._shown_track = track
+        if not same:                            # the same song again (repeat one, Previous) keeps its cover
+            self._cover_image = QImage()
+            if track is None or not track.has_cover:
+                for view in (self.cover, self.big_cover):
+                    view.set_image(None, animate=track is not None)
+            # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
+        self.big_title.set_full_text(track.title if track is not None else 'Nothing playing')
+        self.big_artist.set_full_text(track.artist if track is not None else '')
+        self.big_album.set_full_text(track.album if track is not None else '')
+        self.big_artist.setVisible(bool(self.big_artist.full_text()))
+        self.big_album.setVisible(bool(self.big_album.full_text()))
         if track is None:
-            self.title_label.setText('Nothing playing')
-            self.detail_label.setText('')
-            self.cover.clear()
+            self.title_label.set_full_text('Nothing playing')
+            self.detail_label.set_full_text('')
             self.total_label.setText('')
             self.seek_slider.setRange(0, 0)
             self.elapsed_label.setText('0:00')
         else:
-            self.title_label.setText(track.title)
-            self.detail_label.setText(' · '.join(part for part in (track.artist, track.album) if part))
+            self.title_label.set_full_text(track.title)
+            self.detail_label.set_full_text(' · '.join(part for part in (track.artist, track.album) if part))
             self.total_label.setText(logic.time_text(track.length))
             self.seek_slider.setRange(0, int((track.length or 0) * 1000))
-            self.cover.clear()
-            if track.has_cover:
+            if not same and track.has_cover:
                 self._load_cover(track)
         self._update_buttons()
 
@@ -600,14 +647,9 @@ class PlayerTab(QWidget):
         if track is not self.queue.current:
             return
         image = QImage.fromData(data) if data else QImage()
-        if image.isNull():
-            self.cover.clear()
-            return
-        side = COVER_SIZE * self.devicePixelRatioF()
-        pixmap = QPixmap.fromImage(image.scaled(int(side), int(side), Qt.AspectRatioMode.KeepAspectRatio,
-                                                Qt.TransformationMode.SmoothTransformation))
-        pixmap.setDevicePixelRatio(self.devicePixelRatioF())
-        self.cover.setPixmap(pixmap)
+        self._cover_image = image
+        for view in (self.cover, self.big_cover):
+            view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
 
     def _update_buttons(self):
         playing = self.state in ('playing', 'connecting')
@@ -619,6 +661,7 @@ class PlayerTab(QWidget):
                        self.clear_button):
             widget.setEnabled(has_songs)
         self.edit_button.setEnabled(self.queue.current is not None)
+        self.add_row.setVisible(not self.big_view or not has_songs)     # the big view never hides how to add songs
         self.seek_slider.setEnabled(self.queue.current is not None and self.seek_slider.maximum() > 0)
         self._style_toggle(self.shuffle_button, self.queue.shuffle)
         self._style_toggle(self.repeat_button, self.queue.repeat != logic.REPEAT_OFF,
@@ -638,6 +681,33 @@ class PlayerTab(QWidget):
 
     def _style_toggle(self, widget, on, name=None):
         widget.setIcon(icon(name or widget.property('icon_name'), theme.PRIMARY if on else theme.DIM))
+
+    # ----- the big "now playing" view -----
+    def toggle_big_view(self):
+        self.set_big_view(not self.big_view)
+
+    def set_big_view(self, big: bool):
+        """The big view (cover as large as the room allows, the list and the equalizer hidden) or the normal one.
+        Remembered between runs. The add buttons stay while the list is empty, so an empty big view is never a trap."""
+        self.big_view = bool(big)
+        logic.save_options(big_view=self.big_view)
+        self._apply_view(animate=True)
+
+    def _apply_view(self, animate: bool = True):
+        big = self.big_view
+        for widget in (self.cover, self.now_words, self.eq_panel, self.table):
+            widget.setVisible(not big)
+        self.big_panel.setVisible(big)
+        if animate:                                 # what just appeared fades in (V5.2); the rest is already there
+            for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.table)):
+                motion.fade_in(widget, duration=motion.NORMAL)
+        text = 'List view' if big else 'Big view'
+        tip = ('Show the song list and the equalizer again.' if big else
+               'Show the cover large and hide the song list and the equalizer.')
+        self.view_button.setText(text)
+        self.view_button.setAccessibleName(text)
+        self.view_button.setToolTip(f'{tip}\nShortcut: {shortcut_text(BIG_VIEW_KEYS)}')
+        self._update_buttons()
 
     # ----- shuffle, repeat, volume -----
     def toggle_shuffle(self):
@@ -660,13 +730,18 @@ class PlayerTab(QWidget):
         logic.save_options(volume=self.volume_slider.value())
 
     # ----- equalizer -----
-    def _eq_changed(self, gains, on):
+    def _eq_changed(self, _gains, _on):
         if self.audio is not None:
-            self.audio.set_eq(gains, on)
+            self._send_eq()
         self._eq_timer.start()                  # saved a moment after the sliders stop moving
 
+    def _send_eq(self):
+        panel = self.eq_panel
+        self.audio.set_eq(panel.gains(), panel.on(), panel.freqs(), panel.limiter())
+
     def _save_eq(self):
-        logic.save_eq(self.eq_panel.on(), self.eq_panel.gains())
+        panel = self.eq_panel
+        logic.save_eq(panel.on(), panel.gains(), panel.freqs(), panel.limiter())
 
     # ----- other tools -----
     def edit_tags(self):

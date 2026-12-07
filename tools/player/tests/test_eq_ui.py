@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from core import settings
 from tools.player import ui, eq_presets, eq_ui, logic
@@ -142,7 +143,8 @@ def test_the_sliders_are_remembered_between_runs(qtbot, make_tab):         # noq
     assert tab.eq_panel.gains() == [0] * 10 and tab.eq_panel.on()          # first run: flat, on
     tab.eq_panel.sliders[1].setValue(5)
     tab.eq_panel.on_off.buttons['off'].click()
-    qtbot.waitUntil(lambda: logic.eq_options() == {'on': False, 'gains': [0, 5, 0, 0, 0, 0, 0, 0, 0, 0]}, timeout=3000)
+    qtbot.waitUntil(lambda: logic.eq_options() == {'on': False, 'gains': [0, 5, 0, 0, 0, 0, 0, 0, 0, 0],
+                                                   'freqs': list(eq_presets.BANDS), 'limiter': True}, timeout=3000)
     other = make_tab()
     assert other.eq_panel.gains() == [0, 5, 0, 0, 0, 0, 0, 0, 0, 0] and not other.eq_panel.on()
     assert other.eq_panel.preset_box.currentText() == 'Custom'
@@ -168,7 +170,8 @@ def test_damaged_settings_fall_back_to_flat(saved):
 
 def test_remembered_gains_are_made_whole_and_kept_within_12_db():
     settings.current().update_section('player', eq_gains=[20, -20, 2.4, 2.6, 0, 0, 0, 0, 0, 0], eq_on=False)
-    assert logic.eq_options() == {'on': False, 'gains': [12, -12, 2, 3, 0, 0, 0, 0, 0, 0]}
+    assert logic.eq_options() == {'on': False, 'gains': [12, -12, 2, 3, 0, 0, 0, 0, 0, 0],
+                                  'freqs': list(eq_presets.BANDS), 'limiter': True}
 
 
 def test_the_sound_engine_gets_the_sliders_when_it_starts_and_when_they_move(qtbot, make_tab):   # noqa: F811
@@ -200,3 +203,203 @@ def test_the_equalizer_row_and_sliders_fit_the_smallest_window(qtbot, make_tab):
     tab.eq_panel.toggle_button.click()                                    # sliders hidden: everything fits again
     qtbot.wait(50)
     assert tab.scroll.verticalScrollBar().maximum() == 0
+
+
+# ----- V5.0: 3 to 20 bands at typed frequencies, and the limiter -----
+
+def type_in(qtbot, box, text):
+    """Type into a band's frequency box the way a person does, and press Enter."""
+    box.setFocus()
+    box.selectAll()
+    qtbot.keyClicks(box, text)
+    qtbot.keyClick(box, Qt.Key.Key_Return)
+
+
+@pytest.fixture
+def open_panel(qtbot, panel):
+    panel.toggle_button.click()
+    panel.resize(700, 300)
+    panel.show()
+    qtbot.waitExposed(panel)
+    panel.activateWindow()
+    return panel
+
+
+def test_add_band_adds_one_at_0_db_at_a_free_frequency_up_to_twenty(open_panel):
+    panel = open_panel
+    assert panel.add_button.isVisible() and panel.add_button.isEnabled()
+    panel.add_button.click()
+    assert len(panel.freqs()) == 11 and panel.freqs() == sorted(panel.freqs())
+    new = (set(panel.freqs()) - set(eq_presets.BANDS)).pop()
+    assert panel.gains()[panel.freqs().index(new)] == 0
+    assert panel.heard[-1] == ([0] * 11, True) and panel.remove_button.text() == f'Remove {eq_ui.frequency_text(new, True)}'
+    for _ in range(10):                          # up to twenty (bounded: a broken button must fail, not hang)
+        panel.add_button.click()
+    assert len(panel.freqs()) == 20 == len(set(panel.freqs()))
+    assert not panel.add_button.isEnabled() and panel.add_button.toolTip() == eq_ui.ADD_FULL   # greyed, plain reason
+
+
+def test_remove_band_removes_the_band_last_touched_down_to_three(qtbot, open_panel):
+    panel = open_panel
+    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == eq_ui.REMOVE_PICK
+    QTest.mouseClick(panel.sliders[1], Qt.MouseButton.LeftButton, pos=panel.sliders[1].rect().center())
+    assert panel.remove_button.text() == 'Remove 62 Hz' and panel.remove_button.isEnabled()
+    panel.heard.clear()
+    panel.remove_button.click()
+    assert 62 not in panel.freqs() and len(panel.freqs()) == 9 and len(panel.heard[-1][0]) == 9
+    assert not panel.remove_button.isEnabled()                            # nothing picked any more
+    for _ in range(6):                                                    # down to three
+        QTest.mouseClick(panel.sliders[0], Qt.MouseButton.LeftButton, pos=panel.sliders[0].rect().center())
+        panel.remove_button.click()
+    assert len(panel.freqs()) == 3
+    QTest.mouseClick(panel.sliders[0], Qt.MouseButton.LeftButton, pos=panel.sliders[0].rect().center())
+    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == eq_ui.REMOVE_FEW
+
+
+def test_a_typed_frequency_moves_the_band_and_the_box_keeps_the_focus(qtbot, open_panel):
+    panel = open_panel
+    panel.sliders[5].setValue(4)                                          # the 1 kHz band at +4
+    panel.heard.clear()
+    type_in(qtbot, panel.columns[5].box, '3.2 kHz')
+    assert panel.freqs() == [31, 62, 125, 250, 500, 2000, 3200, 4000, 8000, 16000]
+    assert panel.gains() == [0, 0, 0, 0, 0, 0, 4, 0, 0, 0]               # its gain went with it
+    focused = QApplication.focusWidget()
+    assert focused is panel.columns[6].box and focused.text() == '3.2k'  # sorted again, focus kept
+    assert panel.heard == [([0, 0, 0, 0, 0, 0, 4, 0, 0, 0], True)] and not panel.band_note.isVisible()
+    assert panel.standard_button.isEnabled()
+
+
+@pytest.mark.parametrize('text, says', [('abc', '“abc” is not a frequency'), ('5', '5 Hz is outside'),
+                                        ('2k', 'Another band already uses 2 kHz')])
+def test_a_wrong_or_taken_frequency_is_explained_and_the_old_one_comes_back(qtbot, open_panel, text, says):
+    panel = open_panel
+    panel.heard.clear()
+    type_in(qtbot, panel.columns[5].box, text)
+    assert says in panel.band_note.text() and panel.band_note.isVisible()
+    assert panel.columns[5].box.text() == '1k' and panel.freqs() == list(eq_presets.BANDS)
+    assert panel.heard == []
+    type_in(qtbot, panel.columns[5].box, '1100')                          # a good one clears the note
+    assert not panel.band_note.isVisible() and 1100 in panel.freqs()
+
+
+def test_presets_follow_the_curve_on_other_bands_and_standard_bands_come_back(qtbot, open_panel):
+    panel = open_panel
+    type_in(qtbot, panel.columns[1].box, '45')
+    choose(panel, 'Bass boost')
+    assert panel.gains() == eq_presets.preset_gains('Bass boost', panel.freqs())
+    assert panel.preset_box.currentText() == 'Bass boost'
+    panel.reset()
+    assert panel.gains() == [0] * 10 and panel.freqs()[1] == 45           # Reset: all 0, bands kept
+    panel.sliders[1].setValue(6)
+    custom = (panel.freqs(), panel.gains())
+    panel.standard_button.click()
+    assert panel.freqs() == list(eq_presets.BANDS)
+    assert panel.gains() == [round(g) for g in eq_presets.interpolate(*custom, eq_presets.BANDS)]   # the same shape
+    assert panel.gains()[:3] == [0, 4, 0]                                # 45 Hz at +6: 62 Hz gets +4
+    assert not panel.standard_button.isEnabled() and panel.standard_button.toolTip() == eq_ui.STANDARD_ALREADY
+    choose(panel, 'Vocal')
+    assert panel.gains() == list(eq_presets.PRESETS['Vocal'])              # the ten bands: exactly as before
+
+
+def test_turning_the_limiter_off_asks_first_and_keep_it_on_changes_nothing(panel):
+    asked = []
+    panel.ask_limiter_off = asked.append                                  # stands in for the question
+    panel.limiter_switch.click()                                          # untick
+    assert len(asked) == 1 and panel.limiter() and panel.limiter_switch.isChecked()
+    assert panel.heard == [] and not panel.limiter_note.isVisibleTo(panel)        # "Keep it on": nothing happened
+    asked[0]()                                                            # "Turn limiter off"
+    assert not panel.limiter() and not panel.limiter_switch.isChecked()
+    assert panel.heard == [([0] * 10, True)] and panel.limiter_note.isVisibleTo(panel)
+    assert panel.limiter_note.text() == 'Limiter off: loud parts can distort'
+    assert panel.limiter_note.property('role') == 'warning'
+    panel.limiter_switch.click()                                          # turning it on: no question
+    assert len(asked) == 1 and panel.limiter() and not panel.limiter_note.isVisibleTo(panel)
+
+
+def test_the_limiter_works_only_while_the_eq_is_on_and_loading_it_asks_nothing(panel):
+    panel.ask_limiter_off = lambda yes: pytest.fail('no question when loading the remembered setting')
+    panel.set_state([0] * 10, True, limiter=False)
+    assert not panel.limiter() and panel.limiter_note.isVisibleTo(panel) and panel.limiter_switch.isEnabled()
+    panel.on_off.buttons['off'].click()
+    assert not panel.limiter_switch.isEnabled() and not panel.limiter_note.isVisibleTo(panel)
+    panel.on_off.buttons['on'].click()
+    assert panel.limiter_switch.isEnabled() and panel.limiter_note.isVisibleTo(panel)
+
+
+def test_the_limiter_question_has_plain_buttons_and_keep_it_on_is_focused(qtbot, panel):
+    panel.show()
+    agreed = []
+    box = panel.ask_limiter_off(lambda: agreed.append(True))
+    qtbot.waitUntil(box.isVisible, timeout=2000)
+    names = [b.text() for b in box.buttons()]
+    assert sorted(names) == ['Keep it on', 'Turn limiter off'] and box.defaultButton().text() == 'Keep it on'
+    assert 'harshly distorted' in box.informativeText() and 'room to spare' in box.informativeText()
+    assert box.focusWidget() is box.defaultButton()                     # Keep it on has the focus
+    next(b for b in box.buttons() if b.text() == 'Turn limiter off').click()
+    assert agreed == [True]
+
+
+def test_a_band_too_high_for_the_sound_output_is_said(qtbot, open_panel):
+    panel = open_panel
+    type_in(qtbot, panel.columns[9].box, '20k')
+    panel.set_output_rate(44100)
+    assert panel.rate_note.isVisible()
+    assert panel.rate_note.text() == 'The 20 kHz band is too high for this sound output (44.1 kHz) and is switched off.'
+    panel.set_output_rate(48000)
+    assert not panel.rate_note.isVisible()
+
+
+def test_twenty_bands_scroll_sideways_inside_the_panel(qtbot, open_panel):
+    panel = open_panel
+    for _ in range(10):                          # up to twenty (bounded: a broken button must fail, not hang)
+        panel.add_button.click()
+    qtbot.wait(20)
+    assert panel.bands_scroll.horizontalScrollBar().maximum() > 0
+    assert panel.width() <= 700
+
+
+def test_bands_and_the_limiter_reach_the_sound_engine_and_are_remembered(qtbot, make_tab):      # noqa: F811
+    tab = make_tab(seconds=30.0, speed=1.0)
+    tab.eq_panel.ask_limiter_off = lambda yes: yes()
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    feeder = tab.audio._feeder
+    tab.resize(900, 900)
+    tab.show()
+    qtbot.waitExposed(tab)
+    tab.eq_panel.toggle_button.click()
+    first = tab.eq_panel.sliders[0]
+    QTest.mouseClick(first, Qt.MouseButton.LeftButton, pos=first.rect().center())     # pick the 31 Hz band
+    tab.eq_panel.remove_button.click()                                   # 31 Hz goes
+    tab.eq_panel.limiter_switch.click()
+    qtbot.waitUntil(lambda: len(feeder._eq_freqs) == 9 and not feeder._eq_limiter, timeout=3000)
+    assert feeder._eq.freqs == tuple(float(f) for f in eq_presets.BANDS[1:]) and not feeder._eq.limiter
+    tab.shutdown()
+    again = make_tab()
+    assert again.eq_panel.freqs() == list(eq_presets.BANDS[1:]) and not again.eq_panel.limiter()
+
+
+def test_the_page_tells_the_panel_the_outputs_sample_rate(qtbot, make_tab):     # noqa: F811
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    qtbot.waitUntil(lambda: tab.eq_panel._rate == 44100, timeout=3000)
+
+
+def test_the_page_only_scrolls_when_its_parts_do_not_fit_at_their_smallest(qtbot, make_tab):     # noqa: F811
+    """GitHub's Windows run (V5.0): with the header row able to wrap, the page was sized by the list's preferred height
+    (192 px) instead of its minimum (170), so it scrolled by 2 px at 960×600 on Windows' taller controls. A height between
+    the two shows the same thing on any computer."""
+    tab = make_tab()
+    tab.resize(720, 504)
+    tab.show()
+    qtbot.waitExposed(tab)
+    content = tab.scroll.widget()
+    smallest = content.heightForWidth(content.width())
+    preferred = content.layout().totalHeightForWidth(content.width())
+    assert smallest < preferred
+    tab.resize(720, smallest + 4)
+    qtbot.wait(50)
+    assert tab.scroll.verticalScrollBar().maximum() == 0 and tab.table.height() >= ui.LIST_MIN_HEIGHT
