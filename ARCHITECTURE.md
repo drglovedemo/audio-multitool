@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.5 (7 December 2026, documentation check; last code change V6.45, no Play button on downloaded artwork).
+Last updated: V6.7 (7 December 2026, flaky Windows test fixed; last app code change V6.45, no Play button on downloaded artwork).
 
 ---
 
@@ -1604,6 +1604,11 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.7 flaky Windows test (local Windows, `tools/library` only: 94 passed, 1 skipped): on GitHub's Windows runner
+  `test_play_sends_the_saved_file_and_mentions_unsaved_edits` sometimes failed with "file in use by another process" when
+  the test deleted `tone.mp3` (a scanner or indexer holds a new file briefly). The test now deletes it through
+  `remove_when_free` (retries for up to 10 s, then fails with the real error). Test-only change; the app is unchanged.
+  If another test fails the same way on Windows, use the same helper instead of a bare `unlink()`.
 - V6.5 documentation check (local Mac): **979 passed, 9 skipped** in 49 s (V6.45 added one test in
   `tools/downloader/tests/test_play_buttons.py`: rows of a Get artwork run have no Play button).
 - V6.4 playlists in parts (local Mac): **978 passed, 9 skipped** in 48 s. New `tools/downloader/tests/test_parts.py` (23):
