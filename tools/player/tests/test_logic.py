@@ -294,3 +294,21 @@ def test_clear_empties_everything():
     queue.next()
     queue.clear()
     assert len(queue) == 0 and queue.current is None and queue.next() is None
+
+
+def test_songs_of_a_selection_arriving_late_join_it_in_order_without_moving_anything_else():
+    """V5.3: songs opened together from Explorer can reach the app in parts on a slow computer."""
+    from core.folders import natural_key
+    named = lambda *titles: [PlayerTrack(path=f'/m/{t}.mp3', title=t) for t in titles]     # noqa: E731
+    q = logic.Queue()
+    before, after = named('x', 'y'), named('z')
+    first = named('3 song')
+    q.add(before + first + after)
+    q.select(2)                                                   # "3 song" plays
+    late = named('12 song', '1 song', '5 song')
+    q.add_to_group(first, late, key=lambda t: natural_key(t.path))
+    names = [t.title for t in q.tracks]
+    assert names == ['x', 'y', '3 song', '1 song', '5 song', '12 song', 'z']    # can't go before what plays: next
+    assert q.current is first[0]
+    q.add_to_group(first + late, [], key=lambda t: t.title)       # nothing new: nothing changes
+    assert [t.title for t in q.tracks] == names

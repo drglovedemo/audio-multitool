@@ -21,10 +21,13 @@ import os
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QDir, QEvent, QLockFile, QObject, QTimer, Signal
+from PySide6.QtCore import QDir, QElapsedTimer, QEvent, QLockFile, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
-BATCH_MS = 300                  # files arriving within this of each other are one batch
+from core.folders import natural_key
+
+BATCH_MS = 500                  # files arriving within this of each other are one batch
+FOLLOW_MS = 2000                # a batch starting this soon after the last file belongs to the same selection (V5.3)
 CONNECT_MS = 1000               # waiting for the running copy to answer the socket
 LOCK_MS = 10000                 # waiting for the other copies starting at the same moment
 NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
@@ -34,13 +37,6 @@ def server_name() -> str:
     """The socket's name: one per user (and per test, through ``AUDIO_MULTITOOL_INSTANCE``)."""
     name = os.environ.get(NAME_ENV) or f'AudioMultitool-{getpass.getuser()}'
     return re.sub(r'[^A-Za-z0-9_.-]', '_', name)
-
-
-def natural_key(path) -> tuple:
-    """Sort key: folder, then file name with numbers compared as numbers ("2 song" before "10 song"), case ignored."""
-    path = Path(path)
-    parts = re.split(r'(\d+)', path.name.casefold())
-    return str(path.parent).casefold(), [int(part) if part.isdigit() else part for part in parts]
 
 
 def in_order(paths) -> list[str]:
@@ -84,10 +80,12 @@ def claim(paths, name: str | None = None) -> tuple[bool, QLocalServer | None]:
 
 
 class Incoming(QObject):
-    """Files to open, from wherever they come (see the module text). ``ready(paths)`` gives a batch in order;
+    """Files to open, from wherever they come (see the module text). ``ready(paths, more)`` gives a batch in order;
+    ``more`` is True when the batch began within ``FOLLOW_MS`` of the previous batch's last file: the rest of the same
+    selection, arriving late (a slow computer starting many copies), which must join the queue and not interrupt (V5.3);
     ``wake()`` means another start without files (bring the window forward). Install it as an event filter on the
     application to receive the Mac's open-file events (``QFileOpenEvent``), also those sent before the window exists."""
-    ready = Signal(list)
+    ready = Signal(list, bool)
     wake = Signal()
 
     def __init__(self, server: QLocalServer | None = None, parent=None):
@@ -98,6 +96,8 @@ class Incoming(QObject):
         self._timer.setInterval(BATCH_MS)
         self._timer.timeout.connect(self._flush)
         self._buffers: dict[int, bytes] = {}
+        self._since_last = QElapsedTimer()             # time since the last file of the last batch arrived
+        self._batch_follows = False
         self.server = server
         if server is not None:
             server.setParent(self)
@@ -106,6 +106,9 @@ class Incoming(QObject):
     def add(self, paths):
         paths = [str(p) for p in paths]
         if paths:
+            if not self._pending:                      # a new batch: is it the rest of the last selection?
+                self._batch_follows = self._since_last.isValid() and self._since_last.elapsed() < FOLLOW_MS
+            self._since_last.restart()
             self._pending.extend(paths)
             self._timer.start()                  # restarted by each arrival: the batch ends when they stop coming
 
@@ -151,5 +154,6 @@ class Incoming(QObject):
 
     def _flush(self):
         batch, self._pending = in_order(self._pending), []
+        self._since_last.restart()
         if batch:
-            self.ready.emit(batch)
+            self.ready.emit(batch, self._batch_follows)

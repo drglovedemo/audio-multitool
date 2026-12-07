@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
                                QStyle, QToolTip, QVBoxLayout, QWidget)
 
 from core import icons, media, motion, tags, theme
-from core.folders import folder_title
+from core.folders import folder_title, natural_key
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
@@ -136,6 +136,7 @@ class PlayerTab(QWidget):
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
+        self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
         self._volume_timer = QTimer(self)
         self._volume_timer.setSingleShot(True)
         self._volume_timer.setInterval(400)
@@ -339,19 +340,38 @@ class PlayerTab(QWidget):
         right after the one playing and the first one starts; otherwise they join the end of the list."""
         self.load(paths, play_now=now)
 
-    def load(self, paths, play_now: bool = False):
+    def open_files(self, paths, more: bool = False):
+        """Songs the computer asked the app to open (Explorer/Finder; through the window, V5.1). The first plays at once
+        and the rest queue after it. ``more``: the rest of the same selection, arriving late (V5.3): they join that
+        selection's songs in name order and never interrupt the one playing."""
+        if more and self._opened:
+            self.load(paths, opened='more')
+        else:
+            self._opened = []
+            self.load(paths, play_now=True, opened='first')
+
+    def load(self, paths, play_now: bool = False, opened: str | None = None):
         """Read the songs in the background, then put them in the list (at the end, or, with
         ``play_now``, right after the playing song, and start the first of them)."""
         self._say('Reading songs…')
         self.ctx.jobs.submit(f'Add {len(paths)} item(s) to the Player', 'Player',
                              lambda job: logic.load_many(paths, job.token),
-                             on_done=lambda found: self._loaded(found, play_now),
+                             on_done=lambda found: self._loaded(found, play_now, opened),
                              on_failed=lambda error: self._say(str(error), error=True), ask_before_close=False)
 
-    def _loaded(self, found, play_now: bool = False):
+    def _loaded(self, found, play_now: bool = False, opened: str | None = None):
         if found is None:
             return
         tracks, notes = found
+        if opened == 'more' and tracks:
+            self.queue.add_to_group(self._opened, tracks, key=lambda track: natural_key(track.path))
+            self._opened.extend(tracks)
+            play_now = False
+            self._refill()
+            self._say(f'Added {len(tracks)} more song{"" if len(tracks) == 1 else "s"}.')
+            return
+        if opened == 'first':
+            self._opened = list(tracks)
         if play_now and tracks:
             self.queue.play_next(tracks)
         else:
