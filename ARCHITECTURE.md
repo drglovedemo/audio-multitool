@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.3 (7 December 2026, songs of one Explorer selection arriving in parts join the queue in order).
+Last updated: V5.4 (6 December 2026, delayed Explorer file opens and overlapping Player reads).
 
 ---
 
@@ -440,16 +440,20 @@ Group boxes, top to bottom:
 ### `app/single.py` (V5.1): one running copy
 - `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app).
 - `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
-  `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line `{"files": [...]}`, then
+  `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line carrying `files` and the sender’s `started` timestamp, then
   waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only
   access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
   `fileassoc`); they all hand over to the first.
 - `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
   `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (500 ms) after the
   last arrival it emits `ready(in_order(files), more)`: no repeats, by folder, then by name with numbers in number order
-  (`core.folders.natural_key`). **V5.3:** `more` is True when the batch began within `FOLLOW_MS` (2 s) of the previous batch's
-  last file: the rest of the same selection arriving late (GitHub's slow Windows machine split five copies into parts; before,
-  each part was "play now" and interrupted the last). Trade-off: a song opened on purpose within 2 s of the last one queues.
+  (`core.folders.natural_key`). V5.4 records when the first batch of a new selection is handed to the window. Files from copies
+  already starting at that moment count as late arrivals, however long their handover takes. A later start, a Finder
+  event or an older sender without a timestamp counts as a fresh open. When both arrive within one batch, the late
+  files are delivered first and the fresh files get their own play request. Explorer supplies no selection identifier,
+  so separate opens before the first batch is handed on can still be grouped. On Windows, `core.system.process_started`
+  reads the process creation time with GetProcessTimes. If that call is unavailable, or on a Mac, it uses the time
+  core.system was first imported.
 - Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
   and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
   script launcher that `exec`s Python is enough: no AppleScript applet needed.
@@ -458,7 +462,9 @@ Group boxes, top to bottom:
   selection plays its first song and queues the rest (`load(play_now=True)`), remembering its songs (`_opened`); `more` loads
   the late songs and calls `logic.Queue.add_to_group(selection, new, key)`: they go after the selection's last song, then the
   selection's songs after the current one are put back in name order in their own places; the current song and every other
-  song stay where they are; anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+  song stay where they are. The Player reads successive open requests one at a time on background jobs, so an earlier
+  read finishing slowly cannot take playback back from a newer request. A failed or cancelled read releases the next request;
+  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
@@ -1526,6 +1532,12 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V5.4 Explorer handover (local Mac): **942 passed, 9 skipped** in 47.4 s. A five-process test exercises
+  simultaneous launches. A separate process waits until the first batch is delivered before sending its file.
+  Discarding the timestamp made that test fail. Mixed old/new arrivals in both orders and overlapping Player
+  reads also failed on the unfinished patch. The tests cover a failed first read, the Windows time conversion
+  and fallback, and (on Windows) the creation time of a real child process. Mac offscreen first-window timing,
+  alternating three warm runs per version: median **0.373 s** for both V5.3 and V5.4.
 - V5.3 late-arriving selection (Mac, 7 December 2026): full offline suite **937 passed, 8 skipped** (934 before; 3 new: the
   `more` timing in `tests/test_open_files.py`, `Queue.add_to_group` in `test_logic.py`, late songs on the page in `test_ui.py`;
   the five-copies test now accepts the parts a slow computer makes, but checks each part is in order and every later part is
@@ -1879,5 +1891,5 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `QScrollArea` with `widgetResizable` asks the page's `heightForWidth`, which a box layout answers with its parts' preferred
   heights, so a list that could shrink to its minimum made the page scroll instead. The Player's page (`ui._Content`) answers
   with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
-- **Copies of the app that Explorer starts together do not arrive together** on a slow or busy computer (V5.3, GitHub's Windows
+- **Copies of the app that Explorer starts together do not arrive together** on a slow or busy computer (V5.3–5.4, GitHub's Windows
   machine): never assume one batch per selection. Later parts must join the queue, not interrupt (`Incoming` `more`).
