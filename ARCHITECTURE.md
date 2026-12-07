@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.05 (7 December 2026, sound engine ready before the first song; PERFORMANCE_AUDIT.md P2).
+Last updated: V6.1 (7 December 2026, Settings no longer makes a stray window at start-up; PERFORMANCE_AUDIT.md P3).
 
 ---
 
@@ -322,6 +322,14 @@ These are deliberate design decisions. Don't break them without the owner agreei
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
 window + style sheet), which is unavoidable.
+**Re-measured V6.1 (Mac, real display, 6 runs, median; PERFORMANCE_AUDIT P3):** Qt + QApplication 120 ms, imports 27 ms,
+build 142 ms, show + first paint 74 ms, **total ~363 ms** (V6.05: 380 ms). Inside the build: Settings 6.5 ms (was 53: a
+stray window, below), Player 15, Convert 11, Download 10, Library 7, BPM & Key 3, Activity 8; tool imports 26.
+Measured and dropped: (1) a lazy technical log: the first `QPlainTextEdit` costs ~25 ms, but that is Qt's text engine
+starting, which the next text field then pays (~5 ms net); (2) importing `tools.downloader.logic` later: its 12 ms is
+`core.tags`/mutagen, which Library and Player import next anyway. Not done (owner's decision, see PERFORMANCE_AUDIT P3):
+building only the first page before `show()` would show the window at ~270 ms (upper bound), but the other pages (~80 ms)
+would then be built while a song opened with the app starts (risk of a dropout) and the sidebar needs placeholders.
 **Re-measured V3.7 (Mac, warm, offscreen, 4 runs, with all five tools):** window ready 0.23-0.24 s, first event-loop tick
 0.24-0.26 s; `scipy`, `numpy`, `PySide6.QtMultimedia` and `tools.player.output` are not loaded by then.
 
@@ -1574,6 +1582,7 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.1 Settings stray window (local Mac): **954 passed, 9 skipped** in 47 s; the new stray-window test fails without the fix.
 - V6.05 sound engine ready early (local Mac): **953 passed, 9 skipped** in 47 s. New: `test_app.py` warm-up runs once and a
   failing tool is only logged; `tools/player/tests/test_ui.py` warm-up opens no output and loads the EQ maths only when the
   EQ is on (else at the first Play, once), `AudioOutput.preload_eq` runs once. `verify.py`: one song played and four queued
@@ -1846,6 +1855,11 @@ then Settings → Advanced → Run tests (steps are in README.md).
 ---
 
 ## 16. Gotchas and lessons learned
+
+- **Never show a widget before it has a parent** (`setVisible(True)` on a widget not yet in a layout): Qt makes it a
+  window of its own for a moment. The Settings page did this with its "Open audio files" group (~30 ms of every start on a
+  Mac) and, on Windows, its Remove button (V6.1). Call `setVisible` after `addWidget`. `tests/test_app.py` fails if any
+  widget is shown as its own window while `MainWindow` is built. Hiding (`setVisible(False)`) is safe at any time.
 
 - **yt-dlp is slow to start** (~1 s warm, several s cold). Never call it at start-up or on the
   GUI thread. It was the main cause of the old 4–5 s start-up.

@@ -189,8 +189,8 @@ class SettingsPage(QWidget):
         self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
         grid.addWidget(self.animations, 0, 0)
         self.reduced_motion = label('Your computer asks for less motion, so nothing moves.', 'dim', True)
-        self.reduced_motion.setVisible(motion.system_reduces_motion())
         grid.addWidget(self.reduced_motion, 0, 1)
+        self.reduced_motion.setVisible(motion.system_reduces_motion())     # after it is in the page (see open_with_box)
         grid.setColumnStretch(1, 1)
         layout.addWidget(box)
 
@@ -204,14 +204,16 @@ class SettingsPage(QWidget):
         self.open_with_remove = button('Remove', self.remove_open_with, 'ghost',
                                        'Take Audio Multitool off "Open with" again. Other apps are not changed.')
         self.open_with_remove.setAccessibleName('Remove Audio Multitool from Open with')
-        self.open_with_remove.setVisible(system.IS_WINDOWS)
         grid.addWidget(self.open_with_setup, 0, 0)
         grid.addWidget(self.open_with_remove, 0, 1)
         grid.addWidget(self.open_with_note, 1, 0, 1, 3)
         grid.setColumnStretch(2, 1)
-        self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
+        self.open_with_remove.setVisible(system.IS_WINDOWS)
         self._show_open_with_state()
         layout.addWidget(self.open_with_box)
+        # Only once it is in the page: showing a widget that has no parent yet makes it a window of its own for a
+        # moment, which cost ~30 ms of every start on a Mac (V6.15).
+        self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
 
         # --- advanced: the app's own tests ---
         box = QGroupBox('Advanced')
