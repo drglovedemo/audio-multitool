@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.3 — 7 December 2026
+
+- Project notes for Claude and Codex now say to choose how much effort to put into each task before starting it, and to say which level was picked. No change to the app.
+
+---
+
 ## V6.25 — 7 December 2026
 
 No change to how the app works.
