@@ -9,6 +9,69 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.8 — 7 December 2026
+
+The ninth and last part of the UI audit: Convert is simpler, BPM & Key says exactly what it copies, and changing the output folder is safer.
+
+- **Convert shows only what applies.** Pick a preset and you see just its settings: FLAC shows sample rate and channels; MP3 adds Rate control and, when you choose one, "Bitrate (kbps)" or "Quality (0 to 9, lower is better)" instead of the vague "Value"; WAV adds bit depth. The encoder, container and extension appear under **Advanced options** only when you choose the Advanced preset, which still offers everything FFmpeg can do.
+- **Convert points at a wrong setting.** If a number isn't valid (for example a bitrate of "lots"), the message appears right under the form and the cursor jumps to that box, instead of a pop-up. If FFmpeg could not be found, a **Check FFmpeg again** button appears.
+- **BPM & Key says what it will do.** The button reads **Analyze selected (2)** or **Analyze remaining (3)**; **Copy results (12)** and **Save as CSV (12)** show how many results they hold, and a line above them says what is left out ("2 that could not be analyzed are left out"), so a partial list is never mistaken for the whole batch.
+- **Changing the output folder is checked and explained.** In Settings, a folder you type is checked first (a whole path, not a file, somewhere the app may write); if it can't be used, a red note says why and the old folder stays. When it changes, a note says that new jobs use it and nothing already made is moved. The list below is now called "Files created in this output folder".
+- **Open folder follows your results.** In Download, Convert and BPM & Key, Open folder opens where the files in the list really are, even if you changed the output folder since.
+- **Fits Windows too.** GitHub's Windows check showed that Windows' slightly wider text made Convert and BPM & Key too wide for the smallest window; their button rows now wrap like the others.
+
+---
+
+## V4.7 — 7 December 2026
+
+The eighth part of the UI audit: everything fits a small window, and you decide how wide the table columns are.
+
+- **Nothing is cut off on a small window any more.** On the smallest window (960 × 600) the Download page's buttons were squeezed until their words were cut off ("nload as al"). Its controls are now two rows: what to download, then the buttons. **Update yt-dlp** moved into a **More** menu next to Paste. Rows of buttons that can get long now wrap onto a second line instead of being squeezed.
+- **Library & Tags fits too.** On a narrow window the editor shows two fields per row instead of three, its buttons sit underneath and wrap, and the page scrolls instead of squeezing the song list or making fields overlap.
+- **Player with the equalizer open**: on a small window the page scrolls, and the song list keeps room for about five songs instead of shrinking to nothing.
+- **Activity can be made taller.** Drag the line just above it (it shows when you point at it). On a small window it opens smaller so the page keeps its room.
+- **Table columns are yours.** Drag any column's edge to make it wider or narrower. Right-click the column titles (or click **Columns…** in Library & Tags) to hide or show columns; the app remembers your choice, and **Reset columns** puts everything back. In Library & Tags, Title, Artist, Album and Album Artist share the free space instead of the last column taking it. Numbers (track, disc, year, BPM, length) line up on the right.
+- Not checked here: Windows display scaling (125/150/200%) and macOS scaled resolutions on real screens.
+
+---
+
+## V4.6 — 7 December 2026
+
+The seventh part of the UI audit: the Player and the hand-offs between tools.
+
+- **Fixed: removing a different song from the Player's list no longer blanks "now playing".** Before, the song kept playing but the Player showed "Nothing playing", with no cover, length or seek bar. Removing the song that is playing still stops it, as before.
+- **Pause the music from any page.** While a song plays (or is paused), the bar at the bottom of the window shows its title with **Pause / Play** and **Open Player**, so you don't have to go to the Player to stop it. It is hidden on the Player's own page.
+- **Edit tags lands on the right song.** In the Player, Edit tags now opens Library & Tags with exactly that song selected, also when it was already in the list.
+- **Send to Convert asks about unsaved edits.** Convert works from the files on disk, so if a track has unsaved tag edits you choose **Save edits and send** or **Send saved files** (the line at the bottom then says how many edits were left out). Before, the edits were silently missing from the converted file.
+
+---
+
+## V4.5 — 7 December 2026
+
+The sixth part of the UI audit: clearer editing in Library & Tags, a look ahead before exporting, and covers you can trust.
+
+- **No more "<keep>".** When the selected tracks have different values in a field, the box is now empty and says "Multiple values — unchanged" in grey. Clicking into it or out of it changes nothing. Typing sets that field on all selected tracks; emptying it removes that tag. Changed your mind? The little arrow in the box (**Keep individual values**) puts each track's own value back.
+- **You can see what you edited without relying on colour.** A field you changed gets a dot after its name (for example "Title •"), and changed rows say **Unsaved** in the Status column, as well as being amber.
+- **"Undo changes" is now "Revert selected edits"**, and its tip says exactly what it forgets (all fields, the cover and Clear all metadata, on the selected tracks).
+- **The export window tells you what will happen before you export**: which files are already MP3 (or AAC for Apple) and are copied as they are, keeping their quality ("320 kbps" then only applies to the others), and which extra tags such as lyrics or ReplayGain are not carried over.
+- **Spotify's square cover is shown before export.** A cover that isn't square is previewed cropped to the centre, with a note like "Cropped to the centred square (1200 × 1200 of 1600 × 1200)".
+- **A picture that can't be used no longer confuses the cover.** Choosing a file that isn't an image (or can't be read) shows a clear message, and the preview keeps showing the cover that is still chosen.
+- **Covers in Library & Tags load in the background**, so clicking quickly through songs never shows another song's cover and never freezes the window on a slow drive.
+- When an export finishes, the message has **Open export folder** and **Open report**, and the folder name uses your system's own separator.
+
+---
+
+## V4.4 — 6 December 2026
+
+The fifth part of the UI audit: exporting no longer saves anything before you say so.
+
+- **Export for Apple Music / Spotify opens its window first.** Before, clicking Export saved your tag edits straight away, so pressing Cancel in the window still left them saved. Now Cancel really means nothing happened: no file is written and your edits are still waiting to be saved.
+- **Only the ticked tracks are saved**, right after you confirm. Tracks you untick in the window keep their unsaved edits.
+- **The window tells you.** When a ticked track has unsaved edits, an amber note says they will be saved, and the button reads **Save edits and export**.
+- If a file cannot be saved, the app names it and asks whether to export the others, as before.
+
+---
+
 ## V4.3 — 6 December 2026
 
 The fourth part of the UI audit: downloading something again does what you first asked for, and never skips.

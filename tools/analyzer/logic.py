@@ -225,6 +225,20 @@ def analyze_many(paths: list[Path], *, cancel=None,
 HEADER = ['File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder']
 
 
+def scope_note(ready: int, failed: int, unfinished: int) -> str:
+    """What Copy results and Save as CSV include, said before they are used (UX-16): only songs with a result go in,
+    so a partial list is never mistaken for the whole batch. '' when every song in the list has a result."""
+    left = []
+    if failed:
+        left.append(f'{failed} that could not be analyzed')
+    if unfinished:
+        left.append(f'{unfinished} not analyzed yet')
+    if not left:
+        return ''
+    return (f'Copy and CSV include the {ready} song{"" if ready == 1 else "s"} with a result; '
+            f'{" and ".join(left)} {"is" if failed + unfinished == 1 else "are"} left out.')
+
+
 def rows(results: list[Result]) -> list[list[str]]:
     return [[r.path.name, r.bpm_text(), r.key, r.camelot, '; '.join(r.notes()), str(r.path.parent)]
             for r in results]

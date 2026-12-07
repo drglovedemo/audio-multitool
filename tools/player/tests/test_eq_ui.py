@@ -7,7 +7,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
 from core import settings
-from tools.player import eq_presets, eq_ui, logic
+from tools.player import ui, eq_presets, eq_ui, logic
 
 from .test_ui import fill, make_tab, wait_state    # noqa: F401  (make_tab is a fixture)
 
@@ -186,8 +186,17 @@ def test_the_sound_engine_gets_the_sliders_when_it_starts_and_when_they_move(qtb
     qtbot.waitUntil(lambda: not feeder._eq_on, timeout=3000)
 
 
-def test_the_equalizer_row_and_sliders_fit_the_smallest_window(make_tab):     # noqa: F811
-    """With the sliders open the page may need at most ~504 px of height (a 960×600 window); the list gives way."""
+def test_the_equalizer_row_and_sliders_fit_the_smallest_window(qtbot, make_tab):     # noqa: F811
+    """UX-11: in the 504 px a 960×600 window leaves, with the sliders open, the page scrolls instead of squeezing the
+    list: the list keeps room for about five songs, and every control can be scrolled to."""
     tab = make_tab()
     tab.eq_panel.toggle_button.click()
     assert tab.minimumSizeHint().height() <= 504
+    tab.resize(720, 504)
+    tab.show()
+    qtbot.waitExposed(tab)
+    assert tab.table.height() >= ui.LIST_MIN_HEIGHT
+    assert tab.scroll.verticalScrollBar().maximum() > 0                  # it scrolls, nothing is squashed
+    tab.eq_panel.toggle_button.click()                                    # sliders hidden: everything fits again
+    qtbot.wait(50)
+    assert tab.scroll.verticalScrollBar().maximum() == 0
