@@ -823,8 +823,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 **`ui.py`:**
 - **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
   Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
-  `FlowRow` (counts at the right). The editor's fields go three to a row when the editor is at least `EDITOR_WIDE` (860 px)
-  wide, else two (`_place_fields`, run on the editor's own resize); its buttons sit under the fields and the cover in two
+  `FlowRow` (counts at the right). The editor's fields go three to a row when the page has at least `EDITOR_WIDE` (860 px)
+  for it, else two (`_place_fields`, run when the scroll area's viewport resizes; deciding by the editor's own width failed on
+  Windows, where its three-per-row minimum was already over the limit); its buttons sit under the fields and the cover in two
   `FlowRow`s. **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
   `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width; Track,
   Disc and Year are right-aligned.

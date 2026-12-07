@@ -35,6 +35,7 @@ COLUMNS = [('file', 'File', 160), ('title', 'Title', 0), ('artist', 'Artist', 0)
            ('date', 'Year', 92), ('genre', 'Genre', 104), ('comment', 'Comment', 90),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
 HIDDEN_COLUMNS = {'comment'}
+PAGE_MARGINS = 56          # the page's left + right margins (28 + 28)
 IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
 RIGHT_ALIGNED = {'track', 'disc', 'date'}                           # numbers line up on the right (UX-12)
 EDITOR_ROWS = [('title', 'artist', 'album'), ('album_artist', 'track', 'disc'), ('date', 'genre', 'comment')]
@@ -557,7 +558,7 @@ class LibraryTab(QWidget):
         editor = QFrame()
         editor.setProperty('role', 'card')
         self.editor = editor
-        editor.installEventFilter(self)
+        self.scroll.viewport().installEventFilter(self)
         outer = QVBoxLayout(editor)                 # fields and cover side by side, the buttons under both
         outer.setContentsMargins(16, 12, 16, 14)
         outer.setSpacing(10)
@@ -933,8 +934,10 @@ class LibraryTab(QWidget):
             grid.setColumnStretch(col, 1 if col < per_row * 2 else 0)
 
     def eventFilter(self, obj, event):
-        if obj is self.editor and event.type() == QEvent.Type.Resize:      # the editor's own width decides
-            self._place_fields(3 if self.editor.width() >= self.EDITOR_WIDE else 2)
+        # The room the page really has decides (not the editor's own width: with three fields per row and wider
+        # Windows text, the editor's minimum alone was over the limit, so it never went back to two).
+        if obj is self.scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._place_fields(3 if obj.width() - PAGE_MARGINS >= self.EDITOR_WIDE else 2)
         return super().eventFilter(obj, event)
 
     def update_editor(self, *_):
