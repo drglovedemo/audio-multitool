@@ -23,6 +23,12 @@ def fake_ytdlp(fixture_dir, songs, *, seen=None, cancel_after=None):
     from core.errors import Cancelled
 
     def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        if '--flat-playlist' in args:           # V6.4: the playlist is listed first (to download it in parts)
+            for song in songs:
+                title = song[0] if isinstance(song, tuple) else song
+                on_stdout(json.dumps({'webpage_url': f'https://www.youtube.com/watch?v={title}', 'title': title,
+                                      'playlist_title': 'List'}))
+            return 0
         if seen is not None:
             seen.append(args)
         home = Path(args[args.index('-P') + 1].split(':', 1)[1])
@@ -30,7 +36,12 @@ def fake_ytdlp(fixture_dir, songs, *, seen=None, cancel_after=None):
         if '--download-archive' in args:
             archive = Path(args[args.index('--download-archive') + 1])
             done = set(archive.read_text().split('\n')) if archive.exists() else set()
+        start, step = 1, 1
+        if '--playlist-items' in args:          # "k::W": songs k, k+W, k+2W…
+            start, _, step = (int(x) for x in args[args.index('--playlist-items') + 1].replace('::', ':0:').split(':'))
         for number, song in enumerate(songs):
+            if number + 1 < start or (number + 1 - start) % step:
+                continue
             title, error = song if isinstance(song, tuple) else (song, None)
             if f'youtube {title}' in done:
                 on_stdout(f'[download] {title}: {title} has already been recorded in the archive')
