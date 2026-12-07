@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.3 (6 December 2026, UI audit batch 4: the "again" buttons keep the original request and never skip).
+Last updated: V4.8 (7 December 2026, UI audit batch 9: simpler Convert options, BPM & Key scope, output folder checks).
 
 ---
 
@@ -142,7 +142,9 @@ audio-multitool/
 │   ├── icons.py             Sidebar icons drawn in code (used when the Windows icon font is missing, i.e. on a Mac)
 │   ├── widgets.py           Small UI helpers: label, button, confirm, EmptyHint, Segmented, CellProgress, open_folder/show_file…
 │   ├── details.py           The shared Details window (full message, Copy details, one fix button) and its ⌘I/Ctrl+I key
-│   └── album_form.py        CoverPicker (shared by the album and export popups)
+│   ├── album_form.py        CoverPicker (shared by the album and export popups)
+│   ├── flow.py              FlowRow: a row of buttons that wraps onto another line instead of cutting words off (V4.7)
+│   └── columns.py           Columns: resizable columns, show/hide menu (remembered), identifying columns get the room (V4.7)
 │
 ├── tools/
 │   ├── __init__.py          (makes tools a package; registry scans it)
@@ -160,7 +162,7 @@ audio-multitool/
 │   │   ├── ui.py            LibraryTab, TrackModel/TrackView (folder tree), editor panel
 │   │   ├── export_ui.py     ExportDialog (name, cover, Explicit, which tracks)
 │   │   ├── cli.py / __main__.py   python -m tools.library
-│   │   └── tests/           test_library.py, test_library_ui.py
+│   │   └── tests/           test_library.py, test_library_ui.py, test_editor_clarity.py (mixed values, export preview, covers)
 │   ├── converter/
 │   │   ├── tool.py          TOOL = ToolSpec(id='converter', title='Convert', order=30, …)
 │   │   ├── logic.py         Options, presets → EncodeSettings, inspect, convert_many (no Qt)
@@ -198,6 +200,9 @@ audio-multitool/
     ├── test_access.py       V4.0: palette contrast, pictures of focus rings/colours, which control keeps a key, Activity focus, Settings/dialog/job names, announcements
     ├── test_details.py      V4.1: Show in Finder/Explorer never creates anything, the Details window, job log lines, Activity and Settings Details
     ├── test_handoffs.py     V4.2: busy tools refuse Send/drops in words, no file picker while busy, intake messages
+    ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
+    ├── test_layout.py       V4.7: every button whole at 960×600 (also with 30% wider text), Download rows, editor reflow, Activity, columns
+    ├── test_tool_clarity.py V4.8: Convert shows only what applies, field errors, output folder checks, Open folder follows results
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -314,7 +319,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
-    **Activity drawer** (hidden by default) and the **bottom bar**.
+    **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
     `route_files` calls the target widget's `accept_files(paths)` and returns its answer: None = taken, or the tool's
@@ -353,7 +360,11 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 
 ### `app/activity.py`
 - **`BottomBar`**: one line: the running job's message/progress, or the last message
-  (`show_message(text, error=)`), plus the Activity toggle button.
+  (`show_message(text, error=)`), plus the Activity toggle button. **V4.6 (UX-18):** while the Player has a song playing or
+  paused, a small control shows its title (`_ShrinkingLabel`, ends in "…" when narrow), **Pause/Play** and **Open Player**, on
+  every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
+  window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
+  when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
   status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
@@ -374,7 +385,10 @@ V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffm
 The groups sit in a frameless `QScrollArea` (V3.3): the page needs about 1000 px of height, so on a
 smaller window it scrolls instead of squeezing the groups on top of each other.
 Group boxes, top to bottom:
-1. **Output folder**: line edit + Choose… + Open. Saves `output_root`.
+1. **Output folder**: line edit + Choose… + Open. Saves `output_root`. V4.8 (UX-17): a typed or chosen folder is checked first
+   (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it may not exist yet) and normalised;
+   a refused one gets a red note and the old folder stays; an accepted one gets the note "New jobs will use this folder. Files
+   already made stay where they are (nothing is moved), and jobs already running finish in the old folder."
 2. **Programs**: path box per program (`tool_paths`; empty = find on PATH), Browse…, status
    label; deno status (the install hint is `system.DENO_INSTALL`: `brew install deno` on a Mac,
    `winget install DenoLand.Deno` on Windows); "Check again". Checks run in the background (see section 5):
@@ -389,7 +403,7 @@ Group boxes, top to bottom:
 5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-6. **Files created by the app**: table from `guard.entries()` (manifest), double-click
+6. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
    shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
    The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
@@ -631,7 +645,10 @@ window), Convert and BPM & Key.
 
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
-export popups. V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+export popups. V4.5 (UX-19): a file that cannot be read or is not an image is refused with a message under the buttons
+("… is not an image this app can use. The previous cover is still selected.") and the preview keeps showing the cover that is
+really chosen. `square=True` (Spotify export) previews the centred square crop and says so ("Cropped to the centred square
+(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
 pixels", "that file is not an image"); the buttons say which cover they belong to.
 
 ### `core/theme.py`
@@ -744,8 +761,13 @@ from the log lines a job keeps (`hide_cookies` runs before `job.log`). The album
 itself (not "see Activity", which is behind it) and has a **Details…** button (`show_problem_details`) listing every
 problem and the reading job's log lines; a Details window opened from it is its child, so it appears on top.
 
-**`ui.py` (`DownloaderTab`):** link box (paste), Audio|Video segmented switch, format combo,
-buttons (Paste, Clear list, Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
+**Open folder (V4.8, UX-17)** opens the folder of the newest download in the list (where it really went), else the current
+Downloads/Videos folder.
+
+**`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
+format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
+album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
+Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
 Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
@@ -768,8 +790,8 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - Loading: `collect(paths)` (files + folders recursively, supported extensions only),
   `load_track(path)`. The UI loads in a Job. Within each added folder, tracks start in
   `album_order` (album artist, album, disc, track, path).
-- Editing helpers: `shared_value` (shows `<keep>` when selected tracks differ), `apply_edit`
-  (typing `<keep>` back restores each track's own value), `clear_metadata`, `set_cover`,
+- Editing helpers: `shared_value` (returns the `KEEP_TEXT` sentinel when selected tracks differ; since V4.5 the editor never
+  shows it as text), `apply_edit` (the sentinel restores each track's own value from the snapshot), `clear_metadata`, `set_cover`,
   `remove_cover`, `renumber` / `number_tracks` (1, 2, 3… keeping `/12` totals), `move_block`,
   sort keys (`column_key`, `track_order` also reads leading numbers in file names). `GENRES`
   presets.
@@ -793,22 +815,50 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
     (even a single song), plus a text report `<Target> export report <date>.txt` in the
     export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
+  - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
+    a helper thread) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
+    current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
+    song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
 **`ui.py`:**
+- **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
+  Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
+  `FlowRow` (counts at the right). The editor's fields go three to a row when the page has at least `EDITOR_WIDE` (860 px)
+  for it, else two (`_place_fields`, run when the scroll area's viewport resizes; deciding by the editor's own width failed on
+  Windows, where its three-per-row minimum was already over the limit); its buttons sit under the fields and the cover in two
+  `FlowRow`s. **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
+  `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width; Track,
+  Disc and Year are right-aligned.
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
   Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
-  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber.
+  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber, and
+  (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
-  Undo changes, Clear all metadata, Save selected / Save all changes, Export for Apple Music / Spotify, Send to Convert, context
-  menu. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
+  Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
+  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
+  reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
+  (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
+  were not included) or Cancel.
+  **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
+  unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
+  box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
+  was typed in, an undo icon in the box (**Keep individual values**, `keep_actions`) puts each track's own value back. A
+  field with unsaved edits on a selected track gets " •" after its name in the warning colour, and "edited, not saved" in
+  its accessible name (`_mark_edited`).
+  **Cover preview (V4.5, UX-19):** `update_cover` reads the file's cover on a helper thread (`_CoverRelay`), shows "Reading
+  the cover…" meanwhile, and drops any answer that is not for the newest request (`_cover_request`), so fast clicking never
+  shows another track's cover. A pending cover in memory is shown at once. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
-- **Export flow:** click Export → **save changes first** (`save(then=...)`) → `ExportDialog`
-  (name suggested by `default_export_name`, `CoverPicker`, tick/untick tracks, Mark as
-  Explicit) → `export_many` as a Job. **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
+- **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
+  `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
+  so and the button reads **Save edits and export**) → only after it is confirmed, the **ticked** tracks with edits are
+  saved (`save(changed, then=_export_saved)`; a file that cannot be saved is named and the person chooses whether to export
+  the rest) → `export_many` as a Job with the tracks that are saved. Cancel saves nothing and keeps every edit; unticked
+  tracks are never saved by an export. (Before V4.4 every edit was saved before the window even opened.) **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
   cancelled Job hands `None` to `on_done`; `_exported` then takes `job.result` and says "Spotify export cancelled: 1
   exported…, 0 failed, 2 not exported" (a whole-job failure says "failed: <reason>", not "see Activity").
 
@@ -827,6 +877,15 @@ order; V4.2 `on_output(index, path)` reports each file as soon as it is publishe
 
 `convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
 (`WARNING_STATUS`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
+
+**Form (V4.8, UX-15):** each label sits with its control in a `FlowRow` (nothing cut off on a small window). Shown are only the
+controls that apply (`_set_enabled`): Preset, Sample rate, Channels always; Rate control when the encoder has more than one; the
+number when it is not "Encoder default", labelled by `logic.amount_label` ("Bitrate (kbps)" or "Quality (0 to 9, lower is
+better)", not "Value"); PCM bit depth for WAV/AIFF; Audio encoder, Container and Extension under **Advanced options** only with
+the Advanced preset. A setting that cannot be used raises `logic.FieldProblem` (with `.field`): the message appears under the
+form in the error colour and the field gets the focus (other problems still open a message box). **Check FFmpeg again** appears
+when FFmpeg could not be checked. **Open folder** opens the folder of the newest converted file in the list (where it really
+went, also after the output folder changed, UX-17), else the current Converted folder. The top and action rows wrap.
 
 **`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
@@ -885,6 +944,13 @@ range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), 
 (C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**Scope (V4.8, UX-16):** the empty list says "Add songs to analyze them automatically". The main button says what it will do:
+**Analyze selected (N)** or **Analyze remaining (N)** (songs without a result), greyed out when there is nothing to do. **Copy
+results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what
+they leave out ("Copy and CSV include the 12 songs with a result; 2 that could not be analyzed are left out."); the status
+after Copy/Save says it again. Copy and CSV use the BPM range shown and include the uncertainty notes. **Open folder** opens
+where the last list was saved (`last_report`), else the current Reports folder. The top and action rows wrap.
 
 **`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
 tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
@@ -1031,7 +1097,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
   in `shutdown()` (window close) and imports `output` only on the first Play (start-up rule).
 
-**The page (`ui.py`, `PlayerTab`, V3.45).** Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+**The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
+both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
 next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with a teal play mark, which also appears on its folder row. A song that failed is red with
@@ -1054,8 +1122,9 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `Equalizer preset`, the switch `Equalizer on or off`.
 - The page forwards `changed` to `AudioOutput.set_eq` and starts a 0.4 s timer that saves the settings; on the first Play it
   sends the current state before the `play` command, so the first song already has it.
-- **Size:** the sliders like 96 px of height but shrink to 56 px, and the list may shrink to 40 px, so the page's minimum height is
-  about 381 px with the sliders hidden and 493 px with them shown (a 960×600 window leaves 504 px; a test checks ≤ 504).
+- **Size:** the sliders like 96 px of height but shrink to 56 px. Since V4.7 the list keeps `LIST_MIN_HEIGHT` and the page scrolls
+  when that and the sliders do not fit (a 960×600 window leaves 504 px; a test checks that the list keeps its height and the
+  page scrolls with the sliders shown, and does not with them hidden).
 - **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
   `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
   join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
@@ -1094,7 +1163,12 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Connecting:** `device_changed` → `_device_changed(name)`: while connecting the status line names the output
   ("Connecting to “AirPods Pro”…"); it is cleared once the song plays.
 - **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
-- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone. The Player has no tag editor of its own.
+- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone, or Library's busy message. Library
+  then **selects that song** (also when it was already in the list; `LibraryTab.accept_files` remembers the files given and
+  `select_paths` selects them after loading, opening a closed folder row). The Player has no tag editor of its own.
+- **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
+  seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
+  it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
@@ -1290,6 +1364,26 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V4.8 UI audit batch 9 (Mac, 7 December 2026): full offline suite **797 passed, 7 skipped** in 41 s (785 before; 12 new:
+  `tests/test_tool_clarity.py` 8, a BPM & Key UI test, the wider-text layout test ×2, Convert in the whole-button test). Breaking
+  the code on purpose (encoder fields always shown; a relative output folder accepted; Open folder ignoring results; the scope
+  line hidden) failed a test each. **Batch 8 alone fails GitHub's Windows check** (3 layout tests, the wider Windows text); batch
+  9 fixes it, so merge batch 9 (it contains batch 8), not batch 8 on its own.
+- V4.7 UI audit batch 8 (Mac, 7 December 2026): full offline suite **785 passed, 7 skipped** in 38 s (773 before); 12 new in `tests/test_layout.py` and
+  the Player height test rewritten. Every page was also looked at as pictures at 960×600 and 1920×1040. Breaking the code on
+  purpose (no editor reflow; fitting over a dragged width; the Player list squashed; Activity fixed at 240 px) failed a test
+  each; the old one-row Download page fails the whole-button test.
+- V4.6 UI audit batch 7 (Mac, 7 December 2026): full offline suite **773 passed, 7 skipped** in 37 s (768 before; 5 new:
+  `tests/test_cross_tool.py` 3, two Player tests). The old removal test removed another song but never checked the now-playing
+  text, which is how UX-04 went unnoticed. Breaking the code on purpose (the old removal bug; Edit tags not selecting;
+  unsaved edits sent silently) failed a test each time. The bottom bar was checked as a picture at 960 and 1440 px wide.
+- V4.5 UI audit batch 6 (Mac, 7 December 2026): full offline suite **768 passed, 7 skipped** in 37 s (761 before; 7 new in
+  `tools/library/tests/test_editor_clarity.py`). Breaking the code on purpose (a late cover shown; `<keep>` back in the box; a
+  refused image clearing the preview; the preview ignoring copies) failed 1, 1, 1 and 2 tests. The editor and export window
+  were also looked at as rendered pictures (the Status column was too narrow for "Edited, not saved", hence "Unsaved").
+- V4.4 UI audit batch 5 (Mac, 6 December 2026): full offline suite **761 passed, 7 skipped** in 37 s (759 before); two old export tests that described
+  the old order (save first) were rewritten, plus tests for unticked tracks and the window's button text. Saving every shown
+  track instead of the ticked ones made a test fail.
 - V4.3 UI audit batch 4 (Mac, 6 December 2026): full offline suite **759 passed, 7 skipped** in 36 s (752 before; 7 new in
   `tools/downloader/tests/test_again.py`, with a fake yt-dlp that writes real files). Breaking the code on purpose ("again"
   downloading straight into the folder; a retry forgetting the songs that worked; a retry built from the current controls;
@@ -1529,9 +1623,14 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `grab()`, rebuild the style sheet with `theme.scale_points(theme.build_qss(theme.PALETTE), 1.0)`:
   that matches both a real Mac and Windows at 100 %. (An audit made from inflated pictures can report
   clipping that a real window at 1440×900 doesn't have; it appears only when the window is narrower.)
-- **Page widths (V3.3, real size):** Download needs ~1150 px for its control row, Convert ~975,
-  Library ~970, Settings ~1000 px of *height* (hence its scroll area). Add to a row only with that
-  budget in mind: a 1366×768 screen leaves about 1080 × 560 px for a page.
+- **Page widths (V3.3, real size):** Download needed ~1150 px for its control row, Convert ~975,
+  Library ~970, Settings ~1000 px of *height* (hence its scroll area). A 960×600 window leaves about 694 × 504 px for a
+  page. V4.7: Download's controls are two rows, button rows that can grow use `core.flow.FlowRow` (they wrap), Library
+  and the Player scroll, and `tests/test_layout.py` checks that every button on every page is drawn whole at 960×600 (it
+  measures with the style sheet at real scale). V4.8: GitHub's Windows check found that Windows text is wider: Convert's and BPM &
+  Key's button rows kept the window from shrinking below ~1000 px there. Their rows wrap now, and a test repeats the check with
+  the text 30% wider (`scale_points(..., 1.3)`), which the batch 8 pages fail.
+- **A `QStackedWidget` is as tall as its tallest page**, so the Activity splitter can only take what every page can spare.
 - **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
   run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).
   `system.ssl_context()` falls back to macOS's own `/etc/ssl/cert.pem`. Never turn verification off.

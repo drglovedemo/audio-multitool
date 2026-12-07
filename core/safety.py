@@ -406,6 +406,28 @@ def _newest_change(folder: Path) -> float:
 _guards: dict[str, OutputGuard] = {}
 
 
+def check_output_folder(text: str) -> tuple[Path | None, str]:
+    """A folder typed or chosen for Settings → Output folder: (the normalised folder, '') when it can be used, or
+    (None, a plain reason) when not (UX-17). It does not have to exist yet (it is made when first used), but it must be a
+    whole path, not a file, and somewhere this app may write."""
+    text = (text or '').strip()
+    if not text:
+        return None, 'Type a folder, or use Choose….'
+    path = Path(os.path.expanduser(text))
+    if not path.is_absolute():
+        return None, ('Type the whole path, starting with a drive letter such as C:\\' if os.name == 'nt'
+                      else 'Type the whole path, starting with / (or ~ for your home folder).')
+    path = Path(os.path.normpath(str(path)))
+    if path.exists() and not path.is_dir():
+        return None, f'“{path.name}” is a file, not a folder.'
+    existing = path
+    while not existing.exists() and existing.parent != existing:
+        existing = existing.parent
+    if not existing.is_dir() or not os.access(existing, os.W_OK):
+        return None, f'This app is not allowed to write in “{existing}”. Choose another folder.'
+    return path, ''
+
+
 def current_guard() -> OutputGuard:
     """The guard for the output folder chosen in Settings."""
     from . import settings

@@ -15,6 +15,7 @@ from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
+from core.flow import FlowRow
 from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, open_folder, page, set_role,
                           show_file, style_table)
 
@@ -68,8 +69,10 @@ class DownloaderTab(QWidget):
         self.urls.setFixedHeight(92)
         layout.addWidget(self.urls)
 
-        row = QHBoxLayout()
-        row.setSpacing(10)
+        # Two rows (UX-11): what to download, then the actions. One row needed ~1150 px, so a small window cut the
+        # buttons' words off. The options wrap onto another line if even this is too wide.
+        options = FlowRow(spacing=10)
+        row = options
         self.mode_switch = Segmented([('audio', 'Audio'), ('video', 'Video')], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
         row.addWidget(self.mode_switch)
@@ -91,10 +94,21 @@ class DownloaderTab(QWidget):
         self.playlist.setToolTip('What to do with a video link that is also part of a playlist (…&list=…).')
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
         row.addWidget(self.playlist)
-        row.addStretch()
+        layout.addLayout(options)
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
         row.addWidget(button('Paste', self.paste, 'ghost', 'Paste links from the clipboard.'))
-        row.addWidget(button('Update yt-dlp', self.update_ytdlp, 'ghost',
-                             'Run this first when downloads suddenly start failing.'))
+        more = QMenu(self)
+        update = QAction('Update yt-dlp', more)
+        update.setToolTip('Run this first when downloads suddenly start failing.')
+        update.triggered.connect(self.update_ytdlp)
+        more.addAction(update)
+        self.more_button = button('More', None, 'ghost', 'Less common actions, such as Update yt-dlp (run it first '
+                                                        'when downloads suddenly start failing).')
+        self.more_button.setMenu(more)
+        row.addWidget(self.more_button)
+        row.addStretch()
         self.cancel_button = button('Cancel', self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         row.addWidget(self.cancel_button)
@@ -145,7 +159,7 @@ class DownloaderTab(QWidget):
         EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
-        bottom = QHBoxLayout()
+        bottom = FlowRow()                   # wraps when Retry failed / Download skipped again make it too wide
         self.send_button = button('Send to Library', self.send_to_library, None,
                                   'Open the downloaded files in Library & Tags: those of the selected rows, or of every '
                                   'row in the list. Only files shown in the list are sent.')
@@ -162,18 +176,17 @@ class DownloaderTab(QWidget):
                                    'is replaced.')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
-        bottom.addWidget(button('Open folder', lambda: open_folder(
-            self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS), self),
-            'ghost'))
+        bottom.addWidget(button('Open folder', self.open_results_folder, 'ghost',
+                                'Open the folder of the newest download in this list, or the “Downloads” (or “Videos”) '
+                                'folder.'))
         self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
                                     'Open the “Albums” folder, where Download as album saves its albums.')
         bottom.addWidget(self.albums_button)
         self.clear_button = button('Clear list', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         bottom.addWidget(self.clear_button)
-        bottom.addStretch()
-        self.summary = label('', 'dim')
-        bottom.addWidget(self.summary)
         layout.addLayout(bottom)
+        self.summary = label('', 'dim', wrap=True)              # its own line: a long summary never squeezes buttons
+        layout.addWidget(self.summary)
         self._mode_changed()
 
         try:
@@ -658,6 +671,16 @@ class DownloaderTab(QWidget):
         path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
         if path:
             show_file(path, self)
+
+    def open_results_folder(self):
+        """Where the newest download in the list really went (also after the output folder changed in Settings,
+        UX-17), else the current output's Downloads or Videos folder."""
+        made = [path for index in sorted(self.link_files) for path in self.link_files[index] if path.exists()]
+        if made:
+            open_folder(made[-1].parent, self)
+            return
+        open_folder(self.ctx.guard().folder(safety.VIDEOS if self.mode_switch.value() == 'video' else safety.DOWNLOADS),
+                    self)
 
     def open_albums(self):
         """Open Albums in the file manager (it is made the first time, so the button always works)."""

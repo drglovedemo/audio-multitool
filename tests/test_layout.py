@@ -1,0 +1,200 @@
+"""The smallest window and table columns (UX-11 and UX-12 of the V3.85 UI audit).
+
+Sizes are measured with the style sheet at Windows / real-Mac scale (``scale_points(..., 1.0)``), as ARCHITECTURE.md
+section 16 explains: the offscreen platform would otherwise draw Mac text a third too big.
+"""
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
+
+from app.window import MainWindow
+from core import settings, theme
+from core.columns import Columns
+from core.flow import FlowRow
+
+pytestmark = pytest.mark.gui
+PAGES = ('downloader', 'library', 'converter', 'analyzer', 'player', 'settings')
+
+
+@pytest.fixture
+def styled(qapp):
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), 1.0))
+    yield qapp
+    qapp.setStyleSheet(old)
+
+
+@pytest.fixture
+def window(qtbot, styled, monkeypatch):
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.resize(960, 600)
+    win.show()
+    qtbot.waitExposed(win)
+    return win
+
+
+def cut_off(page: QWidget) -> list[str]:
+    """Visible buttons narrower than their own words need (what "nload as al" looked like)."""
+    return [f'{b.text()!r}: {b.width()} < {b.sizeHint().width()}' for b in page.findChildren(QAbstractButton)
+            if b.isVisibleTo(page) and b.text().strip() and b.width() < b.sizeHint().width() - 2]
+
+
+@pytest.mark.parametrize('tool', PAGES)
+def test_every_button_is_whole_at_960_by_600(qtbot, window, tool):
+    window.show_tool(tool)
+    if tool == 'player':
+        window.tool_widgets['player'].eq_panel.toggle_button.click()
+    qtbot.wait(30)
+    page = window.stack.currentWidget()
+    assert cut_off(page) == []
+
+
+def too_wide(win) -> str:
+    """Which parts set the window's minimum width (for the message when it is more than 960 px)."""
+    parts = [f'window {win.width()}×{win.height()}, needs {win.minimumSizeHint().width()}']
+    for index in range(win.stack.count()):
+        page = win.stack.widget(index)
+        parts.append(f'{type(page).__name__} {page.minimumSizeHint().width()}')
+        rows = sorted(((child.minimumSizeHint().width(), type(child).__name__, getattr(child, 'text', lambda: '')())
+                       for child in page.findChildren(QWidget) if child.isVisibleTo(page)), reverse=True)[:3]
+        parts.append(f'   widest parts: {rows}')
+    return '\n'.join(parts)
+
+
+# Windows text is already the wider kind, so the 30% wider check only means something on a Mac.
+@pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
+def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, monkeypatch, scale):
+    """Windows draws the same text wider than a Mac (GitHub's Windows check caught Convert and BPM & Key making the
+    window wider than 960 px). With text 30% wider, the window still shrinks to 960 and no button is cut off."""
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
+    try:
+        monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+        win = MainWindow()
+        qtbot.addWidget(win)
+        win.resize(960, 600)
+        win.show()
+        qtbot.waitExposed(win)
+        assert win.minimumSizeHint().width() <= 960 and win.width() == 960, too_wide(win)
+        for tool in PAGES:
+            win.show_tool(tool)
+            qtbot.wait(10)
+            assert cut_off(win.stack.currentWidget()) == [], tool
+    finally:
+        qapp.setStyleSheet(old)
+
+
+def test_the_download_controls_are_two_rows_and_update_ytdlp_is_under_more(qtbot, window):
+    tab = window.tool_widgets['downloader']
+    window.show_tool('downloader')
+    qtbot.wait(30)
+    assert tab.start_button.geometry().top() > tab.mode_switch.geometry().bottom() - 1 or \
+        tab.start_button.mapTo(tab, QPoint()).y() > tab.mode_switch.mapTo(tab, QPoint()).y()
+    assert [a.text() for a in tab.more_button.menu().actions()] == ['Update yt-dlp']
+    tab.retry_button.setVisible(True)                       # the bottom row wraps instead of squeezing
+    tab.force_button.setVisible(True)
+    qtbot.wait(30)
+    assert cut_off(tab) == []
+
+
+def test_library_editor_puts_two_fields_per_row_when_narrow_and_three_when_wide(qtbot, window):
+    tab = window.tool_widgets['library']
+    window.show_tool('library')
+    qtbot.wait(30)
+    assert tab._fields_per_row == 2, too_wide(window) + f'\neditor {tab.editor.width()}'
+    window.resize(1600, 1000)
+    qtbot.waitUntil(lambda: tab._fields_per_row == 3, timeout=2000)
+
+
+def test_activity_opens_smaller_on_a_small_window_and_can_be_dragged_taller(qtbot, window):
+    window.show_tool('library')
+    window.toggle_drawer()
+    qtbot.wait(30)
+    drawer, split = window.drawer, window.split
+    assert drawer.maximumHeight() > 1000 and drawer.MIN_HEIGHT <= drawer.height() < drawer.HEIGHT   # 960×600: smaller
+    page = window.tool_widgets['library']
+    assert page.height() >= page.minimumSizeHint().height()        # the page is never squeezed below what it needs
+    window.toggle_drawer()
+    window.resize(1400, 1000)
+    window.toggle_drawer()
+    qtbot.wait(30)
+    sizes = split.sizes()
+    split.setSizes([sizes[0] - 100, sizes[1] + 100])                # what dragging the line does
+    assert split.sizes()[1] == sizes[1] + 100
+
+
+# ---------- columns (UX-12) ----------
+
+def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window):
+    tab = window.tool_widgets['library']
+    window.show_tool('library')
+    header = tab.view.header()
+    assert all(header.sectionResizeMode(c) == header.ResizeMode.Interactive for c in range(header.count()))
+    columns = tab.columns
+    year = columns.names.index('Year')
+    columns.set_shown(year, False)
+    assert tab.view.isColumnHidden(year) and settings.current().section('library')['hidden_columns'] == \
+        ['Year', 'Comment']                                  # remembered (in column order)
+    menu = columns.menu()
+    [action] = [a for a in menu.actions() if a.text() == 'Year']
+    assert not action.isChecked()
+    action.trigger()                                         # shown again from the menu
+    assert not tab.view.isColumnHidden(year)
+    assert 'File' not in [a.text() for a in menu.actions()]  # the column that names the row is never hidden
+    columns.set_shown(year, False)
+    columns.reset()
+    assert not tab.view.isColumnHidden(year) and tab.view.isColumnHidden(columns.names.index('Comment'))
+
+
+def test_identifying_columns_share_the_room_until_the_person_drags_one(qtbot, window):
+    tab = window.tool_widgets['library']
+    window.show_tool('library')
+    title = tab.columns.names.index('Title')
+    status = tab.columns.names.index('Status')
+    window.resize(1400, 1000)
+    qtbot.wait(50)
+    narrower = tab.view.columnWidth(title)
+    window.resize(1920, 1040)
+    qtbot.wait(50)
+    wider = tab.view.columnWidth(title)
+    assert wider > narrower >= 140                           # the room goes to Title/Artist/…,
+    assert tab.view.columnWidth(status) < 150                # not to the last column (Status)
+    tab.columns._dragging = True                             # the person drags Title's edge
+    tab.view.setColumnWidth(title, 180)
+    tab.columns._dragging = False
+    window.resize(1600, 1000)
+    qtbot.wait(50)
+    assert tab.view.columnWidth(title) == 180                # their width is kept
+    tab.columns.reset()                                      # Reset columns fits again
+    assert tab.view.columnWidth(title) != 180
+    selected = tab.view.selectionModel().selectedRows()
+    assert selected == []                                    # (no selection was touched)
+
+
+def test_numbers_line_up_on_the_right(qtbot, window, sources):
+    tab = window.tool_widgets['library']
+    tab.load([sources / 'tone.flac'])
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
+    index = tab.model.index_of(tab.model.tracks[0], tab.columns.names.index('Track'))
+    alignment = tab.model.data(index, Qt.ItemDataRole.TextAlignmentRole)
+    assert alignment & Qt.AlignmentFlag.AlignRight
+
+
+def test_a_flow_row_wraps_instead_of_cutting_buttons(qtbot, styled):
+    holder = QWidget()
+    row = FlowRow(holder)
+    buttons = [QPushButton(f'Button number {n}') for n in range(5)]
+    for widget in buttons:
+        row.addWidget(widget)
+    holder.resize(900, 200)
+    holder.show()
+    qtbot.waitExposed(holder)
+    one_line = row.heightForWidth(2000)
+    assert row.heightForWidth(300) > one_line * 2            # narrow: several lines
+    holder.resize(300, row.heightForWidth(300))
+    qtbot.wait(20)
+    assert all(b.width() >= b.sizeHint().width() for b in buttons)
+    assert len({b.y() for b in buttons}) > 1

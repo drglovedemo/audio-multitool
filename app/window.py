@@ -8,7 +8,7 @@ import traceback
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
-                               QPlainTextEdit, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
 from core import icons, proc, safety, settings, theme
@@ -231,12 +231,18 @@ class MainWindow(QMainWindow):
         content.addLayout(header)
         self.stack = QStackedWidget()
         self.stack.setObjectName('Pages')
-        content.addWidget(self.stack, 1)
+        # The page and Activity share the height through a splitter: drag the line between them (UX-11).
+        self.split = QSplitter(Qt.Orientation.Vertical)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(self.stack)
+        content.addWidget(self.split, 1)
         self.drawer = ActivityDrawer(self.jobs, self.log_view, open_settings=lambda: self.show_tool('settings'))
         self.drawer.setVisible(False)
         self._focus_before_drawer = None        # where the focus was when Activity opened (keyboard users only)
         add_shortcut(self.drawer, 'Escape', self.toggle_drawer).setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        content.addWidget(self.drawer)
+        self.split.addWidget(self.drawer)
+        self.split.setStretchFactor(0, 1)
+        self._drawer_sized = False
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         content.addWidget(self.bottom_bar)
@@ -251,6 +257,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
+        self._connect_player()
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
@@ -323,6 +330,18 @@ class MainWindow(QMainWindow):
             self.sink.write(traceback.format_exc())
             return 'The files could not be added (the technical log under Activity says why).'
 
+    def _connect_player(self):
+        """The small Pause/Play + Open Player control in the bottom bar (UX-18), if the Player loaded."""
+        player = self.tool_widgets.get('player')
+        signal = getattr(player, 'now_playing', None)
+        if signal is None:
+            return
+        signal.connect(self.bottom_bar.show_playing)
+        self.bottom_bar.play_pause.connect(player.toggle_play)
+        self.bottom_bar.open_player.connect(lambda: self.show_tool('player'))
+        self.tabs.changed.connect(lambda _i: self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player))
+        self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player)
+
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
         handler = getattr(self.tool_widgets.get('player'), 'play_files', None)
@@ -343,6 +362,12 @@ class MainWindow(QMainWindow):
             self._focus_before_drawer = QApplication.focusWidget() or self.bottom_bar.button
         self.drawer.setVisible(opening)
         self.bottom_bar.set_open(opening)
+        if opening and not self._drawer_sized:      # first opening: 240 px, or less on a small window
+            self._drawer_sized = True
+            total = sum(self.split.sizes())
+            room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
+            drawer = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+            self.split.setSizes([total - drawer, drawer])
         if opening:
             if keyboard:
                 self.drawer.focus_content()

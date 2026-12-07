@@ -82,15 +82,34 @@ def modes_for(encoder: str) -> list[str]:
     return [DEFAULT] + ([BITRATE_MODE] if encoder in BITRATE else []) + ([QUALITY_MODE] if encoder in QUALITY else [])
 
 
-def _number(text: str, label: str, kind=int):
+class FieldProblem(ConversionError):
+    """A setting that cannot be used, naming the form field it is about (``field``: a ``Choice`` attribute), so the page
+    can point at that field instead of only showing a message (UX-15)."""
+
+    def __init__(self, message: str, field: str):
+        super().__init__(message)
+        self.field = field
+
+
+def _number(text: str, label: str, kind=int, field: str = ''):
     text = (text or '').strip()
     if not text or text == 'Preserve':
         return None
     try:
         value = kind(text)
     except ValueError:
-        raise ConversionError(f'{label} must be a number (or Preserve), not “{text}”.') from None
+        raise FieldProblem(f'{label} must be a number (or Preserve), not “{text}”.', field) from None
     return value
+
+
+def amount_label(encoder: str, mode: str) -> str:
+    """What the rate-control number means, instead of "Value": "Bitrate (kbps)" or the encoder's quality range."""
+    if mode == BITRATE_MODE:
+        return 'Bitrate (kbps)'
+    if mode == QUALITY_MODE and encoder in QUALITY:
+        low, high = QUALITY[encoder]
+        return f'Quality ({low} to {high}, {"lower" if encoder == "libmp3lame" else "higher"} is better)'
+    return 'Quality'
 
 
 def build_settings(choice: Choice) -> EncodeSettings:
@@ -102,18 +121,20 @@ def build_settings(choice: Choice) -> EncodeSettings:
     else:
         raise ConversionError(f'Unknown preset “{choice.preset}”.')
     if not encoder or not muxer:
-        raise ConversionError('Choose an encoder and a container.')
-    rate = _number(choice.rate, 'Sample rate')
-    channels = _number(choice.channels, 'Channels')
+        raise FieldProblem('Choose an encoder and a container.', 'encoder' if not encoder else 'muxer')
+    if not extension:
+        raise FieldProblem('Type the file extension, for example mp3.', 'extension')
+    rate = _number(choice.rate, 'Sample rate', field='rate')
+    channels = _number(choice.channels, 'Channels', field='channels')
     bitrate = quality = None
     if choice.mode == BITRATE_MODE:
-        bitrate = _number(choice.amount, 'Bitrate')
+        bitrate = _number(choice.amount, 'Bitrate', field='amount')
         if bitrate is None:
-            raise ConversionError('Type a bitrate in kbps, for example 192.')
+            raise FieldProblem('Type a bitrate in kbps, for example 192.', 'amount')
     elif choice.mode == QUALITY_MODE:
-        quality = _number(choice.amount, 'Quality', float)
+        quality = _number(choice.amount, 'Quality', float, field='amount')
         if quality is None:
-            raise ConversionError('Type a quality value.')
+            raise FieldProblem('Type a quality value.', 'amount')
     elif choice.mode != DEFAULT:
         raise ConversionError(f'Unknown rate control “{choice.mode}”.')
     return EncodeSettings(encoder, muxer, extension, rate=rate, channels=channels, bitrate=bitrate, quality=quality)

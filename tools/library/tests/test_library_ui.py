@@ -52,10 +52,10 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     before = snapshot(sources)
     load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac', sources / 'tone.wma'])
     assert len(tab.model.tracks) == 3
-    # Make two tracks differ, then select all: the artist box shows <keep>.
+    # Make two tracks differ, then select all: the artist box is empty and says "Multiple values — unchanged".
     tab.model.tracks[0].current['artist'] = 'Someone Else'
     select_rows(tab, [0, 1, 2])
-    assert tab.boxes['artist'].text() == logic.KEEP_TEXT
+    assert tab.boxes['artist'].text() == '' and tab.boxes['artist'].placeholderText() == ui.MIXED_TEXT
     assert tab.boxes['album'].text() == 'Fixture Album'
     # Typing a title applies it to every selected track.
     tab.boxes['title'].selectAll()
@@ -123,9 +123,13 @@ class FakeExportDialog:
     shown = []
     answer = None
 
+    keep = None             # a test can untick tracks: only those for which keep(track) is true are exported
+    unsaved_when_shown = []
+
     def __init__(self, parent, ctx, target, tracks, *, explicit=False):
         FakeExportDialog.shown.append((target, list(tracks), explicit))
-        self.tracks = list(tracks)
+        FakeExportDialog.unsaved_when_shown = [t.changed for t in tracks]
+        self.tracks = [t for t in tracks if FakeExportDialog.keep is None or FakeExportDialog.keep(t)]
 
     def exec(self):
         return ui.QDialog.DialogCode.Accepted if FakeExportDialog.answer else ui.QDialog.DialogCode.Rejected
@@ -139,6 +143,7 @@ class FakeExportDialog:
 def fake_dialog(monkeypatch):
     FakeExportDialog.shown = []
     FakeExportDialog.answer = None
+    FakeExportDialog.keep = None
     monkeypatch.setattr(ui, 'ExportDialog', FakeExportDialog)
     return FakeExportDialog
 
@@ -157,10 +162,10 @@ def test_spotify_export_saves_first_then_exports_into_a_new_folder(qtbot, tab, s
     cover = (fixture_dir / 'red.jpg').read_bytes()
     fake_dialog.answer = ('My EP', cover, True)
     export_and_wait(qtbot, tab, logic.SPOTIFY)
-    # The edit was saved before the window opened, and the window got the saved files.
+    # The window opened first (the edit still unsaved); after it was confirmed the edit was saved, then exported.
     tagged = current_guard().root / safety.TAGGED
     target, shown, explicit = fake_dialog.shown[0]
-    assert target is logic.SPOTIFY and not explicit
+    assert target is logic.SPOTIFY and not explicit and fake_dialog.unsaved_when_shown == [True, False]
     assert [t.path.parent for t in shown] == [tagged, sources] and not any(t.changed for t in shown)
     assert tags.read_tags(tagged / 'tone.flac').fields['title'] == 'Edited'
     folder = current_guard().root / safety.SPOTIFY / 'My EP'
@@ -185,13 +190,30 @@ def test_every_export_gets_its_own_folder(qtbot, tab, sources, fake_dialog):
     assert fake_dialog.shown[1][2] is False
 
 
-def test_closing_the_export_window_exports_nothing(qtbot, tab, sources, fake_dialog):
+def test_closing_the_export_window_saves_and_exports_nothing(qtbot, tab, sources, fake_dialog):
+    """UX-01: Cancel means nothing was saved: the edit is still pending and no file was written anywhere."""
     load(qtbot, tab, [sources / 'tone.flac'])
     tab.model.tracks[0].current['genre'] = 'Jazz'
     export_and_wait(qtbot, tab, logic.APPLE)
-    assert len(fake_dialog.shown) == 1 and not tab.model.tracks[0].changed
-    assert not (current_guard().root / safety.APPLE).exists() or not any((current_guard().root / safety.APPLE).iterdir())
-    assert 'cancelled' in tab.status.text()
+    assert len(fake_dialog.shown) == 1 and tab.model.tracks[0].changed
+    assert tab.model.tracks[0].current['genre'] == 'Jazz' and tab.model.tracks[0].path.parent == sources
+    for folder in (safety.APPLE, safety.TAGGED):
+        made = current_guard().root / folder
+        assert not made.exists() or not any(made.iterdir())
+    assert tab.status.text() == 'Apple Music export cancelled. Nothing was saved; your 1 unsaved edit(s) are still here.'
+
+
+def test_unticked_tracks_are_not_saved_by_an_export(qtbot, tab, sources, fake_dialog):
+    load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.mp3'])
+    for track in tab.model.tracks:
+        track.current['genre'] = 'Jazz'
+    fake_dialog.answer = ('Only FLAC', None, False)
+    fake_dialog.keep = lambda track: track.path.suffix == '.flac'      # the MP3 is unticked in the window
+    export_and_wait(qtbot, tab, logic.SPOTIFY)
+    flac, mp3 = tab.model.tracks
+    assert not flac.changed and flac.path.parent == current_guard().root / safety.TAGGED
+    assert mp3.changed and mp3.path.parent == sources                  # untouched, edit still pending
+    assert [p.name for p in (current_guard().root / safety.SPOTIFY / 'Only FLAC').iterdir()] == ['tone.mp3']
 
 
 def test_a_file_that_cannot_be_saved_is_not_exported(qtbot, tab, sources, fake_dialog, monkeypatch):
@@ -200,13 +222,12 @@ def test_a_file_that_cannot_be_saved_is_not_exported(qtbot, tab, sources, fake_d
     tab.model.tracks[1].current['title'] = 'Fine'
     asked = []
     monkeypatch.setattr(ui, 'confirm', lambda *a, **k: asked.append(a[2]) or False)
-    export_and_wait(qtbot, tab, logic.SPOTIFY)
-    assert asked and 'tone.flac' in asked[0] and not fake_dialog.shown
-    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
     fake_dialog.answer = ('Partial', None, False)
+    export_and_wait(qtbot, tab, logic.SPOTIFY)          # the failure is named before anything is exported
+    assert asked and 'tone.flac' in asked[0] and not (current_guard().root / safety.SPOTIFY).exists()
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
     export_and_wait(qtbot, tab, logic.SPOTIFY)
-    _, shown, _ = fake_dialog.shown[0]
-    assert [t.path.name for t in shown] == ['tone.mp3']
+    assert [t.path.name for t in fake_dialog.shown[1][1]] == ['tone.flac', 'tone.mp3']
     folder = current_guard().root / safety.SPOTIFY / 'Partial'
     assert [p.name for p in folder.iterdir()] == ['tone.mp3']
 
@@ -426,3 +447,16 @@ def test_a_cancelled_export_says_cancelled_and_counts_what_was_kept(qtbot, tab, 
     text = tab.status.text()
     assert text.startswith('Spotify export cancelled: 1 exported') and '2 not exported' in text
     assert 'failed (see Activity)' not in text
+
+
+def test_export_window_says_when_edits_will_be_saved(qtbot, tab, sources):
+    from PySide6.QtCore import Qt
+    from tools.library.export_ui import ExportDialog
+    load(qtbot, tab, [sources / 'tone.flac', sources / 'tone.mp3'])
+    tab.model.tracks[0].current['title'] = 'Edited'
+    dialog = ExportDialog(tab, tab.ctx, logic.SPOTIFY, list(tab.model.tracks))
+    qtbot.addWidget(dialog)
+    assert dialog.ok_button.text() == 'Save edits and export' and not dialog.save_note.isHidden()
+    assert dialog.save_note.text().startswith('1 ticked track(s) have unsaved edits')
+    dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)       # the edited one is unticked
+    assert dialog.ok_button.text() == 'Export for Spotify' and dialog.save_note.isHidden()

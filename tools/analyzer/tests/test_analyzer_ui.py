@@ -129,3 +129,18 @@ def test_a_song_that_could_not_be_analyzed_has_its_reason_in_details(qtbot, tab,
     assert dialog.summary.text() == 'red.jpg: could not be analyzed'
     assert 'Notes: This file has no audio.' in dialog.text() and str(fixture_dir / 'red.jpg') in dialog.text()
     dialog.close()
+
+
+def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, fixture_dir, tmp_path, synth):
+    """UX-16: Analyze says selected or remaining, and Copy/CSV say how many results they hold and what is left out."""
+    song = tmp_path / 'song.wav'
+    synth.write_wav(song, synth.song('A minor', 128, 8))
+    tab.accept_files([song, fixture_dir / 'red.jpg'])
+    wait(qtbot, tab)
+    assert tab.copy_button.text() == 'Copy results (1)' and tab.save_button.text() == 'Save as CSV (1)'
+    assert tab.start_button.text() == 'Analyze remaining (1)'                # the one that could not be read
+    assert tab.scope.text() == 'Copy and CSV include the 1 song with a result; 1 that could not be analyzed is left out.'
+    tab.table.setCurrentItem(tab.table.songs()[0])
+    assert tab.start_button.text() == 'Analyze selected (1)'
+    tab.copy_results()
+    assert tab.status.text().startswith('Copied 1 result(s) (1 without a result left out)')

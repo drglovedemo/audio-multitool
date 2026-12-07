@@ -1,24 +1,30 @@
 """Library & Tags tab: the tag table, the editor panel, cover art, saving and the Apple Music / Spotify exports."""
 from __future__ import annotations
 
+import dataclasses
+import os
+import threading
+
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
-                            QTimer, Signal)
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
+from PySide6.QtCore import (QAbstractItemModel, QEvent, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt,
+                            QObject, QTimer, QUrl, Signal)
+from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
-                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QStyle,
+                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
-from core import safety, system, tags, theme
+from core import icons, safety, system, tags, theme
 from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
+from core.columns import Columns
+from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
 from core.widgets import (EmptyHint, RowDelegate, add_shortcut, button, confirm, header_width, label, page,
-                          show_file, style_table)
+                          set_role, show_file, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -29,8 +35,13 @@ COLUMNS = [('file', 'File', 160), ('title', 'Title', 0), ('artist', 'Artist', 0)
            ('date', 'Year', 92), ('genre', 'Genre', 104), ('comment', 'Comment', 90),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
 HIDDEN_COLUMNS = {'comment'}
+PAGE_MARGINS = 56          # the page's left + right margins (28 + 28)
+IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
+RIGHT_ALIGNED = {'track', 'disc', 'date'}                           # numbers line up on the right (UX-12)
 EDITOR_ROWS = [('title', 'artist', 'album'), ('album_artist', 'track', 'disc'), ('date', 'genre', 'comment')]
 NONE_TEXT = '(none)'
+MIXED_TEXT = 'Multiple values — unchanged'   # shown (not as a value) where the selected tracks differ
+EDITED_MARK = ' •'                            # after a field's name while it has unsaved edits
 AUDIO_FILTER = 'Audio files (' + ' '.join('*' + e for e in tags.SUPPORTED_EXTENSIONS) + ');;All files (*.*)'
 
 
@@ -165,6 +176,8 @@ class TrackModel(QAbstractItemModel):
             return self.text(track, key) or None
         if role == Qt.ItemDataRole.BackgroundRole and track.changed:
             return QColor(theme.CHANGED)
+        if role == Qt.ItemDataRole.TextAlignmentRole and key in RIGHT_ALIGNED:
+            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if role == Qt.ItemDataRole.ForegroundRole:
             if key == 'status' and track.status.startswith('Failed'):
                 return QColor(theme.ERROR)
@@ -202,7 +215,9 @@ class TrackModel(QAbstractItemModel):
             return track.format
         if key == 'cover':
             return logic.cover_label(track)
-        if key == 'status':
+        if key == 'status':        # unsaved edits are said in words too, not only by the amber row (UX-13)
+            if track.changed and not track.status.startswith('Failed'):
+                return 'Unsaved'          # short: the Status column is narrow
             return track.status
         if key == 'explicit' and not track.can_explicit:
             return 'n/a'
@@ -441,24 +456,43 @@ class FieldEdit(QLineEdit):
         QTimer.singleShot(0, self.selectAll)
 
 
+class _CoverRelay(QObject):
+    """Brings a cover read on a helper thread back to the window: (request number, image bytes or None, caption)."""
+    ready = Signal(int, object, str)
+
+
 class LibraryTab(QWidget):
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
         self.ctx = ctx
         self.job = None
+        self._cover_request = 0                # only the newest cover read is shown (UX-19)
+        self._cover_relay = _CoverRelay()
+        self._cover_relay.ready.connect(self._cover_ready)
         self._busy = False
         self.loading = False          # True while the editor is filled from the selection
         self.snapshot: dict[int, dict] = {}
         self.boxes: dict[str, QLineEdit] = {}
 
-        layout = QVBoxLayout(self)
+        # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
+        # they overlap (UX-11); the list keeps room for a few rows.
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        self.scroll.setWidget(content)
+        outer.addWidget(self.scroll)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
         # ----- top bar -----
-        top = QHBoxLayout()
-        top.setSpacing(8)
+        bar = QHBoxLayout()                       # the buttons wrap onto a second line when narrow; counts at the right
+        top = FlowRow()
+        bar.addLayout(top, 1)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -470,7 +504,6 @@ class LibraryTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
-        top.addSpacing(16)
         self.sort_button = button('Sort by album', self.sort_by_album, 'ghost',
                                   'Album artist, album, disc, then track number (or the number at the start '
                                   'of the filename).')
@@ -480,15 +513,19 @@ class LibraryTab(QWidget):
                                          'follow: each album is numbered 1, 2, 3… in the order shown.')
         self.reorder_button.setCheckable(True)
         top.addWidget(self.reorder_button)
-        top.addStretch()
+        self.columns_button = button('Columns…', lambda: self.columns.menu().exec(
+            self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost',
+            'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.')
+        top.addWidget(self.columns_button)
         self.counts = label('', 'dim')
-        top.addWidget(self.counts)
-        layout.addLayout(top)
+        bar.addWidget(self.counts, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(bar)
 
         # ----- table -----
         self.model = TrackModel()
         self.view = TrackView()
         self.view.setAccessibleName('Tracks')
+        self.view.setMinimumHeight(150)         # a few rows; below that the page scrolls (UX-11)
         self.view.setModel(self.model)
         style_table(self.view)
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -496,17 +533,15 @@ class LibraryTab(QWidget):
         self.view.setItemDelegate(ChangedRowDelegate(self.view))
         header = self.view.header()
         header.setSectionsMovable(False)
-        header.setStretchLastSection(False)
-        header.setMinimumSectionSize(40)
         header.ensurePolished()     # header text in the app's font, so its width can be measured
-        for column, (key, _, width) in enumerate(COLUMNS):
-            if width:
-                header.setSectionResizeMode(column, header.ResizeMode.Fixed)
-                # Never narrower than the header text (with room for the sort arrow): "Track" was cut off.
-                self.view.setColumnWidth(column, max(width, header_width(header, column)))
-            else:
-                header.setSectionResizeMode(column, header.ResizeMode.Stretch)
-            self.view.setColumnHidden(column, key in HIDDEN_COLUMNS)
+        # Every column can be dragged (UX-12); secondary ones start at their width (never narrower than their header:
+        # "Track" was cut off once), the identifying ones share the rest. Right-click the header or "Columns…" to
+        # show or hide columns; the choice is remembered.
+        self.columns = Columns(self.view, [name for _key, name, _w in COLUMNS],
+                               widths={c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                               identity=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in IDENTITY_COLUMNS],
+                               hidden=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in HIDDEN_COLUMNS],
+                               key=('library', 'hidden_columns'))
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self.view.selectionModel().selectionChanged.connect(self.update_editor)
@@ -523,27 +558,48 @@ class LibraryTab(QWidget):
         editor = QFrame()
         editor.setProperty('role', 'card')
         self.editor = editor
-        editor_layout = QHBoxLayout(editor)
-        editor_layout.setContentsMargins(16, 12, 16, 14)
+        self.scroll.viewport().installEventFilter(self)
+        outer = QVBoxLayout(editor)                 # fields and cover side by side, the buttons under both
+        outer.setContentsMargins(16, 12, 16, 14)
+        outer.setSpacing(10)
+        editor_layout = QHBoxLayout()
         editor_layout.setSpacing(18)
+        outer.addLayout(editor_layout)
 
         fields_box = QVBoxLayout()
         fields_box.setSpacing(10)
         self.editor_heading = label('', 'section')
         fields_box.addWidget(self.editor_heading)
-        grid = QGridLayout()
+        grid = self.editor_grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(6)
+        self.field_labels: dict[str, QLabel] = {}
+        self.editor_cells: list[tuple[QLabel, QWidget]] = []     # (name, field) in reading order, placed by _place_fields
+        self.keep_actions: dict[str, QAction] = {}
         for row, keys in enumerate(EDITOR_ROWS):
             for col, key in enumerate(keys):
-                grid.addWidget(label(LABELS[key]), row, col * 2)
+                name = label(LABELS[key])
+                self.field_labels[key] = name
                 box = FieldEdit()
+                name.setBuddy(box)
                 box.setAccessibleName(LABELS[key])
                 box.setProperty('field', key)
                 box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
+                # Shown on a field whose selected tracks had different values, once it was typed in:
+                # puts each track's own value back.
+                keep = box.addAction(QIcon(icons.line_icon('undo', theme.TEXT, 16)),
+                                     QLineEdit.ActionPosition.TrailingPosition)
+                keep.setToolTip('Keep individual values: put back each track’s own value for this field.')
+                keep.setText('Keep individual values')
+                keep.triggered.connect(lambda _=False, key=key: self.keep_individual(key))
+                keep.setVisible(False)
+                self.keep_actions[key] = keep
                 self.boxes[key] = box
+                field = box
                 if key == 'genre':
-                    holder = QHBoxLayout()
+                    field = QWidget()               # the box and its presets move together when the grid reflows
+                    holder = QHBoxLayout(field)
+                    holder.setContentsMargins(0, 0, 0, 0)
                     holder.setSpacing(6)
                     holder.addWidget(box, 1)
                     self.genre_presets = QComboBox()
@@ -551,39 +607,45 @@ class LibraryTab(QWidget):
                     self.genre_presets.addItem('Presets…')
                     self.genre_presets.addItems(logic.GENRES)
                     self.genre_presets.activated.connect(self.genre_preset)
+                    self.genre_presets.setMaximumWidth(130)
+                    box.setMinimumWidth(100)
                     holder.addWidget(self.genre_presets)
-                    grid.addLayout(holder, row, col * 2 + 1)
-                else:
-                    grid.addWidget(box, row, col * 2 + 1)
-        grid.addWidget(label('Explicit'), len(EDITOR_ROWS), 0)
+                self.editor_cells.append((name, field))
+        explicit_name = label('Explicit')
         self.explicit_box = QComboBox()
         self.explicit_box.setAccessibleName('Explicit')
+        explicit_name.setBuddy(self.explicit_box)
         self.explicit_box.setToolTip('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
                                      'store the iTunes advisory tag. WMA cannot hold it.')
         self.explicit_box.activated.connect(self.explicit_chosen)
-        grid.addWidget(self.explicit_box, len(EDITOR_ROWS), 1)
-        for col in (1, 3, 5):
-            grid.setColumnStretch(col, 1)
+        self.editor_cells.append((explicit_name, self.explicit_box))
+        self._fields_per_row = 0
+        self._place_fields(3)
         fields_box.addLayout(grid)
 
-        actions = QHBoxLayout()
         self.number_button = button('Number tracks', self.number_tracks,
                                     tip='The selected rows, top to bottom, become track 1, 2, 3…')
-        self.revert_button = button('Undo changes', self.revert_selected, 'ghost',
-                                    'Forget unsaved edits on the selected tracks.')
+        self.revert_button = button('Revert selected edits', self.revert_selected, 'ghost',
+                                    'Forget every unsaved edit on the selected tracks: all fields, the cover and '
+                                    'Clear all metadata. Files already saved are not changed.')
         self.clear_meta_button = button('Clear all metadata…', self.clear_metadata, 'danger')
         self.save_selected_button = button('Save selected', lambda: self.save(self.selected()), None,
                                            'Saved files go to “Tagged”; your originals are never changed.')
         self.save_all_button = button('Save all changes', lambda: self.save(self.model.tracks), 'primary',
                                       'Saved files go to “Tagged”; your originals are never changed.')
         add_shortcut(self, 'Ctrl+S', self.save_all_button.click, shown_on=self.save_all_button)
+        # Under the fields and the cover, across the whole editor; each group wraps onto a second line when the
+        # window is narrow instead of cutting its buttons' words off (UX-11).
+        actions = QHBoxLayout()
+        actions.setSpacing(18)
+        edits = FlowRow()
         for widget in (self.number_button, self.revert_button, self.clear_meta_button):
-            actions.addWidget(widget)
-        actions.addStretch()
-        actions.addWidget(self.save_selected_button)
-        actions.addWidget(self.save_all_button)
-        fields_box.addSpacing(4)
-        fields_box.addLayout(actions)
+            edits.addWidget(widget)
+        saves = FlowRow(align='right')
+        for widget in (self.save_selected_button, self.save_all_button):
+            saves.addWidget(widget)
+        actions.addLayout(edits, 1)
+        actions.addLayout(saves)
         fields_box.addStretch()
         editor_layout.addLayout(fields_box, 1)
 
@@ -607,6 +669,7 @@ class LibraryTab(QWidget):
         cover_box.addLayout(cover_buttons)
         cover_box.addStretch()
         editor_layout.addLayout(cover_box)
+        outer.addLayout(actions)
 
         layout.addWidget(self.view, 1)
         layout.addWidget(editor)
@@ -688,8 +751,14 @@ class LibraryTab(QWidget):
 
     # ----- loading -----
     def accept_files(self, paths) -> str | None:
-        """Files sent or dropped here. Returns None when they are being added, or why not (busy)."""
-        return self.load(paths)
+        """Files sent or dropped here. Returns None when they are being added, or why not (busy). The files given
+        (not the contents of folders) are selected afterwards, also when they were already in the list, so Edit tags
+        in the Player lands on exactly that song (UX-18)."""
+        self._select_after = {os.path.normcase(os.path.realpath(p)) for p in paths if os.path.isfile(p)}
+        refusal = self.load(paths)
+        if refusal:
+            self._select_after = set()
+        return refusal
 
     def add_files(self):
         if self.busy():                             # Ctrl+O while busy: say so instead of opening the picker
@@ -752,9 +821,30 @@ class LibraryTab(QWidget):
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
         self.status.setText(intake_note(len(tracks), already, len(skipped)) + f' {len(self.model.tracks)} in the list.')
+        wanted, self._select_after = getattr(self, '_select_after', set()), set()
+        if wanted:
+            self.select_paths(wanted)
         if skipped:
             listing = '\n'.join(skipped[:40]) + (f'\n…and {len(skipped) - 40} more' if len(skipped) > 40 else '')
             QMessageBox.information(self, 'Skipped files', f'Skipped {len(skipped)} file(s):\n\n{listing}')
+
+    def select_paths(self, wanted: set[str]):
+        """Select (and scroll to) the tracks at these paths (normalised with normcase + realpath), new or not."""
+        found = [t for t in self.model.tracks if os.path.normcase(os.path.realpath(t.path)) in wanted]
+        if not found:
+            return
+        selection = QItemSelection()
+        for track in found:
+            index = self.model.index_of(track)
+            selection.select(index, index.siblingAtColumn(len(COLUMNS) - 1))
+        for track in found:                         # a song inside a closed folder row: open the row
+            parent = self.model.parent(self.model.index_of(track))
+            if parent.isValid():
+                self.view.expand(parent)
+        self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        self.view.setCurrentIndex(self.model.index_of(found[0]))
+        self.view.scrollTo(self.model.index_of(found[0]))
+        self.update_editor()
 
     def remove_selected(self):
         chosen = self.selected()
@@ -824,6 +914,32 @@ class LibraryTab(QWidget):
         self.update_editor()
 
     # ----- editor -----
+    EDITOR_WIDE = 860       # px of editor width below which the fields go two to a row (UX-11)
+
+    def _place_fields(self, per_row: int):
+        """Put the editor's fields ``per_row`` to a row (3 on a wide window, 2 on a narrow one), in reading order:
+        Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment, Explicit."""
+        if per_row == self._fields_per_row:
+            return
+        self._fields_per_row = per_row
+        grid = self.editor_grid
+        for name, field in self.editor_cells:
+            grid.removeWidget(name)
+            grid.removeWidget(field)
+        for number, (name, field) in enumerate(self.editor_cells):
+            row, col = divmod(number, per_row)
+            grid.addWidget(name, row, col * 2)
+            grid.addWidget(field, row, col * 2 + 1)
+        for col in (1, 3, 5):
+            grid.setColumnStretch(col, 1 if col < per_row * 2 else 0)
+
+    def eventFilter(self, obj, event):
+        # The room the page really has decides (not the editor's own width: with three fields per row and wider
+        # Windows text, the editor's minimum alone was over the limit, so it never went back to two).
+        if obj is self.scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._place_fields(3 if obj.width() - PAGE_MARGINS >= self.EDITOR_WIDE else 2)
+        return super().eventFilter(obj, event)
+
     def update_editor(self, *_):
         chosen = self.selected()
         self.update_counts()
@@ -832,10 +948,17 @@ class LibraryTab(QWidget):
                                     else 'Select tracks to edit')
         self.loading = True
         self.snapshot = {id(t): dict(t.current) for t in chosen}
+        self.mixed = set()
         for key, box in self.boxes.items():
             box.setEnabled(has)
-            box.setText(logic.shared_value(chosen, key) if chosen else '')
+            value = logic.shared_value(chosen, key) if chosen else ''
+            if value == logic.KEEP_TEXT:            # the tracks differ: an empty box that says so, not a value
+                self.mixed.add(key)
+                value = ''
+            box.setText(value)
+            box.setPlaceholderText(MIXED_TEXT if key in self.mixed else '')
             box.setCursorPosition(0)
+            self.keep_actions[key].setVisible(False)
         self.genre_presets.setEnabled(has)
         self.genre_presets.setCurrentIndex(0)
         self.explicit_box.clear()
@@ -843,7 +966,8 @@ class LibraryTab(QWidget):
         if able:
             value = logic.shared_value(able, 'explicit')
             if value == logic.KEEP_TEXT:
-                self.explicit_box.addItem(logic.KEEP_TEXT)
+                self.explicit_box.addItem(MIXED_TEXT)
+                value = MIXED_TEXT
             self.explicit_box.addItems([NONE_TEXT, 'Explicit', 'Clean'])
             self.explicit_box.setCurrentText(value or NONE_TEXT)
         elif chosen:
@@ -853,7 +977,29 @@ class LibraryTab(QWidget):
                        self.cover_button, self.remove_cover_button):
             widget.setEnabled(has)
         self.loading = False
+        self._mark_edited(chosen)
         self.update_cover(chosen)
+
+    def _mark_edited(self, chosen):
+        """A field with unsaved edits on a selected track says so in words (its name gets " •" and screen readers hear
+        "edited, not saved"), not only through the amber row colour (UX-13)."""
+        for key, name in self.field_labels.items():
+            edited = any(t.current.get(key, '') != t.original.get(key, '') for t in chosen)
+            name.setText(LABELS[key] + (EDITED_MARK if edited else ''))
+            name.setToolTip('Edited, not saved yet' if edited else '')
+            self.boxes[key].setAccessibleName(LABELS[key] + (', edited, not saved' if edited else '')
+                                              + (', multiple values' if key in self.mixed else ''))
+            set_role(name, 'warning' if edited else None)
+
+    def keep_individual(self, key: str):
+        """Put back each selected track's own value for a field whose tracks had different values."""
+        logic.apply_edit(self.selected(), key, logic.KEEP_TEXT, self.snapshot)
+        self.loading = True
+        self.boxes[key].setText('')
+        self.loading = False
+        self.keep_actions[key].setVisible(False)
+        self.refresh()
+        self._mark_edited(self.selected())
 
     def update_cover(self, chosen):
         if not chosen:
@@ -861,8 +1007,32 @@ class LibraryTab(QWidget):
             self.cover_preview.setText('')
             self.cover_caption.setText('No track selected')
             return
-        data, caption = logic.preview_cover(chosen[0])
-        if len(chosen) > 1:
+        self._cover_request += 1
+        request, first, several = self._cover_request, chosen[0].snapshot(), len(chosen) > 1
+        if first.cover is not logic.KEEP:           # a pending change is in memory: nothing to read
+            self._cover_ready(request, *logic.preview_cover(first), several)
+            return
+        self.cover_preview.setPixmap(QPixmap())
+        self.cover_preview.setText('…')
+        self.cover_caption.setText('Reading the cover…')
+
+        def read():                                 # the file may be on a slow drive: never on the window's thread
+            try:
+                data, caption = logic.preview_cover(first)
+            except OSError:
+                data, caption = None, 'Preview unavailable'
+            try:
+                self._cover_relay.ready.emit(request, data, ('First selected track: ' + caption[0].lower()
+                                                             + caption[1:]) if several else caption)
+            except RuntimeError:                    # the window closed meanwhile
+                pass
+        threading.Thread(target=read, name='cover preview', daemon=True).start()
+
+    def _cover_ready(self, request: int, data, caption: str, several: bool = False):
+        """Show a cover, unless the selection changed since it was asked for (a late answer is dropped)."""
+        if request != self._cover_request:
+            return
+        if several and not caption.startswith('First selected track'):
             caption = 'First selected track: ' + caption[0].lower() + caption[1:]
         pixmap = QPixmap()
         if data and pixmap.loadFromData(data):
@@ -875,10 +1045,15 @@ class LibraryTab(QWidget):
         self.cover_caption.setText(caption)
 
     def field_edited(self, key: str, text: str):
+        """Typing sets this one field on every selected track (an emptied box removes the tag). Clicking into or
+        leaving a field changes nothing."""
         if self.loading:
             return
         logic.apply_edit(self.selected(), key, text, self.snapshot)
+        if key in self.mixed:
+            self.keep_actions[key].setVisible(True)
         self.refresh()
+        self._mark_edited(self.selected())
 
     def genre_preset(self, index: int):
         if index <= 0:
@@ -892,8 +1067,10 @@ class LibraryTab(QWidget):
         if self.loading:
             return
         text = self.explicit_box.currentText()
-        logic.apply_edit(self.selected(), 'explicit', '' if text == NONE_TEXT else text, self.snapshot)
+        value = logic.KEEP_TEXT if text == MIXED_TEXT else '' if text == NONE_TEXT else text
+        logic.apply_edit(self.selected(), 'explicit', value, self.snapshot)
         self.refresh()
+        self._mark_edited(self.selected())
 
     def number_tracks(self):
         chosen = self.selected()
@@ -1036,26 +1213,35 @@ class LibraryTab(QWidget):
 
     # ----- exports -----
     def export(self, target: logic.ExportTarget):
-        """Save the chosen tracks' changes first, then ask for the folder name, cover and Explicit, then export."""
+        """Ask for the folder name, cover, Explicit and which tracks FIRST; only after the person confirms are the
+        ticked tracks' unsaved edits saved (unticked tracks are never touched), then they are exported (UX-01).
+        Cancelling the window saves nothing and keeps every edit."""
         if self.busy():
             return
         tracks = self.selected() or list(self.model.tracks)
         if not tracks:
             self.status.setText('Add some files first.')
             return
-        self.save(tracks, then=lambda: self._export_dialog(target, tracks))
-
-    def _export_dialog(self, target: logic.ExportTarget, tracks):
-        ready = [t for t in tracks if not t.changed]        # a file that could not be saved is left out
-        if not ready:
-            return
-        dialog = ExportDialog(self, self.ctx, target, ready, explicit=self.explicit_choice)
+        dialog = ExportDialog(self, self.ctx, target, tracks, explicit=self.explicit_choice)
         if dialog.exec() != QDialog.DialogCode.Accepted:
-            self.status.setText(f'{target.name} export cancelled. Your changes were saved.')
+            unsaved = sum(t.changed for t in tracks)
+            self.status.setText(f'{target.name} export cancelled. Nothing was saved'
+                                + (f'; your {unsaved} unsaved edit(s) are still here.' if unsaved else '.'))
             return
         choice = dialog.choice()
         self.explicit_choice = choice.explicit
-        self._run_export(target, choice)
+        changed = [t for t in choice.tracks if t.changed]
+        if changed:     # save just these; a file that cannot be saved is named and left out (save asks first)
+            self.save(changed, then=lambda: self._export_saved(target, choice))
+        else:
+            self._run_export(target, choice)
+
+    def _export_saved(self, target: logic.ExportTarget, choice: ExportChoice):
+        ready = [t for t in choice.tracks if not t.changed]    # a file that could not be saved is left out
+        if not ready:
+            self.status.setText(f'{target.name} export stopped: none of the ticked files could be saved.')
+            return
+        self._run_export(target, dataclasses.replace(choice, tracks=ready))
 
     def _run_export(self, target: logic.ExportTarget, choice: ExportChoice):
         copies = [t.snapshot() for t in choice.tracks]
@@ -1093,7 +1279,7 @@ class LibraryTab(QWidget):
         failed = [r for r in results if r.error]
         asked = len(choice.tracks) if choice is not None else len(results)
         folder = done[0].path.parent if done else None
-        where = f'{target.subfolder}\\{folder.name}' if folder else target.subfolder
+        where = str(Path(target.subfolder, folder.name)) if folder else target.subfolder     # this system's separator
         if cancelled:
             self.status.setText(f'{target.name} export cancelled: {len(done)} exported into “{where}”, '
                                 f'{len(failed)} failed, {asked - len(results)} not exported. Report: {report.name}')
@@ -1109,11 +1295,14 @@ class LibraryTab(QWidget):
         if target is logic.SPOTIFY and choice is not None and choice.explicit:
             text += '\n\nThe Explicit tag was written, but Spotify won’t show an E badge for local files.'
         box.setText(text)
-        open_button = box.addButton('Open folder', QMessageBox.ButtonRole.AcceptRole)
+        open_button = box.addButton('Open export folder', QMessageBox.ButtonRole.AcceptRole)
+        report_button = box.addButton('Open report', QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Close)
         box.exec()
         if box.clickedButton() is open_button:
             show_file(folder or report, self)
+        elif box.clickedButton() is report_button:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(report)))      # the system's text editor
 
     def cancel(self):
         if self.job is not None:
@@ -1133,10 +1322,38 @@ class LibraryTab(QWidget):
         self.status.setText(text)
 
     def send_to_convert(self):
-        tracks = self.selected() or self.model.tracks
+        """Send the selected tracks (or all) to Convert. Convert reads files on disk, so unsaved edits are never sent
+        silently: the person chooses to save them first or to send the saved files without them (UX-18)."""
+        tracks = list(self.selected() or self.model.tracks)
+        unsaved = [t for t in tracks if t.changed]
+        if unsaved:
+            answer = self.ask_unsaved_for_convert(len(unsaved))
+            if answer is None:
+                return
+            if answer == 'save':
+                self.save(unsaved, then=lambda: self._send_to_convert(tracks, left_out=sum(t.changed for t in tracks)))
+                return
+        self._send_to_convert(tracks, left_out=len(unsaved))
+
+    def ask_unsaved_for_convert(self, count: int) -> str | None:
+        """'save', 'as_is' or None (cancel). A separate method so tests can answer it."""
+        box = QMessageBox(QMessageBox.Icon.Question, 'Unsaved edits',
+                          f'{count} of the tracks to convert have unsaved edits. Convert works from the files on disk, '
+                          'so those edits are only included if they are saved first.', parent=self)
+        save = box.addButton('Save edits and send', QMessageBox.ButtonRole.AcceptRole)
+        as_is = box.addButton('Send saved files', QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(save)
+        box.exec()
+        return {id(save): 'save', id(as_is): 'as_is'}.get(id(box.clickedButton()))
+
+    def _send_to_convert(self, tracks, left_out: int = 0):
         refusal = self.ctx.bus.send('converter', [str(t.path) for t in tracks])
         if refusal:
             self.status.setText(refusal)
+        elif left_out:
+            self.status.setText(f'Sent {len(tracks)} file(s) to Convert as they are on disk; {left_out} unsaved '
+                                f'edit{"" if left_out == 1 else "s"} not included.')
 
     def can_close(self) -> bool:
         unsaved = sum(t.changed for t in self.model.tracks)

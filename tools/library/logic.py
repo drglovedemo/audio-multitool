@@ -374,6 +374,52 @@ class Exported:
     error: str = ''
 
 
+@dataclass
+class ExportFacts:
+    """What an export will do with one file, found before it starts (``export_facts``, slow: run it in the background)."""
+    codec: str = ''                     # the file's audio codec ('' if it could not be read)
+    left_out: list[str] = field(default_factory=list)   # tags with no place in the export (lyrics, ReplayGain…)
+
+
+def export_facts(track: Track) -> ExportFacts:
+    """Read what the export preview needs from one file: its audio codec and the tags that are not carried over."""
+    facts = ExportFacts()
+    try:
+        facts.codec = media.first_audio(media.probe(track.path)).get('codec_name') or ''
+    except (MultitoolError, OSError):
+        pass
+    if not track.clear_all:
+        try:
+            facts.left_out = tags.other_tags(track.path)
+        except (MultitoolError, OSError):
+            pass
+    return facts
+
+
+def export_preview(target: ExportTarget, facts: list[ExportFacts]) -> str:
+    """The short summary the export window shows before anything is written (UX-14): which files keep their audio as
+    it is (so the bitrate only applies to the others) and which tags are not carried over."""
+    lines = []
+    copied = sum(f.codec == target.codec for f in facts)
+    if copied:
+        kind = target.codec.upper()
+        if copied == len(facts):
+            lines.append(f'All {copied} are already {kind}: they are copied as they are and keep their current '
+                         f'quality ({target.bitrate} kbps is not applied).')
+        else:
+            lines.append(f'{copied} of {len(facts)} are already {kind}: they are copied as they are and keep their '
+                         f'current quality. The other {len(facts) - copied} '
+                         f'become{"s" if len(facts) - copied == 1 else ""} {kind} {target.bitrate} kbps.')
+    counts: dict[str, int] = {}
+    for f in facts:
+        for name in f.left_out:
+            counts[name] = counts.get(name, 0) + 1
+    if counts:
+        listed = ', '.join(f'{name} ({n} song{"" if n == 1 else "s"})' for name, n in sorted(counts.items()))
+        lines.append(f'Not carried over (no place for them in the export): {listed}.')
+    return '\n'.join(lines)
+
+
 def output_rate(target: ExportTarget, rate: int) -> int:
     """Keep the source sample rate where the format allows; hi-res goes to 44.1 or 48 kHz."""
     if rate > 48000:
