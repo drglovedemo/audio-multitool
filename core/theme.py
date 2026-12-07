@@ -154,6 +154,7 @@ QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     selection-background-color: {p['selection']}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
     border-color: {p['primary']}; }}
+QLineEdit[role="band"] {{ padding: 3px 1px; margin: 0px 2px; }}
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['surface']};
     border-color: {p['line']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}

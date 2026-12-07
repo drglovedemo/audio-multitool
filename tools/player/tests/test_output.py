@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from conftest import make_tone
-from tools.player import output, stream
+from tools.player import eq_presets, output, stream
 from tools.player.output import Feeder
 
 STEP = 0.005
@@ -934,3 +934,87 @@ def test_threads_and_ffmpeg_end_when_songs_end_or_are_skipped(fakes, tmp_path):
     assert kinds(events, 'ended') == songs
     assert len(processes) == 4 and all(process.poll() is not None for process in processes)   # no ffmpeg left
     assert not [t for t in threading.enumerate() if t.name == 'player-decoder' and t.is_alive()]
+
+
+# ----- V5.0: typed bands and the limiter in the sound path -----
+
+def loud(fakes, factor):
+    class Loud(fakes.FakeDecoder):
+        def __init__(self, path, rate, start=0.0):
+            super().__init__(path, rate, start)
+            self.data = (np.frombuffer(self.data, dtype='<f4') * factor).astype('<f4').tobytes()
+    return Loud
+
+
+def test_typed_bands_reach_the_equalizer(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', (0, -12, 0), True, (100, 440, 5000), True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.6)
+    assert feeder._eq.freqs == (100.0, 440.0, 5000.0) and feeder._eq.gains == (0.0, -12.0, 0.0)
+    plain = np.frombuffer(fakes.tone(1.0, 44100), dtype='<f4').reshape(-1, 2)[:, 0]
+    assert rms(played_floats(backend.sink, 0.3, 0.55)) < 0.35 * rms(plain)        # 440 Hz cut by 12 dB
+
+
+@pytest.mark.parametrize('change', [
+    ((0,) * 10 + (-12,), sorted(eq_presets.BANDS + (440,))),                       # a band added right on the tone
+    ((0, 0, 0, 0, -12, 0, 0, 0, 0), [f for f in eq_presets.BANDS if f != 1000]),  # one removed
+    ((0, 0, 0, 0, -12, 0, 0, 0, 0, 0), [31, 62, 125, 250, 440, 1000, 2000, 4000, 8000, 16000]),   # one retuned
+])
+def test_changing_the_bands_while_playing_has_no_jump(fakes, change):
+    gains, freqs = change
+    fakes.FakeDecoder.seconds = 2.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('eq', gains, True, tuple(freqs), True)
+    run(feeder, clock, 0.6)
+    whole = played_floats(backend.sink, 0.0, 1.1)
+    assert float(np.abs(np.diff(whole)).max()) < 0.2                     # a 440 Hz sine at 0.5 never steps this much
+    assert feeder._eq.freqs == tuple(float(f) for f in freqs)
+
+
+def test_with_the_limiter_off_loud_sound_goes_past_full_scale_and_on_it_stays_under(fakes):
+    for limiter, quiet in ((False, False), (True, True)):
+        feeder, backend, clock, _, _ = make(fakes)
+        feeder._make_decoder = loud(fakes, 3.0)                          # peaks at 1.5
+        feeder.post('eq', FLAT_GAINS, True, None, limiter)
+        feeder.post('play', 'song.mp3')
+        run(feeder, clock, 1.2)
+        played = np.frombuffer(bytes(backend.sink.played), dtype='<f4')
+        assert (float(np.abs(played).max()) < 1.0) is quiet, limiter
+        if not limiter:                                                   # flat, no limiter: an exact copy
+            assert bytes(backend.sink.played) == (np.frombuffer(fakes.tone(1.0, 44100), dtype='<f4') * 3.0).astype(
+                '<f4').tobytes()
+
+
+@pytest.mark.parametrize('start_on', (True, False))
+def test_switching_the_limiter_while_loud_sound_plays_has_no_jump(fakes, start_on):
+    fakes.FakeDecoder.seconds = 2.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder._make_decoder = loud(fakes, 2.4)                              # peaks at 1.2
+    feeder.post('eq', FLAT_GAINS, True, None, start_on)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('eq', FLAT_GAINS, True, None, not start_on)
+    run(feeder, clock, 0.6)
+    whole = played_floats(backend.sink, 0.0, 1.1)
+    steps = np.abs(np.diff(whole))
+    own = 1.2 * 2 * np.pi * 440 / 44100                                  # the most the sine itself moves per sample
+    assert float(steps.max()) < own * 1.05       # switching at once would step about 0.2 at a peak (1.2 → 0.97)
+    assert feeder._eq.limiter is (not start_on)
+
+
+def test_turning_the_eq_off_also_blends_the_limiter_out_before_the_exact_copy(fakes):
+    fakes.FakeDecoder.seconds = 3.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder._make_decoder = loud(fakes, 2.4)
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('eq', FLAT_GAINS, False)
+    run(feeder, clock, 1.5)
+    assert feeder._eq is None                                             # skipped once the limiter is fully out
+    whole = played_floats(backend.sink, 0.0, 2.0)
+    assert float(np.abs(np.diff(whole)).max()) < 0.08                    # and no jump on the way

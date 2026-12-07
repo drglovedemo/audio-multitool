@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.9 (7 December 2026, the Player's big "now playing" view).
+Last updated: V5.0 (7 December 2026, the equalizer's 3-20 typed bands and the limiter switch).
 
 ---
 
@@ -41,7 +41,7 @@ A desktop app (Python + Qt, using **PySide6**) with five tools and a Settings pa
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
-| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live 10-band **equalizer** (sliders, presets, on/off) shapes the sound (see 8.5). |
+| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live **equalizer** (3 to 20 bands at typed frequencies, presets, on/off, limiter switch) shapes the sound (see 8.5). |
 | **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
@@ -183,12 +183,12 @@ audio-multitool/
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
-│       ├── eq.py            The 10-band EQ maths: peaking filters, preamp, limiter (numpy/scipy; no Qt, no files)
-│       ├── eq_presets.py    The EQ's bands, ±12 dB limit and presets as plain data (no numpy/scipy: the page reads it at start-up)
-│       ├── eq_ui.py         EqPanel (ten BandSliders, preset menu, EQ on/off, Reset, show/hide); Qt only, no sound
+│       ├── eq.py            The EQ maths: 3-20 peaking filters in slots, preamp, limiter blend (numpy/scipy; no Qt, no files)
+│       ├── eq_presets.py    Standard bands, limits, presets, typed-frequency parsing, preset curves (no numpy/scipy: read at start-up)
+│       ├── eq_ui.py         EqPanel (BandColumns: slider + frequency box; presets, on/off, Reset, bands, limiter); Qt only, no sound
 │       ├── nowplaying.py    CoverView (cover scaled from the full-size picture) and LinesLabel (wraps, then "…") for the big view
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py, test_big_view.py
+│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py, test_eq_bands.py, test_big_view.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -988,18 +988,29 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
   with the song that just played. A `random.Random` can be passed in (tests).
 
-**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS`, `MAX_GAIN`, `PRESETS`, `CUSTOM` and `preset_for(gains)` (the preset the gains are exactly, else `'Custom'`). `eq.py` re-exports the first three (`eq.BANDS` still works). It exists so the page can read them when the window opens without loading scipy.
+**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
 
 **`eq.py`** (numpy + scipy, no Qt, no files; phase 4, used by playback since phase 5):
 - `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
   **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
   bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
   (another output device) needs a new `Equalizer`.
-- `Equalizer(rate, channels=2, gains=None)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
-  float and returns float32 of the same shape; `set_gains(10 values)` / `set_gain(band, dB)` (clamped); `gains`,
-  `preamp`, `bands_in_use()`, `idle` (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+- `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
+  float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
+  and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
+  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for) (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
   to it like the other Feeder commands).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
+- **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
+  slot of a frequency still asked for, adds a slot at 0 dB for a new frequency (it rises over the ramp), and sets slots no longer
+  asked for to 0 dB (they fall over the ramp and are removed in `_drop_settled` once quiet). A retuned band is both at once (the
+  old frequency fades out while the new one fades in): no click, because a 0 dB peaking filter with empty memory is exact.
+  `_order` maps the bands (in the order asked for) to slots. Measured: adding, removing or retuning a ±12 dB band on a sine at
+  its frequency leaves a burst 62-93 dB below the sound (the slider changes: 51-86 dB).
+- **Limiter switch (V5.0):** `set_limiter(on)` blends between the limited and the unlimited sound per sample over `RAMP_SECONDS`
+  (`_limit_mix`, counted in frames from the switch, so chunk sizes do not matter). Off = `soft_limit` skipped; the preamp still
+  works. Measured on loud sines (1.05-1.2): the switch adds no high-frequency burst beyond the limiter's own steady bending; an
+  instant switch jumps 20-40 dB above it.
 - **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
   because a 0 dB peaking filter's memory is zero) and leaves once it is back at 0 dB and its memory is below
   `SETTLED` (dropping it earlier would click).
@@ -1015,7 +1026,8 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
 - `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
-- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter).
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter). V5.0, measured with
+  the gains changing on every call: 10 bands ~2.7 ms, **20 bands ~3.4 ms** per second of sound (about 0.3% of one core).
 - Tests (`tests/test_eq.py`, 145): see section 12.
 
 **`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
@@ -1040,6 +1052,11 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
+  and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
+  builds a flat equalizer with the limiter out and ramps both in; turning it off ramps the bands to 0 and the limiter out, and the
+  chunks skip the equalizer once it `passes_through` (before V5.0 the limiter stopped at once, which could click on a loud song).
+  The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.
 - **The live EQ** (V3.65): the Feeder keeps the sliders (`_eq_gains`, ten dB values) and `_eq_on` (off until told: a Feeder on its
   own plays untouched sound). While on, it has one `eq.Equalizer` for the song being played, made at the start of every song,
   seek and device move (fresh filter memory) at the **open output's sample rate**, and dropped when the song stops. The `eq`
@@ -1116,6 +1133,23 @@ remembered between runs) are in a block at most 900 px wide: the dB value above 
 follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
 across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
 handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
+- **V5.0 bands and limiter.** The header is a `core.flow.FlowRow` (it wraps): Show equalizer, EQ off|on, preset, Reset, **Add band**,
+  **Remove …**, **Standard bands** (these three show only while the sliders are shown: they act on them, and hiding them keeps the
+  row on one line at 960×600), the **Limiter** check box (ticked = on; a check box because a two-part switch made the row wrap and
+  the page scroll at 960×600) and, while the EQ is on and the limiter off, the warning-coloured note "Limiter off: loud parts can
+  distort". The bands are `BandColumn`s (value, `BandSlider`, a `QLineEdit[role="band"]` frequency box), made as needed and reused
+  (column *i* always shows band *i*, low to high), inside `bands_scroll`, a `QScrollArea` that scrolls sideways when the columns
+  (`BAND_MIN_WIDTH` 52, `BAND_MAX_WIDTH` 90 px) do not fit; its height is set to the columns plus the scroll bar only when needed.
+  Under it `band_note` (error colour: a refused frequency) and `rate_note` (warning colour: bands above `MAX_BAND_SHARE` of the
+  output's rate are off there). A typed frequency (`editingFinished`: Enter or leaving the box) is parsed; wrong or taken = note +
+  old text back, nothing sent; else the bands are sorted again and the box keeps the focus if it had it. **Remove** acts on the
+  band last clicked or focused (`_picked`, via an event filter on press and focus-in) and names it ("Remove 1.5 kHz"); Add/Remove
+  are greyed at 20/3 bands with a tooltip saying why (`ADD_FULL`, `REMOVE_FEW`, `REMOVE_PICK`). **Standard bands** reads the
+  current curve at the ten standard frequencies (`interpolate`). Unticking the limiter keeps it on and calls `ask_limiter_off(yes)`:
+  a `QMessageBox` opened with `open()` (never `exec()`), "Turn limiter off" / "Keep it on" (default, escape and focused); `yes()`
+  runs only on "Turn limiter off". Ticking it asks nothing, nor does `set_state` (remembered settings). The limiter box is greyed
+  while the EQ is off. `freqs()`, `limiter()`, `set_state(gains, on, freqs=, limiter=)`; the page sends
+  `set_eq(gains, on, freqs, limiter)`.
 - `EqPanel.changed(gains, on)` is emitted for every change the user makes (slider, preset, Reset, on/off), never for `set_state`
   (which loads remembered values). The **preset menu** shows the preset the sliders match exactly, else **Custom** (an entry that
   exists only while it applies), so Reset or moving a slider back onto a preset shows its name again; choosing a preset sets the
@@ -1186,7 +1220,11 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   the volume and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
   (up to five paths, newest first; V3.8), `big_view` (V4.9, default false), and since V3.65 `eq_on`
-  (default true) and `eq_gains` (ten whole dB values, default all 0). `logic.options()` and `logic.eq_options()` always return
+  (default true) and `eq_gains` (ten whole dB values, default all 0); since V5.0 `eq_bands` ([[Hz, dB], …], 3-20 pairs) and
+  `eq_limiter` (default true). `eq_options()` returns `{'on', 'gains', 'freqs', 'limiter'}`: `eq_bands` when valid (sorted; whole Hz
+  20-20,000, all different; gains whole within ±12), else the old `eq_gains` on the standard ten (migration), else flat.
+  `save_eq` writes `eq_bands` and, while the bands are the standard ten, `eq_gains` too (an older version still reads it).
+  `logic.options()` and `logic.eq_options()` always return
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
   after the slider stops, and at once when the window closes.
@@ -1364,7 +1402,7 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
   the time you would jump to (as MusicBee does).
 - **Queue** below, in the same table style as the other pages. The playing row is marked with a
   small drawn play icon and bold text, not a coloured background (selection already uses one).
-- **EQ panel** (collapsible): ten vertical sliders with the dB value above each and the frequency
+- **EQ panel** (collapsible; V5.0: 3-20 bands, each with a frequency box under it, see 8.5): ten vertical sliders with the dB value above each and the frequency
   below in dim text; one faint 0 dB line across all ten; the track is filled in teal from 0 dB to
   the handle, so boosts and cuts read at a glance as bars up or down from the line. Handle in the
   text colour; track, handle and focus ring at 3:1 contrast or better. Preset menu, **EQ on/off**
@@ -1377,6 +1415,17 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
+- V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **903 passed, 7 skipped** in 46 s (812 before; 91
+  new: `test_eq.py` +26 (typed bands, 3 and 20 bands, ±12 dB at 20 bands, add/remove/retune clicks, limiter off/on, limiter
+  clicks, chunk sizes, 20-band cost), `test_eq_bands.py` 41 (parsing, texts, preset curves, free frequency, no numpy at start-up,
+  migration, damaged settings), `test_eq_ui.py` +14 (add/remove limits, typed frequency and focus, refused entries, presets on other
+  bands, Standard bands, the limiter question, note, rate note, sideways scroll, engine and settings), `test_output.py` +8 (bands
+  and limiter through the fake sound card, no jumps), the 20-band layout test ×2). Four older tests that compare whole
+  settings dictionaries now also expect `freqs`/`limiter`. Breaking the code on purpose 12 ways (a new band jumping in, the limiter
+  switching at once or never off, no range check, presets ignoring the bands, saved bands ignored, no re-sorting, no question,
+  duplicates allowed, Add never greyed, the limiter not sent to the engine, the band block widening the page) failed tests every
+  time; "Add never greyed" first made a test loop forever, so the loops adding bands are now bounded. Start-up (Mac, offscreen):
+  first tick 0.30-0.33 s, against 0.33-0.36 s for a fresh copy of `main` timed alternately: no measurable change.
 - V4.9 big "now playing" view (Mac, 7 December 2026): full offline suite **812 passed, 7 skipped** in 42 s (797 before; 15
   new: `tools/player/tests/test_big_view.py` 11, the big-view layout test in `tests/test_layout.py` ×4 (960×600 and 1440×900,
   normal and 30% wider text); two settings tests now also expect `big_view`). Breaking the code on purpose (the list not hidden;

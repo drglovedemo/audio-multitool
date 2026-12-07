@@ -1,6 +1,6 @@
-"""The Player's equalizer panel: ten vertical sliders, a preset menu, On/Off and Reset. Qt only: no sound,
-no numpy, no scipy (the page builds it when the window opens). The page sends ``changed`` on to the
-sound engine.
+"""The Player's equalizer panel: 3 to 20 vertical sliders with a typed frequency under each, a preset menu, On/Off,
+Reset, Add band / Remove band / Standard bands, and the limiter switch. Qt only: no sound, no numpy, no scipy (the page
+builds it when the window opens). The page sends ``changed`` on to the sound engine.
 
 Look (PLAYER direction in ARCHITECTURE.md section 11): a faint line at 0 dB runs across all ten sliders; the
 track is filled in teal from that line to the handle, so a boost reads as a bar going up and a cut as a bar
@@ -9,29 +9,32 @@ stay usable. No new colours: everything comes from ``theme.PALETTE``.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QSizePolicy, QSlider, QStyle, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
+                               QStyle, QVBoxLayout, QWidget)
 
 from core import theme
-from core.widgets import Segmented, button, label, set_role
+from core.flow import FlowRow
+from core.widgets import Segmented, button, label, set_role, tab_focus
 
-from .eq_presets import BANDS, CUSTOM, MAX_GAIN, PRESETS, preset_for
+from .eq_presets import (BANDS, CUSTOM, FREQUENCY_HELP, MAX_BANDS, MAX_GAIN, MIN_BANDS, PRESETS, free_frequency,
+                         frequency_name, frequency_short, interpolate, parse_frequency, preset_for, preset_gains,
+                         usable_on)
 
-SLIDER_HEIGHT = 96                  # the height it likes; it shrinks to SLIDER_MIN on a small window
+SLIDER_HEIGHT = 96                  # the height it likes
 SLIDER_MIN = 56
-BAND_MIN_WIDTH = 46
-BANDS_MAX_WIDTH = 900               # the ten columns stop growing here, so a wide window does not stretch them
+BAND_MIN_WIDTH = 52                 # room for "12.5k" in the frequency box; 20 bands then scroll sideways in 960 px
+BAND_MAX_WIDTH = 90                 # the columns stop growing here (ten: 900 px), so a wide window does not stretch them
+BANDS_MAX_WIDTH = BAND_MAX_WIDTH * len(BANDS)
 TRACK = 3                           # groove thickness, px
 HANDLE = 6                          # handle radius, px
 PAGE_STEP = 3                       # Page Up / Page Down, in dB
 
 
 def frequency_text(freq: int, unit: bool = False) -> str:
-    """31, 62 … 500, 1k … 16k (the short form under a slider); with ``unit``: 62 Hz, 1 kHz (names and tips)."""
-    if freq >= 1000:
-        return f'{freq // 1000} kHz' if unit else f'{freq // 1000}k'
-    return f'{freq} Hz' if unit else str(freq)
+    """31, 62 … 500, 1k, 1.5k … 16k (the short form under a slider); with ``unit``: 62 Hz, 1.5 kHz (names and tips)."""
+    return frequency_name(freq) if unit else frequency_short(freq)
 
 
 def gain_text(db: int) -> str:
@@ -127,21 +130,70 @@ class BandSlider(QSlider):
             painter.drawEllipse(QPointF(centre, at), HANDLE + 3, HANDLE + 3)
 
 
+LIMITER_TIP = ('Keeps loud parts from going past the maximum, where they would sound harshly distorted. Works only '
+               'while the equalizer is on.')
+LIMITER_NOTE = 'Limiter off: loud parts can distort'
+LIMITER_QUESTION = 'Turn the limiter off?'
+LIMITER_WARNING = ('Without the limiter, loud parts can go past the maximum and sound harshly distorted. Only do this if '
+                   'your music has room to spare.')
+ADD_TIP = 'Add a band at 0 dB, at a free frequency. Type another frequency in its box if you like.'
+ADD_FULL = f'{MAX_BANDS} bands is the most the equalizer can have.'
+REMOVE_TIP = 'Remove the band you last clicked or typed in.'
+REMOVE_PICK = "Click a band's slider or frequency box first, then press this to remove that band."
+REMOVE_FEW = f'The equalizer needs at least {MIN_BANDS} bands.'
+STANDARD_TIP = 'Go back to the ten standard bands (31 Hz to 16 kHz). The sliders keep roughly the same shape.'
+STANDARD_ALREADY = 'The bands are already the standard ten.'
+
+
+class BandColumn(QWidget):
+    """One band: its dB value, its slider and its frequency box (typed: 62, 1.5k, 1500 …)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumWidth(BAND_MIN_WIDTH)
+        self.setMaximumWidth(BAND_MAX_WIDTH)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        self.value = label('0', 'dim')
+        self.value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.value.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        self.slider = BandSlider()
+        self.box = QLineEdit()
+        self.box.setProperty('role', 'band')
+        self.box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.box.setMaxLength(12)
+        self.box.setToolTip(FREQUENCY_HELP + ' Press Enter to use it.')
+        self.box.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        column.addWidget(self.value)
+        column.addWidget(self.slider, 1)
+        column.addWidget(self.box)
+        self.freq = 0
+
+    def show_band(self, freq: int):
+        self.freq = int(freq)
+        self.slider.setProperty('band', self.freq)
+        self.box.setText(frequency_short(self.freq))
+        self.box.setAccessibleName(f'Frequency of the {frequency_name(self.freq)} band')
+
+
 class EqPanel(QWidget):
     """The equalizer controls. ``changed(gains, on)`` is emitted for every change made by the user (not for
-    ``set_state``); ``gains`` is a list of ten whole dB values in ``BANDS`` order."""
+    ``set_state``); ``gains`` is a list of whole dB values, one per band, low to high (``freqs()`` gives the bands'
+    frequencies and ``limiter()`` whether the limiter is on)."""
     changed = Signal(object, bool)
 
-    def __init__(self, gains=None, on: bool = True, parent=None):
+    def __init__(self, gains=None, on: bool = True, parent=None, *, freqs=None, limiter: bool = True):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        header = QHBoxLayout()
-        header.setSpacing(8)
+        # one row of controls that wraps onto a second line when the window is narrow
+        self.header = QWidget()
+        header = FlowRow(self.header)
         self.toggle_button = button('Show equalizer', self.toggle_sliders, 'ghost',
-                                    'Show or hide the ten sliders. The equalizer works either way.')
+                                    'Show or hide the sliders. The equalizer works either way.')
         self.toggle_button.setAccessibleName('Show equalizer')
         header.addWidget(self.toggle_button)
         self.on_off = Segmented([('off', 'EQ off'), ('on', 'EQ on')], 'on' if on else 'off')
@@ -157,64 +209,127 @@ class EqPanel(QWidget):
         header.addWidget(self.preset_box)
         self.reset_button = button('Reset', self.reset, 'ghost', 'Put every slider back to 0 dB.')
         header.addWidget(self.reset_button)
-        header.addStretch()
-        layout.addLayout(header)
+        self.add_button = button('Add band', self.add_band, 'ghost')
+        header.addWidget(self.add_button)
+        self.remove_button = button('Remove band', self.remove_band, 'ghost')
+        header.addWidget(self.remove_button)
+        self.standard_button = button('Standard bands', self.standard_bands, 'ghost')
+        header.addWidget(self.standard_button)
+        self.limiter_switch = QCheckBox('Limiter')          # ticked = on; a compact switch so the row fits one line
+        self.limiter_switch.setChecked(limiter)
+        self.limiter_switch.setAccessibleName('Limiter')
+        self.limiter_switch.setToolTip(LIMITER_TIP)
+        tab_focus(self.limiter_switch)
+        self.limiter_switch.toggled.connect(self._limiter_changed)
+        header.addWidget(self.limiter_switch)
+        self.limiter_note = label(LIMITER_NOTE, 'warning')
+        self.limiter_note.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        header.addWidget(self.limiter_note)
+        layout.addWidget(self.header)
 
+        # the bands: a block that scrolls sideways when they do not fit (20 bands in a small window)
         self.bands_widget = QWidget()
-        self.bands_widget.setMaximumWidth(BANDS_MAX_WIDTH)
-        columns = QHBoxLayout(self.bands_widget)
-        columns.setContentsMargins(0, 0, 0, 0)
-        columns.setSpacing(0)
-        self.sliders: list[BandSlider] = []
-        self.value_labels = []
-        for freq in BANDS:
-            column = QVBoxLayout()
-            column.setSpacing(2)
-            value = label('0', 'dim')
-            value.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            value.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-            slider = BandSlider()
-            slider.setProperty('band', freq)
-            slider.valueChanged.connect(lambda _v, s=slider: self._slider_moved(s))
-            name = label(frequency_text(freq), 'dim')
-            name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            name.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-            for widget in (value, slider, name):
-                column.addWidget(widget)
-            columns.addLayout(column, 1)
-            self.sliders.append(slider)
-            self.value_labels.append(value)
-        layout.addWidget(self.bands_widget, 0, Qt.AlignmentFlag.AlignHCenter)
+        area = QVBoxLayout(self.bands_widget)
+        area.setContentsMargins(0, 0, 0, 0)
+        area.setSpacing(4)
+        self.columns_widget = QWidget()
+        self._columns_layout = QHBoxLayout(self.columns_widget)
+        self._columns_layout.setContentsMargins(0, 0, 0, 0)
+        self._columns_layout.setSpacing(0)
+        self.bands_scroll = QScrollArea()
+        self.bands_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.bands_scroll.setWidgetResizable(True)
+        self.bands_scroll.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.bands_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.bands_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.bands_scroll.setWidget(self.columns_widget)
+        area.addWidget(self.bands_scroll)
+        self.band_note = label('', 'error', wrap=True)          # a refused frequency, in plain words
+        self.rate_note = label('', 'warning', wrap=True)        # bands too high for the sound output
+        for note in (self.band_note, self.rate_note):
+            note.setVisible(False)
+            area.addWidget(note)
+        layout.addWidget(self.bands_widget)
         self.bands_widget.setVisible(False)
+        self._band_buttons = (self.add_button, self.remove_button, self.standard_button)
+        for widget in self._band_buttons:                 # shown with the sliders (they act on them)
+            widget.setVisible(False)
 
-        self.set_state(gains if gains is not None else PRESETS['Flat'], on)
+        self.columns: list[BandColumn] = []          # made as needed, kept for reuse (the first len(freqs) are shown)
+        self.sliders: list[BandSlider] = []          # the shown bands' sliders, low to high
+        self.value_labels = []
+        self._freqs: list[int] = []
+        self._picked: int | None = None              # the band last clicked or typed in (Remove band removes it)
+        self._rate: int | None = None                # the sound output's sample rate, once known
+        self._limiter = limiter
+        start = list(freqs) if freqs is not None else list(BANDS)
+        self.set_state(gains if gains is not None else [0] * len(start), on, freqs=start, limiter=limiter)
 
     # ----- reading and writing the state -----
     def gains(self) -> list[int]:
         return [slider.value() for slider in self.sliders]
 
+    def freqs(self) -> list[int]:
+        return list(self._freqs)
+
     def on(self) -> bool:
         return self.on_off.value() == 'on'
+
+    def limiter(self) -> bool:
+        return self._limiter
 
     def state(self) -> tuple[list[int], bool]:
         return self.gains(), self.on()
 
-    def set_state(self, gains, on: bool):
-        """Show these gains and on/off without telling anyone (the page uses it to load remembered settings)."""
-        self._show_gains(gains)
+    def set_state(self, gains, on: bool, *, freqs=None, limiter: bool | None = None):
+        """Show these gains (and bands, limiter) and on/off without telling anyone (the page uses it to load remembered
+        settings). No question is asked about the limiter here."""
+        self._set_bands(list(freqs) if freqs is not None else self._freqs or list(BANDS), gains)
         self.on_off.group.blockSignals(True)
         self.on_off.set_value('on' if on else 'off')
         self.on_off.group.blockSignals(False)
+        if limiter is not None:
+            self._show_limiter(limiter)
         self._dim(not on)
+        self._update_limiter()
 
-    def _show_gains(self, gains):
-        for slider, gain in zip(self.sliders, gains):
-            slider.blockSignals(True)
-            slider.setValue(int(round(gain)))
-            slider.blockSignals(False)
+    def _set_bands(self, freqs, gains, focus: int | None = None):
+        """Show these bands (sorted low to high), reusing columns. ``focus``: the band whose box gets the keyboard focus
+        afterwards (a typed frequency keeps the focus after the bands are sorted again)."""
+        pairs = sorted(zip((int(f) for f in freqs), (int(round(g)) for g in gains)))
+        self._freqs = [f for f, _ in pairs]
+        while len(self.columns) < len(pairs):
+            column = BandColumn()
+            column.slider.valueChanged.connect(lambda _v, c=column: self._slider_moved(c.slider))
+            column.box.editingFinished.connect(lambda c=column: self._frequency_typed(c))
+            for widget in (column.slider, column.box):
+                widget.installEventFilter(self)
+            self._columns_layout.addWidget(column, 1)
+            self.columns.append(column)
+        for index, column in enumerate(self.columns):
+            shown = index < len(pairs)
+            column.setVisible(shown)
+            if shown:
+                column.show_band(pairs[index][0])
+                column.slider.blockSignals(True)
+                column.slider.setValue(pairs[index][1])
+                column.slider.blockSignals(False)
+        active = self.columns[:len(pairs)]
+        self.sliders = [column.slider for column in active]
+        self.value_labels = [column.value for column in active]
+        self.columns_widget.setMaximumWidth(BAND_MAX_WIDTH * len(pairs))
         for slider in self.sliders:
             self._refresh(slider)
+        if self._picked not in self._freqs:
+            self._picked = None
         self._sync_preset()
+        self._update_band_buttons()
+        self._update_rate_note()
+        self._fit_scroll()
+        if focus is not None and focus in self._freqs:
+            box = active[self._freqs.index(focus)].box
+            box.setFocus(Qt.FocusReason.OtherFocusReason)
+            self.bands_scroll.ensureWidgetVisible(box)
 
     def _refresh(self, slider: BandSlider):
         freq, db = slider.property('band'), slider.value()
@@ -226,7 +341,7 @@ class EqPanel(QWidget):
 
     def _sync_preset(self):
         """The preset menu names the preset the sliders match, or says Custom."""
-        name = preset_for(self.gains())
+        name = preset_for(self.gains(), self._freqs)
         custom = self.preset_box.findText(CUSTOM)
         if name == CUSTOM and custom < 0:
             self.preset_box.addItem(CUSTOM)
@@ -238,29 +353,190 @@ class EqPanel(QWidget):
         for slider in self.sliders:
             slider.set_dimmed(dimmed)
 
+    def _update_band_buttons(self):
+        count = len(self._freqs)
+        self.add_button.setEnabled(count < MAX_BANDS)
+        self.add_button.setToolTip(ADD_TIP if count < MAX_BANDS else ADD_FULL)
+        picked = self._picked
+        self.remove_button.setText(f'Remove {frequency_name(picked)}' if picked is not None else 'Remove band')
+        self.remove_button.setAccessibleName(f'Remove the {frequency_name(picked)} band' if picked is not None
+                                             else 'Remove band')
+        self.remove_button.setEnabled(count > MIN_BANDS and picked is not None)
+        self.remove_button.setToolTip(REMOVE_FEW if count <= MIN_BANDS else REMOVE_TIP if picked is not None
+                                      else REMOVE_PICK)
+        standard = tuple(self._freqs) == BANDS
+        self.standard_button.setEnabled(not standard)
+        self.standard_button.setToolTip(STANDARD_ALREADY if standard else STANDARD_TIP)
+
+    def _fit_scroll(self):
+        """The band block is as tall as the bands, plus the sideways scroll bar only while they do not fit."""
+        needed = self.columns_widget.minimumSizeHint().width() > self.bands_scroll.viewport().width() + 1 \
+            if self.bands_scroll.isVisible() else BAND_MIN_WIDTH * len(self._freqs) > self.width()
+        bar = self.bands_scroll.horizontalScrollBar().sizeHint().height() if needed else 0
+        self.bands_scroll.setFixedHeight(self.columns_widget.sizeHint().height() + bar)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_scroll()
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.Type.FocusIn, QEvent.Type.MouseButtonPress):   # the band last touched can be removed
+            for column in self.columns[:len(self._freqs)]:
+                if watched in (column.slider, column.box) and self._picked != column.freq:
+                    self._picked = column.freq
+                    self._update_band_buttons()
+        return False
+
+    # ----- notes -----
+    def _say(self, text: str = ''):
+        self.band_note.setText(text)
+        self.band_note.setVisible(bool(text))
+
+    def set_output_rate(self, rate: int):
+        """The sound output's sample rate (from the engine): bands too high for it are switched off there, and said."""
+        self._rate = int(rate) if rate else None
+        self._update_rate_note()
+
+    def _update_rate_note(self):
+        off = [f for f, ok in zip(self._freqs, usable_on(self._rate, self._freqs)) if not ok] if self._rate else []
+        if off:
+            names = [frequency_name(f) for f in off]
+            listed = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+            plural = len(off) > 1
+            self.rate_note.setText(f'The {listed} band{"s are" if plural else " is"} too high for this sound output '
+                                   f'({frequency_name(self._rate)}) and {"are" if plural else "is"} switched off.')
+        self.rate_note.setVisible(bool(off))
+
     # ----- what the user does -----
     def toggle_sliders(self):
         show = not self.bands_widget.isVisibleTo(self)
         self.bands_widget.setVisible(show)
+        for widget in self._band_buttons:
+            widget.setVisible(show)
         text = 'Hide equalizer' if show else 'Show equalizer'
         self.toggle_button.setText(text)
         self.toggle_button.setAccessibleName(text)
+        self._fit_scroll()
+
+    def _changed(self):
+        self.changed.emit(*self.state())
 
     def _slider_moved(self, slider: BandSlider):
         self._refresh(slider)
         self._sync_preset()
-        self.changed.emit(*self.state())
+        self._changed()
 
     def _preset_chosen(self, index: int):
         name = self.preset_box.itemText(index)
         if name in PRESETS:
-            self._show_gains(PRESETS[name])
-            self.changed.emit(*self.state())
+            self._set_bands(self._freqs, preset_gains(name, self._freqs))
+            self._changed()
 
     def reset(self):
-        self._show_gains(PRESETS['Flat'])
-        self.changed.emit(*self.state())
+        self._set_bands(self._freqs, [0] * len(self._freqs))
+        self._changed()
+
+    def add_band(self):
+        if len(self._freqs) >= MAX_BANDS:
+            return
+        freq = free_frequency(self._freqs)
+        self._say()
+        self._picked = freq
+        self._set_bands(self._freqs + [freq], self.gains() + [0])
+        self._dim(not self.on())
+        self.bands_scroll.ensureWidgetVisible(self.columns[self._freqs.index(freq)])
+        self._changed()
+
+    def remove_band(self):
+        if len(self._freqs) <= MIN_BANDS or self._picked not in self._freqs:
+            return
+        index = self._freqs.index(self._picked)
+        self._say()
+        self._picked = None
+        self._set_bands(self._freqs[:index] + self._freqs[index + 1:], self.gains()[:index] + self.gains()[index + 1:])
+        self._changed()
+
+    def standard_bands(self):
+        if tuple(self._freqs) == BANDS:
+            return
+        gains = [int(round(g)) for g in interpolate(self._freqs, self.gains(), BANDS)]
+        self._say()
+        self._set_bands(list(BANDS), gains)
+        self._dim(not self.on())
+        self._changed()
+
+    def _frequency_typed(self, column: BandColumn):
+        """A frequency typed in a band's box (Enter, or leaving the box). A wrong one is explained and the box shows the
+        old frequency again; one another band already has is refused. Then the bands are sorted low to high again and
+        the box keeps the focus if it had it."""
+        if column not in self.columns[:len(self._freqs)] or column.box.text() == frequency_short(column.freq):
+            return
+        old = column.freq
+        try:
+            freq = parse_frequency(column.box.text())
+        except ValueError as problem:
+            column.box.setText(frequency_short(old))
+            self._say(str(problem))
+            return
+        if freq == old:
+            column.box.setText(frequency_short(old))
+            self._say()
+            return
+        if freq in self._freqs:
+            column.box.setText(frequency_short(old))
+            self._say(f'Another band already uses {frequency_name(freq)}. Choose a different frequency.')
+            return
+        self._say()
+        focused = column.box.hasFocus()
+        gains = self.gains()
+        freqs = [freq if f == old else f for f in self._freqs]
+        self._picked = freq
+        self._set_bands(freqs, gains, focus=freq if focused else None)
+        self._dim(not self.on())
+        self._changed()
 
     def _on_off_changed(self, value: str):
         self._dim(value != 'on')
-        self.changed.emit(*self.state())
+        self._update_limiter()
+        self._changed()
+
+    # ----- the limiter -----
+    def _show_limiter(self, on: bool):
+        self._limiter = bool(on)
+        self.limiter_switch.blockSignals(True)
+        self.limiter_switch.setChecked(self._limiter)
+        self.limiter_switch.blockSignals(False)
+
+    def _update_limiter(self):
+        self.limiter_switch.setEnabled(self.on())
+        self.limiter_note.setVisible(self.on() and not self._limiter)
+
+    def _limiter_changed(self, checked: bool):
+        if checked:
+            self._limiter = True
+            self._update_limiter()
+            self._changed()
+            return
+        self._show_limiter(True)                         # stays on until the owner says yes
+        self.ask_limiter_off(self._turn_limiter_off)
+
+    def _turn_limiter_off(self):
+        self._show_limiter(False)
+        self._update_limiter()
+        self._changed()
+
+    def ask_limiter_off(self, yes):
+        """Ask before switching the limiter off; ``yes()`` runs only if the owner agrees. Opens without waiting (tests
+        replace this method)."""
+        box = QMessageBox(QMessageBox.Icon.Warning, 'Limiter', LIMITER_QUESTION, parent=self)
+        box.setInformativeText(LIMITER_WARNING)
+        turn_off = box.addButton('Turn limiter off', QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton('Keep it on', QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.setEscapeButton(keep)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.finished.connect(lambda _result: box.clickedButton() is turn_off and yes())
+        box.open()
+        keep.setFocus(Qt.FocusReason.OtherFocusReason)
+        self._limiter_box = box
+        return box

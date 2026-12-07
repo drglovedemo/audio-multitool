@@ -317,3 +317,179 @@ def test_the_presets_still_come_from_the_plain_data_module():
     assert eq.BANDS is eq_presets.BANDS and eq.PRESETS is eq_presets.PRESETS and eq.MAX_GAIN == 12.0
     assert eq_presets.preset_for(eq.PRESETS['Vocal']) == 'Vocal'
     assert eq_presets.preset_for([0] * 9 + [1]) == 'Custom'
+
+
+# --- V5.0: 3 to 20 bands at typed frequencies, and a limiter that can be switched off ---
+
+STANDARD = list(eq.BANDS)
+
+
+def with_band(freq, gain, base=STANDARD):
+    """The bands plus one at ``freq`` (sorted) and gains with only that band set."""
+    freqs = sorted(set(base) | {freq})
+    return freqs, [gain if f == freq else 0 for f in freqs]
+
+
+def change_db(make, change, freq, amp=0.25, rate=48000):
+    """Like ``click_db``, for any change: plays a sine at ``freq``, makes the change at the wave's peak and returns
+    how loud the burst of high sound around that moment is, in dB compared with the sine."""
+    x = sine(freq, 1.0, rate, amp=amp)
+    e = make()
+    e.process(x[:rate // 4])
+    at = rate // 2 + round(rate / (4 * freq))
+    a = e.process(x[rate // 4:at])
+    change(e)
+    y = np.concatenate([a, e.process(x[at:])])[:, 0].astype(np.float64)
+    burst = np.abs(sosfiltfilt(HIGH_PASS, y))
+    moment = at - rate // 4
+    return 20 * np.log10(burst[moment - 200:moment + 4000].max() / amp)
+
+
+@pytest.mark.parametrize('freq', (45, 1500, 7000))
+@pytest.mark.parametrize('gain', (12, -12))
+def test_a_band_at_a_typed_frequency_moves_it_by_its_setting(freq, gain):
+    """Compared with a sine four octaves away, so the automatic preamp (which lowers both alike) does not count."""
+    freqs, gains = with_band(freq, gain)
+    here, far = sine(freq, 1.0, 48000), sine(far_from(freq), 1.0, 48000)
+    moved = gain_db(eq.Equalizer(48000, 2, gains, freqs=freqs).process(here), here, 12000)
+    other = gain_db(eq.Equalizer(48000, 2, gains, freqs=freqs).process(far), far, 12000)
+    assert moved - other == pytest.approx(gain, abs=0.3)
+
+
+@pytest.mark.parametrize('count', (3, 20))
+def test_three_to_twenty_bands_work_and_flat_stays_bit_exact(count):
+    freqs = [int(f) for f in np.geomspace(25, 18000, count).round()]
+    x = noise(0.5, 48000)
+    e = eq.Equalizer(48000, 2, [0] * count, freqs=freqs)
+    np.testing.assert_array_equal(e.process(x), x)
+    e.set_gains([6 if i % 2 else -6 for i in range(count)])
+    y = e.process(noise(0.5, 48000, seed=1))
+    assert np.all(np.isfinite(y)) and e.freqs == tuple(float(f) for f in freqs) and len(e.gains) == count
+
+
+def test_twenty_bands_all_at_plus_12_keep_a_full_scale_sine_under_0_dbfs():
+    freqs = [int(f) for f in np.geomspace(25, 18000, 20).round()]
+    for freq in (60, 900, 5000):
+        x = sine(freq, 0.5, 48000, amp=1.0)
+        assert np.abs(eq.Equalizer(48000, 2, [12] * 20, freqs=freqs).process(x)).max() < 1.0
+    curve = eq.response_db([12] * 20, 48000, np.geomspace(20, 20000, 3000), freqs)
+    assert curve.max() + eq.preamp_db([12] * 20, 48000, freqs) <= 0.05      # the preamp follows the typed bands
+
+
+@pytest.mark.parametrize('kind', ('add', 'remove', 'retune', 'retune_low'))
+def test_adding_removing_and_retuning_a_band_while_playing_does_not_click(kind):
+    """Measured on a Mac: 62-93 dB below the sound (the slider changes above measure 51-86)."""
+    cases = {
+        'add': (lambda: eq.Equalizer(48000), lambda e: e.set_bands(*with_band(1500, 12)), 1500),
+        'remove': (lambda: eq.Equalizer(48000, 2, with_band(1500, 12)[1], freqs=with_band(1500, 12)[0]),
+                   lambda e: e.set_bands(STANDARD, [0] * 10), 1500),
+        'retune': (lambda: eq.Equalizer(48000, 2, one_band(5, 12)),
+                   lambda e: e.set_bands([1500 if f == 1000 else f for f in STANDARD], one_band(5, 12)), 1000),
+        'retune_low': (lambda: eq.Equalizer(48000, 2, one_band(1, -12)),
+                       lambda e: e.set_bands([70 if f == 62 else f for f in STANDARD], one_band(1, -12)), 62),
+    }
+    make, change, freq = cases[kind]
+    assert change_db(make, change, freq) < -45
+
+
+def test_the_band_click_measure_does_hear_a_band_added_at_once():
+    assert change_db(lambda: eq.Equalizer(48000, ramp_seconds=0), lambda e: e.set_bands(*with_band(1500, 12)),
+                     1500) > -20
+
+
+def test_a_removed_band_leaves_once_quiet_and_a_retuned_one_keeps_its_place_in_the_list():
+    freqs, gains = with_band(1500, 9)
+    e = eq.Equalizer(48000, 2, gains, freqs=freqs)
+    e.process(noise(0.2, 48000))
+    e.set_bands(STANDARD, [0] * 10)
+    assert e.freqs == tuple(float(f) for f in STANDARD) and e.gains == (0.0,) * 10
+    for _ in range(40):
+        e.process(noise(0.25, 48000))
+        if e.idle:
+            break
+    assert e.idle and len(e._freqs) == 10                     # the 1.5 kHz slot is gone once its sound died away
+    e.set_bands([31, 62, 125, 250, 500, 1200, 2000, 4000, 8000, 16000], one_band(5, 4))
+    assert e.gains[5] == 4.0 and e.freqs[5] == 1200.0
+
+
+def test_the_band_list_must_match_its_gains_and_be_all_different():
+    e = eq.Equalizer(48000)
+    with pytest.raises(ValueError):
+        e.set_bands([100, 100, 200], [0, 0, 0])
+    with pytest.raises(ValueError):
+        e.set_bands([100, 200, 300], [0, 0])
+
+
+def test_with_the_limiter_off_samples_above_full_scale_pass_unchanged():
+    x = sine(440, 0.5, 48000, amp=1.3)
+    e = eq.Equalizer(48000, limiter=False)
+    np.testing.assert_array_equal(e.process(x), x)            # flat, no limiter: an exact copy, peaks above 1.0
+    assert np.abs(x).max() > 1.0
+    on = eq.Equalizer(48000).process(x)
+    assert np.abs(on).max() <= eq.CEILING                     # on: as before
+    boosted = eq.Equalizer(48000, 2, one_band(4, 6), limiter=False)
+    assert boosted.preamp < 0                                  # the automatic preamp still works with it off
+
+
+def limiter_click_db(ramp_seconds, freq, amp, start_on):
+    """Switches the limiter at a loud sine's peak; returns (burst at that moment, the loudest steady high sound before
+    or after it) in dB compared with the sine. A smooth switch makes no more high sound than the limiter itself does."""
+    rate = 48000
+    x = sine(freq, 1.0, rate, amp=amp)
+    e = eq.Equalizer(rate, limiter=start_on, ramp_seconds=ramp_seconds)
+    e.process(x[:12000])
+    at = 24000 + round(rate / (4 * freq))
+    a = e.process(x[12000:at])
+    e.set_limiter(not start_on)
+    y = np.concatenate([a, e.process(x[at:])])[:, 0].astype(np.float64)
+    burst = np.abs(sosfiltfilt(HIGH_PASS, y))
+    moment = at - 12000
+    steady = max(burst[2000:moment - 3000].max(), burst[moment + 6000:-2000].max())
+    return 20 * np.log10(burst[moment - 200:moment + 4000].max() / amp), 20 * np.log10(steady / amp)
+
+
+@pytest.mark.parametrize('freq, amp', ((200, 1.2), (440, 1.05), (1000, 1.2)))
+@pytest.mark.parametrize('start_on', (True, False))
+def test_switching_the_limiter_while_loud_sound_plays_does_not_click(freq, amp, start_on):
+    """Measured on a Mac: the switch makes no more high sound than the limiter's own steady bending (within 0.1 dB);
+    switching at once jumps 20-40 dB above it."""
+    burst, steady = limiter_click_db(eq.RAMP_SECONDS, freq, amp, start_on)
+    assert burst < steady + 3
+    burst, steady = limiter_click_db(0, freq, amp, start_on)
+    assert burst > steady + 8                                  # proof that the measure hears a click
+
+
+def test_the_limiter_blend_does_not_depend_on_the_chunk_size():
+    x = sine(300, 0.3, 48000, amp=1.2)
+    whole, parts = eq.Equalizer(48000), eq.Equalizer(48000)
+    whole.process(x[:4800])
+    parts.process(x[:4800])
+    whole.set_limiter(False)
+    parts.set_limiter(False)
+    a = whole.process(x[4800:])
+    b = np.concatenate([parts.process(x[i:i + 333]) for i in range(4800, len(x), 333)])
+    np.testing.assert_allclose(a, b, atol=1e-6)
+    assert not whole.limiter and whole._limit_mix == 0.0
+
+
+def test_twenty_bands_cost_a_small_fraction_of_the_time():
+    """Measured on a Mac: about 3.4 ms per second of 48 kHz stereo with 20 bands on while the gains keep changing
+    (10 bands: about 2.7 ms). The limit is generous so a slow test computer does not fail it."""
+    rate, freqs = 48000, [int(f) for f in np.geomspace(25, 18000, 20).round()]
+    e = eq.Equalizer(rate, 2, [6 if i % 2 else -4 for i in range(20)], freqs=freqs)
+    x = noise(1.0, rate)
+    e.process(x)
+    began = time.perf_counter()
+    for k in range(5):
+        e.set_gains([(k + i) % 7 - 3 for i in range(20)])
+        e.process(x)
+    assert (time.perf_counter() - began) / 5 < 0.1
+
+
+def test_passes_through_needs_the_limiter_fully_out():
+    e = eq.Equalizer(48000)
+    assert e.idle and not e.passes_through                     # the limiter is still on
+    e.set_limiter(False)
+    assert not e.passes_through                                # being blended out
+    e.process(noise(0.1, 48000))
+    assert e.passes_through
