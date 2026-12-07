@@ -1,0 +1,219 @@
+# Performance and optimization headroom audit
+
+Written 7 December 2026 at V5.75 (after "opened songs start without waiting"). Measured on the owner's MacBook Pro
+(Apple M5 Pro, 15 CPUs, macOS, Python 3.14.6). **Windows was not measured** (see "Not covered").
+
+This file is the work order for a later session. Read `ARCHITECTURE.md` first. Every number below can be measured again
+with the tools in `perf/`, so each change can be checked before and after.
+
+---
+
+## 1. How the audit was done
+
+| Area | What was measured | Tool |
+|---|---|---|
+| Opening songs | Time from "open this song" to the first sound sent to the output, with the app closed (cold) and open (warm), split into every step | `perf/open_timing/drive.py` |
+| Opening several songs | Five copies started 0-300 ms apart: does anything interrupt, is the queue in order | `perf/open_timing/verify.py` |
+| Start-up | Qt import, app code import, building the window, first paint, slowest imports, memory | `perf/bench.py` + a real-display run |
+| Work code of each tool | Folder scan, tag reading, ffprobe, Player and Library loading, BPM & Key, Convert, saving tags | `perf/bench.py` |
+| Equalizer | Import cost, CPU per second of sound with 10 and 20 bands | `perf/bench.py` |
+| Window responsiveness | Longest freeze of the window (event-loop gap, sampled every 5 ms) while adding 300 and 2,000 songs; page switching; list redraws | `perf/bench.py` + a 2,000-song run |
+| Running costs | CPU while idle and while playing (EQ off and on), memory | `ps` on the real app, `perf/memory.py` |
+
+How to run them (from the project folder):
+
+```
+.venv/bin/python perf/bench.py                       # Windows: .venv\Scripts\python.exe perf\bench.py
+.venv/bin/python perf/open_timing/drive.py 500 out.json
+.venv/bin/python perf/open_timing/verify.py 500
+```
+
+- `bench.py` makes its own test songs in a temporary folder, uses temporary settings, deletes everything at the end, and writes
+  `perf/results-<system>.json`. `BENCH_SONGS=2000` changes the collection size.
+- `drive.py` and `verify.py` start the real app with a timing probe (`perf/open_timing/probe/sitecustomize.py`, loaded only
+  through `PYTHONPATH`). Volume is 0, settings and the single-copy socket name are temporary, so a running copy of the app is
+  not disturbed. The probe wraps functions by name: if a later change renames `Incoming.add`, `PlayerTab._start`,
+  `Feeder._do_play`/`_ensure_sink`/`_begin`, `QtSink.write`, `Decoder._add`, `logic.load_many` or `MainWindow.show`, update
+  the probe.
+- A window does open briefly during `drive.py` and `verify.py`.
+
+---
+
+## 2. Results
+
+### 2.1 Opening a song (the owner's main complaint)
+
+V5.6 → V5.75 (the change already made in this round):
+
+| | V5.6 | V5.75 |
+|---|---|---|
+| App open, song opened | 0.71-0.78 s | **0.21 s** (0.38 s for the first song after the app started) |
+| App closed, song opened | 1.1-1.55 s | **0.62-0.66 s** |
+| Five songs, copies 0-300 ms apart | no interruptions, ordered | no interruptions; the first to arrive plays, the rest in name order |
+
+Where the remaining time goes (milliseconds after the open; app open, EQ off):
+
+| Step | ms |
+|---|---|
+| The second copy of the app starts, imports Qt, finds the running one and hands over | ~170 (copy exits at ~182) |
+| Player reads the song's tags | ~3-15 |
+| Play requested → sound thread starts the song | ~2 (first song of a session: **~80**, the sound thread and Qt Multimedia are created) |
+| Output opened | ~0 (first song of a session: **~50-70**) |
+| ffmpeg delivers the first decoded sound | ~25-35 |
+| Equalizer, only if it is on: first song of a session waits for numpy and scipy to load | **~260-400** (later songs: 0) |
+
+App closed: Python starts in ~20 ms, the window is shown at ~410-470 ms, then the steps above, including all the
+"first song of a session" costs.
+
+### 2.2 Start-up (real Mac display, app code already in the disk cache)
+
+| Step | ms |
+|---|---|
+| Import Qt and create the application | 115-130 |
+| Import the window and all tool code | 32 |
+| Build the window with all five pages | 136-150 |
+| Show and first paint | 70-80 |
+| **Total** | **~370** |
+
+- The most expensive single piece of the window build is the Activity drawer (`app/activity.py`, ~25 ms on the real display).
+  The 70 ms seen there in offscreen tests is a font loading artefact of the hidden test display, not real.
+- The Download page builds in ~18 ms. Layout placement (`core/flow.py` `_place`) costs ~15 ms in total.
+- The slowest top-level imports are PySide6.QtWidgets (58 ms), app.window (31 ms) and tools.downloader.logic (14 ms).
+- numpy, scipy and Qt Multimedia are not loaded at start-up (good, keep it that way).
+- Memory at first paint: ~121 MB. 287 modules are loaded.
+- Convert's "Check FFmpeg encoders" job runs ffmpeg twice in the background at start-up (~83 ms, not on the window's thread).
+
+### 2.3 The tools' work (300 test songs, 30 s each; 1 in 10 FLAC, the rest MP3 with a cover)
+
+| Work | Time |
+|---|---|
+| Find 300 songs in nested folders (`media.collect`) | 6 ms |
+| Read one file's tags (mutagen) | 0.1 ms |
+| ffprobe one file | 21 ms |
+| Player: read 300 songs (`load_many`, 7 workers) | 66 ms |
+| Player: add 300 songs until they are shown | 112 ms; longest window freeze 71 ms |
+| Player: add 2,000 songs until they are shown | 826 ms; longest window freeze 67 ms |
+| Player: redraw the list (`_refill`) | 10 ms at 300 songs, 62 ms at 2,000 |
+| Library: add 300 songs until the table is filled | 51 ms; longest freeze 8 ms |
+| Library: add 2,000 songs | 553 ms; longest freeze 10 ms |
+| Library: save tags on 20 files (copy into Tagged + write + check): one after the other / as the app does it (7 at once) | 523 ms / 289 ms |
+| BPM & Key: one 30 s song | 74 ms (43 ms of it is decoding) |
+| BPM & Key: 16 songs at once | 520 ms |
+| Convert: one 30 s song to MP3 192k / FLAC | 344 ms / 375 ms |
+| Convert: 16 songs to MP3 at once | 1.12 s |
+| Switching pages | 0.1-11 ms (Convert is the slowest at ~11 ms) |
+
+### 2.4 Running costs
+
+| | CPU (share of one core) |
+|---|---|
+| Idle, window open | ~0 % |
+| Playing, EQ off | ~3.6 % |
+| Playing, EQ on | ~4.9 % |
+| Equalizer maths alone | 3.2 ms per second of 48 kHz stereo (10 bands), 3.4 ms with 20 bands |
+| Peak memory: start-up / 2,000 songs in Player and Library | ~121 MB / ~142 MB |
+
+---
+
+## 3. Headroom: what to change, in order of value
+
+Each item says what to do, what it should save and the risk. Do them **one per branch**, measure before and after with
+the tool named, and keep ARCHITECTURE.md section 4's ground rules (no blocking work on the window's thread, sources never
+changed, fast start-up).
+
+### P1. Hand over to the running copy before loading the window toolkit (opening a song, app open)
+- **Now:** a copy started by Finder/Explorer imports PySide6.QtWidgets and creates a `QApplication` before `single.claim()`
+  (`app/main.py`). Handing over takes ~170-180 ms on the Mac. Of that, ~20 ms is Python itself.
+- **Do:** in `main()`, try the hand-over first, using only what it needs: QtNetwork's `QLocalSocket` works without an
+  application object, or use Python's own socket (`AF_UNIX` on a Mac; a named pipe on Windows, which is what `QLocalSocket`
+  uses, so the server side stays the same). Import QtWidgets and create `QApplication` only when this copy is the one that
+  stays. Keep the lock file and the `started` timestamp exactly as they are.
+- **Expected:** ~80-140 ms off every open while the app runs. More on Windows, where Python and Qt start more slowly.
+  Measure with `drive.py` (warm `arrived` and `second_copy_exit`).
+- **Risk:** low to medium. `test_open_files.py` covers the hand-over. On Windows, a `QLocalSocket` without an event loop
+  must still be usable for blocking calls: check on GitHub's Windows run.
+
+### P2. Get the sound system ready before the first song (first song of every session)
+- **Now:** the Player creates its `AudioOutput` (sound thread, Qt Multimedia) on the first Play (~80 ms). The output device
+  opens on the first song (~50-70 ms). The equalizer's numpy/scipy import (`output._preload_eq`) only starts when
+  `AudioOutput` is created, so with the EQ on the first song waits ~260-400 ms for it. **New users have the EQ on by
+  default** (`logic.EQ_DEFAULTS['eq_on'] = True`); the owner currently has it off.
+- **Do:** shortly after the window is up (for example a `QTimer.singleShot` of ~1 s, or immediately when the app was started
+  to open songs), create the Player's `AudioOutput` and start the EQ import in the background. Opening the device itself
+  early is optional: measure first, because it can wake Bluetooth headphones. Never do it on the window's thread.
+- **Expected:** the first song after start-up starts like the others: ~130-150 ms less with the EQ off, ~400-550 ms less
+  with it on. Cold open ~0.62 s → ~0.45 s or better.
+- **Risk:** medium. Memory goes up by ~40-60 MB earlier (numpy/scipy). That may be wrong for someone who never uses the
+  Player: preload the EQ only when it is on. Start-up must not get slower: re-measure the window timing.
+
+### P3. Show the window sooner on a cold start
+- **Now:** ~370 ms from Python start to first paint. Window build ~140 ms, show ~75 ms.
+- **Do, in order of safety:**
+  1. Create the Activity drawer's contents (the job list and the log view) when it is first opened. Buffer log lines until
+     then (~25 ms).
+  2. Build the pages that are not shown first after the window is visible (the Player first when songs were opened). In
+     V2.6 this was measured at only ~40 ms gain and judged not worth the risk; with five pages now, measure again.
+  3. Check whether `tools.downloader.logic` (14 ms to import) can be imported when the Download page first needs it.
+- **Expected:** 30-80 ms off every start. Measure with `bench.py`'s start-up rows and with a real display (see 2.2).
+- **Risk:** medium. Tests that reach into pages right after `MainWindow()` will need the pages built.
+
+### P4. Player: cheaper list updates for very large queues
+- **Now:** every add or remove redraws the whole list (`_refill`): 62 ms at 2,000 songs, on the window's thread. Adding
+  2,000 songs freezes the window for at most ~67 ms.
+- **Do:** only if the owner uses queues in the thousands: add new rows instead of redrawing everything when songs are
+  appended at the end (the common case), and keep `_refill` for reordering.
+- **Expected:** removes the freeze at 2,000+ songs. Hardly noticeable below 1,000.
+- **Risk:** medium (nested folder rows from V5.6, play marks, expanded state).
+
+### P5. Library: find out why saving in parallel gains so little
+- **Now:** the Library already saves several files at once (`logic.save_many`, `file_workers()` = 7 here). Even so, 20
+  files took 289 ms against 523 ms one after the other, only ~1.8× faster with 7 workers.
+- **Do:** profile `save_many`. Possible causes: the `NameOrder` publish step waiting in name order, the `OutputGuard`
+  manifest lock (`core/safety.py`: one lock and one manifest file write per file), or mutagen work holding the GIL. If it
+  is the manifest, write it once per batch or less often, keeping its crash safety.
+- **Expected:** up to ~3× faster saving of big batches, if the cause is the lock.
+- **Risk:** medium: the manifest protects against overwriting the owner's files (ground rule). Do not weaken its checks.
+
+### P6. Convert: measure the app's overhead against plain ffmpeg
+- **Now:** ~344 ms for a 30 s song to MP3. How much of that is the app (ffprobe before, checks after) and how much is
+  ffmpeg was not separated.
+- **Do:** time the bare ffmpeg command that `Engine.convert` builds against the full call. If the extra checks cost more than
+  ~50 ms per file, see whether one ffprobe can be skipped or reused (for example the one done when the file was added).
+- **Risk:** low.
+
+### P7. Small items (do only if time allows; low value)
+- The sound thread wakes every 5 ms (`output.TICK_MS`) while playing (~3.6 % of one core). 10 ms with the same 40 ms
+  buffer would roughly halve that. Risk: dropouts on a busy Windows PC: test on the owner's PC.
+- BPM & Key decodes at full rate (43 ms of 74 ms per 30 s song). Decoding at the lower rate the analysis needs (if it
+  resamples anyway) would speed up large batches. Check `tools/analyzer/logic.decode` and `dsp`.
+- Analyzing 16 files at once made the benchmark process peak at ~500 MB. Check memory per worker for 10-minute files
+  (`MAX_SECONDS = 600`) before raising the number of workers.
+
+### Not worth doing (measured, already fast)
+Tag reading, folder scanning, the Library's table, page switching, the equalizer's maths, idle CPU, memory at start-up.
+
+---
+
+## 4. Not covered (do these first on the next round if possible)
+
+- **Windows.** Nothing here was measured on the owner's Windows PC (i9-12900K). Run `perf/bench.py` and
+  `perf/open_timing/drive.py` there (Python start-up and process creation are slower on Windows, so P1 and P3 may matter
+  more there). `verify.py` with real Explorer timing is the open question from V5.3-V5.75: how far apart Explorer really
+  starts the copies.
+- **A real Finder double-click.** The tools start the app from the command line, which skips ~0.1 s of macOS launching the
+  `.app`. The launcher (`Audio Multitool.app/Contents/MacOS/AudioMultitool`, a shell script) adds a `sh` start.
+- **Downloads** (network bound; yt-dlp's own start-up ~0.5-1 s was not measured).
+- **Bluetooth outputs** (opening can take ~2 s per ARCHITECTURE; P2's early opening would matter most there).
+- Very long files (DJ mixes) in the Player and BPM & Key.
+
+---
+
+## 5. Rules for the session doing the work
+
+- One item per `codex/` branch. Version bump by the rules in CHANGELOG.md, a plain-language CHANGELOG entry with the
+  before and after times, ARCHITECTURE.md updated in the same commit, then push. The owner has said to merge into `main`
+  once GitHub's Windows and macOS tests pass.
+- Run `perf/bench.py` (and `drive.py`/`verify.py` for P1 and P2) before and after, and put both numbers in the commit
+  message or the changelog. Keep a change only if the measurement shows the gain. Remove it if it does not.
+- Never trade correctness for speed: opening several songs must still play one song and queue the rest without
+  interrupting (`verify.py`), and nothing may block the window's thread.

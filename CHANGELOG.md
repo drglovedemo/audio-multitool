@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.8 — 7 December 2026
+
+No change to how the app works.
+
+- Added a speed audit (`PERFORMANCE_AUDIT.md`): how long starting the app, opening songs, each tool's work and playback take on the Mac, and a ranked list of what can still be made faster. The biggest remaining gains are in opening a song while the app is open, and in the first song after the app starts.
+- Added the measuring tools used for it (`perf/` folder), so every speed-up can be measured before and after.
+
+---
+
 ## V5.75 — 7 December 2026
 
 Songs you open from Finder or Explorer start much sooner.
