@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.65 — 7 December 2026
+
+No change to how the app works.
+
+- Handoff prompts in the project notes now start with a HANDOFF line, and a task that arrives with it is never handed off again, so models can't keep passing a task back and forth.
+
+---
+
 ## V6.6 — 7 December 2026
 
 No change to how the app works.

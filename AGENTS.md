@@ -10,8 +10,10 @@
   simple docs change) and you are a big model (Opus), don't do it: suggest Haiku (very easy) or Sonnet (easy to
   normal). If you are a cheaper model and the task is too hard for you (tricky bugs, safety checks, `OutputGuard`,
   the owner's files, many parts), don't attempt it: suggest Opus. Either way give the owner a ready-to-copy
-  handoff prompt in a code block that stands on its own (this folder, read CLAUDE.md and ARCHITECTURE.md first,
+  handoff prompt (first line: the HANDOFF line below) in a code block that stands on its own (this folder, read CLAUDE.md and ARCHITECTURE.md first,
   exactly what to do, what done looks like, decisions already made). Do it here only if the owner then says so.
+  A task that arrives with the line "HANDOFF: do this task yourself; do not hand it off again." is never
+  handed off again; if it truly goes beyond you, do what you safely can and say plainly what is left.
 - The owner is not a programmer: explain things in plain language, and write changelog
   entries and UI text for a non-technical reader.
 - Every change: bump `core/__init__.py` `__version__` by the rules at the top of
