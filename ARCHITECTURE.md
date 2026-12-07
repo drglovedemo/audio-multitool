@@ -1415,17 +1415,20 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 ## 12. Tests
 
-- V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **903 passed, 7 skipped** in 46 s (812 before; 91
+- V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **904 passed, 7 skipped** in 46 s (812 before; 92
   new: `test_eq.py` +26 (typed bands, 3 and 20 bands, ±12 dB at 20 bands, add/remove/retune clicks, limiter off/on, limiter
   clicks, chunk sizes, 20-band cost), `test_eq_bands.py` 41 (parsing, texts, preset curves, free frequency, no numpy at start-up,
   migration, damaged settings), `test_eq_ui.py` +14 (add/remove limits, typed frequency and focus, refused entries, presets on other
   bands, Standard bands, the limiter question, note, rate note, sideways scroll, engine and settings), `test_output.py` +8 (bands
-  and limiter through the fake sound card, no jumps), the 20-band layout test ×2). Four older tests that compare whole
+  and limiter through the fake sound card, no jumps), the 20-band layout test ×2, and the page-height test below). Four older tests that compare whole
   settings dictionaries now also expect `freqs`/`limiter`. Breaking the code on purpose 12 ways (a new band jumping in, the limiter
   switching at once or never off, no range check, presets ignoring the bands, saved bands ignored, no re-sorting, no question,
   duplicates allowed, Add never greyed, the limiter not sent to the engine, the band block widening the page) failed tests every
   time; "Add never greyed" first made a test loop forever, so the loops adding bands are now bounded. Start-up (Mac, offscreen):
   first tick 0.30-0.33 s, against 0.33-0.36 s for a fresh copy of `main` timed alternately: no measurable change.
+  **GitHub's Windows run failed once** (the sliders-hidden page scrolled by 2 px at 960×600): with a row that can wrap on the
+  page, the scroll area sized the page by the list's preferred height, not its minimum. `ui._Content.heightForWidth` now
+  returns the layout's `totalMinimumHeightForWidth`; a new test reproduces it on any computer (fails without the fix).
 - V4.9 big "now playing" view (Mac, 7 December 2026): full offline suite **812 passed, 7 skipped** in 42 s (797 before; 15
   new: `tools/player/tests/test_big_view.py` 11, the big-view layout test in `tests/test_layout.py` ×4 (960×600 and 1440×900,
   normal and 30% wider text); two settings tests now also expect `big_view`). Breaking the code on purpose (the list not hidden;
@@ -1734,3 +1737,7 @@ then Settings → Advanced → Run tests (steps are in README.md).
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can
   split on spaces; otherwise the update message gives the terminal command.
+- **A scroll area sizes its page by the *preferred* height once anything on the page wraps** (V5.0, found by GitHub's Windows run):
+  `QScrollArea` with `widgetResizable` asks the page's `heightForWidth`, which a box layout answers with its parts' preferred
+  heights, so a list that could shrink to its minimum made the page scroll instead. The Player's page (`ui._Content`) answers
+  with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
