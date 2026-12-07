@@ -633,3 +633,18 @@ def test_next_song_can_start_if_the_first_read_failed_or_was_cancelled(make_tab,
     reads[0](None)
     reads[1]((songs('good.mp3'), []))
     assert playing_title(tab) == 'good'
+
+
+def test_a_failed_read_of_opened_songs_does_not_block_later_opens(make_tab, monkeypatch):
+    tab = make_tab()
+    reads = []
+    monkeypatch.setattr(tab.ctx.jobs, 'submit',
+                        lambda *args, on_done, on_failed, **kwargs: reads.append((on_done, on_failed)))
+    monkeypatch.setattr(tab, 'play_row', lambda row: tab.queue.select(row))
+    tab.open_files(['broken.mp3'])
+    tab.open_files(['good.mp3'])
+    assert len(reads) == 1
+    reads[0][1](MediaError('could not read'))
+    assert len(reads) == 2                                   # the next open is read, not stuck behind the failure
+    reads[1][0]((songs('good.mp3'), []))
+    assert playing_title(tab) == 'good'
