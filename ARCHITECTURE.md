@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.65 (7 December 2026, a failed read of opened songs no longer blocks later opens).
+Last updated: V5.75 (7 December 2026, opened songs start without waiting).
 
 ---
 
@@ -445,15 +445,18 @@ Group boxes, top to bottom:
   access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
   `fileassoc`); they all hand over to the first.
 - `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
-  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (500 ms) after the
-  last arrival it emits `ready(in_order(files), more)`: no repeats, by folder, then by name with numbers in number order
-  (`core.folders.natural_key`). V5.4 records when the first batch of a new selection is handed to the window. Files from copies
-  already starting at that moment count as late arrivals, however long their handover takes. A later start, a Finder
-  event or an older sender without a timestamp counts as a fresh open. When both arrive within one batch, the late
-  files are delivered first and the fresh files get their own play request. Explorer supplies no selection identifier,
-  so separate opens before the first batch is handed on can still be grouped. On Windows, `core.system.process_started`
-  reads the process creation time with GetProcessTimes. If that call is unavailable, or on a Mac, it uses the time
-  core.system was first imported.
+  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). **V5.75: no waiting before
+  the first song.** The first file(s) of a new selection are emitted at once as `ready(paths, False)`; the rest of the selection
+  is gathered until nothing new has come for `BATCH_MS` (500 ms) and emitted as `ready(in_order(rest), True)` (joins the queue,
+  never interrupts). A file belongs to the selection when it arrives while the selection is still coming in (timer active),
+  or comes from a copy started before the selection was handed on, or within `SPREAD_S` (1 s) of its first copy's start.
+  Side effects: the song that plays is the one that arrived first, not necessarily the first by name (the rest still
+  queue in name order); a separate open less than `BATCH_MS` after a selection queues instead of playing. `main.py` builds
+  it with `held=True` and calls `release()` after connecting the window, so Finder events that arrive before the window
+  exists wait and go as one selection. On Windows, `core.system.process_started` reads the process creation time with
+  GetProcessTimes; otherwise (or on a Mac) it uses the time core.system was first imported. Measured on the Mac (V5.75): a
+  song opened while the app runs starts sounding about 0.2 s after the open (0.73 s with V5.6's wait); a cold start about
+  0.65 s after launch (about 1.1 s). Copies started 0-300 ms apart never interrupted in either case.
 - Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
   and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
   script launcher that `exec`s Python is enough: no AppleScript applet needed.
@@ -1527,6 +1530,7 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V5.75 first song at once (local Mac): see CHANGELOG for the measured times; open-files tests updated for the new rule.
 - V5.6 nested Player folders (local Mac): **943 passed, 9 skipped**. The folder import test covers two artists with identically named albums, a song directly in the root, expansion after redraw, and removing one artist from the queue.
 - V5.4 Explorer handover (local Mac): **942 passed, 9 skipped** in 47.4 s. A five-process test exercises
   simultaneous launches. A separate process waits until the first batch is delivered before sending its file.

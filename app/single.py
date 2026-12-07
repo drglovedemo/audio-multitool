@@ -7,9 +7,9 @@ Finder may also start it, or send files to the copy already running. So:
   files to a copy that is already running, through a local socket (a Unix socket on a Mac, a named pipe on Windows; Qt's
   ``QLocalSocket``). If that works, this copy quits. Otherwise this copy listens on that socket and becomes the running
   one. With no files, a second start only brings the running window forward.
-- ``Incoming`` gathers what arrives (the command line, other copies, the Mac's open-file events) and, once nothing new has
-  come for ``BATCH_MS``, hands the whole batch on in a sensible order (by folder, then by name, with numbers in number order),
-  so the songs of a selection queue in the order they are listed, whatever order the copies started in.
+- ``Incoming`` gathers what arrives (the command line, other copies, the Mac's open-file events). The first file of a
+  selection is handed on at once so it plays without delay; the rest of the selection follows in a sensible order (by
+  folder, then by name, with numbers in number order) and joins the queue without interrupting it.
 
 Qt's network module adds about 3 ms to the start (measured on a Mac), so it is used rather than a home-made socket.
 """
@@ -28,7 +28,8 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from core import system
 from core.folders import natural_key
 
-BATCH_MS = 500                  # files arriving within this of each other are one batch
+BATCH_MS = 500                  # the rest of a selection: gathered until nothing new has come for this long
+SPREAD_S = 1.0                  # copies of the app started within this of a selection's first copy belong to it
 CONNECT_MS = 1000               # waiting for the running copy to answer the socket
 LOCK_MS = 10000                 # waiting for the other copies starting at the same moment
 NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
@@ -82,36 +83,74 @@ def claim(paths, name: str | None = None) -> tuple[bool, QLocalServer | None]:
 
 
 class Incoming(QObject):
-    """Gather files from argv, Finder and other copies. ready(paths, more) distinguishes the
-    start of a selection from copies already starting when its first songs were handed on.
-    wake() brings the window forward when another copy starts without files."""
+    """Gather files from argv, Finder and other copies, and hand them on as fast as possible (V5.75).
+
+    The first file(s) of a new selection are handed on at once as ``ready(paths, False)``, so the first song starts
+    without waiting. Everything that belongs to the same selection and arrives later is gathered until nothing new has
+    come for ``BATCH_MS`` and handed on in order as ``ready(paths, True)``: it joins the queue and never interrupts.
+    A file from another copy of the app belongs to the selection when that copy started before the selection was handed
+    on or within ``SPREAD_S`` of its first copy (Explorer starts one copy
+    per song at nearly the same moment, however slowly each then runs); a file from Finder or the command line belongs to it
+    when it arrives while the selection is still coming in. ``wake()`` brings the window forward when
+    another copy starts without files. With ``held=True`` nothing is handed on until ``release()`` (the window exists)."""
     ready = Signal(list, bool)
     wake = Signal()
 
-    def __init__(self, server: QLocalServer | None = None, parent=None):
+    def __init__(self, server: QLocalServer | None = None, parent=None, held: bool = False):
         super().__init__(parent)
-        self._pending: list[str] = []
+        self._held = held
+        self._waiting: list[tuple[list[str], float | None]] = []    # what came while held
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(BATCH_MS)
         self._timer.timeout.connect(self._flush)
         self._buffers: dict[int, bytes] = {}
-        self._last_handed: float | None = None          # when the most recent fresh batch was handed on
+        self._last_handed: float | None = None          # when the current selection was handed on
+        self._selection_started: float | None = None    # when its first copy started (or when it arrived)
         self._late: list[str] = []
         self.server = server
         if server is not None:
             server.setParent(self)
             server.newConnection.connect(self._accept)
 
+    def release(self):
+        """Hand on what arrived while held (as one selection, in order) and stop holding."""
+        self._held = False
+        waiting, self._waiting = self._waiting, []
+        if waiting:
+            started = [s for _, s in waiting if s is not None]
+            self._begin([p for paths, _ in waiting for p in paths], min(started) if started else None)
+
     def add(self, paths, started: float | None = None):
         """``started``: when the copy of the app that sent them started (None: the command line or Finder)."""
         paths = [str(p) for p in paths]
-        if paths:
-            if started is not None and self._last_handed is not None and started <= self._last_handed:
-                self._late.extend(paths)
-            else:
-                self._pending.extend(paths)
-            self._timer.start()                  # restarted by each arrival: the batch ends when they stop coming
+        if not paths:
+            return
+        if self._held:
+            self._waiting.append((paths, started))
+        elif self._belongs(started):
+            self._late.extend(paths)
+            self._timer.start()                  # restarted by each arrival: the rest ends when they stop coming
+        else:
+            self._begin(paths, started)
+
+    def _belongs(self, started) -> bool:
+        """Is a file arriving now part of the selection handed on last?"""
+        if self._last_handed is None:
+            return False
+        if self._timer.isActive():               # the selection is still coming in
+            return True
+        if started is None:                      # Finder's events and the command line: only by when they arrive
+            return False
+        return started <= self._last_handed or abs(started - self._selection_started) < SPREAD_S
+
+    def _begin(self, paths, started):
+        """A new selection: hand it on now, then gather the rest of it for ``BATCH_MS``."""
+        self._flush()                            # the rest of the previous selection first, if any is waiting
+        self._last_handed = time.time()
+        self._selection_started = started if started is not None else self._last_handed
+        self.ready.emit(in_order(paths), False)
+        self._timer.start()
 
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.FileOpen:
@@ -158,11 +197,7 @@ class Incoming(QObject):
         connection.deleteLater()
 
     def _flush(self):
+        self._timer.stop()
         late, self._late = self._late, []
-        fresh, self._pending = self._pending, []
-        if fresh:
-            self._last_handed = time.time()
         if late:
             self.ready.emit(in_order(late), True)
-        if fresh:
-            self.ready.emit(in_order(fresh), False)

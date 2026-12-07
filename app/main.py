@@ -29,7 +29,7 @@ def main(argv=None) -> int:
     handed_over, server = single.claim(files)
     if handed_over:
         return 0
-    incoming = single.Incoming(server)
+    incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
     app.installEventFilter(incoming)            # the Mac's "open these files" events (Finder, Open with)
 
     from core.theme import QSS, app_icon
@@ -45,6 +45,7 @@ def main(argv=None) -> int:
     incoming.ready.connect(window.open_paths)
     incoming.wake.connect(window.bring_forward)
     incoming.add(files)                         # audio files go to the Player, anything else to Library & Tags
+    incoming.release()
     return app.exec()
 
 
