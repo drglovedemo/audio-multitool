@@ -84,6 +84,9 @@ QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p[
 
 /* text */
 QLabel[role="title"] {{ font-size: 18pt; font-weight: 600; }}
+QLabel[role="big_title"] {{ font-size: 22pt; font-weight: 600; }}
+QLabel[role="big"] {{ font-size: 14pt; }}
+QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 12pt; }}
 QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
 QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}

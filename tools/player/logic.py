@@ -61,15 +61,16 @@ def time_text(seconds) -> str:
     return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
 
 
-DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF}      # volume in percent
+DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False}      # volume in percent
 
 
 def options() -> dict:
-    """The Player's remembered settings (volume, shuffle, repeat), always valid."""
+    """The Player's remembered settings (volume, shuffle, repeat, big view), always valid."""
     saved = settings.current().section('player', DEFAULTS)
     volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
-            'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF}
+            'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
+            'big_view': saved['big_view'] is True}
 
 
 def save_options(**values):

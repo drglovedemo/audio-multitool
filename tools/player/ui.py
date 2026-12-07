@@ -18,12 +18,13 @@ from core import icons, media, tags, theme
 from core.folders import folder_title
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role
+from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
 
 from . import logic
 from core.columns import Columns
 
 from .eq_ui import EqPanel
+from .nowplaying import CoverView, LinesLabel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
@@ -33,6 +34,7 @@ RESTART_AFTER = 3.0                 # Previous restarts the song when it has pla
 COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 NO_SONGS = 'Add songs to the list first.'
+BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 
 
 def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
@@ -150,7 +152,9 @@ class PlayerTab(QWidget):
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
-        top = QHBoxLayout()
+        self.add_row = QWidget()                    # hidden in the big view while the list has songs
+        top = QHBoxLayout(self.add_row)
+        top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
         self.add_files_button = button('Add files…', self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
@@ -162,7 +166,7 @@ class PlayerTab(QWidget):
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list and stop. Nothing is deleted.')
         top.addWidget(self.clear_button)
         top.addStretch()
-        layout.addLayout(top)
+        layout.addWidget(self.add_row)
 
         # now playing
         now = QHBoxLayout()
@@ -173,22 +177,43 @@ class PlayerTab(QWidget):
         self.cover.setProperty('role', 'panel')
         self.cover.setAccessibleName('Cover of the song playing')
         now.addWidget(self.cover)
-        words = QVBoxLayout()
+        self.now_words = QWidget()                  # the small cover and these words give way to the big view
+        words = QVBoxLayout(self.now_words)
+        words.setContentsMargins(0, 0, 0, 0)
         words.setSpacing(2)
-        self.title_label = label('Nothing playing', 'title')
-        self.title_label.setAccessibleName('Song playing')
-        self.title_label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        # one line each, ending in "…" when too long (a long name used to push the page wider than the window)
+        self.title_label = LinesLabel('title', 1, 'Song playing', Qt.AlignmentFlag.AlignLeft)
         words.addStretch()
         words.addWidget(self.title_label)
-        self.detail_label = label('', 'dim')
-        self.detail_label.setAccessibleName('Artist and album')
+        self.detail_label = LinesLabel('dim', 1, 'Artist and album', Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.detail_label)
         words.addStretch()
-        now.addLayout(words, 1)
+        now.addWidget(self.now_words, 1)
+        now.addStretch()                            # takes the room when the words are hidden (big view)
         self.edit_button = button('Edit tags', self.edit_tags, 'ghost',
                                   'Open this song in Library & Tags to change its tags or cover.')
         now.addWidget(self.edit_button, 0, Qt.AlignmentFlag.AlignBottom)
+        self.view_button = button('Big view', self.toggle_big_view, 'ghost')
+        add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
+        now.addWidget(self.view_button, 0, Qt.AlignmentFlag.AlignBottom)
         layout.addLayout(now)
+
+        # the big view: the cover as large as the room allows, then title, artist and album on lines of their own
+        self.big_panel = QWidget()
+        big = QVBoxLayout(self.big_panel)
+        big.setContentsMargins(0, 0, 0, 0)
+        big.setSpacing(4)
+        self.big_cover = CoverView()
+        big.addWidget(self.big_cover, 1)
+        big.addSpacing(8)
+        self.big_title = LinesLabel('big_title', 2, 'Song playing')
+        self.big_artist = LinesLabel('big', 2, 'Artist')
+        self.big_album = LinesLabel('big_dim', 2, 'Album')
+        for widget in (self.big_title, self.big_artist, self.big_album):
+            big.addWidget(widget)
+        self.big_panel.setVisible(False)
+        layout.addWidget(self.big_panel, 1)
+        self._cover_image = QImage()            # the full-size cover of the song playing (both views scale from it)
 
         # transport
         transport = QHBoxLayout()
@@ -268,7 +293,9 @@ class PlayerTab(QWidget):
 
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
-        self._update_buttons()
+        self.big_view = saved['big_view']
+        self._show_now_playing(None)
+        self._apply_view()
 
     # ----- small builders -----
     def _icon_button(self, name, text, slot):
@@ -567,21 +594,32 @@ class PlayerTab(QWidget):
 
     # ----- what is shown -----
     def _show_now_playing(self, track):
+        same = track is not None and track is getattr(self, '_shown_track', None)
+        self._shown_track = track
+        if not same:                            # the same song again (repeat one, Previous) keeps its cover
+            self._cover_image = QImage()
+            self.big_cover.set_image(None)
+        self.big_title.set_full_text(track.title if track is not None else 'Nothing playing')
+        self.big_artist.set_full_text(track.artist if track is not None else '')
+        self.big_album.set_full_text(track.album if track is not None else '')
+        self.big_artist.setVisible(bool(self.big_artist.full_text()))
+        self.big_album.setVisible(bool(self.big_album.full_text()))
         if track is None:
-            self.title_label.setText('Nothing playing')
-            self.detail_label.setText('')
+            self.title_label.set_full_text('Nothing playing')
+            self.detail_label.set_full_text('')
             self.cover.clear()
             self.total_label.setText('')
             self.seek_slider.setRange(0, 0)
             self.elapsed_label.setText('0:00')
         else:
-            self.title_label.setText(track.title)
-            self.detail_label.setText(' · '.join(part for part in (track.artist, track.album) if part))
+            self.title_label.set_full_text(track.title)
+            self.detail_label.set_full_text(' · '.join(part for part in (track.artist, track.album) if part))
             self.total_label.setText(logic.time_text(track.length))
             self.seek_slider.setRange(0, int((track.length or 0) * 1000))
-            self.cover.clear()
-            if track.has_cover:
-                self._load_cover(track)
+            if not same:
+                self.cover.clear()
+                if track.has_cover:
+                    self._load_cover(track)
         self._update_buttons()
 
     def _load_cover(self, track):
@@ -600,6 +638,8 @@ class PlayerTab(QWidget):
         if track is not self.queue.current:
             return
         image = QImage.fromData(data) if data else QImage()
+        self._cover_image = image
+        self.big_cover.set_image(image)
         if image.isNull():
             self.cover.clear()
             return
@@ -619,6 +659,7 @@ class PlayerTab(QWidget):
                        self.clear_button):
             widget.setEnabled(has_songs)
         self.edit_button.setEnabled(self.queue.current is not None)
+        self.add_row.setVisible(not self.big_view or not has_songs)     # the big view never hides how to add songs
         self.seek_slider.setEnabled(self.queue.current is not None and self.seek_slider.maximum() > 0)
         self._style_toggle(self.shuffle_button, self.queue.shuffle)
         self._style_toggle(self.repeat_button, self.queue.repeat != logic.REPEAT_OFF,
@@ -638,6 +679,30 @@ class PlayerTab(QWidget):
 
     def _style_toggle(self, widget, on, name=None):
         widget.setIcon(icon(name or widget.property('icon_name'), theme.PRIMARY if on else theme.DIM))
+
+    # ----- the big "now playing" view -----
+    def toggle_big_view(self):
+        self.set_big_view(not self.big_view)
+
+    def set_big_view(self, big: bool):
+        """The big view (cover as large as the room allows, the list and the equalizer hidden) or the normal one.
+        Remembered between runs. The add buttons stay while the list is empty, so an empty big view is never a trap."""
+        self.big_view = bool(big)
+        logic.save_options(big_view=self.big_view)
+        self._apply_view()
+
+    def _apply_view(self):
+        big = self.big_view
+        for widget in (self.cover, self.now_words, self.eq_panel, self.table):
+            widget.setVisible(not big)
+        self.big_panel.setVisible(big)
+        text = 'List view' if big else 'Big view'
+        tip = ('Show the song list and the equalizer again.' if big else
+               'Show the cover large and hide the song list and the equalizer.')
+        self.view_button.setText(text)
+        self.view_button.setAccessibleName(text)
+        self.view_button.setToolTip(f'{tip}\nShortcut: {shortcut_text(BIG_VIEW_KEYS)}')
+        self._update_buttons()
 
     # ----- shuffle, repeat, volume -----
     def toggle_shuffle(self):

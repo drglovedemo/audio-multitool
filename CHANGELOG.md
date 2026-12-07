@@ -9,6 +9,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V4.9 — 7 December 2026
+
+The Player has a big "now playing" view.
+
+- **Big view.** Press **Big view** next to Edit tags (or Ctrl+B, ⌘B on a Mac). The cover fills the free space as a large square and grows with the window. The title, artist and album each get their own line in large text. Long names wrap onto a second line and then end in "…"; point at them to read the whole name. The song list, the equalizer and the add/remove buttons are hidden. Play, pause, next, shuffle, repeat, the seek bar, volume, Edit tags and the status line stay. **List view** (or Ctrl+B again) brings everything back.
+- **It stays sharp.** The cover is redrawn from the full-size picture every time the window changes size. A song without a cover shows a plain square of the same size.
+- **An empty list is not a dead end.** In big view, Add files… and Add folder… stay visible while the list is empty, and dropping songs on the window still works.
+- **Remembered.** The Player opens in the view you used last.
+- **Fixed:** a song with a very long artist or album name made the Player page wider than a small window, so the list needed scrolling sideways. The line now ends in "…" instead.
+
+---
+
 ## V4.8 — 7 December 2026
 
 The ninth and last part of the UI audit: Convert is simpler, BPM & Key says exactly what it copies, and changing the output folder is safer.
