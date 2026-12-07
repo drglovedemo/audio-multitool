@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.6 — 7 December 2026
+
+No change to how the app works.
+
+- The cheaper-model rule in the project notes now works both ways: a cheaper model (Haiku or Sonnet) hands tasks that are too hard for it to Opus, with a ready-to-copy prompt.
+
+---
+
 ## V6.55 — 7 December 2026
 
 No change to how the app works.
