@@ -20,4 +20,5 @@
 - Windows/Mac differences live in `core/system.py` (see ARCHITECTURE.md section 15);
   don't break Windows when changing them.
 - Commit and push each finished change on its own new `codex/` branch. Start the commit
-  message with the version. Ask the owner before merging into `main`; never merge on your own.
+  message with the version. Once GitHub's Windows and macOS tests pass on the branch, merge it into `main` (`--no-ff`)
+  and push without asking (the owner's standing instruction, 7 December 2026). If they fail, fix them; never merge a red run.
