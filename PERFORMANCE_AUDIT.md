@@ -258,7 +258,9 @@ Tag reading, folder scanning, the Library's table, page switching, the equalizer
   starts the copies.
 - **A real Finder double-click.** The tools start the app from the command line, which skips ~0.1 s of macOS launching the
   `.app`. The launcher (`Audio Multitool.app/Contents/MacOS/AudioMultitool`, a shell script) adds a `sh` start.
-- **Downloads** (network bound; yt-dlp's own start-up ~0.5-1 s was not measured).
+- **Downloads** (network bound; yt-dlp's own start-up ~0.5-1 s was not measured). **V6.4:** a YouTube playlist
+  downloads in parts at the same time (16-song album 31 s → 16 s on the Mac); `--concurrent-fragments` measured as
+  no gain for YouTube audio. See ARCHITECTURE.md 8.1.
 - **Bluetooth outputs** (opening can take ~2 s per ARCHITECTURE; P2's early opening would matter most there).
 - Very long files (DJ mixes) in the Player and BPM & Key.
 
