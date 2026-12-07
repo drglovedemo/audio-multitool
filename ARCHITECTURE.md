@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V6.4 (7 December 2026, YouTube playlists download in parts at the same time).
+Last updated: V6.5 (7 December 2026, documentation check; last code change V6.45, no Play button on downloaded artwork).
 
 ---
 
@@ -167,7 +167,8 @@ audio-multitool/
 │   │   ├── album_ui.py      AlbumDialog ("Download as album" popup)
 │   │   ├── cli.py / __main__.py   python -m tools.downloader
 │   │   └── tests/           test_downloader.py, test_album.py, test_play_buttons.py, test_results.py (run summary, Details),
-│   │                        test_again.py (Download again, Retry failed, Download skipped again)
+│   │                        test_again.py (Download again, Retry failed, Download skipped again),
+│   │                        test_parts.py (YouTube playlists in parts, Downloads at once cap)
 │   ├── library/
 │   │   ├── tool.py          TOOL = ToolSpec(id='library', title='Library & Tags', order=20, …)
 │   │   ├── logic.py         Track model, load, edit, sort, renumber, save, Apple/Spotify export (no Qt)
@@ -1302,7 +1303,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
   join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
   (`PLAY_COLUMN`) with a Play button per row (only while the file or album folder exists; a playlist's own row plays
-  its songs; `_playable(row)`), Library `play_selected` (plays the saved file, warns about unsaved edits), Convert
+  its songs; never on rows of a Get artwork run, V6.45; `_playable(row)`), Library `play_selected` (plays the saved file, warns about unsaved edits), Convert
   `play_outputs` (converted files only, button greyed until something is converted), BPM & Key `play_selected`.
   Each has a right-click Play / Add to queue. Messages go in each page's own status line (no dialogs).
 - **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
@@ -1603,6 +1604,8 @@ real screens or Windows.
 
 ## 12. Tests
 
+- V6.5 documentation check (local Mac): **979 passed, 9 skipped** in 49 s (V6.45 added one test in
+  `tools/downloader/tests/test_play_buttons.py`: rows of a Get artwork run have no Play button).
 - V6.4 playlists in parts (local Mac): **978 passed, 9 skipped** in 48 s. New `tools/downloader/tests/test_parts.py` (23):
   which links split, the parts, `--playlist-items` in the command, "n/16" from `playlist_count`, every song once and
   recorded with each part in its own temp folder, the cap across two playlists, Downloads at once 1 = no parts, same
@@ -1802,8 +1805,9 @@ real screens or Windows.
   language, what they'll notice). Commit messages start with the version: `V2.7: …`.
 - Every push runs the tests on Windows and macOS on GitHub (see section 12).
 - Branches: `main` (what the owner uses on Windows and Mac). Each change goes on its own new
-  `codex/` branch, is committed and pushed to GitHub (`drglovedemo/audio-multitool`), and is
-  merged into `main` only when the owner says so. A branch can be deleted after its merge;
+  `codex/` branch, is committed and pushed to GitHub (`drglovedemo/audio-multitool`). Once
+  GitHub's Windows and macOS tests pass on the branch, it is merged into `main` (`--no-ff`) and
+  pushed without asking (the owner's standing instruction, 7 December 2026); never merge a red run. A branch can be deleted after its merge;
   use git/GitHub to check current branches rather than keeping a changing inventory here.
 - Line endings: **LF** (`.gitattributes`). On Windows, Python's `write_text` writes CRLF:
   write bytes or fix line endings before committing.
