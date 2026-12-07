@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.7 — 7 December 2026
+
+No change to how the app works.
+
+- Fixed an automatic test that sometimes failed on Windows only: it deleted a song file at a moment when Windows was still holding it for a second. The test now waits for Windows to let go. This was the main reason the GitHub test runs kept showing red.
+
+---
+
 ## V6.65 — 7 December 2026
 
 No change to how the app works.

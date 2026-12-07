@@ -1,5 +1,6 @@
 """Library & Tags tab in a hidden window: load, batch edit, reorder, save, export."""
 import shutil
+import time
 
 import pytest
 from PySide6.QtWidgets import QMessageBox, QPushButton
@@ -330,9 +331,23 @@ def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, source
     assert '1 unsaved edit not included' in tab.status.text()
     tab.play_selected(False)
     assert got[-1] == ([str(sources / 'tone.mp3')], False)
-    (sources / 'tone.mp3').unlink()
+    remove_when_free(sources / 'tone.mp3')
     tab.play_selected()
     assert len(got) == 2 and 'could not be found' in tab.status.text()
+
+
+def remove_when_free(path, seconds=10):
+    """Delete a test file. On Windows, a scanner or indexer can hold a new file for a moment ("in use by another
+    process"), which failed this test now and then on GitHub. Wait for it to let go; if it never does, still fail."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
 
 
 def make_album(folder, names):
