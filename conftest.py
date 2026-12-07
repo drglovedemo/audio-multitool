@@ -16,6 +16,8 @@ import pytest
 
 # Tests never show windows or take over the mouse/keyboard.
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+# No animations in tests (core.motion): layout and timing tests stay exact. Animation tests switch them on.
+os.environ.setdefault('AUDIO_MULTITOOL_MOTION', 'off')
 
 ROOT = Path(__file__).resolve().parent
 SAMPLES = ROOT.parent / 'audio-tagger-codex' / 'test-samples'

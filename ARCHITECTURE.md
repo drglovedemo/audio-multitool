@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.1 (7 December 2026, opening audio files with the app from Explorer/Finder; one running copy).
+Last updated: V5.2 (7 December 2026, restrained animations: core/motion.py).
 
 ---
 
@@ -42,7 +42,7 @@ A desktop app (Python + Qt, using **PySide6**) with five tools and a Settings pa
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
 | **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live **equalizer** (3 to 20 bands at typed frequencies, presets, on/off, limiter switch) shapes the sound (see 8.5). |
-| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, animations, opening audio files with the app, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
 Converter `audio-converter-codex`, Audio Tagger `audio-tagger-codex`). Some code says
@@ -147,6 +147,7 @@ audio-multitool/
 │   ├── details.py           The shared Details window (full message, Copy details, one fix button) and its ⌘I/Ctrl+I key
 │   ├── album_form.py        CoverPicker (shared by the album and export popups)
 │   ├── flow.py              FlowRow: a row of buttons that wraps onto another line instead of cutting words off (V4.7)
+│   ├── motion.py            Animations (V5.2): durations, ease-out curve, enabled() (setting, reduce motion, tests), tween, fade_in
 │   └── columns.py           Columns: resizable columns, show/hide menu (remembered), identifying columns get the room (V4.7)
 │
 ├── tools/
@@ -207,6 +208,7 @@ audio-multitool/
     ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
     ├── test_layout.py       V4.7: every button whole at 960×600 (also with 30% wider text), Download rows, editor reflow, Activity, columns
     ├── test_tool_clarity.py V4.8: Convert shows only what applies, field errors, output folder checks, Open folder follows results
+    ├── test_motion.py       V5.2: the motion helpers and the six animations (middle, end, interrupted, switched off)
     ├── test_open_files.py   V5.1: one running copy (real separate processes), order, Mac open events, audio→Player, registry (fake; real on Windows), Mac types, Settings
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
@@ -409,15 +411,17 @@ Group boxes, top to bottom:
    browser's sign-in only while downloading and the app stores nothing but the name.
 4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
    (`parallel_downloads`, 1–8).
-5. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
+5. **Animations** (V5.2): *Use animations* (setting `animations`, default on); a dim line "Your computer asks for less motion,
+   so nothing moves." shows when the system's reduce-motion setting is on (`motion.system_reduces_motion`).
+6. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
    `set_up_mac` as a Job; on Windows it then opens the Default apps page (`default_apps_link`). The note under the buttons says
    what to do next (Open with → … → Always / Get Info → Change All…), or the state on Windows (set up, or set up for another
    folder: press Set up again), or the plain reason it failed. **Remove** (Windows only) runs `remove_windows`. A failed job
    also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set up" text would replace the error.
-6. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
+7. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-7. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
+8. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
    shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
    The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
@@ -512,7 +516,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
   tests use this). Missing/broken file → defaults.
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
-  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2). Older
+  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
   settings files without a key simply get its default (`_merge`).
 - `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
@@ -1469,10 +1473,59 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 - Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
   meters.
 
+### Motion (V5.2)
+
+**Research (December 2026, five sources):** [NN/g, "Executing UX Animations: Duration and Motion"](https://www.nngroup.com/articles/animation-duration/)
+(100-500 ms, shortest that is not jarring; ~100 ms for small feedback, 200-300 ms for larger changes; long animations are the
+common mistake); [Apple HIG, Motion](https://developer.apple.com/design/human-interface-guidelines/motion) (motion only with a
+purpose; avoid it on frequent interactions; never the only signal; honour Reduce Motion) and Apple's
+[Reduced Motion criteria](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/reduced-motion-evaluation-criteria/);
+[Microsoft, Motion in Windows](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion) (decelerating
+curves for entrances, 167-333 ms; exits pair movement with a fade) and the older
+[Win32 animation guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-animations) (100-300 ms, ideally 167 or
+250 ms, starting within 50 ms). A bouncy animation is also on the AI-design tell list above.
+
+**Rules (`core/motion.py`):** only to remove a visible jump (something appearing, disappearing or moving); `QUICK` 150 /
+`NORMAL` 200 / `LONG` 250 ms; `OutCubic` (fast start, gentle stop, never past the end); nothing loops or moves while idle; no
+glow, pulse or shimmer; never what the person is dragging; never at start-up (every first state is set without animation);
+`tween(owner, key, …)` allows one animation per owner and key, a new one stops the old one where it is (its end step is
+skipped) and starts from there, so rapid toggling always ends in the right state; `fade_in` removes its opacity effect at the
+end. `enabled()`: the setting `animations`, Qt's `QAccessibilityHints.motionPreference()` (macOS and Windows reduce-motion,
+Qt 6.12), and `AUDIO_MULTITOOL_MOTION` for tests. Switched off, every helper jumps to the end state, so callers have one code
+path. Entries for animations whose widget was deleted are removed (`destroyed`), so a later lookup never finds a dead one.
+
+**Animated (6):**
+1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
+   widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
+2. Big view / List view: what appears fades in (`PlayerTab._apply_view`).
+3. Show / Hide equalizer: the band block's maximum height moves (`EqPanel.toggle_sliders`, key `reveal`), so the list slides.
+4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the
+   sound change at once). A mouse press stops it.
+5. Activity slides open and closed (`MainWindow.toggle_drawer`: the splitter sizes; the drawer's `MIN_HEIGHT` is lifted while it
+   slides and restored at the end; a height the person dragged is remembered for the next opening).
+6. The bottom bar's Pause/Play control fades in when a song starts while another page is shown (not on page switches: frequent).
+
+**Rejected:** EQ bands appearing/disappearing (adding a band re-sorts every column; only sliding all columns would remove the jump,
+which is motion for its own sake and layout work per frame); the limiter note fading in (it appears as the question closes,
+which is already the transition); animating the song list itself (not needed: the list only fades as part of List view).
+
+**Smoothness, measured** (Mac, offscreen raster at real text size, 2,000 songs in the list, each animation stepped every 16 ms
+of its time with a full window repaint per step): average 0.6-2.8 ms per frame, the slowest single frame 10.1 ms (the
+2,000-song list fading in at 1440×900; its first frame sets up the effect), against 16.7 ms for 60 fps. None was dropped.
+A real screen adds the system's compositing; the owner's Windows PC (i9-12900K) is faster than this Mac. Not measured on
+real screens or Windows.
+
 ---
 
 ## 12. Tests
 
+- V5.2 animations (Mac, 7 December 2026): full offline suite **934 passed, 8 skipped** in 47 s (922 before; 12 new in
+  `tests/test_motion.py`). The root `conftest.py` sets `AUDIO_MULTITOOL_MOTION=off`, so every other test runs without animation
+  (unchanged results); `test_motion.py` switches them on and drives each animation with `setCurrentTime` (middle and end, no
+  waiting). Breaking the code on purpose 8 ways (a bouncing curve, the fade's effect left behind, no cover cross-fade, the
+  equalizer jumping open, a dragged slider gliding, Activity's minimum height not restored, a fade on every page switch, the
+  computer's reduce-motion ignored) failed tests every time. Smoothness: see section 11, "Motion". Start-up unchanged (alternating
+  runs: `main` 0.33-0.40 s, V5.2 0.31-0.34 s to the first tick).
 - V5.1 opening audio files (Mac, 7 December 2026): full offline suite **922 passed, 8 skipped** in 48 s (904 before; 18 new in
   `tests/test_open_files.py`, plus one that runs only on Windows: the real registry under test-only names). The hand-over test
   starts five real separate copies at once. Breaking the code on purpose 7 ways (no ordering, never handing over, audio sent to

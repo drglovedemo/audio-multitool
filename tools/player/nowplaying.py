@@ -13,7 +13,7 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen, QPixmap, QTextLayout, QTextOption
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from core import theme
+from core import motion, theme
 
 COVER_MIN = 120                 # px: the smallest the big cover gets (a 960×600 window leaves room for about 230)
 
@@ -28,13 +28,31 @@ class CoverView(QWidget):
         self.setAccessibleName(name)
         self._image = QImage()
         self._scaled: tuple[tuple, QPixmap] | None = None     # (size key, picture) of the last drawing
+        self._before: QPixmap | None = None                   # the previous cover while the new one fades in (V5.2)
+        self._fade = 1.0                                      # how far the new cover has faded in (0..1)
 
     def sizeHint(self) -> QSize:
         return QSize(COVER_MIN, COVER_MIN)
 
-    def set_image(self, image: QImage | None):
+    def set_image(self, image: QImage | None, animate: bool = False):
+        """Show this cover (None: the quiet square). ``animate``: cross-fade from what is shown now (V5.2)."""
+        before = self.picture() if animate else None
         self._image = image if image is not None and not image.isNull() else QImage()
         self._scaled = None
+        if animate and (before is not None or self.has_image()):
+            self._before = before
+            motion.tween(self, 'cover', 0.0, 1.0, self._faded, duration=motion.NORMAL, done=self._fade_done)
+        else:
+            motion.stop(self, 'cover')
+            self._fade_done()
+        self.update()
+
+    def _faded(self, value: float):
+        self._fade = value
+        self.update()
+
+    def _fade_done(self):
+        self._before, self._fade = None, 1.0
         self.update()
 
     def has_image(self) -> bool:
@@ -63,17 +81,25 @@ class CoverView(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         square = self.square()
         picture = self.picture()
-        if picture is None or picture.width() < picture.height() or picture.height() < picture.width():
+        if picture is None or picture.width() != picture.height() or self._before is not None:
             # no cover (or a cover that is not square): a quiet square in the panel colours, no text
             painter.setPen(QPen(QColor(theme.PALETTE['line']), 1))
             painter.setBrush(QColor(theme.PALETTE['surface']))
             painter.drawRoundedRect(square.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        if self._before is not None:                         # the old cover fading out under the new one
+            painter.setOpacity(1.0 - self._fade)
+            self._draw(painter, square, self._before)
+            painter.setOpacity(self._fade)
         if picture is not None:
-            ratio = picture.devicePixelRatio()
-            width, height = picture.width() / ratio, picture.height() / ratio
-            painter.drawPixmap(QRectF(square.x() + (square.width() - width) / 2,
-                                      square.y() + (square.height() - height) / 2, width, height),
-                               picture, QRectF(picture.rect()))
+            self._draw(painter, square, picture)
+
+    @staticmethod
+    def _draw(painter: QPainter, square: QRectF, picture: QPixmap):
+        ratio = picture.devicePixelRatio()
+        width, height = min(picture.width() / ratio, square.width()), min(picture.height() / ratio, square.height())
+        painter.drawPixmap(QRectF(square.x() + (square.width() - width) / 2,
+                                  square.y() + (square.height() - height) / 2, width, height),
+                           picture, QRectF(picture.rect()))
 
 
 class LinesLabel(QLabel):

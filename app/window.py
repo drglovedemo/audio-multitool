@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, media, proc, safety, settings, theme
+from core import icons, media, motion, proc, safety, settings, theme
 from core.bus import Bus, play_note
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -244,6 +244,8 @@ class MainWindow(QMainWindow):
         self.split.addWidget(self.drawer)
         self.split.setStretchFactor(0, 1)
         self._drawer_sized = False
+        self._drawer_open = False
+        self._drawer_height = ActivityDrawer.HEIGHT
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         content.addWidget(self.bottom_bar)
@@ -385,19 +387,41 @@ class MainWindow(QMainWindow):
 
     def toggle_drawer(self):
         """Open or close Activity. Opening moves the keyboard focus into it; closing gives the focus back to
-        where it was (the Activity button if that control is gone), so keyboard users never lose their place."""
-        opening = not self.drawer.isVisible()
+        where it was (the Activity button if that control is gone), so keyboard users never lose their place.
+        Since V5.2 it slides open and closed (``core.motion``); pressing again half-way turns round from there."""
+        opening = not self._drawer_open
+        self._drawer_open = opening
         keyboard = self.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange) or QAccessible.isActive()
         if opening and keyboard:                # with the mouse, the focus stays where it is
             self._focus_before_drawer = QApplication.focusWidget() or self.bottom_bar.button
-        self.drawer.setVisible(opening)
+        sliding = motion.running(self, 'drawer') is not None
+        now = self.split.sizes()[1] if self.drawer.isVisible() else 0
+        total = sum(self.split.sizes())
+        if opening:
+            if not self._drawer_sized:          # first opening: 240 px, or less on a small window
+                self._drawer_sized = True
+                room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
+                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+            target = self._drawer_height
+            self.drawer.setVisible(True)
+        else:
+            if not sliding:
+                self._drawer_height = now        # a height the person dragged is kept for next time
+            target = 0
         self.bottom_bar.set_open(opening)
-        if opening and not self._drawer_sized:      # first opening: 240 px, or less on a small window
-            self._drawer_sized = True
-            total = sum(self.split.sizes())
-            room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
-            drawer = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
-            self.split.setSizes([total - drawer, drawer])
+        self.drawer.setMinimumHeight(0)          # free while it slides; MIN_HEIGHT again at the end
+
+        def place(height):
+            total_now = sum(self.split.sizes())
+            self.split.setSizes([total_now - round(height), round(height)])
+
+        def done():
+            self.drawer.setMinimumHeight(ActivityDrawer.MIN_HEIGHT)
+            if opening:
+                place(target)
+            else:
+                self.drawer.setVisible(False)
+        motion.tween(self, 'drawer', now, target, place, duration=motion.LONG, done=done)
         if opening:
             if keyboard:
                 self.drawer.focus_content()

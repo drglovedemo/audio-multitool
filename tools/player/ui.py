@@ -10,11 +10,11 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtGui import QColor, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
                                QStyle, QToolTip, QVBoxLayout, QWidget)
 
-from core import icons, media, tags, theme
+from core import icons, media, motion, tags, theme
 from core.folders import folder_title
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
@@ -181,11 +181,8 @@ class PlayerTab(QWidget):
         # now playing
         now = QHBoxLayout()
         now.setSpacing(16)
-        self.cover = QLabel()
+        self.cover = CoverView()                    # scaled from the full-size picture, cross-fades (V5.2)
         self.cover.setFixedSize(COVER_SIZE, COVER_SIZE)
-        self.cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover.setProperty('role', 'panel')
-        self.cover.setAccessibleName('Cover of the song playing')
         now.addWidget(self.cover)
         self.now_words = QWidget()                  # the small cover and these words give way to the big view
         words = QVBoxLayout(self.now_words)
@@ -306,7 +303,7 @@ class PlayerTab(QWidget):
         self.queue.set_repeat(saved['repeat'])
         self.big_view = saved['big_view']
         self._show_now_playing(None)
-        self._apply_view()
+        self._apply_view(animate=False)             # never animate at start-up
 
     # ----- small builders -----
     def _icon_button(self, name, text, slot):
@@ -610,7 +607,10 @@ class PlayerTab(QWidget):
         self._shown_track = track
         if not same:                            # the same song again (repeat one, Previous) keeps its cover
             self._cover_image = QImage()
-            self.big_cover.set_image(None)
+            if track is None or not track.has_cover:
+                for view in (self.cover, self.big_cover):
+                    view.set_image(None, animate=track is not None)
+            # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
         self.big_title.set_full_text(track.title if track is not None else 'Nothing playing')
         self.big_artist.set_full_text(track.artist if track is not None else '')
         self.big_album.set_full_text(track.album if track is not None else '')
@@ -619,7 +619,6 @@ class PlayerTab(QWidget):
         if track is None:
             self.title_label.set_full_text('Nothing playing')
             self.detail_label.set_full_text('')
-            self.cover.clear()
             self.total_label.setText('')
             self.seek_slider.setRange(0, 0)
             self.elapsed_label.setText('0:00')
@@ -628,10 +627,8 @@ class PlayerTab(QWidget):
             self.detail_label.set_full_text(' · '.join(part for part in (track.artist, track.album) if part))
             self.total_label.setText(logic.time_text(track.length))
             self.seek_slider.setRange(0, int((track.length or 0) * 1000))
-            if not same:
-                self.cover.clear()
-                if track.has_cover:
-                    self._load_cover(track)
+            if not same and track.has_cover:
+                self._load_cover(track)
         self._update_buttons()
 
     def _load_cover(self, track):
@@ -651,15 +648,8 @@ class PlayerTab(QWidget):
             return
         image = QImage.fromData(data) if data else QImage()
         self._cover_image = image
-        self.big_cover.set_image(image)
-        if image.isNull():
-            self.cover.clear()
-            return
-        side = COVER_SIZE * self.devicePixelRatioF()
-        pixmap = QPixmap.fromImage(image.scaled(int(side), int(side), Qt.AspectRatioMode.KeepAspectRatio,
-                                                Qt.TransformationMode.SmoothTransformation))
-        pixmap.setDevicePixelRatio(self.devicePixelRatioF())
-        self.cover.setPixmap(pixmap)
+        for view in (self.cover, self.big_cover):
+            view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
 
     def _update_buttons(self):
         playing = self.state in ('playing', 'connecting')
@@ -701,13 +691,16 @@ class PlayerTab(QWidget):
         Remembered between runs. The add buttons stay while the list is empty, so an empty big view is never a trap."""
         self.big_view = bool(big)
         logic.save_options(big_view=self.big_view)
-        self._apply_view()
+        self._apply_view(animate=True)
 
-    def _apply_view(self):
+    def _apply_view(self, animate: bool = True):
         big = self.big_view
         for widget in (self.cover, self.now_words, self.eq_panel, self.table):
             widget.setVisible(not big)
         self.big_panel.setVisible(big)
+        if animate:                                 # what just appeared fades in (V5.2); the rest is already there
+            for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.table)):
+                motion.fade_in(widget, duration=motion.NORMAL)
         text = 'List view' if big else 'Big view'
         tip = ('Show the song list and the equalizer again.' if big else
                'Show the cover large and hide the song list and the equalizer.')
