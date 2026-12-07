@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.65 — 7 December 2026
+
+- **Fixed:** if the Player could not read a song you opened from Explorer or Finder, every song you opened that way afterwards was ignored until you restarted the app. Now the error is shown and later songs open normally.
+
+---
+
 ## V5.6 — 6 December 2026
 
 - Adding a folder in the Player now keeps the subfolders that contain music. Expand each arrow to browse an artist or album, or select a subfolder to remove just its songs from the queue.

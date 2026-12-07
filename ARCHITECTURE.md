@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V5.6 (6 December 2026, nested folders in the Player).
+Last updated: V5.65 (7 December 2026, a failed read of opened songs no longer blocks later opens).
 
 ---
 
