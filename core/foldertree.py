@@ -54,6 +54,7 @@ class SongItem(_Row):
 class GroupItem(_Row):
     def __init__(self, folder: Path | None):
         super().__init__()
+        self.song_count = 0
         self.folder = folder
         self.setIcon(0, folder_icon())
         font = self.font(0)
@@ -64,10 +65,17 @@ class GroupItem(_Row):
         self.refresh()
 
     def songs(self) -> list[SongItem]:
-        return [self.child(i) for i in range(self.childCount())]
+        found = []
+        for i in range(self.childCount()):
+            child = self.child(i)
+            if isinstance(child, GroupItem):
+                found.extend(child.songs())
+            else:
+                found.append(child)
+        return found
 
     def refresh(self):
-        self.setText(0, f'{folder_title(self.folder)}  ·  {songs_text(self.childCount())}' if self.folder else '')
+        self.setText(0, f'{folder_title(self.folder)}  ·  {songs_text(self.song_count)}' if self.folder else '')
 
 
 class FolderTree(QTreeWidget):
@@ -87,10 +95,10 @@ class FolderTree(QTreeWidget):
         self._by_folder: dict[Path, GroupItem] = {}
 
     # ----- adding -----
-    def add_group(self, folder: Path) -> GroupItem:
+    def add_group(self, folder: Path, parent: GroupItem | None = None) -> GroupItem:
         """A new folder row (closed) at the end of the list."""
         group = GroupItem(folder)
-        self.addTopLevelItem(group)
+        (parent or self.invisibleRootItem()).addChild(group)
         return group
 
     def group_for(self, folder: Path) -> GroupItem:
@@ -104,8 +112,10 @@ class FolderTree(QTreeWidget):
         song = SongItem(texts, payload)
         (group or self.invisibleRootItem()).addChild(song)
         self._by_payload[id(payload)] = song
-        if group is not None:
+        while group is not None:
+            group.song_count += 1
             group.refresh()
+            group = group.parent()
         return song
 
     # ----- reading -----
@@ -140,21 +150,22 @@ class FolderTree(QTreeWidget):
 
     # ----- removing -----
     def remove_payloads(self, payloads):
-        touched: dict[int, GroupItem] = {}
         for payload in payloads:
             song = self._by_payload.pop(id(payload), None)
             if song is None:
                 continue
-            parent = song.parent()
-            if parent is not None:
-                touched[id(parent)] = parent
-            (parent or self.invisibleRootItem()).removeChild(song)
-        for group in touched.values():
-            if group.childCount():
-                group.refresh()
-            else:
-                self.invisibleRootItem().removeChild(group)
-                self._by_folder = {f: g for f, g in self._by_folder.items() if g is not group}
+            group = song.parent()
+            (group or self.invisibleRootItem()).removeChild(song)
+            while group is not None:
+                parent = group.parent()
+                group.song_count -= 1
+                if group.song_count:
+                    group.refresh()
+                else:
+                    (parent or self.invisibleRootItem()).removeChild(group)
+                    if self._by_folder.get(group.folder) is group:
+                        del self._by_folder[group.folder]
+                group = parent
 
     def clear_all(self):
         self.clear()

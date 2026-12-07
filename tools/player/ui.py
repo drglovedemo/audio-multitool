@@ -136,6 +136,7 @@ class PlayerTab(QWidget):
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
+        self._folder_rows = []
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
         self._open_requests = deque()
         self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
@@ -408,18 +409,33 @@ class PlayerTab(QWidget):
     def _refill(self):
         """Redraw the whole list from the queue: songs added through a folder sit under one folder row
         (a run of songs from the same folder; another tool's Play can split a folder in two)."""
-        self._open_folders.intersection_update(track.folder for track in self.queue.tracks)
+        self._folder_rows.clear()
         self.table.clear_all()
-        group, folder = None, None
+        folder = None
+        by_path = {}
         for track in self.queue.tracks:
             if track.folder != folder:
                 folder = track.folder
-                group = self.table.add_group(folder) if folder is not None else None
+                by_path.clear()  # a Play request may split an imported folder into separate queue runs
+                if folder is not None:
+                    by_path[folder] = self.table.add_group(folder)
+                    self._folder_rows.append(by_path[folder])
+            group = by_path.get(folder)
+            if folder is not None:
+                directory = folder
+                parts = track.path.parent.relative_to(folder).parts if track.path.is_relative_to(folder) else ()
+                for part in parts:
+                    directory = directory / part
+                    if directory not in by_path:
+                        by_path[directory] = self.table.add_group(directory, group)
+                        self._folder_rows.append(by_path[directory])
+                    group = by_path[directory]
             song = self.table.add_song([track.title, track.artist, track.album, logic.time_text(track.length)],
                                        track, group)
             song.setTextAlignment(LENGTH, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._mark_song(song, track)
-        for group in self.table.groups():
+        self._open_folders.intersection_update(group.folder for group in self._folder_rows)
+        for group in self._folder_rows:
             group.setExpanded(group.folder in self._open_folders)
         self._mark_folders()
         self._update_buttons()
@@ -442,8 +458,13 @@ class PlayerTab(QWidget):
 
     def _mark_folders(self):
         """A folder row shows the play mark while the playing song is inside it (it may be closed)."""
-        for group in self.table.groups():
-            inside = any(song.payload is self.queue.current for song in group.songs())
+        ancestors = set()
+        item = self.table.song_for(self.queue.current)
+        while item is not None:
+            ancestors.add(id(item))
+            item = item.parent()
+        for group in self._folder_rows:
+            inside = id(group) in ancestors
             group.setIcon(0, icon('play', theme.PRIMARY, 14) if inside else folder_icon())
 
     def _mark_all(self):

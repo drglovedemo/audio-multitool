@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.6 — 6 December 2026
+
+- Adding a folder in the Player now keeps the subfolders that contain music. Expand each arrow to browse an artist or album, or select a subfolder to remove just its songs from the queue.
+
+---
+
 ## V5.5 — 6 December 2026
 
 - Updated the project guide to explain custom EQ bands, the optional limiter and how the controls fit smaller windows. Added the final Windows and Mac test results for the V5.4 playback fix.
