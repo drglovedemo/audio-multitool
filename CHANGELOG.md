@@ -9,6 +9,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V5.0 — 7 December 2026
+
+The equalizer can have your own bands, and its limiter can be switched off.
+
+- **3 to 20 bands.** Under each slider there is now a box with its frequency. Type a new one (62, 62 Hz, 1.5k, 1500 or 1.5 kHz, from 20 Hz to 20 kHz) and press Enter: the band moves there, keeps its setting, and the sliders sort themselves from low to high again. A frequency the equalizer can't use, or one another band already has, is explained under the sliders and the old one comes back.
+- **Add band** adds a band at 0 dB at a free frequency. **Remove** takes away the band you last clicked or typed in (its button says which, for example "Remove 1.5 kHz"). You can have 3 to 20 bands; at the limits the buttons are greyed and say why. These buttons show while the sliders are open. With many bands, the sliders scroll sideways inside the equalizer, so the page doesn't get wider.
+- **Standard bands** goes back to the usual ten (31 Hz to 16 kHz), keeping roughly the same shape. **Presets** also work on your own bands: they follow the same curve at your frequencies. On the standard ten they are exactly as before. Reset still puts every slider at 0.
+- **No clicks.** Adding, removing or moving a band while a song plays fades the change in over a twentieth of a second, like moving a slider.
+- **Limiter.** The **Limiter** box (ticked by default) keeps loud parts from going past the maximum, where they would sound harshly distorted. It works only while the equalizer is on. Unticking it asks first; while it is off, an amber note says "Limiter off: loud parts can distort". Switching it on or off fades over a twentieth of a second, so it doesn't click either.
+- If a band is too high for your current sound output (for example 20 kHz on an output running at 44.1 kHz), a note under the sliders says it is switched off there.
+- Your bands and the limiter setting are remembered. Your current ten sliders carry over unchanged.
+
+---
+
 ## V4.9 — 7 December 2026
 
 The Player has a big "now playing" view.

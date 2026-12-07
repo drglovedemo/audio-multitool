@@ -237,3 +237,36 @@ def test_the_players_big_view_fits_small_and_large_windows(qtbot, qapp, monkeypa
         assert tab.big_title.text().count('\n') <= 1
     finally:
         qapp.setStyleSheet(old)
+
+
+# ---------- the equalizer with up to 20 bands (V5.0) ----------
+
+@pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
+def test_twenty_equalizer_bands_scroll_inside_the_panel_at_960_by_600(qtbot, qapp, monkeypatch, scale):
+    """20 bands do not fit 960 px: the band block scrolls sideways inside the panel, the page never does, the header
+    wraps and no button is cut off (also with the limiter's note showing and 30% wider text)."""
+    old = qapp.styleSheet()
+    qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
+    try:
+        monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+        win = MainWindow()
+        qtbot.addWidget(win)
+        win.resize(960, 600)
+        win.show()
+        qtbot.waitExposed(win)
+        win.show_tool('player')
+        panel = win.tool_widgets['player'].eq_panel
+        panel.toggle_button.click()
+        for _ in range(10):                      # up to twenty (bounded: a broken button must fail, not hang)
+            panel.add_button.click()
+        panel._show_limiter(False)
+        panel._update_limiter()
+        qtbot.wait(50)
+        tab = win.tool_widgets['player']
+        assert len(panel.freqs()) == 20 and win.width() == 960, too_wide(win)
+        assert tab.scroll.horizontalScrollBar().maximum() == 0
+        assert panel.bands_scroll.horizontalScrollBar().maximum() > 0
+        assert panel.limiter_note.isVisible() and cut_off(tab) == []
+        assert all(column.width() >= 52 for column in panel.columns[:20])
+    finally:
+        qapp.setStyleSheet(old)

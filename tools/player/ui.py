@@ -265,7 +265,8 @@ class PlayerTab(QWidget):
 
         # equalizer
         remembered = logic.eq_options()
-        self.eq_panel = EqPanel(remembered['gains'], remembered['on'])
+        self.eq_panel = EqPanel(remembered['gains'], remembered['on'], freqs=remembered['freqs'],
+                                limiter=remembered['limiter'])
         self.eq_panel.changed.connect(self._eq_changed)
         layout.addWidget(self.eq_panel)
 
@@ -453,8 +454,9 @@ class PlayerTab(QWidget):
             self.audio.ended.connect(self._song_ended)
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
+            self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
             self.audio.set_volume(self.volume_slider.value() / 100)
-            self.audio.set_eq(*self.eq_panel.state())
+            self._send_eq()
             QApplication.instance().aboutToQuit.connect(self.shutdown)
         return self.audio
 
@@ -725,13 +727,18 @@ class PlayerTab(QWidget):
         logic.save_options(volume=self.volume_slider.value())
 
     # ----- equalizer -----
-    def _eq_changed(self, gains, on):
+    def _eq_changed(self, _gains, _on):
         if self.audio is not None:
-            self.audio.set_eq(gains, on)
+            self._send_eq()
         self._eq_timer.start()                  # saved a moment after the sliders stop moving
 
+    def _send_eq(self):
+        panel = self.eq_panel
+        self.audio.set_eq(panel.gains(), panel.on(), panel.freqs(), panel.limiter())
+
     def _save_eq(self):
-        logic.save_eq(self.eq_panel.on(), self.eq_panel.gains())
+        panel = self.eq_panel
+        logic.save_eq(panel.on(), panel.gains(), panel.freqs(), panel.limiter())
 
     # ----- other tools -----
     def edit_tags(self):
