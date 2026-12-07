@@ -6,6 +6,19 @@ Written 7 December 2026 at V5.75 (after "opened songs start without waiting"). M
 This file is the work order for a later session. Read `ARCHITECTURE.md` first. Every number below can be measured again
 with the tools in `perf/`, so each change can be checked before and after.
 
+**Status after the first round (V5.95-V6.25, 7 December 2026, Mac only):** P1, P2 and P4 done; P3 partly (the Settings
+stray window); P5 and P6 profiled, with the changes that would help waiting for the owner (they touch safety checks);
+P7 measured and dropped. Each item below says what was found. Windows is still not measured. `perf/results-darwin.json`
+is now the V6.25 baseline (the V5.75 one is in git history).
+
+Back to back on the Mac (`drive.py`; ms from opening a song to the first sound handed to the output):
+
+| | V5.85 | V6.25 |
+|---|---|---|
+| App open, first song after start, EQ off / on | 353 / 649 | 132 / 135 |
+| App open, later songs | 196-213 | 79-86 |
+| App closed, opened with a song, EQ off / on | 613-660 / 992-1005 | 498-511 / 877-883 |
+
 ---
 
 ## 1. How the audit was done
@@ -184,6 +197,19 @@ changed, fast start-up).
 - **Risk:** medium (nested folder rows from V5.6, play marks, expanded state).
 
 ### P5. Library: find out why saving in parallel gains so little
+- **Profiled at V6.2, nothing changed (owner's decision).** 20 files (18 MP3, 2 FLAC), per-step sums:
+  `audio_fingerprint` (run twice per file, before and after writing) is ~92% of the time: 441 of 481 ms one at a time.
+  It is ~0.3 ms for an MP3 (bytes hashed in Python) but runs ffprobe for every other format: ~108 ms for a 30 s FLAC,
+  94-112 ms for a typical 4-minute FLAC (16 or 24 bit), ~730 ms for a 4-minute FLAC made from an MP3 (ffmpeg's FLAC
+  reader is slow on it; `ffmpeg -f streamhash` is just as slow), ~63 ms for a 4-minute M4A. The 2 FLAC files' four
+  ffprobe runs are the critical path, which is why 7 workers gain only ~1.8x.
+- The manifest is **not** the main cause: ~0.6 ms per file with an empty list; with 5,000 entries ~3 ms per file (the
+  whole JSON is rewritten under the lock each time), 54 ms of lock waits for 20 files at 7 workers. Writing it once per
+  batch would save ~60 ms per 20 files: small, and it touches the manifest's crash safety. Not recommended.
+- **Proposed, needs the owner's OK (ground rule 6):** fingerprint FLAC by hashing the bytes after its metadata blocks (as
+  MP3 already does between ID3v2 and ID3v1): ~30 ms for a 32 MB file instead of 94-730 ms, and byte identity is a
+  stronger proof than packet hashes. Needs care with an ID3v2 tag in front and ID3v1 at the end. A file whose check
+  would wrongly differ is refused (an error), never silently saved, so a mistake would be safe but annoying.
 - **Now:** the Library already saves several files at once (`logic.save_many`, `file_workers()` = 7 here). Even so, 20
   files took 289 ms against 523 ms one after the other, only ~1.8× faster with 7 workers.
 - **Do:** profile `save_many`. Possible causes: the `NameOrder` publish step waiting in name order, the `OutputGuard`
@@ -193,6 +219,14 @@ changed, fast start-up).
 - **Risk:** medium: the manifest protects against overwriting the owner's files (ground rule). Do not weaken its checks.
 
 ### P6. Convert: measure the app's overhead against plain ffmpeg
+- **Profiled at V6.2, nothing changed (owner's decision).** Extra work around the real encode (pink-noise MP3 source with
+  a cover): 30 s → MP3 ~147 ms (whole 299 ms), 30 s → FLAC ~202 ms (365), 4 min → MP3 ~268 ms (1.33 s), 4 min → FLAC
+  ~704 ms (1.87 s). Fixed part ~130 ms: three ffprobe runs (source, trial, result) 64 ms, the 0.25 s trial encode 24 ms,
+  `stated_length` of the source 21 ms. The part that grows: `media.decoded_samples(result)` (the "output is shorter than
+  the original" check, V3.1) decodes the whole result: 37 ms (30 s MP3) to 578 ms (4-minute FLAC).
+- Options: (low risk, ~21 ms per file) take the source's stated length from the first probe instead of a second ffprobe
+  run, or run it while ffmpeg encodes; (needs the owner's OK, a verification change) take the result's length from
+  ffmpeg's own final `-progress` report instead of decoding the result again (saves 37-578 ms per file).
 - **Now:** ~344 ms for a 30 s song to MP3. How much of that is the app (ffprobe before, checks after) and how much is
   ffmpeg was not separated.
 - **Do:** time the bare ffmpeg command that `Engine.convert` builds against the full call. If the extra checks cost more than
@@ -200,6 +234,10 @@ changed, fast start-up).
 - **Risk:** low.
 
 ### P7. Small items (do only if time allows; low value)
+- **Measured at V6.2, all dropped.** `TICK_MS` 10 instead of 5: CPU while playing 2.3-3.9 % instead of 2.6-4.0 % of one
+  core (noise-level, not the expected halving), so not worth the dropout risk. BPM & Key already decodes at
+  `dsp.RATE` (22,050 Hz mono, ffmpeg resamples): nothing to gain. Memory: one 10-minute file peaks the process at ~350 MB,
+  four at once ~780 MB (~150-300 MB per worker): fine with today's 7-8 workers on the owner's machines; do not raise it.
 - The sound thread wakes every 5 ms (`output.TICK_MS`) while playing (~3.6 % of one core). 10 ms with the same 40 ms
   buffer would roughly halve that. Risk: dropouts on a busy Windows PC: test on the owner's PC.
 - BPM & Key decodes at full rate (43 ms of 74 ms per 30 s song). Decoding at the lower rate the analysis needs (if it
