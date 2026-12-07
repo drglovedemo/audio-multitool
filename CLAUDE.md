@@ -26,3 +26,6 @@
 - Commit and push each finished change on its own new `codex/` branch. Start the commit
   message with the version. Once GitHub's Windows and macOS tests pass on the branch, merge it into `main` (`--no-ff`)
   and push without asking (the owner's standing instruction, 7 December 2026). If they fail, fix them; never merge a red run.
+- **Changes that don't touch code** (only docs such as the `.md` files, plus the version number in
+  `core/__init__.py`) need no testing: skip the local test run and merge without waiting for GitHub's run
+  (the owner's instruction, 7 December 2026).

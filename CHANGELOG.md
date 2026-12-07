@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.5 — 7 December 2026
+
+No change to how the app works.
+
+- The project notes were checked against the app and brought up to date: the newest download features, the test results, and the rule for when finished changes are merged.
+- The README now mentions that YouTube playlists download several songs at a time.
+- New rule in the project notes: changes that only touch notes and documents are not tested before they are saved.
+
+---
+
 ## V6.45 — 7 December 2026
 
 - **Downloads:** pictures saved with **Get artwork** no longer show a **Play** button (or Play / Add to queue in the right-click menu). Before, each saved image in the list had one, and clicking it did nothing useful because a picture cannot be played.
