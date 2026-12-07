@@ -469,7 +469,7 @@ class MainWindow(QMainWindow):
         if missing:
             self.bottom_bar.show_message(f'Missing: {", ".join(missing)}. Set their paths in Settings.', error=True)
         else:
-            self.bottom_bar.show_message('Ready')
+            self.bottom_bar.show_message('Ready', announce=False)
 
     def sweep_temp_folders(self):
         """Delete temp folders a crash or force-quit left in the output folder, in the background
