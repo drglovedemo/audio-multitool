@@ -18,7 +18,7 @@ from PySide6.QtCore import QEvent, QUrl
 from PySide6.QtGui import QDesktopServices, QFileOpenEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from app import fileassoc, single
+from app import fileassoc, handover, single
 from core import media, system
 from core.errors import MultitoolError
 
@@ -50,7 +50,10 @@ def test_the_socket_name_is_per_user_and_can_be_changed_for_tests(monkeypatch):
 
 # ----- one running copy -----
 
-HAND_OVER = ('import sys\nfrom PySide6.QtCore import QCoreApplication\napp = QCoreApplication([])\n'
+# As app.main does: first the hand-over without Qt (V5.95), then the Qt way under the lock. Prints which one worked.
+HAND_OVER = ('import sys\nfrom app import handover\nif handover.send(sys.argv[1:]):\n    print("SENT"); sys.exit()\n'
+             'assert "PySide6" not in sys.modules\n'
+             'from PySide6.QtCore import QCoreApplication\napp = QCoreApplication([])\n'
              'from app import single\nhanded, server = single.claim(sys.argv[1:])\nprint("HANDED" if handed else "MINE")\n')
 
 
@@ -69,7 +72,8 @@ def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qt
     files = [f'/music/{n} song.mp3' for n in (7, 3, 12, 1, 5)]
     copies = [start_copy(file) for file in files]                 # all at once, like Explorer with five songs
     qtbot.waitUntil(lambda: all(c.poll() is not None for c in copies), timeout=30000)
-    assert [c.stdout.read().strip() for c in copies] == ['HANDED'] * 5    # none became a second window
+    # None became a second window. Normally all go the fast way; a Windows pipe busy for over a second uses Qt's.
+    assert all(c.stdout.read().strip() in ('SENT', 'HANDED') for c in copies)
     qtbot.waitUntil(lambda: sum(len(paths) for paths, _ in batches) == 5, timeout=10000)
     # Usually one batch in name order. On a slow computer (GitHub's Windows machine) the copies can arrive in parts:
     # then each part is in order and every part after the first says it belongs to the same selection.
@@ -112,7 +116,47 @@ def test_a_start_without_files_only_brings_the_window_forward(qtbot, name):
     incoming.wake.connect(lambda: woken.append(True))
     copy = start_copy()
     qtbot.waitUntil(lambda: copy.poll() is not None and bool(woken), timeout=30000)
-    assert copy.stdout.read().strip() == 'HANDED'
+    assert copy.stdout.read().strip() == 'SENT'
+    server.close()
+
+
+def test_a_copy_hands_over_without_loading_qt(qtbot, name):
+    """V5.95 (PERFORMANCE_AUDIT P1): Python's own socket (Mac) or named pipe (Windows) reaches Qt's server."""
+    handed, server = single.claim([], name)
+    incoming = single.Incoming(server)
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    copy = start_copy('/music/x song.mp3')
+    qtbot.waitUntil(lambda: copy.poll() is not None and bool(batches), timeout=30000)
+    assert copy.stdout.read().strip() == 'SENT'
+    assert batches == [(['/music/x song.mp3'], False)]
+    server.close()
+
+
+def test_the_fast_hand_over_gives_up_when_no_copy_runs(name):
+    t = time.perf_counter()
+    assert handover.send(['/music/a.mp3'], name) is False
+    assert time.perf_counter() - t < 0.5                          # a failed attempt costs a cold start nothing
+
+
+@pytest.mark.skipif(system.IS_WINDOWS, reason='a crashed copy leaves a socket file only on a Mac')
+def test_the_fast_hand_over_gives_up_on_a_crashed_copys_socket(name):
+    import socket
+    path = handover.socket_path(name)
+    left = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    left.bind(path)
+    left.close()                                                  # the file stays, nobody answers
+    try:
+        assert handover.send(['/music/a.mp3'], name) is False
+    finally:
+        os.unlink(path)
+
+
+def test_the_fast_hand_over_finds_qts_socket(qtbot, name):
+    if system.IS_WINDOWS:
+        pytest.skip('Windows pipes have fixed names')
+    handed, server = single.claim([], name)
+    assert Path(server.fullServerName()) == Path(handover.socket_path(name))
     server.close()
 
 

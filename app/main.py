@@ -11,6 +11,13 @@ if str(ROOT) not in sys.path:
 
 
 def main(argv=None) -> int:
+    args = argv if argv is not None else sys.argv
+    files = [a for a in args[1:] if Path(a).exists()]
+    # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
+    # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
+    from . import handover
+    if handover.send(files):
+        return 0
     if os.name == 'nt':
         # Own taskbar icon instead of Python's.
         import ctypes
@@ -20,12 +27,10 @@ def main(argv=None) -> int:
     system.set_mac_app_name('Audio Multitool')
     from PySide6.QtWidgets import QApplication
 
-    args = argv if argv is not None else sys.argv
     app = QApplication.instance() or QApplication(args)
-    # One running copy (V5.1): files opened from Explorer/Finder while the app runs go to that window. Done before the
-    # window is built, so the extra copies Explorer starts for a selection of songs hand over their file and quit fast.
+    # One running copy (V5.1): under a lock, hand over (if a copy started listening meanwhile) or start listening.
+    # Done before the window is built.
     from . import single
-    files = [a for a in args[1:] if Path(a).exists()]
     handed_over, server = single.claim(files)
     if handed_over:
         return 0
