@@ -380,9 +380,10 @@ class DownloaderTab(QWidget):
             cell = self.table.item(r, 5)
             path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
             return path if path and Path(path).exists() else None
-        index = next((i for i, r in self.url_rows.items() if r == row), None)
-        if index is not None and self.batch_kinds[index] == 'artwork':
+        link = self._link_of(row)
+        if link is not None and self.batch_kinds[link] == 'artwork':      # pictures are never played
             return []
+        index = next((i for i, r in self.url_rows.items() if r == row), None)
         own = cell_path(row)
         if own:
             return [own]

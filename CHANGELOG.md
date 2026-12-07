@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.45 — 7 December 2026
+
+- **Downloads:** pictures saved with **Get artwork** no longer show a **Play** button (or Play / Add to queue in the right-click menu). Before, each saved image in the list had one, and clicking it did nothing useful because a picture cannot be played.
+
+---
+
 ## V6.4 — 7 December 2026
 
 YouTube playlists and albums download about twice as fast.
