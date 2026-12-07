@@ -80,3 +80,15 @@ def test_artwork_rows_have_no_play_button(tab, tmp_path):
     tab.url_rows[0] = tab._add_row('https://example.com/a', 'Working…', bold=True)
     tab._on_url_done(0, logic.Result('https://example.com/a', files=[cover], kind='artwork'))
     assert tab.table.cellWidget(tab.url_rows[0], ui.PLAY_COLUMN) is None
+
+
+def test_artwork_image_rows_have_no_play_button(tab, tmp_path):
+    """The saved images listed under an artwork link (not just the link's own row) must not offer Play."""
+    cover = tmp_path / 'cover.jpg'
+    cover.write_bytes(b'x')
+    tab.batch_urls, tab.batch_kinds = ['https://example.com/a'], ['artwork']
+    tab.url_rows[0] = tab._add_row('https://example.com/a', 'Working…', bold=True)
+    tab._on_item(0, 'x', logic.Item(id='x', title='Cover', status='Done', progress=100, file=str(cover)))
+    image_row = tab.url_rows[0] + 1
+    assert tab.table.cellWidget(image_row, ui.PLAY_COLUMN) is None
+    assert tab._playable(image_row) == []
