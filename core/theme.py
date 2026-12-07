@@ -84,6 +84,9 @@ QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p[
 
 /* text */
 QLabel[role="title"] {{ font-size: 18pt; font-weight: 600; }}
+QLabel[role="big_title"] {{ font-size: 22pt; font-weight: 600; }}
+QLabel[role="big"] {{ font-size: 14pt; }}
+QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 12pt; }}
 QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
 QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
@@ -151,6 +154,7 @@ QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     selection-background-color: {p['selection']}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
     border-color: {p['primary']}; }}
+QLineEdit[role="band"] {{ padding: 3px 1px; margin: 0px 2px; }}
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['surface']};
     border-color: {p['line']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}

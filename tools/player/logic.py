@@ -15,7 +15,7 @@ from pathlib import Path
 from core import media, parallel, settings, tags
 from core.errors import MultitoolError
 
-from .eq_presets import BANDS, MAX_GAIN
+from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MIN_BANDS, MIN_FREQ
 
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
 REPEAT_MODES = (REPEAT_OFF, REPEAT_ALL, REPEAT_ONE)
@@ -61,37 +61,78 @@ def time_text(seconds) -> str:
     return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
 
 
-DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF}      # volume in percent
+DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False}      # volume in percent
 
 
 def options() -> dict:
-    """The Player's remembered settings (volume, shuffle, repeat), always valid."""
+    """The Player's remembered settings (volume, shuffle, repeat, big view), always valid."""
     saved = settings.current().section('player', DEFAULTS)
     volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
-            'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF}
+            'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
+            'big_view': saved['big_view'] is True}
 
 
 def save_options(**values):
     settings.current().update_section('player', **values)
 
 
-EQ_DEFAULTS = {'eq_on': True, 'eq_gains': [0] * len(BANDS)}     # gains in dB, whole numbers
+EQ_DEFAULTS = {'eq_on': True, 'eq_gains': [0] * len(BANDS), 'eq_bands': None, 'eq_limiter': True}
+
+
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _gain(value) -> int:
+    return int(max(-MAX_GAIN, min(MAX_GAIN, round(value))))
+
+
+def _saved_bands(saved) -> tuple[list[int], list[int]] | None:
+    """``eq_bands`` ([[Hz, dB], …], V5.0) if it is a usable list: 3 to 20 pairs, frequencies 20 Hz to 20 kHz and all
+    different once made whole. Sorted low to high; gains made whole and kept within ±12 dB."""
+    if not isinstance(saved, list) or not MIN_BANDS <= len(saved) <= MAX_BANDS:
+        return None
+    pairs = []
+    for pair in saved:
+        if not (isinstance(pair, list) and len(pair) == 2 and _number(pair[0]) and _number(pair[1])):
+            return None
+        freq = int(round(pair[0]))
+        if not MIN_FREQ <= freq <= MAX_FREQ:
+            return None
+        pairs.append((freq, _gain(pair[1])))
+    pairs.sort()
+    freqs = [f for f, _ in pairs]
+    if len(set(freqs)) != len(freqs):
+        return None
+    return freqs, [g for _, g in pairs]
 
 
 def eq_options() -> dict:
-    """The equalizer's remembered settings, always valid: ``{'on': bool, 'gains': [10 whole dB values]}``.
-    Anything damaged in the settings file falls back to flat (the preset shown is worked out from the gains)."""
+    """The equalizer's remembered settings, always valid: ``{'on', 'gains', 'freqs', 'limiter'}``. The bands come from
+    ``eq_bands`` (V5.0); settings from before have only ``eq_gains`` (ten values for the standard bands), which are
+    read as those. Anything damaged falls back to the standard ten bands, flat (the preset shown is worked out from
+    the gains)."""
     saved = settings.current().section('player', EQ_DEFAULTS)
-    gains = saved['eq_gains']
-    good = (isinstance(gains, list) and len(gains) == len(BANDS)
-            and all(isinstance(g, (int, float)) and not isinstance(g, bool) and math.isfinite(g) for g in gains))
-    gains = ([int(max(-MAX_GAIN, min(MAX_GAIN, round(g)))) for g in gains] if good else list(EQ_DEFAULTS['eq_gains']))
-    return {'on': saved['eq_on'] is not False, 'gains': gains}
+    bands = _saved_bands(saved['eq_bands'])
+    if bands is not None:
+        freqs, gains = bands
+    else:
+        old = saved['eq_gains']
+        good = isinstance(old, list) and len(old) == len(BANDS) and all(_number(g) for g in old)
+        freqs, gains = list(BANDS), ([_gain(g) for g in old] if good else [0] * len(BANDS))
+    return {'on': saved['eq_on'] is not False, 'gains': gains, 'freqs': freqs,
+            'limiter': saved['eq_limiter'] is not False}
 
 
-def save_eq(on: bool, gains) -> None:
-    save_options(eq_on=bool(on), eq_gains=[int(g) for g in gains])
+def save_eq(on: bool, gains, freqs=BANDS, limiter: bool = True) -> None:
+    """Remember the equalizer. ``eq_gains`` is kept up to date as well while the bands are the standard ten, so an older
+    version of the app reading the same settings still finds them."""
+    pairs = [[int(f), int(g)] for f, g in zip(freqs, gains)]
+    values = {'eq_on': bool(on), 'eq_bands': pairs, 'eq_limiter': bool(limiter)}
+    if tuple(int(f) for f in freqs) == BANDS:
+        values['eq_gains'] = [int(g) for g in gains]
+    save_options(**values)
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:

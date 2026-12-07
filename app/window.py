@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 import threading
 import traceback
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
@@ -11,8 +12,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, proc, safety, settings, theme
-from core.bus import Bus
+from core import icons, media, motion, proc, safety, settings, theme
+from core.bus import Bus, play_note
 from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
@@ -243,6 +244,8 @@ class MainWindow(QMainWindow):
         self.split.addWidget(self.drawer)
         self.split.setStretchFactor(0, 1)
         self._drawer_sized = False
+        self._drawer_open = False
+        self._drawer_height = ActivityDrawer.HEIGHT
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         content.addWidget(self.bottom_bar)
@@ -353,21 +356,72 @@ class MainWindow(QMainWindow):
         except Exception:
             self.sink.write(traceback.format_exc())
 
+    def open_paths(self, paths: list):
+        """Files the computer asked the app to open (Explorer/Finder "Open with", a double-click once the app is the
+        default, or ``run.pyw file …``), already in order. Audio files go to the Player, which comes to the front: the
+        first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
+        as before V5.1."""
+        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS and Path(p).is_file()]
+        other = [p for p in paths if p not in audio]
+        names = ', '.join(Path(p).name for p in paths[:5]) + (' …' if len(paths) > 5 else '')
+        self.sink.write(f'Asked to open {len(paths)} item(s): {names}')
+        print(f'Asked to open {len(paths)} item(s): {names}', flush=True)    # also in the Mac launcher's log file
+        if audio:
+            missing = self.bus.play_files(audio, now=True)
+            self.show_tool('player')
+            if missing:
+                self.bottom_bar.show_message(play_note(audio, missing), error=True)
+        if other:
+            refusal = self.bus.send('library', other, show=not audio)
+            if refusal:
+                self.bottom_bar.show_message(refusal, error=True)
+        self.bring_forward()
+
+    def bring_forward(self):
+        """Show the window in front (another start of the app, or files opened from Explorer/Finder)."""
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def toggle_drawer(self):
         """Open or close Activity. Opening moves the keyboard focus into it; closing gives the focus back to
-        where it was (the Activity button if that control is gone), so keyboard users never lose their place."""
-        opening = not self.drawer.isVisible()
+        where it was (the Activity button if that control is gone), so keyboard users never lose their place.
+        Since V5.2 it slides open and closed (``core.motion``); pressing again half-way turns round from there."""
+        opening = not self._drawer_open
+        self._drawer_open = opening
         keyboard = self.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange) or QAccessible.isActive()
         if opening and keyboard:                # with the mouse, the focus stays where it is
             self._focus_before_drawer = QApplication.focusWidget() or self.bottom_bar.button
-        self.drawer.setVisible(opening)
+        sliding = motion.running(self, 'drawer') is not None
+        now = self.split.sizes()[1] if self.drawer.isVisible() else 0
+        total = sum(self.split.sizes())
+        if opening:
+            if not self._drawer_sized:          # first opening: 240 px, or less on a small window
+                self._drawer_sized = True
+                room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
+                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+            target = self._drawer_height
+            self.drawer.setVisible(True)
+        else:
+            if not sliding:
+                self._drawer_height = now        # a height the person dragged is kept for next time
+            target = 0
         self.bottom_bar.set_open(opening)
-        if opening and not self._drawer_sized:      # first opening: 240 px, or less on a small window
-            self._drawer_sized = True
-            total = sum(self.split.sizes())
-            room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
-            drawer = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
-            self.split.setSizes([total - drawer, drawer])
+        self.drawer.setMinimumHeight(0)          # free while it slides; MIN_HEIGHT again at the end
+
+        def place(height):
+            total_now = sum(self.split.sizes())
+            self.split.setSizes([total_now - round(height), round(height)])
+
+        def done():
+            self.drawer.setMinimumHeight(ActivityDrawer.MIN_HEIGHT)
+            if opening:
+                place(target)
+            else:
+                self.drawer.setVisible(False)
+        motion.tween(self, 'drawer', now, target, place, duration=motion.LONG, done=done)
         if opening:
             if keyboard:
                 self.drawer.focus_content()

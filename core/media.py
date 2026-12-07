@@ -12,6 +12,9 @@ from .errors import MediaError
 MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.oga', '.opus', '.wav', '.aif', '.aiff',
                     '.wma', '.wv', '.ape', '.tta', '.ac3', '.eac3', '.dts', '.mka', '.mkv', '.webm', '.mov', '.caf',
                     '.amr', '.au', '.w64', '.mpc', '.alac', '.avi', '.flv', '.3gp'}
+VIDEO_CONTAINERS = {'.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.3gp'}
+# Audio files only (V5.1): what the app offers to open from Explorer/Finder and sends to the Player when opened that way.
+AUDIO_EXTENSIONS = MEDIA_EXTENSIONS - VIDEO_CONTAINERS
 
 
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:

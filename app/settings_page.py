@@ -6,19 +6,31 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
                                QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import parallel, proc, safety, system
+from core import motion, parallel, proc, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, open_folder, page, set_role, show_file, style_table
 
-from . import selftest
+from . import fileassoc, selftest
+
+# What the "Open audio files with Audio Multitool" group says (V5.1).
+OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
+                           'choose it; nothing changes until you do.')
+OPEN_WITH_WINDOWS_DONE = ('Set up. To use it: right-click an audio file → Open with → Choose another app → '
+                          'Audio Multitool → Always. Set up again if you move this folder.')
+OPEN_WITH_MOVED = 'Set up for another folder or Python. Press Set up again.'
+OPEN_WITH_MAC_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Nothing changes until you '
+                       'choose it.')
+OPEN_WITH_MAC_DONE = ('Set up. To use it: select an audio file in Finder, press ⌘I, choose Audio Multitool under '
+                      '"Open with", then Change All…. Set up again if you move this folder.')
 
 
 def program_report() -> dict[str, tuple[bool, str]]:
@@ -167,6 +179,40 @@ class SettingsPage(QWidget):
         grid.setColumnStretch(4, 1)
         layout.addWidget(box)
 
+        # --- animations (V5.2) ---
+        box = QGroupBox('Animations')
+        grid = QGridLayout(box)
+        self.animations = QCheckBox('Use animations')
+        self.animations.setChecked(ctx.settings.get(motion.SETTING) is not False)
+        self.animations.setToolTip('Short, quiet movements when something appears or moves, for example Activity '
+                                   'opening. Off: everything changes at once.')
+        self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
+        grid.addWidget(self.animations, 0, 0)
+        self.reduced_motion = label('Your computer asks for less motion, so nothing moves.', 'dim', True)
+        self.reduced_motion.setVisible(motion.system_reduces_motion())
+        grid.addWidget(self.reduced_motion, 0, 1)
+        grid.setColumnStretch(1, 1)
+        layout.addWidget(box)
+
+        # --- opening audio files from Explorer / Finder (V5.1) ---
+        self.open_with_box = QGroupBox('Open audio files with Audio Multitool')
+        grid = QGridLayout(self.open_with_box)
+        self.open_with_note = label('', 'dim', True)
+        self.open_with_setup = button('Set up', self.set_up_open_with, None,
+                                      'Add Audio Multitool to "Open with" for audio files (not videos).')
+        self.open_with_setup.setAccessibleName('Set up opening audio files with Audio Multitool')
+        self.open_with_remove = button('Remove', self.remove_open_with, 'ghost',
+                                       'Take Audio Multitool off "Open with" again. Other apps are not changed.')
+        self.open_with_remove.setAccessibleName('Remove Audio Multitool from Open with')
+        self.open_with_remove.setVisible(system.IS_WINDOWS)
+        grid.addWidget(self.open_with_setup, 0, 0)
+        grid.addWidget(self.open_with_remove, 0, 1)
+        grid.addWidget(self.open_with_note, 1, 0, 1, 3)
+        grid.setColumnStretch(2, 1)
+        self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
+        self._show_open_with_state()
+        layout.addWidget(self.open_with_box)
+
         # --- advanced: the app's own tests ---
         box = QGroupBox('Advanced')
         grid = QGridLayout(box)
@@ -299,6 +345,53 @@ class SettingsPage(QWidget):
                           f'✗ deno not found: YouTube downloads may fail. Install it with: {system.DENO_INSTALL}')
         self.deno.setAccessibleName('deno: found' if found else f'deno: not found. {self.deno.text()[2:]}')
         set_role(self.deno, 'ok' if found else 'error')
+
+    # ----- opening audio files (V5.1) -----
+    def _say_open_with(self, text: str, role: str = 'dim'):
+        self.open_with_note.setText(text)
+        set_role(self.open_with_note, role)
+
+    def _show_open_with_state(self):
+        """Windows: say whether it is set up for this folder. (A Mac has nothing to read back.)"""
+        if system.IS_MAC:
+            self._say_open_with(OPEN_WITH_MAC_ABOUT)
+        elif system.IS_WINDOWS:
+            try:
+                state = fileassoc.windows_state()
+            except OSError:
+                state = 'off'
+            self._say_open_with({'off': OPEN_WITH_WINDOWS_ABOUT, 'on': OPEN_WITH_WINDOWS_DONE,
+                                 'moved': OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+
+    def set_up_open_with(self):
+        self.open_with_setup.setEnabled(False)
+        self._say_open_with('Setting up…')
+        work = fileassoc.set_up_mac if system.IS_MAC else fileassoc.set_up_windows
+        self.ctx.jobs.submit('Set up opening audio files', 'settings', lambda job: work() or True,
+                             on_done=self._open_with_set_up, on_failed=self._open_with_failed,
+                             ask_before_close=False)
+
+    def _open_with_set_up(self, result):
+        self.open_with_setup.setEnabled(True)
+        if result is None:                       # it failed (``_open_with_failed`` says why) or was cancelled
+            return
+        if system.IS_MAC:
+            self._say_open_with(OPEN_WITH_MAC_DONE, 'ok')
+            return
+        self._say_open_with(OPEN_WITH_WINDOWS_DONE, 'ok')
+        QDesktopServices.openUrl(QUrl(fileassoc.default_apps_link()))
+
+    def _open_with_failed(self, error):
+        self.open_with_setup.setEnabled(True)
+        self._say_open_with(f'That did not work: {error}', 'error')
+
+    def remove_open_with(self):
+        try:
+            fileassoc.remove_windows()
+        except OSError as error:
+            self._say_open_with(f'That did not work: {error}', 'error')
+            return
+        self._say_open_with('Removed. Audio Multitool is no longer offered in "Open with". Other apps were not changed.')
 
     # ----- advanced: tests -----
     def run_tests(self):

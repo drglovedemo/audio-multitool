@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, 
                                QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import jobs as jobs_module
-from core import theme
+from core import motion, theme
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.widgets import add_shortcut, button, label, set_role, tab_focus
@@ -267,11 +267,14 @@ class BottomBar(QFrame):
 
     def show_playing(self, title: str, playing: bool):
         """The Player's song ('' = none) and whether it plays (the button then says Pause) or is paused (Play)."""
+        starting = not self._song[0] and bool(title)
         self._song = (title, playing)
         self.playing_label.set_full(title)
         self.playing_button.setText('Pause' if playing else 'Play')
         self.playing_button.setAccessibleName(f'{"Pause" if playing else "Play"} {title}')
         self._show_playing()
+        if starting and self.playing.isVisibleTo(self):
+            motion.fade_in(self.playing)            # a song started from another page (V5.2); page switches stay instant
 
     def set_on_player_page(self, shown: bool):
         """The Player has its own controls: the small one is hidden while its page is shown."""

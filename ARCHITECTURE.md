@@ -6,7 +6,7 @@ new AI session or a new computer can pick up the work without re-reading all the
 **Keep it current.** Whenever a change affects anything described here (a new module, a new
 rule, a new setting, a changed flow), update this file in the same commit.
 
-Last updated: V4.8 (7 December 2026, UI audit batch 9: simpler Convert options, BPM & Key scope, output folder checks).
+Last updated: V5.2 (7 December 2026, restrained animations: core/motion.py).
 
 ---
 
@@ -41,8 +41,8 @@ A desktop app (Python + Qt, using **PySide6**) with five tools and a Settings pa
 | **Library & Tags** | `tools/library` | Reads and edits tags (title, artist, album, track, cover, explicit, etc.) with **mutagen**, sorts/renumbers tracks, and exports for **Apple Music** (AAC 256k .m4a) or **Spotify** (MP3 320k). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Finds each song's tempo (BPM), key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the math). |
-| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live 10-band **equalizer** (sliders, presets, on/off) shapes the sound (see 8.5). |
-| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, list of created files, *Advanced → Run tests*. |
+| **Player** | `tools/player` | Plays songs (and the sound of videos) from a list: play/pause, previous/next, seek, volume, shuffle, repeat, cover and tags of the current song, **Edit tags** (sends it to Library & Tags). Only reads files. A live **equalizer** (3 to 20 bands at typed frequencies, presets, on/off, limiter switch) shapes the sound (see 8.5). |
+| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, animations, opening audio files with the app, list of created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools (YouTube Downloader, SoundCloud Downloader, Audio
 Converter `audio-converter-codex`, Audio Tagger `audio-tagger-codex`). Some code says
@@ -78,7 +78,8 @@ not a locked environment; package and external-program updates can change behavi
 | Normal use, Mac | Double-click `Audio Multitool.app` (messages go to `~/Library/Logs/Audio Multitool.log`) |
 | Make shortcuts / the Mac app | `python -m app.shortcut` (project folder) or `python -m app.shortcut --desktop`; use the `.venv` Python below. Both launchers store fixed paths: recreate them after moving the project or recreating `.venv` |
 | With a console (to see errors) | `python -m app.main` |
-| Open files straight into Library & Tags | `python run.pyw file1.mp3 file2.flac` (any existing paths given are sent to Library) |
+| Open files | `python run.pyw file1.mp3 file2.flac`: since V5.1 audio files play in the Player (the first at once, the rest queued, in name order); other existing paths (videos, folders) go to Library & Tags. If the app is already running, they go to that window (`app/single.py`) |
+| Open audio files from Explorer/Finder | Settings → Open audio files with Audio Multitool → Set up, then choose the app once in Open with (README; `app/fileassoc.py`) |
 | Command line, no window | `python -m tools.downloader --help`, `python -m tools.library --help`, `python -m tools.converter --help`, `python -m tools.analyzer --help`. The Player has no CLI |
 | Tests | `python -m pytest -q` (add `--online` to include real downloads; `--online -m online` runs only online tests); or Settings → Advanced → Run tests. GitHub runs the offline tests on Windows and macOS for every push and pull request (`.github/workflows/tests.yml`) |
 
@@ -120,7 +121,9 @@ audio-multitool/
 │   ├── activity.py          BottomBar, ActivityDrawer, ActivityPanel (job list), LogView
 │   ├── settings_page.py     Settings page (output folder, programs, speed, Advanced/tests, created files)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
-│   └── shortcut.py          Creates the Windows .lnk shortcut + .ico, or the Mac .app + .icns
+│   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files from argv/other copies/Mac events, in order)
+│   ├── fileassoc.py         "Open with" for audio files: Windows registry values (HKCU) and removal, Mac document types + lsregister
+│   └── shortcut.py          Creates the Windows .lnk shortcut + .ico, or the Mac .app + .icns (with the audio document types)
 │
 ├── core/                    Shared by every tool. Tools only import from here, never from each other
 │   ├── __init__.py          __version__ (shown in the window title)
@@ -144,6 +147,7 @@ audio-multitool/
 │   ├── details.py           The shared Details window (full message, Copy details, one fix button) and its ⌘I/Ctrl+I key
 │   ├── album_form.py        CoverPicker (shared by the album and export popups)
 │   ├── flow.py              FlowRow: a row of buttons that wraps onto another line instead of cutting words off (V4.7)
+│   ├── motion.py            Animations (V5.2): durations, ease-out curve, enabled() (setting, reduce motion, tests), tween, fade_in
 │   └── columns.py           Columns: resizable columns, show/hide menu (remembered), identifying columns get the room (V4.7)
 │
 ├── tools/
@@ -183,11 +187,12 @@ audio-multitool/
 │       ├── logic.py         PlayerTrack, load_track, Queue (play order, shuffle, repeat) (no Qt)
 │       ├── stream.py        ffmpeg command and Decoder: song → raw float32 stereo on a thread (no Qt)
 │       ├── output.py        Feeder (playing logic, no Qt), QtBackend/QtSink (QAudioSink), AudioOutput (sound thread)
-│       ├── eq.py            The 10-band EQ maths: peaking filters, preamp, limiter (numpy/scipy; no Qt, no files)
-│       ├── eq_presets.py    The EQ's bands, ±12 dB limit and presets as plain data (no numpy/scipy: the page reads it at start-up)
-│       ├── eq_ui.py         EqPanel (ten BandSliders, preset menu, EQ on/off, Reset, show/hide); Qt only, no sound
+│       ├── eq.py            The EQ maths: 3-20 peaking filters in slots, preamp, limiter blend (numpy/scipy; no Qt, no files)
+│       ├── eq_presets.py    Standard bands, limits, presets, typed-frequency parsing, preset curves (no numpy/scipy: read at start-up)
+│       ├── eq_ui.py         EqPanel (BandColumns: slider + frequency box; presets, on/off, Reset, bands, limiter); Qt only, no sound
+│       ├── nowplaying.py    CoverView (cover scaled from the full-size picture) and LinesLabel (wraps, then "…") for the big view
 │       └── tests/           conftest.py (fake sound card, fake decoder), test_logic.py, test_stream.py,
-│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py
+│                            test_output.py, test_ui.py, test_eq.py, test_eq_ui.py, test_eq_bands.py, test_big_view.py
 │
 └── tests/                   Tests for app/ and core/
     ├── test_app.py          Window, jobs, broken-tool isolation, speed settings
@@ -203,6 +208,8 @@ audio-multitool/
     ├── test_cross_tool.py   V4.6: Pause/Play from every page, Edit tags selects the song, Send to Convert and unsaved edits
     ├── test_layout.py       V4.7: every button whole at 960×600 (also with 30% wider text), Download rows, editor reflow, Activity, columns
     ├── test_tool_clarity.py V4.8: Convert shows only what applies, field errors, output folder checks, Open folder follows results
+    ├── test_motion.py       V5.2: the motion helpers and the six animations (middle, end, interrupted, switched off)
+    ├── test_open_files.py   V5.1: one running copy (real separate processes), order, Mac open events, audio→Player, registry (fake; real on Windows), Mac types, Settings
     ├── test_selftest.py     The Run-tests command builder and output parser
     └── test_proc_stream_bytes.py  core.proc.stream_bytes (raw output, cancel kills the program)
 ```
@@ -273,7 +280,10 @@ These are deliberate design decisions. Don't break them without the owner agreei
    Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
    has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
    bar and Dock say "Audio Multitool" instead of "Python" (changes the name in memory only).
-2. Import PySide6 and create `QApplication`; set the name, icon (`theme.app_icon()`, drawn
+2. Import PySide6 and create `QApplication`. **V5.1:** `single.claim(files)` (files = existing paths on the command line): under a
+   lock file it tries to hand them to a copy already running (local socket); if that works this copy returns 0 at once (about
+   0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`, installed
+   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms). Then set the name, icon (`theme.app_icon()`, drawn
    once and cached), the `Fusion` style and the style sheet `theme.QSS`.
 3. `MainWindow()`:
    - Creates the log sink, `settings.current()`, `Bus`, `JobManager`, and the `Context`.
@@ -288,7 +298,8 @@ These are deliberate design decisions. Don't break them without the owner agreei
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
-5. `window.show()`, send any file paths from the command line to Library, `app.exec()`.
+5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
+   `incoming` like any others; `app.exec()`.
 
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
@@ -400,10 +411,17 @@ Group boxes, top to bottom:
    browser's sign-in only while downloading and the app stores nothing but the name.
 4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
    (`parallel_downloads`, 1–8).
-5. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
+5. **Animations** (V5.2): *Use animations* (setting `animations`, default on); a dim line "Your computer asks for less motion,
+   so nothing moves." shows when the system's reduce-motion setting is on (`motion.system_reduces_motion`).
+6. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
+   `set_up_mac` as a Job; on Windows it then opens the Default apps page (`default_apps_link`). The note under the buttons says
+   what to do next (Open with → … → Always / Get Info → Change All…), or the state on Windows (set up, or set up for another
+   folder: press Set up again), or the plain reason it failed. **Remove** (Windows only) runs `remove_windows`. A failed job
+   also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set up" text would replace the error.
+7. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
    tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-6. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
+8. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
    shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
    The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
@@ -419,13 +437,56 @@ Group boxes, top to bottom:
   other → "could not run". Missing pytest → install hint.
 - Only works when running from source (needs Python + the test files).
 
+### `app/single.py` (V5.1): one running copy
+- `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app).
+- `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
+  `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line `{"files": [...]}`, then
+  waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only
+  access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
+  `fileassoc`); they all hand over to the first.
+- `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
+  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). `BATCH_MS` (300 ms) after the
+  last arrival it emits `ready(in_order(files))`: no repeats, by folder, then by name with numbers in number order.
+- Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
+  and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
+  script launcher that `exec`s Python is enough: no AppleScript applet needed.
+- `MainWindow.open_paths(paths)`: audio files (`core.media.AUDIO_EXTENSIONS`, existing files) → `bus.play_files(now=True)`
+  and the Player page shown; anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+  "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
+
+### `app/fileassoc.py` (V5.1): "Open with" for audio files
+No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
+- **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID
+  `AudioMultitool.AudioFile.1` (FriendlyTypeName, `AllowSilentDefaultTakeOver`, DefaultIcon, `Application` subkey with
+  ApplicationName/Icon/Description, `shell\open` with `MultiSelectModel = Player` (up to 100 selected files; Document would
+  stop at 15), `command` = `"<pythonw.exe>" "<run.pyw>" "%1"`), the ProgID under every audio extension's `OpenWithProgids`,
+  `Software\AudioMultitool\Capabilities` (+ `FileAssociations`) and `Software\RegisteredApplications`. An extension's own
+  default value and `UserChoice` are never written. `windows_removal` deletes only the app's own keys and its single values in
+  shared keys. `WindowsRegistry` wraps `winreg`; tests use a dict (`FakeRegistry`), and on Windows a real round trip under
+  `test_names()` and a made-up extension. `notify_shell()` = `SHChangeNotify(SHCNE_ASSOCCHANGED)`. `windows_state()`:
+  off / on / moved (the command points elsewhere: set up again). `default_apps_link()` =
+  `ms-settings:defaultapps?registeredAppUser=Audio%20Multitool` (the app's own page on Windows 11 with the 2023 updates; Windows
+  10 shows the general page).
+- **Name in Open with (not verified on Windows):** Microsoft names an app by its program file (`Applications\<exe>\FriendlyAppName`,
+  else the file's description: "Python" for `pythonw.exe`); setting that for `pythonw.exe` would rename every Python program, so
+  it is not done. The ProgID's `Application\ApplicationName` (what browsers register; described by third-party guides, not
+  Microsoft's pages) and `Capabilities\ApplicationName` (documented, Default apps) carry "Audio Multitool".
+- **Mac:** `document_types()` → `CFBundleDocumentTypes` in the `.app` (`app/shortcut.py`): `public.audio` plus the audio
+  extensions themselves (types like .wv/.ape/.mka are only named on a Mac with VLC installed), role Viewer, rank Alternate.
+  `set_up_mac()` makes the `.app` again in the project folder and runs `lsregister -f` (`system.LSREGISTER`); a refusal is a plain
+  `MultitoolError`.
+- Sources checked (December 2026): Microsoft Learn "Default Programs", "Application Registration", "Programmatic Identifiers",
+  "Verbs and File Associations", "How to Employ the Verb Selection Model", "Launch the Default Apps settings page"; Apple's
+  "Core Foundation Keys" (CFBundleDocumentTypes, LSHandlerRank, CFBundleTypeRole).
+
 ### `app/shortcut.py`
 Writes `assets/Audio Multitool.ico` (`theme.save_ico`) and a `.lnk` (via PowerShell/WScript)
 pointing at `pythonw.exe run.pyw`, in the project folder and optionally on the real Desktop
 (handles renamed/OneDrive desktops). On a Mac it builds `Audio Multitool.app` instead: a
 `Contents/MacOS/AudioMultitool` shell script (cd to the project, `exec` the Python that ran the
 command with `run.pyw`, messages appended to `~/Library/Logs/Audio Multitool.log`), `Info.plist`
-and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
+and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since V5.1 its `Info.plist` has
+`CFBundleDocumentTypes` (`fileassoc.document_types()`), so Finder offers it for audio files.
 
 ---
 
@@ -455,7 +516,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program).
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
   tests use this). Missing/broken file → defaults.
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
-  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2). Older
+  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
   settings files without a key simply get its default (`_merge`).
 - `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
@@ -533,7 +594,7 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
 
 ### `core/media.py` (ffprobe, read-only)
-`MEDIA_EXTENSIONS` and `collect(paths)` (files as given + media files inside folders,
+`MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
 recursively, no duplicates, used by Convert, BPM & Key and Player).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
@@ -987,18 +1048,29 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
   with the song that just played. A `random.Random` can be passed in (tests).
 
-**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS`, `MAX_GAIN`, `PRESETS`, `CUSTOM` and `preset_for(gains)` (the preset the gains are exactly, else `'Custom'`). `eq.py` re-exports the first three (`eq.BANDS` still works). It exists so the page can read them when the window opens without loading scipy.
+**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
 
 **`eq.py`** (numpy + scipy, no Qt, no files; phase 4, used by playback since phase 5):
 - `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
   **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
   bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
   (another output device) needs a new `Equalizer`.
-- `Equalizer(rate, channels=2, gains=None)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
-  float and returns float32 of the same shape; `set_gains(10 values)` / `set_gain(band, dB)` (clamped); `gains`,
-  `preamp`, `bands_in_use()`, `idle` (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+- `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
+  float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
+  and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
+  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for) (no change under way and no band computed; V3.65: the Feeder skips the equalizer when it is off and idle). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
   to it like the other Feeder commands).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
+- **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
+  slot of a frequency still asked for, adds a slot at 0 dB for a new frequency (it rises over the ramp), and sets slots no longer
+  asked for to 0 dB (they fall over the ramp and are removed in `_drop_settled` once quiet). A retuned band is both at once (the
+  old frequency fades out while the new one fades in): no click, because a 0 dB peaking filter with empty memory is exact.
+  `_order` maps the bands (in the order asked for) to slots. Measured: adding, removing or retuning a ±12 dB band on a sine at
+  its frequency leaves a burst 62-93 dB below the sound (the slider changes: 51-86 dB).
+- **Limiter switch (V5.0):** `set_limiter(on)` blends between the limited and the unlimited sound per sample over `RAMP_SECONDS`
+  (`_limit_mix`, counted in frames from the switch, so chunk sizes do not matter). Off = `soft_limit` skipped; the preamp still
+  works. Measured on loud sines (1.05-1.2): the switch adds no high-frequency burst beyond the limiter's own steady bending; an
+  instant switch jumps 20-40 dB above it.
 - **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
   because a 0 dB peaking filter's memory is zero) and leaves once it is back at 0 dB and its memory is below
   `SETTLED` (dropping it earlier would click).
@@ -1014,7 +1086,8 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
 - `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
-- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter).
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter). V5.0, measured with
+  the gains changing on every call: 10 bands ~2.7 ms, **20 bands ~3.4 ms** per second of sound (about 0.3% of one core).
 - Tests (`tests/test_eq.py`, 145): see section 12.
 
 **`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
@@ -1039,6 +1112,11 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
+  and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
+  builds a flat equalizer with the limiter out and ramps both in; turning it off ramps the bands to 0 and the limiter out, and the
+  chunks skip the equalizer once it `passes_through` (before V5.0 the limiter stopped at once, which could click on a loud song).
+  The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.
 - **The live EQ** (V3.65): the Feeder keeps the sliders (`_eq_gains`, ten dB values) and `_eq_on` (off until told: a Feeder on its
   own plays untouched sound). While on, it has one `eq.Equalizer` for the song being played, made at the start of every song,
   seek and device move (fresh filter memory) at the **open output's sample rate**, and dropped when the song stops. The `eq`
@@ -1115,6 +1193,23 @@ remembered between runs) are in a block at most 900 px wide: the dB value above 
 follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
 across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
 handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
+- **V5.0 bands and limiter.** The header is a `core.flow.FlowRow` (it wraps): Show equalizer, EQ off|on, preset, Reset, **Add band**,
+  **Remove …**, **Standard bands** (these three show only while the sliders are shown: they act on them, and hiding them keeps the
+  row on one line at 960×600), the **Limiter** check box (ticked = on; a check box because a two-part switch made the row wrap and
+  the page scroll at 960×600) and, while the EQ is on and the limiter off, the warning-coloured note "Limiter off: loud parts can
+  distort". The bands are `BandColumn`s (value, `BandSlider`, a `QLineEdit[role="band"]` frequency box), made as needed and reused
+  (column *i* always shows band *i*, low to high), inside `bands_scroll`, a `QScrollArea` that scrolls sideways when the columns
+  (`BAND_MIN_WIDTH` 52, `BAND_MAX_WIDTH` 90 px) do not fit; its height is set to the columns plus the scroll bar only when needed.
+  Under it `band_note` (error colour: a refused frequency) and `rate_note` (warning colour: bands above `MAX_BAND_SHARE` of the
+  output's rate are off there). A typed frequency (`editingFinished`: Enter or leaving the box) is parsed; wrong or taken = note +
+  old text back, nothing sent; else the bands are sorted again and the box keeps the focus if it had it. **Remove** acts on the
+  band last clicked or focused (`_picked`, via an event filter on press and focus-in) and names it ("Remove 1.5 kHz"); Add/Remove
+  are greyed at 20/3 bands with a tooltip saying why (`ADD_FULL`, `REMOVE_FEW`, `REMOVE_PICK`). **Standard bands** reads the
+  current curve at the ten standard frequencies (`interpolate`). Unticking the limiter keeps it on and calls `ask_limiter_off(yes)`:
+  a `QMessageBox` opened with `open()` (never `exec()`), "Turn limiter off" / "Keep it on" (default, escape and focused); `yes()`
+  runs only on "Turn limiter off". Ticking it asks nothing, nor does `set_state` (remembered settings). The limiter box is greyed
+  while the EQ is off. `freqs()`, `limiter()`, `set_state(gains, on, freqs=, limiter=)`; the page sends
+  `set_eq(gains, on, freqs, limiter)`.
 - `EqPanel.changed(gains, on)` is emitted for every change the user makes (slider, preset, Reset, on/off), never for `set_state`
   (which loads remembered values). The **preset menu** shows the preset the sliders match exactly, else **Custom** (an entry that
   exists only while it applies), so Reset or moving a slider back onto a preset shows its name again; choosing a preset sets the
@@ -1169,11 +1264,27 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
   seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
   it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
+- **Big view (V4.9):** **Big view / List view** (a ghost button after Edit tags, **Ctrl+B**, ⌘B; tooltip and accessible name
+  follow the state) switches `big_view`. `_apply_view` hides the small cover and its words, the EQ panel and the list, and shows
+  `big_panel`: a `nowplaying.CoverView` (stretch 1: the largest square its room allows, at the bottom centre; scaled each time
+  from the full-size `QImage`, cached per size, never from a shrunk copy; without a cover a `surface` square with a `line` edge,
+  no text), then `LinesLabel`s for title (`big_title` role, 22 pt), artist (`big`, 14 pt) and album (`big_dim`, 12 pt), centred,
+  at most two lines each, the last ending in "…" (the whole text in the tooltip and the accessible name, "Song playing: …").
+  The add row (`add_row`) is hidden only while the list has songs, so an empty big view still offers Add files…/Add folder…;
+  drops and Ctrl+O work in both views. Transport, seek bar, volume, Edit tags and the status line stay. Remembered as
+  `player.big_view`. `nowplaying.COVER_MIN` (120 px) keeps the 960×600 window from scrolling (a test checks 960×600 and
+  1440×900, also with 30% wider text). The same song starting again (repeat one, Previous) keeps its cover instead of
+  reading it again. The normal view's title and "artist · album" are one-line `LinesLabel`s too (V4.9 fix: a long name made
+  the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
-  (up to five paths, newest first; V3.8), and since V3.65 `eq_on`
-  (default true) and `eq_gains` (ten whole dB values, default all 0). `logic.options()` and `logic.eq_options()` always return
+  (up to five paths, newest first; V3.8), `big_view` (V4.9, default false), and since V3.65 `eq_on`
+  (default true) and `eq_gains` (ten whole dB values, default all 0); since V5.0 `eq_bands` ([[Hz, dB], …], 3-20 pairs) and
+  `eq_limiter` (default true). `eq_options()` returns `{'on', 'gains', 'freqs', 'limiter'}`: `eq_bands` when valid (sorted; whole Hz
+  20-20,000, all different; gains whole within ±12), else the old `eq_gains` on the standard ten (migration), else flat.
+  `save_eq` writes `eq_bands` and, while the bands are the standard ten, `eq_gains` too (an older version still reads it).
+  `logic.options()` and `logic.eq_options()` always return
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
   after the slider stops, and at once when the window closes.
@@ -1222,6 +1333,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 | App icon | `assets\Audio Multitool.ico` (Windows, generated); Mac: inside `Audio Multitool.app` |
 | Double-click launcher | `Audio Multitool.lnk` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` also creates one on the Desktop |
 | Mac launcher log | `~/Library/Logs/Audio Multitool.log` (messages appended by the generated `.app`) |
+| "Open with" registration (V5.1) | Windows: `HKEY_CURRENT_USER\Software\Classes\AudioMultitool.AudioFile.1`, the `OpenWithProgids` value of each audio extension, `HKCU\Software\AudioMultitool`, a `HKCU\Software\RegisteredApplications` value (Settings → Remove deletes them). Mac: Launch Services' record of `Audio Multitool.app` |
+| One running copy (V5.1) | a lock file and a local socket named `AudioMultitool-<user>` in the system's temp folder |
 
 Output subfolders in use: `Downloads` (audio, playlists in subfolders), `Videos`, `Albums`,
 `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>` (+ reports),
@@ -1244,7 +1357,7 @@ icons and `.venv` are excluded by `.gitignore`. Never commit the user's files or
   (`palette['warning']`, amber `#e0a526`, `QLabel[role="warning"]`). V4.0 also added `control_border` (outline of text boxes
   and drop-down lists, 3.2:1) and `bar_fill` (progress bars that print a number inside, text 4.6:1; the thin bars keep teal).
 - **One style sheet** `QSS = build_qss(PALETTE)`, applied to the whole app. Widgets are styled
-  by **role properties** rather than per-widget CSS: `label(..., 'title'|'brand'|'section'|
+  by **role properties** rather than per-widget CSS (V4.9 added `big_title`, `big`, `big_dim` for the Player's big view): `label(..., 'title'|'brand'|'section'|
   'heading'|'dim'|'error'|'ok'|'empty')`, `button(..., role='primary'|'ghost'|'danger'|
   'segment')` (ghost buttons: a faint `line` outline at rest and the `hover` shade + `border` on
   hover, V3.3, so they don't read as plain text), `QFrame[role="card"|"panel"]`, `QProgressBar[role="thin"]`, `QPushButton[role="icon"]` (flat icon-only buttons, V3.45), `QSlider` (grey track, teal filled part, text-coloured handle; the Player's seek and volume bars), sidebar buttons
@@ -1351,7 +1464,7 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
   the time you would jump to (as MusicBee does).
 - **Queue** below, in the same table style as the other pages. The playing row is marked with a
   small drawn play icon and bold text, not a coloured background (selection already uses one).
-- **EQ panel** (collapsible): ten vertical sliders with the dB value above each and the frequency
+- **EQ panel** (collapsible; V5.0: 3-20 bands, each with a frequency box under it, see 8.5): ten vertical sliders with the dB value above each and the frequency
   below in dim text; one faint 0 dB line across all ten; the track is filled in teal from 0 dB to
   the handle, so boosts and cuts read at a glance as bars up or down from the line. Handle in the
   text colour; track, handle and focus ring at 3:1 contrast or better. Preset menu, **EQ on/off**
@@ -1360,10 +1473,87 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 - Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
   meters.
 
+### Motion (V5.2)
+
+**Research (December 2026, five sources):** [NN/g, "Executing UX Animations: Duration and Motion"](https://www.nngroup.com/articles/animation-duration/)
+(100-500 ms, shortest that is not jarring; ~100 ms for small feedback, 200-300 ms for larger changes; long animations are the
+common mistake); [Apple HIG, Motion](https://developer.apple.com/design/human-interface-guidelines/motion) (motion only with a
+purpose; avoid it on frequent interactions; never the only signal; honour Reduce Motion) and Apple's
+[Reduced Motion criteria](https://developer.apple.com/help/app-store-connect/manage-app-accessibility/reduced-motion-evaluation-criteria/);
+[Microsoft, Motion in Windows](https://learn.microsoft.com/en-us/windows/apps/design/signature-experiences/motion) (decelerating
+curves for entrances, 167-333 ms; exits pair movement with a fade) and the older
+[Win32 animation guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/vis-animations) (100-300 ms, ideally 167 or
+250 ms, starting within 50 ms). A bouncy animation is also on the AI-design tell list above.
+
+**Rules (`core/motion.py`):** only to remove a visible jump (something appearing, disappearing or moving); `QUICK` 150 /
+`NORMAL` 200 / `LONG` 250 ms; `OutCubic` (fast start, gentle stop, never past the end); nothing loops or moves while idle; no
+glow, pulse or shimmer; never what the person is dragging; never at start-up (every first state is set without animation);
+`tween(owner, key, …)` allows one animation per owner and key, a new one stops the old one where it is (its end step is
+skipped) and starts from there, so rapid toggling always ends in the right state; `fade_in` removes its opacity effect at the
+end. `enabled()`: the setting `animations`, Qt's `QAccessibilityHints.motionPreference()` (macOS and Windows reduce-motion,
+Qt 6.12), and `AUDIO_MULTITOOL_MOTION` for tests. Switched off, every helper jumps to the end state, so callers have one code
+path. Entries for animations whose widget was deleted are removed (`destroyed`), so a later lookup never finds a dead one.
+
+**Animated (6):**
+1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
+   widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
+2. Big view / List view: what appears fades in (`PlayerTab._apply_view`).
+3. Show / Hide equalizer: the band block's maximum height moves (`EqPanel.toggle_sliders`, key `reveal`), so the list slides.
+4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the
+   sound change at once). A mouse press stops it.
+5. Activity slides open and closed (`MainWindow.toggle_drawer`: the splitter sizes; the drawer's `MIN_HEIGHT` is lifted while it
+   slides and restored at the end; a height the person dragged is remembered for the next opening).
+6. The bottom bar's Pause/Play control fades in when a song starts while another page is shown (not on page switches: frequent).
+
+**Rejected:** EQ bands appearing/disappearing (adding a band re-sorts every column; only sliding all columns would remove the jump,
+which is motion for its own sake and layout work per frame); the limiter note fading in (it appears as the question closes,
+which is already the transition); animating the song list itself (not needed: the list only fades as part of List view).
+
+**Smoothness, measured** (Mac, offscreen raster at real text size, 2,000 songs in the list, each animation stepped every 16 ms
+of its time with a full window repaint per step): average 0.6-2.8 ms per frame, the slowest single frame 10.1 ms (the
+2,000-song list fading in at 1440×900; its first frame sets up the effect), against 16.7 ms for 60 fps. None was dropped.
+A real screen adds the system's compositing; the owner's Windows PC (i9-12900K) is faster than this Mac. Not measured on
+real screens or Windows.
+
 ---
 
 ## 12. Tests
 
+- V5.2 animations (Mac, 7 December 2026): full offline suite **934 passed, 8 skipped** in 47 s (922 before; 12 new in
+  `tests/test_motion.py`). The root `conftest.py` sets `AUDIO_MULTITOOL_MOTION=off`, so every other test runs without animation
+  (unchanged results); `test_motion.py` switches them on and drives each animation with `setCurrentTime` (middle and end, no
+  waiting). Breaking the code on purpose 8 ways (a bouncing curve, the fade's effect left behind, no cover cross-fade, the
+  equalizer jumping open, a dragged slider gliding, Activity's minimum height not restored, a fade on every page switch, the
+  computer's reduce-motion ignored) failed tests every time. Smoothness: see section 11, "Motion". Start-up unchanged (alternating
+  runs: `main` 0.33-0.40 s, V5.2 0.31-0.34 s to the first tick).
+- V5.1 opening audio files (Mac, 7 December 2026): full offline suite **922 passed, 8 skipped** in 48 s (904 before; 18 new in
+  `tests/test_open_files.py`, plus one that runs only on Windows: the real registry under test-only names). The hand-over test
+  starts five real separate copies at once. Breaking the code on purpose 7 ways (no ordering, never handing over, audio sent to
+  Library, writing an extension's default, removing other apps' Open-with entries, rank Owner on the Mac, ignoring Finder's open
+  events) failed tests every time. Checked by hand on this Mac with a test copy of the `.app` (then unregistered and deleted):
+  `open -a` cold and while running; the default apps for MP3/WAV/M4A/FLAC/OGG were the same afterwards. **Not run:** anything on
+  Windows (Explorer, Settings → Default apps, the name shown in Open with); GitHub's Windows run covers the registry code and
+  the named-pipe hand-over.
+- V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **904 passed, 7 skipped** in 46 s (812 before; 92
+  new: `test_eq.py` +26 (typed bands, 3 and 20 bands, ±12 dB at 20 bands, add/remove/retune clicks, limiter off/on, limiter
+  clicks, chunk sizes, 20-band cost), `test_eq_bands.py` 41 (parsing, texts, preset curves, free frequency, no numpy at start-up,
+  migration, damaged settings), `test_eq_ui.py` +14 (add/remove limits, typed frequency and focus, refused entries, presets on other
+  bands, Standard bands, the limiter question, note, rate note, sideways scroll, engine and settings), `test_output.py` +8 (bands
+  and limiter through the fake sound card, no jumps), the 20-band layout test ×2, and the page-height test below). Four older tests that compare whole
+  settings dictionaries now also expect `freqs`/`limiter`. Breaking the code on purpose 12 ways (a new band jumping in, the limiter
+  switching at once or never off, no range check, presets ignoring the bands, saved bands ignored, no re-sorting, no question,
+  duplicates allowed, Add never greyed, the limiter not sent to the engine, the band block widening the page) failed tests every
+  time; "Add never greyed" first made a test loop forever, so the loops adding bands are now bounded. Start-up (Mac, offscreen):
+  first tick 0.30-0.33 s, against 0.33-0.36 s for a fresh copy of `main` timed alternately: no measurable change.
+  **GitHub's Windows run failed once** (the sliders-hidden page scrolled by 2 px at 960×600): with a row that can wrap on the
+  page, the scroll area sized the page by the list's preferred height, not its minimum. `ui._Content.heightForWidth` now
+  returns the layout's `totalMinimumHeightForWidth`; a new test reproduces it on any computer (fails without the fix).
+- V4.9 big "now playing" view (Mac, 7 December 2026): full offline suite **812 passed, 7 skipped** in 42 s (797 before; 15
+  new: `tools/player/tests/test_big_view.py` 11, the big-view layout test in `tests/test_layout.py` ×4 (960×600 and 1440×900,
+  normal and 30% wider text); two settings tests now also expect `big_view`). Breaking the code on purpose (the list not hidden;
+  the add row hidden on an empty list; the cover scaled from the last small copy; text never ending in "…"; the choice not
+  saved; the normal view's plain label back) failed a test each time. Pictures at 960×600 and 1440×900 were looked at (with
+  and without a cover, a two-line title, an empty list). Start-up (Mac, offscreen, 5 runs): first tick 0.29 s (0.28 s before).
 - V4.8 UI audit batch 9 (Mac, 7 December 2026): full offline suite **797 passed, 7 skipped** in 41 s (785 before; 12 new:
   `tests/test_tool_clarity.py` 8, a BPM & Key UI test, the wider-text layout test ×2, Convert in the whole-button test). Breaking
   the code on purpose (encoder fields always shown; a relative output folder accepted; Open folder ignoring results; the scope
@@ -1530,12 +1720,13 @@ the tool's `DEFAULTS` + `settings.current().section/update_section('<tool>')`.
 
 One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
 `IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
-`set_mac_app_name`) or guarded by `os.name`.
+`set_mac_app_name`, `LSREGISTER`) or guarded by `os.name`.
 
 | Spot | Windows | macOS |
 |---|---|---|
 | Start | `run.pyw` / `.lnk` (`app/shortcut.py`) | `Audio Multitool.app` made by `app/shortcut.py` (needs `iconutil`) |
 | `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
+| Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
 | `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
 | Finding programs | PATH | PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
@@ -1545,7 +1736,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |
-| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I (tooltips use the native spelling); the others are plain keys |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details), Ctrl+B (Player big view); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I, ⌘B (tooltips use the native spelling); the others are plain keys |
 | Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
@@ -1569,7 +1760,7 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `Python.app`, so macOS knows it by Python's bundle id; the name and icon are the only things changed.
 - The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
   The Python path inside it is fixed when it is made.
-- Not done: opening files dropped on the app icon (drag them onto the window instead); a
+- Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). Not done: a
   packaged, standalone Mac app.
 
 ---
@@ -1666,3 +1857,13 @@ then Settings → Advanced → Run tests (steps are in README.md).
   (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
 - **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can
   split on spaces; otherwise the update message gives the terminal command.
+- **A failed Job emits `finished(None)` as well as `failed(message)`** (V5.1): an `on_done` that does not check for `None`
+  overwrites the error the `on_failed` just showed (Settings → Open audio files did, a test caught it).
+- **Library & Tags shows a "Skipped files" message box** (`QMessageBox.information`, it waits) when it is handed something it
+  cannot read; a test that sends it such a file must replace that box, or it hangs.
+- **Explorer starts the app once per selected file** for a command-line verb (V5.1), all at the same moment: anything done at
+  start-up before the window (the hand-over) must be quick and safe to run 100 times at once (`app/single.py`, a lock file).
+- **A scroll area sizes its page by the *preferred* height once anything on the page wraps** (V5.0, found by GitHub's Windows run):
+  `QScrollArea` with `widgetResizable` asks the page's `heightForWidth`, which a box layout answers with its parts' preferred
+  heights, so a list that could shrink to its minimum made the page scroll instead. The Player's page (`ui._Content`) answers
+  with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
