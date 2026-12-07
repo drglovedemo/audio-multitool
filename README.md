@@ -130,6 +130,8 @@ do not copy those from the other computer. Your music and settings are kept sepa
 
 You can make Audio Multitool the app that opens your audio files. Double-clicking a song, or choosing several and opening them together, plays them in the Player: the first starts at once and the others queue after it, in name order. If the app is already open, the songs go to that window (it never opens a second one). Only audio files are offered: .mp3, .m4a, .m4b, .aac, .flac, .ogg, .oga, .opus, .wav, .aif, .aiff, .wma, .wv, .ape, .tta, .ac3, .eac3, .dts, .mka, .caf, .amr, .au, .w64, .mpc and .alac. Videos are not, so they keep opening in VLC.
 
+On Windows, if some songs from a selection arrive late, they join the queue in name order and the current song keeps playing. Once the selection starts playing, double-click another song to play it.
+
 Neither Windows nor macOS lets an app make itself the default. You set it up once in the app, then choose it yourself:
 
 **Windows**
