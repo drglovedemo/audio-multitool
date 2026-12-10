@@ -1,4 +1,4 @@
-"""Hand files to the copy of the app that is already running, before Qt is loaded (V5.9, PERFORMANCE_AUDIT.md P1).
+"""Hand files to the copy of the app that is already running, before Qt is loaded (V5.9, docs/performance-audit.md P1).
 
 Explorer starts one copy of the app per opened song. Each copy only has to pass its file to the running copy and quit,
 so this module does that with Python's own socket (macOS) or named pipe (Windows), the same channel ``QLocalServer``

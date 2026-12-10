@@ -2,7 +2,7 @@
 Reset, Add band / Remove band / Standard bands, and the limiter switch. Qt only: no sound, no numpy, no scipy (the page
 builds it when the window opens). The page sends ``changed`` on to the sound engine.
 
-Look (PLAYER direction in ARCHITECTURE.md section 11): a faint line at 0 dB runs across all ten sliders; the
+Look (Player direction in docs/design.md): a faint line at 0 dB runs across all ten sliders; the
 track is filled in teal from that line to the handle, so a boost reads as a bar going up and a cut as a bar
 going down. The dB value sits above each slider and the frequency below it. Off dims the sliders but they
 stay usable. No new colours: everything comes from ``theme.PALETTE``.

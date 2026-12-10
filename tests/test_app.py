@@ -84,7 +84,7 @@ def test_speed_settings(qtbot, isolated_settings):
 
 
 def test_warm_up_readies_every_tool_once_and_a_failing_one_is_only_logged(qtbot, monkeypatch):
-    """V6.05 (PERFORMANCE_AUDIT P2): app.main calls MainWindow.warm_up; tools that have warm_up() get ready early."""
+    """V6.05 (docs/performance-audit.md P2): app.main calls MainWindow.warm_up; tools that have warm_up() get ready early."""
     win = MainWindow()
     qtbot.addWidget(win)
     calls, lines = [], []
