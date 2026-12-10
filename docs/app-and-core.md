@@ -244,6 +244,20 @@ Group boxes, top to bottom:
   anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
+### `app/tray.py` and `app/autostart.py` (V7.05): tray and Start with Windows
+
+- **Tray:** `MainWindow.update_tray()` shows a `tray.Tray` while `close_to_tray` is on or after `start_hidden()`, and only
+  where `tray.available()`. While it exists `setQuitOnLastWindowClosed(False)` (closing a dialog with the window hidden
+  must not end the app). `closeEvent` hides instead of closing only when `hides_on_close(event.spontaneous())`: the
+  close button / Alt+F4 with the setting on; Quit from the tray (`quit_app`, sets `_quitting`) and system quits
+  (Cmd+Q, sign-out: not spontaneous) really close, with the usual running-jobs question, then `QApplication.quit()`.
+- **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
+  `state()` is on/off/moved (another folder or Python). `main()` with `--background` calls `window.start_hidden()` and
+  shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
+  replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
+  window forward (the normal hand-over); not expected at sign-in.
+- **Not tested on a Mac** (the tray is the menu bar there; Start with Windows is hidden).
+
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
 - **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID

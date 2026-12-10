@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.05 — 10 December 2026
+
+New in Settings → **Start and close**:
+
+- **Close button keeps the app running in the tray.** The window's close button (or Alt+F4) hides the window instead of closing the app, so songs you open later play almost at once. Click the tray icon to show the window again; right-click it for **Show** and **Quit**. Quit still asks first if jobs are running. Works on Windows and Mac (menu bar icon there).
+- **Start with Windows** (Windows only). The app starts hidden in the tray when you sign in, so even the first song you double-click plays almost at once. Turning it off removes it from Windows' start-up list again. You can also see it in Task Manager → Startup apps.
+
+---
+
 ## V6.95 — 10 December 2026
 
 - `startup-times.log` now also shows how long each part of the window took to build (each tool's page, Settings, the style), so a slow cold start shows exactly which part was slow.

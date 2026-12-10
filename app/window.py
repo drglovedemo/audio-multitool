@@ -20,7 +20,7 @@ from core.theme import app_icon
 from core.toolkit import Context
 from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
 
-from . import registry
+from . import registry, tray
 from .activity import ActivityDrawer, BottomBar, LogView
 from .settings_page import SettingsPage
 
@@ -268,6 +268,12 @@ class MainWindow(QMainWindow):
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         QTimer.singleShot(1500, self.sweep_temp_folders)
+        # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
+        self.tray = None
+        self._started_hidden = False
+        self._quitting = False
+        self.ctx.settings.on_change(lambda key: self.update_tray() if key == tray.SETTING else None)
+        self.update_tray()
         # Without this Qt gives the opening focus to the first button it finds (Activity), whose keyboard ring would
         # show before anyone touched the keyboard. The first Tab press then starts from the top of the window.
         self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -382,6 +388,38 @@ class MainWindow(QMainWindow):
             if refusal:
                 self.bottom_bar.show_message(refusal, error=True)
         self.bring_forward()
+
+    # ----- tray (V7.05) -----
+    def update_tray(self):
+        """Show the tray icon while it is wanted and the desktop has a tray; remove it otherwise."""
+        wanted = (bool(self.ctx.settings.get(tray.SETTING)) or self._started_hidden) and tray.available()
+        if wanted and self.tray is None:
+            self.tray = tray.Tray(self)
+        elif not wanted and self.tray is not None:
+            self.tray.remove()
+            self.tray = None
+
+    def start_hidden(self) -> bool:
+        """Start in the tray without showing the window (started at sign-in). False where there is no tray."""
+        self._started_hidden = True
+        self.update_tray()
+        return self.tray is not None
+
+    def hides_on_close(self, spontaneous: bool) -> bool:
+        """Whether a close goes to the tray: only the close button or Alt+F4 (spontaneous), only with the setting on,
+        never Quit from the tray or the system quitting the app (Cmd+Q on a Mac, signing out)."""
+        return (spontaneous and not self._quitting and self.tray is not None
+                and bool(self.ctx.settings.get(tray.SETTING)))
+
+    def quit_app(self):
+        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs."""
+        self._quitting = True
+        try:
+            if self.jobs.active():
+                self.bring_forward()            # the question must be seen
+            self.close()
+        finally:
+            self._quitting = False
 
     def bring_forward(self):
         """Show the window in front (another start of the app, or files opened from Explorer/Finder)."""
@@ -515,6 +553,10 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
 
     def closeEvent(self, event):
+        if self.hides_on_close(event.spontaneous()):
+            event.ignore()
+            self.hide()
+            return
         for widget in self.tool_widgets.values():
             check = getattr(widget, 'can_close', None)
             if check and not check():
@@ -531,6 +573,10 @@ class MainWindow(QMainWindow):
             if stop:
                 stop()
         event.accept()
+        if self.tray is not None:               # with a tray the app does not end by itself when its window closes
+            self.tray.remove()
+            self.tray = None
+            QApplication.instance().quit()
 
 
 def install_excepthook(window: MainWindow):
