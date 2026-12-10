@@ -16,10 +16,12 @@ Windows (per user, ``HKEY_CURRENT_USER`` only, no administrator rights), followi
   ``Applications\\<file>.exe``, else the file's own description); for ``pythonw.exe`` that is "Python" and changing it
   would rename every Python program, so it is left alone. Whether "Open with" shows "Audio Multitool" was not checked on a
   real Windows computer.
-Paths are fixed when it is set up: set it up again after moving the project or making a new ``.venv``.
+Paths are fixed when it is set up: set it up again after moving the project or making a new ``.venv``. A packaged
+build (V7.15) writes its own program instead of pythonw.exe + run.pyw, and uses that program's icon.
 
 macOS: the ``.app`` made by ``app/shortcut.py`` declares the audio types (``CFBundleDocumentTypes``: role Viewer, rank
-Alternate, so it is offered without taking any default) and is registered with Launch Services (``lsregister``).
+Alternate, so it is offered without taking any default) and is registered with Launch Services (``lsregister``). A
+packaged Mac app declares the same types in its own Info.plist (``packager/recipe.py``) and registers itself.
 """
 from __future__ import annotations
 
@@ -29,6 +31,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from core import media, system
+
+from . import launch
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_NAME = 'Audio Multitool'
@@ -68,11 +72,11 @@ def test_names(tag: str = 'Test') -> Names:
                  app_name=f'Audio Multitool {tag}')
 
 
-def open_command(pythonw: Path, script: Path) -> str:
-    return f'"{pythonw}" "{script}" "%1"'
+def open_command(program: Path, script: Path | None = None) -> str:
+    return launch.command_line(program, script, '"%1"')
 
 
-def windows_values(pythonw: Path, script: Path, icon: Path, extensions=None, names: Names = Names()) -> list[Value]:
+def windows_values(pythonw: Path, script: Path | None, icon: Path, extensions=None, names: Names = Names()) -> list[Value]:
     """Every registry value that makes the app a choice for these extensions (see the module text)."""
     extensions = audio_extensions() if extensions is None else list(extensions)
     prog = CLASSES + names.prog_id
@@ -156,10 +160,14 @@ def notify_shell():
     ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x0000, None, None)
 
 
-def windows_paths() -> tuple[Path, Path, Path]:
-    """This project's ``pythonw.exe``, ``run.pyw`` and icon (the icon is written by ``app.shortcut``)."""
-    from .shortcut import pythonw, write_icon
-    return pythonw(), ROOT / 'run.pyw', write_icon()
+def windows_paths() -> tuple[Path, Path | None, Path]:
+    """This project's ``pythonw.exe``, ``run.pyw`` and icon (the icon is written by ``app.shortcut``); in a packaged
+    build its own program, no script, and the program itself as the icon (its icon is built in)."""
+    program, script = launch.program()
+    if launch.packaged():
+        return program, None, program
+    from .shortcut import write_icon
+    return program, script, write_icon()
 
 
 def set_up_windows(registry=None, names: Names = Names(), extensions=None, paths=None) -> None:
@@ -188,10 +196,8 @@ def windows_state(registry=None, names: Names = Names(), pythonw: Path | None = 
     command = registry.get(CLASSES + names.prog_id + r'\shell\open\command', '')
     if command is None:
         return 'off'
-    if pythonw is None:
-        from .shortcut import pythonw as find_pythonw
-        pythonw = find_pythonw()
-    return 'on' if command == open_command(pythonw, ROOT / 'run.pyw') else 'moved'
+    this = launch.program() if pythonw is None else (pythonw, ROOT / 'run.pyw')
+    return 'on' if command == open_command(*this) else 'moved'
 
 
 def default_apps_link(names: Names = Names()) -> str:
@@ -217,9 +223,12 @@ def lsregister_command(bundle: Path) -> list[str]:
 
 
 def set_up_mac(bundle: Path | None = None, run=subprocess.run) -> Path:
-    """Make the ``.app`` again (with the audio types) in the project folder and register it with Launch Services."""
-    from .shortcut import create_mac
-    bundle = bundle or create_mac(ROOT)
+    """Make the ``.app`` again (with the audio types) in the project folder and register it with Launch Services. A
+    packaged app registers itself (it already declares the types) and makes nothing."""
+    bundle = bundle or launch.mac_bundle()
+    if bundle is None:
+        from .shortcut import create_mac
+        bundle = create_mac(ROOT)
     done = run(lsregister_command(bundle), capture_output=True, text=True)
     if done.returncode != 0:
         from core.errors import MultitoolError

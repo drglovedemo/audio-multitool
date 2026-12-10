@@ -1,0 +1,64 @@
+"""Build the packaged app with PyInstaller (V7.15). GitHub does this for every change (.github/workflows/build.yml);
+to build on your own computer instead, see docs/packaging.md.
+
+    python packager/build.py            (with packager/requirements-build.txt installed)
+
+Windows: dist/Audio Multitool/ (Audio Multitool.exe and its _internal folder). Mac: dist/Audio Multitool.app plus a zip
+of it. Then the build is started once with its start-up check (packager/check.py). Everything it writes stays in the
+project's build/ and dist/ folders (not in git); your settings and files are not touched.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+if __package__ in (None, ''):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from packager import check, recipe  # noqa: E402
+
+IS_MAC = sys.platform == 'darwin'
+
+
+def make_icons() -> Path:
+    """The app icon, drawn by the app's own code (core/theme.py), as .ico (Windows) or .icns (Mac)."""
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    from PySide6.QtGui import QGuiApplication
+    from core.theme import save_icns, save_ico
+    _app = QGuiApplication.instance() or QGuiApplication(['build'])
+    recipe.ICONS.mkdir(parents=True, exist_ok=True)
+    path = recipe.ICONS / ('app.icns' if IS_MAC else 'app.ico')
+    if not (save_icns if IS_MAC else save_ico)(path):
+        raise SystemExit(f'Could not make the icon {path}')
+    return path
+
+
+def run(args: list[str]) -> None:
+    print('>', ' '.join(args), flush=True)
+    subprocess.run(args, check=True, cwd=recipe.ROOT)
+
+
+def main() -> int:
+    sys.path.insert(0, str(recipe.ROOT))
+    print(f'Building {recipe.NAME} {recipe.version()} with Python {sys.version.split()[0]}', flush=True)
+    make_icons()
+    if not IS_MAC:
+        (recipe.BUILD / 'version.txt').write_bytes(recipe.windows_version_text().encode())
+    run([sys.executable, '-m', 'PyInstaller', str(recipe.ROOT / 'packager' / 'audio_multitool.spec'), '--noconfirm',
+         '--clean', '--distpath', str(recipe.DIST), '--workpath', str(recipe.BUILD / 'pyinstaller')])
+    if IS_MAC:
+        app = recipe.DIST / f'{recipe.NAME}.app'
+        run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(app)])   # ad-hoc signature is whole
+        archive = recipe.mac_archive()
+        archive.unlink(missing_ok=True)
+        run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)])
+        built = app
+    else:
+        built = recipe.DIST / recipe.NAME / f'{recipe.NAME}.exe'
+    print('Checking that the build starts and has everything...', flush=True)
+    return check.main([str(built), '--times', '3'])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -37,3 +37,7 @@ settings.json
 *.webp
 *.part
 *.ytdl
+
+# Packaged app (packager/build.py)
+build/
+dist/
