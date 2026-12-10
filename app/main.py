@@ -11,6 +11,28 @@ if str(ROOT) not in sys.path:
 
 
 WARM_UP_MS = 1000               # after start-up, when the Player gets its sound engine ready (see MainWindow.warm_up)
+STARTLOG_GIVE_UP_MS = 60_000    # a start with songs that has not played after this long still gets its line in the log
+
+
+def wake_ffmpeg():
+    """Run ``ffmpeg -version`` once in the background (V6.9), started before Qt loads when the app opens songs.
+    On a cold computer the first start of ffmpeg (often a ~190 MB program) waits for the disk and the virus scanner;
+    this way that happens while the window is being built instead of after it, when the Player needs ffmpeg for the
+    first sound. A missing ffmpeg is only skipped here: the Player says so itself."""
+    import threading
+    from core import proc, startlog
+    try:
+        ffmpeg = proc.exe('ffmpeg')
+    except Exception:
+        return
+
+    def run():
+        try:
+            proc.run([ffmpeg, '-hide_banner', '-version'], timeout=60, check=False)
+        except Exception:
+            return
+        startlog.note('FFmpeg ready')
+    threading.Thread(target=run, name='wake-ffmpeg', daemon=True).start()
 
 
 def main(argv=None) -> int:
@@ -25,12 +47,16 @@ def main(argv=None) -> int:
         # Own taskbar icon instead of Python's.
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('AudioMultitool.App')
-    from core import system
+    from core import startlog, system
     system.add_program_dirs()
     system.set_mac_app_name('Audio Multitool')
+    if files:
+        startlog.begin()
+        wake_ffmpeg()
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(args)
+    startlog.note('Qt loaded')
     # One running copy (V5.1): under a lock, hand over (if a copy started listening meanwhile) or start listening.
     # Done before the window is built.
     from . import single
@@ -50,6 +76,7 @@ def main(argv=None) -> int:
     app.setStyle('Fusion')
     app.setStyleSheet(QSS)
     window = MainWindow()
+    startlog.note('window built')
     install_excepthook(window)
     # The Player's sound engine gets ready in the background (V6.05): at once when songs were opened with the app (it
     # then gets ready while the window appears), when the first song arrives (a Mac's Finder sends them as events), or a
@@ -58,6 +85,8 @@ def main(argv=None) -> int:
         window.warm_up()
     QTimer.singleShot(WARM_UP_MS, window.warm_up)
     window.show()
+    QTimer.singleShot(0, lambda: startlog.note('window shown'))
+    QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
     incoming.ready.connect(window.open_paths)
     incoming.wake.connect(window.bring_forward)

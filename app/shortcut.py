@@ -37,6 +37,12 @@ def write_icon() -> Path:
 
 
 def pythonw() -> Path:
+    """The project's own ``.venv`` pythonw.exe when it exists, whichever Python runs this (V6.9): the shortcut and
+    "Open with" then start the same Python and Qt files, which stay in Windows' file cache. A second Python with its
+    own copy of Qt made a double-click on a song, with the app closed, read and virus-scan ~0.7 GB of cold files."""
+    project = ROOT / '.venv' / 'Scripts' / 'pythonw.exe'
+    if project.is_file():
+        return project
     candidate = Path(sys.executable).with_name('pythonw.exe')
     return candidate if candidate.is_file() else Path(sys.executable)
 
