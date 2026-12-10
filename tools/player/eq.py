@@ -21,7 +21,7 @@ How it works
       smoothly towards ``CEILING``, just under full scale. The limiter is on unless the owner
       switches it off (V5.0, ``set_limiter``); switching blends over ``RAMP_SECONDS``, so it does not
       click either. With it on it also works with a flat EQ: loud MP3/M4A files already decode
-      slightly above full scale (PLAYER_ROADMAP.md, phase 0 findings).
+      slightly above full scale (docs/player-roadmap.md, phase 0 findings).
     - Bands too close to (or above) half the sample rate cannot be built and are switched off.
 
 Use one ``Equalizer`` per stream, from one thread (the Player's sound thread). A new sample rate

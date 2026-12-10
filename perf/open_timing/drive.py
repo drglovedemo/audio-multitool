@@ -1,4 +1,4 @@
-"""Open-to-first-sound timing (PERFORMANCE_AUDIT.md). Starts the real app with a timing probe (probe/sitecustomize.py) that
+"""Open-to-first-sound timing (docs/performance-audit.md). Starts the real app with a timing probe (probe/sitecustomize.py) that
 logs each step; the volume is 0 and settings are temporary. Usage, from the project folder:
     .venv/bin/python perf/open_timing/drive.py 500 out.json      (500 = BATCH_MS for the probe; pass the app's value)
 Prints, for app closed (cold) and app open (warm), milliseconds from the open to each step; first_write = first sound

@@ -1,7 +1,7 @@
 """The smallest window and table columns (UX-11 and UX-12 of the V3.85 UI audit).
 
-Sizes are measured with the style sheet at Windows / real-Mac scale (``scale_points(..., 1.0)``), as ARCHITECTURE.md
-section 16 explains: the offscreen platform would otherwise draw Mac text a third too big.
+Sizes are measured with the style sheet at Windows / real-Mac scale (``scale_points(..., 1.0)``), as docs/lessons.md
+(section 16) explains: the offscreen platform would otherwise draw Mac text a third too big.
 """
 import pytest
 from PySide6.QtCore import QPoint, Qt

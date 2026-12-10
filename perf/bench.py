@@ -1,4 +1,4 @@
-"""Performance benchmark for the audit (PERFORMANCE_AUDIT.md). Measures; changes nothing in your files.
+"""Performance benchmark for the audit (docs/performance-audit.md). Measures; changes nothing in your files.
 
 Run from the project folder:  Mac  .venv/bin/python perf/bench.py      Windows  .venv\\Scripts\\python.exe perf\\bench.py
 Everything it makes (test songs, settings, outputs) goes into a temporary folder that is deleted at the end.
