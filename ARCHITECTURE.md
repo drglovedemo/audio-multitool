@@ -70,7 +70,7 @@ audio-multitool/
 ├── README.md                Owner-facing overview and setup (Windows and Mac)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
-├── CLAUDE.md / AGENTS.md    Instructions for AI sessions (Claude / Codex); keep them aligned
+├── CLAUDE.md / AGENTS.md    AI instructions: Claude (project rules only) / Codex (owner's general rules + same project rules)
 ├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
