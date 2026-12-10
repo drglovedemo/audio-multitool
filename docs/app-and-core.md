@@ -12,6 +12,11 @@
    JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
    started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
    Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
+0b. **V6.9, started with songs only:** `startlog.begin()` (each later step is noted: Qt loaded, window built, window shown,
+   FFmpeg ready, sound output open, first sound; one line goes to `startup-times.log` next to settings.json at the first
+   sound, or after 60 s) and `wake_ffmpeg()`: `ffmpeg -version` on a background thread, before Qt is imported. On a
+   cold PC the first ffmpeg start waits for the virus scanner (~0.7 s measured for a fresh copy of a 190 MB build);
+   this moves that wait into the window build instead of before the first sound.
 1. On Windows, set the AppUserModelID (so the taskbar shows the app's icon, not Python's). On a
    Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
    has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
@@ -55,6 +60,13 @@ building only the first page before `show()` would show the window at ~270 ms (u
 would then be built while a song opened with the app starts (risk of a dropout) and the sidebar needs placeholders.
 **Re-measured V3.7 (Mac, warm, offscreen, 4 runs, with all five tools):** window ready 0.23-0.24 s, first event-loop tick
 0.24-0.26 s; `scipy`, `numpy`, `PySide6.QtMultimedia` and `tools.player.output` are not loaded by then.
+
+**V6.9, Windows cold opens (owner saw 10-15 s with the app closed):** not reproducible on a warm PC (0.85 s to first
+sound, `perf/open_timing/drive.py`, with `.venv` and with the system Python). Found: "Open with" ran
+`C:\Python315\pythonw.exe`, whose PySide6 (in the user's AppData) is a second 655 MB copy that the shortcut never
+loads, so it is rarely cached. `shortcut.pythonw()` now prefers `.venv\Scripts\pythonw.exe`; re-register "Open with"
+after moving to a new interpreter. A fresh copy of Qt loaded no slower (Qt's files are signed); a fresh copy of
+ffmpeg took 710 ms vs 55 ms. Next step if still slow: read `startup-times.log` after a cold double-click.
 
 **What was made lazy for speed (V2.6), don't undo:**
 - The Settings page **does not** run `ffmpeg -version` / `yt-dlp --version` while being built.
