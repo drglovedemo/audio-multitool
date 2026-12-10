@@ -1,0 +1,182 @@
+"""Locked versions, the one Python version, and the packaged app (V7.15): everything that can be checked without
+building it. The build itself is checked by GitHub (.github/workflows/build.yml runs packager/check.py on it)."""
+import sys
+from pathlib import Path
+
+import pytest
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+
+from app import autostart, fileassoc, launch, selftest, shortcut, startcheck
+from app.settings_page import SettingsPage
+from app.window import MainWindow
+from core import __version__, settings, system
+from core.errors import MultitoolError
+from packager import check, recipe
+
+ROOT = recipe.ROOT
+PIN = (ROOT / '.python-version').read_text(encoding='utf-8').strip()
+WORKFLOWS = ROOT / '.github' / 'workflows'
+
+
+def requirement_lines(path: Path) -> list[str]:
+    return [line.split('#')[0].strip() for line in path.read_text(encoding='utf-8').splitlines()
+            if line.split('#')[0].strip()]
+
+
+# ----- locked versions and the Python version -----
+def test_every_needed_package_is_locked_at_a_version_that_fits():
+    locked = {canonicalize_name(r.name): r for r in map(Requirement, requirement_lines(ROOT / 'requirements-lock.txt'))}
+    for line in requirement_lines(ROOT / 'requirements.txt'):
+        need = Requirement(line)
+        pin = locked[canonicalize_name(need.name)]
+        (exact,) = pin.specifier
+        assert need.specifier.contains(Version(exact.version)), (need, pin)
+
+
+def test_the_lock_pins_exact_versions_only():
+    for line in requirement_lines(ROOT / 'requirements-lock.txt'):
+        (exact,) = Requirement(line).specifier
+        assert exact.operator == '==', line
+
+
+def test_the_build_tools_add_pinned_versions_to_the_lock():
+    lines = requirement_lines(ROOT / 'packager' / 'requirements-build.txt')
+    assert lines[0] == '-r ../requirements-lock.txt'
+    for line in lines[1:]:
+        (exact,) = Requirement(line).specifier
+        assert exact.operator == '==', line
+    assert any(line.startswith('pyinstaller==') for line in lines)
+
+
+def test_one_python_version_for_the_pc_the_mac_and_github():
+    assert PIN.count('.') == 1 and all(part.isdigit() for part in PIN.split('.'))
+    for workflow in ('tests.yml', 'build.yml'):
+        text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
+        assert "python-version-file: '.python-version'" in text and "python-version: '" not in text, workflow
+    assert 'pip install -r requirements-lock.txt' in (WORKFLOWS / 'tests.yml').read_text(encoding='utf-8')
+    assert 'pip install -r packager/requirements-build.txt' in (WORKFLOWS / 'build.yml').read_text(encoding='utf-8')
+    assert f'Python {PIN}' in (ROOT / 'requirements-lock.txt').read_text(encoding='utf-8')
+    assert f'Python {PIN}' in (ROOT / 'README.md').read_text(encoding='utf-8')
+
+
+# ----- what goes into the build -----
+def test_the_build_includes_every_part_of_the_app_but_no_tests():
+    modules = recipe.app_modules()
+    for tool in ('analyzer', 'converter', 'downloader', 'library', 'player'):
+        assert {f'tools.{tool}', f'tools.{tool}.tool', f'tools.{tool}.ui', f'tools.{tool}.logic'} <= set(modules)
+    assert {'tools.analyzer.dsp', 'tools.player.eq', 'app.launch', 'app.startcheck', 'core.safety'} <= set(modules)
+    assert not [m for m in modules if '.tests' in m or m.endswith('__main__')]
+
+
+def test_the_version_comes_from_the_app():
+    assert recipe.version() == __version__
+    assert recipe.version_numbers('7.05') == (7, 5, 0, 0)
+    assert recipe.version_numbers('7.1') == (7, 10, 0, 0)            # later versions get larger numbers
+    assert recipe.version_numbers('7.15') == (7, 15, 0, 0)
+    assert recipe.version_numbers('8') == (8, 0, 0, 0)
+    text = recipe.windows_version_text()
+    assert f"'FileVersion', '{__version__}'" in text and "'FileDescription', 'Audio Multitool'" in text
+
+
+def test_the_mac_app_offers_itself_for_audio_files_under_its_own_name():
+    plist = recipe.info_plist()
+    assert plist['CFBundleShortVersionString'] == __version__
+    assert plist['CFBundleDocumentTypes'] == fileassoc.document_types()
+    assert recipe.BUNDLE_ID != shortcut.BUNDLE_ID          # never taken for the source version's .app
+
+
+# ----- a packaged copy -----
+EXE = Path(r'C:\Apps\Audio Multitool\Audio Multitool.exe')
+
+
+@pytest.fixture
+def packaged(monkeypatch):
+    """Pretend to be a packaged Windows build (PyInstaller sets sys.frozen; sys.executable is the app's program)."""
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(sys, 'executable', str(EXE))
+    return EXE
+
+
+def test_the_source_version_is_not_packaged():
+    assert not launch.packaged()
+    program, script = launch.program()
+    assert script == ROOT / 'run.pyw' and 'python' in program.name.lower()
+    assert launch.mac_bundle() is None
+
+
+def test_start_with_windows_starts_the_packaged_program(packaged, fake_run_registry):
+    autostart.turn_on()
+    assert fake_run_registry.get(autostart.RUN_KEY, autostart.NAME) == rf'"{EXE}" --background'
+    assert autostart.state() == 'on'
+    fake_run_registry.values[(autostart.RUN_KEY, autostart.NAME)] = r'"C:\p\pythonw.exe" "C:\p\run.pyw" --background'
+    assert autostart.state() == 'moved'                 # set up by the source version: turning it on again fixes it
+
+
+def test_open_with_uses_the_packaged_program_and_its_icon(packaged, monkeypatch):
+    monkeypatch.setattr(shortcut, 'write_icon', lambda: pytest.fail('a packaged copy has its icon built in'))
+    program, script, icon = fileassoc.windows_paths()
+    assert (program, script, icon) == (EXE, None, EXE)
+    values = {(v.key, v.name): v.data for v in fileassoc.windows_values(program, script, icon)}
+    prog = r'Software\Classes\AudioMultitool.AudioFile.1'
+    assert values[(prog + r'\shell\open\command', '')] == rf'"{EXE}" "%1"'
+    assert values[(prog + r'\DefaultIcon', '')] == f'{EXE},0'
+
+    class Registry:
+        command = None
+
+        def get(self, key, name):
+            return self.command
+    registry = Registry()
+    assert fileassoc.windows_state(registry) == 'off'
+    registry.command = rf'"{EXE}" "%1"'
+    assert fileassoc.windows_state(registry) == 'on'
+    registry.command = r'"C:\p\pythonw.exe" "C:\p\run.pyw" "%1"'
+    assert fileassoc.windows_state(registry) == 'moved'
+
+
+def test_a_packaged_mac_app_registers_itself(monkeypatch):
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(sys, 'executable', '/Applications/Audio Multitool.app/Contents/MacOS/Audio Multitool')
+    monkeypatch.setattr(shortcut, 'create_mac', lambda folder: pytest.fail('a packaged app makes no second .app'))
+    bundle = Path('/Applications/Audio Multitool.app')
+    assert launch.mac_bundle() == bundle
+    ran = []
+    import subprocess
+    assert fileassoc.set_up_mac(run=lambda args, **k: ran.append(args) or
+                                subprocess.CompletedProcess(args, 0, '', '')) == bundle
+    assert ran == [fileassoc.lsregister_command(bundle)]
+    monkeypatch.setattr(sys, 'executable', '/usr/local/bin/audio-multitool')      # not inside an .app
+    assert launch.mac_bundle() is None
+
+
+def test_run_tests_is_off_in_a_packaged_copy(qtbot, packaged, monkeypatch):
+    monkeypatch.setattr(fileassoc, 'windows_state', lambda *a, **k: 'off')   # never reads the real registry here
+    window = MainWindow()
+    qtbot.addWidget(window)
+    page = window.findChild(SettingsPage)
+    assert not page.test_button.isEnabled() and not page.test_suite.isEnabled()
+    assert page.test_result.text() == selftest.UNAVAILABLE_PACKAGED
+    with pytest.raises(MultitoolError):
+        selftest.run(None, 'All tools')
+
+
+def test_settings_stay_in_the_same_place_when_packaged(packaged, monkeypatch):
+    monkeypatch.delenv('AUDIO_MULTITOOL_CONFIG', raising=False)
+    assert settings.config_path() == system.app_data_dir('Audio Multitool') / 'settings.json'
+    assert EXE.parent not in settings.config_path().parents
+
+
+# ----- the start-up check (what GitHub runs on each build) -----
+def test_the_start_check_finds_every_part_of_the_app(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    data = startcheck.report(window)
+    assert check.problems(data) == []
+    assert data['tools'] == ['analyzer', 'converter', 'downloader', 'library', 'player'] and not data['packaged']
+
+
+def test_the_source_version_passes_the_start_check():
+    data, seconds = check.run_once(check.command(None))
+    assert check.problems(data) == [] and 0 < seconds < check.TIMEOUT_S

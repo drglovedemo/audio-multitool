@@ -2,6 +2,7 @@
 
 The tests run in a separate Python process, with their own temporary settings and output
 folder (see conftest.py), so they never touch your real settings, library or output folder.
+A packaged build (V7.15) has no Python and no test files: there ``unavailable`` says so and the button is off.
 """
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ from pathlib import Path
 
 from core import proc
 from core.errors import MultitoolError
+
+from . import launch
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,6 +44,15 @@ class Outcome:
     passed: bool
     summary: str             # pytest's own last line, e.g. '150 passed, 3 skipped in 95.12s'
     failures: list[str]      # 'file::test' of every failed or broken test
+
+
+UNAVAILABLE_PACKAGED = ('The automatic tests run in the source version of the app (run.pyw with the project’s .venv). '
+                        'This packaged copy was checked automatically when it was built.')
+
+
+def unavailable() -> str:
+    """Why Run tests cannot work in this copy of the app, or '' when it can."""
+    return UNAVAILABLE_PACKAGED if launch.packaged() else ''
 
 
 def command(suite: str, online: bool = False) -> list[str]:
@@ -75,6 +87,8 @@ def parse_summary(line: str) -> str | None:
 
 def run(job, suite: str, online: bool = False) -> Outcome:
     """Body of the background job: run the tests, report progress, return (or raise) the outcome."""
+    if unavailable():
+        raise MultitoolError(unavailable())
     try:
         import pytest  # noqa: F401   (only to give a clear message if it is missing)
     except ImportError:

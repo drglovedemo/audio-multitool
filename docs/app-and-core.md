@@ -196,7 +196,8 @@ Group boxes, top to bottom:
   (`parse_summary`), reports progress, logs failures and their short tracebacks. Exit code
   0 → returns `Outcome`; 1 → raises `MultitoolError` listing failed tests; 5 → "No tests";
   other → "could not run". Missing pytest → install hint.
-- Only works when running from source (needs Python + the test files).
+- Only works when running from source (needs Python + the test files). V7.15: `unavailable()` says so in a packaged
+  build; Settings then turns the controls off and shows that text, and `run` refuses.
 
 ### `app/handover.py` (V5.95): the hand-over without Qt
 - `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app);
@@ -257,6 +258,17 @@ Group boxes, top to bottom:
   replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
   window forward (the normal hand-over); not expected at sign-in.
 - **Not tested on a Mac** (the tray is the menu bar there; Start with Windows is hidden).
+- V7.15: the command comes from `app/launch.py`; a packaged build writes `"<Audio Multitool.exe>" --background`.
+
+### `app/launch.py` and `app/startcheck.py` (V7.15): packaged builds
+- `launch.packaged()` (PyInstaller's `sys.frozen`), `program()` → `(pythonw, run.pyw)` or `(the app's program, None)`,
+  `command_line(program, script, *args)` (quoted Windows command, used by `autostart` and `fileassoc`), `mac_bundle()`
+  (the packaged `.app` around `sys.executable`, else None).
+- `startcheck`: only when `AUDIO_MULTITOOL_CHECK` names a file (`main()` checks the variable; the module is not imported
+  otherwise): once the window is up it records the time, imports every app module (`pkgutil.walk_packages`, tests and
+  `__main__` left out) plus numpy, scipy.signal and Qt Multimedia, runs one scipy filter, counts sound outputs, writes
+  JSON and ends the event loop. `packager/check.py` compares it with `packager/recipe.app_modules()`. Details:
+  `docs/packaging.md`.
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.

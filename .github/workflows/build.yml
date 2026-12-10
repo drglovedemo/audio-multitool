@@ -1,0 +1,54 @@
+# Builds the packaged app (no Python needed to run it) on Windows and macOS, and offers it for download under the
+# run's "Artifacts". How to download, start and update it: docs/packaging.md and README.md.
+name: Build apps
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      QT_QPA_PLATFORM: offscreen          # the start-up check opens the window off-screen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+
+      - name: Install Python packages (the exact tested versions + PyInstaller)
+        run: python -m pip install -r packager/requirements-build.txt
+
+      # Builds, then starts the build once with its start-up check: fails if any part of the app is missing.
+      - name: Build and check
+        run: python packager/build.py
+
+      - name: Offer the Windows app for download
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Audio-Multitool-Windows
+          path: dist/Audio Multitool/
+          if-no-files-found: error
+          retention-days: 30
+
+      # A zip made with ditto: GitHub's own zipping would break the app's internal links and its signature.
+      - name: Offer the Mac app for download
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Audio-Multitool-Mac
+          path: dist/*-mac.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

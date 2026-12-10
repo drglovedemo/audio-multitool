@@ -12,6 +12,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Spot | Windows | macOS |
 |---|---|---|
 | Start | `run.pyw` / `.lnk` (`app/shortcut.py`) | `Audio Multitool.app` made by `app/shortcut.py` (needs `iconutil`) |
+| Packaged app (V7.15, `docs/packaging.md`) | Folder with `Audio Multitool.exe` + `_internal`; unsigned (SmartScreen: More info → Run anyway) | `Audio Multitool.app`, ad-hoc signed, zipped with `ditto`; Gatekeeper: Privacy & Security → Open Anyway (macOS 15+). Own bundle id `local.audio-multitool.packaged` |
 | `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
 | Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
@@ -28,14 +29,15 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
+| GitHub builds (`.github/workflows/build.yml`) | `windows-latest`: the folder is the download | `macos-latest` (Apple Silicon): a `ditto` zip is the download |
 | Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
 | Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
 | Player sound output (`tools/player/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Owner's outputs: DT 900 PRO X headphones and a Behringer UMC202HD interface (phase 0 moved between them by ear). Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del MacBook Pro"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
 
-**Mac setup:** `brew install python ffmpeg yt-dlp deno`, `python3 -m venv .venv`,
-`.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python -m app.shortcut --desktop`,
+**Mac setup:** `brew install python@3.15 ffmpeg yt-dlp deno`, `python3.15 -m venv .venv`,
+`.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python -m app.shortcut --desktop`,
 then Settings → Advanced → Run tests (steps are in README.md).
 
 **Mac notes**
@@ -47,5 +49,5 @@ then Settings → Advanced → Run tests (steps are in README.md).
   `Python.app`, so macOS knows it by Python's bundle id; the name and icon are the only things changed.
 - The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
   The Python path inside it is fixed when it is made.
-- Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). Not done: a
-  packaged, standalone Mac app.
+- Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). A packaged,
+  standalone Mac app is built by GitHub since V7.15 (`docs/packaging.md`); not yet tried on the owner's Mac.

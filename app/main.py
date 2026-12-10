@@ -96,6 +96,10 @@ def main(argv=None) -> int:
     incoming.wake.connect(window.bring_forward)
     incoming.add(files)                         # audio files go to the Player, anything else to Library & Tags
     incoming.release()
+    check = os.environ.get('AUDIO_MULTITOOL_CHECK')     # packager/check.py only (app/startcheck.py); never set otherwise
+    if check:
+        from . import startcheck
+        QTimer.singleShot(0, lambda: startcheck.finish(window, check))
     return app.exec()
 
 
