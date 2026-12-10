@@ -13,7 +13,7 @@ def test_start_with_windows_on_off_and_moved(fake_run_registry):
     assert autostart.state() == 'off'
     autostart.turn_on()
     command = fake_run_registry.get(autostart.RUN_KEY, autostart.NAME)
-    assert command.endswith('run.pyw" --background') and 'pythonw' in command.lower()
+    assert command.endswith('run.pyw" --background') and 'python' in command.lower()   # pythonw.exe on Windows
     assert autostart.state() == 'on'
     fake_run_registry.values[(autostart.RUN_KEY, autostart.NAME)] = r'"C:\old\pythonw.exe" "C:\old\run.pyw" --background'
     assert autostart.state() == 'moved'
