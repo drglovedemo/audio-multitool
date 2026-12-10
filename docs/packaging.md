@@ -40,7 +40,8 @@ versions are kept. Owner-facing download and start steps are in README.md ("Pack
 behind if it crashes). **Measured start (window up, off-screen, owner's PC):** packaged 0.64 s (3.15) / 0.69 s (3.14)
 vs source 0.84 s with the owner's `.venv`. The packaged copy does not import anything earlier than the source version:
 the same lazy imports (numpy, scipy only when used) stay lazy inside the build.
-Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB), ~110 MB as a download.
+Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads: Windows 107 MB, Mac 70 MB.
+GitHub (first build): window up in 0.88 s (Windows) and 0.97 s (macOS), off-screen.
 
 ## 3. External programs: not bundled
 
