@@ -5,6 +5,11 @@
 
 ## 12. Tests
 
+- V7.2 hand-over crash (branch `codex/lock-and-package`): GitHub's Mac run of V7.15's docs commit crashed with a
+  segmentation fault in `QLocalSocket`'s deletion (`app/single.py`), after 127 tests; the earlier Mac run of the same code
+  passed, and no other crash in the 100 runs before. Reproduced every time on Windows (3.14 and 3.15) with a script;
+  fixed with `single.weakly`. New in `tests/test_open_files.py`: the crash case in its own Python (fails on V7.15, passes
+  now) and "handlers do not keep `Incoming` alive". Local Windows (3.15.1): **1003 passed, 10 skipped** in 132 s.
 - V7.15 packaged app, locked versions, Python 3.15 (branch `codex/lock-and-package`). Local Windows, owner's `.venv`
   (3.15.1, identical to `requirements-lock.txt`): **1001 passed, 10 skipped** in 187 s; on 3.14.8 before the pin moved to
   3.15: 986 passed, 10 skipped. GitHub (3.15.2): Tests **1001 passed, 10 skipped** (Windows), **1006 passed, 9 skipped**

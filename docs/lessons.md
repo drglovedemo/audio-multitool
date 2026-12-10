@@ -43,6 +43,12 @@
   would unpack on every start and undo the start-up speed); Run tests can't work in a packaged build (no Python or test
   files), so GitHub starts each build with a start-up check instead. Tools are found by name at run time, so PyInstaller
   must be told about every module (`packager/recipe.app_modules`), or a tool silently goes missing from the build.
+- **A Qt signal handler must not hold the last reference to the object that owns the sender** (V7.2). `Incoming`'s
+  lambdas on each hand-over connection captured `self`; when a test's `Incoming` was otherwise gone, `deleteLater` on a
+  closed connection released those lambdas → freed `Incoming` → deleted its server → deleted that same connection a
+  second time, mid-destruction: a segmentation fault, seen once on GitHub's Mac (looked random), reproduced every time
+  on Windows with a small script. Use `single.weakly(method)` (a weak reference) for handlers on objects the receiver
+  owns, and test such crashes in a separate process so a returning bug fails one test, not the whole run.
 - **Python versions differ in start-up speed** (V7.15, owner's PC, fresh environments in the same folder): the source
   version opened its window ~0.25 s faster on 3.15 than on 3.14; that decided the pin (`.python-version`). Measure with
   `packager/check.py --times 5` before changing it.
