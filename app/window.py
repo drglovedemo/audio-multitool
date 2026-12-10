@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, media, motion, proc, safety, settings, theme
+from core import icons, media, motion, proc, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -255,8 +255,10 @@ class MainWindow(QMainWindow):
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
+        startlog.note('window frame')
         self.load_tools()
         self.settings_page = SettingsPage(self.ctx)
+        startlog.note('Settings page')
         self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
@@ -286,6 +288,7 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
+            startlog.note(f'{spec.title} page')
             index = self.tabs.addTab(widget, spec.title, spec.id, menu=self._sidebar_menu_of(widget),
                                      menu_label=getattr(widget, 'sidebar_menu_label', ''))
             if spec.description:
