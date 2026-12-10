@@ -9,6 +9,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.95 — 10 December 2026
+
+- `startup-times.log` now also shows how long each part of the window took to build (each tool's page, Settings, the style), so a slow cold start shows exactly which part was slow.
+
+---
+
 ## V6.9 — 10 December 2026
 
 Faster first start when you double-click a song while the app is closed.

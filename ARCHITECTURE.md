@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V6.9 (10 December 2026: faster cold start when a song is double-clicked; start-up timing log).
+Last updated: V6.95 (10 December 2026: faster cold start when a song is double-clicked; start-up timing log per page).
 
 ---
 
