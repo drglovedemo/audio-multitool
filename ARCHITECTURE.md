@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V6.95 (10 December 2026: faster cold start when a song is double-clicked; start-up timing log per page).
+Last updated: V7.05 (10 December 2026: Settings → Start and close: tray icon, close to tray, Start with Windows).
 
 ---
 
@@ -54,6 +54,7 @@ Developed on Python 3.15 (Windows) and 3.14 (Mac); GitHub checks 3.14. Each syst
 | Make shortcuts / Mac app | `python -m app.shortcut [--desktop]`; recreate after moving the project or remaking `.venv` |
 | With a console (see errors) | `python -m app.main` |
 | Open files | `python run.pyw a.mp3 b.flac`: audio plays in the Player (rest queued); other paths go to Library & Tags; a running copy receives them (`app/single.py`) |
+| Hidden in the tray | `python run.pyw --background` (what Start with Windows runs; shows the window if there is no tray) |
 | Command line, no window | `python -m tools.downloader|library|converter|analyzer --help` (the Player has no CLI) |
 | Tests | `python -m pytest -q` (`--online` adds real downloads); or Settings → Advanced → Run tests |
 
@@ -89,6 +90,8 @@ audio-multitool/
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
 │   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
+│   ├── tray.py              Tray icon (Show / Quit) while "close to tray" is on or after a hidden start
+│   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background
 │   └── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
 │
 ├── core/                    Shared by every tool; tools import only from here
@@ -200,6 +203,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
+| Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |
 

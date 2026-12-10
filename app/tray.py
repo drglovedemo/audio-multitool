@@ -1,0 +1,42 @@
+"""The tray icon (V7.05): the app keeps running there when the window is closed with "Close button keeps the app
+running in the tray" on (Settings), or when it was started hidden at sign-in (``app.autostart``). Clicking the icon
+shows the window; its menu has Show and Quit. Windows: the notification area; Mac: the menu bar."""
+from __future__ import annotations
+
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+
+from core.theme import app_icon
+
+SETTING = 'close_to_tray'           # settings.json: True = the close button hides the window to the tray
+
+
+def available() -> bool:
+    """False where the desktop has no tray (some Linux desktops, the hidden test display)."""
+    return QSystemTrayIcon.isSystemTrayAvailable()
+
+
+class Tray:
+    """The icon and its menu. ``window`` needs ``bring_forward()`` and ``quit_app()``."""
+
+    def __init__(self, window):
+        self.window = window
+        self.icon = QSystemTrayIcon(app_icon(), window)
+        self.icon.setToolTip('Audio Multitool')
+        self.menu = QMenu(window)
+        self.menu.addAction('Show Audio Multitool', window.bring_forward)
+        self.menu.addSeparator()
+        self.menu.addAction('Quit', window.quit_app)
+        self.icon.setContextMenu(self.menu)
+        self.icon.activated.connect(self._activated)
+        self.icon.show()
+        QApplication.instance().setQuitOnLastWindowClosed(False)     # a hidden window must not end the app
+
+    def _activated(self, reason):
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.window.bring_forward()
+
+    def remove(self):
+        self.icon.hide()
+        self.icon.deleteLater()
+        self.menu.deleteLater()
+        QApplication.instance().setQuitOnLastWindowClosed(True)
