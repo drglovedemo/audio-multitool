@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V6.8 (10 December 2026: long sections moved to `docs/`; last app code change V6.8, no alert sound at start-up).
+Last updated: V6.9 (10 December 2026: faster cold start when a song is double-clicked; start-up timing log).
 
 ---
 
@@ -108,7 +108,8 @@ audio-multitool/
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
 │   ├── widgets.py, flow.py, columns.py  UI helpers; wrapping button rows; resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
-│   └── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
+│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
+│   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
@@ -164,6 +165,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), build `MainWindow` (tools found by `registry`, Settings last), show it.
   After the window is up: check programs (200 ms), sweep temp folders (1.5 s), warm up the Player's sound thread.
+  Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
+  `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
   Whole start ~0.36 s on the Mac. Step-by-step and timings: `docs/app-and-core.md`.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
@@ -192,6 +195,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 |---|---|
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
+| Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
