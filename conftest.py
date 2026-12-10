@@ -62,6 +62,31 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+class FakeRegistry:
+    """A registry in a dict ({(key, name): data}), so no test writes the real one (V7.05: Start with Windows)."""
+
+    def __init__(self):
+        self.values = {}
+
+    def set(self, value):
+        self.values[(value.key, value.name)] = value.data
+
+    def get(self, key, name):
+        return self.values.get((key, name))
+
+    def delete_value(self, key, name):
+        self.values.pop((key, name), None)
+
+
+@pytest.fixture(autouse=True)
+def fake_run_registry(monkeypatch):
+    """Start with Windows uses a fake registry in every test."""
+    from app import autostart
+    fake = FakeRegistry()
+    monkeypatch.setattr(autostart, 'default_registry', lambda: fake)
+    return fake
+
+
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
     """Every test gets its own settings file and output folder."""

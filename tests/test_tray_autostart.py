@@ -1,0 +1,89 @@
+"""Start with Windows (app/autostart.py, a fake registry from conftest.py) and the tray icon (app/tray.py) (V7.05)."""
+from pathlib import Path
+
+from PySide6.QtWidgets import QApplication
+
+from app import autostart, tray
+from app.settings_page import SettingsPage
+from app.window import MainWindow
+
+
+# ----- Start with Windows -----
+def test_start_with_windows_on_off_and_moved(fake_run_registry):
+    assert autostart.state() == 'off'
+    autostart.turn_on()
+    command = fake_run_registry.get(autostart.RUN_KEY, autostart.NAME)
+    assert command.endswith('run.pyw" --background') and 'pythonw' in command.lower()
+    assert autostart.state() == 'on'
+    fake_run_registry.values[(autostart.RUN_KEY, autostart.NAME)] = r'"C:\old\pythonw.exe" "C:\old\run.pyw" --background'
+    assert autostart.state() == 'moved'
+    autostart.turn_off()
+    assert autostart.state() == 'off' and not fake_run_registry.values
+
+
+def test_command_quotes_paths_with_spaces():
+    assert autostart.command(Path(r'C:\A B\pythonw.exe'), Path(r'C:\A B\run.pyw')) == \
+        r'"C:\A B\pythonw.exe" "C:\A B\run.pyw" --background'
+
+
+def test_settings_switch_changes_the_start_up_list(qtbot, fake_run_registry):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    page = window.findChild(SettingsPage)
+    assert not page.start_with_windows.isChecked()
+    page.start_with_windows.setChecked(True)
+    assert autostart.state() == 'on'
+    page.start_with_windows.setChecked(False)
+    assert autostart.state() == 'off'
+
+
+# ----- tray -----
+def tray_window(qtbot, monkeypatch, close_to_tray=True):
+    monkeypatch.setattr(tray, 'available', lambda: True)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.ctx.settings.set(tray.SETTING, close_to_tray)
+    return window
+
+
+def test_close_to_tray_setting_adds_and_removes_the_icon(qtbot, monkeypatch):
+    window = tray_window(qtbot, monkeypatch)
+    assert window.tray is not None
+    assert not QApplication.instance().quitOnLastWindowClosed()
+    assert window.hides_on_close(spontaneous=True)
+    assert not window.hides_on_close(spontaneous=False)        # Cmd+Q, signing out: really close
+    page = window.findChild(SettingsPage)
+    page.close_to_tray.setChecked(True)
+    page.close_to_tray.setChecked(False)
+    assert window.tray is None
+    assert QApplication.instance().quitOnLastWindowClosed()
+    assert not window.hides_on_close(spontaneous=True)
+
+
+def test_hidden_start_keeps_the_icon_but_the_close_button_follows_the_setting(qtbot, monkeypatch):
+    window = tray_window(qtbot, monkeypatch, close_to_tray=False)
+    assert window.tray is None
+    assert window.start_hidden()
+    assert window.tray is not None and not window.isVisible()
+    assert not window.hides_on_close(spontaneous=True)
+    window.tray.remove()
+    window.tray = None
+
+
+def test_hidden_start_without_a_tray_shows_the_window(qtbot, monkeypatch):
+    monkeypatch.setattr(tray, 'available', lambda: False)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert not window.start_hidden() and window.tray is None
+
+
+def test_quit_from_the_tray_closes_a_hidden_window_and_ends_the_app(qtbot, monkeypatch):
+    window = tray_window(qtbot, monkeypatch)
+    quits = []
+    monkeypatch.setattr(QApplication, 'quit', lambda *_: quits.append(1))
+    window.show()
+    window.hide()
+    window.quit_app()
+    assert quits == [1]
+    assert window.tray is None
+    assert QApplication.instance().quitOnLastWindowClosed()
