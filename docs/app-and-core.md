@@ -13,7 +13,7 @@
    started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
    Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
 0b. **V6.9, started with songs only:** `startlog.begin()` (each later step is noted: Qt loaded, window built, window shown,
-   FFmpeg ready, sound output open, first sound; one line goes to `startup-times.log` next to settings.json at the first
+   FFmpeg ready, sound output open, first sound; V6.95: also window code loaded, style set, window frame, each page; one line goes to `startup-times.log` next to settings.json at the first
    sound, or after 60 s) and `wake_ffmpeg()`: `ffmpeg -version` on a background thread, before Qt is imported. On a
    cold PC the first ffmpeg start waits for the virus scanner (~0.7 s measured for a fresh copy of a 190 MB build);
    this moves that wait into the window build instead of before the first sound.

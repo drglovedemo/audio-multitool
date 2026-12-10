@@ -70,11 +70,13 @@ def main(argv=None) -> int:
 
     from core.theme import QSS, app_icon
     from .window import MainWindow, install_excepthook
+    startlog.note('window code loaded')
 
     app.setApplicationName('Audio Multitool')
     app.setWindowIcon(app_icon())
     app.setStyle('Fusion')
     app.setStyleSheet(QSS)
+    startlog.note('style set')
     window = MainWindow()
     startlog.note('window built')
     install_excepthook(window)
