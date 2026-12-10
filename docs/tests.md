@@ -5,6 +5,16 @@
 
 ## 12. Tests
 
+- V7.15 packaged app, locked versions, Python 3.15 (branch `codex/lock-and-package`). Local Windows, owner's `.venv`
+  (3.15.1, identical to `requirements-lock.txt`): **1001 passed, 10 skipped** in 187 s; on 3.14.8 before the pin moved to
+  3.15: 986 passed, 10 skipped. GitHub (3.15.2): Tests **1001 passed, 10 skipped** (Windows), **1006 passed, 9 skipped**
+  (macOS); Build apps green on both: every module, all five tool pages, numpy/scipy and Qt Multimedia loaded in the
+  packaged copy, Mac `codesign --verify --deep --strict` passed. Window up (off-screen, `packager/check.py`): owner's PC
+  packaged 0.64–0.74 s vs source 0.84–1.04 s; on screen both 1.1–1.3 s; GitHub Windows 0.88 s, macOS 0.97 s.
+  New `tests/test_packaging.py` (15): lock and pin, what goes into the build, Start with Windows / Open with / Run tests /
+  settings location when packaged (pretended with `sys.frozen`), the start check from source.
+  **Not checked:** a real double-click of the downloaded builds, anything on the owner's Mac (Gatekeeper, Finder "Open
+  with", Dock), Start with Windows at a real sign-in from the packaged exe, SmartScreen/antivirus on the GitHub build.
 - V6.7 flaky Windows test (local Windows, `tools/library` only: 94 passed, 1 skipped): on GitHub's Windows runner
   `test_play_sends_the_saved_file_and_mentions_unsaved_edits` sometimes failed with "file in use by another process" when
   the test deleted `tone.mp3` (a scanner or indexer holds a new file briefly). The test now deletes it through
