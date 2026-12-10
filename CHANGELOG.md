@@ -9,6 +9,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V6.9 — 10 December 2026
+
+Faster first start when you double-click a song while the app is closed.
+
+- Double-clicking a song now starts the app with the project's own Python, the same one the desktop shortcut uses. Before, it used a second Python on your PC with its own copy of Qt (the window toolkit, ~0.7 GB). That copy was almost never in Windows' memory, so after the computer had been idle or restarted, Windows had to read it from disk and virus-scan it first.
+- When the app opens with a song, it now wakes FFmpeg (the program that decodes your music) straight away in the background, while the window is still being built. On a cold computer, FFmpeg's first start waits for the virus scanner (about 0.7 s here; your FFmpeg is a 190 MB program); before, that wait came after the window appeared, while the Player said "Connecting to the sound output…".
+- Each start with a song adds one line to `startup-times.log` (next to the app's settings, last 30 starts), saying how long each step took. If a start is still slow, that line shows which step it was.
+
+---
+
 ## V6.8 — 7 December 2026
 
 - The app no longer makes a Windows alert sound each time it opens. The cause was the "Ready" message at the bottom after start-up, which also sends a screen-reader alert; on a PC where any program listens for those (as on yours), Windows plays its alert sound for it. "Ready" is now shown quietly. Real messages, such as errors or a finished job, still send the alert for screen readers.

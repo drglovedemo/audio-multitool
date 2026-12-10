@@ -28,6 +28,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 
+from core import startlog
 from core.errors import MultitoolError
 
 from . import stream
@@ -363,6 +364,7 @@ class Feeder:
                                 f'output in your computer\'s sound settings, then press Play again.')
         sink.set_volume(self._volume)
         self._sink, self._device, self._format = sink, device, fmt
+        startlog.note('sound output open')
         self._log(f'Sound output: {device.name}, {describe(fmt)}.')
         self.notify('format', fmt)
 

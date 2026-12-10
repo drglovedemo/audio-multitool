@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
                                QStyle, QToolTip, QVBoxLayout, QWidget)
 
-from core import icons, media, motion, tags, theme
+from core import icons, media, motion, startlog, tags, theme
 from core.folders import folder_title, natural_key
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
@@ -658,6 +658,7 @@ class PlayerTab(QWidget):
     def _state_changed(self, state: str):
         self.state = state
         if state == 'playing':
+            startlog.finish('first sound')     # only after a start with songs; once
             if self.status.text().startswith('Connecting'):
                 self._say('')
         elif state == 'connecting':
