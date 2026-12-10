@@ -5,14 +5,14 @@ The owner's user-level rules (`~/.claude/CLAUDE.md`) apply; this file only adds 
 rules in both files aligned.
 
 - **Read `ARCHITECTURE.md` first; read `docs/` only when relevant** (its section 17 says which file holds what).
-  Update ARCHITECTURE.md in the same commit as any change it describes; keep it about 300 lines, long material in `docs/`.
-- **Effort in this project:** features and fixes are high; work touching safety checks, `OutputGuard`, the owner's
-  files or many parts, or hard bugs, is xhigh. Mention effort only when a task needs a level other than medium.
+- **Effort:** the user-level levels apply; in this project anything touching `OutputGuard` or the owner's files is xhigh.
 - **Handoff prompts** start with this line: "HANDOFF: do this task yourself; do not hand it off again." A task that
   arrives with that line is never handed off again; if it truly goes beyond you, do what you safely can and say plainly
   what is left.
-- **Versions:** code changes bump `core/__init__.py` `__version__` by the rules at the top of `CHANGELOG.md`, with a
-  CHANGELOG entry. Doc-only changes keep the version and need no entry. Commit messages start with the current version.
+- **Versions (deliberately not semver):** this project predates the owner's semver rule and keeps its own scheme
+  (+0.05 tiny fix, +0.1 feature, +1 big change; now 7.05). Do not switch it. Code changes bump `core/__init__.py`
+  `__version__` by the rules at the top of `CHANGELOG.md`, with a CHANGELOG entry. Doc-only changes keep the version
+  and need no entry. Commit messages start with the current version as written there (`V7.05: …`), not `v.1.2.3`.
 - **Ground rules** (ARCHITECTURE.md section 4): sources never changed, media/report writes through `OutputGuard`,
   no overwrites, slow work in background jobs, fast start-up.
 - **Player and EQ** are built (roadmap phases 0–6). Keep `docs/player-roadmap.md` as the decision and measurement
