@@ -19,7 +19,7 @@ from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, open_folder, page, set_role, show_file, style_table
 
-from . import fileassoc, selftest
+from . import autostart, fileassoc, selftest, tray
 
 # What the "Open audio files with Audio Multitool" group says (V5.1).
 OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
@@ -194,6 +194,31 @@ class SettingsPage(QWidget):
         grid.setColumnStretch(1, 1)
         layout.addWidget(box)
 
+        # --- start and close (V7.05) ---
+        box = QGroupBox('Start and close')
+        grid = QGridLayout(box)
+        self.close_to_tray = QCheckBox('Close button keeps the app running in the tray')
+        self.close_to_tray.setChecked(bool(ctx.settings.get(tray.SETTING)))
+        self.close_to_tray.setToolTip('The window hides instead of closing, so songs you open later play at once. '
+                                      'Click the tray icon to show it; choose Quit in its menu to close the app.')
+        self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
+        has_tray = tray.available()
+        self.close_to_tray.setEnabled(has_tray)
+        grid.addWidget(self.close_to_tray, 0, 0)
+        self.start_with_windows = QCheckBox('Start with Windows')
+        self.start_with_windows.setToolTip('Starts hidden in the tray when you sign in to Windows, so the first song '
+                                           'you open plays at once.')
+        grid.addWidget(self.start_with_windows, 1, 0)
+        self.start_note = label('', 'dim', True)
+        grid.addWidget(self.start_note, 2, 0, 1, 2)
+        grid.setColumnStretch(1, 1)
+        self._show_start_state()
+        self.start_with_windows.toggled.connect(self.set_start_with_windows)
+        layout.addWidget(box)
+        # Only once they are in the page (see open_with_box below).
+        self.start_with_windows.setVisible(system.IS_WINDOWS)
+        self.start_note.setVisible(bool(self.start_note.text()))
+
         # --- opening audio files from Explorer / Finder (V5.1) ---
         self.open_with_box = QGroupBox('Open audio files with Audio Multitool')
         grid = QGridLayout(self.open_with_box)
@@ -364,6 +389,32 @@ class SettingsPage(QWidget):
                 state = 'off'
             self._say_open_with({'off': OPEN_WITH_WINDOWS_ABOUT, 'on': OPEN_WITH_WINDOWS_DONE,
                                  'moved': OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+
+    # ----- start and close (V7.05) -----
+    def _show_start_state(self):
+        if not tray.available():
+            self.start_note.setText('This computer shows no tray area, so the app cannot hide there.')
+        if not system.IS_WINDOWS:
+            return
+        try:
+            state = autostart.state()
+        except OSError as error:
+            state = 'off'
+            self.start_note.setText(f'Could not read the Windows start-up list: {error}')
+        self.start_with_windows.setChecked(state != 'off')
+        if state == 'moved':
+            self.start_note.setText('Start with Windows was set up for another copy of the app or Python. Turn it '
+                                    'off and on again to use this one.')
+
+    def set_start_with_windows(self, on: bool):
+        try:
+            autostart.turn_on() if on else autostart.turn_off()
+        except OSError as error:
+            self.start_note.setText(f'Could not change the Windows start-up list: {error}')
+            self.start_note.setVisible(True)
+            return
+        self.start_note.setText('')
+        self.start_note.setVisible(False)
 
     def set_up_open_with(self):
         self.open_with_setup.setEnabled(False)

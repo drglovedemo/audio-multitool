@@ -38,6 +38,7 @@ def wake_ffmpeg():
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
+    hidden = '--background' in args[1:]        # started at sign-in (app.autostart): only the tray icon, no window
     # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
     # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
     from . import handover
@@ -86,7 +87,8 @@ def main(argv=None) -> int:
     if files:
         window.warm_up()
     QTimer.singleShot(WARM_UP_MS, window.warm_up)
-    window.show()
+    if not (hidden and window.start_hidden()):     # no tray on this desktop: show the window after all
+        window.show()
     QTimer.singleShot(0, lambda: startlog.note('window shown'))
     QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
