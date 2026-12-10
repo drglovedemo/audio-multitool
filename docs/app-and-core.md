@@ -1,0 +1,494 @@
+# Start-up, window shell and shared code (sections 5-7)
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
+> the map of which file holds which section is at the end of ARCHITECTURE.md.
+
+## 5. How the app starts
+
+`run.pyw` → `app.main.main()`:
+
+0. **V5.95 (docs/performance-audit.md P1):** `handover.send(files)` (files = existing paths on the command line), before anything
+   else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
+   JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
+   started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
+   Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
+1. On Windows, set the AppUserModelID (so the taskbar shows the app's icon, not Python's). On a
+   Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
+   has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
+   bar and Dock say "Audio Multitool" instead of "Python" (changes the name in memory only).
+2. Import PySide6 and create `QApplication`. **V5.1:** `single.claim(files)` (files = existing paths on the command line): under a
+   lock file it tries to hand them to a copy already running (local socket); if that works this copy returns 0 at once (about
+   0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`, installed
+   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms). Then set the name, icon (`theme.app_icon()`, drawn
+   once and cached), the `Fusion` style and the style sheet `theme.QSS`.
+3. `MainWindow()`:
+   - Creates the log sink, `settings.current()`, `Bus`, `JobManager`, and the `Context`.
+   - Builds the sidebar, header, page stack, Activity drawer and bottom bar.
+   - `load_tools()`: `registry.discover()` imports every `tools/<name>/tool.py`, sorts by
+     `order`, imports each tool's widget class and constructs it with the `Context`.
+   - Adds the Settings page last (pinned to the bottom of the sidebar).
+   - `QTimer.singleShot(200, check_programs)`: after the window is up, check that
+     ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only, fast) and show "Ready" or
+     "Missing: …" in the bottom bar.
+   - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
+     a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
+     logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
+4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
+4b. **V6.05 (docs/performance-audit.md P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
+   use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
+   sound thread then gets ready while the window is shown), by `incoming.ready` before `open_paths` (a Mac's Finder sends
+   songs as events, not on the command line), and by `QTimer.singleShot(WARM_UP_MS = 1000)`; only the first call does
+   anything. Not called in tests (it would start a real sound thread). A failure is only logged.
+5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
+   `incoming` like any others; `app.exec()`.
+
+**Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
+first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
+window + style sheet), which is unavoidable.
+**Re-measured V6.1 (Mac, real display, 6 runs, median; performance audit P3):** Qt + QApplication 120 ms, imports 27 ms,
+build 142 ms, show + first paint 74 ms, **total ~363 ms** (V6.05: 380 ms). Inside the build: Settings 6.5 ms (was 53: a
+stray window, below), Player 15, Convert 11, Download 10, Library 7, BPM & Key 3, Activity 8; tool imports 26.
+Measured and dropped: (1) a lazy technical log: the first `QPlainTextEdit` costs ~25 ms, but that is Qt's text engine
+starting, which the next text field then pays (~5 ms net); (2) importing `tools.downloader.logic` later: its 12 ms is
+`core.tags`/mutagen, which Library and Player import next anyway. Not done (owner's decision, see performance audit P3):
+building only the first page before `show()` would show the window at ~270 ms (upper bound), but the other pages (~80 ms)
+would then be built while a song opened with the app starts (risk of a dropout) and the sidebar needs placeholders.
+**Re-measured V3.7 (Mac, warm, offscreen, 4 runs, with all five tools):** window ready 0.23-0.24 s, first event-loop tick
+0.24-0.26 s; `scipy`, `numpy`, `PySide6.QtMultimedia` and `tools.player.output` are not loaded by then.
+
+**What was made lazy for speed (V2.6), don't undo:**
+- The Settings page **does not** run `ffmpeg -version` / `yt-dlp --version` while being built.
+  It checks the first time the page is shown (`SettingsPage.showEvent`), in a background
+  thread, all three programs at once (`program_report()`), showing "Checking…" meanwhile.
+  Before this, start-up took 1.5 s warm and 4–5 s cold, mostly waiting for yt-dlp.
+- The Settings file list (`refresh()`) is also only filled when the page is shown.
+- `urllib.request` is imported inside `downloader.logic.fetch()`, not at the top (~30 ms).
+- `theme.app_icon()` is `@functools.cache`d (it was drawn 3 times).
+- Building the other tool pages lazily was measured: only ~40 ms gain, not worth the risk.
+
+The Convert tab starts a quick background job at start-up ("Check FFmpeg encoders"). It's
+marked `ask_before_close=False` so closing the window right away doesn't ask about it.
+
+---
+
+## 6. The window shell (`app/`)
+
+### `app/window.py`
+- **`MainWindow`** (QMainWindow, accepts drops). Size: `default_size()` = 1440×900 or smaller to fit
+  the screen's free area (`availableGeometry` minus 16×40 for the frame); minimum `MINIMUM_SIZE`
+  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
+  - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
+    top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
+    **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
+  - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
+  - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
+    `route_files` calls the target widget's `accept_files(paths)` and returns its answer: None = taken, or the tool's
+    plain reason (busy). `show_tool('settings')` shows the Settings page (`self.settings_page`; it is
+    not in `tool_widgets`), used by the **Open Settings** fix buttons of Details windows (V4.1).
+  - **Drag and drop:** web links → Download; local files → the current page's `accept_files`
+    if it has one, else Library & Tags. A refusal (a busy page) is shown in the bottom bar in the error colour (V4.2).
+  - `check_programs()`: PATH lookup only → bottom bar message.
+  - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
+    Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
+    buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
+  - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
+    hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
+    `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
+    `WA_KeyboardFocusChange`, which Qt sets for Tab focus, or a screen reader is active, `QAccessible.isActive()`), so a
+    mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
+    buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
+  - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
+    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
+- **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
+  uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
+  Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
+  A page with `sidebar_menu()` gets an arrow at the right of its sidebar button. The menu asks the
+  page for its entries on every opening. Picking an entry switches to that page and runs the entry's action.
+- **`ToolError`**: page shown instead of a tool that failed to import or construct.
+- **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
+- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
+
+### `app/registry.py`
+- `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports
+  `tools.<name>.tool`, requires `TOOL = ToolSpec(...)`. Failures are captured as tracebacks.
+  A tool that is not finished yet writes `TOOL = None` and is skipped (no sidebar entry, no
+  error page). Nothing uses it at the moment (the Player used it until V3.45).
+- `widget_class(spec)` imports `'package.module:ClassName'` from `spec.widget`.
+
+### `app/activity.py`
+- **`BottomBar`**: one line: the running job's message/progress, or the last message
+  (`show_message(text, error=)`), plus the Activity toggle button. **V4.6 (UX-18):** while the Player has a song playing or
+  paused, a small control shows its title (`_ShrinkingLabel`, ends in "…" when narrow), **Pause/Play** and **Open Player**, on
+  every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
+  window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
+  when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+- **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
+  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
+- `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
+  after its window closed).
+- V4.0 names: each job row's Cancel is "Cancel job: <title>" and its bar "Progress of <title>"; the list is "Jobs", the log
+  "Technical log"; the bottom bar's Activity button says "Activity, N running, shown/hidden" instead of the ▾ sign.
+  `ActivityDrawer.focus_content()` focuses the open tab. V4.1: **double-click, Enter, ⌘I/Ctrl+I or right-click → Details…** on a
+  job opens `ActivityPanel.show_details`: the job's title and state, its whole error (`job.error`, not only the first line the
+  Status column shows) and its last log lines (`job.lines()`); a `ToolMissing` failure offers **Open Settings** (the window
+  passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
+  once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
+  no job is running, so progress is never announced. `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` is true on the owner's PC). Real screen-reader behaviour is not verified.
+
+### `app/settings_page.py` (`SettingsPage`)
+V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
+"Files created by the app") and its visible label is its `setBuddy`; the program status labels are renamed with their result
+("ffmpeg: found, …", "yt-dlp: problem: …") because a label's accessible name replaces its text.
+The groups sit in a frameless `QScrollArea` (V3.3): the page needs about 1000 px of height, so on a
+smaller window it scrolls instead of squeezing the groups on top of each other.
+Group boxes, top to bottom:
+1. **Output folder**: line edit + Choose… + Open. Saves `output_root`. V4.8 (UX-17): a typed or chosen folder is checked first
+   (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it may not exist yet) and normalised;
+   a refused one gets a red note and the old folder stays; an accepted one gets the note "New jobs will use this folder. Files
+   already made stay where they are (nothing is moved), and jobs already running finish in the old folder."
+2. **Programs**: path box per program (`tool_paths`; empty = find on PATH), Browse…, status
+   label; deno status (the install hint is `system.DENO_INSTALL`: `brew install deno` on a Mac,
+   `winget install DenoLand.Deno` on Windows); "Check again". Checks run in the background (see section 5):
+   `check_programs()` bumps a check number, starts a thread running `program_report()`, which
+   emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
+3. **Sign-in for downloads** (V3.2): *Use sign-in from browser* combo: None, then
+   `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave; Safari on a Mac only). Saves
+   `cookies_browser` (only the browser's yt-dlp name). One dim sentence says yt-dlp reads that
+   browser's sign-in only while downloading and the app stores nothing but the name.
+4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
+   (`parallel_downloads`, 1–8).
+5. **Animations** (V5.2): *Use animations* (setting `animations`, default on); a dim line "Your computer asks for less motion,
+   so nothing moves." shows when the system's reduce-motion setting is on (`motion.system_reduces_motion`).
+6. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
+   `set_up_mac` as a Job; on Windows it then opens the Default apps page (`default_apps_link`). The note under the buttons says
+   what to do next (Open with → … → Always / Get Info → Change All…), or the state on Windows (set up, or set up for another
+   folder: press Set up again), or the plain reason it failed. **Remove** (Windows only) runs `remove_windows`. A failed job
+   also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set up" text would replace the error.
+7. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
+   tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
+   (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
+8. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
+   shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
+   The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
+
+### `app/selftest.py`
+- `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
+  `BPM & Key`, `Player`, `App and shared parts`).
+- `command(suite, online)` → `[python, -m, pytest, <folders>, -v, --tb=short, --color=no, -p no:cacheprovider, (--online)]`.
+  `python()` swaps `pythonw.exe` for `python.exe`.
+- `run(job, suite, online)`: runs pytest via `proc.stream(..., cwd=ROOT)`, parses
+  `collected N items`, each `-v` result line (`parse_line`) and the final summary
+  (`parse_summary`), reports progress, logs failures and their short tracebacks. Exit code
+  0 → returns `Outcome`; 1 → raises `MultitoolError` listing failed tests; 5 → "No tests";
+  other → "could not run". Missing pytest → install hint.
+- Only works when running from source (needs Python + the test files).
+
+### `app/handover.py` (V5.95): the hand-over without Qt
+- `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app);
+  `single` re-exports it and `NAME_ENV`.
+- `send(paths, name=None) -> bool`: Mac/Linux connect an `AF_UNIX` socket to `socket_path(name)` = `$TMPDIR/<name>`, which
+  is where `QLocalServer` listens (Qt's `QDir.tempPath()`; a test checks they match). Without `TMPDIR` a Mac asks the
+  system for Qt's folder, which Python cannot, so it returns False. Windows opens `\\.\pipe\<name>` with
+  `_winapi.CreateFile` (waits up to 1 s with `WaitNamedPipe` when every pipe instance is busy), writes, then polls
+  `PeekNamedPipe` for the "ok" (a blocking read could hang, and closing a handle during a read blocks on Windows).
+- **True once the message is written**, even without the "ok", so nothing is ever sent twice; False only before that.
+- Why not Qt's `QLocalSocket` without an application: importing QtCore alone is ~47 ms, and a `QLocalServer` made before
+  the `QApplication` has no event dispatcher ("QSocketNotifier: current thread's event dispatcher…"), so listening stays
+  in `single.claim`, after the `QApplication`.
+
+### `app/single.py` (V5.1): one running copy
+- `server_name()`: from `app/handover.py` (V5.95).
+- `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
+  `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line carrying `files` and the sender’s `started` timestamp, then
+  waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only
+  access). Returns `(handed_over, server)`. Explorer starts one copy per selected file (MultiSelectModel Player, see
+  `fileassoc`); they all hand over to the first.
+- `Incoming`: gathers files from the command line, the server (an empty list = `wake`, "bring the window forward") and
+  `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). **V5.75: no waiting before
+  the first song.** The first file(s) of a new selection are emitted at once as `ready(paths, False)`; the rest of the selection
+  is gathered until nothing new has come for `BATCH_MS` (500 ms) and emitted as `ready(in_order(rest), True)` (joins the queue,
+  never interrupts). A file belongs to the selection when it arrives while the selection is still coming in (timer active),
+  or comes from a copy started before the selection was handed on, or within `SPREAD_S` (1 s) of its first copy's start.
+  Side effects: the song that plays is the one that arrived first, not necessarily the first by name (the rest still
+  queue in name order); a separate open less than `BATCH_MS` after a selection queues instead of playing. `main.py` builds
+  it with `held=True` and calls `release()` after connecting the window, so Finder events that arrive before the window
+  exists wait and go as one selection. On Windows, `core.system.process_started` reads the process creation time with
+  GetProcessTimes; otherwise (or on a Mac) it uses the time core.system was first imported. Measured on the Mac (V5.75): a
+  song opened while the app runs starts sounding about 0.2 s after the open (0.73 s with V5.6's wait); a cold start about
+  0.65 s after launch (about 1.1 s). V5.95 (hand-over before Qt): about 0.085 s while the app runs. Copies started 0-300 ms apart never interrupted in either case.
+- Checked on this Mac with a test copy of the `.app` (own bundle id, temporary settings, silent files): `open -a` on a cold start
+  and while running delivered the files as open events (not command-line arguments), to one process, in name order. A shell
+  script launcher that `exec`s Python is enough: no AppleScript applet needed.
+- `MainWindow.open_paths(paths, more)`: audio files (`core.media.AUDIO_EXTENSIONS`, existing files) → the Player's
+  `open_files(paths, more)` (V5.3; the window calls the page directly, as `route_play` does) and the Player page shown. A new
+  selection plays its first song and queues the rest (`load(play_now=True)`), remembering its songs (`_opened`); `more` loads
+  the late songs and calls `logic.Queue.add_to_group(selection, new, key)`: they go after the selection's last song, then the
+  selection's songs after the current one are put back in name order in their own places; the current song and every other
+  song stay where they are. The Player reads successive open requests one at a time on background jobs, so an earlier
+  read finishing slowly cannot take playback back from a newer request. A failed or cancelled read releases the next request;
+  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+  "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
+
+### `app/fileassoc.py` (V5.1): "Open with" for audio files
+No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
+- **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID
+  `AudioMultitool.AudioFile.1` (FriendlyTypeName, `AllowSilentDefaultTakeOver`, DefaultIcon, `Application` subkey with
+  ApplicationName/Icon/Description, `shell\open` with `MultiSelectModel = Player` (up to 100 selected files; Document would
+  stop at 15), `command` = `"<pythonw.exe>" "<run.pyw>" "%1"`), the ProgID under every audio extension's `OpenWithProgids`,
+  `Software\AudioMultitool\Capabilities` (+ `FileAssociations`) and `Software\RegisteredApplications`. An extension's own
+  default value and `UserChoice` are never written. `windows_removal` deletes only the app's own keys and its single values in
+  shared keys. `WindowsRegistry` wraps `winreg`; tests use a dict (`FakeRegistry`), and on Windows a real round trip under
+  `test_names()` and a made-up extension. `notify_shell()` = `SHChangeNotify(SHCNE_ASSOCCHANGED)`. `windows_state()`:
+  off / on / moved (the command points elsewhere: set up again). `default_apps_link()` =
+  `ms-settings:defaultapps?registeredAppUser=Audio%20Multitool` (the app's own page on Windows 11 with the 2023 updates; Windows
+  10 shows the general page).
+- **Name in Open with (not verified on Windows):** Microsoft names an app by its program file (`Applications\<exe>\FriendlyAppName`,
+  else the file's description: "Python" for `pythonw.exe`); setting that for `pythonw.exe` would rename every Python program, so
+  it is not done. The ProgID's `Application\ApplicationName` (what browsers register; described by third-party guides, not
+  Microsoft's pages) and `Capabilities\ApplicationName` (documented, Default apps) carry "Audio Multitool".
+- **Mac:** `document_types()` → `CFBundleDocumentTypes` in the `.app` (`app/shortcut.py`): `public.audio` plus the audio
+  extensions themselves (types like .wv/.ape/.mka are only named on a Mac with VLC installed), role Viewer, rank Alternate.
+  `set_up_mac()` makes the `.app` again in the project folder and runs `lsregister -f` (`system.LSREGISTER`); a refusal is a plain
+  `MultitoolError`.
+- Sources checked (December 2026): Microsoft Learn "Default Programs", "Application Registration", "Programmatic Identifiers",
+  "Verbs and File Associations", "How to Employ the Verb Selection Model", "Launch the Default Apps settings page"; Apple's
+  "Core Foundation Keys" (CFBundleDocumentTypes, LSHandlerRank, CFBundleTypeRole).
+
+### `app/shortcut.py`
+Writes `assets/Audio Multitool.ico` (`theme.save_ico`) and a `.lnk` (via PowerShell/WScript)
+pointing at `pythonw.exe run.pyw`, in the project folder and optionally on the real Desktop
+(handles renamed/OneDrive desktops). On a Mac it builds `Audio Multitool.app` instead: a
+`Contents/MacOS/AudioMultitool` shell script (cd to the project, `exec` the Python that ran the
+command with `run.pyw`, messages appended to `~/Library/Logs/Audio Multitool.log`), `Info.plist`
+and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since V5.1 its `Info.plist` has
+`CFBundleDocumentTypes` (`fileassoc.document_types()`), so Finder offers it for audio files.
+
+---
+
+## 7. Shared code (`core/`)
+
+### `core/toolkit.py`
+- `ToolSpec(id, title, order, widget, description)`: frozen dataclass a tool declares in
+  `tool.py`. `widget` is `'module:Class'`, imported lazily by the registry.
+- `Context(settings, jobs, bus, log, guard)`: handed to every tool widget. `guard` is a
+  function (`safety.current_guard`) so it always follows the current output folder.
+
+### `core/errors.py`
+`MultitoolError` → `Cancelled`, `ToolMissing`, `ProcessFailed`, `UnsafePath`, `MediaError`,
+`TagError`, `ConversionError`, `FileProblem`.
+- `file_problem(oserror)` → a `FileProblem` with a plain message naming the file (a file inside a
+  `.multitool-*` temp folder is described as "a temporary file in <folder>"), or `None` for an
+  OSError that isn't an expected disk/permission problem (a bug). Windows codes (`winerror` 112/39
+  disk full, 5 access denied, 32/33 file in use, 206 name too long, 19 read-only) are checked
+  before `errno` (ENOSPC/EDQUOT, EACCES/EPERM, EBUSY/ETXTBSY, ENAMETOOLONG, EROFS), because
+  Windows reports a file in use as errno EACCES. `getattr(error, 'winerror', None)` keeps it
+  working on a Mac.
+- `explain(error)` → the error itself if it's a `MultitoolError`, its `FileProblem` if it's an
+  expected OSError, else `None`. Used by per-file handlers (Convert, BPM & Key, Download rows).
+
+### `core/settings.py`
+- File: `%APPDATA%\Audio Multitool\settings.json` on Windows, `~/Library/Application Support/Audio
+  Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
+  tests use this). Missing/broken file → defaults.
+- `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
+  `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
+  settings files without a key simply get its default (`_merge`).
+- `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
+  `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
+  block, `on_change(listener)`.
+- `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
+
+### `core/safety.py`
+- Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
+  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
+  export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
+- `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
+  trailing dots/spaces, length). Valid names are returned unchanged.
+- `resolve(path)`: `Path.resolve()` but never the `\\?\C:\…` long form (Windows sometimes
+  returns it for busy folders, which broke `is_relative_to`).
+- **`OutputGuard(root)`**:
+  - `check(path)` → resolved path inside root, else `UnsafePath`. `contains(path)` → bool.
+  - `folder(*parts)` → existing/created folder in root. `new_folder(*parts)` → always a new
+    empty folder (`name (1)`…). `free_name(parent, name)`.
+  - `workspace(*parts)`: context manager, temp folder `.multitool-*` inside that folder. While it
+    exists it is listed in `_busy_workspaces` (this process only), so the sweep never touches it.
+  - `sweep_workspaces(max_age=STALE_AFTER)`: deletes folders named `.multitool-*` **directly inside
+    the standard subfolders** (`SUBFOLDERS`), never a symlink, never one in `_busy_workspaces`, and
+    never one where the folder or anything in it changed in the last 24 h (another copy of the app
+    may be working in it). Returns the deleted folders. Run once in the background after start-up.
+  - `finalize(temp, folder, filename, source=, kind=, cancel=)`: publish without replacing
+    (hard link `os.link`, fall back to exclusive `'xb'` copy), then `record`.
+  - `replace_own(temp, target)`: `os.replace` only if `is_own(target)`.
+  - `rename_own(path, filename)`, `copy_in(source, workspace)` (read-only copy of a source).
+  - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
+    `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
+  - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
+    hashed for files that `is_own` (save_track uses it before `replace_own`).
+  - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
+    to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
+    and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
+    fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
+    A missing or unreadable (OSError) manifest still counts as empty, as before.
+- `current_guard()`: one guard per output folder (cached by normalized path).
+
+### `core/proc.py`
+- `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')`.
+- `exe(name)`: Settings path if set (must exist), else `shutil.which` (cached per PATH;
+  re-checked if the file disappeared). Raises `ToolMissing` with a helpful message.
+- `run(args, cancel=, timeout=, check=, text=True)`: run to completion; UTF-8 decode
+  (`text=False`: stdout stays bytes, e.g. raw PCM from ffmpeg); `ProcessFailed` with the last
+  lines of stderr.
+- `stream(args, on_stdout=, on_stderr=, cancel=, cwd=)`: line-by-line callbacks (stderr on a
+  helper thread); returns exit code; `Cancelled` if cancelled.
+- `stream_bytes(args, on_chunk, on_stderr=, cancel=, chunk_size=65536)`: the same for raw binary
+  stdout (the Player's decoded audio): `on_chunk(bytes)` with chunks of any length (not aligned to
+  audio frames; `read1`). `on_chunk` may block (the program then waits on the full pipe); if it
+  raises, the program is killed and the exception passes on.
+- Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
+  Windows, `start_new_session=True` on Mac (the program leads its own process group).
+- `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
+  tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
+- `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
+
+### `core/jobs.py`
+See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
+`Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
+`cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
+`job.problem`, the `MultitoolError` it failed with, for its Details window.
+
+### `core/parallel.py`
+- `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read
+  Settings (0 = automatic). `MAX_WORKERS = 32`.
+- `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
+  one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
+  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
+  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  a plain loop.
+- `Progress(total, report)`: overall % from per-item %.
+- `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,
+  `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
+
+### `core/media.py` (ffprobe, read-only)
+`MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
+recursively, no duplicates, used by Convert, BPM & Key and Player).
+`probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
+`stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
+estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
+`decoded_samples` (sums only the first CSV value per frame: ffprobe appends side data such as
+`AVReplayGain`, which made every file with ReplayGain tags fail before V3.2),
+`packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
+hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
+**prove tag edits didn't touch the audio**.
+
+### `core/folders.py` and `core/foldertree.py`
+
+The media and Library collectors can record the added directory that supplied each resolved file
+in `folder_of`. This records the first input that supplied the file, including files reached through
+a link. `group_by_folder` uses those records to group songs for display. Convert, BPM & Key and Player
+use `FolderTree`, a `QTreeWidget` with collapsed folder rows and child song rows. Each song row carries
+its page's corresponding object, so selecting a folder can act on all its songs and sorting can move
+rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Since V6.2 (docs/performance-audit.md P4) songs added at the end of the queue (`Queue.add`) get their rows from `_append_rows` instead of a full `_refill`: both use `_add_rows`, which carries on from `_tail` (the folder of the last song shown and that run's folder rows), so the rows are exactly those a redraw makes (a test compares them). Play-now, late songs of an opened selection, removing and clearing still redraw. Adding 10 songs to 2,000: 4 ms (was 60); to 5,000: 9 ms (was 149). Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
+
+### `core/encode.py` (FFmpeg engine)
+- `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
+  encoder, muxer, extension), `QUALITY` ranges, `BITRATE` encoders, `LOSSLESS`, `UNSAFE`
+  muxers (never offered), `COVER_MUXERS`.
+- `Engine(ffmpeg, ffprobe)`: `discover()` lists encoders/muxers/decoders from ffmpeg;
+  `presets()`, `encoder_help()`, `validate(settings)`, `convert(...)` (workspace → ffmpeg →
+  checks → `finalize`, with `publish()` for `NameOrder`).
+- `convert` callbacks: `notice(text)` for things worth knowing (cover dropped, sample-rate change,
+  a real **bit-depth** change of lossless/PCM audio via `bit_depth`; the old "Sample format: s16 →
+  fltp" note is gone, it was only how lossy encoders work internally) and `warning(text)` for a
+  result that may be wrong but is kept. After converting, the output's decoded length is compared
+  with the source's `media.stated_length`; if it is more than `SHORTER_TOLERANCE` (0.5 s) shorter:
+  "Output is X s shorter than the original; the source file may be damaged." (V3.1)
+- `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
+  `-progress` output into percentages.
+
+### `core/tags.py` (mutagen)
+- One field table for all formats: `FIELDS` = title, artist, album, album_artist, track,
+  disc, date, genre, comment, explicit (+ cover handled separately).
+- Format families: **ID3** (MP3, WAV, AIFF, ADTS AAC), **MP4** atoms (M4A/MP4/M4B),
+  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA). Plus old WAV `LIST/INFO` and AIFF
+  `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
+- `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
+- `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
+- `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
+  inside the output folder (`guard.check`). Empty value = remove that tag.
+- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers).
+- `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
+  cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
+  each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
+  gapless info, store IDs…) is never listed. Used by the exports' "Not carried over" note.
+- Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in
+  Vorbis/ASF (1 = explicit, 2 = clean). `EXPLICIT_VALUES =
+  ('', 'Explicit', 'Clean')`.
+
+### `core/bus.py`
+`Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
+**V4.2 (UX-20): a send can be refused.** `bus.receiver` (the window's `route_files`) hands the files over and returns None
+or the target's reason; `send` returns that reason (and then neither emits `files` nor switches pages), and every sender
+shows it in its own status line (Library → Convert, Convert/Download → Library, Player → Edit tags). Nothing is queued for
+later. Without a receiver (tool tests with a bare Bus) every send is taken. `busy_note(tool, what)` = "Convert is busy. No
+files were added; try again when it finishes."; `intake_note(added, already, skipped, what=)` is the line after adding
+files and tells apart added / already in the list / nothing usable / nothing found (Convert, Library, BPM & Key).
+V3.55: `Bus.play(paths, now)` signal and `play_files(paths, now=True)`: a tool's Play (`now=True`) or Add to queue
+button. It drops paths that no longer exist and **returns them**, so the tool can say so; `play_note(paths, missing,
+now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
+(moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
+switching pages. Tools never import the Player; only the Bus connects them.
+
+### `core/widgets.py`
+`label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
+(marks a page for the background), `set_role` (change style role at runtime and re-polish),
+`confirm` / `info` / `error` message boxes,
+`style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
+buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
+V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
+`parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
+button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
+text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).
+V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Tab, not by a mouse click; `button()`,
+`Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
+keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
+focused control sees it, so a plain-key shortcut (Space, Left, Right, as in the Player) used to take those keys from
+buttons, sliders, tab bars and folder rows. `add_shortcut` with an unmodified key creates one application-wide `_KeyGuard`
+filter (about 0.3 µs per event) that answers Qt's "shortcut override" question with `keeps_key`: Space for a button or
+drop-down, Left/Right for a slider, tab bar, button (they move the focus), or a tree's folder row (has children). A
+button/drop-down only keeps keys when the window has `WA_KeyboardFocusChange` (focus by Tab); a button focused by a mouse
+click or by the window opening does not, so Space still plays and pauses. Qt never clears that flag when the mouse is used
+instead of the focus moving, so the same filter clears it on every mouse press. Text boxes already keep their keys through Qt's own rule. Add new controls to `keeps_key` if a plain-key
+shortcut would take a key they use.
+
+V4.1 (UX-05): **`open_folder(path, parent)`** opens an existing folder; **`show_file(path, parent)`** shows a file selected
+(a folder is opened). Neither ever creates anything (before, `show_in_explorer` made any missing path as a folder, so a
+deleted `song.mp3` became an empty folder of that name). A missing path gets `_say_missing`: a message box that does not
+wait, "“song.mp3” was moved or deleted…", with **Open containing folder** only when that folder exists (`missing_text`). A
+tool that wants a standard output folder opened even while it is empty asks for `guard.folder(...)`, which the guard makes
+inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
+`open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
+
+### `core/details.py` (V4.1, UX-09)
+`DetailsDialog(parent, title, summary, details, action)`: a one-line summary, the full text in a read-only box that can be
+selected with the mouse **and keyboard** (focused when it opens), **Copy details** (copies summary + text; the button then
+says "Copied"), an optional fix button `action = ('Open Settings', callable)` that closes the window and runs it, and Close.
+`show_details(...)` opens one without waiting (`open()`, deleted when closed). `KEYS` = `Ctrl+I` (⌘I, as Finder's Get Info);
+`add_details_key(view, slot)` adds it to a list (`WidgetWithChildrenShortcut`), `add_details_action(menu, slot)` adds
+"Details…" (showing the key) to a right-click menu. `tree_item_text(item, headers)` / `table_row_text(table, row)` turn a row
+into "Column: text" lines, each cell in full (its tooltip when that is longer than the cut-off text). `job_text(job)` →
+(summary, text) of a job: the whole error, then its log lines. Used by Activity, Settings (tests), Download (rows, album
+window), Convert and BPM & Key.
+
+### `core/album_form.py`
+`CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
+export popups. V4.5 (UX-19): a file that cannot be read or is not an image is refused with a message under the buttons
+("… is not an image this app can use. The previous cover is still selected.") and the preview keeps showing the cover that is
+really chosen. `square=True` (Spotify export) previews the centred square crop and says so ("Cropped to the centred square
+(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+pixels", "that file is not an image"); the buttons say which cover they belong to.
+
+### `core/theme.py`
+See section 11.

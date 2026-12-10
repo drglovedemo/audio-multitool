@@ -1,0 +1,201 @@
+# Test results history (section 12)
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
+> the map of which file holds which section is at the end of ARCHITECTURE.md.
+
+## 12. Tests
+
+- V6.7 flaky Windows test (local Windows, `tools/library` only: 94 passed, 1 skipped): on GitHub's Windows runner
+  `test_play_sends_the_saved_file_and_mentions_unsaved_edits` sometimes failed with "file in use by another process" when
+  the test deleted `tone.mp3` (a scanner or indexer holds a new file briefly). The test now deletes it through
+  `remove_when_free` (retries for up to 10 s, then fails with the real error). Test-only change; the app is unchanged.
+  If another test fails the same way on Windows, use the same helper instead of a bare `unlink()`.
+- V6.5 documentation check (local Mac): **979 passed, 9 skipped** in 49 s (V6.45 added one test in
+  `tools/downloader/tests/test_play_buttons.py`: rows of a Get artwork run have no Play button).
+- V6.4 playlists in parts (local Mac): **978 passed, 9 skipped** in 48 s. New `tools/downloader/tests/test_parts.py` (23):
+  which links split, the parts, `--playlist-items` in the command, "n/16" from `playlist_count`, every song once and
+  recorded with each part in its own temp folder, the cap across two playlists, Downloads at once 1 = no parts, same
+  title twice and a failed listing fall back to one go, single songs are never listed, Cancel keeps finished songs.
+  `test_again.py`'s fake yt-dlp now lists and honours `--playlist-items`, so Retry failed is checked with parts.
+  Real download (Mac, a 16-song YouTube album, temp folders): 31.1 s in one go, 15.6 s in 3 parts, identical files.
+  **Not checked:** a real download through the page (rows and the playlist row's progress; the page code is
+  unchanged), Windows, other playlist sizes, and how YouTube reacts to long runs of downloads at once.
+- V6.2 Player rows appended (local Mac): **955 passed, 9 skipped** in 46 s; the new test (appended rows equal a full redraw:
+  nested folders, a new run of the same folder, a loose file, an open folder, the play mark) fails without the change.
+  Known, also on V5.85: `tests/test_folders.py::test_add_folder_button_and_disclosure_arrow[converter]` times out when run
+  right after `tools/player` and `tests/test_open_files.py` in one pytest call; the normal full run passes.
+- V6.1 Settings stray window (local Mac): **954 passed, 9 skipped** in 47 s; the new stray-window test fails without the fix.
+- V6.05 sound engine ready early (local Mac): **953 passed, 9 skipped** in 47 s. New: `test_app.py` warm-up runs once and a
+  failing tool is only logged; `tools/player/tests/test_ui.py` warm-up opens no output and loads the EQ maths only when the
+  EQ is on (else at the first Play, once), `AudioOutput.preload_eq` runs once. `verify.py`: one song played and four queued
+  in name order in all 10 cases (3 runs). App closed with five copies at the same instant, the last copy can arrive
+  ~1.7 s after the start, as a second late group: also on V5.85 (the copies take turns on the lock while the first copy
+  builds its window, and `QLockFile` waits longer each try). Correct, but a possible later improvement.
+- V5.95 hand-over before Qt (local Mac): **949 passed, 9 skipped** in 47 s. New in `tests/test_open_files.py`: a copy
+  hands over the fast way (prints SENT; the test copies now start exactly as `app.main` does), the fast way gives up at once
+  when nobody runs and on a crashed copy's socket, and Python's socket path equals Qt's. `perf/open_timing/verify.py`: one
+  song played and four queued in name order in all 10 cases. **Not run locally:** the Windows pipe; GitHub's Windows run covers it.
+- V5.75 first song at once (local Mac): see CHANGELOG for the measured times; open-files tests updated for the new rule.
+- V5.6 nested Player folders (local Mac): **943 passed, 9 skipped**. The folder import test covers two artists with identically named albums, a song directly in the root, expansion after redraw, and removing one artist from the queue.
+- V5.4 Explorer handover (local Mac): **942 passed, 9 skipped** in 47.4 s. A five-process test exercises
+  simultaneous launches. A separate process waits until the first batch is delivered before sending its file.
+  Discarding the timestamp made that test fail. Mixed old/new arrivals in both orders and overlapping Player
+  reads also failed on the unfinished patch. The tests cover a failed first read, the Windows time conversion
+  and fallback, and (on Windows) the creation time of a real child process. Mac offscreen first-window timing,
+  alternating three warm runs per version: median **0.373 s** for both V5.3 and V5.4. On merged V5.4
+  (a6d92cc), Windows passed 939 tests with 8 skipped and macOS passed 942 with 9 skipped.
+  [GitHub test run](https://github.com/drglovedemo/audio-multitool/actions/runs/47756436079).
+- V5.3 late-arriving selection (Mac, 7 December 2026): full offline suite **937 passed, 8 skipped** (934 before; 3 new: the
+  `more` timing in `tests/test_open_files.py`, `Queue.add_to_group` in `test_logic.py`, late songs on the page in `test_ui.py`;
+  the five-copies test now accepts the parts a slow computer makes, but checks each part is in order and every later part is
+  marked as the same selection). Found by GitHub's Windows run on `main` after the V5.2 merge. Breaking it 3 ways (never "same
+  selection", late songs not sorted, late songs interrupting) failed a test each time.
+- V5.2 animations (Mac, 7 December 2026): full offline suite **934 passed, 8 skipped** in 47 s (922 before; 12 new in
+  `tests/test_motion.py`). The root `conftest.py` sets `AUDIO_MULTITOOL_MOTION=off`, so every other test runs without animation
+  (unchanged results); `test_motion.py` switches them on and drives each animation with `setCurrentTime` (middle and end, no
+  waiting). Breaking the code on purpose 8 ways (a bouncing curve, the fade's effect left behind, no cover cross-fade, the
+  equalizer jumping open, a dragged slider gliding, Activity's minimum height not restored, a fade on every page switch, the
+  computer's reduce-motion ignored) failed tests every time. Smoothness: see section 11, "Motion". Start-up unchanged (alternating
+  runs: `main` 0.33-0.40 s, V5.2 0.31-0.34 s to the first tick).
+- V5.1 opening audio files (Mac, 7 December 2026): full offline suite **922 passed, 8 skipped** in 48 s (904 before; 18 new in
+  `tests/test_open_files.py`, plus one that runs only on Windows: the real registry under test-only names). The hand-over test
+  starts five real separate copies at once. Breaking the code on purpose 7 ways (no ordering, never handing over, audio sent to
+  Library, writing an extension's default, removing other apps' Open-with entries, rank Owner on the Mac, ignoring Finder's open
+  events) failed tests every time. Checked by hand on this Mac with a test copy of the `.app` (then unregistered and deleted):
+  `open -a` cold and while running; the default apps for MP3/WAV/M4A/FLAC/OGG were the same afterwards. **Not run:** anything on
+  Windows (Explorer, Settings → Default apps, the name shown in Open with); GitHub's Windows run covers the registry code and
+  the named-pipe hand-over.
+- V5.0 equalizer bands and limiter (Mac, 7 December 2026): full offline suite **904 passed, 7 skipped** in 46 s (812 before; 92
+  new: `test_eq.py` +26 (typed bands, 3 and 20 bands, ±12 dB at 20 bands, add/remove/retune clicks, limiter off/on, limiter
+  clicks, chunk sizes, 20-band cost), `test_eq_bands.py` 41 (parsing, texts, preset curves, free frequency, no numpy at start-up,
+  migration, damaged settings), `test_eq_ui.py` +14 (add/remove limits, typed frequency and focus, refused entries, presets on other
+  bands, Standard bands, the limiter question, note, rate note, sideways scroll, engine and settings), `test_output.py` +8 (bands
+  and limiter through the fake sound card, no jumps), the 20-band layout test ×2, and the page-height test below). Four older tests that compare whole
+  settings dictionaries now also expect `freqs`/`limiter`. Breaking the code on purpose 12 ways (a new band jumping in, the limiter
+  switching at once or never off, no range check, presets ignoring the bands, saved bands ignored, no re-sorting, no question,
+  duplicates allowed, Add never greyed, the limiter not sent to the engine, the band block widening the page) failed tests every
+  time; "Add never greyed" first made a test loop forever, so the loops adding bands are now bounded. Start-up (Mac, offscreen):
+  first tick 0.30-0.33 s, against 0.33-0.36 s for a fresh copy of `main` timed alternately: no measurable change.
+  **GitHub's Windows run failed once** (the sliders-hidden page scrolled by 2 px at 960×600): with a row that can wrap on the
+  page, the scroll area sized the page by the list's preferred height, not its minimum. `ui._Content.heightForWidth` now
+  returns the layout's `totalMinimumHeightForWidth`; a new test reproduces it on any computer (fails without the fix).
+- V4.9 big "now playing" view (Mac, 7 December 2026): full offline suite **812 passed, 7 skipped** in 42 s (797 before; 15
+  new: `tools/player/tests/test_big_view.py` 11, the big-view layout test in `tests/test_layout.py` ×4 (960×600 and 1440×900,
+  normal and 30% wider text); two settings tests now also expect `big_view`). Breaking the code on purpose (the list not hidden;
+  the add row hidden on an empty list; the cover scaled from the last small copy; text never ending in "…"; the choice not
+  saved; the normal view's plain label back) failed a test each time. Pictures at 960×600 and 1440×900 were looked at (with
+  and without a cover, a two-line title, an empty list). Start-up (Mac, offscreen, 5 runs): first tick 0.29 s (0.28 s before).
+- V4.8 UI audit batch 9 (Mac, 7 December 2026): full offline suite **797 passed, 7 skipped** in 41 s (785 before; 12 new:
+  `tests/test_tool_clarity.py` 8, a BPM & Key UI test, the wider-text layout test ×2, Convert in the whole-button test). Breaking
+  the code on purpose (encoder fields always shown; a relative output folder accepted; Open folder ignoring results; the scope
+  line hidden) failed a test each. **Batch 8 alone fails GitHub's Windows check** (3 layout tests, the wider Windows text); batch
+  9 fixes it, so merge batch 9 (it contains batch 8), not batch 8 on its own.
+- V4.7 UI audit batch 8 (Mac, 7 December 2026): full offline suite **785 passed, 7 skipped** in 38 s (773 before); 12 new in `tests/test_layout.py` and
+  the Player height test rewritten. Every page was also looked at as pictures at 960×600 and 1920×1040. Breaking the code on
+  purpose (no editor reflow; fitting over a dragged width; the Player list squashed; Activity fixed at 240 px) failed a test
+  each; the old one-row Download page fails the whole-button test.
+- V4.6 UI audit batch 7 (Mac, 7 December 2026): full offline suite **773 passed, 7 skipped** in 37 s (768 before; 5 new:
+  `tests/test_cross_tool.py` 3, two Player tests). The old removal test removed another song but never checked the now-playing
+  text, which is how UX-04 went unnoticed. Breaking the code on purpose (the old removal bug; Edit tags not selecting;
+  unsaved edits sent silently) failed a test each time. The bottom bar was checked as a picture at 960 and 1440 px wide.
+- V4.5 UI audit batch 6 (Mac, 7 December 2026): full offline suite **768 passed, 7 skipped** in 37 s (761 before; 7 new in
+  `tools/library/tests/test_editor_clarity.py`). Breaking the code on purpose (a late cover shown; `<keep>` back in the box; a
+  refused image clearing the preview; the preview ignoring copies) failed 1, 1, 1 and 2 tests. The editor and export window
+  were also looked at as rendered pictures (the Status column was too narrow for "Edited, not saved", hence "Unsaved").
+- V4.4 UI audit batch 5 (Mac, 6 December 2026): full offline suite **761 passed, 7 skipped** in 37 s (759 before); two old export tests that described
+  the old order (save first) were rewritten, plus tests for unticked tracks and the window's button text. Saving every shown
+  track instead of the ticked ones made a test fail.
+- V4.3 UI audit batch 4 (Mac, 6 December 2026): full offline suite **759 passed, 7 skipped** in 36 s (752 before; 7 new in
+  `tools/downloader/tests/test_again.py`, with a fake yt-dlp that writes real files). Breaking the code on purpose ("again"
+  downloading straight into the folder; a retry forgetting the songs that worked; a retry built from the current controls;
+  publishing after the temp folder is gone) failed 1, 2, 1 and 1 tests. A batch 3 test that picked "the last row" was flaky
+  (links run in parallel) and now finds the row by its file. **Not run:** real yt-dlp downloads (`--online`), Windows locally.
+- V4.2 UI audit batch 3 (Mac, 6 December 2026): full offline suite **752 passed, 7 skipped** in 36 s (739 before; 13 new:
+  `tests/test_handoffs.py` 6, `tools/converter/tests/test_converter_results.py` 4 (one with real ffmpeg), 2 Download and 1
+  Library export-cancel test). Breaking the code on purpose (no early report of finished files; the Bus ignoring a refusal;
+  Convert redoing finished files; a cancelled export called a failure) failed 1, 2, 2 and 1 tests. Leaving old results in
+  Download's `link_files` after Clear made no test fail: Clear also restarts the link numbering, so they are overwritten anyway.
+  **Not run:** real drag and drop from Finder/Explorer, Windows locally (GitHub's check runs on push).
+- V4.1 UI audit batch 2 (Mac, 6 December 2026): full offline suite **739 passed, 7 skipped** in 37 s (715 before; 24 new:
+  `tests/test_details.py` 13, `tools/downloader/tests/test_results.py` 8, a Windows Explorer command test in `test_platform.py`,
+  one Details test each in the Convert and BPM & Key UI tests). Each new group was checked by breaking the code on purpose
+  (a missing file made as a folder again; failures left out of the run summary; jobs not keeping their lines; no Open Settings for
+  sign-in problems; Details using the cut-off cell text): 5, 3, 6, 3 and 2 tests failed. **Not run:** a real Finder/Explorer
+  window (the tests record the command), real screen readers, Windows locally (GitHub's check runs on push).
+- V4.0 UI audit batch 1 (Mac, 6 December 2026): full offline suite **715 passed, 7 skipped** in 35 s (676 before; 39 new:
+  `tests/test_access.py` 30, Player keyboard tests in `tools/player/tests/test_ui.py` 8, a Convert warning-colour test, name
+  checks added to the export/album window tests). Each new group was checked by breaking the code on purpose (the key guard
+  always saying no; the focus rings removed; warning text back to the dark tint and hints back to `faint`): 7, 7 and 6 tests
+  failed. **Not run:** Windows (GitHub's check runs on push), real screen readers (VoiceOver, NVDA, Narrator), Windows
+  125/150/200% scaling. The two historical Windows failures below were not reproduced (Mac only). Start-up re-measured
+  (Mac, offscreen, 3 runs): window ready 0.16 s, first event-loop tick 0.18 s, no numpy, scipy or QtMultimedia loaded.
+- V3.9 documentation audit (Mac, 6 December 2026): full offline suite **676 passed,
+  7 skipped** in 35.23 s, using `.venv/bin/python -m pytest -q` outside the sandbox.
+  The initial restricted run had one failure, `tests/test_platform.py::test_mac_app_is_built`
+  (`iconutil` could not create the app icon); that test passed outside the sandbox, both
+  alone and in the full suite. No application fix was needed. No real downloads or listening
+  checks were run. Windows was not run locally; the push starts GitHub's Windows/macOS checks.
+- Documentation checks: all six Markdown files checked for local links/anchors, balanced
+  code fences and LF endings; project instruction files match; version references agree.
+  The four tool CLIs and `app.shortcut` all returned `--help` successfully. Setup instructions
+  were compared with the launcher code; a fresh install on either system was not attempted.
+- Historical V3.85 Windows check: downloader parser tests **54 passed, 2 skipped**; full suite
+  **674 passed, 7 skipped, 2 failed**. Both failures also reproduce with the unchanged V3.8
+  downloader: `test_album_cover_in_another_image_format` and `test_spotify_export`.
+  The installed ffmpeg reads temporary `.img` covers as GEM and fails conversion; unresolved,
+  separate from browser sign-in. Neither test failed in this audit's Mac run; a fresh Windows
+  run is needed to establish whether that ffmpeg-specific problem remains there.
+- Run: `python -m pytest -q` (allow roughly a minute on the Mac; timing varies), `--online` for real downloads,
+  or a subset: `python -m pytest -q tools/library/tests`. Or the app's Settings → Advanced.
+- `pytest.ini`: `pythonpath = .`, `testpaths = tests tools`, `--import-mode=importlib`, no
+  cache, `qt_api = pyside6`, markers `online` (skipped unless `--online`) and `gui`.
+- `conftest.py`:
+  - `QT_QPA_PLATFORM=offscreen`: windows are never shown; Qt tests simulate input without
+    taking over the user's real mouse or keyboard.
+  - **`isolated_settings` (autouse)**: every test gets its own settings file and output folder
+    in `tmp_path`. Tests never touch the real settings or music.
+  - `fixture_dir` (session; the `.ogg` falls back to ffmpeg's own `vorbis` encoder when `libvorbis` is missing, as on a Mac): tones in every format (mp3, m4a, flac, wav, ogg, opus, wma, aiff,
+    aac) with tags, plus red.jpg / blue.png, generated with ffmpeg. `sources`: a private copy.
+  - `samples`: copies of the owner's real samples from `../audio-tagger-codex/test-samples`
+    (skipped if that folder doesn't exist).
+  - `snapshot(folder)`: hashes, used to prove sources were not changed.
+  - `guard`: `current_guard()` for the isolated output folder.
+- Tests need ffmpeg/ffprobe **and yt-dlp** on PATH (the download tests fake yt-dlp's output, but
+  `build_command` still looks the program up). GUI tests use `qtbot` (pytest-qt).
+- **The EQ's tests** (`tools/player/tests/test_eq.py`, phase 4) are pure numbers (made-up sine waves and noise, no
+  sound card), at 44.1 and 48 kHz, mono and stereo: flat in = flat out (bit for bit); every band at ±6/±12 dB moves a
+  sine at its frequency by exactly that (±0.2 dB) and leaves one four octaves away alone; chunked = whole (also across
+  a slider change); a slider change makes no click (the high-frequency burst stays 45 dB under the sound; the same
+  change made at once is shown to click, so the measure works); every band at +12 keeps a full-scale sine under
+  0 dBFS; the limiter bends without a corner and leaves normal sound alone; bands too high for the sample rate are
+  off; presets are valid; one second of sound takes under 0.1 s. Each was checked by breaking `eq.py` on purpose
+  (no filter memory, wrong gain formula, no smoothing, a too-small preamp, no limiter…): a test failed every time.
+- **The live EQ's tests** (V3.65): `tests/test_output.py` runs the Feeder with the fake sound card and checks the sound that reaches
+  it: EQ off is a byte-for-byte copy (and leaves a too-loud song alone), on changes it (a 440 Hz tone is cut ~10 dB), a slider move
+  is heard within 150 ms and makes no jump, turning it off returns to an exact copy, seek/new song/new device rate get a fresh
+  equalizer, it works on a 16-bit output, a missing scipy is a plain message. `tests/test_eq_ui.py` checks the panel (presets,
+  Custom, Reset, on/off, mouse and keys, screen-reader names, dimming), the remembered and damaged settings, what reaches the sound
+  engine, and the page's minimum height. Each engine test was checked by breaking `output.py` on purpose (no equalizing, no bypass,
+  no equalizer at a start): a test failed every time.
+- **Phase 6's tests** (V3.7): `tests/test_output.py` (fake sound card, see its `FakeBackend` options `allow`, `gone`, `sinks`,
+  and `FakeSink.stuck`): a burst of output changes opens only the last default; an unplugged output with nothing else pauses
+  and keeps the place, Play carries on (also on a new device, at its rate), still nothing stays paused; no default for a
+  moment while ours is still there keeps playing; a new output that will not open pauses; seeking while held; a broken or
+  stuck output is reopened at the same place, one that keeps failing pauses, one that recovers for a while gets its tries
+  back; a slow decoder is a dropout, not a stuck output; mono, 16-bit mono, an odd preferred rate (and the order formats are
+  tried in); 88.2 and 96 kHz files through real ffmpeg on a 44.1 kHz output have the right length **and pitch** (FFT peak);
+  an empty song; seeking past the end; a song deleted while playing; **memory** over 4 minutes of sound with the EQ on
+  (tracemalloc, less than 256 KB growth, an endless decoder and a sink that only counts); **ffmpeg and decoder threads end**
+  when songs end or are skipped (real ffmpeg). `tests/test_stream.py`: the plain ffmpeg messages, a missing, empty and
+  soundless file, a fast seek three hours in. `tests/test_ui.py`: unplugged output on the page, the output's name while
+  connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
+  log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
+  on purpose: a test failed every time.
+- **GitHub Actions** (`.github/workflows/tests.yml`): on pushes, pull requests or a manual run,
+  `python -m pytest -q` on `windows-latest` and
+  `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
+  It is the only place the Windows code paths are tested while the owner works on the Mac.
+- A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
+  or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
+- **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test
+  hangs, look for `QMessageBox`/`confirm` being reached (e.g. in `closeEvent`).

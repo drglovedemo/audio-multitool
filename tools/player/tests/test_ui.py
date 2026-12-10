@@ -651,7 +651,7 @@ def test_a_failed_read_of_opened_songs_does_not_block_later_opens(make_tab, monk
 
 
 def test_warm_up_starts_the_engine_without_opening_the_output(qtbot, make_tab, monkeypatch):
-    """V6.05 (PERFORMANCE_AUDIT P2): the sound thread is ready before the first Play; no device is opened (Bluetooth
+    """V6.05 (docs/performance-audit.md P2): the sound thread is ready before the first Play; no device is opened (Bluetooth
     headphones are not woken) and the equalizer's maths load early only while the EQ is on."""
     loads = []
     monkeypatch.setattr(output, '_preload_eq', lambda: loads.append('eq'))
@@ -715,7 +715,7 @@ def _tree_snapshot(tab):
 
 
 def test_songs_added_at_the_end_get_the_rows_a_full_redraw_would_make(qtbot, make_tab):
-    """V6.2 (PERFORMANCE_AUDIT P4): adding at the end adds rows instead of redrawing the whole list."""
+    """V6.2 (docs/performance-audit.md P4): adding at the end adds rows instead of redrawing the whole list."""
     tab = make_tab()
     root, other = Path('/music/Root'), Path('/music/Other')
 

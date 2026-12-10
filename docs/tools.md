@@ -1,0 +1,610 @@
+# The tools in detail (section 8)
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
+> the map of which file holds which section is at the end of ARCHITECTURE.md.
+
+## 8. The tools (`tools/`)
+
+Every tool package has `tool.py` (the `ToolSpec`), `logic.py` (work, no Qt), `ui.py` (the page
+widget, constructed with `Context`) and `tests/`. Download, Library & Tags, Convert and BPM & Key
+also have `cli.py` + `__main__.py`; the Player is GUI-only and has extra sound/EQ modules.
+
+A tool page can implement:
+- `accept_files(paths) -> str | None`: receives "Send to" and drag-and-drop; returns None when it takes the files, or
+  `busy_note(...)` while busy (V4.2). Library, Convert and BPM & Key also grey out Add files…/Add folder… while busy, and
+  Ctrl+O then says so instead of opening a file picker.
+- `can_close() -> bool`: asked before the window closes.
+- `warm_up()` (V6.05): get ready for the first use once the window is up (`MainWindow.warm_up`, section 5). Must return at
+  once: slow work goes to a thread. Only the Player has one.
+
+### 8.1 Download (`tools/downloader`)
+
+**Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
+`playlist` (ask / just the video / whole playlist), `archives_imported`.
+
+**Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
+settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
+YouTube/SoundCloud downloaders' archives are merged in (read-only). A normal Download skips songs in the history and
+songs whose file is already in the folder (yt-dlp's `--no-overwrites`; since V4.3 both count as `Result.skipped`).
+
+**The "again" buttons (V4.3, UX-10; the owner's rule: an "again" download never skips).** The page keeps each link's
+`Request` (`requests[index]`) and `Result` (`results[index]`), so these reuse exactly what was first asked for (audio or
+video, format, whole playlist or one video), whatever the controls say now:
+- Right-click → **Download again (even if downloaded before)** = `logic.again(request)`: the whole link again.
+- **Retry failed (N)** (links in `failed_links`) and **Download skipped again (N)** (links in `skipped_links`; was "Force
+  download" until V4.2) = `logic.retry(request, result)`: the same, but leaving out the songs that run finished
+  (`Request.done`, yt-dlp archive names "youtube <id>" taken from `Item.archive_id`). Right-click → **Retry failed songs**
+  does it for one link. The buttons show only while there is something to do, greyed out while downloads run
+  (`_update_force_button`).
+- An "again" request has `use_history=False` and **`new_copy=True`**: `download` gives yt-dlp an empty folder of its own
+  (`<workspace>/finished`), so it never finds the song "already downloaded", then `_publish_copies` publishes each finished
+  file into the real folder (playlist subfolders kept) with `guard.finalize`: a taken name becomes "name (1).ext", nothing is
+  replaced, the file is recorded, and the row and `Result.files` point at the published file. This runs in a `finally` inside
+  the workspace, so Cancel keeps finished songs. A retry's `done` list is written to `<workspace>/finished-before.txt` and
+  passed as `--download-archive` (never the long-term history); its archive lines are counted as `Result.already` ("done in
+  the earlier run"), not as skipped (`OutputParser(retry=True)`). Albums do not use `new_copy`: an album folder that is reused
+  keeps its existing songs and only adds new ones, as its window says.
+
+**`logic.py`:**
+- `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
+- `is_video_in_playlist(url)`: `watch?v=X&list=Y` links → the UI asks "just this video or the
+  whole playlist?".
+- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
+  `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
+- `build_command(request, home, temp)`: yt-dlp args. Key choices:
+  - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0.
+  - `VIDEO_ARGS`: MP4 video + M4A audio.
+  - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
+    get a subfolder).
+  - `--no-overwrites --no-post-overwrites`, `-P home:<Downloads> -P temp:<workspace>`,
+    `--concurrent-fragments 4`, `--embed-metadata`, thumbnail embedded as JPG,
+    `--ffmpeg-location`. (Measured V6.4: `--concurrent-fragments` changes nothing for YouTube audio, 28 s with 1 or 4.)
+  - `items=` (V6.4): `--playlist-items <part>` for one part of a playlist (below).
+  - Machine-readable output via `--print` / `--progress-template` with prefixes:
+    `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
+  - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
+    ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
+- `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
+  recognizes "already in archive" / "already downloaded" messages, and maps known errors
+  (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`).
+  `friendly_error` turns typographic apostrophes (’ ‘ ʼ) into `'` before matching. Sign-in
+  problems (`COOKIE_ERRORS`: browser data not found, database locked, Safari needing Full Disk
+  Access on macOS, encrypted data) are checked first, also on non-`ERROR:` lines (Safari's
+  PermissionError). Every logged line passes `hide_cookies` (a `Cookie:`/`Set-Cookie:` value
+  becomes `[hidden]`), so sign-in data never reaches the log.
+  V3.85: repeated browser errors with the same friendly message and no current track create
+  only one failed row/error; raw lines are still logged. Errors on separate current tracks
+  still count separately. The locked-data message leads with closing the browser, mentions
+  Windows background processes, and offers None for public links or Firefox for sign-in.
+  This does not unlock the database or silently retry without the chosen sign-in.
+- **A playlist in parts at the same time (V6.4).** `download` first asks `_split_plan`: only when `split_candidate`
+  (a YouTube link with one `list=` starting with `SPLIT_LISTS` = `PL` (playlists) or `OLAK5uy_` (albums); a song link
+  inside one only with `PLAYLIST_ALL`; never `PLAYLIST_VIDEO`, Mixes `RD…` (they change each time), channels, SoundCloud
+  or other sites) and "Downloads at once" is 2 or more, it lists the playlist (`list_tracks`, ~1 s) and `split_parts`
+  makes W = min(Downloads at once, songs) parts `k::W` (part k: songs k, k+W, k+2W…; yt-dlp's own `--playlist-items`
+  slices, so every song is in exactly one part whatever the count). No split (one go, exactly as before) for fewer
+  than 2 songs, any listing error (logged), or two songs with the same title (casefolded): in parallel they could get
+  the same file name. Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
+  `OutputParser` and `Result`, own retry archive copy, `_publish_copies`/`_record_files` in `finally`); `download`
+  runs them with `run_all`, merges the Results (items, files, errors, skipped, already, first non-zero exit code) and
+  raises `Cancelled` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
+  yt-dlp itself names the playlist folder, and tags and numbers are the same as in one go (checked on a real 16-song
+  album: identical names, tags, covers and audio fingerprints; 31.1 s → 15.6 s with 3 parts). `ITEM_PRINT` carries
+  `playlist_count` and `Item.n_entries` prefers it: with `--playlist-items`, yt-dlp's `n_entries` counts only the part.
+  Several yt-dlp share `download-archive.txt` (yt-dlp locks it for each line it adds).
+- **`SLOTS` (V6.4):** at most `download_workers()` yt-dlp downloads (and listings for a split) run at once in the whole
+  app (`_Slots.use(cancel)`, a condition variable; the limit is read at every start; Cancel while waiting raises
+  `Cancelled`). Needed because links already run `download_workers()` at a time on the page and each can now have
+  parts. Only a running yt-dlp holds a slot (never a thread waiting for its parts), so it cannot deadlock. Tests:
+  `tools/downloader/tests/test_parts.py` (removing the cap fails them: 4 ran at once with a limit of 2).
+- If yt-dlp exits 0 but there is no `MT_FILE`, no recognised skip and no error, `download` adds
+  `UNREADABLE` ("yt-dlp finished but the app could not understand its output. Try Update yt-dlp."):
+  yt-dlp's output format has probably changed.
+- `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
+  in a workspace, then `guard.record`s every finished file (yt-dlp writes them itself). The
+  recording is in a `finally` (`_record_files`), so files yt-dlp reported with `MT_FILE` are
+  recorded even when the download is cancelled or fails (V3.1); albums use `download` per track,
+  so the same holds for them.
+- `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
+  identifies its Python; otherwise a plain message gives the manual update command (see section 15).
+- **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
+  track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest
+  cover (`original` first), up to 6 at once, saved in order into `Artwork`. A cover shared by a
+  set is named after the set. `fetch` only opens `http`/`https` links (`ValueError` otherwise);
+  `best_artwork` skips a link that raises `OSError` or `ValueError` and tries the next one.
+- **Download as album** (`list_tracks`, `list_album`, `album_tracks`, `Album`, `AlbumTrack`,
+  `download_album`, `tag_album_file`, `album_cover`): lists the tracks behind one or more
+  links without downloading, then (after the user picks tracks, order, name and cover in
+  `AlbumDialog`) downloads them into `Albums/<name>` (an **existing folder of that name is reused**, as the
+  album window says: new songs are added, nothing already there is replaced) as
+  `01 - Artist - Title.ext`, several at a time, ignoring the history, then tags each song
+  (album, track n/total, album artist = the shared artist or "Various Artists", cover)
+  on a copy, verifies, and swaps it in.
+
+**Run summary and Details (V4.1, UX-09):** `logic.run_summary(saved, skipped, failed, artwork=, unfinished=)` is the line
+shown when a run ends ("8 downloaded, 2 failed, 3 skipped (downloaded before)."; "Nothing downloaded: 2 failed." when nothing
+was saved, then drawn in the error colour by `_say`; cancelled links are counted as "not finished"). The tab counts per run
+(`run_links`, `run_done`, `run_counts`, filled in `_on_url_done`). Right-click → **Details…** or ⌘I/Ctrl+I on a row
+(`show_row_details`) shows every cell in full, the link and the saved file; when the text names `BROWSER_SETTING`
+(`logic.is_sign_in_problem`) it offers **Open Settings** (`bus.show_tool('settings')`). Sign-in data is already hidden
+from the log lines a job keeps (`hide_cookies` runs before `job.log`). The album window shows a failed listing's error
+itself (not "see Activity", which is behind it) and has a **Details…** button (`show_problem_details`) listing every
+problem and the reading job's log lines; a Details window opened from it is its child, so it appears on top.
+
+**Open folder (V4.8, UX-17)** opens the folder of the newest download in the list (where it really went), else the current
+Downloads/Videos folder.
+
+**`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
+format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
+album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
+Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
+Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
+ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
+submits **one Job** that downloads the links `download_workers()` at a time; updates reach
+the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
+(`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
+**Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
+every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
+each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with
+nothing to send; Clear list empties `link_files` (Clear list is greyed out while downloads run).
+After **Cancel**, `_mark_cancelled` sets every row still waiting or mid-way (any status not in
+`FINISHED`: Done, Downloaded, Skipped…, Failed, Same cover, Cancelled) to "Cancelled" and stops
+its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system's own separator.
+
+### 8.2 Library & Tags (`tools/library`)
+
+**`logic.py`:**
+- `Track`: path, `original` fields, `current` fields, cover (`KEEP` / None / bytes),
+  `clear_all`, `can_explicit`, format; `changed`, `changes()`, `revert()`, `snapshot()` (an
+  independent copy for a background job).
+- Loading: `collect(paths)` (files + folders recursively, supported extensions only),
+  `load_track(path)`. The UI loads in a Job. Within each added folder, tracks start in
+  `album_order` (album artist, album, disc, track, path).
+- Editing helpers: `shared_value` (returns the `KEEP_TEXT` sentinel when selected tracks differ; since V4.5 the editor never
+  shows it as text), `apply_edit` (the sentinel restores each track's own value from the snapshot), `clear_metadata`, `set_cover`,
+  `remove_cover`, `renumber` / `number_tracks` (1, 2, 3… keeping `/12` totals), `move_block`,
+  sort keys (`column_key`, `track_order` also reads leading numbers in file names). `GENRES`
+  presets.
+- **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
+  workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
+  fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
+  (`guard.unchanged_since_recorded`) is replaced in place; anything else, including an own file
+  another program changed, becomes a new copy in `Tagged\` (with a log line). Afterwards the track points at the saved copy, so
+  further edits update that copy instead of making another.
+- **Export** (`ExportTarget`, `APPLE`, `SPOTIFY`, `export_track`, `export_many`,
+  `write_report`, `prepare_cover`, `output_rate`, `default_export_name`):
+  - Apple: AAC 256 kbps `.m4a` (`ipod` muxer); audio already AAC → copied, not re-encoded.
+  - Spotify: MP3 320 kbps, ID3v2.3, no ID3v1, one square JPEG cover ≤ 1000 px; already-MP3
+    files are byte-copied.
+  - Sample rate kept where allowed (hi-res → 44.1/48 kHz), >2 channels → stereo, lossy
+    source noted. Tags written fresh from the track's current (even unsaved) values; optional
+    album name, cover for every song and Explicit.
+  - Tags outside the ten fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
+    `tags.other_tags` lists them per file as the note "Not carried over: …" (in `Exported.notes`
+    and the report). Not listed after *Clear all metadata*.
+  - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
+    (even a single song), plus a text report `<Target> export report <date>.txt` in the
+    export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
+  - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
+    a helper thread) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
+    current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
+    song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
+
+**`ui.py`:**
+- **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
+  Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
+  `FlowRow` (counts at the right). The editor's fields go three to a row when the page has at least `EDITOR_WIDE` (860 px)
+  for it, else two (`_place_fields`, run when the scroll area's viewport resizes; deciding by the editor's own width failed on
+  Windows, where its three-per-row minimum was already over the limit); its buttons sit under the fields and the cover in two
+  `FlowRow`s. **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
+  `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width; Track,
+  Disc and Year are right-aligned.
+- `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
+  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
+  Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
+  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber, and
+  (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
+- Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
+  at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
+- `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
+  explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
+  Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
+  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
+  reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
+  (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
+  were not included) or Cancel.
+  **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
+  unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
+  box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
+  was typed in, an undo icon in the box (**Keep individual values**, `keep_actions`) puts each track's own value back. A
+  field with unsaved edits on a selected track gets " •" after its name in the warning colour, and "edited, not saved" in
+  its accessible name (`_mark_edited`).
+  **Cover preview (V4.5, UX-19):** `update_cover` reads the file's cover on a helper thread (`_CoverRelay`), shows "Reading
+  the cover…" meanwhile, and drops any answer that is not for the newest request (`_cover_request`), so fast clicking never
+  shows another track's cover. A pending cover in memory is shown at once. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
+  Explicit" for the next export (in memory only).
+- **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
+  `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
+  so and the button reads **Save edits and export**) → only after it is confirmed, the **ticked** tracks with edits are
+  saved (`save(changed, then=_export_saved)`; a file that cannot be saved is named and the person chooses whether to export
+  the rest) → `export_many` as a Job with the tracks that are saved. Cancel saves nothing and keeps every edit; unticked
+  tracks are never saved by an export. (Before V4.4 every edit was saved before the window even opened.) **Cancel (V4.2, UX-03):** `export_many` still returns the finished files, but a
+  cancelled Job hands `None` to `on_done`; `_exported` then takes `job.result` and says "Spotify export cancelled: 1
+  exported…, 0 failed, 2 not exported" (a whole-job failure says "failed: <reason>", not "see Activity").
+
+### 8.3 Convert (`tools/converter`)
+
+**Settings section `converter`:** preset, encoder, muxer, extension, rate, channels, bits,
+mode, value… (`DEFAULTS`: FLAC).
+
+**`logic.py`:** `get_engine()` (cached `encode.Engine`, rediscovered when program paths change),
+`Choice` (form values) → `build_settings` → `EncodeSettings` (messages a person can act on),
+`preset_format` (WAV/AIFF follow bit depth), `modes_for` (bitrate/quality/default),
+`note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream),
+`collect`, `convert_many` (parallel, `NameOrder`, failures don't stop others, outputs in
+order; V4.2 `on_output(index, path)` reports each file as soon as it is published, so a later Cancel cannot hide it),
+`capabilities_text`. `Item.made_with` = the `EncodeSettings` its `output` was made with.
+
+`convert_many` passes `warning` separately: such a row says `Done, with a warning → name: …`
+(`WARNING_STATUS`) and the UI draws it in the amber `WARNING` text colour (V4.0; `CHANGED` is only a row tint); failures stay red.
+
+**Form (V4.8, UX-15):** each label sits with its control in a `FlowRow` (nothing cut off on a small window). Shown are only the
+controls that apply (`_set_enabled`): Preset, Sample rate, Channels always; Rate control when the encoder has more than one; the
+number when it is not "Encoder default", labelled by `logic.amount_label` ("Bitrate (kbps)" or "Quality (0 to 9, lower is
+better)", not "Value"); PCM bit depth for WAV/AIFF; Audio encoder, Container and Extension under **Advanced options** only with
+the Advanced preset. A setting that cannot be used raises `logic.FieldProblem` (with `.field`): the message appears under the
+form in the error colour and the field gets the focus (other problems still open a message box). **Check FFmpeg again** appears
+when FFmpeg could not be checked. **Open folder** opens the folder of the newest converted file in the list (where it really
+went, also after the output folder changed, UX-17), else the current Converted folder. The top and action rows wrap.
+
+**`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
+**Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
+Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
+**Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
+job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
+(`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes.
+**V4.2:** each finished file reaches the page at once (`_Relay.output` → `_output_made`), so after **Cancel** its row keeps Play,
+Send and Show, and `_stopped` says "Cancelled: 3 saved, 1 failed, 6 not converted." (rows never started say "Not converted
+(cancelled)"). **Convert** with nothing selected skips files already converted with exactly these settings
+(`_already_made`); a selected file is always converted again. Play/Send use only rows in the list (`result_paths`: the
+selected rows' outputs, else all; Clear and Remove take their results with them); Send reads "Send selected to Library (N)"
+or "Send all to Library (N)". Form columns have a 160 px minimum (was
+220, which made the page too wide for a 1366×768 screen); every form control has an accessible name.
+
+### 8.4 BPM & Key (`tools/analyzer`)
+
+Finds tempo, key and Camelot code. **Fully offline**: ffmpeg decodes, numpy computes, nothing
+goes over the network. Sources are only read; the only file written is an optional CSV.
+
+**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`).
+
+**`dsp.py`** (numpy only, mono float32 at `RATE` = 22050 Hz):
+- **Tempo** (`estimate_tempo → Tempo(bpm, strength, alternative)`):
+  1. `onset_curve`: STFT 1024/hop 256 (86 frames/s) → 36 log-spaced bands, `log1p(100·E)`,
+     positive frame-to-frame increase. Summed separately for **low (<200 Hz), middle
+     (200–2500) and high (>2500)** regions, each normalized so they get an equal say
+     (otherwise hi-hats outvote the kick and slow songs come out doubled). `MIN_FLUX`: a
+     steady tone has no onsets → no BPM.
+  2. Coarse score on a 0.25-BPM grid, 50–220: `sqrt(repeat × fourier) × prior`. `repeat` =
+     autocorrelation at the beat length (also high at half tempo); `fourier` = average
+     12-s-window Fourier tempogram (also high at double tempo); both high only at the beat.
+     `prior` = log-Gaussian around 120 BPM (1 octave). `strength` = repeat at the winner;
+     below `NO_BEAT` (0.1) → no BPM.
+  3. Refine ±1.5 BPM in 0.01 steps with `_pulse`: one zero-padded 2²⁰-point FFT of the whole
+     onset curve, magnitudes at the tempo and its 2nd–4th multiples. Within 0.05 of a whole
+     number → snapped (most produced music is at whole BPMs).
+  4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
+     and inside 70–180 → shown as "Could also be …".
+- **Key** (`estimate_key → Key(tonic, minor, score, margin, runner_up, tuning_cents)`):
+  STFT 16384/hop 4096 (1.35 Hz bins), 52–2000 Hz. `estimate_tuning`: weighted circular mean of
+  the 60 strongest spectral peaks' offset from equal temperament (A = 440 Hz). `chroma`: bins
+  folded into 12 pitch classes with a triangular weight (0 at a quarter-tone), √magnitude.
+  `key_scores`: Pearson correlation with the 24 rotated **Sha'ath (KeyFinder) profiles**
+  (`MAJOR_PROFILE`, `MINOR_PROFILE`). `margin` = best − second best.
+- Speed: ~1 s for a 10-minute song (all FFTs; profiled).
+
+**`logic.py`:** `check_ready`/`_dsp` (import `dsp` lazily; a missing numpy becomes a
+`MultitoolError` with the install command), `decode` (ffmpeg → `-map 0:a:0 -ac 1 -ar 22050
+-f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`),
+`analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
+`analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
+found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
+language), `fold` / **`in_range`** (applies the BPM range at display time, so changing the
+range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), `camelot`
+(C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
+(128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
+Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**Scope (V4.8, UX-16):** the empty list says "Add songs to analyze them automatically". The main button says what it will do:
+**Analyze selected (N)** or **Analyze remaining (N)** (songs without a result), greyed out when there is nothing to do. **Copy
+results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what
+they leave out ("Copy and CSV include the 12 songs with a result; 2 that could not be analyzed are left out."); the status
+after Copy/Save says it again. Copy and CSV use the BPM range shown and include the uncertainty notes. **Open folder** opens
+where the last list was saved (`last_report`), else the current Reports folder. The top and action rows wrap.
+
+**`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
+tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
+and keys in Camelot order. The page uses the entry on each song row to read and update it.
+Added order is kept until a header is clicked. The page also has Open folder (Reports), Copy results, Save as
+CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed automatically**; Analyze re-runs the selected
+songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
+error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
+(`show_row_details`, V4.1) shows the whole result and reason.
+
+### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of docs/player-roadmap.md)
+
+Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
+Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
+BPM & Key, Settings moved to Ctrl+6, videos play as sound only). The plan and the measured numbers are in
+`docs/player-roadmap.md` ("Findings").
+
+**Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
+own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
+(`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, only while it is on) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
+
+**`logic.py`** (no Qt):
+- `PlayerTrack(path, title, artist, album, length, has_cover, folder)`, compared by identity (`eq=False`), so the
+  same file can be in the list twice. `load_track(path)`: tags via `tags.read_tags`; files mutagen
+  cannot read (videos, `.mka`…) get the file name as title and their length from `media.probe`; an
+  unreadable file raises `MediaError`. `load_many` records each track's added folder in `folder`.
+- `Queue`: the shown list (`tracks`) and the current song. `add`, `play_next` (right after the current
+  song), `remove(indexes)` (returns True if the current song went: nothing is current then, and
+  `next()`/`previous()` carry on from where it was), `move(indexes, to)`, `clear`, `select(index)`.
+  `next()` / `previous()` return the new list position, or `None` at the end/start (the current song
+  stays current). `song_ended()` = `next()`, except **repeat one** replays the same song (the Next
+  button still moves on). **Shuffle** keeps a separate random play order (`play_order()`) in which every
+  song comes once per round; the shown list never moves; turning it on or picking a song starts a new
+  round from the current song; with **repeat all** a new round is shuffled at the end, never starting
+  with the song that just played. A `random.Random` can be passed in (tests).
+
+**`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
+
+**`eq.py`** (numpy + scipy, no Qt, no files; phase 4, used by playback since phase 5):
+- `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
+  **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
+  bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
+  (another output device) needs a new `Equalizer`.
+- `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
+  float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
+  and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
+  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+  to it like the other Feeder commands).
+- **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
+- **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
+  slot of a frequency still asked for, adds a slot at 0 dB for a new frequency (it rises over the ramp), and sets slots no longer
+  asked for to 0 dB (they fall over the ramp and are removed in `_drop_settled` once quiet). A retuned band is both at once (the
+  old frequency fades out while the new one fades in): no click, because a 0 dB peaking filter with empty memory is exact.
+  `_order` maps the bands (in the order asked for) to slots. Measured: adding, removing or retuning a ±12 dB band on a sine at
+  its frequency leaves a burst 62-93 dB below the sound (the slider changes: 51-86 dB).
+- **Limiter switch (V5.0):** `set_limiter(on)` blends between the limited and the unlimited sound per sample over `RAMP_SECONDS`
+  (`_limit_mix`, counted in frames from the switch, so chunk sizes do not matter). Off = `soft_limit` skipped; the preamp still
+  works. Measured on loud sines (1.05-1.2): the switch adds no high-frequency burst beyond the limiter's own steady bending; an
+  instant switch jumps 20-40 dB above it.
+- **A band at 0 dB is not computed:** it joins the cascade when it leaves 0 dB (with empty memory, which is exact
+  because a 0 dB peaking filter's memory is zero) and leaves once it is back at 0 dB and its memory is below
+  `SETTLED` (dropping it earlier would click).
+- **No clicks:** a change is spread over `RAMP_SECONDS` (50 ms) in steps of `STEP` (32) frames, counted from the
+  start of the change (not the chunk). The preamp moves sample by sample in dB over the same time. A new change
+  during a change starts from where the old one had got to (dragging a slider). Measured: 51-86 dB below the
+  sound; 64-frame steps or 30 ms left a faint zipper at 1 kHz (about -51 dB), an instant change clicks (up to +3 dB).
+- **No clipping:** the automatic **preamp** (`preamp_db`) = minus the highest point of the combined curve
+  (`response_db`, checked on a 400-point grid plus the band centres; overlapping bands go higher than any one
+  band: every band at +12 gives a -18.4 dB preamp), 0 when nothing is boosted. Then `soft_limit`: samples up to
+  `KNEE` (0.89, -1 dBFS) are untouched, louder ones bend smoothly (tanh) towards `CEILING` (0.99). The limiter is
+  always on, also when flat (loud MP3/M4A files decode slightly above full scale).
+- Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
+  below); their setting is kept.
+- `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter). V5.0, measured with
+  the gains changing on every call: 10 bands ~2.7 ms, **20 bands ~3.4 ms** per second of sound (about 0.3% of one core).
+- Tests (`tests/test_eq.py`, 145): see section 12.
+
+**`stream.py`** (no Qt): `ffmpeg_command(ffmpeg, path, rate, start)` →
+`-ss <start> -i <file> -map 0:a:0 -vn -f f32le -ac 2 -ar <rate> -` (`-ss` before `-i` is a fast seek;
+left out at 0). Always float32 stereo; ffmpeg resamples to the output's own rate.
+`Decoder(path, rate, start)`: `start()` runs ffmpeg through `proc.stream_bytes` on a thread and keeps up
+to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes)` never waits and
+returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
+then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
+ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new position.**
+**Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
+("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
+"Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
+"Input/output error" → could not be read any more); anything else keeps "ffmpeg said: …". ffmpeg's own last lines stay in
+`Decoder.details`, which the Feeder writes to the log. There is no "file exists?" check before ffmpeg: a missing ffmpeg
+must win (it affects every song), and ffmpeg's "No such file" says the same thing.
+
+**`output.py`:**
+- `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
+  (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
+  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out, looks at the outputs if a
+  change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
+  `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
+  `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
+  and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
+  starts the bands flat and ramps toward the selected gains and limiter setting; turning it off ramps the bands to 0 and the limiter out, and the
+  chunks skip the equalizer once it `passes_through` (before V5.0 the limiter stopped at once, which could click on a loud song).
+  The `format` event becomes `AudioOutput.rate_changed(rate)`; the page passes it to `EqPanel.set_output_rate`.
+- The Feeder remembers one gain per frequency (3–20 bands in the Player). Starting a song, seeking or moving to another
+  output gives the filters fresh memory at the output's sample rate. The limiter defaults to on. Switching it off blends
+  out limiting over 50 ms while the automatic preamp stays active. Samples already in the output buffer finish playing
+  with their original settings.
+- The equalizer module is imported by
+  `_load_eq`; `AudioOutput.preload_eq()` starts that import once on a plain thread (`_preload_eq`): the page calls it at
+  every Play (only the first does anything) and, since V6.05, in `warm_up` when the EQ is on. `AudioOutput(preload_eq=True)`
+  still preloads at creation for other callers; the page passes False and decides itself. Preloaded because importing scipy
+  takes ~0.3 s warm (several seconds the very first time after installing) and must not freeze a playing song. If it is
+  missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
+- **Position** = where the decoder started + (bytes written to the sink − bytes still in the sink) ÷
+  bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
+  still plays out first and is not counted.
+- **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
+  the `connecting` state covers): always the system's **default output**. `_formats` tries, best first: stereo before mono;
+  the device's **own sample rate** (AirPods 48 kHz, MacBook speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
+  before **16-bit** (V3.7 added the other rates and mono). ffmpeg always resamples to the rate the sink accepted, so nothing
+  plays at the wrong speed; `to_output` mixes the two channels for a mono output and converts to 16-bit (`to_int16`, numpy)
+  when needed; float stereo passes untouched. Every open writes one log line (`Sound output: <name>, float stereo at 44100 Hz.`;
+  the name is in the system's language, e.g. "Altavoces del MacBook Pro"), and each refused format one more. Sink buffer
+  `BUFFER_MS` = 40 ms. No output, or one that refuses every format → `NoSoundOutput` (a `MultitoolError`) with a plain message
+  (`NO_OUTPUT`). The next song reuses the open sink; `stop` closes it.
+- **Following the system output:** `devices_changed` (from `QMediaDevices.audioOutputsChanged`) only schedules a look at
+  the outputs `DEVICE_SETTLE` (0.15 s) later; more changes in that time push it back, so a burst (a Bluetooth output
+  connecting) is handled once, on the final default (`_check_device`). It acts only when the default output is now another
+  device (macOS reports a reconnecting device in two steps: it appears, then becomes the default). Playing or paused: the
+  sink is reopened on the new default and decoding restarts at the current position (paused stays paused; `_reopen`). Not
+  playing: the sink is closed and the next Play opens the new default. **No default at all:** if our output is still
+  connected (`backend.has_output`) nothing happens; if it is gone, playback is **held** (`DISCONNECTED`).
+- **Held (V3.7):** when no output can be opened (ours vanished with no replacement, the new default refuses to open, or the
+  output keeps failing) the Feeder `_hold`s: it kills ffmpeg, closes the sink, keeps the song and the position, goes to
+  `paused` and sends the message as an `error` event. Nothing then runs. `resume` (the Play button) opens whatever is the
+  default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
+  `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
+- **Recovering a broken or stuck output (V3.7):** `sink.state()` / `sink.error()` are polled in `tick` (PySide6 6.12 cannot
+  deliver `QAudioSink.stateChanged`). A fatal error (`OpenError`, `IOError`, `FatalError`), or sound waiting in the sink
+  with none played for `STALL_SECONDS` (1.5 s), makes `_recover` reopen the default output at the same place and log why.
+  After `MAX_RECOVERIES` (3) reopenings in a row, playback is held with `NOT_RESPONDING`; `RECOVERED_AFTER` (2 s) of sound
+  played after a reopening gives the count back, so a rare hiccup on a busy computer never stops the music. The stall timer
+  only runs while something is waiting in the sink: a slow decoder (nothing to give) is a logged **dropout**, not a stuck
+  output (the sink going idle while sound is still to come is logged as `Sound dropout N`).
+- **Empty songs (V3.7):** a song that ends having given no sound at all, from its start, is an error (`EMPTY`: “x” could not
+  be played: it has no sound in it), so the page skips it like a broken one instead of looping through it with repeat.
+  A seek past the real end (tags say longer) just ends the song.
+- `QtBackend` (created on the sound thread; it imports QtMultimedia, so that loads only on first play):
+  `default_output()` → `Device(id, name, rate)`, `has_output(device)` (still in `QMediaDevices.audioOutputs()`),
+  `open(device, SinkFormat, buffer_bytes)` → `QtSink`.
+  `QtSink` maps Qt's calls to `free`, `buffered`, `write`, `state`, `error`, `suspend`, `resume`,
+  `set_volume`, `close` (stopped and freed on the sound thread). Tests use a fake with the same methods
+  (`tools/player/tests/conftest.py`), driven by a clock the test moves.
+- `AudioOutput(QObject)` (`log=`: where the Feeder's notes go; the page passes `PlayerTab._engine_log`, which writes
+  `Player: …` to the app's log, thread-safe): owns the sound `QThread` (a `QTimer` there calls `tick`). `play`, `pause`,
+  `resume`, `seek`, `set_volume`, `set_eq(gains, on)`, `stop` return at once; the signals `state_changed`, `position_changed`,
+  `ended`, `error`, `device_changed` arrive on the GUI thread. **`close()`** (waits) stops the timer, kills
+  ffmpeg and frees the sink on the sound thread, then ends the thread. The page calls it
+  in `shutdown()` (window close) and imports `output` only in `warm_up` or on the first Play, never before the window is
+  up (start-up rule).
+
+**The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
+both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+*now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
+next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+Artist, Album, Length). The playing song is bold with a teal play mark, which also appears on its folder row. A song that failed is red with
+the reason as a tooltip. The page ends with a status line. Play/pause is the only teal-filled
+button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
+`speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
+
+**The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
+when the window opens). One header row that is always visible: **Show equalizer / Hide equalizer** (a ghost button; the equalizer
+works either way), **EQ off | EQ on** (`Segmented`), the preset menu and **Reset**. The ten `BandSlider`s (hidden at first, not
+remembered between runs) are in a block at most 900 px wide: the dB value above (`+3`, `0`, `−3`; dim at 0) and the frequency below
+(`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
+follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
+across the whole column (the ten columns touch, so it reads as one line), a grey track, a teal bar from 0 dB to the handle, a white
+handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay usable. Whole dB, ±12.
+- **V5.0 bands and limiter.** The header is a `core.flow.FlowRow` (it wraps): Show equalizer, EQ off|on, preset, Reset, **Add band**,
+  **Remove …**, **Standard bands** (these three show only while the sliders are shown: they act on them, and hiding them keeps the
+  row on one line at 960×600), the **Limiter** check box (ticked = on; a check box because a two-part switch made the row wrap and
+  the page scroll at 960×600) and, while the EQ is on and the limiter off, the warning-coloured note "Limiter off: loud parts can
+  distort". The bands are `BandColumn`s (value, `BandSlider`, a `QLineEdit[role="band"]` frequency box), made as needed and reused
+  (column *i* always shows band *i*, low to high), inside `bands_scroll`, a `QScrollArea` that scrolls sideways when the columns
+  (`BAND_MIN_WIDTH` 52, `BAND_MAX_WIDTH` 90 px) do not fit; its height is set to the columns plus the scroll bar only when needed.
+  Under it `band_note` (error colour: a refused frequency) and `rate_note` (warning colour: bands above `MAX_BAND_SHARE` of the
+  output's rate are off there). A typed frequency (`editingFinished`: Enter or leaving the box) is parsed; wrong or taken = note +
+  old text back, nothing sent; else the bands are sorted again and the box keeps the focus if it had it. **Remove** acts on the
+  band last clicked or focused (`_picked`, via an event filter on press and focus-in) and names it ("Remove 1.5 kHz"); Add/Remove
+  are greyed at 20/3 bands with a tooltip saying why (`ADD_FULL`, `REMOVE_FEW`, `REMOVE_PICK`). **Standard bands** reads the
+  current curve at the ten standard frequencies (`interpolate`). Unticking the limiter keeps it on and calls `ask_limiter_off(yes)`:
+  a `QMessageBox` opened with `open()` (never `exec()`), "Turn limiter off" / "Keep it on" (default, escape and focused); `yes()`
+  runs only on "Turn limiter off". Ticking it asks nothing, nor does `set_state` (remembered settings). The limiter box is greyed
+  while the EQ is off. `freqs()`, `limiter()`, `set_state(gains, on, freqs=, limiter=)`; the page sends
+  `set_eq(gains, on, freqs, limiter)`.
+- `EqPanel.changed(gains, on)` is emitted for every change the user makes (slider, preset, Reset, on/off), never for `set_state`
+  (which loads remembered values). The **preset menu** shows the preset the sliders match exactly, else **Custom** (an entry that
+  exists only while it applies), so Reset or moving a slider back onto a preset shows its name again; choosing a preset sets the
+  sliders. Accessible names follow the value (`62 Hz, plus 3 dB`, `250 Hz, minus 5 dB`, `1 kHz, 0 dB`); the menu is
+  `Equalizer preset`, the switch `Equalizer on or off`.
+- The page forwards `changed` to `AudioOutput.set_eq` and starts a 0.4 s timer that saves the settings; on the first Play it
+  sends the current state before the `play` command, so the first song already has it.
+- **Size:** the sliders like 96 px of height but shrink to 56 px. Since V4.7 the list keeps `LIST_MIN_HEIGHT` and the page scrolls
+  when that and the sliders do not fit (a 960×600 window leaves 504 px; a test checks that the list keeps its height and the
+  page scrolls with the sliders shown, and does not with them hidden).
+- **Play buttons elsewhere (V3.55):** `play_files(paths, now)` (called by `window.route_play`) loads the songs like
+  `load`; with `now` they go right after the playing song (`Queue.play_next`) and the first one starts, otherwise they
+  join the end (`Queue.add`) and nothing is interrupted. The other tools' buttons: Download has a narrow last column
+  (`PLAY_COLUMN`) with a Play button per row (only while the file or album folder exists; a playlist's own row plays
+  its songs; never on rows of a Get artwork run, V6.45; `_playable(row)`), Library `play_selected` (plays the saved file, warns about unsaved edits), Convert
+  `play_outputs` (converted files only, button greyed until something is converted), BPM & Key `play_selected`.
+  Each has a right-click Play / Add to queue. Messages go in each page's own status line (no dialogs).
+- **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
+  item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
+  cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
+  sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+- **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
+  newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
+  choosing a folder that has moved or gone away removes it from the list and shows a message.
+- **Playing:** `_ensure_output()` creates the `AudioOutput` in `warm_up()` (V6.05) or on the first Play
+  (`_create_output` is the one place tests replace with a fake sound card) and connects its signals. **`warm_up()`**
+  creates it early: the sound thread loads Qt Multimedia and makes the backend in the background (~70 ms of the first
+  Play before), and the EQ maths start loading if the EQ is on. It never opens the output device (that waits for a song:
+  opening it early can wake Bluetooth headphones and keeps the output busy; the first open still costs ~40 ms on the Mac).
+  Measured (Mac, `perf/open_timing/drive.py`): app open, first song 132 ms EQ off (was 201) and 135 ms EQ on (was 501);
+  cold open 532-549 ms EQ off (was 585-613), 911-932 ms EQ on (was 964-990). Window stall around the warm-up 13-16 ms
+  (EQ off) / ~21 ms (EQ on), 6-9 ms without. Memory: ~+10 MB (Qt Multimedia) early; with the EQ on ~+100 MB peak (numpy,
+  scipy) at ~1 s instead of at the first song. Tried and dropped: importing the EQ maths at the very start of a cold open
+  (window shown 0.35 s later for 30 ms earlier sound: one Python thread runs at a time). Double-click a row = play it. `toggle_play` (button and
+  **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward
+  (`skip`, only while the page is shown) **unless the focused control keeps the key** (`core.widgets.keeps_key`, V4.0: a
+  button reached with Tab keeps Space and the arrows, a slider or folder row keeps Left/Right). **Enter** (and the keypad's)
+  plays the focused song or opens/closes a focused folder row (`_play_current`, a `WidgetShortcut` on the list: Qt on a Mac
+  treats Enter in a list as "rename", so the list's own `activated` signal cannot be used). The seek bar (`SeekSlider`) has
+  `TabFocus` (Tab only, so a click leaves no outline) and its own keys: Left/Right/Down/Up ±5 s, Page Up/Down ±30 s, Home =
+  start, End ignored; each emits `sought` like a mouse release. Its accessible description is "1:05 of 3:40", updated once a
+  second. Previous
+  restarts the song if it has played more than 3 s (`RESTART_AFTER`), else goes to the song before. Seeking past the end
+  is held 0.5 s before it. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
+  and the bar returns to 0:00.
+- **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names **the current** song
+  (it starts with `“<current file name>”`, as the decoder's messages do) that song is marked, and the next one starts; if
+  **every** song in a row fails (`_failures` reaches the list length; only a song that plays to its end resets it) it stops
+  instead of looping. Other problems (no sound output, the output gone or held, ffmpeg missing) do not skip, since the next
+  song would fail the same way; a held output shows as **paused** (Play carries on).
+- **Stale events (V3.7):** events come from the sound thread through queued signals, so one about the previous song can arrive
+  just after Next was pressed. `_song_ended(path)` ignores a path that is not the current song's, and `_error` only blames the
+  current song if the message names it. Without this, a song ending as Next was pressed skipped one song too many.
+- **Connecting:** `device_changed` → `_device_changed(name)`: while connecting the status line names the output
+  ("Connecting to “AirPods Pro”…"); it is cleared once the song plays.
+- **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
+- **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone, or Library's busy message. Library
+  then **selects that song** (also when it was already in the list; `LibraryTab.accept_files` remembers the files given and
+  `select_paths` selects them after loading, opening a closed folder row). The Player has no tag editor of its own.
+- **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
+  seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
+  it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
+- **Big view (V4.9):** **Big view / List view** (a ghost button after Edit tags, **Ctrl+B**, ⌘B; tooltip and accessible name
+  follow the state) switches `big_view`. `_apply_view` hides the small cover and its words, the EQ panel and the list, and shows
+  `big_panel`: a `nowplaying.CoverView` (stretch 1: the largest square its room allows, at the bottom centre; scaled each time
+  from the full-size `QImage`, cached per size, never from a shrunk copy; without a cover a `surface` square with a `line` edge,
+  no text), then `LinesLabel`s for title (`big_title` role, 22 pt), artist (`big`, 14 pt) and album (`big_dim`, 12 pt), centred,
+  at most two lines each, the last ending in "…" (the whole text in the tooltip and the accessible name, "Song playing: …").
+  The add row (`add_row`) is hidden only while the list has songs, so an empty big view still offers Add files…/Add folder…;
+  drops and Ctrl+O work in both views. Transport, seek bar, volume, Edit tags and the status line stay. Remembered as
+  `player.big_view`. `nowplaying.COVER_MIN` (120 px) keeps the 960×600 window from scrolling (a test checks 960×600 and
+  1440×900, also with 30% wider text). The same song starting again (repeat one, Previous) keeps its cover instead of
+  reading it again. The normal view's title and "artist · album" are one-line `LinesLabel`s too (V4.9 fix: a long name made
+  the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
+- **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
+  the volume and calls `AudioOutput.close()`.
+- **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
+  (up to five paths, newest first; V3.8), `big_view` (V4.9, default false), and since V3.65 `eq_on`
+  (default true) and `eq_gains` (ten whole dB values, default all 0); since V5.0 `eq_bands` ([[Hz, dB], …], 3-20 pairs) and
+  `eq_limiter` (default true). `eq_options()` returns `{'on', 'gains', 'freqs', 'limiter'}`: `eq_bands` when valid (sorted; whole Hz
+  20-20,000, all different; gains whole within ±12), else the old `eq_gains` on the standard ten (migration), else flat.
+  `save_eq` writes `eq_bands` and, while the bands are the standard ten, `eq_gains` too (an older version still reads it).
+  `logic.options()` and `logic.eq_options()` always return
+  valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
+  out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
+  after the slider stops, and at once when the window closes.
+- **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the
+  difference is noise). A test starts the whole window in a fresh Python and checks that `PySide6.QtMultimedia`, `scipy`
+  and `tools.player.output` are not loaded.

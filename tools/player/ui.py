@@ -430,7 +430,7 @@ class PlayerTab(QWidget):
         self._update_buttons()
 
     def _append_rows(self, tracks):
-        """Rows for songs just added at the end of the queue, without redrawing the others (V6.2, PERFORMANCE_AUDIT
+        """Rows for songs just added at the end of the queue, without redrawing the others (V6.2, performance audit
         P4: the whole list took ~60 ms at 2,000 songs and ~150 ms at 5,000). The same rows ``_refill`` would make:
         a song from the same folder as the last one joins its folder row."""
         known = len(self._folder_rows)
@@ -539,7 +539,7 @@ class PlayerTab(QWidget):
 
     # ----- playing -----
     def warm_up(self):
-        """Get the sound engine ready before the first Play (V6.05, PERFORMANCE_AUDIT P2): its sound thread loads Qt
+        """Get the sound engine ready before the first Play (V6.05, performance audit P2): its sound thread loads Qt
         Multimedia in the background, and the equalizer's maths start loading too, but only while the EQ is on
         (numpy and scipy take ~50 MB). The output device itself is not opened: that waits for a song, so Bluetooth
         headphones are not woken and the output is not kept busy. The window calls this after it appears."""

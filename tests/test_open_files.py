@@ -121,7 +121,7 @@ def test_a_start_without_files_only_brings_the_window_forward(qtbot, name):
 
 
 def test_a_copy_hands_over_without_loading_qt(qtbot, name):
-    """V5.95 (PERFORMANCE_AUDIT P1): Python's own socket (Mac) or named pipe (Windows) reaches Qt's server."""
+    """V5.95 (docs/performance-audit.md P1): Python's own socket (Mac) or named pipe (Windows) reaches Qt's server."""
     handed, server = single.claim([], name)
     incoming = single.Incoming(server)
     batches = []

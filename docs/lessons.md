@@ -1,0 +1,114 @@
+# Gotchas and lessons learned (section 16)
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
+> the map of which file holds which section is at the end of ARCHITECTURE.md.
+
+## 16. Gotchas and lessons learned
+
+- **Never show a widget before it has a parent** (`setVisible(True)` on a widget not yet in a layout): Qt makes it a
+  window of its own for a moment. The Settings page did this with its "Open audio files" group (~30 ms of every start on a
+  Mac) and, on Windows, its Remove button (V6.1). Call `setVisible` after `addWidget`. `tests/test_app.py` fails if any
+  widget is shown as its own window while `MainWindow` is built. Hiding (`setVisible(False)`) is safe at any time.
+
+- **yt-dlp is slow to start** (~1 s warm, several s cold). Never call it at start-up or on the
+  GUI thread. It was the main cause of the old 4–5 s start-up.
+- **Making start-up faster exposed a race:** the Convert tab's encoder check used to always
+  finish before the window could close (the old Settings page blocked for ~1 s). With a fast
+  start, closing immediately asked "1 job still running?", which hung the tests.
+  Fixed with `ask_before_close=False` and the deleted-row guard in `ActivityPanel`.
+- **Windows sometimes returns `\\?\C:\…` paths** from `resolve()` for busy folders: always use
+  `safety.resolve`.
+- **SoundCloud sets list tracks without titles**: `title_from_link` derives a temporary title;
+  the real one appears once the track downloads.
+- **Links download in parallel**, so rows and results arrive in any order: a test must find a row by its link or file,
+  never by "the last row" (a batch 3 test did, and failed now and then).
+- **yt-dlp "already downloaded"/archive messages** must be recognized (`_ARCHIVE_SKIP`,
+  `_EXISTS`), or rows look like "100%, 0 downloaded" with no explanation.
+- **MP3 fingerprints** hash the bytes between ID3v2 and ID3v1 rather than ffprobe packets,
+  because a cut-off last frame can overlap the ID3v1 tag.
+- **Spotify doesn't show an Explicit badge for local files**, even though the tag is written
+  (the export report says so).
+- **pythonw has no console**: anything that needs output (pytest from Run tests) uses
+  `python.exe`.
+- **BPM: half/double tempo is the classic mistake.** Hi-hats on every 8th note make a 90 BPM
+  song look like 180. The fixes that worked: give low/middle/high sounds an equal say in the
+  onset curve, combine autocorrelation (biased slow) with the Fourier tempogram (biased fast),
+  a prior around 120 BPM, and say "Could also be …" plus the BPM range setting for the rest.
+  A ±1-frame tolerance on the autocorrelation made the coarse guess land several BPM off;
+  the whole-song `_pulse` FFT is what gives 0.01 BPM precision. Made-up test grooves with
+  white-noise hi-hats as loud as the kick are unrealistic (even people hear double time).
+- **numpy is imported only inside the analysis job** (`logic._dsp`), never at start-up
+  (start-up rule) and so the rest of the app works without it.
+- **Packaging as an .exe was considered and declined** (owner only uses it themselves). If
+  ever needed: PyInstaller **one-folder** (one-file would unpack on every start and undo the
+  start-up speed); Run tests won't work in a packaged build.
+- **Qt text sizes differ between Windows and Mac** (1 pt = 1/96 inch vs 1/72): the same style sheet
+  looks about 25% smaller on a Mac. See `theme.scale_points`.
+- **A damaged file decodes short in every program.** A cut-off FLAC decodes to ~6 s in both the
+  source and the converted file, so comparing decoded lengths (as Export does) finds nothing. Only
+  the length the file's header states shows the damage, hence `media.stated_length`. Raw ADTS AAC
+  and MP3s without a length header only have a bitrate *estimate* (ffprobe warns "Estimating
+  duration from bitrate"), which was 1.4 s off for a test file, so those are not compared.
+- **Disk-full and permission errors are OSErrors, not MultitoolErrors.** Before V3.1 one full disk
+  made `run_all` re-raise as a "bug", so the whole batch stopped and finished results never reached
+  the window. `errors.file_problem` now turns the expected ones into plain messages.
+- **Offscreen screenshots on a Mac show text a third too big.** Qt's offscreen platform uses 96 dpi,
+  but the Mac style sheet is scaled by 4/3 for the Mac's 72 dpi. To judge layout from an offscreen
+  `grab()`, rebuild the style sheet with `theme.scale_points(theme.build_qss(theme.PALETTE), 1.0)`:
+  that matches both a real Mac and Windows at 100 %. (An audit made from inflated pictures can report
+  clipping that a real window at 1440×900 doesn't have; it appears only when the window is narrower.)
+- **Page widths (V3.3, real size):** Download needed ~1150 px for its control row, Convert ~975,
+  Library ~970, Settings ~1000 px of *height* (hence its scroll area). A 960×600 window leaves about 694 × 504 px for a
+  page. V4.7: Download's controls are two rows, button rows that can grow use `core.flow.FlowRow` (they wrap), Library
+  and the Player scroll, and `tests/test_layout.py` checks that every button on every page is drawn whole at 960×600 (it
+  measures with the style sheet at real scale). V4.8: GitHub's Windows check found that Windows text is wider: Convert's and BPM &
+  Key's button rows kept the window from shrinking below ~1000 px there. Their rows wrap now, and a test repeats the check with
+  the text 30% wider (`scale_points(..., 1.3)`), which the batch 8 pages fail.
+- **A `QStackedWidget` is as tall as its tallest page**, so the Activity splitter can only take what every page can spare.
+- **python.org Python on a Mac has no trusted certificates** until its "Install Certificates" step is
+  run, so `urllib` https requests fail with CERTIFICATE_VERIFY_FAILED (artwork broke, Windows fine).
+  `system.ssl_context()` falls back to macOS's own `/etc/ssl/cert.pem`. Never turn verification off.
+- **PySide6 6.12 audio quirks:** `QAudioSink.stateChanged` cannot be connected (poll `state()` instead),
+  and `sink.error()` is not the same enum type as `QAudio.Error`, so `sink.error() != QAudio.Error.NoError`
+  is always True: compare `sink.error().name`. Both found while building the Player (phases 0 and 1).
+- **Sound outputs fail quietly (Player, V3.7).** Qt keeps "playing" to an output that went away, with no error (phase 0), so
+  the app follows the system's default itself, checks `has_output` when there is no default, and treats sound sitting in the
+  output for 1.5 s as a stuck output. Only count that time while sound is actually waiting: the first version also counted the
+  time the decoder had nothing to give, so the first refill after a slow moment looked "stuck" and reopened the output (a test
+  caught it).
+- **Events from the sound thread can be about the previous song.** They arrive through queued signals, so an "ended" or an
+  error sent just before Next was pressed reaches the page after it. Check that the event is about the current song before
+  acting on it (`PlayerTab._song_ended`, `_error`).
+- **A song with no sound "ends" at once.** Without a check, repeat-all through such files would loop forever, so a song that
+  gives no sound from its start is an error (`output.EMPTY`) and goes through the page's "every song failed" stop.
+- **Importing scipy freezes whatever thread does it** (~0.3 s warm, seconds the first time after an install). The Player's
+  equalizer is therefore imported on a plain thread when the sound output is created, never on the GUI thread and never
+  mid-song; and the page reads the bands and presets from `eq_presets.py` (no scipy) so the window opens without it.
+- **A window shortcut on a plain key takes it from the focused control** (Qt asks the shortcut first): Space from a button, arrows from a slider or folder row. Use `widgets.add_shortcut` (it installs the guard) and teach `keeps_key` about new control types; send test keys to the focused widget, not the window (`QTest.keyClick(window, …)` skips the focus widget and hides this bug).
+- **Qt gives the opening focus to the first button it finds** (it was Activity); with the focus ring that showed at start-up. The window now takes the focus itself.
+- **A test that adds a job to a window must pass `ask_before_close=False`** (or finish the job), else closing the test window opens "cancel running jobs?" and the test hangs.
+- **A list of "everything this page ever made" outlives the list on screen.** Download's `finished_files` and Convert's
+  `outputs` survived Clear, so Send to Library sent files from runs no longer shown. Keep results on the rows themselves.
+- **A cancelled Job hands `None` to `on_done`** even when its function returned (export_many does after Cancel): read
+  `job.result` when the state is Cancelled.
+- **A window opened with `open()` and no parent is deleted at once** (Python holds the only reference, and the function returns):
+  nothing appears. `widgets.keep_until_closed` keeps it until it closes. `open()` rather than `exec()` also keeps tests from hanging.
+- **Never "fix" a missing path by creating it.** `show_in_explorer` used to `mkdir` any path that was not a file so its button
+  "always worked"; a deleted song then became an empty folder of the same name. Create only standard output folders, through the guard.
+- **A `QLabel`'s accessible name replaces its text** for screen readers: only set one when it carries the whole message (the program check results do), never on a label whose text changes.
+- **Apps opened from Finder don't get Homebrew's PATH**, and neither do the programs they start
+  (yt-dlp needs deno): fix PATH in the app itself (`system.add_program_dirs`).
+- **A path with spaces can't be a script's `#!` line**, so `_pip_python` only follows shebangs it can
+  split on spaces; otherwise the update message gives the terminal command.
+- **A failed Job emits `finished(None)` as well as `failed(message)`** (V5.1): an `on_done` that does not check for `None`
+  overwrites the error the `on_failed` just showed (Settings → Open audio files did, a test caught it).
+- **Library & Tags shows a "Skipped files" message box** (`QMessageBox.information`, it waits) when it is handed something it
+  cannot read; a test that sends it such a file must replace that box, or it hangs.
+- **Explorer starts the app once per selected file** for a command-line verb (V5.1), all at the same moment: anything done at
+  start-up before the window (the hand-over) must be quick and safe to run 100 times at once (`app/single.py`, a lock file).
+- **A scroll area sizes its page by the *preferred* height once anything on the page wraps** (V5.0, found by GitHub's Windows run):
+  `QScrollArea` with `widgetResizable` asks the page's `heightForWidth`, which a box layout answers with its parts' preferred
+  heights, so a list that could shrink to its minimum made the page scroll instead. The Player's page (`ui._Content`) answers
+  with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
+- **Copies of the app that Explorer starts together do not arrive together** on a slow or busy computer (V5.3–5.4, GitHub's Windows
+  machine): never assume one batch per selection. Later parts must join the queue, not interrupt (`Incoming` `more`).
