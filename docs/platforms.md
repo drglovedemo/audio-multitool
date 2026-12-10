@@ -1,0 +1,51 @@
+# Windows and macOS: what differs (section 15)
+
+> Moved out of ARCHITECTURE.md on 10 December 2026 to keep that file short. Section numbers are the old ones;
+> the map of which file holds which section is at the end of ARCHITECTURE.md.
+
+## 15. Windows and macOS: what differs
+
+One codebase for both (done in V2.9). Differences are kept in `core/system.py` (`IS_MAC`,
+`IS_WINDOWS`, `FILE_MANAGER`, `ALT_KEY`, `COOKIE_BROWSERS`, `DENO_INSTALL`, `app_data_dir`, `add_program_dirs`,
+`set_mac_app_name`, `LSREGISTER`) or guarded by `os.name`.
+
+| Spot | Windows | macOS |
+|---|---|---|
+| Start | `run.pyw` / `.lnk` (`app/shortcut.py`) | `Audio Multitool.app` made by `app/shortcut.py` (needs `iconutil`) |
+| `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
+| Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
+| `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
+| `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
+| Finding programs | PATH | PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
+| `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |
+| `core/theme` | Segoe UI, pt sizes as written, icon font | system font, pt x 4/3, drawn icons (`core/icons.py`) |
+| `downloader.logic.update_ytdlp` | `yt-dlp -U` | same, but if yt-dlp says it came from pip, runs `<its Python> -m pip install -U yt-dlp` (Python read from the script's first line); otherwise shows the command |
+| Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
+| Settings → program Browse filter | `*.exe` first | All files |
+| Hint text | Alt, Explorer | Option, Finder |
+| Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details), Ctrl+B (Player big view); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I, ⌘B (tooltips use the native spelling); the others are plain keys |
+| Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
+| https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
+| Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
+| GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
+| Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
+| `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
+| `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
+| Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
+| Player sound output (`tools/player/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Owner's outputs: DT 900 PRO X headphones and a Behringer UMC202HD interface (phase 0 moved between them by ear). Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del MacBook Pro"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
+
+**Mac setup:** `brew install python ffmpeg yt-dlp deno`, `python3 -m venv .venv`,
+`.venv/bin/python -m pip install -r requirements.txt`, `.venv/bin/python -m app.shortcut --desktop`,
+then Settings → Advanced → Run tests (steps are in README.md).
+
+**Mac notes**
+- Homebrew's ffmpeg has **no `libvorbis`**. Convert hides the Ogg Vorbis preset when the encoder
+  is missing (`Engine.presets` filters by what ffmpeg has). `conftest.py` makes the test `.ogg`
+  with ffmpeg's own `vorbis` encoder (`-strict -2`) in that case.
+- The Dock/menu bar name is fixed in memory (`set_mac_app_name` edits the main bundle's
+  `CFBundleName` through the Objective-C runtime with ctypes). It runs inside Python's own
+  `Python.app`, so macOS knows it by Python's bundle id; the name and icon are the only things changed.
+- The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
+  The Python path inside it is fixed when it is made.
+- Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). Not done: a
+  packaged, standalone Mac app.

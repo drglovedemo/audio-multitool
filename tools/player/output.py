@@ -10,7 +10,7 @@ Three layers, so most of it can be tested without a sound card:
 - ``AudioOutput`` (Qt): owns the sound thread (a ``QThread`` with a ``QTimer`` calling ``tick``)
   and turns the Feeder's events into Qt signals for the page.
 
-Phase 0 findings this follows (PLAYER_ROADMAP.md): the sink is created, fed and freed on the sound
+Phase 0 findings this follows (docs/player-roadmap.md): the sink is created, fed and freed on the sound
 thread; its state is polled (PySide6 6.12 cannot deliver ``stateChanged``); Qt keeps playing to a
 device after the system switched away from it, so the Feeder restarts the sink on the new default.
 

@@ -189,4 +189,4 @@ On a Mac:
 
 The ordinary run skips online tests; add `--online` without `-m online` to run everything, including real downloads. Tests need ffmpeg, ffprobe and yt-dlp on PATH, even if you set their paths in the app. They use temporary settings and test sounds, leaving your music and real settings alone. Allow roughly a minute on the Mac; timing varies by computer.
 
-GitHub also runs the offline tests on Windows and macOS for every push and pull request (the repository's **Actions** tab shows the result). Current results and known problems are recorded in [ARCHITECTURE.md, section 12](ARCHITECTURE.md#12-tests).
+GitHub also runs the offline tests on Windows and macOS for every push and pull request (the repository's **Actions** tab shows the result). Current results and known problems are recorded in [docs/tests.md](docs/tests.md).
