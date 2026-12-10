@@ -71,15 +71,48 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
 
+## Packaged app (no Python needed)
+
+GitHub builds a ready-to-run copy for Windows and Mac from every change. It needs no Python and no `.venv`, but it does
+need the same three programs as the source version: **ffmpeg** (with ffprobe), **yt-dlp** and **Deno** (installed as in
+step 3 of the Windows setup or step 1 of the Mac setup below; Settings → Programs finds them or lets you choose them).
+It uses the same settings, download history and output folder as the source version.
+
+**Download:** on GitHub, open the repository → **Actions** → **Build apps** → the newest run with a green tick → under
+**Artifacts**, click **Audio-Multitool-Windows** or **Audio-Multitool-Mac** (you must be signed in to GitHub). Builds
+are kept for 30 days.
+
+**Windows**
+1. Right-click the downloaded `Audio-Multitool-Windows.zip` → **Properties** → tick **Unblock** → OK. (This stops the
+   "Windows protected your PC" warning.)
+2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs\Audio Multitool` as the folder → **Extract**.
+3. Double-click **Audio Multitool.exe** in that folder. If Windows still says "Windows protected your PC": **More info →
+   Run anyway**. To keep it handy, right-click the .exe → **Pin to Start**, or **Show more options → Send to → Desktop
+   (create shortcut)**.
+4. To update later: Quit the app (tray icon → Quit), delete the files in that folder, and extract the new download
+   there. Your settings stay.
+
+**Mac**
+1. Double-click the downloaded `Audio-Multitool-Mac.zip` (Safari may already have opened it), then double-click the
+   `Audio-Multitool-<version>-mac.zip` inside it. Drag **Audio Multitool.app** to **Applications**.
+2. Double-click it in Applications. The app is not signed by Apple (that needs a paid Apple Developer account), so macOS
+   refuses it the first time: click **Done**. Open **System Settings → Privacy & Security**, scroll down to
+   "Audio Multitool was blocked…", click **Open Anyway** and enter your password. After that it opens normally.
+   (On macOS 14 or older: right-click the app → **Open** → **Open** instead.)
+
+**What is different from the source version:** Settings → Advanced → Run tests is off (GitHub tested the build), and
+the command-line tools are not included. Start with Windows and "Open with" work, but only one copy can have them: press
+**Set up** (or turn Start with Windows off and on) in the copy you want to use. Details: [docs/packaging.md](docs/packaging.md).
+
 ## Setup (Windows)
 
-1. Install **Python 3.14 or 3.15** from [python.org](https://www.python.org/) (the automated checks use 3.14). Enable **Add Python to PATH** if the installer offers it.
+1. Install **Python 3.15** from [python.org](https://www.python.org/) (the version in `.python-version`; GitHub's checks use the same). Enable **Add Python to PATH** if the installer offers it.
 2. Open the project folder in File Explorer. Click the address bar, type `powershell`, and press Enter. Create the project's private Python environment and install its packages:
    ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   py -3.15 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
    ```
-   These commands use this project's packages without affecting other projects. You do not need to activate the environment.
+   These commands use this project's packages without affecting other projects. You do not need to activate the environment. `requirements-lock.txt` installs exactly the package versions that were tested together.
 3. Install the external programs:
    ```powershell
    winget install Gyan.FFmpeg
@@ -106,13 +139,13 @@ To start with the console visible (to see errors), run this from the project fol
 
 1. Install [Homebrew](https://brew.sh/) if you don't have it, then in Terminal:
    ```bash
-   brew install python ffmpeg yt-dlp deno
+   brew install python@3.15 ffmpeg yt-dlp deno
    ```
-   Use Python 3.12–3.15; the Mac development environment and automated checks use 3.14. Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
+   Use Python 3.15 (the version in `.python-version`; GitHub's checks use the same). Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
 2. In Terminal, type `cd ` (with a space), drag the project folder from Finder into Terminal, and press Enter. Then set up its own Python environment:
    ```bash
-   python3 -m venv .venv
-   .venv/bin/python -m pip install -r requirements.txt
+   python3.15 -m venv .venv
+   .venv/bin/python -m pip install -r requirements-lock.txt
    ```
 3. Make the double-click app:
    ```bash
@@ -163,6 +196,7 @@ On a Mac, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. The Play
 
 ```
 app/      the window: sidebar, Activity log, Settings
+packager/ builds the packaged app (PyInstaller); see docs/packaging.md
 core/     shared code: settings, safe output, ffmpeg/yt-dlp runner, tags, jobs, parallel runs, theme
 tools/    one folder per tool (downloader, library, converter, analyzer = BPM & Key, player)
           each has logic.py (the work), ui.py (its page) and tests/

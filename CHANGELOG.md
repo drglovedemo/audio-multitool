@@ -9,6 +9,27 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.15 — 10 December 2026
+
+**A ready-to-run app for Windows and Mac**, no Python or setup needed (the programs ffmpeg, yt-dlp and Deno are still
+needed, as before). GitHub builds it from every change: Actions → Build apps → Artifacts. Steps to download and start it
+are in README.md under "Packaged app".
+
+- Windows: a folder with **Audio Multitool.exe**. Mac: **Audio Multitool.app**. Both start as fast as the version you use
+  now (measured on your PC: window up in 0.64 s).
+- It uses the same settings, download history and output folder as the version you run from the project folder.
+- Start with Windows, "Open with", the tray, one running copy and Update yt-dlp work in it. Only one copy of the app can
+  have Start with Windows and "Open with": press Set up (or turn Start with Windows off and on) in the copy you use.
+- Settings → Advanced → Run tests is off in the packaged app (it has no test files); GitHub checks every build instead.
+- The Mac app is not signed by Apple (that needs a paid developer account): the first time, macOS blocks it and you
+  allow it once in System Settings → Privacy & Security → Open Anyway.
+
+**Exact package versions.** Installing the app's Python packages now uses `requirements-lock.txt`, the versions that were
+tested together, so a new install can't pick up an untested version. The PC, the Mac and GitHub all use **Python 3.15**
+(your PC already does; the Mac needs a new `.venv`, see README.md).
+
+---
+
 ## V7.05 — 10 December 2026
 
 New in Settings → **Start and close**:

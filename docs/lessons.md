@@ -39,9 +39,13 @@
   white-noise hi-hats as loud as the kick are unrealistic (even people hear double time).
 - **numpy is imported only inside the analysis job** (`logic._dsp`), never at start-up
   (start-up rule) and so the rest of the app works without it.
-- **Packaging as an .exe was considered and declined** (owner only uses it themselves). If
-  ever needed: PyInstaller **one-folder** (one-file would unpack on every start and undo the
-  start-up speed); Run tests won't work in a packaged build.
+- **Packaging** was declined at first, then done in V7.15 (`docs/packaging.md`): PyInstaller **one-folder** (one-file
+  would unpack on every start and undo the start-up speed); Run tests can't work in a packaged build (no Python or test
+  files), so GitHub starts each build with a start-up check instead. Tools are found by name at run time, so PyInstaller
+  must be told about every module (`packager/recipe.app_modules`), or a tool silently goes missing from the build.
+- **Python versions differ in start-up speed** (V7.15, owner's PC, fresh environments in the same folder): the source
+  version opened its window ~0.25 s faster on 3.15 than on 3.14; that decided the pin (`.python-version`). Measure with
+  `packager/check.py --times 5` before changing it.
 - **Qt text sizes differ between Windows and Mac** (1 pt = 1/96 inch vs 1/72): the same style sheet
   looks about 25% smaller on a Mac. See `theme.scale_points`.
 - **A damaged file decodes short in every program.** A cut-off FLAC decodes to ~6 s in both the
