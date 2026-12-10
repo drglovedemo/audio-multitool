@@ -4,7 +4,8 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.05 (10 December 2026: Settings → Start and close: tray icon, close to tray, Start with Windows).
+Last updated: V7.2 (10 December 2026: packaged app for Windows and Mac built by GitHub; locked package versions;
+one Python version, 3.15; hand-over connection crash fixed).
 
 ---
 
@@ -17,8 +18,9 @@ Last updated: V7.05 (10 December 2026: Settings → Start and close: tray icon, 
   each other; they talk through `core/bus.py`.
 - **Ground rules (section 4):** source files are never changed; every file the app writes goes through `OutputGuard`
   (`core/safety.py`) and never overwrites; slow work runs in background jobs; start-up stays fast.
-- **Run and test:** use the project's `.venv` (`.\.venv\Scripts\python.exe` on Windows, `.venv/bin/python` on Mac).
-  `python -m pytest -q`; GitHub runs the offline tests on Windows and macOS.
+- **Run and test:** use the project's `.venv` (`.\.venv\Scripts\python.exe` on Windows, `.venv/bin/python` on Mac),
+  Python 3.15 (`.python-version`), packages from `requirements-lock.txt`. `python -m pytest -q`; GitHub runs the offline
+  tests on Windows and macOS and builds the packaged app (`packager/`, `docs/packaging.md`).
 - **Making a change:** section 13. Details of any part: read the matching `docs/` file (section 17) only when needed.
 
 ---
@@ -39,9 +41,10 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 
 **External programs** (PATH or Settings): `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at
 each start, ~1 s cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only
-checks it exists). **Python packages** (`requirements.txt`, minimums, not locked): `PySide6>=6.12`, `mutagen>=1.48`,
-`numpy>=2.0` (imported lazily), `scipy>=1.18` (Player EQ only, never at start-up); tests: `pytest>=9.2`, `pytest-qt>=4.5`.
-Developed on Python 3.15 (Windows) and 3.14 (Mac); GitHub checks 3.14. Each system uses its own project `.venv`.
+checks it exists). None of them is bundled in the packaged app (`docs/packaging.md` section 3). **Python packages**
+(`requirements.txt` says what and why; `requirements-lock.txt` pins the exact tested versions and is what gets installed):
+PySide6, mutagen, numpy (imported lazily), scipy (Player EQ only, never at start-up); tests: pytest, pytest-qt.
+**One Python version** for both computers and GitHub: `.python-version` (3.15). Each system uses its own project `.venv`.
 
 ---
 
@@ -57,6 +60,8 @@ Developed on Python 3.15 (Windows) and 3.14 (Mac); GitHub checks 3.14. Each syst
 | Hidden in the tray | `python run.pyw --background` (what Start with Windows runs; shows the window if there is no tray) |
 | Command line, no window | `python -m tools.downloader|library|converter|analyzer --help` (the Player has no CLI) |
 | Tests | `python -m pytest -q` (`--online` adds real downloads); or Settings → Advanced → Run tests |
+| Packaged app (no Python) | GitHub → Actions → Build apps → Artifacts; `Audio Multitool.exe` / `Audio Multitool.app` (README) |
+| Build or check it yourself | `python packager/build.py`; `python packager/check.py [program] --times 5` (start check + timing) |
 
 `python` means the project's interpreter (`.venv/bin/python` or `.\.venv\Scripts\python.exe`), run from the project
 root. Full setup steps are in README.md. `run.pyw` only adds the project folder to `sys.path` and calls `app.main.main()`.
@@ -68,6 +73,9 @@ root. Full setup steps are in README.md. `run.pyw` only adds the project folder 
 ```
 audio-multitool/
 ├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
+├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
+├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
+│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
 ├── README.md                Owner-facing overview and setup (Windows and Mac)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
@@ -77,8 +85,9 @@ audio-multitool/
 ├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
-├── .github/workflows/tests.yml  Tests on windows-latest and macos-latest (Python 3.14, ffmpeg + yt-dlp)
-├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico   Generated locally; not in git
+├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
+│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days)
+├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window
 │   ├── main.py              main(): hand-over, QApplication, theme, MainWindow, event loop
@@ -91,7 +100,9 @@ audio-multitool/
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
 │   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
 │   ├── tray.py              Tray icon (Show / Quit) while "close to tray" is on or after a hidden start
-│   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background
+│   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
+│   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen)
+│   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   └── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
 │
 ├── core/                    Shared by every tool; tools import only from here
@@ -203,6 +214,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
+| Packaged app | Wherever the owner puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
 | Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |
@@ -229,10 +241,11 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V6.5, Mac): **979 passed, 9 skipped**. A hanging test usually means a modal dialog opened in
-  the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
+- Latest full local run (V7.15, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+  opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
-  `--online`), the look of the app (checked by eye). Full history and known flaky cases: `docs/tests.md`.
+  `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
+  it off-screen; `docs/packaging.md` section 7). Full history and known flaky cases: `docs/tests.md`.
 
 ---
 
@@ -245,6 +258,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
   without asking; never merge a red run. Doc-only changes merge without waiting for the run.
 - Line endings **LF** (`.gitattributes`); Python's `write_text` on Windows writes CRLF, so write bytes.
+- **Package versions:** change `requirements-lock.txt` (and `packager/requirements-build.txt`) together with
+  requirements.txt, as in `docs/packaging.md` section 1; GitHub's tests and builds must pass on both systems.
 
 ---
 
@@ -268,7 +283,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 One codebase. Differences live in `core/system.py` or behind `os.name`: start-up (AppUserModelID vs Mac app name and
 Homebrew PATH), "Open with" (registry vs document types), cancel (`taskkill /T` vs process groups), settings folder,
-fonts and icons, key names (Ctrl vs ⌘), sign-in browsers (+ Safari on Mac). Homebrew's ffmpeg has no `libvorbis`
+fonts and icons, key names (Ctrl vs ⌘), sign-in browsers (+ Safari on Mac), the packaged app (folder + .exe vs .app). Homebrew's ffmpeg has no `libvorbis`
 (the Ogg Vorbis preset hides itself). Full table and Mac notes: `docs/platforms.md`. Don't break Windows when changing it.
 
 ---
@@ -292,3 +307,4 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
 | [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
 | [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
+| [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, Mac signing, the lock and Python version |

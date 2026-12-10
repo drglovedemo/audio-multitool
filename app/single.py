@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import weakref
 from pathlib import Path
 
 from PySide6.QtCore import QDir, QEvent, QLockFile, QObject, QTimer, Signal
@@ -38,6 +39,21 @@ LOCK_MS = 10000                 # waiting for the other copies starting at the s
 def in_order(paths) -> list[str]:
     """The paths without repeats, in a sensible order (see ``natural_key``)."""
     return sorted(dict.fromkeys(str(p) for p in paths), key=natural_key)
+
+
+def weakly(method):
+    """A handler that calls ``method`` while its object exists, without keeping that object alive (V7.2).
+
+    A finished connection's handlers used to hold the last reference to ``Incoming``. Deleting the connection
+    (``deleteLater``) then freed ``Incoming``, which deleted its server, which deleted the same connection a second
+    time, in the middle of its first deletion: a crash (GitHub's Mac tests, V7.15; docs/lessons.md)."""
+    owner, function = weakref.ref(method.__self__), method.__func__
+
+    def call(*args):
+        target = owner()
+        if target is not None:
+            function(target, *args)
+    return call
 
 
 def send(name: str, paths) -> bool:
@@ -155,11 +171,12 @@ class Incoming(QObject):
         return False
 
     def _accept(self):
+        read, closed = weakly(self._read), weakly(self._closed)      # never ``self`` itself: see ``weakly``
         while self.server.hasPendingConnections():
             connection = self.server.nextPendingConnection()
             self._buffers[id(connection)] = b''
-            connection.readyRead.connect(lambda c=connection: self._read(c))
-            connection.disconnected.connect(lambda c=connection: self._closed(c))
+            connection.readyRead.connect(lambda c=connection: read(c))
+            connection.disconnected.connect(lambda c=connection: closed(c))
             if connection.bytesAvailable():
                 self._read(connection)
 

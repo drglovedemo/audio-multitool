@@ -1,12 +1,14 @@
 """Start with Windows (V7.05): one value in the user's own "Run" list (HKEY_CURRENT_USER, no admin rights), named
-"Audio Multitool", that starts this project's pythonw.exe with ``run.pyw --background``: the app starts hidden in the
-tray at sign-in, so a song opened later plays at once. Turning it off deletes that value only. Windows only.
+"Audio Multitool", that starts this project's pythonw.exe with ``run.pyw --background`` (a packaged build: its own
+program with ``--background``, V7.15): the app starts hidden in the tray at sign-in, so a song opened later plays at
+once. Turning it off deletes that value only. Windows only.
 No Qt here; the registry is passed in (tests use a fake one, ``default_registry`` is replaced in conftest.py)."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from .fileassoc import ROOT, Value
+from . import launch
+from .fileassoc import Value
 
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
 NAME = 'Audio Multitool'
@@ -18,13 +20,13 @@ def default_registry():
     return WindowsRegistry()
 
 
-def command(pythonw: Path, script: Path) -> str:
-    return f'"{pythonw}" "{script}" {FLAG}'
+def command(program: Path, script: Path | None = None) -> str:
+    return launch.command_line(program, script, FLAG)
 
 
 def this_command() -> str:
-    from .shortcut import pythonw
-    return command(pythonw(), ROOT / 'run.pyw')
+    """The command for this copy: the project's pythonw.exe + run.pyw, or the packaged app's own program."""
+    return command(*launch.program())
 
 
 def state(registry=None) -> str:

@@ -269,6 +269,10 @@ class SettingsPage(QWidget):
         self.test_details.setAccessibleName('Details of the test results')
         self.test_details.setVisible(False)
         grid.addWidget(self.test_details, 2, 4, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        if selftest.unavailable():                 # a packaged build (V7.15): no Python or test files inside it
+            for control in (self.test_suite, self.test_online, self.test_button):
+                control.setEnabled(False)
+            self.test_result.setText(selftest.unavailable())
         layout.addWidget(box)
 
         # --- created files ---
