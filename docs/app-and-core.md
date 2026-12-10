@@ -214,6 +214,9 @@ Group boxes, top to bottom:
 
 ### `app/single.py` (V5.1): one running copy
 - `server_name()`: from `app/handover.py` (V5.95).
+- V7.2: a connection's `readyRead`/`disconnected` handlers reach `Incoming` through `weakly(...)` (a weak reference), never
+  `self`: holding `Incoming` there made deleting a closed connection free `Incoming` → its server → the same connection
+  again (crash). `tests/test_open_files.py` repeats that in its own process.
 - `claim(paths)`: takes a `QLockFile` in the temp folder (copies starting together take turns; stale after 10 s), tries
   `send(name, paths)` (a `QLocalSocket`: Unix socket on a Mac, named pipe on Windows; one JSON line carrying `files` and the sender’s `started` timestamp, then
   waits up to 3 s for "ok"); if nobody answers it removes a crashed copy's socket and listens (`QLocalServer`, user-only

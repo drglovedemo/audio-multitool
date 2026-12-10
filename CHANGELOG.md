@@ -9,6 +9,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.2 — 10 December 2026
+
+- Fixed a rare crash in the part of the app that receives songs from a second copy (when you open songs while the app
+  is already running). It could happen when that part was being closed while a hand-over connection was still being
+  cleaned up. GitHub's Mac tests found it; it was not caused by the move to Python 3.15 (it happened on 3.14 too).
+  In normal use that part stays open as long as the app, so you are unlikely to have met it.
+
+---
+
 ## V7.15 — 10 December 2026
 
 **A ready-to-run app for Windows and Mac**, no Python or setup needed (the programs ffmpeg, yt-dlp and Deno are still

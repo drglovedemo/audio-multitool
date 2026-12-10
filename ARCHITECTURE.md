@@ -4,8 +4,8 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.15 (10 December 2026: packaged app for Windows and Mac built by GitHub; locked package versions;
-one Python version, 3.15).
+Last updated: V7.2 (10 December 2026: packaged app for Windows and Mac built by GitHub; locked package versions;
+one Python version, 3.15; hand-over connection crash fixed).
 
 ---
 

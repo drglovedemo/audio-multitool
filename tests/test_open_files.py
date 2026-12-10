@@ -160,6 +160,63 @@ def test_the_fast_hand_over_finds_qts_socket(qtbot, name):
     server.close()
 
 
+# V7.2: GitHub's Mac tests crashed when a test's Incoming was gone but one of its connections was still being deleted.
+# Run in its own Python, so the bug coming back fails this test instead of crashing the whole run.
+OUTLIVE = '''
+import gc, sys
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication
+from app import single
+app = QApplication([])
+server = QLocalServer()
+assert server.listen(sys.argv[1])
+incoming = single.Incoming(server)
+del server
+client = QLocalSocket()
+client.connectToServer(sys.argv[1])
+assert client.waitForConnected(2000)
+client.write(b'{"files": []}\\n')
+client.flush()
+client.waitForBytesWritten(2000)
+for _ in range(200):
+    app.processEvents()
+    if client.waitForReadyRead(10):
+        break
+assert bytes(client.readAll()) == b'ok\\n'
+del incoming                       # only the open connection is left: deleting it must not free anything twice
+gc.collect()
+client.disconnectFromServer()
+for _ in range(200):
+    app.processEvents()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+print('done')
+'''
+
+
+def test_a_connection_closing_after_its_receiver_is_gone_does_not_crash(name):
+    done = subprocess.run([sys.executable, '-c', OUTLIVE, name], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                          env=dict(os.environ, QT_QPA_PLATFORM='offscreen'))
+    assert done.returncode == 0 and done.stdout.strip() == 'done', (done.returncode, done.stderr[-2000:])
+
+
+def test_connection_handlers_do_not_keep_their_receiver_alive(qtbot):
+    import gc
+    import weakref
+    calls = []
+    incoming = single.Incoming()
+    incoming.wake.connect(lambda: calls.append('woken'))
+    handler = single.weakly(incoming._closed)
+    gone = weakref.ref(incoming)
+    handler(SimpleNamespace(deleteLater=lambda: calls.append('deleted')))
+    assert calls == ['deleted']                          # works while the receiver exists
+    del incoming
+    gc.collect()
+    assert gone() is None                                # the handler did not keep it alive
+    handler(SimpleNamespace(deleteLater=lambda: calls.append('again')))
+    assert calls == ['deleted']                          # and does nothing once it is gone
+
+
 def test_a_copy_that_crashed_does_not_block_the_next_start(qtbot, name):
     handed, server = single.claim([], name)
     server.close()                                                # nobody answers any more
