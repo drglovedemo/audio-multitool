@@ -280,10 +280,11 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 13. Versions, changelog and git
 
-- Version in `core/__init__.py` (`__version__`), shown in the window title. **+0.05** tiny fix, **+0.1** noticeable
-  change in one part, **+1** big change to major parts. **Only code changes bump the version**; doc-only changes keep it.
+- Version in `core/__init__.py` (`__version__`), **semver since 8.0.0** (PATCH fix, MINOR feature, MAJOR breaking),
+  shown as `v.8.0.0` in the window title (`core.shown_version`). 7.75 and earlier counted in hundredths; the updater
+  (`releases.version_key`) reads both. **Only code changes bump the version**; doc-only changes keep it.
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what the owner will notice).
-- Commit messages start with the version (`V2.7: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
+- Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
   without asking; never merge a red run. Doc-only changes merge without waiting for the run.
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest

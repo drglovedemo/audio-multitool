@@ -5,7 +5,7 @@ without touching the code; English only for now. Words in braces are filled in b
 
 # ----- Settings → Updates -----
 GROUP_TITLE = 'Updates'
-THIS_VERSION = 'Version {version}'
+THIS_VERSION = 'This copy: {version}'
 SOURCE_COPY = ('This copy runs from the project folder and is updated with git (git pull in that folder), not '
                'from here.')
 NO_DOWNLOADS_HERE = 'There is no ready-made Audio Multitool for this computer, so it cannot update itself here.'
