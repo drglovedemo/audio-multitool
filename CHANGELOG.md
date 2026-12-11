@@ -9,6 +9,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.65 — 11 December 2026
+
+- The mini player has no title bar any more, and its corners are rounded.
+- To move it, drag it by any empty spot (the cover and the song's name work too).
+- Close it with the **×** in its top-right corner, with Esc, or with Ctrl+Shift+M (⇧⌘M on a Mac).
+
+---
+
 ## V7.55 — 11 December 2026
 
 **A mini player.**

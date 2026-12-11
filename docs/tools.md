@@ -595,7 +595,11 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
 - **Mini player (V7.55, `mini.py`, every text in `mini_texts.py`):** `MiniPlayer(tab)`, a `QWidget` with no parent and
   `Qt.Tool | WindowStaysOnTopHint` (off the taskbar/Dock, stays while the main window is minimised or in the tray;
-  `WA_MacAlwaysShowToolWindow` so a Mac does not hide it when another app is in front). Built by
+  `WA_MacAlwaysShowToolWindow` so a Mac does not hide it when another app is in front). V7.65: also
+  `FramelessWindowHint` + `WA_TranslucentBackground`; `paintEvent` draws the rounded panel (`RADIUS` 10, `surface`,
+  `border` line); a left press on an empty spot (labels and the cover take no clicks) calls
+  `windowHandle().startSystemMove()`, or moves it by hand in `mouseMoveEvent` where that returns False; `close_button`
+  (× icon `close`, next to the title) closes it. Built by
   `PlayerTab.show_mini_player()` the first time (Mini player button after Big view, `MINI_KEYS` Ctrl+Shift+M / ⇧⌘M, the
   tray menu through `MainWindow.mini_player_entry()`), then kept hidden; `toggle_mini_player()` opens/closes it.
   It owns no state: its buttons call the page's `toggle_play`/`previous`/`next`/`seek`/`skip`, its volume slider sets the
@@ -606,7 +610,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   Left/Right ±5 s, Ctrl+Left/Right previous/next, Up/Down volume ±5, Esc and Ctrl+Shift+M close. Place: saved on every
   close as `player.mini_pos` [x, y]; reopened there only if its top 30 px are mostly on an attached screen
   (`mini.on_a_screen`), else 24 px from the primary screen's bottom-right. Fixed 380 px wide, height from its contents.
-  `shutdown()` closes and deletes it. Tests: `tests/test_mini.py` (10) and the tray entry in `tests/test_tray_autostart.py`.
+  `shutdown()` closes and deletes it. Tests: `tests/test_mini.py` (12) and the tray entry in `tests/test_tray_autostart.py`.
 - **Closing:** `shutdown()` (called by `MainWindow.closeEvent`, also on the page's own `closeEvent` and `aboutToQuit`) saves
   the volume, closes the mini player and calls `AudioOutput.close()`.
 - **Settings section `player`:** `volume` (0-100, default 80), `shuffle`, `repeat` (`off`/`all`/`one`), `recent_folders`
