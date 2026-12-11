@@ -249,7 +249,8 @@ def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
     tab.toggle_shuffle()
     tab.cycle_repeat()
     qtbot.waitUntil(lambda: logic.options()['volume'] == 35, timeout=3000)
-    assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all', 'big_view': False}
+    assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all', 'big_view': False,
+                               'mini_pos': None}
     other = make_tab()
     assert other.volume_slider.value() == 35 and other.queue.shuffle and other.queue.repeat == 'all'
     assert other.table.topLevelItemCount() == 0                       # the old list is not reopened
@@ -295,7 +296,7 @@ def test_the_page_costs_nothing_at_startup():
             'from app.window import MainWindow\n'
             'w = MainWindow()\n'
             'assert "player" in w.tool_widgets\n'
-            'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "tools.player.output") if m in sys.modules]\n'
+            'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "tools.player.output", "tools.player.mini") if m in sys.modules]\n'
             'print("LOADED", bad)\n')
     done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120)
     assert 'LOADED []' in done.stdout, done.stdout + done.stderr

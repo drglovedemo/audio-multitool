@@ -1,0 +1,21 @@
+"""Every text of the mini player (V7.55), in one place so they can be translated later. No Qt."""
+
+WINDOW_TITLE = 'Mini player'
+OPEN = 'Mini player'                     # the button next to Big view in the Player
+OPEN_TIP = 'A small window with the song and its controls that stays on top of other windows, also while this window ' \
+           'is minimised or in the tray.'
+NOTHING = 'Nothing playing'
+COVER = 'Cover of the song playing'
+SONG = 'Song playing'
+ARTIST = 'Artist'
+PLAY = 'Play'
+PAUSE = 'Pause'
+PREVIOUS = 'Previous song'
+NEXT = 'Next song'
+VOLUME = 'Volume'
+POSITION = 'Position in the song'
+TIME_PLAYED = 'Time played'
+LENGTH = 'Length of the song'
+FULL_WINDOW = 'Show the full window'
+SHORTCUT = 'Shortcut: {keys}'            # second line of a tooltip
+TRAY = 'Mini player'                     # the tray icon's menu

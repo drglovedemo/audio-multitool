@@ -125,11 +125,18 @@ def _undo(p: QPainter):
     p.drawPath(_lines([(11, 5), (7, 9), (11, 13)]))
 
 
+def _open_window(p: QPainter):
+    """A box with an arrow out of its corner: "open the full window" (the mini player, V7.55)."""
+    p.drawPath(_lines([(11, 6), (5, 6), (5, 19), (18, 19), (18, 13)]))
+    p.drawPath(_lines([(11, 13), (19.5, 4.5)]))
+    p.drawPath(_lines([(14, 4.5), (19.5, 4.5), (19.5, 10)]))
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
         'analyzer': _analyzer, 'settings': _settings, 'player': _player,
         'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
         'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker,
-        'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo}
+        'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo, 'open_window': _open_window}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:

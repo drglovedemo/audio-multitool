@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.45 (11 December 2026: the packaged app updates itself from GitHub releases).
+Last updated: V7.55 (11 December 2026: the Player's mini player).
 
 ---
 
@@ -101,7 +101,7 @@ audio-multitool/
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
 │   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
-│   ├── tray.py              Tray icon (Show / Quit) while "close to tray" is on or after a hidden start
+│   ├── tray.py              Tray icon (Show / Mini player / Quit) while "close to tray" is on or after a hidden start
 │   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
 │   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
@@ -144,7 +144,9 @@ audio-multitool/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
-│                            eq_ui.py (EQ panel), nowplaying.py (big view); tests/ has a fake sound card and decoder
+│                            eq_ui.py (EQ panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
+│                            V7.55: built when first opened; every text in mini_texts); tests/ has a fake sound card
+│                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
@@ -207,6 +209,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+- **Mini player (V7.55):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
+  (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
+  `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
 
 ---
 
@@ -263,7 +268,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V7.45, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+- Latest full local run (V7.55, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts

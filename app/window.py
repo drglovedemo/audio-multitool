@@ -365,6 +365,23 @@ class MainWindow(QMainWindow):
         self.bottom_bar.open_player.connect(lambda: self.show_tool('player'))
         self.tabs.changed.connect(lambda _i: self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player))
         self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player)
+        wanted = getattr(player, 'full_window_wanted', None)    # the mini player's "full window" button (V7.55)
+        if wanted is not None:
+            wanted.connect(self.show_player_window)
+
+    def show_player_window(self):
+        """Bring the window forward on the Player's page (the mini player's "full window" button)."""
+        self.bring_forward()
+        self.show_tool('player')
+        # Seen on Windows (V7.55): coming back from the mini player, Qt handed the focus to a button as if Tab had been
+        # pressed, so its keyboard ring showed. Start from the window itself, as at start-up.
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def mini_player_entry(self):
+        """(text, what to do) for the tray menu's mini player entry, or None when the Player did not load."""
+        player = self.tool_widgets.get('player')
+        toggle = getattr(player, 'toggle_mini_player', None)
+        return None if toggle is None else (getattr(player, 'mini_player_text', ''), toggle)
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""

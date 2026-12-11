@@ -277,6 +277,9 @@ Each is its own small branch. Order of usefulness: saved playlists (a small file
 settings.json, never in the output folder); media keys / Now Playing on Mac; loudness matching
 (equal volume between songs); a level meter; gapless playback; crossfade.
 
+**Done:** the **mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
+design in `docs/design.md` ("Mini player"), details in `docs/tools.md` section 8.5.
+
 ---
 
 ## 5. Risks and what we do about them
