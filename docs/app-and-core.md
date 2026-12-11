@@ -281,11 +281,12 @@ Group boxes, top to bottom:
 ### `app/setup/` (V7.3): installing missing programs
 - `texts.py`: every text of the setup (window, Settings buttons, messages, log lines), for a later translation.
 - `sources.py` (no Qt): `UNITS` (ffmpeg + ffprobe are one group), `Recipe`/`Download` per system (`WINDOWS`,
-  `MAC_APPLE_SILICON`; others none), `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command),
-  `VERSION_CHECK` (option and first-line pattern per program), `RIEDL_TEAM`.
+  `MAC_APPLE_SILICON`; others none; a `Recipe.mirror` is used only when the first site cannot be reached: Windows
+  ffmpeg from Gyan's GitHub releases, a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
+  `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `VERSION_CHECK`, `RIEDL_TEAM`.
 - `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
-  `published_sha256(text, file)`; `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
+  `published_sha256(text, file)`; `_release_file` (GitHub API listing); `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
   replaces a file); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
 - `runner.py`: `Installs` (QObject): `start(unit)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears

@@ -18,7 +18,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
 | `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
 | Finding programs | Settings path, then `%APPDATA%\Audio Multitool\programs` (V7.3), then PATH | Settings path, then `~/Library/Application Support/Audio Multitool/programs`, then PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
-| Setup downloads (V7.3, `app/setup/sources.py`) | gyan.dev ffmpeg essentials zip; GitHub `yt-dlp.exe`; GitHub deno x86_64 zip | Apple silicon only: Martin Riedl's ffmpeg + ffprobe zips (signature team checked with `codesign`); GitHub `yt-dlp_macos`; GitHub deno aarch64 zip. Intel Mac: Homebrew command shown instead |
+| Setup downloads (V7.3, `app/setup/sources.py`) | gyan.dev ffmpeg essentials zip (or the same file from Gyan's GitHub releases when gyan.dev refuses); GitHub `yt-dlp.exe`; GitHub deno x86_64 zip | Apple silicon only: Martin Riedl's ffmpeg + ffprobe zips (signature team checked with `codesign`); GitHub `yt-dlp_macos`; GitHub deno aarch64 zip. Intel Mac: Homebrew command shown instead |
 | `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |
 | `core/theme` | Segoe UI, pt sizes as written, icon font | system font, pt x 4/3, drawn icons (`core/icons.py`) |
 | `downloader.logic.update_ytdlp` | `yt-dlp -U` | same, but if yt-dlp says it came from pip, runs `<its Python> -m pip install -U yt-dlp` (Python read from the script's first line); otherwise shows the command |

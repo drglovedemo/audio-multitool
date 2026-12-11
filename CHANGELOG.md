@@ -18,7 +18,8 @@ Mac without installing anything else first.
   shows which programs are found and has an **Install** button for each missing one, plus **Install all**. If nothing is
   missing, no window appears.
 - Install downloads the program from its publisher (yt-dlp and Deno from their GitHub pages; ffmpeg from gyan.dev on
-  Windows, from Martin Riedl's build server on a Mac). It checks the download against the checksum the publisher
+  Windows, or the same file from Gyan's GitHub page when gyan.dev turns the computer away; from Martin Riedl's build
+  server on a Mac). It checks the download against the checksum the publisher
   published and makes sure the program starts before keeping it. On a Mac it also checks that ffmpeg is signed by its
   maker. Cancel or any problem leaves nothing behind, and a plain message says what went wrong.
 - Installed programs go into the app's own folder, next to its settings (`%APPDATA%\Audio Multitool\programs` on
