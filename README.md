@@ -85,7 +85,7 @@ computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Pro
 example with winget or Homebrew) are used as they are, so on a computer that has all three, no window appears. Later:
 Settings → Programs → **Install** or **Run setup again**.
 
-**Download:** https://github.com/drglovedemo/audio-multitool/releases/latest → under **Assets**, click
+**Download:** https://github.com/drglovedemo/audio-multitool/releases → the top release → under **Assets**, click
 `Audio-Multitool-<version>-windows.zip` or `Audio-Multitool-<version>-mac.zip` (no GitHub account needed). Every
 version is published there. Builds of unreleased changes: **Actions** → **Build apps** → a green run → **Artifacts**
 (signed in to GitHub; kept 30 days).
