@@ -22,6 +22,8 @@ from . import autostart, fileassoc, selftest, tray
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
+from .update.panel import UpdatesBox
+from .update.runner import Updates
 
 # What the "Open audio files with Audio Multitool" group says (V5.1).
 OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
@@ -77,6 +79,7 @@ class SettingsPage(QWidget):
         content = QWidget()
         scroll.setWidget(content)
         outer.addWidget(scroll)
+        self.scroll = scroll
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(4)
@@ -152,6 +155,11 @@ class SettingsPage(QWidget):
         actions.addStretch()
         grid.addLayout(actions, len(programs.NEEDED), 0, 1, 5)
         layout.addWidget(box)
+
+        # --- updates (V7.45): the packaged app updates itself; the source version is updated with git ---
+        self.updates = Updates(ctx, self)
+        self.updates_box = UpdatesBox(self.updates)
+        layout.addWidget(self.updates_box)
 
         # --- sign-in for downloads ---
         box = QGroupBox('Sign-in for downloads')
@@ -445,6 +453,10 @@ class SettingsPage(QWidget):
         self.setup_window.raise_()
         self.setup_window.activateWindow()
         return self.setup_window
+
+    def show_updates(self):
+        """Scroll to Settings → Updates (the bottom bar's update note)."""
+        self.scroll.ensureWidgetVisible(self.updates_box)
 
     # ----- opening audio files (V5.1) -----
     def _say_open_with(self, text: str, role: str = 'dim'):
