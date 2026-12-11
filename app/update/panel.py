@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QGridLayout, QGroupBox, QMessageBox, QProgressBar, QTextBrowser
+from PySide6.QtWidgets import QGridLayout, QGroupBox, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser
 
 from core import __version__
 from core.widgets import button, keep_until_closed, label, set_role
@@ -11,6 +11,7 @@ from core.widgets import button, keep_until_closed, label, set_role
 from . import releases, runner, texts
 
 NOTES_HEIGHT = 180          # the release notes scroll beyond this
+NOTES_MIN_HEIGHT = 48
 
 
 def open_releases_page():
@@ -33,17 +34,21 @@ class UpdatesBox(QGroupBox):
         grid.addWidget(self.check_button, 0, 4)
         self.grid = grid
         self.notes = None               # the release notes, made when there are some to show (start-up stays fast)
+        actions = QHBoxLayout()                 # Update / Restart now (one at a time), progress, releases page
         self.update_button = button(texts.BUTTON_UPDATE, self.press_update, 'primary', texts.UPDATE_TIP)
-        grid.addWidget(self.update_button, 2, 0)
+        actions.addWidget(self.update_button)
         self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP)
-        grid.addWidget(self.restart_button, 2, 1)
+        actions.addWidget(self.restart_button)
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
         self.bar.setTextVisible(False)
         self.bar.setRange(0, 100)
-        grid.addWidget(self.bar, 2, 2)
+        self.bar.setFixedWidth(180)
+        actions.addWidget(self.bar)
         self.releases_button = button(texts.BUTTON_RELEASES, open_releases_page, 'ghost', texts.RELEASES_TIP)
-        grid.addWidget(self.releases_button, 2, 3)
+        actions.addWidget(self.releases_button)
+        actions.addStretch()
+        grid.addLayout(actions, 2, 0, 1, 5)
         grid.setColumnStretch(3, 1)
         self._shown_notes = None
         updates.changed.connect(self.refresh)
@@ -85,7 +90,8 @@ class UpdatesBox(QGroupBox):
         if offer and release.notes and self.notes is None:
             self.notes = QTextBrowser()
             self.notes.setOpenExternalLinks(True)
-            self.notes.setMaximumHeight(NOTES_HEIGHT)
+            self.notes.setFixedHeight(NOTES_MIN_HEIGHT)
+            self.notes.document().documentLayout().documentSizeChanged.connect(self._fit_notes)
             self.grid.addWidget(self.notes, 1, 0, 1, 5)
         if self.notes is not None:
             self.notes.setVisible(offer and bool(release.notes))
@@ -101,6 +107,12 @@ class UpdatesBox(QGroupBox):
         self.restart_button.setVisible(state == runner.READY)
         self.bar.setVisible(running)
         self.releases_button.setVisible(updates.blocked)
+
+
+    def _fit_notes(self, size):
+        """As tall as the notes need, up to ``NOTES_HEIGHT`` (then they scroll)."""
+        wanted = int(size.height()) + 2 * self.notes.frameWidth() + 2
+        self.notes.setFixedHeight(max(NOTES_MIN_HEIGHT, min(NOTES_HEIGHT, wanted)))
 
 
 def ask_restart(parent, updates: runner.Updates) -> QMessageBox:
