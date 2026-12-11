@@ -61,16 +61,25 @@ def time_text(seconds) -> str:
     return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
 
 
-DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False}      # volume in percent
+DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False,       # volume in percent
+            'mini_pos': None}               # where the mini player was: [x, y] (V7.55)
 
 
 def options() -> dict:
-    """The Player's remembered settings (volume, shuffle, repeat, big view), always valid."""
+    """The Player's remembered settings (volume, shuffle, repeat, big view, the mini player's place), always valid."""
     saved = settings.current().section('player', DEFAULTS)
     volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
             'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
-            'big_view': saved['big_view'] is True}
+            'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos'])}
+
+
+def _point(value) -> list[int] | None:
+    """A saved [x, y] if it is one (whole numbers in a sane range), else None."""
+    if (isinstance(value, list) and len(value) == 2
+            and all(isinstance(v, int) and not isinstance(v, bool) and abs(v) < 100_000 for v in value)):
+        return list(value)
+    return None
 
 
 def save_options(**values):

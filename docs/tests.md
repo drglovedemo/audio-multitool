@@ -5,6 +5,25 @@
 
 ## 12. Tests
 
+- V7.55 mini player (branch `codex/miniplayer`). New `tools/player/tests/test_mini.py` (10): built only when first
+  opened (and `tools.player.mini` not loaded with the window: `test_the_page_costs_nothing_at_startup`), opens and
+  closes with the same window kept, a parentless always-on-top tool window, no keyboard ring at opening, stays while
+  its window is minimised or hidden, closes with the app, its buttons, seek bar and volume drive the page and the fake
+  sound card, it follows the page (song, artist, length, position, Play/Pause, volume, a cover arriving, an emptied
+  list), shows a song already playing, the full-window button, its keys (Space, Ctrl+Right, Down, Esc), its place
+  remembered and moved back onto a screen; plus `mini_pos` checks in `test_logic.py` and the tray entry (opens it with
+  the window hidden; its button brings the window back on the Player page, focus on the window) in
+  `tests/test_tray_autostart.py`. Local Windows runs: **1096 passed, 17 skipped** (before the last fixes), final
+  **1097 passed, 17 skipped** in 107 s.
+  **By eye on Windows** (owner's PC, temporary settings and single-copy name; driven by a small script because the
+  owner was using the PC): the mini player with cover, title, artist, controls and seek bar; a song without a cover
+  (quiet square); the main window hidden to the tray with the mini player still on top and following Next and the
+  volume; Pause; "Show the full window" bringing the window back on the Player page; Quit from the tray closing both;
+  its place and the volume remembered at the next start. Found and fixed there: the Previous button had a keyboard
+  ring when the mini player opened, the song title was repeated in the title bar, and coming back from the mini
+  player put a keyboard ring on a button of the page. Window up (`packager/check.py --times 5`, source): 0.64 s before,
+  0.63 s after. Not checked: a real Mac (only GitHub's tests), real mouse clicks and keys in the mini player (they
+  need the screen; the tests press the same buttons and keys), the main window minimised by eye (tested offscreen).
 - V7.45 self-update (branch `codex/self-update`). New `tests/test_update.py` (34; Windows skips the Mac `ditto` test, a
   Mac the Windows "folder in use" test): version numbers, fake release lists (newer, older, drafts, odd tags, missing
   zip, missing checksum, not a list), once a day, prepare from a fake source (placed next to the app, wrong checksum,

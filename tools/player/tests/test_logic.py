@@ -64,9 +64,14 @@ def test_time_text():
 
 
 def test_remembered_settings_are_always_valid(isolated_settings):
-    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off', 'big_view': False}
-    logic.save_options(volume=250, shuffle='yes', repeat='sideways', big_view='yes')
-    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off', 'big_view': False}
+    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off', 'big_view': False, 'mini_pos': None}
+    logic.save_options(volume=250, shuffle='yes', repeat='sideways', big_view='yes', mini_pos='corner')
+    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off', 'big_view': False, 'mini_pos': None}
+    for bad in ([1], [1, 2, 3], [1.5, 2], [True, 2], [10**6, 0], None):
+        logic.save_options(mini_pos=bad)
+        assert logic.options()['mini_pos'] is None, bad
+    logic.save_options(mini_pos=[-1500, 300])              # left of the main screen: a second monitor is fine
+    assert logic.options()['mini_pos'] == [-1500, 300]
     logic.save_options(volume='loud')
     assert logic.options()['volume'] == 80
 
