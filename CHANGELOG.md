@@ -12,6 +12,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.1.0 — 11 December 2026
+
+- New look, step 1 of the redesign ("Studio amber"): a warm dark grey with amber instead of teal on blue-black. Amber
+  now marks only what matters: the main button of a page, what is playing, progress, and the open page in the sidebar
+  (a thin amber bar on its left, on a faint warm shade).
+- Buttons come in three clear kinds: the main one (filled amber), normal ones (outlined; the outline gets brighter when
+  you point at them) and quiet ones (no outline until you point at them, and no longer dim, so they don't look
+  switched off). A button you can't use right now has a dashed outline instead.
+- Check boxes show a real check mark that draws in quickly when you tick one, also in the track lists of "Download as
+  album" and the export window. No movement with Animations off or the computer's Reduce motion.
+- Drop-down lists open as a rounded list with a small amber check beside the current choice.
+- Buttons, text boxes, number boxes and drop-down lists are all the same height.
+- Selected rows have a quiet grey shade, warnings are pale yellow (amber is the main colour now) and "done" messages
+  are green. Keyboard focus rings are light grey everywhere.
+- Ready for the next steps: an on/off switch for the Equalizer, Limiter and Settings (not on any page yet).
+
+---
+
 ## v.8.0.0 — 11 December 2026
 
 - Version numbers now work like most programs: v.8.0.0, then v.8.0.1 for a fix, v.8.1.0 for something new. The window

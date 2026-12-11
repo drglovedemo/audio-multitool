@@ -6,9 +6,23 @@
 ## 11. Look and feel (theme)
 
 - **One palette** in `core/theme.py`: `palette_from(text, background, primary, secondary,
-  accent)` mixes every other shade (surface, raised, hover, border, line, muted, faint,
-  selection, nav_active, danger, changed…). Current: dark `#0f1319` background, teal
-  `#5fd3bc` primary. To restyle, change the five colours at `PALETTE = palette_from(...)`.
+  accent)` mixes every other shade (surface, raised, hover, border, line, faint, selection,
+  nav_active, changed…); `secondary` is the dim text, `accent` the main colour's hover shade.
+  **Current (v.8.1.0): "Studio amber"**, warm graphite `#131211`, text `#ece7df`, amber
+  `#f2a93b` (hover `#f6bf6b`), dim text `#a39b90`; danger `#ef6b6b`, warning `#e6d36a`, ok
+  `#8fcf7a`. Until v.8.0.0 it was teal `#5fd3bc` on `#0f1319` (the measurements further down
+  are from then). To restyle, change the five colours at `PALETTE = palette_from(...)`.
+- **Studio amber, measured (v.8.1.0; `tests/test_controls.py` checks each):** text 15.2:1 on the page, 14.2 on the
+  sidebar, 12.1 on a selected row, 12.4 on the open page's tint, 9.3 on a selected edited row; dim text 6.8 (6.4 on the
+  sidebar, 6.6 on alternating rows); amber on the page 9.4, button text on amber 9.4; errors 6.2, "ok" green 10.1,
+  warnings 12.4 (9.8 on a selected row); progress number on its fill 4.8; text-box outlines 3.5 (3.3 on the sidebar);
+  disabled text 3.3 (on purpose). Normal buttons' outline (`border`) is only 1.6:1: the button is recognised by its fill
+  and text, and the hover outline is the dim text colour (6.8). Focus rings are the text colour (15.2).
+- **Controls (v.8.1.0):** three button kinds (main `primary`, normal, quiet `ghost`/`icon`; `danger` normal with a red
+  hover), disabled = dim text and a dashed outline. One control height, 32 px on Windows (buttons `min-height`, inputs
+  and spin boxes their own padding), radius 6 px, open lists 8 px. Check boxes and rounded drop-down lists are painted by
+  `core/style.py`; on/off settings use `widgets.Switch`. Segmented controls: the chosen one darker with a light outline,
+  not amber. Tab bars and the sidebar's focus ring use the text colour (amber is not a focus colour).
 - Short names used across tools: `BACK, PANEL, INPUT, BORDER, TEXT, DIM, SELECT, TEAL,
   PRIMARY, CHANGED, CHANGED_SELECT, ERROR, WARNING, OK`. **`CHANGED` is a dark background tint for edited rows: never use
   it as a text colour** (it was, for Convert's "Done, with a warning", at 1.5:1). Warning *text* is `WARNING`

@@ -163,7 +163,7 @@ def test_segmented_buttons_and_sidebar_buttons_show_the_ring_too(qtbot, styled):
     sidebar.move(0, 60)
     sidebar.show()
     focused_picture(qtbot, sidebar)
-    assert close(ring_colour(sidebar), P['primary'])
+    assert close(ring_colour(sidebar), P['text'])        # the main colour is only the open page's marker (v.8.1.0)
 
 
 def test_check_boxes_text_boxes_and_lists_show_where_the_focus_is(qtbot, styled):

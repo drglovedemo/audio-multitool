@@ -99,8 +99,9 @@ def test_library_headers_are_not_cut_off(window):
     assert view.columnWidth(track) >= header_width(header, track)
 
 
-def test_ghost_buttons_have_a_hover_shade():
-    assert f'QPushButton[role="ghost"]:hover {{ background: {theme.P["hover"]};' in theme.QSS
+def test_quiet_buttons_have_a_hover_shade():
+    assert (f'QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {theme.P["hover"]};'
+            in theme.QSS)
 
 
 def test_settings_page_scrolls_instead_of_squeezing(window):

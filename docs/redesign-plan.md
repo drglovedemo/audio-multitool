@@ -5,7 +5,7 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. Next: build the steps in order, one change each.
+bars in a rounded square). Mock-up of every page done. **Step 1 built (v.8.1.0).** Next: step 2.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -81,12 +81,15 @@ Defaults for everything else (change if the owner disagrees):
   when the queue is empty or stopped.
 - The bottom bar's song name, Pause and Open Player go away: the sidebar panel replaces them.
 
-## The steps (each its own branch, version and CHANGELOG entry; release when the owner says)
+## The steps (each its own version and CHANGELOG entry; release when the owner says)
+
+**Branch (owner's instruction, 11 December 2026): all steps go on the one branch `codex/redesign`, each continuing from
+the previous step there. Nothing is merged into `main` until the owner says the whole redesign is done.**
 
 Every step keeps all functions and texts that work today, changes only what the step names, and ends with
 screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests only, unless the owner checks).
 
-- [ ] **1. Palette and controls (the foundation).** `core/theme.py` and `core/widgets.py`:
+- [x] **1. Palette and controls (the foundation).** `core/theme.py` and `core/widgets.py`:
   - The chosen palette at `PALETTE = palette_from(...)`. Re-measure every contrast in `docs/design.md` (text 4.5:1,
     controls and focus 3:1) and update `tests/test_access.py`.
   - Accent used only for: the main button, playing state, switches that are on, progress, and the nav item's thin
@@ -105,6 +108,21 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     the square native lists looked out of place). Qt: style `QComboBox QAbstractItemView`, and make the popup frameless
     with a translucent background so the corners are really round; check on Windows and the Mac.
   - Check: every page still opens; the self-test passes; start-up time not worse (`perf/`).
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Palette: `palette_from(text, background, primary, secondary, accent)` now takes the dim text as `secondary` and
+      the main colour's hover shade as `accent`; danger `#ef6b6b`, warning `#e6d36a`, a new `ok` green `#8fcf7a`.
+      Selected rows are a neutral tint (`#292726`) so they stay distinct from edited rows (warm `#292115`).
+    - Check boxes: neither a `CheckBox` class nor a picture file. A small Qt style (`core/style.py`, `AppStyle`, Fusion
+      underneath, set in `app/main.py`) paints every check box: each `QCheckBox` (box fills, mark draws in, 100 ms) and
+      those inside lists. So no page had to swap its check boxes, and list check boxes get the mark too. The same style
+      rounds the drop-down lists (frameless see-through popup, `ComboItems` draws the check; done at a list's first
+      opening, and the list widens to its longest item).
+    - Start-up: a Python `pixelMetric` in that style cost ~25 ms (Qt asks thousands of times), so the 18 px box size is
+      in the style sheet instead; window built in 0.316 s against 0.315 s before (median of 7, Windows, offscreen).
+    - Not done in step 1: hover colours don't fade (style sheets can't animate; 100 ms planned under "Animations");
+      the sidebar marker is a full-height 3 px bar with small rounded corners, not the mock-up's shorter bar (style
+      sheets can't inset it; step 3 rebuilds the sidebar). Layout spacing (8 px step) is unchanged inside pages: steps
+      2-6 set it page by page. The `Switch` is not used yet (steps 2 and 4).
 - [ ] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
   preset list, and a quiet **Adjust bands ›** button that opens the sliders, where Reset, Add/Remove band and a
   **Limiter** switch go. "Edit tags", "Big view" and "Mini player" become quiet buttons aligned with the song title.
@@ -185,6 +203,8 @@ Keep every existing function and text; change only what the step names.
 Done means: tests for the changed parts pass locally (only the affected test files for small parts, the full
 suite for step 1 and step 3); screenshots of every changed page shown to me; the step ticked [x] in
 docs/redesign-plan.md; version raised and a CHANGELOG entry written (project rules); ARCHITECTURE.md updated in
-the same commit; branch pushed and merged once GitHub's Windows and macOS tests pass. No release unless I say so.
+the same commit; committed on branch codex/redesign (continue from the previous step there), pushed, GitHub's
+Windows and macOS tests green. Do NOT merge into main: that waits until I say the whole redesign is done. No release
+unless I say so.
 Tell me plainly what wasn't checked (for example the look on a Mac).
 ```
