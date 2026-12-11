@@ -75,6 +75,7 @@ def test_the_version_comes_from_the_app():
     assert recipe.version_numbers('7.05') == (7, 5, 0, 0)
     assert recipe.version_numbers('7.1') == (7, 10, 0, 0)            # later versions get larger numbers
     assert recipe.version_numbers('7.15') == (7, 15, 0, 0)
+    assert recipe.version_numbers('8.0.0') == (8, 0, 0, 0) and recipe.version_numbers('8.2.1') == (8, 2, 1, 0)
     assert recipe.version_numbers('8') == (8, 0, 0, 0)
     text = recipe.windows_version_text()
     assert f"'FileVersion', '{__version__}'" in text and "'FileDescription', 'Audio Multitool'" in text

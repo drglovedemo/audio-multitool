@@ -19,18 +19,25 @@ RELEASES_API = f'https://api.github.com/repos/{REPOSITORY}/releases?per_page=30'
 RELEASES_PAGE = f'https://github.com/{REPOSITORY}/releases'
 DOWNLOADS = f'https://github.com/{REPOSITORY}/releases/download/'      # every real download address starts so
 CHECK_EVERY_S = 24 * 3600            # the quiet check at start-up: at most once a day
-_VERSION = re.compile(r'[Vv]?(\d{1,4})(?:\.(\d{1,2}))?')
+_VERSION = re.compile(r'[Vv]?(\d{1,4})(?:\.(\d{1,2}))?')            # the old scheme: 7.05, 7.1, 7.75
+_SEMVER = re.compile(r'[Vv]?(\d{1,4})\.(\d{1,3})\.(\d{1,3})')        # from 8.0.0 on: MAJOR.MINOR.PATCH
 _DIGEST = re.compile(r'sha256:([0-9a-fA-F]{64})')
 
 
-def version_key(text: str) -> tuple[int, int] | None:
-    """This project counts in hundredths: 7.05 → (7, 5), 7.1 → (7, 10), 7.35 → (7, 35), 7.4 → (7, 40), so 7.4 is
-    newer than 7.35. ``V`` in front is allowed (tags). Anything else → None."""
-    found = _VERSION.fullmatch(str(text).strip())
+def version_key(text: str) -> tuple[int, int, int] | None:
+    """Versions up to 7.75 counted in hundredths: 7.05 → (7, 5, 0), 7.1 → (7, 10, 0), 7.4 → (7, 40, 0), so 7.4 is newer
+    than 7.35. From 8.0.0 on they are semver, always three numbers: 8.0.0 → (8, 0, 0), 8.10.2 → (8, 10, 2). The two
+    never share a first number, so they compare correctly across the switch. ``V`` in front is allowed (tags).
+    Anything else → None. (V7.75 was the bridge: older copies can't read three numbers and update to it first.)"""
+    text = str(text).strip()
+    found = _SEMVER.fullmatch(text)
+    if found:
+        return int(found.group(1)), int(found.group(2)), int(found.group(3))
+    found = _VERSION.fullmatch(text)
     if not found:
         return None
     hundredths = found.group(2) or '0'
-    return int(found.group(1)), int((hundredths + '0')[:2])
+    return int(found.group(1)), int((hundredths + '0')[:2]), 0
 
 
 def newer(candidate: str, current: str) -> bool:
