@@ -9,7 +9,7 @@
   rounded corners and a filled body, `app_icon()` holds 16-256 px, four bars and the dot in the text colour at 32 px
   and up, three bars and nothing light at 16/20/24 px (pixel), colours from the palette, the .ico holds every size in
   `ICO_SIZES` (256 px as PNG), the .icns is written (Mac only, needs `iconutil`). Local Windows full run:
-  **1206 passed, 18 skipped** in 115 s. **By eye on Windows:** the icon at 16, 24, 32, 48 and 256 px on a light and a
+  **1206 passed, 18 skipped** in 115 s. GitHub's first run: Windows green; macOS 1 failed (the Camelot tag outline pixel test: the 1 px outline was drawn half-strength on two pixels there), fixed by drawing the tag on half-pixel positions (`TagDelegate`), 1206 passed again locally. **By eye on Windows:** the icon at 16, 24, 32, 48 and 256 px on a light and a
   dark background. **Not checked: the Dock on a Mac.**
 - v.8.1.0 redesign step 6 (branch `codex/redesign`): new `tools/library/tests/test_page_layout.py` (6: the shared
   toolbar, the tag tools on the editor's header line and its texts, Save buttons dimmed until there are edits, the
