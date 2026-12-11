@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
 from app import titlebar
 from app.window import MainWindow
-from core import settings, theme
+from core import motion, settings, theme
 from core.columns import Columns
 from core.flow import FlowRow
 
@@ -58,6 +58,39 @@ def test_window_buttons_fit_and_follow_the_window_state(qtbot, window):
     qtbot.mouseClick(minimize, Qt.MouseButton.LeftButton)
     assert window.isMinimized()
     window.showNormal()
+
+
+@pytest.mark.skipif(not titlebar.IS_WINDOWS, reason='F11 is the Windows fullscreen shortcut')
+@pytest.mark.parametrize('maximized', [False, True])
+def test_f11_restores_the_previous_window_state(qtbot, window, maximized):
+    normal_geometry = window.geometry()
+    if maximized:
+        window.showMaximized()
+    window.activateWindow()
+    qtbot.waitUntil(window.isActiveWindow)
+
+    qtbot.keyClick(window, Qt.Key.Key_F11)
+    assert window.isFullScreen() and not window.title_bar.isVisible()
+    assert window.centralWidget().graphicsEffect() is None
+
+    qtbot.keyClick(window, Qt.Key.Key_F11)
+    assert not window.isFullScreen() and window.title_bar.isVisible()
+    assert window.isMaximized() == maximized
+    window.showNormal()
+    assert window.geometry() == normal_geometry
+
+
+@pytest.mark.skipif(not titlebar.IS_WINDOWS, reason='The fullscreen fade is used on Windows')
+def test_fullscreen_fade_finishes_if_turned_off_midway(qtbot, window, monkeypatch):
+    central = window.centralWidget()
+    monkeypatch.setenv(motion.ENV, 'on')
+    window.title_bar.toggle_fullscreen()
+    assert window.isFullScreen() and motion.running(central, 'fullscreen') is not None
+
+    monkeypatch.setenv(motion.ENV, 'off')
+    window.title_bar.toggle_fullscreen()
+    assert not window.isFullScreen()
+    assert motion.running(central, 'fullscreen') is None and central.graphicsEffect() is None
 
 
 @pytest.mark.parametrize('tool', PAGES)

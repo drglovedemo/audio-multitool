@@ -5,6 +5,10 @@
 
 ## 12. Tests
 
+- v.8.3.2, Windows window animations, fullscreen and frame outline. The focused run passed all 132 tests. New tests
+  cover F11 from normal and maximized windows and interrupting the fullscreen fade with motion off. Native Windows
+  checks at 100% and 150% scaling covered the maximize, minimize and restore commands, screen coverage, the saved
+  window placement and the title bar hit tests. The border setting was also checked before first show and on reopen.
 - v.8.3.0, integrated title bar (`codex/title-bar`). Regression tests cover the Windows caption controls, their
   accessible names and state changes, and Close to tray on and off. The focused run passed all 92 tests. The full
   Windows run had 1217 passed, 18 skipped and 6 failed. The same six failures reproduced on the starting commit in
