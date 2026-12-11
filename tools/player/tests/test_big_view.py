@@ -48,6 +48,22 @@ def picture(colour='#7a4b2e', inner='#d9c7a0', size=1200):
     return image
 
 
+def test_the_play_controls_sit_in_the_middle_in_both_views(qtbot, shown):
+    """v.8.2.0 (owner's report): the volume on the right used to push the five buttons about 70 px to the left."""
+    tab = shown()
+    fill(tab, 'a.mp3')
+
+    def middle(widget):
+        return widget.mapTo(tab, widget.rect().center()).x()
+    for _ in range(2):                                            # the list view, then the big view
+        QApplication.processEvents()
+        under = tab.big_panel if tab.big_view else tab.table
+        assert abs(middle(tab.play_button) - middle(under)) <= 2, (middle(tab.play_button), middle(under))
+        assert abs(middle(tab.play_button) - middle(tab.seek_slider)) <= 2
+        assert tab.volume_slider.geometry().right() > tab.repeat_button.geometry().right() + 100    # still right
+        tab.view_button.click()
+
+
 def test_the_toggle_hides_the_list_eq_and_add_row_and_keeps_playback_controls(qtbot, shown):
     tab = shown()
     fill(tab, 'a.mp3', 'b.mp3')

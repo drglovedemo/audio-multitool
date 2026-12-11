@@ -16,8 +16,8 @@ from core.details import add_details_action, add_details_key, show_details, tabl
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.flow import FlowRow
-from core.widgets import (CellProgress, EmptyHint, FoldButton, MenuButton, Segmented, SplitButton, button, label,
-                          open_folder, page, set_role, show_file, style_table)
+from core.widgets import (CellProgress, EmptyHint, FoldButton, MenuButton, Segmented, SplitButton, button,
+                          fade_new_rows, label, open_folder, page, set_role, show_file, style_table)
 
 from . import logic
 from .album_ui import AlbumDialog
@@ -162,6 +162,7 @@ class DownloaderTab(QWidget):
         self.table.setAccessibleName('Downloads')
         self.table.setHorizontalHeaderLabels(COLUMNS)
         style_table(self.table)
+        fade_new_rows(self.table)               # new downloads fade in, their progress bars too (v.8.2.0)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)

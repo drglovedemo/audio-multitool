@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.2.0 — 11 December 2026
+
+- Text boxes, drop-down boxes and number boxes now fade their outline when you point at them, like the buttons do.
+- Files you add to Library & Tags, Convert, BPM & Key, and new downloads on the Download page, fade into the list
+  instead of popping in. When hundreds arrive at once, only the first ones fade and the rest simply appear.
+- The Player's list shows three small amber level bars beside the song that is playing (instead of the play triangle).
+  They move while it plays and stand still when you pause.
+- The play controls (shuffle, previous, play, next, repeat) now sit exactly in the middle, under the cover and title.
+  Before, the volume slider pushed them a little to the left.
+- Tooltips (the small boxes that appear when you rest the mouse on something) have rounded corners.
+- All the movement is off with Settings → Animations or the computer's Reduce motion setting.
+
 ## v.8.1.0 — 11 December 2026
 
 - Redesign step 7: a new app icon: amber level bars and a light dot on a dark rounded square (Start menu, taskbar,

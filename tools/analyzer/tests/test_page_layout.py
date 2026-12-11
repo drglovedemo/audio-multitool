@@ -82,3 +82,20 @@ def test_results_show_tags_and_unsure_tempos_in_the_warning_colour(qtbot, listed
     assert tab.start_button.text() == 'Analyze 1 selected song'
     assert tab.table.headerItem().text(ui.CAMELOT) == 'Camelot'
     assert sure.text(ui.CAMELOT) == '8A' and sure.textAlignment(ui.CAMELOT) in (0, int(Qt.AlignmentFlag.AlignLeft))
+
+
+def test_added_songs_fade_in(qtbot, tab, tmp_path, monkeypatch):
+    """v.8.2.0: the rows of added songs fade in (core.widgets.RowFadeIn), with the Camelot tags kept."""
+    from PySide6.QtCore import QObject
+    from core import motion, widgets
+    monkeypatch.setenv(motion.ENV, 'on')
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
+    [fade] = tab.table.findChildren(QObject, 'RowFadeIn')
+    began = []
+    tab.table.model().rowsInserted.connect(lambda *_: began.append(motion.running(fade, 'rows') is not None))
+    for name in ('a.wav', 'b.wav'):
+        (tmp_path / name).write_bytes(b'RIFF')
+    tab.load([tmp_path / 'a.wav', tmp_path / 'b.wav'])
+    qtbot.waitUntil(lambda: not tab.busy() and len(tab.entries) == 2, timeout=20000)
+    assert len(began) == 2 and all(began)
+    qtbot.waitUntil(lambda: fade._veil is None)

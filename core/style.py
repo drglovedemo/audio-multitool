@@ -9,7 +9,9 @@
 - **Rounded menus and small animations (redesign step 6).** Every ``QMenu`` gets the same see-through window. Menus and
   drop-down lists fade in while moving 4 px as they open (120 ms); buttons fade their hover colours in and out
   (100 ms, in three steps that the style sheet defines as ``hin``/``hout`` properties, since a style sheet cannot
-  animate). All of it is off with Reduce Motion or the Animations setting (``core.motion``).
+  animate); since v.8.2.0 text, drop-down and number boxes fade their outline the same way. All of it is off with Reduce
+  Motion or the Animations setting (``core.motion``).
+- **Rounded tooltips (v.8.2.0).** Qt's tooltip window gets a see-through background, like the menus.
 
 Installed once by ``app.main`` (``app.setStyle(AppStyle())``); the style sheet (``core.theme.QSS``) sits on top and
 leaves these parts to it because its ``::indicator`` rules only give a size. Without this style (tests that only set the style
@@ -20,8 +22,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QMenu, QPushButton, QProxyStyle, QStyle,
-                               QStyledItemDelegate)
+from PySide6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton,
+                               QProxyStyle, QStyle, QStyledItemDelegate)
 
 from . import motion, theme
 
@@ -148,10 +150,20 @@ class AppStyle(QProxyStyle):
             target.installEventFilter(_opener())
         elif isinstance(target, QMenu) and not target.isVisible():
             round_menu(target)
-        elif isinstance(target, QPushButton) and not target.property('hover_fade'):
+        elif isinstance(target, QLabel) and target.inherits('QTipLabel'):    # Qt's tooltip window: new for each tooltip
+            round_tip(target)
+        if isinstance(target, HOVER_FADES) and not target.property('hover_fade') and not _embedded(target):
             target.setProperty('hover_fade', True)
             target.installEventFilter(_hover_fade())
         return result
+
+
+HOVER_FADES = (QPushButton, QLineEdit, QComboBox, QAbstractSpinBox)     # what fades its hover look (theme.hover_steps)
+
+
+def _embedded(widget) -> bool:
+    """The text box inside an editable drop-down or a number box: its box draws the outline, so it needs no fade."""
+    return isinstance(widget, QLineEdit) and isinstance(widget.parentWidget(), (QComboBox, QAbstractSpinBox))
 
 
 def round_menu(menu: QMenu):
@@ -163,6 +175,17 @@ def round_menu(menu: QMenu):
     menu.setWindowFlags(menu.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
     menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
     menu.installEventFilter(_opening())
+
+
+def round_tip(tip):
+    """Tooltips (the boxes that appear when the mouse rests on something) get really round corners too (owner's request,
+    v.8.2.0): a see-through window without the system's square shadow, so only the style sheet's rounded frame shows.
+    Done while Qt builds the tooltip, before its window exists."""
+    if tip.property('round_tip') or tip.isVisible():
+        return
+    tip.setProperty('round_tip', True)
+    tip.setWindowFlags(tip.windowFlags() | Qt.WindowType.NoDropShadowWindowHint)
+    tip.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
 
 class _Opening(QObject):
@@ -182,9 +205,10 @@ class _Opening(QObject):
 
 
 class _HoverFade(QObject):
-    """Fades a button's hover colours in and out over 100 ms: while the mouse comes, ``hin`` steps 1, 2 and then the
-    style sheet's own :hover look; when it goes, ``hout`` steps 2, 1 and then the resting look. Not on a checked,
-    pressed or disabled button (their own looks win at once), nor without motion."""
+    """Fades a button's hover colours, or the outline of a text box, drop-down box or number box (v.8.2.0), in and out
+    over 100 ms: while the mouse comes, ``hin`` steps 1, 2 and then the style sheet's own :hover look; when it goes,
+    ``hout`` steps 2, 1 and then the resting look. Not on a checked, pressed or disabled button, nor on a box that has
+    the keyboard focus or its list open (their own looks win at once), nor without motion."""
 
     def eventFilter(self, button, event):
         kind = event.type()
@@ -192,13 +216,22 @@ class _HoverFade(QObject):
             self.fade(button, 'hin')
         elif kind == QEvent.Type.Leave:
             self.fade(button, 'hout')
-        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.EnabledChange):
+        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.EnabledChange, QEvent.Type.FocusIn):
             self.finish(button)
         return False
 
+    @staticmethod
+    def _own_look(widget) -> bool:
+        """Does this widget show a look of its own now, which must not be covered by a hover step?"""
+        if isinstance(widget, QPushButton):
+            return widget.isChecked() or widget.isDown()
+        if isinstance(widget, QComboBox) and widget.view().isVisible():
+            return True                                 # its list is open: the amber outline
+        return widget.hasFocus()
+
     def fade(self, button, name: str):
         self.finish(button)
-        if not motion.enabled() or not button.isEnabled() or button.isChecked() or button.isDown():
+        if not motion.enabled() or not button.isEnabled() or self._own_look(button):
             return
         first, last = ('1', '2') if name == 'hin' else ('2', '1')
         _restyle(button, name, first)                   # at once: the first frame comes a moment later
