@@ -328,3 +328,78 @@ def test_every_button_kind_has_two_in_between_hover_looks():
                      'QPushButton[role="danger"]', 'QPushButton[role="segment"]', 'QPushButton[nav="true"]'):
         for step in (1, 2):
             assert f'{selector}[hin="{step}"]:hover, {selector}[hout="{step}"]' in theme.QSS
+
+
+def test_tooltips_have_really_round_corners(qtbot, app_style):
+    """v.8.2.0 (owner's request): a see-through tooltip window, so only the style sheet's rounded frame shows."""
+    from PySide6.QtWidgets import QToolTip
+    holder = widgets.button('Mini player')
+    qtbot.addWidget(holder)
+    holder.show()
+    qtbot.waitExposed(holder)
+    QToolTip.showText(holder.mapToGlobal(QPoint(5, 5)), 'Show the full window\nShortcut: Ctrl+Shift+M', holder)
+    tips = [w for w in QApplication.topLevelWidgets() if w.inherits('QTipLabel')]
+    assert len(tips) == 1
+    tip = tips[0]
+    assert tip.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert tip.windowFlags() & Qt.WindowType.NoDropShadowWindowHint
+    image = tip.grab().toImage()
+    assert QColor.fromRgba(image.pixel(0, 0)).alpha() == 0                  # a round corner, not a square one
+    assert close(QColor(image.pixel(tip.width() // 2, 2)), P['raised'], 3)   # inside: the tooltip's own shade
+    assert 'border-radius: 6px' in theme.QSS.split('QToolTip {')[1].split('}')[0]
+    QToolTip.hideText()
+
+
+def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_style, monkeypatch):
+    """v.8.2.0: the outline brightens (and dims again) in two in-between steps over 100 ms, sampled at each step and at
+    the end; never over a box with the keyboard focus; at once without motion."""
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QHBoxLayout, QWidget
+    monkeypatch.setenv(motion.ENV, 'on')
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    row = QHBoxLayout(holder)
+    edit, combo, spin, editable = QLineEdit('https://'), QComboBox(), QSpinBox(), QComboBox()
+    combo.addItems(['MP3'])
+    editable.setEditable(True)
+    for box in (edit, combo, spin, editable):
+        row.addWidget(box)
+    holder.show()
+    qtbot.waitExposed(holder)
+    assert all(box.property('hover_fade') for box in (edit, combo, spin, editable))     # the app's style gave it
+    assert not editable.lineEdit().property('hover_fade')          # inside a box: the box draws the outline
+
+    def outline(box):
+        return QColor(box.grab().toImage().pixel(box.width() // 2, 0))
+
+    def step_colour(step):
+        return theme.mix(P['control_border'], P['muted'], step / 3)
+
+    fade = style._hover_fade()
+    assert close(outline(edit), P['control_border'], 3)
+    edit.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, True)      # as if the mouse came
+    fade.eventFilter(edit, QEvent(QEvent.Type.Enter))
+    animation = motion.running(edit, 'hover')
+    assert animation.duration() == motion.HOVER == 100 and edit.property('hin') == '1'
+    assert close(outline(edit), step_colour(1), 3)
+    animation.setCurrentTime(60)                                    # past half-way
+    assert edit.property('hin') == '2' and close(outline(edit), step_colour(2), 3)
+    animation.setCurrentTime(100)
+    assert edit.property('hin') is None and close(outline(edit), P['muted'], 3)     # the style sheet's :hover
+    edit.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
+    fade.eventFilter(edit, QEvent(QEvent.Type.Leave))
+    assert edit.property('hout') == '2' and close(outline(edit), step_colour(2), 3)
+    motion.running(edit, 'hover').setCurrentTime(100)
+    assert edit.property('hout') is None and close(outline(edit), P['control_border'], 3)
+    for box in (combo, spin):                                       # the same steps for the other two kinds
+        fade.eventFilter(box, QEvent(QEvent.Type.Leave))
+        assert box.property('hout') == '2' and close(outline(box), step_colour(2), 3)
+        fade.eventFilter(box, QEvent(QEvent.Type.FocusIn))         # clicked into: its own look at once
+        assert box.property('hout') is None and motion.running(box, 'hover') is None
+    edit.hasFocus = lambda: True                                    # typing in it: the amber outline stays
+    fade.eventFilter(edit, QEvent(QEvent.Type.Enter))
+    assert edit.property('hin') is None and motion.running(edit, 'hover') is None
+    del edit.hasFocus
+    monkeypatch.setenv(motion.ENV, 'off')                           # no motion: no steps
+    fade.eventFilter(combo, QEvent(QEvent.Type.Enter))
+    assert combo.property('hin') is None and motion.running(combo, 'hover') is None

@@ -148,3 +148,19 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     select(tab, [0])
     tab.genre_presets.menu.actions()[3].trigger()
     assert tab.model.tracks[0].current['genre'] == logic.GENRES[3]
+
+
+def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
+    """v.8.2.0: the rows of added files fade in (core.widgets.RowFadeIn), with the page's own row drawing kept."""
+    from PySide6.QtCore import QObject
+    from core import motion, widgets
+    monkeypatch.setenv(motion.ENV, 'on')
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
+    [fade] = [child for child in tab.view.findChildren(QObject, 'RowFadeIn')]
+    assert isinstance(tab.view.itemDelegate(), ui.ChangedRowDelegate)
+    began = []
+    tab.view.model().rowsInserted.connect(lambda *_: began.append(motion.running(fade, 'rows') is not None))
+    tab.load([sources / 'tone.mp3', sources / 'tone.flac'])
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
+    assert began and all(began)
+    qtbot.waitUntil(lambda: fade._veil is None)                 # 200 ms later nothing is left

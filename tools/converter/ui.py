@@ -15,8 +15,8 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import (PROGRESS_ROLE, EmptyHint, ProgressCellDelegate, add_shortcut, button, label, open_folder, page,
-                          set_role, show_file)
+from core.widgets import (PROGRESS_ROLE, EmptyHint, ProgressCellDelegate, add_shortcut, button, fade_new_rows, label,
+                          open_folder, page, set_role, show_file)
 
 from . import logic
 
@@ -64,6 +64,7 @@ class ConverterTab(QWidget):
 
         self.table = FolderTree(COLUMNS, 'Files to convert')
         self.table.setItemDelegateForColumn(STATUS, ProgressCellDelegate(self.table))     # each row's own thin bar
+        fade_new_rows(self.table)                                                         # added files fade in
         self.columns = Columns(self.table, COLUMNS, widths={1: 260, STATUS: 240}, identity=(0,),
                                key=('converter', 'hidden_columns'))      # Status: room for its text and bar
         self.table.itemSelectionChanged.connect(self._selection_changed)

@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.1.0 (11 December 2026, redesign step 6: list pages, rounded menus, animations).
+Last updated: v.8.2.0 (11 December 2026: the redesign's last animations, rounded tooltips, centred play controls).
 
 ---
 
@@ -132,10 +132,12 @@ audio-multitool/
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
-│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists and
-│   │                        menus, their opening animation, buttons' hover fade)
+│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists,
+│   │                        menus and tooltips, their opening animation, the hover fade of buttons and of text,
+│   │                        drop-down and number boxes)
 │   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
-│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate); wrapping button rows
+│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
+│   │                        rows fade in); wrapping button rows
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
@@ -150,7 +152,8 @@ audio-multitool/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
-│                            eq_ui.py (EQ row + fold-out panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
+│                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
+                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
 │                            and decoder
 │
@@ -291,7 +294,12 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
   fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
-  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`).
+  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`). Since v.8.2.0:
+  text, drop-down and number boxes fade their hover outline the same way; new rows of the four list pages fade in
+  (`widgets.fade_new_rows`: a short-lived layer in the list's colour over each new row, so every page's own delegates
+  stay as they are; at most 60 rows, never just after start-up); the Player's playing song has three amber level marks
+  that move while it plays (`tools/player/levels.py`, timer only while playing and the list shows). Menu items' own
+  highlight does not fade (the style sheet draws it). Tooltips are see-through windows with 6 px corners (`round_tip`).
 - List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
   `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
   ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.

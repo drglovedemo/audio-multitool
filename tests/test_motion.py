@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import QObject, QPoint, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QFileDialog, QGraphicsOpacityEffect, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QGraphicsOpacityEffect, QWidget
 
 from core import motion, settings
 
@@ -335,3 +335,106 @@ def test_without_motion_buttons_menus_and_pages_jump(qtbot, monkeypatch):
     qtbot.addWidget(page)
     assert motion.page_in(page) is None and page.graphicsEffect() is None
     assert motion.popup_in(page) is None
+
+
+# ----- new list rows fade in (v.8.2.0) -----
+
+@pytest.fixture
+def listing(qtbot, moving, monkeypatch):
+    """A shown table like Download's (a cell widget per row), with the row fade-in on."""
+    from PySide6.QtWidgets import QTableWidget
+    from core import widgets
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)          # the tests run soon after the app started
+    table = QTableWidget(0, 3)
+    qtbot.addWidget(table)
+    widgets.style_table(table)
+    fade = widgets.fade_new_rows(table)
+    assert widgets.fade_new_rows(table) is fade                   # once per list
+    table.resize(520, 400)
+    table.show()
+    qtbot.waitExposed(table)
+    return table, fade
+
+
+def add_row(table, colour='#c03020'):
+    from PySide6.QtWidgets import QTableWidgetItem
+    from core import widgets
+    row = table.rowCount()
+    table.insertRow(row)
+    item = QTableWidgetItem('')
+    item.setBackground(QColor(colour))
+    table.setItem(row, 0, item)
+    table.setCellWidget(row, 2, widgets.CellProgress())          # made after the fade began, as Download does
+    return row
+
+
+def cell_colour(table, row, column):
+    rect = table.visualRect(table.model().index(row, column))
+    return QColor(table.viewport().grab().toImage().pixel(rect.center()))
+
+
+def between(colour, start, end):
+    return all(min(a, b) < c < max(a, b) for a, b, c in zip(QColor(start).getRgb()[:3], QColor(end).getRgb()[:3],
+                                                              colour.getRgb()[:3]))
+
+
+def test_a_new_row_fades_in_over_200_ms_and_nothing_is_left(qtbot, listing):
+    from core import theme, widgets
+    table, fade = listing
+    add_row(table)
+    animation = motion.running(fade, 'rows')
+    assert animation is not None and animation.duration() == widgets.ROW_FADE_MS == 200
+    background = theme.PALETTE['background']
+    assert fade.opacity(0) == 0.0
+    assert cell_colour(table, 0, 0).name() == background          # covered by the list's own colour…
+    assert cell_colour(table, 0, 2).name() == background          # …its progress bar too
+    middle(animation)
+    assert 0.8 < fade.opacity(0) < 1.0                            # ease-out: most of the way at half the time
+    assert between(cell_colour(table, 0, 0), background, '#c03020')
+    finish(animation)
+    QApplication.processEvents()
+    assert fade.opacity(0) == 1.0 and fade._veil is None and motion.running(fade, 'rows') is None
+    assert cell_colour(table, 0, 0).name() == '#c03020'
+    qtbot.waitUntil(lambda: not [child for child in table.viewport().children()
+                                 if isinstance(child, widgets._RowVeil)])           # the layer is deleted
+
+
+def test_rows_added_during_a_fade_join_it_and_the_first_carries_on(qtbot, listing):
+    table, fade = listing
+    add_row(table)
+    middle(motion.running(fade, 'rows'))
+    first = fade.opacity(0)
+    add_row(table)
+    assert fade.opacity(0) == pytest.approx(first) and fade.opacity(1) == 0.0      # no jump back
+    middle(motion.running(fade, 'rows'))
+    assert first < fade.opacity(0) < 1.0 and 0.8 < fade.opacity(1) < 1.0
+    finish(motion.running(fade, 'rows'))
+    assert fade.opacity(0) == fade.opacity(1) == 1.0
+
+
+def test_hundreds_of_rows_at_once_fade_only_the_first_ones(qtbot, listing):
+    from core import widgets
+    table, fade = listing
+    table.setRowCount(300)                                          # one insertion of 300 rows
+    assert len(fade._rows) == widgets.ROW_FADE_MAX
+    assert fade.opacity(0) == 0.0 and fade.opacity(250) == 1.0      # the rest simply appear
+    add_row(table)                                                  # while full: nothing more is followed
+    assert len(fade._rows) == widgets.ROW_FADE_MAX
+    finish(motion.running(fade, 'rows'))
+    assert fade._rows == [] and fade._veil is None
+
+
+def test_rows_simply_appear_without_motion_off_screen_and_at_start_up(qtbot, listing, monkeypatch):
+    from core import widgets
+    table, fade = listing
+    monkeypatch.setenv(motion.ENV, 'off')
+    add_row(table)
+    assert motion.running(fade, 'rows') is None and fade._veil is None and fade.opacity(0) == 1.0
+    monkeypatch.setenv(motion.ENV, 'on')
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 1e9)             # just after start-up
+    add_row(table)
+    assert motion.running(fade, 'rows') is None
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
+    table.hide()                                                    # another page is showing
+    add_row(table)
+    assert motion.running(fade, 'rows') is None and fade._veil is None
