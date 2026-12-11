@@ -25,6 +25,33 @@ def test_job_runs_and_reports(qtbot):
     assert blocker.args == ['result'] and job.state == DONE and job.progress == 100
 
 
+def test_finished_jobs_have_no_cancel_in_activity_even_after_the_list_is_laid_out(qtbot):
+    """v.8.1.0: Activity's list showed every row widget again whenever it laid out its rows, so a finished job's
+    Cancel came back as soon as Activity was opened."""
+    import threading
+    from app.activity import ActivityDrawer, LogView
+    manager = JobManager()
+    drawer = ActivityDrawer(manager, LogView())
+    qtbot.addWidget(drawer)
+    release = threading.Event()
+    quick = manager.submit('Quick job', 'tests', lambda job: True, start=False, ask_before_close=False)
+    slow = manager.submit('Slow job', 'tests', lambda job: release.wait(10), start=False, ask_before_close=False)
+    with qtbot.waitSignal(quick.finished, timeout=5000):
+        quick.start()
+    slow.start()
+    drawer.resize(800, 300)
+    drawer.show()
+    qtbot.waitExposed(drawer)
+    qtbot.wait(50)                              # the list lays its rows out
+    assert quick.state == DONE and drawer.panel.cancel_button(quick).isHidden()
+    assert drawer.panel.cancel_button(slow).isVisible()
+    with qtbot.waitSignal(slow.finished, timeout=5000):
+        release.set()
+    drawer.resize(820, 320)                     # laid out again
+    qtbot.wait(50)
+    assert drawer.panel.cancel_button(slow).isHidden()
+
+
 def test_job_failure_and_cancel(qtbot):
     manager = JobManager()
 
@@ -67,6 +94,23 @@ def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
     assert '⚠ broken' in titles and 'Settings' in titles
     broken = window.tabs.widget(titles.index('⚠ broken'))
     assert isinstance(broken, ToolError)
+
+
+def test_player_load_failure_leaves_sidebar_navigation_working(qtbot, monkeypatch):
+    original = registry.widget_class
+
+    def load(spec):
+        if spec.id == 'player':
+            raise ImportError('Player unavailable')
+        return original(spec)
+
+    monkeypatch.setattr(registry, 'widget_class', load)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert isinstance(window.tool_widgets['player'], ToolError)
+    assert window.player_panel is None
+    window.show_tool('settings')
+    assert window.stack.currentWidget() is window.settings_page
 
 
 def test_speed_settings(qtbot, isolated_settings):

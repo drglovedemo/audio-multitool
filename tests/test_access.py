@@ -163,7 +163,7 @@ def test_segmented_buttons_and_sidebar_buttons_show_the_ring_too(qtbot, styled):
     sidebar.move(0, 60)
     sidebar.show()
     focused_picture(qtbot, sidebar)
-    assert close(ring_colour(sidebar), P['primary'])
+    assert close(ring_colour(sidebar), P['text'])        # the main colour is only the open page's marker (v.8.1.0)
 
 
 def test_check_boxes_text_boxes_and_lists_show_where_the_focus_is(qtbot, styled):
@@ -330,7 +330,7 @@ def test_each_activity_job_has_its_own_cancel_and_progress_names(qtbot, window):
     names = {}
     for job in (first, second):
         item = panel.items[job]
-        names[job.title] = (panel.tree.itemWidget(item, 3).accessibleName(),
+        names[job.title] = (panel.cancel_button(job).accessibleName(),
                             panel.tree.itemWidget(item, 2).findChildren(type(window.bottom_bar.bar))[0].accessibleName())
     assert names['Convert 12 file(s) to MP3'] == ('Cancel job: Convert 12 file(s) to MP3',
                                                   'Progress of Convert 12 file(s) to MP3')

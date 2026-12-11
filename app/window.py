@@ -6,7 +6,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -21,7 +21,7 @@ from core.toolkit import Context
 from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
 
 from . import registry, tray
-from .activity import ActivityDrawer, BottomBar, LogView
+from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
 from .update import texts as update_texts
@@ -78,6 +78,8 @@ class Navigator(QObject):
         self.titles: list[str] = []
         self.menu_buttons: dict[int, QToolButton] = {}
         self._menus: dict[int, object] = {}
+        self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
+        self.fade_with: list[QWidget] = []      # fade in with each new page (the page title)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
                menu=None, menu_label: str = '') -> int:
@@ -94,6 +96,7 @@ class Navigator(QObject):
         if icon:
             item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
+        item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
         self.group.addButton(item)
         (self.bottom if bottom else self.top).addWidget(item)
         self.buttons.append(item)
@@ -165,9 +168,50 @@ class Navigator(QObject):
 
     def setCurrentIndex(self, index: int):
         if 0 <= index < self.count():
+            switched = index != self.stack.currentIndex()
             self.stack.setCurrentIndex(index)
             self.buttons[index].setChecked(True)
             self.changed.emit(index)
+            shown = self.stack.isVisible()          # nothing moves while the window is being built
+            self.place_marker(slide=switched and shown)
+            if switched and shown:                  # the new page fades in and rises 6 px (redesign step 6)
+                motion.page_in(self.stack.widget(index), owner=self.stack, also=self.fade_with)
+
+    # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms -----
+    def place_marker(self, slide: bool = False):
+        button = self.buttons[self.currentIndex()] if 0 <= self.currentIndex() < len(self.buttons) else None
+        side = button.parentWidget() if button is not None else None
+        if side is None:
+            return
+        if self.marker is None or self.marker.parentWidget() is not side:
+            self.marker = QFrame(side)
+            self.marker.setObjectName('NavMarker')
+            self.marker.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        marker = self.marker
+        marker.setVisible(button.isVisibleTo(side))
+        marker.lower()                              # under the buttons: the checked one stays see-through
+
+        def target() -> QRect:
+            return QRect(button.mapTo(side, QPoint(0, 0)), button.size())
+        start = marker.geometry()
+        if not slide or not marker.isVisible() or start.isEmpty():
+            motion.stop(marker, 'slide')
+            marker.setGeometry(target())
+            return
+
+        def step(value):
+            end = target()
+            top = round(start.y() + (end.y() - start.y()) * value)
+            height = round(start.height() + (end.height() - start.height()) * value)
+            marker.setGeometry(end.x(), top, end.width(), height)
+        motion.tween(marker, 'slide', 0.0, 1.0, step, duration=motion.NORMAL)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide) and \
+                0 <= self.currentIndex() < len(self.buttons) and obj is self.buttons[self.currentIndex()] and \
+                (self.marker is None or motion.running(self.marker, 'slide') is None):
+            self.place_marker()
+        return False
 
     def setCurrentWidget(self, widget: QWidget):
         self.setCurrentIndex(self.stack.indexOf(widget))
@@ -254,14 +298,27 @@ class MainWindow(QMainWindow):
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
+        # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
+        self.popup = MessagePopup(central)
+        self.popup.activity.connect(self.open_drawer)
+        self.bottom_bar.announced.connect(self._pop_up_message)
+        self._popped_note = ''
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
+        self.tabs.fade_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         startlog.note('window frame')
         self.load_tools()
         self.settings_page = SettingsPage(self.ctx)
         startlog.note('Settings page')
-        self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
+        settings_index = self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
+        settings_button = self.tabs.buttons[settings_index]
+        version = label(core.shown_version(), 'version')
+        version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        version_box = QHBoxLayout(settings_button)
+        version_box.setContentsMargins(0, 0, 12, 0)
+        version_box.addStretch()
+        version_box.addWidget(version)
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
@@ -285,6 +342,8 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self.ctx.settings.on_change(lambda key: self.update_tray() if key == tray.SETTING else None)
         self.update_tray()
+        self.ctx.settings.on_change(lambda key: self.apply_status_bar() if key == settings.STATUS_BAR else None)
+        self.apply_status_bar()
         # Without this Qt gives the opening focus to the first button it finds (Activity), whose keyboard ring would
         # show before anyone touched the keyboard. The first Tab press then starts from the top of the window.
         self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -327,12 +386,34 @@ class MainWindow(QMainWindow):
         return entries
 
     def _add_shortcuts(self):
-        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings (Cmd on a Mac)."""
+        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac)."""
         settings_index = self.tabs.count() - 1
         pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(5, settings_index))] + [(f'Ctrl+{settings_index + 1}', settings_index)]
         for keys, index in pairs:
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
+        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button)
+        self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
+
+    # ----- status bar or pop-up messages (redesign step 4) -----
+    def status_bar_on(self) -> bool:
+        return self.ctx.settings.get(settings.STATUS_BAR) is not False
+
+    def apply_status_bar(self):
+        """Show or hide the bottom bar (Settings → App → Status bar); with it shown, no pop-up is needed."""
+        on = self.status_bar_on()
+        self.bottom_bar.setVisible(on)
+        if on:
+            self.popup.close_now()
+
+    def _pop_up_message(self, text: str, role: str):
+        if not self.status_bar_on():
+            self.popup.show_message(text, role)
+
+    def open_drawer(self):
+        """The pop-up's Activity button: opens Activity (it never closes it)."""
+        if not self._drawer_open:
+            self.toggle_drawer()
 
     def show_tool(self, tool_id: str):
         """Switch to a tool's page, or to Settings (``'settings'``, used by the Open Settings fix buttons)."""
@@ -355,16 +436,19 @@ class MainWindow(QMainWindow):
             return 'The files could not be added (the technical log under Activity says why).'
 
     def _connect_player(self):
-        """The small Pause/Play + Open Player control in the bottom bar (UX-18), if the Player loaded."""
+        """A Player that loaded can offer a sidebar panel and a floating mini player."""
         player = self.tool_widgets.get('player')
-        signal = getattr(player, 'now_playing', None)
-        if signal is None:
-            return
-        signal.connect(self.bottom_bar.show_playing)
-        self.bottom_bar.play_pause.connect(player.toggle_play)
-        self.bottom_bar.open_player.connect(lambda: self.show_tool('player'))
-        self.tabs.changed.connect(lambda _i: self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player))
-        self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player)
+        self.player_panel = None
+        build = getattr(player, 'sidebar_panel', None)
+        if build is not None:
+            try:
+                panel = build()
+                self.tabs.bottom.insertWidget(0, panel)
+                self.tabs.changed.connect(lambda _i: panel.set_on_player_page(self.tabs.currentWidget() is player))
+                panel.set_on_player_page(self.tabs.currentWidget() is player)
+                self.player_panel = panel
+            except Exception:
+                self.sink.write(f'Player sidebar panel failed to load:\n{traceback.format_exc()}')
         wanted = getattr(player, 'full_window_wanted', None)    # the mini player's "full window" button (V7.55)
         if wanted is not None:
             wanted.connect(self.show_player_window)
@@ -539,7 +623,11 @@ class MainWindow(QMainWindow):
 
     # ----- self-update (V7.45) -----
     def show_update_note(self):
-        self.bottom_bar.show_note(self.settings_page.updates.note, update_texts.NOTE_TIP)
+        note = self.settings_page.updates.note
+        self.bottom_bar.show_note(note, update_texts.NOTE_TIP)
+        if note and note != self._popped_note and not self.status_bar_on():     # once, while the bar is off
+            self.popup.show_message(note)
+        self._popped_note = note
 
     def show_updates(self):
         """Settings → Updates (the bottom bar's update note)."""

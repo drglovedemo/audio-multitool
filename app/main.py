@@ -70,13 +70,14 @@ def main(argv=None) -> int:
 
     from PySide6.QtCore import QTimer
 
+    from core.style import AppStyle
     from core.theme import QSS, app_icon
     from .window import MainWindow, install_excepthook
     startlog.note('window code loaded')
 
     app.setApplicationName('Audio Multitool')
     app.setWindowIcon(app_icon())
-    app.setStyle('Fusion')
+    app.setStyle(AppStyle())         # Fusion with painted check boxes and rounded drop-down lists (core/style.py)
     app.setStyleSheet(QSS)
     startlog.note('style set')
     window = MainWindow()

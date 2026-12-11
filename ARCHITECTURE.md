@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.65 (11 December 2026: the mini player without a title bar, rounded corners).
+Last updated: v.8.1.0 (11 December 2026, redesign step 6: list pages, rounded menus, animations).
 
 ---
 
@@ -33,7 +33,7 @@ Last updated: V7.65 (11 December 2026: the mini player without a title bar, roun
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Output folder, programs (paths, Install, Run setup again), updates (packaged app), sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
@@ -95,8 +95,9 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, theme, MainWindow, event loop
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
-│   ├── activity.py          BottomBar, ActivityDrawer, ActivityPanel (job list), LogView
-│   ├── settings_page.py     Settings page (output folder, programs, speed, Advanced/tests, created files)
+│   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
+│   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
@@ -131,28 +132,38 @@ audio-multitool/
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
-│   ├── widgets.py, flow.py, columns.py  UI helpers; wrapping button rows; resizable/hideable columns
+│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists and
+│   │                        menus, their opening animation, buttons' hover fade)
+│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
+│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate); wrapping button rows
+│   │                        (add_stretch: right-hand part); resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
-│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
+│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
+│   │                        (page change), popup_in (menus and drop-down lists opening)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup)
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup)
 │   ├── converter/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
-│                            eq_ui.py (EQ panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
-│                            V7.55: built when first opened; every text in mini_texts); tests/ has a fake sound card
+│                            eq_ui.py (EQ row + fold-out panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
+│                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
 │                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
-                             (test_update.py: fake releases; the helper script really runs on a fake app folder)
+                             (test_update.py: fake releases; the helper script really runs on a fake app folder),
+                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
+                             the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
+                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
+                             each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
+                             Library, Convert, BPM & Key)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -209,6 +220,13 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+- **Sidebar playback:** `app/window.py` asks the Player for its optional `sidebar_panel()`. The sidebar and floating
+  mini player share transport, seek, artwork and volume in `tools/player/compact.py`. The sidebar panel appears above
+  Settings on other pages while playing or paused. The version is on the Settings button even if the Player fails.
+  The bottom bar shows jobs, messages with a four-second accent dot, updates and Activity.
+- **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
+  hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
+  bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
@@ -252,15 +270,37 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 11. Look and feel (chosen direction)
 
-- **One dark-grey palette with one accent** (teal `#5fd3bc` on `#0f1319`), all shades mixed from five colours at
-  `PALETTE = palette_from(...)` in `core/theme.py`. Reason: a tool for long listening/editing sessions; calm, readable,
-  no decoration competing with the data. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
+- **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
+  meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
+  `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
+  only for the main button, playing state, switches that are on, progress and the sidebar's marker; selected rows and
+  the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
 - One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
+  Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
+  control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
+  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
+  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open). Settings-style pages use
+  `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
+  `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
+  button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
+- **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
+  thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
+  `.ico` (`save_ico`) and `.icns` (`save_icns`). Reason: one simple metaphor (a level meter, like the amber glow), flat
+  layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
-- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign planned (11 December 2026):** `docs/redesign-plan.md` replaces this direction step by step: palette
-  "Studio amber" (chosen), new controls, sidebar now-playing panel; target look in `docs/mockups/redesign.html`.
+- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
+  fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
+  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`).
+- List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
+  `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
+  ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
+- **Redesign (all 7 steps built):** `docs/redesign-plan.md` (steps 1-7 built in v.8.1.0: palette and controls; the Player's
+  header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
+  and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
+  Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
+  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon: step 7, the last: complete);
+  target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 
@@ -286,7 +326,9 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what the owner will notice).
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
-  without asking; never merge a red run. Doc-only changes merge without waiting for the run.
+  without asking; never merge a red run. Doc-only changes merge without waiting for the run. **Exception:** the
+  redesign's steps stay on branch `codex/redesign`, pushed with `[skip ci]` and unmerged, until the owner says the
+  whole redesign is done; then GitHub's tests run once before the merge (`docs/redesign-plan.md`).
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
@@ -305,9 +347,11 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `selftest.SUITES`; update this file, README and CHANGELOG.
 - **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
   `settings.current().section/update_section('<tool>')`.
-- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`EDITOR_ROWS` +
+- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
+  and a cell in `LibraryTab.editor_cells` +
   tests in `tests/test_tags.py`.
-- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`).
+- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
+  `tests/test_controls.py`) and update the measured values in `docs/design.md`.
 - **Measure speed:** `perf/bench.py` and `perf/open_timing/` (see `docs/performance-audit.md`).
 
 ---

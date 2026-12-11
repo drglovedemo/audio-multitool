@@ -96,7 +96,7 @@ def picture(colour):
 
 def test_nothing_moves_while_the_window_opens(qtbot, window):
     assert not any(motion.running(w, key) for w in [window, *window.findChildren(QObject)]
-                   for key in ('fade', 'cover', 'reveal', 'glide', 'drawer'))
+                   for key in ('fade', 'cover', 'reveal', 'glide', 'drawer', 'page', 'slide', 'popup', 'hover'))
     assert all(w.graphicsEffect() is None for w in window.findChildren(QWidget))
 
 
@@ -151,7 +151,7 @@ def test_3_the_equalizer_opens_and_closes_smoothly_and_can_turn_round(qtbot, win
     assert again.startValue() == half
     finish(again)
     assert panel.bands_widget.isVisible() and panel.bands_widget.maximumHeight() == MAX
-    assert panel.toggle_button.text() == 'Hide equalizer'
+    assert panel.toggle_button.is_open()
     qtbot.wait(20)
     panel.toggle_sliders()
     finish(motion.running(panel, 'reveal'))
@@ -198,20 +198,40 @@ def test_5_activity_slides_open_and_closed_and_turns_round(qtbot, window):
     assert not window.drawer.isVisible() and window.drawer.minimumHeight() == window.drawer.MIN_HEIGHT
 
 
-def test_6_the_bottom_bar_control_fades_in_only_when_a_song_starts(qtbot, window):
-    bar = window.bottom_bar
-    window.show_tool('library')
-    bar.show_playing('Song', True)
-    animation = motion.running(bar.playing, 'fade')
+def test_sidebar_reverses_a_page_transition(qtbot, window):
+    from tools.player.logic import PlayerTrack
+    player, panel = window.tool_widgets['player'], window.player_panel
+    player.queue.add([PlayerTrack(Path('song.mp3'), 'Song')])
+    player.queue.select(0)
+    player._state_changed('playing')
+    animation = motion.running(panel, 'dock')
+    assert animation.duration() == 200
     middle(animation)
-    assert bar.playing.isVisible() and 0 < bar.playing.graphicsEffect().opacity() < 1
-    finish(animation)
-    assert bar.playing.graphicsEffect() is None
-    bar.set_on_player_page(True)
-    bar.set_on_player_page(False)                              # switching pages: shown at once, nothing moves
-    assert bar.playing.isVisible() and motion.running(bar.playing, 'fade') is None
-    bar.show_playing('Song', False)                            # pausing: no animation either
-    assert motion.running(bar.playing, 'fade') is None
+    assert 0 < panel.graphicsEffect().opacity() < 1
+    assert 0 < panel.outer.contentsMargins().top() < 12
+    window.show_tool('player')
+    middle(motion.running(panel, 'dock'))
+    window.show_tool('converter')
+    finish(motion.running(panel, 'dock'))
+    assert panel.isVisible() and panel.graphicsEffect() is None
+    assert panel.outer.contentsMargins().top() == 0
+    window.show_tool('player')
+    finish(motion.running(panel, 'dock'))
+    assert panel.isHidden()
+
+
+def test_status_dot_fades_and_a_new_message_restarts_it(window):
+    bar = window.bottom_bar
+    bar.show_message('Saved 1 song')
+    assert bar.dot.isVisible() and bar.dot_timer.interval() == 4000
+    bar.dot_timer.timeout.emit()
+    middle(motion.running(bar.dot, 'status'))
+    assert 0 < bar.dot.graphicsEffect().opacity() < 1
+    bar.show_message('Saved 2 songs')
+    assert bar.dot.isVisible() and bar.dot.graphicsEffect() is None and bar.dot_timer.isActive()
+    bar.dot_timer.timeout.emit()
+    finish(motion.running(bar.dot, 'status'))
+    assert bar.dot.isHidden() and bar.currentMessage() == 'Saved 2 songs'
 
 
 def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatch, isolated_settings):
@@ -223,3 +243,95 @@ def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatc
     panel.toggle_sliders()
     assert motion.running(window, 'drawer') is None and motion.running(panel, 'reveal') is None
     assert window.drawer.isVisible() and panel.bands_widget.isVisibleTo(panel) and panel.bands_widget.maximumHeight() == MAX
+
+
+# ----- redesign step 6: pages, the sidebar marker, menus, hover -----
+
+def test_a_new_page_fades_in_and_rises_6_px_with_its_title(qtbot, window):
+    window.show_tool('converter')
+    page = window.tool_widgets['converter']
+    animation = motion.running(window.stack, 'page')
+    assert animation.duration() == motion.PAGE == 160
+    middle(animation)
+    assert 0 < page.graphicsEffect().opacity() < 1 and 0 < window.page_title.graphicsEffect().opacity() < 1
+    assert 0 < page.y() <= 6
+    window.show_tool('analyzer')                    # switched again half-way: the page before ends at once
+    assert page.graphicsEffect() is None and page.y() == 0
+    finish(motion.running(window.stack, 'page'))
+    analyzer = window.tool_widgets['analyzer']
+    assert analyzer.graphicsEffect() is None and analyzer.y() == 0 and window.page_title.graphicsEffect() is None
+
+
+def test_the_sidebar_marker_slides_to_the_page_chosen(qtbot, window):
+    nav = window.tabs
+    first = nav.buttons[nav.currentIndex()]
+    qtbot.waitUntil(lambda: nav.marker is not None and nav.marker.geometry().top() == first.y())
+    window.show_tool('analyzer')
+    target = nav.buttons[nav.currentIndex()]
+    animation = motion.running(nav.marker, 'slide')
+    assert animation.duration() == 200
+    middle(animation)
+    assert first.y() < nav.marker.y() < target.y()
+    finish(animation)
+    assert nav.marker.geometry() == target.geometry() and nav.marker.isVisible()
+
+
+def test_a_menu_fades_in_and_moves_4_px_as_it_opens(qtbot, moving):
+    from PySide6.QtWidgets import QMenu
+    from core import style
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    holder.resize(200, 200)
+    holder.show()
+    menu = QMenu(holder)
+    menu.addAction('Apple Music')
+    style.round_menu(menu)
+    assert menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)          # really round corners
+    QTest.qWait(10)
+    menu.popup(holder.mapToGlobal(QPoint(10, 10)))
+    qtbot.waitUntil(menu.isVisible)
+    animation = motion.running(menu, 'popup')
+    assert animation is not None and animation.duration() == motion.MENU == 120
+    finish(animation)
+    assert menu.windowOpacity() == 1.0
+    menu.close()
+
+
+def test_a_buttons_hover_colours_fade_in_three_steps(qtbot, moving):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+    from core import style, widgets
+    button = widgets.button('Add files…')
+    qtbot.addWidget(button)
+    button.show()
+    fade = style._hover_fade()
+    fade.eventFilter(button, QEvent(QEvent.Type.Enter))
+    animation = motion.running(button, 'hover')
+    assert animation.duration() == motion.HOVER == 100 and button.property('hin') == '1'
+    middle(animation)
+    QApplication.processEvents()
+    assert button.property('hin') == '2'
+    finish(animation)
+    assert button.property('hin') is None                     # the style sheet's own :hover look from here
+    fade.eventFilter(button, QEvent(QEvent.Type.Leave))
+    assert button.property('hout') == '2'
+    fade.eventFilter(button, QEvent(QEvent.Type.MouseButtonPress))           # pressing ends it at once
+    assert button.property('hout') is None and motion.running(button, 'hover') is None
+    button.setCheckable(True)
+    button.setChecked(True)
+    fade.eventFilter(button, QEvent(QEvent.Type.Enter))                     # a checked button: its own look at once
+    assert motion.running(button, 'hover') is None
+
+
+def test_without_motion_buttons_menus_and_pages_jump(qtbot, monkeypatch):
+    from PySide6.QtCore import QEvent
+    from core import style, widgets
+    monkeypatch.setenv(motion.ENV, 'off')
+    button = widgets.button('Clear', role='ghost')
+    qtbot.addWidget(button)
+    style._hover_fade().eventFilter(button, QEvent(QEvent.Type.Enter))
+    assert button.property('hin') is None and motion.running(button, 'hover') is None
+    page = QWidget()
+    qtbot.addWidget(page)
+    assert motion.page_in(page) is None and page.graphicsEffect() is None
+    assert motion.popup_in(page) is None

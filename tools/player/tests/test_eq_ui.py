@@ -5,12 +5,12 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from core import settings
 from tools.player import ui, eq_presets, eq_ui, logic
 
-from .test_ui import fill, make_tab, wait_state    # noqa: F401  (make_tab is a fixture)
+from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
 
 pytestmark = pytest.mark.gui
 
@@ -40,10 +40,25 @@ def test_it_starts_flat_and_on_with_the_sliders_hidden(panel):
 
 
 def test_the_toggle_button_shows_and_hides_the_sliders(panel):
+    assert panel.toggle_button.text() == 'Adjust bands' and not panel.toggle_button.is_open()
     panel.toggle_button.click()
-    assert panel.bands_widget.isVisibleTo(panel) and panel.toggle_button.text() == 'Hide equalizer'
+    assert panel.bands_widget.isVisibleTo(panel) and panel.toggle_button.is_open()
+    assert panel.toggle_button.angle() == 90 and panel.toggle_button.accessibleDescription() == 'Open'
+    for widget in (panel.limiter_switch, panel.reset_button, panel.add_button, panel.remove_button,
+                   panel.standard_button):                         # they fold out with the sliders
+        assert widget.isVisibleTo(panel) and panel.bands_widget.isAncestorOf(widget)
     panel.toggle_button.click()
-    assert not panel.bands_widget.isVisibleTo(panel) and panel.toggle_button.text() == 'Show equalizer'
+    assert not panel.bands_widget.isVisibleTo(panel) and not panel.toggle_button.is_open()
+    assert panel.toggle_button.angle() == 0 and panel.toggle_button.text() == 'Adjust bands'
+
+
+def test_the_header_row_has_one_switch_the_preset_and_adjust_bands(panel):
+    """Redesign step 2: the Equalizer is a switch (no EQ off / EQ on segments); the rest folds out."""
+    row = [w for w in panel.header.findChildren(QWidget) if w.isVisibleTo(panel)]
+    assert panel.eq_switch in row and panel.preset_box in row and panel.toggle_button in row
+    assert panel.eq_switch.text() == 'Equalizer' and panel.eq_switch.isChecked()
+    assert panel.toggle_button.property('role') == 'ghost'          # quiet
+    assert not panel.header.isAncestorOf(panel.limiter_switch) and not panel.header.isAncestorOf(panel.reset_button)
 
 
 def test_moving_a_slider_by_hand_says_custom_and_tells_the_page(panel):
@@ -69,7 +84,7 @@ def test_every_preset_sets_the_sliders_and_tells_the_page_once(panel):
 
 def test_reset_puts_everything_back_to_flat_but_keeps_on_or_off(panel):
     choose(panel, 'Vocal')
-    panel.on_off.buttons['off'].click()
+    panel.eq_switch.click()
     panel.heard.clear()
     panel.reset()
     assert panel.gains() == [0] * 10 and not panel.on() and panel.preset_box.currentText() == 'Flat'
@@ -78,12 +93,12 @@ def test_reset_puts_everything_back_to_flat_but_keeps_on_or_off(panel):
 
 def test_on_off_tells_the_page_and_dims_the_sliders_which_stay_usable(panel):
     panel.heard.clear()
-    panel.on_off.buttons['off'].click()
+    panel.eq_switch.click()
     assert panel.heard == [([0] * 10, False)]
     assert all(slider.dimmed and slider.isEnabled() for slider in panel.sliders)
     panel.sliders[4].setValue(3)                                  # still usable while off
     assert panel.heard[-1] == ([0, 0, 0, 0, 3, 0, 0, 0, 0, 0], False)
-    panel.on_off.buttons['on'].click()
+    panel.eq_switch.click()
     assert not any(slider.dimmed for slider in panel.sliders) and panel.on()
 
 
@@ -102,7 +117,7 @@ def test_sliders_have_names_for_screen_readers_that_follow_the_value(panel):
     assert panel.sliders[1].accessibleName() == '62 Hz, plus 3 dB'
     assert panel.sliders[3].accessibleName() == '250 Hz, minus 5 dB'
     assert panel.sliders[1].toolTip() == '62 Hz: +3 dB'
-    for name in ('Equalizer preset', 'Equalizer on or off', 'Show equalizer'):
+    for name in ('Equalizer preset', 'Equalizer', 'Adjust bands', 'Limiter'):
         assert any(w.accessibleName() == name for w in panel.findChildren(object) if hasattr(w, 'accessibleName')), name
 
 
@@ -142,7 +157,7 @@ def test_the_sliders_are_remembered_between_runs(qtbot, make_tab):         # noq
     tab = make_tab()
     assert tab.eq_panel.gains() == [0] * 10 and tab.eq_panel.on()          # first run: flat, on
     tab.eq_panel.sliders[1].setValue(5)
-    tab.eq_panel.on_off.buttons['off'].click()
+    tab.eq_panel.eq_switch.click()
     qtbot.waitUntil(lambda: logic.eq_options() == {'on': False, 'gains': [0, 5, 0, 0, 0, 0, 0, 0, 0, 0],
                                                    'freqs': list(eq_presets.BANDS), 'limiter': True}, timeout=3000)
     other = make_tab()
@@ -185,7 +200,7 @@ def test_the_sound_engine_gets_the_sliders_when_it_starts_and_when_they_move(qtb
     assert feeder._eq is not None
     tab.eq_panel.sliders[4].setValue(-12)
     qtbot.waitUntil(lambda: feeder._eq_gains[4] == -12, timeout=3000)
-    tab.eq_panel.on_off.buttons['off'].click()
+    tab.eq_panel.eq_switch.click()
     qtbot.waitUntil(lambda: not feeder._eq_on, timeout=3000)
 
 
@@ -306,9 +321,11 @@ def test_turning_the_limiter_off_asks_first_and_keep_it_on_changes_nothing(panel
     panel.ask_limiter_off = asked.append                                  # stands in for the question
     panel.limiter_switch.click()                                          # untick
     assert len(asked) == 1 and panel.limiter() and panel.limiter_switch.isChecked()
+    assert panel.limiter_switch.thumb_position() == 1.0                  # the switch is drawn on, too
     assert panel.heard == [] and not panel.limiter_note.isVisibleTo(panel)        # "Keep it on": nothing happened
     asked[0]()                                                            # "Turn limiter off"
     assert not panel.limiter() and not panel.limiter_switch.isChecked()
+    assert panel.limiter_switch.thumb_position() == 0.0
     assert panel.heard == [([0] * 10, True)] and panel.limiter_note.isVisibleTo(panel)
     assert panel.limiter_note.text() == 'Limiter off: loud parts can distort'
     assert panel.limiter_note.property('role') == 'warning'
@@ -320,9 +337,9 @@ def test_the_limiter_works_only_while_the_eq_is_on_and_loading_it_asks_nothing(p
     panel.ask_limiter_off = lambda yes: pytest.fail('no question when loading the remembered setting')
     panel.set_state([0] * 10, True, limiter=False)
     assert not panel.limiter() and panel.limiter_note.isVisibleTo(panel) and panel.limiter_switch.isEnabled()
-    panel.on_off.buttons['off'].click()
+    panel.eq_switch.click()
     assert not panel.limiter_switch.isEnabled() and not panel.limiter_note.isVisibleTo(panel)
-    panel.on_off.buttons['on'].click()
+    panel.eq_switch.click()
     assert panel.limiter_switch.isEnabled() and panel.limiter_note.isVisibleTo(panel)
 
 
@@ -403,3 +420,21 @@ def test_the_page_only_scrolls_when_its_parts_do_not_fit_at_their_smallest(qtbot
     tab.resize(720, smallest + 4)
     qtbot.wait(50)
     assert tab.scroll.verticalScrollBar().maximum() == 0 and tab.table.height() >= ui.LIST_MIN_HEIGHT
+
+
+def test_edit_tags_big_view_and_mini_player_are_quiet_and_level_with_the_title(tab):
+    """Redesign step 2: the three buttons sit on the song title's line, at the top of the now-playing row."""
+    title = tab.title_label.mapTo(tab, QPoint(0, 0)).y()
+    for widget in (tab.edit_button, tab.view_button, tab.mini_button):
+        assert widget.property('role') == 'ghost'
+        assert abs(widget.mapTo(tab, QPoint(0, 0)).y() - title) <= 8, widget.text()
+
+
+def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(panel):
+    panel.resize(900, 300)
+    assert panel._arrange() and not panel.divider.isHidden()
+    row = sum(panel._tool_widths()) + 4 * panel._tools.spacing() + 2 * eq_ui.PANEL_MARGIN
+    panel.resize(row + 10, 300)                                  # too narrow for both, wide enough for the row
+    assert not panel._arrange() and panel.divider.isHidden()
+    panel.resize(row - 10, 300)                                  # not even the row fits: beside (bands scroll)
+    assert panel._arrange()

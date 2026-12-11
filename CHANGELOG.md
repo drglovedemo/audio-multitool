@@ -12,6 +12,77 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.1.0 — 11 December 2026
+
+- Redesign step 7: a new app icon: amber level bars and a light dot on a dark rounded square (Start menu, taskbar,
+  shortcut, window, tray, Mac Dock). At 24 pixels and smaller it shows three thicker bars without the dot so it stays
+  readable. It replaces the old disc with a note.
+- Redesign step 6: Library & Tags, Convert and BPM & Key share one toolbar layout: Add files… and Add folder… first,
+  quiet Remove and Clear, and the page's own tools (Sort by album, Reorder, Columns…, Capabilities, BPM range) on the
+  right.
+- Library & Tags: the editor's top line says what you are editing ("Editing 2 songs · 1 not saved yet") and holds
+  Number tracks, Revert selected edits and Clear all metadata…. Edited rows get an amber edge on the left. Save selected
+  and Save all changes stay dimmed until there is something to save (Ctrl+S still tells you "Nothing to save").
+- Library & Tags: the fields stand in two tidy columns (Track, Disc and Year share a row), and Genre has a small ▾ list
+  of presets beside it. The two Export buttons became one **Export for ▾** (Apple Music or Spotify) beside Play and Send
+  to Convert. Comment and Format start hidden in the list (Columns… shows them), so the columns fit without scrolling
+  sideways in the usual window size.
+- Convert: the format choice is one strip starting with **Convert to**, and the main button says how many files it will
+  convert ("Convert 3 files"). Each file shows its own thin progress bar while it converts.
+- BPM & Key: Camelot codes show as small outlined tags, tempos the app is unsure of are pale yellow (with their note),
+  and the main button says how many songs it will analyze ("Analyze 4 songs").
+- Menus and drop-down lists have rounder corners, and the item under the mouse is clearly lit up.
+- New animations (off with Settings → Animations or the computer's Reduce motion): a new page fades in and rises
+  slightly, the sidebar's highlight slides to the page you pick, menus and drop-down lists fade in as they open, and
+  buttons fade their colours when you point at them.
+
+- Redesign step 5: the Download page is simpler. **Paste** now sits inside the corner of the link box, and Audio/Video,
+  the format, **More options** and **Download** share one row. **Download as album** moved into the small arrow (▾) on
+  the right of the Download button.
+- Download → **More options** folds out the playlist choice, **Get SoundCloud artwork…** (it now opens a small window of
+  its own) and Update yt-dlp. The app remembers whether More options was open.
+- Under the list there is one **Open folder ▾** button (Output folder or Albums folder) instead of two, and Clear list
+  sits on the right. Retry failed and Download skipped again still appear only when there is something to retry.
+
+- Redesign step 4: Settings is one tidy column with five groups (Files, Programs, Downloads, App, Advanced). Each
+  setting is a row with its name, a short explanation under it and its control on the right, in one frame per group
+  instead of a box per setting. On/off settings (Animations, the tray, Start with Windows, online tests) are switches.
+- Settings: Programs shows one line, "All four found" or what's missing; click it to see each program, its path,
+  Install and Run setup again. It opens by itself when something is missing. "Files created in this output folder" and
+  Run tests (under Advanced) also fold out when you click them.
+- New setting **Status bar** (Settings → App, on by default). Turn it off to hide the bar at the bottom: messages then
+  pop up for four seconds in the bottom-right corner, with an Activity button. Activity also opens and closes with
+  Ctrl+J (Cmd+J on a Mac), with the bar on or off. The app remembers the choice.
+- Fix: Activity no longer shows a Cancel button next to jobs that have already finished.
+
+- Redesign step 3 adds the current song above Settings on every page except the Player. Click its cover or title to
+  open the Player, or use Previous, Play/Pause, Next, seek and volume in place. The panel stays visible when paused.
+- Settings shows the app version beside its name. The bottom bar now marks a new status message with a small amber
+  dot that fades after four seconds.
+- Fix: album covers and covers set in Library & Tags are recognised by their contents, so an unusual picture
+  file is no longer misread.
+
+- New look, step 1 of the redesign ("Studio amber"): a warm dark grey with amber instead of teal on blue-black. Amber
+  now marks only what matters: the main button of a page, what is playing, progress, and the open page in the sidebar
+  (a thin amber bar on its left, on a faint warm shade).
+- Buttons come in three clear kinds: the main one (filled amber), normal ones (outlined; the outline gets brighter when
+  you point at them) and quiet ones (no outline until you point at them, and no longer dim, so they don't look
+  switched off). A button you can't use right now has a dashed outline instead.
+- Check boxes show a real check mark that draws in quickly when you tick one, also in the track lists of "Download as
+  album" and the export window. No movement with Animations off or the computer's Reduce motion.
+- Drop-down lists open as a rounded list with a small amber check beside the current choice.
+- Buttons, text boxes, number boxes and drop-down lists are all the same height.
+- Selected rows have a quiet grey shade, warnings are pale yellow (amber is the main colour now) and "done" messages
+  are green. Keyboard focus rings are light grey everywhere.
+- Player: the equalizer row is now one **Equalizer** on/off switch, the preset list and **Adjust bands ›**. Adjust bands
+  opens the sliders in a framed panel with the **Limiter** switch, Reset, Add band, Remove band and Standard bands beside
+  them (in a row under them when the window is small). The › turns to point down while the sliders are open.
+- Player: Edit tags, Big view and Mini player are quiet buttons on the same line as the song title, which now starts at
+  the top next to the cover.
+- Ready for the next steps: on/off switches for Settings.
+
+---
+
 ## v.8.0.0 — 11 December 2026
 
 - Version numbers now work like most programs: v.8.0.0, then v.8.0.1 for a fix, v.8.1.0 for something new. The window

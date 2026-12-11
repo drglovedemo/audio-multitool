@@ -271,6 +271,81 @@ class RowDelegate(QStyledItemDelegate):
         return QSize(size.width(), max(size.height(), self.row_height))
 
 
+PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 20     # a cell's progress 0-100 for ProgressCellDelegate; None hides it
+
+
+class ProgressCellDelegate(RowDelegate):
+    """A cell that shows a thin progress bar beside its text while it has a ``PROGRESS_ROLE`` value (Convert's status:
+    "Converting 40%" and its own bar, redesign step 6). The bar sits on the right; in a cell too narrow for both it
+    runs along the bottom instead, so the text is never covered."""
+
+    BAR = 110       # px: the bar's width when there is room
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        value = index.data(PROGRESS_ROLE)
+        if value is None:
+            return
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor
+        from . import theme
+        rect = option.rect
+        text = option.fontMetrics.horizontalAdvance(str(index.data() or '')) + 24
+        width = min(self.BAR, rect.width() // 3)
+        if rect.width() - width - 10 >= text:
+            bar = QRectF(rect.right() - 10 - width, rect.center().y() - 2, width, 4)
+        else:
+            bar = QRectF(rect.left() + 6, rect.bottom() - 4, max(0, rect.width() - 12), 3)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(theme.BORDER))
+        painter.drawRoundedRect(bar, 2, 2)
+        done = max(0.0, min(100.0, float(value))) / 100
+        if done:
+            painter.setBrush(QColor(theme.PRIMARY))
+            painter.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * done, bar.height()), 2, 2)
+        painter.restore()
+
+
+class TagDelegate(RowDelegate):
+    """Shows a cell's text as a small outlined tag (BPM & Key's Camelot codes, redesign step 6). The text keeps the
+    cell's own colour (dim when unsure); a cell without a value ("—" or empty) stays plain text."""
+
+    PLAIN = ('', '—')
+
+    def paint(self, painter, option, index):
+        text = str(index.data() or '')
+        if text in self.PLAIN:
+            super().paint(painter, option, index)
+            return
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPen
+        from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
+        from . import theme
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ''                                          # the row's background and selection only
+        widget = option.widget
+        (widget.style() if widget else QApplication.style()).drawControl(
+            QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        metrics = option.fontMetrics
+        height = metrics.height() + 2
+        # on whole-pixel positions plus a half, so the 1 px outline is one crisp line (not two half-strength ones)
+        tag = QRectF(option.rect.left() + 6.5, round(option.rect.center().y() - height / 2) + 0.5,
+                     metrics.horizontalAdvance(text) + 14, height)
+        foreground = index.data(Qt.ItemDataRole.ForegroundRole)
+        colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.TEXT)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(theme.BORDER), 1))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(tag, height / 2, height / 2)
+        painter.setPen(colour)
+        painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
+
+
 def style_table(view, row_height: int = 30):
     """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection.
     Also used for tree lists (folders that open), which have no row numbers or grid to hide."""
@@ -409,3 +484,429 @@ class CellProgress(QWidget):
 
     def maximum(self):
         return self.bar.maximum()
+
+
+# ---------- on/off switch (redesign step 1) ----------
+
+class Switch(QAbstractButton):
+    """An on/off switch for a setting that applies at once (a check box is for picking items, or when a Save button
+    confirms). A painted track with a thumb that slides in 150 ms, ease-out (``core.motion``; it jumps with Reduce
+    Motion, with the Animations setting off, and while hidden). Optional text to its right, which is also its name for
+    screen readers. Space toggles it once it has the keyboard focus (Tab), which shows a ring around the track."""
+
+    TRACK_W, TRACK_H = 38, 20       # px, as in the mock-up
+    THUMB = 12
+    MARGIN = 4                      # room for the focus ring
+    GAP = 9                         # between the track and the text
+
+    def __init__(self, text: str = '', checked: bool = False, parent: QWidget | None = None, tip: str = ''):
+        super().__init__(parent)
+        self._position = 1.0 if checked else 0.0       # 0 = off (left), 1 = on (right); between while sliding
+        self.setCheckable(True)
+        self.setText(text)
+        self.setChecked(checked)
+        if text:
+            self.setAccessibleName(text)
+        if tip:
+            self.setToolTip(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        tab_focus(self)
+        self.toggled.connect(self._slide)                # a click or Space (Qt skips checkStateSet for those)
+
+    def checkStateSet(self):
+        """Qt calls this when ``setChecked`` changes the state, also while signals are blocked (a page showing a
+        remembered setting, or the Limiter staying on until the owner says yes), so the thumb always follows."""
+        super().checkStateSet()
+        self._slide(self.isChecked())
+
+    def sizeHint(self) -> QSize:
+        width = self.MARGIN * 2 + self.TRACK_W
+        if self.text():
+            width += self.GAP + self.fontMetrics().horizontalAdvance(self.text())
+        return QSize(width, max(self.TRACK_H + self.MARGIN * 2, self.fontMetrics().height()))
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def thumb_position(self) -> float:
+        return self._position
+
+    def _slide(self, on: bool):
+        from . import motion
+        target = 1.0 if on else 0.0
+        if not self.isVisible():
+            motion.stop(self, 'thumb')
+            self._move(target)
+            return
+        motion.tween(self, 'thumb', self._position, target, self._move, duration=motion.QUICK)
+
+    def _move(self, value: float):
+        self._position = value
+        self.update()
+
+    def track_rect(self):
+        from PySide6.QtCore import QRectF
+        return QRectF(self.MARGIN, (self.height() - self.TRACK_H) / 2, self.TRACK_W, self.TRACK_H)
+
+    def paintEvent(self, event):
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPainter, QPen
+        from . import theme
+        p = theme.PALETTE
+        amount = self._position
+        hover = self.underMouse() and self.isEnabled()
+        if not self.isEnabled():
+            track, edge, thumb, words = (theme.mix(p['surface'], p['faint'], amount * 0.6), p['faint'],
+                                         p['faint'] if amount < 0.5 else p['surface'], p['faint'])
+        else:
+            rest = p['text'] if hover else p['muted']
+            track = theme.mix(p['raised'], p['primary_hover'] if hover else p['primary'], amount)
+            edge = theme.mix(rest, p['primary_hover'] if hover else p['primary'], amount)
+            thumb = theme.mix(rest, p['on_primary'], amount)
+            words = p['text']
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = self.track_rect()
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(p['text']), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            ring = rect.adjusted(-3, -3, 3, 3)
+            painter.drawRoundedRect(ring, ring.height() / 2, ring.height() / 2)
+        painter.setPen(QPen(QColor(edge), 1))
+        painter.setBrush(QColor(track))
+        body = rect.adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.drawRoundedRect(body, body.height() / 2, body.height() / 2)
+        inset = (self.TRACK_H - self.THUMB) / 2
+        travel = self.TRACK_W - 2 * inset - self.THUMB
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(thumb))
+        painter.drawEllipse(QRectF(rect.left() + inset + travel * amount, rect.top() + inset, self.THUMB, self.THUMB))
+        if self.text():
+            painter.setPen(QColor(words))
+            left = int(rect.right()) + self.GAP
+            painter.drawText(left, 0, self.width() - left, self.height(),
+                             int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
+        painter.end()
+
+
+class FoldButton(QPushButton):
+    """A quiet button that opens and closes a fold-out ("Adjust bands ›"): the › on its right turns 90° (pointing
+    down) while open, over ``motion.NORMAL`` (it jumps with Reduce Motion or the Animations setting off). The owner
+    calls ``set_open`` when the fold-out opens or closes; the text stays the same, screen readers hear the state from
+    the accessible description."""
+
+    SIZE = 14                       # px, the chevron's square
+
+    def __init__(self, text: str, slot=None, tip: str = ''):
+        super().__init__(text)
+        self.setProperty('role', 'ghost')
+        self.setAccessibleName(text)
+        if slot:
+            self.clicked.connect(slot)
+        if tip:
+            self.setToolTip(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the icon (the ›) after the words
+        self.setIconSize(QSize(self.SIZE, self.SIZE))
+        tab_focus(self)
+        self._open = False
+        self._angle = 0.0
+        self._draw()
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def angle(self) -> float:
+        return self._angle
+
+    def set_open(self, open_: bool):
+        from . import motion
+        self._open = bool(open_)
+        self.setAccessibleDescription('Open' if self._open else 'Closed')
+        target = 90.0 if self._open else 0.0
+        if not self.isVisible():
+            motion.stop(self, 'chevron')
+            self._turn(target)
+            return
+        motion.tween(self, 'chevron', self._angle, target, self._turn, duration=motion.NORMAL)
+
+    def _turn(self, angle: float):
+        self._angle = angle
+        self._draw()
+
+    def _draw(self):
+        from . import theme
+        self.setIcon(chevron_icon(self._angle, theme.PALETTE['muted'], self.SIZE))
+
+
+def chevron_icon(angle: float, colour: str, size: int = 14):
+    """A small › drawn with round ends, turned by ``angle`` degrees (90 points down): FoldButton's and MenuButton's.
+    Disabled, it takes the faint text colour (like a disabled button's words)."""
+    from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    from . import theme
+
+    def draw(shade: str) -> QPixmap:
+        scale = 2
+        pixmap = QPixmap(size * scale, size * scale)
+        pixmap.setDevicePixelRatio(scale)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(size / 2, size / 2)
+        painter.rotate(angle)
+        pen = QPen(QColor(shade), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        path = QPainterPath()
+        path.moveTo(-2, -4)
+        path.lineTo(2, 0)
+        path.lineTo(-2, 4)
+        painter.drawPath(path)
+        painter.end()
+        return pixmap
+    icon = QIcon(draw(colour))
+    icon.addPixmap(draw(theme.PALETTE['faint']), QIcon.Mode.Disabled)
+    return icon
+
+
+class MenuButton(QPushButton):
+    """A button that opens a small menu (``self.menu``): "Open folder ▾", the arrow beside Download. The ▾ is drawn
+    after the words (alone when there are none). The menu opens under the button, or over it with ``up=True`` (rows at
+    the bottom of a page), lined up with its left edge, or its right edge with ``align='right'``."""
+
+    def __init__(self, text: str = '', role: str | None = None, tip: str = '', *, up: bool = False,
+                 align: str = 'left', parent: QWidget | None = None):
+        super().__init__(text, parent)
+        from PySide6.QtWidgets import QMenu
+        from . import theme
+        if role:
+            self.setProperty('role', role)
+        if tip:
+            self.setToolTip(tip)
+        self.setAccessibleName(text or tip)
+        self.setAccessibleDescription('Opens a menu')
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
+        colour = theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted']
+        self.setIcon(chevron_icon(90, colour))
+        self.setIconSize(QSize(14, 14))
+        tab_focus(self)
+        self.up, self.align = up, align
+        self.menu = QMenu(self)
+        self.menu.setToolTipsVisible(True)
+        self.clicked.connect(self.show_menu)
+
+    def add_action(self, text: str, slot, tip: str = ''):
+        from PySide6.QtGui import QAction
+        action = QAction(text, self.menu)
+        action.triggered.connect(slot)
+        if tip:
+            action.setToolTip(tip)
+        self.menu.addAction(action)
+        return action
+
+    def show_menu(self):
+        from PySide6.QtCore import QPoint
+        size = self.menu.sizeHint()
+        x = self.width() - size.width() if self.align == 'right' else 0
+        y = -size.height() - 4 if self.up else self.height() + 4
+        self.menu.popup(self.mapToGlobal(QPoint(x, y)))
+
+
+class SplitButton(QWidget):
+    """The page's main button with a small arrow on its right that opens a menu of other ways to do it ("Download" +
+    "Download as album"). ``main`` is the button, ``arrow`` the MenuButton; both are main buttons joined into one."""
+
+    def __init__(self, text: str, slot, arrow_tip: str):
+        super().__init__()
+        from PySide6.QtWidgets import QHBoxLayout
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.main = button(text, slot, 'primary')
+        self.main.setProperty('split', 'main')
+        self.arrow = MenuButton('', 'primary', arrow_tip, align='right')
+        self.arrow.setProperty('split', 'arrow')
+        layout.addWidget(self.main)
+        layout.addWidget(self.arrow)
+
+
+# ---------- settings rows (redesign step 4) ----------
+
+def _set_property(widget: QWidget, name: str, value):
+    """Change a style property and refresh the look (like ``set_role``)."""
+    if widget.property(name) != value:
+        widget.setProperty(name, value)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+
+class SettingRow(QFrame):
+    """One setting: its title, short notes in dim text under it, and its controls on the right. ``add_below`` puts a
+    widget across the row's whole width under that line (a path box, release notes). ``sub=True``: a row inside a
+    fold-out, indented. Rows sit in a ``SettingGroup``, which draws the thin lines between them."""
+
+    def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget, buddy: QWidget | None = None,
+                 sub: bool = False):
+        super().__init__()
+        from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
+        self.setObjectName('SettingRow')
+        self.setProperty('sub', sub)
+        self.outer = QVBoxLayout(self)
+        self.outer.setContentsMargins(32 if sub else 16, 10, 16, 10)
+        self.outer.setSpacing(8)
+        self.line = QHBoxLayout()
+        self.line.setSpacing(8)
+        self.texts = QVBoxLayout()
+        self.texts.setSpacing(2)
+        self.title = label(title, wrap=True)
+        if buddy is not None:
+            self.title.setBuddy(buddy)
+        self.texts.addWidget(self.title)
+        self.line.addLayout(self.texts, 1)
+        self.outer.addLayout(self.line)
+        self.note_labels: list[QLabel] = []
+        if isinstance(note, QLabel) or note:
+            self.add_note(note)
+        for control in controls:
+            self.add(control)
+        if not title:
+            self.title.setVisible(False)           # never shown: it has a parent already
+
+    def add_note(self, note: str | QLabel) -> QLabel:
+        """A line of dim text under the title (an existing label keeps its own role, e.g. 'ok' or 'error')."""
+        if not isinstance(note, QLabel):
+            note = label(note, 'dim', True)
+        note.setWordWrap(True)
+        self.texts.addWidget(note)
+        self.note_labels.append(note)
+        return note
+
+    def add(self, control: QWidget) -> QWidget:
+        """A control on the right, after the ones already there."""
+        self.line.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
+        return control
+
+    def add_below(self, widget: QWidget, at: int | None = None) -> QWidget:
+        """A widget across the whole row under the title line (``at``: its place among the ones below)."""
+        if at is None:
+            self.outer.addWidget(widget)
+        else:
+            self.outer.insertWidget(1 + at, widget)
+        return widget
+
+
+class FoldRow(SettingRow):
+    """A row that folds out more rows under it (Programs, Files created, Run tests). Click anywhere on it (or Tab to
+    its › and press Space): ``body`` opens by height over ``motion.NORMAL`` and the › turns down; with Reduce Motion
+    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``)."""
+
+    def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget):
+        super().__init__(title, note, *controls)
+        from PySide6.QtWidgets import QVBoxLayout
+        self.setProperty('fold', True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        for words in (self.title, *self.note_labels):
+            words.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)   # a click folds, not selects
+        self.chevron = FoldButton('', self.toggle)
+        self.chevron.setAccessibleName(title)
+        self.chevron.setAccessibleDescription('Closed')
+        self.add(self.chevron)
+        self.body = QFrame()
+        self.body.setObjectName('FoldBody')
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(0, 0, 0, 0)
+        self.body_layout.setSpacing(0)
+        self._open = False
+
+    def add_note(self, note):
+        note = super().add_note(note)
+        if hasattr(self, 'chevron'):            # notes added later must not catch the click either
+            note.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        return note
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def toggle(self):
+        self.set_open(not self._open)
+
+    def set_open(self, open_: bool):
+        """Open or close the body; pressing again half-way turns round from where it got to."""
+        from . import motion
+        show = bool(open_)
+        if show == self._open and motion.running(self, 'reveal') is None:
+            return
+        self._open = show
+        self.chevron.set_open(show)
+        body = self.body
+
+        def done():
+            body.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
+            body.setVisible(show)
+        if not self.isVisible():
+            motion.stop(self, 'reveal')
+            done()
+            return
+        start = body.maximumHeight() if motion.running(self, 'reveal') else (0 if show else body.height())
+        body.setVisible(True)
+        target = body.sizeHint().height() if show else 0
+        body.setMaximumHeight(start)
+        motion.tween(self, 'reveal', start, target, lambda value: body.setMaximumHeight(round(value)),
+                     duration=motion.NORMAL, done=done)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.toggle()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mousePressEvent(self, event):
+        event.accept()                          # so the release comes here
+
+
+class SettingGroup(QWidget):
+    """A short heading and one frame holding its rows, with a thin line between rows (not one box per setting).
+    Call ``line_up()`` once the rows that don't apply on this computer are hidden."""
+
+    def __init__(self, title: str):
+        super().__init__()
+        from PySide6.QtWidgets import QVBoxLayout
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.heading = label(title, 'heading')
+        layout.addWidget(self.heading)
+        self.frame = QFrame()
+        self.frame.setObjectName('SettingGroup')
+        self.rows_layout = QVBoxLayout(self.frame)
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows_layout.setSpacing(0)
+        layout.addWidget(self.frame)
+        self.rows: list[SettingRow] = []
+
+    def add(self, row: SettingRow) -> SettingRow:
+        self.rows_layout.addWidget(row)
+        self.rows.append(row)
+        if isinstance(row, FoldRow):
+            self.rows_layout.addWidget(row.body)
+            row.body.setVisible(False)          # closed at the start (it has a parent now)
+        return row
+
+    def line_up(self):
+        """Lines between the rows shown, and rounded corners on the first and last (their hover shade)."""
+        shown = [row for row in self.rows if not row.isHidden()]
+        for index, row in enumerate(shown):
+            first, last = index == 0, index == len(shown) - 1
+            _set_property(row, 'place', 'only' if first and last else 'first' if first else 'last' if last else 'mid')
+        for row in self.rows:
+            if isinstance(row, FoldRow):
+                inner = [child for child in row.body.findChildren(SettingRow) if child.parent() is row.body
+                         and not child.isHidden()]
+                for index, child in enumerate(inner):
+                    _set_property(child, 'place', 'first' if index == 0 else 'mid')

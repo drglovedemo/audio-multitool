@@ -5,6 +5,62 @@
 
 ## 12. Tests
 
+- v.8.1.0 redesign step 7, the app icon: new `tests/test_icon.py` (13, one Mac-only): every size is square with see-through
+  rounded corners and a filled body, `app_icon()` holds 16-256 px, four bars and the dot in the text colour at 32 px
+  and up, three bars and nothing light at 16/20/24 px (pixel), colours from the palette, the .ico holds every size in
+  `ICO_SIZES` (256 px as PNG), the .icns is written (Mac only, needs `iconutil`). Local Windows full run:
+  **1206 passed, 18 skipped** in 115 s. GitHub's first run: Windows green; macOS 1 failed (the Camelot tag outline pixel test: the 1 px outline was drawn half-strength on two pixels there), fixed by drawing the tag on half-pixel positions (`TagDelegate`), 1206 passed again locally. **By eye on Windows:** the icon at 16, 24, 32, 48 and 256 px on a light and a
+  dark background. **Not checked: the Dock on a Mac.**
+- v.8.1.0 redesign step 6 (branch `codex/redesign`): new `tools/library/tests/test_page_layout.py` (6: the shared
+  toolbar, the tag tools on the editor's header line and its texts, Save buttons dimmed until there are edits, the
+  accent edge on an edited row (pixel), one Export for ▾ menu, two lined-up field columns with the genre presets),
+  `tools/converter/tests/test_page_layout.py` (4: Capabilities on the right, one "Convert to" strip, "Convert 3 files"
+  following the selection, each row's bar (pixel)), `tools/analyzer/tests/test_page_layout.py` (2: BPM range on the
+  right, Camelot tags (pixel), unsure tempo and note in the warning colour, "Analyze 4 songs"); in `test_motion.py` 5
+  (page fade + rise and switching again half-way, the sliding sidebar marker, a menu fading in, a button's hover in
+  three steps, nothing moving without motion); in `test_controls.py` 2 (rounded menus with a lit item under the mouse
+  (pixel), hover steps for every button kind) and two more contrast pairs; `test_layout.py`: the editor's two columns
+  at 960×600 and 1600×1000, the Library columns adding up to less than the list at 1440×900. Older tests moved to the
+  new texts and controls. Local Windows full run after the last change: **1194 passed, 17 skipped** in 118 s. **By eye on Windows (real fonts):** Library with two edited rows and the Export for menu open (1440×900,
+  and 960×600 top and scrolled down), Convert with a done / converting / waiting row, BPM & Key with made-up results
+  (one unsure tempo), each at 1440×900 and 960×600: nothing cut off; Library and BPM & Key have no sideways scroll at
+  1440×900. Not checked: a real Mac (fonts, the see-through menu corners, window opacity while a menu opens), the
+  animations by eye in motion (only sampled by the tests), real mouse hover, a screen reader.
+- v.8.1.0 redesign step 5 (branch `codex/redesign`): new `tools/downloader/tests/test_page_layout.py` (7: Paste inside the
+  link box's top-right corner and pasting, one row with Download and its ▾ on the right, the ▾ menu = Download as album
+  under the arrow, More options folding out with its three controls and remembered at the next start, the artwork window
+  (made on first use, says why and stays for a non-SoundCloud link, closes and runs for a SoundCloud one, its Open
+  folder), one Open folder ▾ opening upwards with Output / Albums, Clear list on the right, the busy state) and
+  `test_a_flow_row_keeps_the_items_after_its_stretch_on_the_right`; two older tests moved to the new controls. Local
+  Windows full run: **1172 passed, 17 skipped** in 123 s. **By eye on Windows:** the page at 1100×720 with More options
+  folded and unfolded, the ▾ menu, the Open folder menu, the artwork window, and 960×600 unfolded (nothing cut off).
+  Menus in those pictures were pasted onto the window picture (they are separate windows). Not checked: a real Mac,
+  real mouse hover, a screen reader, a real download or artwork fetch through the page (faked in the tests).
+- v.8.1.0 redesign step 4 (branch `codex/redesign`): new `tests/test_settings_page.py` (11: five groups of rows, no group
+  boxes or check boxes left, switches named, lines only between shown rows, the 860 px column, fold-outs by click and by
+  the ›, Programs summary and its opening by itself, created-files count, Status bar on by default, off = bar hidden and
+  messages popping up 4 s in the corner (errors red, "Ready" not, Activity button only opens), remembered at the next
+  start, Ctrl+J with the bar on and off, and the slide / rise / fade with animations on). Local Windows full run:
+  **1163 passed, 17 skipped** in 117 s. **By eye on Windows:** Settings folded and unfolded at 1280 px, unfolded at
+  960×600 (also with 30% wider text: nothing cut off, no sideways scroll), the pop-up and Activity with the bar off. Not
+  checked: a real Mac (Cmd+J is Qt's Ctrl mapping, tested only through Qt), real mouse hover on the rows, a screen reader.
+  Then the Activity Cancel fix: new `test_finished_jobs_have_no_cancel_in_activity_even_after_the_list_is_laid_out`
+  (fails with the old row layout, passes with the holder); the six test files that touch Activity: **95 passed**; by eye:
+  Activity with a finished job shows no Cancel. Full suite not run again for this small fix.
+
+- v.8.1.0 redesign step 1 (branch `codex/redesign`): new `tests/test_controls.py` (41: Studio amber contrasts, one
+  control height, dashed disabled buttons, the Switch (name, keys, 150 ms slide, hidden = no motion), painted check boxes
+  (mark, 100 ms fill, inside lists), drop-down lists (rounded at first opening, wide enough, check beside the current
+  item)); `test_access.py` sidebar focus ring now the text colour; `test_polish.py` quiet-button hover. Local Windows
+  full run: **1144 passed, 17 skipped** in 104 s. Window build with the new style 0.316 s against 0.315 s before (median
+  of 7, offscreen). **By eye on Windows:** every page, a selected row, Settings top and bottom, an open drop-down list on
+  the real screen (round corners, no square shadow). Not checked: a real Mac (GitHub's tests only), the look on a light
+  taskbar or other screen scalings, real mouse hover (the tests check the rules and colours).
+  GitHub (4bb638d): Windows tests and Build apps green; macOS **1 failed, 1149 passed, 15 skipped**: the one-height test
+  saw 32-38 px there (GitHub's off-screen Mac draws text much larger than a real Mac). Changed to check only "at least
+  32 px" on a Mac; equal heights on a real Mac are still to be checked by eye. From here on the redesign runs GitHub's
+  tests only once, at the end (owner's instruction).
+
 - V7.7 update retries and plain connection messages (branch `codex/update-retries`): 3 new tests in
   `tests/test_update.py` (tried again and logged, a 404 not tried again, plain reasons); `test_update.py` +
   `test_setup.py` locally: 86 passed, 7 skipped.
