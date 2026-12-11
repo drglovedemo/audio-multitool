@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.3.0 (11 December 2026, integrated title bar).
+Last updated: v.8.3.2 (11 December 2026, Windows window animations and fullscreen).
 
 ---
 
@@ -233,8 +233,12 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
 - **Main window title bar (v.8.3.0):** `app/titlebar.py` extends the page into the title area on Windows and macOS.
   Windows keeps its native frame. The app draws its caption buttons and returns native hit-test results for the top
-  resize edge and the drag areas. The native size adjustment runs only with the Windows Qt plugin. macOS keeps its
-  system buttons and uses the top strip and sidebar name for dragging and double-click zoom. Linux uses its system bar.
+  resize edge and the drag areas. Windows 11 suppresses the frame outline through DWM. The native size adjustment
+  runs only with the Windows Qt plugin. macOS keeps its system buttons and uses the top strip and sidebar name for
+  dragging and double-click zoom. Linux uses its system bar.
+- **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
+  from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
+  window state on exit. The page fades through `core.motion`.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.

@@ -61,6 +61,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+Shift+M | Mini player: open / close (Player). In the mini player: Space, Left / Right, Ctrl+Left / Ctrl+Right (previous / next song), Up / Down (volume), Esc (close) |
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
+| F11 (Windows) | Enter or leave fullscreen |
 | Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
 | Ctrl+S | Save all changes (Library & Tags) |
 

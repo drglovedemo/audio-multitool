@@ -12,6 +12,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.3.2 — 11 December 2026
+
+- Removed the bright outline around the main window on Windows 11. The window keeps its rounded corners and resizing.
+- The Windows title bar uses the system's animations when you minimize, maximize, or restore the window.
+- Press F11 on Windows for fullscreen. The page fades into place when you enter or leave, and the window returns to
+  its previous size when you leave. The fade follows Settings → Animations and the system's reduced-motion setting.
+
 ## v.8.3.0 — 11 December 2026
 
 - The main window now extends to the top edge. On Windows, Minimize, Maximize or Restore, and Close match the app's
