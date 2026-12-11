@@ -5,7 +5,7 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Steps 1–3 built (v.8.1.0, not released yet).** Next: step 4.
+bars in a rounded square). Mock-up of every page done. **Steps 1–4 built (v.8.1.0, not released yet).** Next: step 5.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -154,7 +154,7 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`). Status messages in the bottom bar
     get a small accent dot that fades out after 4 s (mock-up: "Saved 1 song").
   - Tests: shown/hidden by page and by queue state; buttons call the Player; volume stays in step both ways.
-- [ ] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
+- [x] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
   - One column (max ~860 px), groups with short headings: **Files** (output folder, created files), **Programs**
     (one summary row "All four found" or what's missing, folding out to each program, Check again, Run setup
     again), **Downloads** (sign-in from browser, downloads at once), **App** (updates, animations, files at once,
@@ -165,6 +165,21 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     Activity button. Messages then pop up for 4 s in the bottom-right corner with an Activity button, and Activity
     also opens with Ctrl+J (Cmd+J on a Mac). Remembered between starts.
   - Keep every setting, text and behaviour; only the layout and control types change.
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Shared pieces in `core/widgets.py`: `SettingRow` (title, dim notes, controls right, `add_below` for full-width
+      parts), `FoldRow` (click the row or its ›; the body opens by height over 200 ms; reuses step 2's `FoldButton`),
+      `SettingGroup` (heading + one frame; `line_up()` draws the lines between the rows shown). Updates became a row
+      (`UpdatesBox` is now a `SettingRow`; release notes and Update / Restart now go under it).
+    - Texts: tooltips that only explained a setting became its note (same words); the line edits, Browse…, Install and
+      the path boxes stay (the mock-up's "Change…" and "Choose file…" keep today's "Choose…" and "Browse…"). New texts:
+      the group headings, "Setup" (the Run setup again row), the Programs summary ("All four found" / "Missing or not
+      working: …", which also folds the row out by itself so Install shows), the created-files count ("N files made by
+      the app, newest first", "None yet") and the Status bar note. "Include online tests" is a switch, as in the mock-up.
+      Run tests is a normal button (the mock-up's), Update and Restart now stay main.
+    - Fold-outs open by height only, not also by fade (as step 2's Adjust bands); all three start closed at every start.
+    - Status bar off: messages pop up (`app/activity.py`, `MessagePopup`) for every new message or finished job the bar
+      would have announced, and once for a new update note; not for running jobs' progress (Ctrl+J shows Activity). The
+      pop-up stays while the mouse is over it and covers the page's bottom-right corner for those 4 s, as in the mock-up.
 - [ ] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
   - Link box with **Paste** inside its corner. One row: Audio/Video, quality list, quiet **More options ›**, and on the
     right the main **Download** with a small arrow menu holding **Download as album**.

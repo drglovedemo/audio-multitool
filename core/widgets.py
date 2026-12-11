@@ -583,3 +583,181 @@ class FoldButton(QPushButton):
         painter.drawPath(path)
         painter.end()
         self.setIcon(QIcon(pixmap))
+
+
+# ---------- settings rows (redesign step 4) ----------
+
+def _set_property(widget: QWidget, name: str, value):
+    """Change a style property and refresh the look (like ``set_role``)."""
+    if widget.property(name) != value:
+        widget.setProperty(name, value)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+
+class SettingRow(QFrame):
+    """One setting: its title, short notes in dim text under it, and its controls on the right. ``add_below`` puts a
+    widget across the row's whole width under that line (a path box, release notes). ``sub=True``: a row inside a
+    fold-out, indented. Rows sit in a ``SettingGroup``, which draws the thin lines between them."""
+
+    def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget, buddy: QWidget | None = None,
+                 sub: bool = False):
+        super().__init__()
+        from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
+        self.setObjectName('SettingRow')
+        self.setProperty('sub', sub)
+        self.outer = QVBoxLayout(self)
+        self.outer.setContentsMargins(32 if sub else 16, 10, 16, 10)
+        self.outer.setSpacing(8)
+        self.line = QHBoxLayout()
+        self.line.setSpacing(8)
+        self.texts = QVBoxLayout()
+        self.texts.setSpacing(2)
+        self.title = label(title, wrap=True)
+        if buddy is not None:
+            self.title.setBuddy(buddy)
+        self.texts.addWidget(self.title)
+        self.line.addLayout(self.texts, 1)
+        self.outer.addLayout(self.line)
+        self.note_labels: list[QLabel] = []
+        if isinstance(note, QLabel) or note:
+            self.add_note(note)
+        for control in controls:
+            self.add(control)
+        if not title:
+            self.title.setVisible(False)           # never shown: it has a parent already
+
+    def add_note(self, note: str | QLabel) -> QLabel:
+        """A line of dim text under the title (an existing label keeps its own role, e.g. 'ok' or 'error')."""
+        if not isinstance(note, QLabel):
+            note = label(note, 'dim', True)
+        note.setWordWrap(True)
+        self.texts.addWidget(note)
+        self.note_labels.append(note)
+        return note
+
+    def add(self, control: QWidget) -> QWidget:
+        """A control on the right, after the ones already there."""
+        self.line.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
+        return control
+
+    def add_below(self, widget: QWidget, at: int | None = None) -> QWidget:
+        """A widget across the whole row under the title line (``at``: its place among the ones below)."""
+        if at is None:
+            self.outer.addWidget(widget)
+        else:
+            self.outer.insertWidget(1 + at, widget)
+        return widget
+
+
+class FoldRow(SettingRow):
+    """A row that folds out more rows under it (Programs, Files created, Run tests). Click anywhere on it (or Tab to
+    its › and press Space): ``body`` opens by height over ``motion.NORMAL`` and the › turns down; with Reduce Motion
+    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``)."""
+
+    def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget):
+        super().__init__(title, note, *controls)
+        from PySide6.QtWidgets import QVBoxLayout
+        self.setProperty('fold', True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        for words in (self.title, *self.note_labels):
+            words.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)   # a click folds, not selects
+        self.chevron = FoldButton('', self.toggle)
+        self.chevron.setAccessibleName(title)
+        self.chevron.setAccessibleDescription('Closed')
+        self.add(self.chevron)
+        self.body = QFrame()
+        self.body.setObjectName('FoldBody')
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(0, 0, 0, 0)
+        self.body_layout.setSpacing(0)
+        self._open = False
+
+    def add_note(self, note):
+        note = super().add_note(note)
+        if hasattr(self, 'chevron'):            # notes added later must not catch the click either
+            note.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        return note
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def toggle(self):
+        self.set_open(not self._open)
+
+    def set_open(self, open_: bool):
+        """Open or close the body; pressing again half-way turns round from where it got to."""
+        from . import motion
+        show = bool(open_)
+        if show == self._open and motion.running(self, 'reveal') is None:
+            return
+        self._open = show
+        self.chevron.set_open(show)
+        body = self.body
+
+        def done():
+            body.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
+            body.setVisible(show)
+        if not self.isVisible():
+            motion.stop(self, 'reveal')
+            done()
+            return
+        start = body.maximumHeight() if motion.running(self, 'reveal') else (0 if show else body.height())
+        body.setVisible(True)
+        target = body.sizeHint().height() if show else 0
+        body.setMaximumHeight(start)
+        motion.tween(self, 'reveal', start, target, lambda value: body.setMaximumHeight(round(value)),
+                     duration=motion.NORMAL, done=done)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.toggle()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def mousePressEvent(self, event):
+        event.accept()                          # so the release comes here
+
+
+class SettingGroup(QWidget):
+    """A short heading and one frame holding its rows, with a thin line between rows (not one box per setting).
+    Call ``line_up()`` once the rows that don't apply on this computer are hidden."""
+
+    def __init__(self, title: str):
+        super().__init__()
+        from PySide6.QtWidgets import QVBoxLayout
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.heading = label(title, 'heading')
+        layout.addWidget(self.heading)
+        self.frame = QFrame()
+        self.frame.setObjectName('SettingGroup')
+        self.rows_layout = QVBoxLayout(self.frame)
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows_layout.setSpacing(0)
+        layout.addWidget(self.frame)
+        self.rows: list[SettingRow] = []
+
+    def add(self, row: SettingRow) -> SettingRow:
+        self.rows_layout.addWidget(row)
+        self.rows.append(row)
+        if isinstance(row, FoldRow):
+            self.rows_layout.addWidget(row.body)
+            row.body.setVisible(False)          # closed at the start (it has a parent now)
+        return row
+
+    def line_up(self):
+        """Lines between the rows shown, and rounded corners on the first and last (their hover shade)."""
+        shown = [row for row in self.rows if not row.isHidden()]
+        for index, row in enumerate(shown):
+            first, last = index == 0, index == len(shown) - 1
+            _set_property(row, 'place', 'only' if first and last else 'first' if first else 'last' if last else 'mid')
+        for row in self.rows:
+            if isinstance(row, FoldRow):
+                inner = [child for child in row.body.findChildren(SettingRow) if child.parent() is row.body
+                         and not child.isHidden()]
+                for index, child in enumerate(inner):
+                    _set_property(child, 'place', 'first' if index == 0 else 'mid')

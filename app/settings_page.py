@@ -7,23 +7,31 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFrame, QGridLayout, QGroupBox,
-                               QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
+                               QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import motion, parallel, proc, programs, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.widgets import EmptyHint, button, label, open_folder, page, set_role, show_file, style_table
+from core.settings import STATUS_BAR
+from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, label, open_folder, page,
+                          set_role, shortcut_text, show_file, style_table)
 
 from . import autostart, fileassoc, selftest, tray
+from .activity import ACTIVITY_KEYS
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
 from .update.panel import UpdatesBox
 from .update.runner import Updates
+
+COLUMN_WIDTH = 860         # px: the page's one column (redesign step 4)
+PATH_WIDTH = 220           # px: a program's path box
+TABLE_HEIGHT = 220         # px: the list of created files when folded out
+STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
+                   'corner; Activity opens with {keys}')
 
 # What the "Open audio files with Audio Multitool" group says (V5.1).
 OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
@@ -70,7 +78,9 @@ class SettingsPage(QWidget):
         self.installs.changed.connect(self._installs_changed)
         self._installing: set[str] = set()
         self.setup_window = None
-        # The page is taller than a small screen: it scrolls instead of squeezing the groups together.
+        # Redesign step 4: one column (at most COLUMN_WIDTH), groups with short headings, each setting a row with its
+        # title, a short note and its control on the right; rarely needed parts fold out. The page is taller than a
+        # small screen: it scrolls instead of squeezing the groups together.
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -80,90 +90,111 @@ class SettingsPage(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll)
         self.scroll = scroll
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(28, 8, 28, 16)
-        layout.setSpacing(4)
+        across = QHBoxLayout(content)
+        across.setContentsMargins(28, 8, 28, 24)
+        column = QWidget()
+        column.setMaximumWidth(COLUMN_WIDTH)
+        across.addWidget(column, 1)
+        across.addStretch(0)
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(24)
+        self.groups: dict[str, SettingGroup] = {}
 
-        # --- output folder ---
-        box = QGroupBox('Output folder')
-        column = QVBoxLayout(box)
-        row = QHBoxLayout()
-        column.addLayout(row)
+        def group(title: str) -> SettingGroup:
+            made = SettingGroup(title)
+            self.groups[title] = made
+            layout.addWidget(made)
+            return made
+
+        # ===== Files =====
+        files = group('Files')
         self.output = QLineEdit(ctx.settings.get('output_root'))
         self.output.setAccessibleName('Output folder')
         self.output.editingFinished.connect(self.save_output)
-        self.output.setToolTip('Everything the app makes goes into this folder. Your originals are never changed.')
-        row.addWidget(self.output, 1)
+        open_button = button('Open', lambda: open_folder(self.ctx.guard().folder(), self), 'ghost')
+        open_button.setAccessibleName('Open the output folder')
         choose = button('Choose…', self.pick_output)
         choose.setAccessibleName('Choose the output folder')
-        row.addWidget(choose)
-        open_button = button('Open', lambda: open_folder(self.ctx.guard().folder(), self))
-        open_button.setAccessibleName('Open the output folder')
-        row.addWidget(open_button)
+        row = files.add(SettingRow('Output folder', 'Everything the app makes goes into this folder. Your originals '
+                                   'are never changed.', open_button, choose, buddy=self.output))
+        row.add_below(self.output)
         # What a change means, or why a typed folder cannot be used (UX-17)
-        self.output_note = label('', 'dim', True)
+        self.output_note = row.add_below(label('', 'dim', True))
         self.output_note.setVisible(False)
-        column.addWidget(self.output_note)
-        layout.addWidget(box)
+        # Files created by the app (folded: the list fills when the page is first shown)
+        self.created_count = label('', 'dim', True)
+        self.created_row = files.add(FoldRow('Files created in this output folder', self.created_count))
+        self.table = QTableWidget(0, 4)
+        self.table.setAccessibleName('Files created in this output folder')
+        self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
+        style_table(self.table)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setToolTip(f'Double-click a file to show it in {system.FILE_MANAGER}.')
+        self.table.setMinimumHeight(TABLE_HEIGHT)
+        EmptyHint(self.table, 'Nothing yet. Files you download, save, convert or export will be listed here.')
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.table.doubleClicked.connect(self.reveal)
+        holder = QWidget()
+        inner = QVBoxLayout(holder)
+        inner.setContentsMargins(32, 10, 16, 10)
+        inner.addWidget(self.table)
+        bar = QHBoxLayout()
+        bar.addStretch()
+        refresh = button('Refresh', self.refresh, 'ghost')
+        refresh.setAccessibleName('Refresh the list of created files')
+        bar.addWidget(refresh)
+        inner.addLayout(bar)
+        self.created_row.body_layout.addWidget(holder)
 
-        # --- programs ---
-        box = QGroupBox('Programs')
-        grid = QGridLayout(box)
+        # ===== Programs: one summary row folding out to each program =====
+        programs_group = group('Programs')
+        self.programs_summary = label('', 'dim', True)
+        check = button('Check again', self.check_programs, 'ghost')
+        check.setAccessibleName('Check the programs again')
+        self.programs_row = programs_group.add(FoldRow('ffmpeg, ffprobe, yt-dlp and deno',
+                                                       self.programs_summary, check))
         self.paths: dict[str, QLineEdit] = {}
         self.status: dict[str, object] = {}
+        self.program_rows: dict[str, SettingRow] = {}
         configured = ctx.settings.get('tool_paths') or {}
-        for row_index, name in enumerate(proc.TOOLS):
-            name_label = label(name)
-            grid.addWidget(name_label, row_index, 0)
-            edit = QLineEdit(configured.get(name, ''))
-            name_label.setBuddy(edit)
-            edit.setAccessibleName(f'{name} program path')
-            edit.setPlaceholderText('Found automatically')
-            edit.setToolTip('Leave empty to use the installed copy. Only set a path to use a different one.')
-            edit.editingFinished.connect(self.save_paths)
-            self.paths[name] = edit
-            grid.addWidget(edit, row_index, 1)
-            browse = button('Browse…', lambda _=False, n=name: self.pick_exe(n))
-            browse.setAccessibleName(f'Browse for {name}')
-            grid.addWidget(browse, row_index, 2)
-            status = label('', 'dim')
-            self.status[name] = status
-            grid.addWidget(status, row_index, 3)
-        self.deno = label('', 'dim')
-        grid.addWidget(label('deno'), len(proc.TOOLS), 0)
-        grid.addWidget(self.deno, len(proc.TOOLS), 1, 1, 3)
         # Install (V7.3): shown for a program that is missing and that this computer can download.
         self.install_buttons = {}
-        for row_index, name in enumerate(programs.NEEDED):
+        for name in programs.NEEDED:
             unit = setup_sources.unit_of(name)
             install = button(setup_texts.BUTTON_INSTALL, lambda _=False, u=unit: self.press_install(u))
             recipe = setup_sources.recipe(unit)
             if recipe is not None:
                 install.setToolTip(setup_texts.INSTALL_TIP.format(unit=setup_texts.UNIT_NAMES[unit],
                                                                   publisher=recipe.publisher))
-            install.setVisible(False)
             self.install_buttons[name] = install
-            grid.addWidget(install, row_index, 4)
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(3, 1)
-        actions = QHBoxLayout()
-        check = button('Check again', self.check_programs, 'ghost')
-        check.setAccessibleName('Check the programs again')
-        actions.addWidget(check)
-        setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, 'ghost', setup_texts.RUN_SETUP_AGAIN_TIP)
-        actions.addWidget(setup)
-        actions.addStretch()
-        grid.addLayout(actions, len(programs.NEEDED), 0, 1, 5)
-        layout.addWidget(box)
+        for name in proc.TOOLS:
+            edit = QLineEdit(configured.get(name, ''))
+            edit.setAccessibleName(f'{name} program path')
+            edit.setPlaceholderText('Found automatically')
+            edit.setToolTip('Leave empty to use the installed copy. Only set a path to use a different one.')
+            edit.setFixedWidth(PATH_WIDTH)
+            edit.editingFinished.connect(self.save_paths)
+            self.paths[name] = edit
+            browse = button('Browse…', lambda _=False, n=name: self.pick_exe(n), 'ghost')
+            browse.setAccessibleName(f'Browse for {name}')
+            status = label('', 'dim', True)
+            self.status[name] = status
+            self.program_rows[name] = SettingRow(name, status, edit, browse, self.install_buttons[name], buddy=edit,
+                                                 sub=True)
+            self.programs_row.body_layout.addWidget(self.program_rows[name])
+        self.deno = label('', 'dim', True)
+        self.program_rows['deno'] = SettingRow('deno', self.deno, self.install_buttons['deno'], sub=True)
+        self.programs_row.body_layout.addWidget(self.program_rows['deno'])
+        setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
+        self.programs_row.body_layout.addWidget(SettingRow('Setup', setup_texts.RUN_SETUP_AGAIN_TIP, setup, sub=True))
+        for install in self.install_buttons.values():
+            install.setVisible(False)                     # only once they are in the page (docs/lessons.md)
 
-        # --- updates (V7.45): the packaged app updates itself; the source version is updated with git ---
-        self.updates = Updates(ctx, self)
-        self.updates_box = UpdatesBox(self.updates)
-        layout.addWidget(self.updates_box)
-
-        # --- sign-in for downloads ---
-        box = QGroupBox('Sign-in for downloads')
-        grid = QGridLayout(box)
+        # ===== Downloads =====
+        downloads = group('Downloads')
         self.cookies_browser = QComboBox()
         self.cookies_browser.addItem('None', '')
         for name, shown in system.COOKIE_BROWSERS:
@@ -174,161 +205,114 @@ class SettingsPage(QWidget):
         self.cookies_browser.setAccessibleName('Use sign-in from browser')
         self.cookies_browser.currentIndexChanged.connect(
             lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
-        sign_in_label = label('Use sign-in from browser')
-        sign_in_label.setBuddy(self.cookies_browser)
-        grid.addWidget(sign_in_label, 0, 0)
-        grid.addWidget(self.cookies_browser, 0, 1)
-        grid.addWidget(label('The app lets yt-dlp read this browser’s sign-in only while it downloads, and stores '
-                             'nothing but the browser’s name.', 'dim', True), 0, 2)
-        grid.setColumnStretch(2, 1)
-        layout.addWidget(box)
+        downloads.add(SettingRow('Use sign-in from browser', 'The app lets yt-dlp read this browser’s sign-in only '
+                                 'while it downloads, and stores nothing but the browser’s name.',
+                                 self.cookies_browser, buddy=self.cookies_browser))
+        self.parallel_downloads = QSpinBox()
+        self.parallel_downloads.setRange(1, 8)
+        self.parallel_downloads.setAccessibleName('Downloads at once')
+        self.parallel_downloads.setValue(parallel.download_workers())
+        self.parallel_downloads.setToolTip('How many links are downloaded at the same time (each one in order).')
+        self.parallel_downloads.valueChanged.connect(
+            lambda value: self.ctx.settings.set('parallel_downloads', value))
+        downloads.add(SettingRow('Downloads at once', 'Lower it if a site starts refusing downloads.',
+                                 self.parallel_downloads, buddy=self.parallel_downloads))
 
-        # --- speed ---
-        box = QGroupBox('Speed')
-        grid = QGridLayout(box)
+        # ===== App =====
+        app_group = group('App')
+        # Updates (V7.45): the packaged app updates itself; the source version is updated with git
+        self.updates = Updates(ctx, self)
+        self.updates_box = app_group.add(UpdatesBox(self.updates))
         self.parallel_files = QSpinBox()
         self.parallel_files.setRange(0, parallel.MAX_WORKERS)
         self.parallel_files.setSpecialValueText(f'Automatic ({parallel.auto_files()})')
         self.parallel_files.setAccessibleName('Files at once')
         self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
-        self.parallel_files.setToolTip('How many files are tagged, exported, converted or read at the same time.\n'
-                                       'Automatic uses half of this computer’s processor threads (2 to 8).')
+        self.parallel_files.setToolTip('Automatic uses half of this computer’s processor threads (2 to 8).')
         self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
-        self.parallel_downloads = QSpinBox()
-        self.parallel_downloads.setRange(1, 8)
-        self.parallel_downloads.setAccessibleName('Downloads at once')
-        self.parallel_downloads.setValue(parallel.download_workers())
-        self.parallel_downloads.setToolTip('How many links are downloaded at the same time (each one in order).\n'
-                                           'Lower it if a site starts refusing downloads.')
-        self.parallel_downloads.valueChanged.connect(
-            lambda value: self.ctx.settings.set('parallel_downloads', value))
-        for column, (words, spin) in enumerate((('Files at once', self.parallel_files),
-                                                ('Downloads at once', self.parallel_downloads))):
-            speed_label = label(words)
-            speed_label.setBuddy(spin)
-            grid.addWidget(speed_label, 0, column * 2)
-            grid.addWidget(spin, 0, column * 2 + 1)
-        grid.setColumnStretch(4, 1)
-        layout.addWidget(box)
-
-        # --- animations (V5.2) ---
-        box = QGroupBox('Animations')
-        grid = QGridLayout(box)
-        self.animations = QCheckBox('Use animations')
-        self.animations.setChecked(ctx.settings.get(motion.SETTING) is not False)
-        self.animations.setToolTip('Short, quiet movements when something appears or moves, for example Activity '
-                                   'opening. Off: everything changes at once.')
+        app_group.add(SettingRow('Files at once', 'How many files are tagged, exported, converted or read at the '
+                                 'same time.', self.parallel_files, buddy=self.parallel_files))
+        # Status bar (redesign step 4): off hides the bottom bar; messages then pop up in the corner (app/window.py)
+        self.status_bar = Switch(checked=ctx.settings.get(STATUS_BAR) is not False)
+        self.status_bar.setAccessibleName('Status bar')
+        self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
+        app_group.add(SettingRow('Status bar', STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
+                                 self.status_bar))
+        # Animations (V5.2)
+        self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
+        self.animations.setAccessibleName('Use animations')
         self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
-        grid.addWidget(self.animations, 0, 0)
-        self.reduced_motion = label('Your computer asks for less motion, so nothing moves.', 'dim', True)
-        grid.addWidget(self.reduced_motion, 0, 1)
-        self.reduced_motion.setVisible(motion.system_reduces_motion())     # after it is in the page (see open_with_box)
-        grid.setColumnStretch(1, 1)
-        layout.addWidget(box)
-
-        # --- start and close (V7.05) ---
-        box = QGroupBox('Start and close')
-        grid = QGridLayout(box)
-        self.close_to_tray = QCheckBox('Close button keeps the app running in the tray')
-        self.close_to_tray.setChecked(bool(ctx.settings.get(tray.SETTING)))
-        self.close_to_tray.setToolTip('The window hides instead of closing, so songs you open later play at once. '
-                                      'Click the tray icon to show it; choose Quit in its menu to close the app.')
+        row = app_group.add(SettingRow('Animations', 'Short, quiet movements when something appears or moves, for '
+                                       'example Activity opening. Off: everything changes at once.', self.animations))
+        self.reduced_motion = row.add_note(label('Your computer asks for less motion, so nothing moves.', 'dim', True))
+        self.reduced_motion.setVisible(motion.system_reduces_motion())
+        # Start and close (V7.05)
+        self.close_to_tray = Switch(checked=bool(ctx.settings.get(tray.SETTING)))
+        self.close_to_tray.setAccessibleName('Close button keeps the app running in the tray')
         self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
-        has_tray = tray.available()
-        self.close_to_tray.setEnabled(has_tray)
-        grid.addWidget(self.close_to_tray, 0, 0)
-        self.start_with_windows = QCheckBox('Start with Windows')
-        self.start_with_windows.setToolTip('Starts hidden in the tray when you sign in to Windows, so the first song '
-                                           'you open plays at once.')
-        grid.addWidget(self.start_with_windows, 1, 0)
-        self.start_note = label('', 'dim', True)
-        grid.addWidget(self.start_note, 2, 0, 1, 2)
-        grid.setColumnStretch(1, 1)
+        self.close_to_tray.setEnabled(tray.available())
+        tray_row = app_group.add(SettingRow('Close button keeps the app running in the tray', 'The window hides '
+                                            'instead of closing, so songs you open later play at once. Click the tray '
+                                            'icon to show it; choose Quit in its menu to close the app.',
+                                            self.close_to_tray))
+        self.start_with_windows = Switch()
+        self.start_with_windows.setAccessibleName('Start with Windows')
+        start_row = app_group.add(SettingRow('Start with Windows', 'Starts hidden in the tray when you sign in to '
+                                             'Windows, so the first song you open plays at once.',
+                                             self.start_with_windows))
+        self.start_note = (start_row if system.IS_WINDOWS else tray_row).add_note(label('', 'dim', True))
         self._show_start_state()
         self.start_with_windows.toggled.connect(self.set_start_with_windows)
-        layout.addWidget(box)
-        # Only once they are in the page (see open_with_box below).
-        self.start_with_windows.setVisible(system.IS_WINDOWS)
+        # Only once they are in the page: showing a widget that has no parent yet makes it a window of its own for a
+        # moment, which cost ~30 ms of every start on a Mac (V6.15).
+        start_row.setVisible(system.IS_WINDOWS)
         self.start_note.setVisible(bool(self.start_note.text()))
-
-        # --- opening audio files from Explorer / Finder (V5.1) ---
-        self.open_with_box = QGroupBox('Open audio files with Audio Multitool')
-        grid = QGridLayout(self.open_with_box)
+        # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = label('', 'dim', True)
-        self.open_with_setup = button('Set up', self.set_up_open_with, None,
-                                      'Add Audio Multitool to "Open with" for audio files (not videos).')
-        self.open_with_setup.setAccessibleName('Set up opening audio files with Audio Multitool')
         self.open_with_remove = button('Remove', self.remove_open_with, 'ghost',
                                        'Take Audio Multitool off "Open with" again. Other apps are not changed.')
         self.open_with_remove.setAccessibleName('Remove Audio Multitool from Open with')
-        grid.addWidget(self.open_with_setup, 0, 0)
-        grid.addWidget(self.open_with_remove, 0, 1)
-        grid.addWidget(self.open_with_note, 1, 0, 1, 3)
-        grid.setColumnStretch(2, 1)
+        self.open_with_setup = button('Set up', self.set_up_open_with, None,
+                                      'Add Audio Multitool to "Open with" for audio files (not videos).')
+        self.open_with_setup.setAccessibleName('Set up opening audio files with Audio Multitool')
+        self.open_with_box = app_group.add(SettingRow('Open audio files with Audio Multitool', self.open_with_note,
+                                                      self.open_with_remove, self.open_with_setup))
         self.open_with_remove.setVisible(system.IS_WINDOWS)
         self._show_open_with_state()
-        layout.addWidget(self.open_with_box)
-        # Only once it is in the page: showing a widget that has no parent yet makes it a window of its own for a
-        # moment, which cost ~30 ms of every start on a Mac (V6.15).
         self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
 
-        # --- advanced: the app's own tests ---
-        box = QGroupBox('Advanced')
-        grid = QGridLayout(box)
-        grid.addWidget(label('Run the app’s automatic tests to check that the tools work on this computer. '
-                             'They use test sounds in a temporary folder: your settings, music and output folder '
-                             'are never touched.', 'dim', True), 0, 0, 1, 5)
+        # ===== Advanced (folded): the app's own tests =====
+        advanced = group('Advanced')
+        self.tests_row = advanced.add(FoldRow('Run tests', 'Run the app’s automatic tests to check that the tools '
+                                              'work on this computer. They use test sounds in a temporary folder: your '
+                                              'settings, music and output folder are never touched.'))
         self.test_suite = QComboBox()
         self.test_suite.setAccessibleName('Which tests to run')
         self.test_suite.addItems(list(selftest.SUITES))
-        self.test_suite.setToolTip('Which tool to test. "App and shared parts" covers the window, tags, '
-                                   'safety and encoding used by every tool.')
-        self.test_online = QCheckBox('Include online tests')
-        self.test_online.setToolTip('Also download a short clip from the internet to test the Download tool.')
-        self.test_button = button('Run tests', self.run_tests, 'primary')
+        self.tests_row.body_layout.addWidget(SettingRow(
+            'Test', 'Which tool to test. "App and shared parts" covers the window, tags, safety and encoding used by '
+            'every tool.', self.test_suite, buddy=self.test_suite, sub=True))
+        self.test_online = Switch()
+        self.test_online.setAccessibleName('Include online tests')
+        self.tests_row.body_layout.addWidget(SettingRow(
+            'Include online tests', 'Also download a short clip from the internet to test the Download tool.',
+            self.test_online, sub=True))
         self.test_result = label('', 'dim', True)
-        test_label = label('Test')
-        test_label.setBuddy(self.test_suite)
-        grid.addWidget(test_label, 1, 0)
-        grid.addWidget(self.test_suite, 1, 1)
-        grid.addWidget(self.test_online, 1, 2)
-        grid.addWidget(self.test_button, 1, 3)
-        grid.setColumnStretch(4, 1)
-        grid.addWidget(self.test_result, 2, 0, 1, 4)
-        self.test_job = None
         self.test_details = button('Details…', self.show_test_details, 'ghost',
                                    'Which tests failed and why, as text you can copy.')
         self.test_details.setAccessibleName('Details of the test results')
+        self.test_button = button('Run tests', self.run_tests)
+        self.tests_row.body_layout.addWidget(SettingRow('', self.test_result, self.test_details, self.test_button,
+                                                        sub=True))
         self.test_details.setVisible(False)
-        grid.addWidget(self.test_details, 2, 4, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.test_job = None
         if selftest.unavailable():                 # a packaged build (V7.15): no Python or test files inside it
             for control in (self.test_suite, self.test_online, self.test_button):
                 control.setEnabled(False)
             self.test_result.setText(selftest.unavailable())
-        layout.addWidget(box)
-
-        # --- created files ---
-        box = QGroupBox('Files created in this output folder')
-        inner = QVBoxLayout(box)
-        self.table = QTableWidget(0, 4)
-        self.table.setAccessibleName('Files created in this output folder')
-        self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
-        style_table(self.table)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setToolTip(f'Double-click a file to show it in {system.FILE_MANAGER}.')
-        EmptyHint(self.table, 'Nothing yet. Files you download, save, convert or export will be listed here.')
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        self.table.doubleClicked.connect(self.reveal)
-        inner.addWidget(self.table)
-        bar = QHBoxLayout()
-        bar.addStretch()
-        refresh = button('Refresh', self.refresh, 'ghost')
-        refresh.setAccessibleName('Refresh the list of created files')
-        bar.addWidget(refresh)
-        inner.addLayout(bar)
-        layout.addWidget(box, 1)
+        layout.addStretch(1)
+        for made in self.groups.values():
+            made.line_up()
         # Programs are checked and the file list is filled the first time the page is shown
         # (showEvent), so neither slows down starting the app.
 
@@ -385,6 +369,8 @@ class SettingsPage(QWidget):
             set_role(widget, 'dim')
         for name, widget in {**self.status, 'deno': self.deno}.items():
             widget.setAccessibleName(f'{name}: checking')
+        self.programs_summary.setText('Checking…')
+        set_role(self.programs_summary, 'dim')
 
         def work():
             report = program_report()
@@ -410,6 +396,13 @@ class SettingsPage(QWidget):
         self.deno.setAccessibleName('deno: found' if found else f'deno: not found. {self.deno.text()[2:]}')
         set_role(self.deno, 'ok' if found else 'error')
         self.show_install_buttons()
+        # The summary row (redesign step 4): "All four found", or what's missing; then it folds out by itself.
+        missing = [name for name in proc.TOOLS if not report[name][0]] + ([] if found else ['deno'])
+        self.programs_summary.setText(f'Missing or not working: {", ".join(missing)}' if missing
+                                      else 'All four found')
+        set_role(self.programs_summary, 'error' if missing else 'ok')
+        if missing:
+            self.programs_row.set_open(True)
 
     # ----- installing programs (V7.3) -----
     def show_install_buttons(self):
@@ -568,6 +561,9 @@ class SettingsPage(QWidget):
     def refresh(self):
         guard = self.ctx.guard()
         entries = guard.entries()
+        count = len(entries)
+        self.created_count.setText('None yet' if not count else
+                                   f'{count} file{"s" if count != 1 else ""} made by the app, newest first')
         self.table.setRowCount(len(entries))
         for row, entry in enumerate(entries):
             values = [entry.get('time', '').replace('T', ' '), entry.get('kind', ''), entry.get('path', ''),

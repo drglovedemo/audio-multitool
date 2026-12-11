@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.1.0 (11 December 2026, sidebar now-playing panel).
+Last updated: v.8.1.0 (11 December 2026, redesigned Settings page and the Status bar setting).
 
 ---
 
@@ -33,7 +33,7 @@ Last updated: v.8.1.0 (11 December 2026, sidebar now-playing panel).
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Output folder, programs (paths, Install, Run setup again), updates (packaged app), sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
@@ -95,8 +95,9 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, theme, MainWindow, event loop
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
-│   ├── activity.py          BottomBar, ActivityDrawer, ActivityPanel (job list), LogView
-│   ├── settings_page.py     Settings page (output folder, programs, speed, Advanced/tests, created files)
+│   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
+│   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
@@ -132,7 +133,8 @@ audio-multitool/
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
 │   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists)
-│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch); wrapping button rows; resizable/hideable columns
+│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, SettingRow/FoldRow/SettingGroup);
+│   │                        wrapping button rows; resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
@@ -154,7 +156,8 @@ audio-multitool/
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
-                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists)
+                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
+                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -215,6 +218,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   mini player share transport, seek, artwork and volume in `tools/player/compact.py`. The sidebar panel appears above
   Settings on other pages while playing or paused. The version is on the Settings button even if the Player fails.
   The bottom bar shows jobs, messages with a four-second accent dot, updates and Activity.
+- **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
+  hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
+  bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
@@ -267,13 +273,16 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
   control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
   sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
-  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open).
+  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open). Settings-style pages use
+  `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
+  `FoldRow` folds out more rows), never one box per setting.
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-2 built in v.8.1.0: palette and controls; the Player's
+- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-4 built in v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
-  and the band buttons. Step 3 adds the sidebar panel (also v.8.1.0). Next are Settings and Download); target look in `docs/mockups/redesign.html`.
+  and the band buttons; the sidebar panel; the Settings page and the Status bar setting. Next is Download); target look
+  in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 

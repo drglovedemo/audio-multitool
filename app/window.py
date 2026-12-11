@@ -21,7 +21,7 @@ from core.toolkit import Context
 from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
 
 from . import registry, tray
-from .activity import ActivityDrawer, BottomBar, LogView
+from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
 from .update import texts as update_texts
@@ -254,6 +254,11 @@ class MainWindow(QMainWindow):
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
+        # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
+        self.popup = MessagePopup(central)
+        self.popup.activity.connect(self.open_drawer)
+        self.bottom_bar.announced.connect(self._pop_up_message)
+        self._popped_note = ''
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
@@ -292,6 +297,8 @@ class MainWindow(QMainWindow):
         self._quitting = False
         self.ctx.settings.on_change(lambda key: self.update_tray() if key == tray.SETTING else None)
         self.update_tray()
+        self.ctx.settings.on_change(lambda key: self.apply_status_bar() if key == settings.STATUS_BAR else None)
+        self.apply_status_bar()
         # Without this Qt gives the opening focus to the first button it finds (Activity), whose keyboard ring would
         # show before anyone touched the keyboard. The first Tab press then starts from the top of the window.
         self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -334,12 +341,34 @@ class MainWindow(QMainWindow):
         return entries
 
     def _add_shortcuts(self):
-        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings (Cmd on a Mac)."""
+        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac)."""
         settings_index = self.tabs.count() - 1
         pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(5, settings_index))] + [(f'Ctrl+{settings_index + 1}', settings_index)]
         for keys, index in pairs:
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
+        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button)
+        self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
+
+    # ----- status bar or pop-up messages (redesign step 4) -----
+    def status_bar_on(self) -> bool:
+        return self.ctx.settings.get(settings.STATUS_BAR) is not False
+
+    def apply_status_bar(self):
+        """Show or hide the bottom bar (Settings → App → Status bar); with it shown, no pop-up is needed."""
+        on = self.status_bar_on()
+        self.bottom_bar.setVisible(on)
+        if on:
+            self.popup.close_now()
+
+    def _pop_up_message(self, text: str, role: str):
+        if not self.status_bar_on():
+            self.popup.show_message(text, role)
+
+    def open_drawer(self):
+        """The pop-up's Activity button: opens Activity (it never closes it)."""
+        if not self._drawer_open:
+            self.toggle_drawer()
 
     def show_tool(self, tool_id: str):
         """Switch to a tool's page, or to Settings (``'settings'``, used by the Open Settings fix buttons)."""
@@ -549,7 +578,11 @@ class MainWindow(QMainWindow):
 
     # ----- self-update (V7.45) -----
     def show_update_note(self):
-        self.bottom_bar.show_note(self.settings_page.updates.note, update_texts.NOTE_TIP)
+        note = self.settings_page.updates.note
+        self.bottom_bar.show_note(note, update_texts.NOTE_TIP)
+        if note and note != self._popped_note and not self.status_bar_on():     # once, while the bar is off
+            self.popup.show_message(note)
+        self._popped_note = note
 
     def show_updates(self):
         """Settings → Updates (the bottom bar's update note)."""

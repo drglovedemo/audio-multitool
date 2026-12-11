@@ -15,6 +15,7 @@ from pathlib import Path
 from . import system
 
 APP_NAME = 'Audio Multitool'
+STATUS_BAR = 'status_bar'       # Settings → App → Status bar (redesign step 4); off: messages pop up in the corner
 
 DEFAULTS = {
     'output_root': str(Path.home() / 'Music' / APP_NAME),
@@ -29,6 +30,9 @@ DEFAULTS = {
     # Small animations that soften things appearing or moving (core.motion, V5.2); off also when the computer asks
     # for reduced motion.
     'animations': True,
+    # The bottom bar with messages and Activity (redesign step 4). Off: messages pop up for 4 s in the window's
+    # bottom-right corner, and Activity opens with Ctrl+J (Cmd+J on a Mac).
+    STATUS_BAR: True,
     # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,

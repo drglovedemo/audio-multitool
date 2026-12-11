@@ -1,7 +1,7 @@
 """Bottom bar (what is happening now), the Activity drawer (every job, any tool) and the technical log."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
 from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
                                QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -11,6 +11,8 @@ from core import motion, theme
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.widgets import add_shortcut, button, label, set_role, tab_focus
+
+ACTIVITY_KEYS = 'Ctrl+J'        # opens and closes Activity anywhere in the window (Cmd+J on a Mac; redesign step 4)
 
 
 class ActivityPanel(QWidget):
@@ -180,9 +182,11 @@ class ActivityDrawer(QFrame):
 
 
 class BottomBar(QFrame):
-    """The running job or latest status message, update note and Activity toggle."""
+    """The running job or latest status message, update note and Activity toggle. ``announced`` gives each new message
+    or finished job once (words and role), so the pop-up can show it while the bar is off (Settings → Status bar)."""
     toggle = Signal()
     note_clicked = Signal()
+    announced = Signal(str, str)
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
         super().__init__(parent)
@@ -311,6 +315,7 @@ class BottomBar(QFrame):
             self.dot.show()
             self.dot_timer.start()
             self._alert()
+            self.announced.emit(self.text.text(), self.text.property('role') or 'dim')
 
     def _clear_dot(self):
         self.dot_timer.stop()
@@ -334,3 +339,111 @@ class BottomBar(QFrame):
     # The window's message API (also used by tests)
     def currentMessage(self) -> str:
         return self.text.text()
+
+
+class MessagePopup(QFrame):
+    """With the status bar off (Settings → App → Status bar, redesign step 4): each new message pops up in the window's
+    bottom-right corner for ``SHOWN_MS``, with an Activity button. It rises 6 px and fades in, and fades out at the
+    end (``core.motion``: no movement with Reduce Motion). While the mouse is over it, it stays. A click on its words
+    closes it."""
+    SHOWN_MS = 4000
+    MARGIN = 16                 # px from the window's edges
+    RISE = 6                    # px it moves up while appearing
+    MAX_TEXT = 420              # px: longer messages wrap
+    activity = Signal()
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setObjectName('MessagePopup')
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 4, 4, 4)
+        layout.setSpacing(8)
+        self.dot = QFrame()
+        self.dot.setObjectName('StatusDot')
+        self.dot.setFixedSize(6, 6)
+        layout.addWidget(self.dot)
+        self.text = label('', None, True)
+        self.text.setMaximumWidth(self.MAX_TEXT)
+        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+        layout.addWidget(self.text, 1)
+        self.button = button('Activity', self.activity.emit, 'ghost', 'Show every job and the technical log.')
+        layout.addWidget(self.button)
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.setInterval(self.SHOWN_MS)
+        self.timer.timeout.connect(self.fade_out)
+        self._lift = 0.0
+        parent.installEventFilter(self)
+        self.hide()
+
+    def show_message(self, text: str, role: str = 'dim'):
+        """Show ``text`` (an 'error' in the error colour) for ``SHOWN_MS`` from now; a newer message replaces it."""
+        if not text:
+            return
+        self.text.setText(text)
+        set_role(self.text, 'error' if role == 'error' else None)
+        motion.stop(self, 'fade')
+        self.setGraphicsEffect(None)
+        appearing = self.isHidden()
+        self.adjustSize()
+        if appearing:
+            self._rise(self.RISE)
+            motion.fade_in(self, duration=motion.NORMAL)
+            motion.tween(self, 'rise', self.RISE, 0, self._rise, duration=motion.NORMAL)
+        else:
+            self.place()
+        self.raise_()
+        if not self.underMouse():
+            self.timer.start()
+        if QAccessible.isActive():
+            QAccessible.updateAccessibility(QAccessibleEvent(self.text, QAccessible.Event.Alert))
+
+    def message(self) -> str:
+        return self.text.text() if self.isVisible() else ''
+
+    def place(self):
+        """Bottom-right corner of the window (``_lift`` px higher while it rises)."""
+        parent = self.parentWidget()
+        self.move(parent.width() - self.width() - self.MARGIN,
+                  parent.height() - self.height() - self.MARGIN + round(self._lift))
+
+    def _rise(self, lift: float):
+        self._lift = lift
+        self.place()
+
+    def fade_out(self):
+        self.timer.stop()
+        motion.stop(self, 'rise')
+        self._lift = 0.0
+        if not motion.enabled() or self.isHidden():
+            self.close_now()
+            return
+        effect = QGraphicsOpacityEffect(self)
+        effect.setOpacity(1.0)
+        self.setGraphicsEffect(effect)
+        motion.tween(self, 'fade', 1, 0, effect.setOpacity, duration=motion.NORMAL, done=self.close_now)
+
+    def close_now(self):
+        self.timer.stop()
+        for key in ('fade', 'rise'):
+            motion.stop(self, key)
+        self.hide()
+        self.setGraphicsEffect(None)
+
+    def eventFilter(self, obj, event):
+        if obj is self.parentWidget() and event.type() == QEvent.Type.Resize and not self.isHidden():
+            self.place()
+        return False
+
+    def enterEvent(self, event):
+        self.timer.stop()                       # it stays while the mouse is over it
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        if not self.isHidden() and motion.running(self, 'fade') is None:
+            self.timer.start()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self.close_now()
+        super().mouseReleaseEvent(event)
