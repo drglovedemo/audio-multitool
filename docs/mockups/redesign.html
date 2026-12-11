@@ -2,186 +2,280 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Audio Multitool redesign mock-up</title>
+<title>Audio Multitool redesign mock-up (Studio amber)</title>
 <style>
-/* Mock-up only (docs/redesign-plan.md). Colours per palette option; the app keeps them in core/theme.py. */
-:root, [data-p="amber"] {
+/* Mock-up for docs/redesign-plan.md. Palette A "Studio amber" (chosen 11 December 2026). In the app these colours
+   live in core/theme.py; every shade there is mixed from five colours. */
+:root {
   --bg:#131211; --surface:#1a1917; --raised:#23211e; --hover:#2d2a26; --line:#2a2724; --border:#3b3732;
   --text:#ece7df; --muted:#a39b90; --faint:#6b655d; --accent:#f2a93b; --accent-hover:#f6bf6b; --on-accent:#1a1207;
-  --accent-soft:#2e2414; --warn:#e6d36a; --danger:#ef6b6b; --ok:#8fcf7a;
-}
-[data-p="lime"] {
-  --bg:#111312; --surface:#181a19; --raised:#212422; --hover:#2a2e2b; --line:#262a27; --border:#363b37;
-  --text:#e5ebe6; --muted:#9aa39c; --faint:#646b66; --accent:#c5e86c; --accent-hover:#d6f095; --on-accent:#141a08;
-  --accent-soft:#222a14; --warn:#e8b04a; --danger:#ef6b6b; --ok:#c5e86c;
-}
-[data-p="teal"] {
-  --bg:#12161b; --surface:#181d23; --raised:#20262d; --hover:#29303a; --line:#252c34; --border:#353e49;
-  --text:#e6ebf2; --muted:#9aa5b2; --faint:#626d7a; --accent:#4fbfa8; --accent-hover:#79d3c1; --on-accent:#0c1714;
-  --accent-soft:#16302b; --warn:#e0a526; --danger:#ef6b73; --ok:#4fbfa8;
+  --accent-soft:#2e2414; --changed:#2a2216; --warn:#e6d36a; --danger:#ef6b6b; --ok:#8fcf7a;
+  --ease:cubic-bezier(.2,.7,.2,1);
 }
 * { box-sizing:border-box; }
-body { margin:0; background:#0b0b0b; color:var(--text); font:13.5px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
-.wrap { max-width:1240px; margin:0 auto; padding:20px; }
-.top { display:flex; gap:12px; align-items:center; margin-bottom:14px; color:#ccc; }
+html { background:#0a0a0a; }
+body { margin:0; color:var(--text); font:13.5px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+.rm *, .rm *::before, .rm *::after { transition:none !important; animation:none !important; }
+.wrap { max-width:1280px; margin:0 auto; padding:18px 20px 40px; }
+.top { display:flex; gap:16px; align-items:center; color:#bbb; margin-bottom:10px; flex-wrap:wrap; }
 .top b { color:#fff; }
-.top button { font:inherit; background:#222; color:#ddd; border:1px solid #444; border-radius:6px; padding:5px 12px; cursor:pointer; }
-.top button.on { background:#eee; color:#111; border-color:#eee; }
-.note { color:#999; font-size:12.5px; margin:4px 0 22px; }
-h2.mh { color:#ddd; font-size:14px; font-weight:600; margin:30px 0 8px; }
+.scope { background:#151413; border:1px solid #2a2724; border-radius:8px; padding:10px 14px; margin-bottom:12px; color:#cfc8be; min-height:64px; }
+.scope b { color:#fff; }
+.scope ul { margin:4px 0 0; padding-left:18px; }
+.scope li { margin:1px 0; }
+.mh { color:#ddd; font-size:14px; font-weight:600; margin:28px 0 8px; }
+.note { color:#999; font-size:12.5px; }
+svg { flex:none; }
 
-/* App frame */
-.app { display:flex; height:640px; background:var(--bg); border:1px solid #333; border-radius:8px; overflow:hidden; }
-.side { width:212px; background:var(--surface); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:14px 10px; }
+/* ---------- Window ---------- */
+.app { position:relative; display:flex; height:760px; background:var(--bg); border:1px solid #333; border-radius:8px; overflow:hidden; }
+.side { position:relative; width:214px; background:var(--surface); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:14px 10px 10px; }
 .brand { display:flex; align-items:center; gap:9px; font-weight:700; font-size:15px; padding:2px 6px 16px; }
-.nav { display:flex; align-items:center; gap:11px; padding:8px 10px; border-radius:7px; color:var(--muted); cursor:pointer; margin-bottom:2px; }
-.nav:hover { background:var(--raised); color:var(--text); }
-.nav.on { background:var(--accent-soft); color:var(--text); font-weight:600; box-shadow: inset 3px 0 0 var(--accent); }
-.nav svg { width:17px; height:17px; flex:none; }
+.nav { position:relative; z-index:1; display:flex; align-items:center; gap:11px; height:36px; padding:0 10px; border-radius:7px; color:var(--muted); cursor:pointer; margin-bottom:2px;
+  transition: color .1s ease-out, background-color .1s ease-out; }
+.nav:hover { color:var(--text); background:var(--raised); }
+.nav.on { color:var(--text); font-weight:600; background:transparent; }
+.nav svg { width:17px; height:17px; }
+.marker { position:absolute; top:0; left:10px; right:10px; height:36px; border-radius:7px; background:var(--accent-soft); z-index:0; transition: transform .2s var(--ease); }
+.marker::before { content:""; position:absolute; left:0; top:9px; bottom:9px; width:3px; border-radius:2px; background:var(--accent); }
 .grow { flex:1; }
 
-/* Now-playing dock in the sidebar */
-.dock { border-top:1px solid var(--line); padding:12px 4px 10px; margin-bottom:6px;
-  transition: opacity .2s ease-out, transform .2s ease-out; }
-.dock.hidden { opacity:0; transform:translateY(10px); pointer-events:none; height:0; padding:0; overflow:hidden; border:0; }
-.dock .row1 { display:flex; gap:10px; align-items:center; cursor:pointer; border-radius:6px; padding:2px; }
-.dock .row1:hover .t { text-decoration:underline; }
-.cover { width:42px; height:42px; border-radius:4px; background:var(--raised); border:1px solid var(--border); flex:none;
-  display:grid; place-items:center; color:var(--faint); }
+/* Now-playing panel */
+.dock { border-top:1px solid var(--line); padding:12px 4px 10px; margin:0 0 6px; max-height:160px; overflow:hidden;
+  transition: opacity .2s ease-out, transform .2s var(--ease), max-height .2s var(--ease), padding .2s var(--ease); }
+.dock.hidden { opacity:0; transform:translateY(12px); max-height:0; padding-top:0; padding-bottom:0; border-top-color:transparent; pointer-events:none; }
+.dock .row1 { display:flex; gap:10px; align-items:center; cursor:pointer; padding:2px; border-radius:6px; }
+.dock .row1:hover .t { text-decoration:underline; text-underline-offset:2px; }
+.cover { background:var(--raised); border:1px solid var(--border); border-radius:4px; display:grid; place-items:center; color:var(--faint); }
 .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .a { color:var(--muted); font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .meta { min-width:0; }
-.seek { height:4px; background:var(--border); border-radius:2px; margin:10px 2px 8px; position:relative; cursor:pointer; }
-.seek i { position:absolute; inset:0 auto 0 0; width:62%; background:var(--accent); border-radius:2px; }
-.seek:hover { height:6px; margin:9px 2px 7px; }
-.ctl { display:flex; align-items:center; gap:2px; }
-.ib { width:30px; height:30px; display:grid; place-items:center; border-radius:6px; border:1px solid transparent; background:none; color:var(--text); cursor:pointer; padding:0; }
-.ib:hover { background:var(--hover); border-color:var(--border); }
-.ib svg { width:16px; height:16px; }
-.ib.play { background:var(--accent); color:var(--on-accent); width:34px; }
-.ib.play:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
-.vol { flex:1; display:flex; align-items:center; gap:4px; margin-left:4px; color:var(--muted); }
-input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; background:var(--border); border-radius:2px; accent-color:var(--accent); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--text); }
 
-/* Content */
-.main { flex:1; display:flex; flex-direction:column; min-width:0; }
-.page { flex:1; padding:22px 26px; overflow:auto; }
-.page h1 { font-size:22px; margin:0 0 14px; font-weight:700; }
-.bar { height:34px; border-top:1px solid var(--line); background:var(--surface); display:flex; align-items:center; padding:0 18px; color:var(--muted); font-size:12.5px; }
-.bar span:last-child { margin-left:auto; }
+/* Seek bars (shared by panel and Player) */
+.seek { position:relative; height:14px; display:flex; align-items:center; cursor:pointer; }
+.seek .tr { position:relative; width:100%; height:4px; background:var(--border); border-radius:2px; transition: height .1s ease-out; }
+.seek .fill { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:2px; }
+.seek .knob { position:absolute; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--text); opacity:0; transition: opacity .1s ease-out; }
+.seek:hover .tr { height:6px; }
+.seek:hover .knob { opacity:1; }
+.seek .tip { position:absolute; bottom:17px; padding:2px 6px; font-size:12px; background:var(--raised); border:1px solid var(--border); border-radius:4px; transform:translateX(-50%); opacity:0; pointer-events:none; transition: opacity .1s ease-out; white-space:nowrap; }
+.seek:hover .tip { opacity:1; }
 
-/* Buttons: three tiers */
-.btn { font:inherit; height:32px; padding:0 14px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+/* Icon buttons */
+.ib { width:30px; height:30px; display:grid; place-items:center; border-radius:6px; border:1px solid transparent; background:none; color:var(--text); cursor:pointer; padding:0;
   transition: background-color .1s ease-out, border-color .1s ease-out, color .1s ease-out; }
-.btn.primary { background:var(--accent); color:var(--on-accent); border:1px solid var(--accent); font-weight:600; }
-.btn.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
-.btn.secondary { background:var(--raised); color:var(--text); border:1px solid var(--border); }
-.btn.secondary:hover { background:var(--hover); border-color:var(--muted); }
-.btn.quiet { background:transparent; color:var(--text); border:1px solid transparent; }
+.ib:hover { background:var(--hover); border-color:var(--border); }
+.ib:active { transform:translateY(1px); }
+.ib svg { width:16px; height:16px; }
+.ib.play { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+.ib.play:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+.ib.dim { color:var(--muted); }
+.ib.toggled { color:var(--accent); }
+.ib:focus-visible, .btn:focus-visible, .sw:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+
+/* Ranges */
+input[type=range] { -webkit-appearance:none; appearance:none; height:4px; background:linear-gradient(var(--accent),var(--accent)) 0/var(--v,70%) 100% no-repeat, var(--border); border-radius:2px; cursor:pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--text); }
+input[type=range]:hover::-webkit-slider-thumb { transform:scale(1.15); }
+
+/* ---------- Main area ---------- */
+.content { flex:1; display:flex; flex-direction:column; min-width:0; position:relative; }
+.pages { flex:1; position:relative; overflow:hidden; }
+.page { position:absolute; inset:0; padding:20px 24px 16px; display:none; flex-direction:column; overflow:auto; }
+.page.on { display:flex; animation: enter .16s ease-out; }
+@keyframes enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+.page h1 { font-size:22px; margin:0 0 14px; font-weight:700; letter-spacing:-.01em; }
+.bar { height:34px; border-top:1px solid var(--line); background:var(--surface); display:flex; align-items:center; padding:0 6px 0 16px; color:var(--muted); font-size:12.5px; gap:4px; z-index:3; }
+.bar .msg { transition: color .2s ease-out; }
+.bar .msg.flash { color:var(--text); }
+.bar .sp { flex:1; }
+.bar .btn { height:26px; font-size:12.5px; }
+
+/* Buttons */
+.btn { font:inherit; height:32px; padding:0 14px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--text);
+  transition: background-color .1s ease-out, border-color .1s ease-out, color .1s ease-out; }
+.btn.main { background:var(--accent); color:var(--on-accent); border:1px solid var(--accent); font-weight:600; }
+.btn.main:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+.btn.normal { background:var(--raised); border:1px solid var(--border); }
+.btn.normal:hover { background:var(--hover); border-color:var(--muted); }
+.btn.quiet { background:transparent; border:1px solid transparent; }
 .btn.quiet:hover { background:var(--hover); }
 .btn:active { transform:translateY(1px); }
 .btn:disabled, .btn:disabled:hover { background:transparent; color:var(--faint); border:1px dashed var(--line); cursor:default; transform:none; }
-.btn:focus-visible, .ib:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
-.split { display:inline-flex; }
-.split .btn:first-child { border-radius:6px 0 0 6px; }
-.split .btn:last-child { border-radius:0 6px 6px 0; padding:0 9px; border-left:1px solid color-mix(in srgb, var(--on-accent) 30%, transparent); }
+.btn .chev { display:inline-block; color:var(--muted); transition: transform .15s ease-out; }
+.btn.open .chev { transform:rotate(90deg); }
+.split { display:inline-flex; position:relative; }
+.split > .btn:first-child { border-radius:6px 0 0 6px; }
+.split > .btn.arrow { border-radius:0 6px 6px 0; padding:0 9px; border-left-color:#c98a2c; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.row .sp { flex:1; }
+.sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
 
-/* Segmented (two or three related choices) */
-.seg { display:inline-flex; background:var(--raised); border:1px solid var(--border); border-radius:7px; padding:2px; }
-.seg button { font:inherit; border:0; background:none; color:var(--muted); padding:0 12px; height:26px; border-radius:5px; cursor:pointer; }
-.seg button:hover { color:var(--text); background:var(--hover); }
+/* Menus */
+.menu { position:absolute; z-index:20; min-width:200px; background:var(--raised); border:1px solid var(--border); border-radius:8px; padding:4px;
+  opacity:0; transform:translateY(-4px); pointer-events:none; transition: opacity .12s ease-out, transform .12s ease-out; }
+.menu.up { transform:translateY(4px); }
+.menu.open { opacity:1; transform:none; pointer-events:auto; }
+.menu div { padding:7px 10px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+.menu div:hover { background:var(--hover); }
+.menu small { color:var(--muted); display:block; font-size:12px; }
+
+/* Segmented */
+.seg { display:inline-flex; background:var(--raised); border:1px solid var(--border); border-radius:7px; padding:2px; height:32px; }
+.seg button { font:inherit; border:0; background:none; color:var(--muted); padding:0 12px; border-radius:5px; cursor:pointer; transition: background-color .12s ease-out, color .12s ease-out; }
+.seg button:hover { color:var(--text); }
 .seg button.on { background:var(--bg); color:var(--text); font-weight:600; box-shadow: inset 0 0 0 1px var(--border); }
 
-/* Switch and checkbox, animated */
-.sw { position:relative; width:38px; height:20px; border-radius:10px; background:var(--raised); border:1px solid var(--muted); cursor:pointer; flex:none;
+/* Switch and check box */
+.sw { position:relative; width:38px; height:20px; border-radius:10px; background:var(--raised); border:1px solid var(--muted); cursor:pointer; flex:none; padding:0;
   transition: background-color .15s ease-out, border-color .15s ease-out; }
-.sw::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:50%; background:var(--muted);
-  transition: transform .15s ease-out, background-color .15s ease-out, width .1s; }
+.sw::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:6px; background:var(--muted);
+  transition: transform .15s var(--ease), background-color .15s ease-out, width .1s ease-out; }
 .sw:hover { border-color:var(--text); }
 .sw:hover::after { background:var(--text); }
 .sw.on { background:var(--accent); border-color:var(--accent); }
 .sw.on::after { transform:translateX(18px); background:var(--on-accent); }
 .sw:active::after { width:15px; }
+.sw.on:active::after { transform:translateX(15px); }
 .lbl { display:inline-flex; align-items:center; gap:9px; cursor:pointer; user-select:none; }
-.cb { width:18px; height:18px; border-radius:4px; border:1.5px solid var(--muted); display:grid; place-items:center; flex:none;
+.cb { width:18px; height:18px; border-radius:4px; border:1.5px solid var(--muted); display:grid; place-items:center; flex:none; cursor:pointer;
   transition: background-color .1s ease-out, border-color .1s ease-out; }
-.lbl:hover .cb { border-color:var(--text); }
+.cb:hover, .lbl:hover .cb { border-color:var(--text); }
 .cb svg { width:12px; height:12px; }
-.cb path { fill:none; stroke:var(--on-accent); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:16; stroke-dashoffset:16; transition: stroke-dashoffset .12s ease-out; }
+.cb path { fill:none; stroke:var(--on-accent); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:16; stroke-dashoffset:16; transition: stroke-dashoffset .1s ease-out; }
 .cb.on { background:var(--accent); border-color:var(--accent); }
 .cb.on path { stroke-dashoffset:0; }
 
 /* Inputs */
-.in { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:6px; height:32px; padding:0 10px; }
+.in { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:6px; height:32px; padding:0 10px; min-width:0;
+  transition: border-color .1s ease-out; }
 .in:hover { border-color:var(--muted); }
 .in:focus { outline:none; border-color:var(--accent); }
-textarea.in { height:78px; width:100%; padding:9px 10px; resize:none; display:block; }
-select.in { padding-right:26px; }
+textarea.in { height:74px; width:100%; padding:9px 90px 9px 10px; resize:none; display:block; }
+select.in { padding-right:24px; }
+.field { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.field label { color:var(--muted); font-size:12.5px; }
 
-/* Download page */
+/* Fold-out panels */
+.fold { display:grid; grid-template-rows:0fr; opacity:0; transition: grid-template-rows .2s var(--ease), opacity .2s ease-out, margin .2s var(--ease); }
+.fold > div { overflow:hidden; }
+.fold.open { grid-template-rows:1fr; opacity:1; }
+
+/* Tables */
+.tbl { flex:1; min-height:120px; border:1px solid var(--line); border-radius:8px; overflow:auto; position:relative; }
+table { width:100%; border-collapse:collapse; }
+th { position:sticky; top:0; text-align:left; font-weight:600; color:var(--muted); font-size:12.5px; padding:8px 10px; background:var(--surface); border-bottom:1px solid var(--line); white-space:nowrap; }
+td { padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
+tbody tr { cursor:default; transition: background-color .1s ease-out; }
+tbody tr:hover td { background:var(--surface); }
+tbody tr.sel td { background:#25211b; }
+tbody tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+tbody tr.changed td { background:var(--changed); }
+tbody tr.new { animation: rowin .2s ease-out; }
+@keyframes rowin { from { opacity:0; transform:translateY(-4px); } }
+.dim { color:var(--muted); } .okc { color:var(--ok); } .warnc { color:var(--warn); }
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+.empty { position:absolute; inset:36px 0 0; display:grid; place-items:center; color:var(--muted); text-align:center; }
+.empty b { display:block; color:var(--text); font-weight:600; margin-bottom:2px; }
+.pbar { height:4px; background:var(--border); border-radius:2px; width:110px; position:relative; overflow:hidden; }
+.pbar i { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:2px; transition: width .25s linear; }
+.chip { display:inline-block; padding:1px 7px; border:1px solid var(--border); border-radius:10px; font-size:12px; color:var(--text); }
+.playing td:first-child, .playing td { color:var(--accent); font-weight:600; }
+.lv { display:inline-flex; gap:2px; align-items:flex-end; height:11px; margin-right:7px; vertical-align:-1px; }
+.lv i { width:2px; background:var(--accent); border-radius:1px; animation: lv .9s ease-in-out infinite alternate; }
+.lv i:nth-child(2) { animation-delay:-.3s; } .lv i:nth-child(3) { animation-delay:-.6s; }
+.paused .lv i { animation-play-state:paused; }
+@keyframes lv { from { height:3px; } to { height:11px; } }
+.foot { display:flex; gap:6px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+.foot .sp { flex:1; }
+
+/* Download */
 .linkbox { position:relative; margin-bottom:10px; }
 .linkbox .btn { position:absolute; right:8px; top:8px; height:28px; }
-.toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.toolbar .sp { flex:1; }
-.more { margin-top:10px; border:1px solid var(--line); border-radius:7px; background:var(--surface); padding:10px 12px; display:none; gap:18px; flex-wrap:wrap; align-items:center; }
-.more.open { display:flex; }
+.more { display:flex; gap:18px; align-items:center; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); margin-top:10px; }
 .more .k { color:var(--muted); margin-right:6px; }
-table { width:100%; border-collapse:collapse; margin-top:14px; }
-th { text-align:left; font-weight:600; color:var(--muted); font-size:12.5px; padding:7px 10px; border-bottom:1px solid var(--line); }
-td { padding:8px 10px; border-bottom:1px solid var(--line); }
-tr:hover td { background:var(--surface); }
-.pbar { height:4px; background:var(--border); border-radius:2px; width:120px; position:relative; }
-.pbar i { position:absolute; inset:0 auto 0 0; background:var(--accent); border-radius:2px; }
-.st-ok { color:var(--ok); } .st-dim { color:var(--muted); }
-.foot { display:flex; gap:6px; margin-top:12px; }
 
-/* Settings page */
-.sets { max-width:820px; }
-.grp { margin-bottom:22px; }
-.grp h3 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px 2px; letter-spacing:.01em; }
-.rows { border:1px solid var(--line); border-radius:8px; background:var(--surface); }
-.r { display:flex; align-items:center; gap:16px; padding:11px 14px; border-top:1px solid var(--line); min-height:56px; }
-.r:first-child { border-top:0; }
+/* Library editor */
+.editor { margin-top:12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); padding:12px 14px; display:grid; grid-template-columns:1fr 130px; gap:16px; }
+.ehead { grid-column:1/-1; display:flex; align-items:center; gap:6px; margin-bottom:-4px; }
+.ehead b { font-weight:600; }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px 14px; }
+.grid .wide { grid-column: span 2; }
+.combo { display:flex; } .combo .in { flex:1; border-radius:6px 0 0 6px; } .combo .btn { border-radius:0 6px 6px 0; height:32px; padding:0 8px; border-left:0; }
+.coverbox { display:flex; flex-direction:column; gap:6px; align-items:center; }
+.coverbox .cover { width:110px; height:110px; }
+
+/* Player */
+.ph { display:flex; gap:18px; align-items:flex-start; }
+.ph .cover { width:116px; height:116px; }
+.ph .info { padding-top:8px; min-width:0; }
+.ph .info .t { font-size:23px; letter-spacing:-.01em; }
+.ph .acts { margin-left:auto; display:flex; gap:2px; }
+.transport { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin:14px 0 4px; }
+.transport .mid { display:flex; gap:6px; align-items:center; }
+.transport .ib.play { width:44px; height:36px; }
+.transport .vol { justify-self:end; display:flex; gap:6px; align-items:center; color:var(--muted); }
+.seekrow { display:flex; gap:10px; align-items:center; color:var(--muted); font-variant-numeric:tabular-nums; font-size:12.5px; }
+.seekrow .seek { flex:1; }
+.eqrow { display:flex; gap:10px; align-items:center; margin:10px 0 0; }
+.eqpanel { display:flex; gap:16px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); margin-top:10px; }
+.bands { position:relative; flex:1; display:flex; justify-content:space-between; padding:0 6px; }
+.bands::before { content:"0 dB"; position:absolute; left:-2px; right:0; top:62px; border-top:1px dashed var(--border); font-size:11px; color:var(--faint); padding-left:0; line-height:0; text-indent:-34px; }
+.band { display:flex; flex-direction:column; align-items:center; gap:4px; width:40px; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.band input { writing-mode:vertical-lr; direction:rtl; width:4px; height:110px; background:var(--border); }
+.band .db { color:var(--text); }
+.eqside { display:flex; flex-direction:column; gap:8px; justify-content:center; border-left:1px solid var(--line); padding-left:16px; }
+.queuehead { display:flex; align-items:center; gap:6px; margin:14px 0 8px; }
+.queuehead b { font-weight:600; margin-right:auto; }
+
+/* Settings */
+.sets { max-width:860px; width:100%; }
+.grp { margin-bottom:20px; }
+.grp h3 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px 2px; }
+.rows { border:1px solid var(--line); border-radius:8px; background:var(--surface); overflow:hidden; }
+.r { display:flex; align-items:center; gap:14px; padding:10px 14px; border-top:1px solid var(--line); min-height:56px; }
+.rows > .r:first-child { border-top:0; }
 .r .d { flex:1; min-width:0; }
 .r .d small { display:block; color:var(--muted); font-size:12.5px; }
-.r.click { cursor:pointer; } .r.click:hover { background:var(--raised); }
-.chev { color:var(--muted); transition: transform .15s ease-out; }
-.open .chev { transform:rotate(90deg); }
-.sub { display:none; background:var(--bg); }
-.open + .sub { display:block; }
-.sub .r { padding-left:28px; min-height:46px; }
 .r .d small.okline { color:var(--ok); }
+.r.click { cursor:pointer; transition: background-color .1s ease-out; } .r.click:hover { background:var(--raised); }
+.r .chev { color:var(--muted); transition: transform .15s ease-out; }
+.r.open .chev { transform:rotate(90deg); }
+.sub { background:var(--bg); }
+.sub .r { padding-left:30px; min-height:48px; }
+.minitbl td, .minitbl th { padding:5px 8px; font-size:12.5px; }
 
-/* Player strip */
-.eq { display:flex; gap:10px; align-items:center; padding:10px 0; }
-.ph { display:flex; gap:16px; align-items:flex-start; }
-.ph .cover { width:96px; height:96px; }
-.ph .acts { margin-left:auto; display:flex; gap:2px; }
-.sheet { display:grid; grid-template-columns: 1fr 1fr; gap:22px; background:var(--bg); border:1px solid #333; border-radius:8px; padding:22px; }
-.sheet h4 { margin:0 0 10px; font-size:13px; color:var(--muted); font-weight:600; }
-.sheet .line { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
-.icon-big { display:flex; gap:22px; align-items:end; }
-.icon-big figure { margin:0; text-align:center; color:var(--muted); font-size:12px; }
+/* Activity drawer */
+.drawer { position:absolute; left:0; right:0; bottom:34px; height:230px; background:var(--surface); border-top:1px solid var(--border); z-index:2;
+  transform:translateY(100%); transition: transform .2s var(--ease); display:flex; flex-direction:column; }
+.drawer.open { transform:none; }
+.drawer .dh { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+.drawer .log { flex:1; overflow:auto; padding:8px 14px; font:12px/1.6 Consolas, "Cascadia Mono", monospace; color:var(--muted); }
+
+/* Toast in the status bar */
+.toastdot { width:6px; height:6px; border-radius:3px; background:var(--accent); opacity:0; transition: opacity .2s ease-out; }
+.toastdot.on { opacity:1; }
+
+/* Sheet below the app */
+.sheet { background:var(--bg); border:1px solid #333; border-radius:8px; padding:20px; display:flex; gap:28px; align-items:flex-end; flex-wrap:wrap; }
+.sheet figure { margin:0; text-align:center; color:var(--muted); font-size:12px; }
 </style>
 </head>
 <body>
-<div class="wrap" id="root" data-p="amber">
+<div class="wrap" id="root">
 
 <div class="top">
-  <b>Palette:</b>
-  <button data-set="amber" class="on">A · Studio amber</button>
-  <button data-set="lime">B · Display lime</button>
-  <button data-set="teal">C · Current teal, toned down</button>
+  <b>Audio Multitool · redesign mock-up · Studio amber</b>
+  <span class="lbl" id="rmToggle"><button class="sw" aria-label="Reduce motion"></button>Reduce motion (shows the app with no movement)</span>
 </div>
-<div class="note">Mock-up for docs/redesign-plan.md. Click the sidebar items: the now-playing panel hides on the Player page and slides back elsewhere.
-Hover buttons, click the switches and check boxes. Shapes and spacing are proposals; real measurements happen in the app.</div>
+<div class="scope" id="scope"></div>
 
-<!-- 1. App frame with the sidebar dock and the simpler Download page -->
-<h2 class="mh">1 · Sidebar with the now-playing panel, and the simpler Download page</h2>
-<div class="app">
-  <aside class="side">
-    <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="var(--accent)"/><path d="M7 15V9M10 17V7M13 14v-4M16 16V8" stroke="var(--on-accent)" stroke-width="2" stroke-linecap="round"/></svg>Audio Multitool</div>
+<div class="app" id="app">
+  <aside class="side" id="side">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23211e"/><g stroke="var(--accent)" stroke-width="13" stroke-linecap="round"><path d="M34 76V52M54 94V34M74 80V48"/></g><circle cx="97" cy="42" r="11" fill="var(--text)"/></svg>
+      Audio Multitool</div>
+    <div class="marker" id="marker"></div>
     <div class="nav on" data-page="download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download</div>
     <div class="nav" data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 4v16M9 4v16M13 5l4 15"/></svg>Library &amp; Tags</div>
     <div class="nav" data-page="convert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 8h13l-3-3M19 16H6l3 3"/></svg>Convert</div>
@@ -189,138 +283,430 @@ Hover buttons, click the switches and check boxes. Shapes and spacing are propos
     <div class="nav" data-page="player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 5v14l11-7z"/></svg>Player</div>
     <div class="grow"></div>
     <div class="dock" id="dock">
-      <div class="row1" title="Open the Player">
-        <div class="cover"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
-        <div class="meta"><div class="t">HOLD MY TONGUE</div><div class="a">sixbill</div></div>
+      <div class="row1" id="dockOpen" title="Open the Player">
+        <div class="cover" style="width:42px;height:42px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+        <div class="meta"><div class="t np-title"></div><div class="a np-artist"></div></div>
       </div>
-      <div class="seek" title="1:21 / 2:10"><i></i></div>
-      <div class="ctl">
-        <button class="ib" title="Previous"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-        <button class="ib play" id="pp" title="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-        <button class="ib" title="Next"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-        <div class="vol"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg><input type="range" value="70" aria-label="Volume"></div>
+      <div class="seek np-seek" style="margin:8px 2px 6px"><div class="tr"><div class="fill"></div><div class="knob"></div></div><div class="tip"></div></div>
+      <div class="row" style="gap:2px;flex-wrap:nowrap">
+        <button class="ib np-prev" title="Previous"></button>
+        <button class="ib play np-pp" title="Pause" style="width:34px"></button>
+        <button class="ib np-next" title="Next"></button>
+        <span style="display:flex;align-items:center;gap:4px;margin-left:6px;flex:1;color:var(--muted)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg><input type="range" class="np-vol" style="width:100%" aria-label="Volume"></span>
       </div>
     </div>
     <div class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</div>
   </aside>
-  <section class="main">
-    <div class="page" id="pg-download">
-      <h1>Download</h1>
-      <div class="linkbox"><textarea class="in" placeholder="Paste links here, one per line (YouTube, SoundCloud, Bandcamp…)"></textarea><button class="btn secondary">Paste</button></div>
-      <div class="toolbar">
-        <div class="seg"><button class="on">Audio</button><button>Video</button></div>
-        <select class="in"><option>Original quality (no re-encoding)</option><option>MP3 320k</option></select>
-        <button class="btn quiet" id="moreBtn">More options <span class="chev">›</span></button>
-        <span class="sp"></span>
-        <span class="split"><button class="btn primary">Download</button><button class="btn primary" title="Download as album">▾</button></span>
+
+  <section class="content">
+    <div class="pages">
+
+      <!-- DOWNLOAD -->
+      <div class="page on" id="pg-download">
+        <h1>Download</h1>
+        <div class="linkbox"><textarea class="in" id="links" placeholder="Paste links here, one per line (YouTube, SoundCloud, Bandcamp…)"></textarea><button class="btn normal" id="paste">Paste</button></div>
+        <div class="row">
+          <div class="seg"><button class="on">Audio</button><button>Video</button></div>
+          <select class="in"><option>Original quality (no re-encoding)</option><option>MP3 320k</option><option>AAC 256k</option><option>FLAC</option></select>
+          <button class="btn quiet" id="moreBtn">More options <span class="chev">›</span></button>
+          <span class="sp"></span>
+          <span class="split">
+            <button class="btn main" id="dlBtn">Download</button><button class="btn main arrow" id="dlArrow" title="Other ways to download">▾</button>
+            <div class="menu" id="dlMenu" style="right:0;top:38px"><div data-act="album">Download as album<small>Asks for the album name, artist and cover</small></div></div>
+          </span>
+        </div>
+        <div class="fold" id="moreFold"><div><div class="more">
+          <span><span class="k">Playlist links</span><select class="in"><option>Ask each time</option><option>Download all songs</option><option>Only this song</option></select></span>
+          <button class="btn normal">Get SoundCloud artwork…</button>
+          <span class="sep"></span>
+          <button class="btn quiet">Update yt-dlp</button>
+          <button class="btn quiet">Download again (even if downloaded before)</button>
+        </div></div></div>
+        <div class="tbl" style="margin-top:14px">
+          <table><thead><tr><th>Title / link</th><th>Status</th><th>Progress</th><th class="num">Speed</th><th class="num">Time left</th><th>File</th></tr></thead><tbody id="dlRows"></tbody></table>
+          <div class="empty" id="dlEmpty"><div><b>Nothing downloading</b>Paste links above and press Download.</div></div>
+        </div>
+        <div class="foot">
+          <span class="split">
+            <button class="btn normal" id="ofBtn">Open folder <span class="chev">▾</span></button>
+            <div class="menu up" id="ofMenu" style="left:0;bottom:38px"><div>Output folder</div><div>Albums folder</div></div>
+          </span>
+          <button class="btn quiet" id="sendLib" disabled>Send to Library</button>
+          <button class="btn quiet" id="retry" style="display:none">Retry failed</button>
+          <span class="sp"></span>
+          <button class="btn quiet" id="clearDl">Clear list</button>
+        </div>
       </div>
-      <div class="more" id="more">
-        <span><span class="k">Playlist links</span><select class="in"><option>Ask each time</option><option>Download all</option><option>Only the song</option></select></span>
-        <button class="btn secondary">Get SoundCloud artwork…</button>
-        <button class="btn quiet">Update yt-dlp</button>
+
+      <!-- LIBRARY -->
+      <div class="page" id="pg-library">
+        <h1>Library &amp; Tags</h1>
+        <div class="row">
+          <button class="btn normal">Add files…</button><button class="btn normal">Add folder…</button>
+          <button class="btn quiet">Remove</button><button class="btn quiet">Clear</button>
+          <span class="sp"></span>
+          <button class="btn quiet">Sort by album</button><button class="btn quiet">Reorder</button><button class="btn quiet">Columns…</button>
+        </div>
+        <div class="tbl" style="margin-top:12px">
+          <table><thead><tr><th>Title</th><th>Artist</th><th>Album</th><th>Album artist</th><th class="num">#</th><th class="num">Disc</th><th class="num">Year</th><th>Genre</th><th>Explicit</th><th>Cover</th><th>File</th></tr></thead><tbody id="libRows"></tbody></table>
+        </div>
+        <div class="editor">
+          <div class="ehead"><b id="edTitle">Editing 1 song</b><span class="dim" id="edHint">· changes are kept until you save</span><span class="grow"></span>
+            <button class="btn quiet">Number tracks</button><button class="btn quiet" id="revert">Revert selected edits</button><button class="btn quiet">Clear all metadata…</button></div>
+          <div class="grid" id="edGrid">
+            <div class="field"><label>Title</label><input class="in" data-k="0"></div>
+            <div class="field"><label>Artist</label><input class="in" data-k="1"></div>
+            <div class="field"><label>Album</label><input class="in" data-k="2"></div>
+            <div class="field"><label>Album artist</label><input class="in" data-k="3"></div>
+            <div class="row" style="gap:14px;flex-wrap:nowrap">
+              <div class="field" style="flex:1"><label>Track</label><input class="in" data-k="4"></div>
+              <div class="field" style="flex:1"><label>Disc</label><input class="in" data-k="5"></div>
+              <div class="field" style="flex:1"><label>Year</label><input class="in" data-k="6"></div>
+            </div>
+            <div class="field"><label>Genre</label><div class="combo"><input class="in" data-k="7"><button class="btn normal" title="Genre presets">▾</button></div></div>
+            <div class="field wide"><label>Comment</label><input class="in"></div>
+            <div class="field"><label>Explicit</label><select class="in"><option>Not set</option><option>Explicit</option><option>Clean</option></select></div>
+          </div>
+          <div class="coverbox"><div class="cover"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+            <div class="row" style="gap:2px"><button class="btn quiet">Set…</button><button class="btn quiet">Remove</button></div></div>
+        </div>
+        <div class="foot">
+          <button class="btn quiet">Play</button><button class="btn quiet">Send to Convert</button>
+          <span class="split"><button class="btn normal" id="expBtn">Export for <span class="chev">▾</span></button>
+            <div class="menu up" id="expMenu" style="left:0;bottom:38px"><div>Apple Music<small>AAC 256k, with tags and cover</small></div><div>Spotify<small>MP3 320k, with tags and cover</small></div></div></span>
+          <span class="sp"></span>
+          <button class="btn normal" id="saveSel" disabled>Save selected</button><button class="btn main" id="saveAll" disabled>Save all changes</button>
+        </div>
       </div>
-      <table>
-        <tr><th>Title</th><th>Status</th><th>Progress</th><th>Speed</th><th>Time left</th></tr>
-        <tr><td>MARY BLIGE</td><td class="st-ok">Done</td><td><div class="pbar"><i style="width:100%"></i></div></td><td class="st-dim">—</td><td class="st-dim">—</td></tr>
-        <tr><td>BETWEEN U N ME</td><td>Downloading</td><td><div class="pbar"><i style="width:46%"></i></div></td><td>3.1 MB/s</td><td>0:04</td></tr>
-        <tr><td class="st-dim">soundcloud.com/…/pz-miami-heat</td><td class="st-dim">Waiting</td><td><div class="pbar"></div></td><td class="st-dim">—</td><td class="st-dim">—</td></tr>
-      </table>
-      <div class="foot"><button class="btn secondary">Open folder ▾</button><button class="btn quiet">Send to Library</button><span class="grow"></span><button class="btn quiet">Clear list</button></div>
+
+      <!-- CONVERT -->
+      <div class="page" id="pg-convert">
+        <h1>Convert</h1>
+        <div class="row">
+          <button class="btn normal">Add files…</button><button class="btn normal">Add folder…</button>
+          <button class="btn quiet">Remove</button><button class="btn quiet">Clear</button>
+          <span class="sp"></span><button class="btn quiet">Capabilities</button>
+        </div>
+        <div class="tbl" style="margin-top:12px">
+          <table><thead><tr><th>Source file</th><th>Audio stream</th><th>Status / output</th><th></th></tr></thead><tbody id="cvRows"></tbody></table>
+        </div>
+        <div class="row" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)">
+          <b style="font-weight:600;margin-right:6px">Convert to</b>
+          <select class="in" style="width:170px"><option>FLAC</option><option>MP3 320k</option><option>AAC 256k</option><option>WAV</option><option>Opus</option><option>Custom…</option></select>
+          <span class="dim" style="margin-left:10px">Sample rate</span><select class="in"><option>Keep</option><option>44.1 kHz</option><option>48 kHz</option></select>
+          <span class="dim" style="margin-left:10px">Channels</span><select class="in"><option>Keep</option><option>Stereo</option><option>Mono</option></select>
+        </div>
+        <div class="foot">
+          <button class="btn quiet">Open folder</button><button class="btn quiet">Play</button><button class="btn quiet" id="cvSend" disabled>Send all to Library</button>
+          <span class="sp"></span><button class="btn main" id="cvGo">Convert 3 files</button>
+        </div>
+      </div>
+
+      <!-- BPM -->
+      <div class="page" id="pg-bpm">
+        <h1>BPM &amp; Key</h1>
+        <div class="row">
+          <button class="btn normal">Add files…</button><button class="btn normal">Add folder…</button>
+          <button class="btn quiet">Remove</button><button class="btn quiet">Clear</button>
+          <span class="sp"></span><span class="dim">BPM range</span><select class="in"><option>Automatic</option><option>60–120</option><option>80–160</option><option>120–200</option></select>
+        </div>
+        <div class="tbl" style="margin-top:12px">
+          <table><thead><tr><th>File</th><th class="num">BPM</th><th>Key</th><th>Camelot</th><th>Notes</th></tr></thead><tbody id="bpmRows"></tbody></table>
+        </div>
+        <div class="foot">
+          <button class="btn quiet">Play</button><button class="btn quiet">Open folder</button><button class="btn quiet" id="bpmCopy" disabled>Copy results</button><button class="btn quiet" id="bpmCsv" disabled>Save as CSV</button>
+          <span class="sp"></span><button class="btn main" id="bpmGo">Analyze 4 songs</button>
+        </div>
+      </div>
+
+      <!-- PLAYER -->
+      <div class="page" id="pg-player">
+        <div class="ph">
+          <div class="cover"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
+          <div class="info"><div class="t np-title"></div><div class="a np-artist" style="font-size:13.5px;margin-top:2px"></div></div>
+          <div class="acts"><button class="btn quiet">Edit tags</button><button class="btn quiet">Big view</button><button class="btn quiet">Mini player</button></div>
+        </div>
+        <div class="transport">
+          <span></span>
+          <div class="mid">
+            <button class="ib dim" id="shuf" title="Shuffle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3-1.5 4.2-3.5M14 8.5C15 7.5 16.3 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+            <button class="ib np-prev" title="Previous"></button>
+            <button class="ib play np-pp" title="Pause"></button>
+            <button class="ib np-next" title="Next"></button>
+            <button class="ib dim" id="rep" title="Repeat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 21l-3-3 3-3"/></svg></button>
+          </div>
+          <div class="vol"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg><input type="range" class="np-vol" style="width:120px" aria-label="Volume"></div>
+        </div>
+        <div class="seekrow"><span class="np-pos">0:00</span><div class="seek np-seek"><div class="tr"><div class="fill"></div><div class="knob"></div></div><div class="tip"></div></div><span class="np-len">0:00</span></div>
+        <div class="eqrow">
+          <span class="lbl" id="eqSw"><button class="sw on" aria-label="Equalizer"></button>Equalizer</span>
+          <select class="in" id="eqPreset"><option>Flat</option><option selected>Bass boost</option><option>Bass cut</option><option>Vocal</option><option>Treble boost</option><option>Loudness</option></select>
+          <button class="btn quiet" id="bandsBtn">Adjust bands <span class="chev">›</span></button>
+        </div>
+        <div class="fold" id="bandsFold"><div><div class="eqpanel">
+          <div class="bands" id="bands"></div>
+          <div class="eqside">
+            <span class="lbl" id="limSw"><button class="sw on" aria-label="Limiter"></button>Limiter</span>
+            <button class="btn quiet" id="eqReset">Reset to 0 dB</button>
+            <button class="btn quiet">Add band</button><button class="btn quiet">Remove band</button>
+          </div>
+        </div></div></div>
+        <div class="queuehead"><b>Queue</b><span class="dim" id="qCount"></span><span class="sp"></span>
+          <button class="btn quiet">Add files…</button><button class="btn quiet">Add folder…</button><button class="btn quiet">Remove</button><button class="btn quiet">Clear</button></div>
+        <div class="tbl"><table><thead><tr><th>Title</th><th>Artist</th><th>Album</th><th class="num">Length</th></tr></thead><tbody id="qRows"></tbody></table></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="page" id="pg-settings">
+        <div class="sets">
+          <h1>Settings</h1>
+          <div class="grp"><h3>Files</h3><div class="rows">
+            <div class="r"><div class="d">Output folder<small>C:\Users\gersh\Music\Audio Multitool</small></div><button class="btn quiet">Open</button><button class="btn normal">Change…</button></div>
+            <div class="r click" data-fold="createdFold"><div class="d">Files created in this output folder<small>12 files made by the app, newest first</small></div><span class="chev">›</span></div>
+            <div class="fold" id="createdFold"><div class="sub"><div style="padding:8px 14px 10px 30px">
+              <table class="minitbl"><thead><tr><th>Time</th><th>Kind</th><th>File</th></tr></thead><tbody>
+              <tr><td>14:21</td><td>Download</td><td>MARY BLIGE.m4a</td></tr><tr><td>14:20</td><td>Export</td><td>BETWEEN U N ME.mp3</td></tr><tr><td>13:58</td><td>Convert</td><td>HOLD MY TONGUE.flac</td></tr></tbody></table>
+              <div class="row" style="margin-top:6px"><button class="btn quiet">Refresh</button></div></div></div></div>
+          </div></div>
+
+          <div class="grp"><h3>Programs</h3><div class="rows">
+            <div class="r click" data-fold="progFold"><div class="d">ffmpeg, ffprobe, yt-dlp and deno<small class="okline">All four found</small></div><button class="btn quiet" onclick="event.stopPropagation();toast('Checked: all four programs found')">Check again</button><span class="chev">›</span></div>
+            <div class="fold" id="progFold"><div class="sub">
+              <div class="r"><div class="d">ffmpeg<small>N-121938-g2456a39581-20251130 · found automatically</small></div><button class="btn quiet">Choose file…</button></div>
+              <div class="r"><div class="d">ffprobe<small>N-121938-g2456a39581-20251130 · found automatically</small></div><button class="btn quiet">Choose file…</button></div>
+              <div class="r"><div class="d">yt-dlp<small>2026.10.21 · found automatically</small></div><button class="btn quiet">Choose file…</button></div>
+              <div class="r"><div class="d">deno<small>Found · helps yt-dlp with YouTube</small></div></div>
+              <div class="r"><div class="d">Setup<small>Install or update the programs again</small></div><button class="btn normal">Run setup again</button></div>
+            </div></div>
+          </div></div>
+
+          <div class="grp"><h3>Downloads</h3><div class="rows">
+            <div class="r"><div class="d">Use sign-in from browser<small>yt-dlp reads it only while downloading; only the browser's name is stored</small></div><select class="in"><option>None</option><option>Chrome</option><option>Edge</option><option>Firefox</option></select></div>
+            <div class="r"><div class="d">Downloads at once<small>Lower it if a site starts refusing downloads</small></div><select class="in"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+          </div></div>
+
+          <div class="grp"><h3>App</h3><div class="rows">
+            <div class="r"><div class="d">Updates<small class="okline">Version 7.7 · updated from 7.65</small></div><button class="btn normal" onclick="toast('No newer version on GitHub')">Check for updates</button></div>
+            <div class="r"><div class="d">Files at once<small>How many files are tagged, converted or read at the same time</small></div><select class="in"><option>Automatic (8)</option><option>2</option><option>4</option><option>8</option></select></div>
+            <div class="r"><div class="d">Animations<small>Short movements when panels open and close</small></div><button class="sw on" id="animSw" aria-label="Animations"></button></div>
+            <div class="r"><div class="d">Keep running in the tray<small>The close button hides the window; music keeps playing</small></div><button class="sw on" aria-label="Keep running in the tray"></button></div>
+            <div class="r"><div class="d">Start with Windows</div><button class="sw" aria-label="Start with Windows"></button></div>
+            <div class="r"><div class="d">Open audio files with Audio Multitool<small>Adds the app to "Open with" for audio files</small></div><button class="btn quiet">Remove</button><button class="btn normal">Set up</button></div>
+          </div></div>
+
+          <div class="grp"><h3>Advanced</h3><div class="rows">
+            <div class="r click" data-fold="advFold"><div class="d">Run tests<small>Checks that the tools work on this computer; your music and settings are never touched</small></div><span class="chev">›</span></div>
+            <div class="fold" id="advFold"><div class="sub">
+              <div class="r"><div class="d">Which tests</div><select class="in"><option>Everything</option><option>App and shared parts</option><option>Download</option><option>Library &amp; Tags</option><option>Convert</option><option>BPM &amp; Key</option><option>Player</option></select></div>
+              <div class="r"><div class="d">Include online tests<small>Also downloads a short clip to test the Download tool</small></div><button class="sw" aria-label="Include online tests"></button></div>
+              <div class="r"><div class="d" id="testLine">Not run yet</div><button class="btn quiet">Details…</button><button class="btn normal" id="runTests">Run tests</button></div>
+            </div></div>
+          </div></div>
+        </div>
+      </div>
     </div>
-    <div class="page" id="pg-other" style="display:none"><h1 id="otherTitle">Player</h1><p style="color:var(--muted)" id="otherText">On the Player page the sidebar panel is hidden: the page already has the full controls.</p></div>
-    <div class="bar"><span>Ready</span><span>Activity</span></div>
+
+    <div class="drawer" id="drawer">
+      <div class="dh"><b style="font-weight:600">Activity</b><div class="seg" style="height:28px;margin-left:8px"><button class="on">Jobs</button><button>Log</button></div><span class="grow"></span><button class="ib" id="drawerClose" title="Close">✕</button></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="bar">
+      <span class="toastdot" id="tdot"></span><span class="msg" id="msg">Ready</span><span class="sp"></span>
+      <button class="btn quiet" onclick="go('settings')">Updated to 7.7</button>
+      <button class="btn quiet" id="actBtn">Activity</button>
+    </div>
   </section>
 </div>
 
-<!-- 2. Controls sheet -->
-<h2 class="mh">2 · One set of controls for every page</h2>
+<h2 class="mh">App icon (the direction you approved, in Studio amber)</h2>
 <div class="sheet">
-  <div>
-    <h4>Buttons: three kinds, one main action per page</h4>
-    <div class="line"><button class="btn primary">Download</button><button class="btn secondary">Add files…</button><button class="btn quiet">Clear</button><button class="btn secondary" disabled>Send to Library</button></div>
-    <div class="note" style="margin:0 0 16px">Main (filled), normal (outlined, the outline lightens on hover), quiet (no outline until hover). Not available: dashed outline and dim text, so it never looks like a quiet button.</div>
-    <h4>On/off settings: switch · picking items: check box</h4>
-    <div class="line"><span class="lbl"><span class="sw on"></span>Equalizer</span><span class="lbl"><span class="sw"></span>Limiter</span></div>
-    <div class="line"><span class="lbl"><span class="cb on"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6 9.6 3.4"/></svg></span>Write cover art</span><span class="lbl"><span class="cb"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6 9.6 3.4"/></svg></span>Keep the original file</span></div>
-  </div>
-  <div>
-    <h4>Player: header and equalizer row</h4>
-    <div class="ph">
-      <div class="cover"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></div>
-      <div><div style="font-size:21px;font-weight:700">pz'- miami heat</div><div class="a">atarius</div></div>
-      <div class="acts"><button class="btn quiet">Edit tags</button><button class="btn quiet">Big view</button><button class="btn quiet">Mini player</button></div>
-    </div>
-    <div class="eq"><span class="lbl"><span class="sw on"></span>Equalizer</span><select class="in"><option>Bass boost</option><option>Flat</option></select><button class="btn quiet">Adjust bands <span class="chev">›</span></button></div>
-    <div class="note" style="margin:0">Replaces "Show equalizer", "EQ off / EQ on", "Reset" and the Limiter box: one switch, the preset, and a button that opens the sliders (Reset and Limiter live there).</div>
-  </div>
-</div>
-
-<!-- 3. Settings -->
-<h2 class="mh">3 · Settings as grouped rows (title and short note on the left, control on the right)</h2>
-<div class="app" style="height:auto">
-  <section class="main"><div class="page"><div class="sets">
-    <h1>Settings</h1>
-    <div class="grp"><h3>Files</h3><div class="rows">
-      <div class="r"><div class="d">Output folder<small>C:\Users\gersh\Music\Audio Multitool</small></div><button class="btn quiet">Open</button><button class="btn secondary">Change…</button></div>
-      <div class="r"><div class="d">Created files<small>What the app made, so you can find or remove it</small></div><button class="btn secondary">Show…</button></div>
-    </div></div>
-    <div class="grp"><h3>Programs</h3><div class="rows">
-      <div class="r click" id="progRow"><div class="d">ffmpeg, ffprobe, yt-dlp, deno<small class="okline">All four found</small></div><button class="btn quiet">Check again</button><span class="chev">›</span></div>
-      <div class="sub">
-        <div class="r"><div class="d">ffmpeg<small>N-121938 · found automatically</small></div><button class="btn quiet">Choose file…</button></div>
-        <div class="r"><div class="d">yt-dlp<small>2026.10.21 · found automatically</small></div><button class="btn quiet">Choose file…</button></div>
-        <div class="r"><div class="d">Setup<small>Install or update the programs again</small></div><button class="btn secondary">Run setup again</button></div>
-      </div>
-    </div></div>
-    <div class="grp"><h3>App</h3><div class="rows">
-      <div class="r"><div class="d">Updates<small>Version 7.7 · up to date</small></div><button class="btn secondary">Check for updates</button></div>
-      <div class="r"><div class="d">Animations<small>Short movements when panels open and close</small></div><span class="sw on"></span></div>
-      <div class="r"><div class="d">Start with the computer<small>Opens in the tray, ready to play</small></div><span class="sw"></span></div>
-      <div class="r"><div class="d">Downloads at once</div><select class="in"><option>1</option><option>2</option><option>3</option></select></div>
-    </div></div>
-  </div></div></section>
-</div>
-
-<!-- 4. App icon -->
-<h2 class="mh">4 · App icon direction (one idea, rounded square so the Mac shows it as-is)</h2>
-<div class="sheet" style="grid-template-columns:1fr">
-  <div class="icon-big">
-    <figure><svg width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="var(--surface)"/><rect x="2" y="2" width="124" height="124" rx="26" fill="none" stroke="var(--border)" stroke-width="2"/>
-      <g stroke="var(--accent)" stroke-width="10" stroke-linecap="round"><path d="M34 76V52M52 92V36M70 80V48M88 70V58"/></g><circle cx="98" cy="40" r="9" fill="var(--text)"/></svg><figcaption>128 px</figcaption></figure>
-    <figure><svg width="48" height="48" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="var(--surface)"/><g stroke="var(--accent)" stroke-width="12" stroke-linecap="round"><path d="M34 76V52M52 92V36M70 80V48M88 70V58"/></g><circle cx="98" cy="40" r="10" fill="var(--text)"/></svg><figcaption>48 px</figcaption></figure>
-    <figure><svg width="20" height="20" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="var(--surface)"/><g stroke="var(--accent)" stroke-width="16" stroke-linecap="round"><path d="M36 80V48M60 96V32M84 78V50"/></g></svg><figcaption>20 px (simplified)</figcaption></figure>
-    <div class="note" style="max-width:520px;margin:0">One metaphor: a sound wave made of a few level bars, in the accent colour on the app's dark shade. The dot is the "tool" end. At small sizes it drops to three bars. A first idea only; the plan asks for two or three to choose from.</div>
-  </div>
+  <figure><svg width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23211e"/><rect x="1.5" y="1.5" width="125" height="125" rx="26.5" fill="none" stroke="#3b3732" stroke-width="3"/><g stroke="#f2a93b" stroke-width="11" stroke-linecap="round"><path d="M32 76V52M50 92V36M68 80V48M86 70V58"/></g><circle cx="97" cy="40" r="10" fill="#ece7df"/></svg><figcaption>Dock / Start menu</figcaption></figure>
+  <figure><svg width="48" height="48" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23211e"/><g stroke="#f2a93b" stroke-width="13" stroke-linecap="round"><path d="M32 76V52M50 92V36M68 80V48M86 70V58"/></g><circle cx="97" cy="40" r="11" fill="#ece7df"/></svg><figcaption>48 px</figcaption></figure>
+  <figure><svg width="24" height="24" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23211e"/><g stroke="#f2a93b" stroke-width="16" stroke-linecap="round"><path d="M34 80V48M60 96V32M86 78V50"/></g></svg><figcaption>24 px</figcaption></figure>
+  <figure style="background:#f3f3f3;padding:10px;border-radius:6px"><svg width="32" height="32" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#23211e"/><g stroke="#f2a93b" stroke-width="14" stroke-linecap="round"><path d="M32 76V52M50 92V36M68 80V48M86 70V58"/></g><circle cx="97" cy="40" r="11" fill="#ece7df"/></svg><figcaption style="color:#555">light taskbar</figcaption></figure>
+  <div class="note" style="max-width:420px">Rounded square so macOS 26 shows it as-is. At 24 px and below it drops to three bars without the dot. Step 7 makes it for real (.ico and .icns).</div>
 </div>
 </div>
 
 <script>
-const root = document.getElementById('root');
-document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => {
-  root.dataset.p = b.dataset.set;
-  document.querySelectorAll('[data-set]').forEach(x => x.classList.toggle('on', x === b));
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const ICON = {
+  prev:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+  next:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  note:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/></svg>',
+  check:'<svg width="13" height="13" viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6 9.6 3.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const SONGS = [
+  ["pz'- miami heat", 'atarius', '', '', '', '', '2025', 'Rap', 123],
+  ['BETWEEN U N ME', 'sixbill', 'PURE LUST', 'sixbill', '3', '1', '2026', 'Rap', 112],
+  ['HOLD MY TONGUE', 'sixbill', 'PURE LUST', 'sixbill', '5', '1', '2026', 'Rap', 130],
+  ['MARY BLIGE', 'sixbill', 'PURE LUST', 'sixbill', '7', '1', '2026', 'Rap', 125],
+];
+SONGS.forEach((s, k) => s.file = s[0] + (k ? '.m4a' : '.mp3'));
+const SAVED = SONGS.map(s => s.slice());
+const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ----- Scope notes per page ----- */
+const SCOPE = {
+  download: ['Download', ['Paste sits inside the link box; one row of choices; one main Download button with "Download as album" in its arrow menu.',
+    'Playlist links, SoundCloud artwork, Update yt-dlp and Download again fold away under "More options".',
+    'One "Open folder" menu (Output / Albums). Retry failed only appears after a failure. Try: Download (it simulates three songs).']],
+  library: ['Library & Tags', ['Same toolbar as every list page: normal Add buttons, quiet Remove/Clear, page tools quiet on the right.',
+    'Edited rows get an amber edge; Save buttons wake up only when there is something to save. Try: click a row, edit Title, Save all changes.',
+    'Tag tools (Number tracks, Revert, Clear all metadata) sit on the editor; the two Export buttons become one "Export for" menu.']],
+  convert: ['Convert', ['Same toolbar. The output choice is one labelled strip instead of a box inside a box.',
+    'The main button says what it will do ("Convert 3 files"). Try: Convert — each row shows its own progress.']],
+  bpm: ['BPM & Key', ['Same toolbar; BPM range moves to the right as a page setting.',
+    'Results fill in row by row; Camelot codes as small tags. Copy/CSV wake up when there are results. Try: Analyze.']],
+  player: ['Player', ['Edit tags / Big view / Mini player become quiet buttons beside the song.',
+    'Equalizer: one switch, the preset, and "Adjust bands" which folds out the sliders with Limiter and Reset (0 dB line, dB values).',
+    'Queue has its own small toolbar; the playing song shows moving level marks (still when paused). The sidebar panel is hidden on this page.']],
+  settings: ['Settings', ['Grouped rows: name and a short note on the left, the control on the right. One frame per group, not one box per setting.',
+    'On/off settings are switches. Programs, created files and Run tests fold out (click them).',
+    'Every current setting is still here; only the layout and control types change.']],
+};
+function showScope(p) {
+  const [name, items] = SCOPE[p];
+  $('#scope').innerHTML = `<b>What changes on ${name}</b> · everywhere: Studio amber palette, three button kinds with visible hover, dashed look for buttons you can't use, animated switches and check marks, the sidebar now-playing panel.<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+}
+
+/* ----- Navigation ----- */
+function go(p) {
+  $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.page === p));
+  $$('.page').forEach(pg => pg.classList.toggle('on', pg.id === 'pg-' + p));
+  const n = $(`.nav[data-page="${p}"]`);
+  $('#marker').style.transform = `translateY(${n.offsetTop}px)`;
+  $('#dock').classList.toggle('hidden', p === 'player' || !state.loaded);
+  showScope(p);
+}
+$$('.nav').forEach(n => n.onclick = () => go(n.dataset.page));
+$('#dockOpen').onclick = () => go('player');
+
+/* ----- Playback state, shared by the panel and the Player ----- */
+const state = { i: 2, pos: 81, playing: true, vol: 70, loaded: true };
+function render() {
+  const s = SAVED[state.i], len = s[8];
+  $$('.np-title').forEach(e => e.textContent = s[0]);
+  $$('.np-artist').forEach(e => e.textContent = s[1] + (s[2] ? ' · ' + s[2] : ''));
+  $$('.np-pp').forEach(b => { b.innerHTML = state.playing ? ICON.pause : ICON.play; b.title = state.playing ? 'Pause' : 'Play'; });
+  $$('.np-seek .fill').forEach(f => f.style.width = (state.pos / len * 100) + '%');
+  $$('.np-seek .knob').forEach(f => f.style.left = (state.pos / len * 100) + '%');
+  $$('.np-pos').forEach(e => e.textContent = fmt(state.pos));
+  $$('.np-len').forEach(e => e.textContent = fmt(len));
+  $$('.np-vol').forEach(v => { v.value = state.vol; v.style.setProperty('--v', state.vol + '%'); });
+  $('#qRows').innerHTML = SAVED.map((r, k) => `<tr class="${k === state.i ? 'playing' + (state.playing ? '' : ' paused') : ''}" data-k="${k}">
+    <td>${k === state.i ? '<span class="lv"><i></i><i></i><i></i></span>' : ''}${r[0]}</td><td>${r[1]}</td><td class="dim">${r[2] || '—'}</td><td class="num">${fmt(r[8])}</td></tr>`).join('');
+  $$('#qRows tr').forEach(tr => tr.ondblclick = () => { state.i = +tr.dataset.k; state.pos = 0; state.playing = true; render(); });
+  $('#qCount').textContent = SONGS.length + ' songs · double-click to play';
+}
+$$('.np-prev').forEach(b => { b.innerHTML = ICON.prev; b.onclick = () => { state.i = (state.i + SONGS.length - 1) % SONGS.length; state.pos = 0; render(); }; });
+$$('.np-next').forEach(b => { b.innerHTML = ICON.next; b.onclick = () => { state.i = (state.i + 1) % SONGS.length; state.pos = 0; render(); }; });
+$$('.np-pp').forEach(b => b.onclick = () => { state.playing = !state.playing; render(); });
+$$('.np-vol').forEach(v => v.oninput = () => { state.vol = +v.value; render(); });
+$$('.np-seek').forEach(sk => {
+  const at = e => { const r = sk.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+  sk.onmousemove = e => { const t = sk.querySelector('.tip'); t.textContent = fmt(at(e) * SONGS[state.i][8]); t.style.left = (at(e) * 100) + '%'; };
+  sk.onclick = e => { state.pos = at(e) * SONGS[state.i][8]; render(); };
 });
-const dock = document.getElementById('dock');
-document.querySelectorAll('.nav[data-page]').forEach(n => n.onclick = () => {
-  document.querySelectorAll('.nav').forEach(x => x.classList.toggle('on', x === n));
-  const page = n.dataset.page;
-  dock.classList.toggle('hidden', page === 'player');
-  document.getElementById('pg-download').style.display = page === 'download' ? '' : 'none';
-  document.getElementById('pg-other').style.display = page === 'download' ? 'none' : '';
-  document.getElementById('otherTitle').textContent = n.textContent.trim();
-  document.getElementById('otherText').textContent = page === 'player'
-    ? 'On the Player page the sidebar panel is hidden: the page already has the full controls.'
-    : 'Only the Download page is drawn in this mock-up. Look at the sidebar: the now-playing panel is shown.';
+setInterval(() => { if (state.playing) { state.pos += 1; if (state.pos >= SONGS[state.i][8]) { state.i = (state.i + 1) % SONGS.length; state.pos = 0; } render(); } }, 1000);
+$('#shuf').onclick = e => e.currentTarget.classList.toggle('toggled');
+$('#rep').onclick = e => e.currentTarget.classList.toggle('toggled');
+
+/* ----- Generic controls ----- */
+document.addEventListener('click', e => {
+  const sw = e.target.closest('.sw'), lbl = e.target.closest('.lbl');
+  if (sw) { sw.classList.toggle('on'); return; }
+  if (lbl) { const c = lbl.querySelector('.sw, .cb'); if (c) c.classList.toggle('on'); }
 });
-dock.querySelector('.row1').onclick = () => document.querySelector('.nav[data-page="player"]').click();
-const pp = document.getElementById('pp'); let playing = true;
-pp.onclick = () => { playing = !playing; pp.title = playing ? 'Pause' : 'Play';
-  pp.innerHTML = playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>'
-                         : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'; };
-document.querySelectorAll('.sw').forEach(s => s.onclick = e => { e.stopPropagation(); s.classList.toggle('on'); });
-document.querySelectorAll('.lbl').forEach(l => l.onclick = () => { const c = l.querySelector('.sw, .cb'); c.classList.toggle('on'); });
-document.getElementById('moreBtn').onclick = e => { e.currentTarget.classList.toggle('open'); document.getElementById('more').classList.toggle('open'); };
-document.getElementById('progRow').onclick = e => e.currentTarget.classList.toggle('open');
+function fold(btn, id) { btn.classList.toggle('open'); $('#' + id).classList.toggle('open'); }
+$('#moreBtn').onclick = e => fold(e.currentTarget, 'moreFold');
+$('#bandsBtn').onclick = e => fold(e.currentTarget, 'bandsFold');
+$$('.r.click').forEach(r => r.onclick = () => fold(r, r.dataset.fold));
+function menu(btnId, menuId) {
+  $('#' + btnId).onclick = e => { e.stopPropagation(); $$('.menu.open').forEach(m => m.id !== menuId && m.classList.remove('open')); $('#' + menuId).classList.toggle('open'); };
+}
+menu('dlArrow', 'dlMenu'); menu('ofBtn', 'ofMenu'); menu('expBtn', 'expMenu');
+document.addEventListener('click', () => $$('.menu.open').forEach(m => m.classList.remove('open')));
+let tt;
+function toast(text) {
+  $('#msg').textContent = text; $('#msg').classList.add('flash'); $('#tdot').classList.add('on');
+  log(text); clearTimeout(tt); tt = setTimeout(() => { $('#msg').classList.remove('flash'); $('#tdot').classList.remove('on'); }, 4000);
+}
+const logLines = ['14:02  Started · version 7.7', '14:02  Programs found: ffmpeg, ffprobe, yt-dlp, deno'];
+function log(t) { const d = new Date(); logLines.push(d.toTimeString().slice(0, 5) + '  ' + t); $('#log').innerHTML = logLines.map(l => `<div>${l}</div>`).join(''); }
+log('Player: queue of 4 songs');
+$('#actBtn').onclick = () => $('#drawer').classList.toggle('open');
+$('#drawerClose').onclick = () => $('#drawer').classList.remove('open');
+$('#animSw').addEventListener('click', () => setTimeout(() => { const off = !$('#animSw').classList.contains('on'); $('#root').classList.toggle('rm', off); $('#rmToggle .sw').classList.toggle('on', off); }));
+$('#rmToggle').addEventListener('click', () => setTimeout(() => $('#root').classList.toggle('rm', $('#rmToggle .sw').classList.contains('on'))));
+
+/* ----- Download ----- */
+$('#paste').onclick = () => { $('#links').value = 'https://soundcloud.com/sixbill/mary-blige\nhttps://soundcloud.com/sixbill/between-u-n-me\nhttps://youtu.be/…'; };
+let dlTimer;
+$('#dlBtn').onclick = () => {
+  const names = ['MARY BLIGE', 'BETWEEN U N ME', 'youtu.be/…'];
+  $('#dlEmpty').style.display = 'none';
+  $('#dlRows').innerHTML = names.map((n, k) => `<tr class="new" data-k="${k}"><td>${n}</td><td class="st dim">Waiting</td><td><div class="pbar"><i style="width:0"></i></div></td><td class="num sp dim">—</td><td class="num eta dim">—</td><td class="dim f">—</td></tr>`).join('');
+  const prog = [0, 0, 0]; clearInterval(dlTimer);
+  dlTimer = setInterval(() => {
+    const k = prog.findIndex(p => p < 100); if (k < 0) { clearInterval(dlTimer); return; }
+    prog[k] = Math.min(100, prog[k] + 9 + Math.random() * 8);
+    const tr = $(`#dlRows tr[data-k="${k}"]`);
+    tr.querySelector('i').style.width = prog[k] + '%';
+    if (k === 2 && prog[k] > 40) { prog[k] = 100; tr.querySelector('.st').innerHTML = '<span class="warnc">Failed · the site refused it</span>'; tr.querySelector('i').style.background = 'var(--warn)';
+      tr.querySelector('.sp').textContent = '—'; tr.querySelector('.eta').textContent = '—'; $('#retry').style.display = ''; toast('2 songs downloaded, 1 failed (see Activity)'); return; }
+    if (prog[k] >= 100) { tr.querySelector('.st').innerHTML = '<span class="okc">Done</span>'; tr.querySelector('.sp').textContent = '—'; tr.querySelector('.eta').textContent = '—';
+      tr.querySelector('.f').textContent = tr.cells[0].textContent + '.m4a'; $('#sendLib').disabled = false; }
+    else { tr.querySelector('.st').textContent = 'Downloading'; tr.querySelector('.st').classList.remove('dim');
+      tr.querySelector('.sp').textContent = (2 + Math.random() * 2).toFixed(1) + ' MB/s'; tr.querySelector('.eta').textContent = '0:0' + Math.ceil((100 - prog[k]) / 20); }
+  }, 260);
+};
+$('#clearDl').onclick = () => { clearInterval(dlTimer); $('#dlRows').innerHTML = ''; $('#dlEmpty').style.display = ''; $('#sendLib').disabled = true; $('#retry').style.display = 'none'; };
+
+/* ----- Library ----- */
+let libSel = 1; const changed = new Set();
+function libRender() {
+  $('#libRows').innerHTML = SONGS.map((r, k) => `<tr data-k="${k}" class="${k === libSel ? 'sel' : ''} ${changed.has(k) ? 'changed' : ''}">
+    <td>${r[0]}</td><td>${r[1]}</td><td>${r[2] || '<span class="dim">—</span>'}</td><td>${r[3] || '<span class="dim">—</span>'}</td><td class="num">${r[4]}</td><td class="num">${r[5]}</td><td class="num">${r[6]}</td><td>${r[7]}</td>
+    <td>${k ? '<span class="dim">Explicit</span>' : '<span class="dim">—</span>'}</td><td>${k ? '<span class="okc">' + ICON.check + '</span>' : '<span class="dim">—</span>'}</td><td class="dim">${r.file}</td></tr>`).join('');
+  $$('#libRows tr').forEach(tr => tr.onclick = () => { libSel = +tr.dataset.k; libRender(); });
+  $$('#edGrid input[data-k]').forEach(i => i.value = SONGS[libSel][+i.dataset.k] || '');
+  $('#saveAll').disabled = !changed.size; $('#saveSel').disabled = !changed.has(libSel);
+  $('#edHint').textContent = changed.size ? `· ${changed.size} song${changed.size > 1 ? 's' : ''} not saved yet` : '· changes are kept until you save';
+}
+$$('#edGrid input[data-k]').forEach(i => i.oninput = () => { SONGS[libSel][+i.dataset.k] = i.value; changed.add(libSel); const keep = document.activeElement; libRender(); keep.focus(); });
+$('#saveAll').onclick = () => { const n = changed.size; changed.forEach(k => SAVED[k] = SONGS[k].slice(0, 9)); changed.clear(); libRender(); render(); toast(`Saved ${n} song${n > 1 ? 's' : ''}`); };
+$('#saveSel').onclick = () => { SAVED[libSel] = SONGS[libSel].slice(0, 9); changed.delete(libSel); libRender(); render(); toast('Saved 1 song'); };
+$('#revert').onclick = () => { SAVED[libSel].forEach((v, j) => SONGS[libSel][j] = v); changed.delete(libSel); libRender(); };
+
+/* ----- Convert ----- */
+const CV = [['pz-miami-heat.mp3', 'MP3 · 320 kbps · 44.1 kHz · stereo'], ['BETWEEN U N ME.m4a', 'AAC · 256 kbps · 44.1 kHz · stereo'], ['HOLD MY TONGUE.wav', 'PCM · 16-bit · 48 kHz · stereo']];
+$('#cvRows').innerHTML = CV.map((r, k) => `<tr data-k="${k}"><td>${r[0]}</td><td class="dim">${r[1]}</td><td class="st dim">Ready</td><td><div class="pbar"><i style="width:0"></i></div></td></tr>`).join('');
+$('#cvGo').onclick = () => { $('#cvGo').disabled = true; let k = 0, p = 0;
+  const t = setInterval(() => { const tr = $(`#cvRows tr[data-k="${k}"]`); p += 14; tr.querySelector('i').style.width = Math.min(p, 100) + '%'; tr.querySelector('.st').textContent = 'Converting…';
+    if (p >= 100) { tr.querySelector('.st').innerHTML = '<span class="okc">Done</span> · ' + CV[k][0].replace(/\.\w+$/, '.flac'); k++; p = 0;
+      if (k === CV.length) { clearInterval(t); $('#cvGo').disabled = false; $('#cvSend').disabled = false; toast('Converted 3 files to FLAC'); } } }, 120); };
+
+/* ----- BPM ----- */
+const BPM = [['pz-miami-heat.mp3', 142, 'F minor', '4A'], ['BETWEEN U N ME.m4a', 128, 'A minor', '8A'], ['HOLD MY TONGUE.m4a', 150, 'C♯ minor', '12A', 'Tempo unsure: 75 or 150'], ['MARY BLIGE.m4a', 96, 'E♭ major', '5B']];
+$('#bpmRows').innerHTML = BPM.map((r, k) => `<tr data-k="${k}"><td>${r[0]}</td><td class="num v1 dim">—</td><td class="v2 dim">—</td><td class="v3"></td><td class="v4 dim">Waiting</td></tr>`).join('');
+$('#bpmGo').onclick = () => { $('#bpmGo').disabled = true; BPM.forEach((r, k) => setTimeout(() => {
+  const tr = $(`#bpmRows tr[data-k="${k}"]`); tr.querySelector('.v4').innerHTML = '<div class="pbar"><i style="width:100%;transition:width .5s linear"></i></div>';
+  setTimeout(() => { tr.classList.add('new'); tr.querySelector('.v1').textContent = r[1]; tr.querySelector('.v1').classList.remove('dim'); tr.querySelector('.v2').textContent = r[2]; tr.querySelector('.v2').classList.remove('dim');
+    tr.querySelector('.v3').innerHTML = `<span class="chip">${r[3]}</span>`; tr.querySelector('.v4').innerHTML = r[4] ? `<span class="warnc">${r[4]}</span>` : '';
+    if (k === BPM.length - 1) { $('#bpmGo').disabled = false; $('#bpmCopy').disabled = $('#bpmCsv').disabled = false; toast('Analyzed 4 songs'); } }, 450);
+}, k * 500)); };
+
+/* ----- EQ sliders ----- */
+const BANDS = ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'], BOOST = [6, 5, 3, 1, 0, 0, 0, 0, 0, 0];
+$('#bands').innerHTML = BANDS.map((b, k) => `<div class="band"><span class="db">${BOOST[k] > 0 ? '+' : ''}${BOOST[k]}</span><input type="range" min="-12" max="12" value="${BOOST[k]}"><span>${b}</span></div>`).join('');
+$$('.band input').forEach(i => i.oninput = () => { i.previousElementSibling.textContent = (i.value > 0 ? '+' : '') + i.value; });
+$('#eqReset').onclick = () => $$('.band input').forEach(i => { i.value = 0; i.previousElementSibling.textContent = '0'; });
+
+render(); libRender(); go('download');
+window.addEventListener('resize', () => go($('.nav.on').dataset.page));
 </script>
 </body>
 </html>

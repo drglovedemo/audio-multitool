@@ -1,9 +1,11 @@
 # Redesign plan (written at V7.7, 11 December 2026)
 
-Follows [refresh-plan.md](refresh-plan.md), section 3. Mock-up to open in a browser:
-[mockups/redesign.html](mockups/redesign.html) (palette switch at the top, clickable sidebar, switches and check boxes).
+Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the target:** open
+[mockups/redesign.html](mockups/redesign.html) in a browser. Every page is drawn and clickable, with the animations, a
+"What changes on this page" note above the window, and a Reduce motion switch.
 
-**Status:** waiting for the owner to pick a palette (A, B or C below). Then build the steps in order, one change each.
+**Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
+bars in a rounded square). Mock-up of every page done. Next: build the steps in order, one change each.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -66,7 +68,7 @@ Measured against `core/theme.py` and the screenshots:
 
 ## Decisions to make
 
-**Palette (owner picks one; see the mock-up).** All three are warm or neutral greys instead of blue-black, with one
+**Palette: A chosen (11 December 2026).** The options were: All three are warm or neutral greys instead of blue-black, with one
 accent kept for main actions, playing state, switches that are on, and progress.
 - **A · Studio amber:** warm graphite `#131211` and amber `#f2a93b`, like the glow of a VU meter on studio hardware.
   The most personality. *Trade-off:* warnings are amber today, so they move to a pale yellow `#e6d36a` with an icon.
@@ -111,7 +113,8 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   - Reuse the mini player's control code (`tools/player/mini.py`): move what both need into one shared module so
     nothing is copied. The window asks the Player tool for the panel (`getattr(player, 'sidebar_panel', None)`, like
     `mini_player_entry`), so the app still works if the Player fails to load.
-  - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`).
+  - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`). Status messages in the bottom bar
+    get a small accent dot that fades out after 4 s (mock-up: "Saved 1 song").
   - Tests: shown/hidden by page and by queue state; buttons call the Player; volume stays in step both ways.
 - [ ] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
   - One column (max ~860 px), groups with short headings: **Files** (output folder, created files), **Programs**
@@ -128,14 +131,32 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     small dialog), Update yt-dlp and the rest of today's More menu.
   - Under the list: one **Open folder ▾** (Output / Albums), Send to Library; Clear list on the right. Retry failed and
     Download skipped again only when there is something to retry or skip.
-- [ ] **6. Library & Tags, Convert, BPM & Key polish:** the same toolbar pattern on all three (Add files…, Add
+- [ ] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
+  - Library: Number tracks, Revert selected edits and Clear all metadata… move onto the tag editor's header line; the
+    editor header says "Editing N songs · N not saved yet"; edited rows get an accent edge and a warm tint; Save
+    selected / Save all changes are dimmed until there is something to save; the two Export buttons become one
+    **Export for ▾** menu (Apple Music / Spotify) beside Play and Send to Convert.
+  - Convert: the output choices become one labelled strip ("Convert to", Sample rate, Channels) instead of a box in a
+    box; the main button names the count ("Convert 3 files"); each row shows its own thin progress bar.
+  - BPM & Key: BPM range on the right of the toolbar; Camelot codes as small outlined tags; unsure tempos in the
+    warning colour; Copy results / Save as CSV dimmed until there are results; "Analyze 4 songs".
+  - Common: the same toolbar pattern on all three (Add files…, Add
   folder… normal; Remove, Clear quiet; page tools such as Sort by album, Reorder, Columns…, Capabilities quiet,
   grouped on the right). The page's main action (Save all changes, Convert, Analyze) stays bottom right as main.
   Library: tag editor labels aligned in two columns, Presets… as a small list button next to Genre, columns fitting
   without a sideways scroll at the default window size.
-- [ ] **7. App icon:** draw two or three ideas in the chosen palette as rounded squares (the mock-up shows one: level
-  bars making a sound wave), let the owner pick, then make it in `core/theme.py` (`_draw_icon`, `save_ico`,
+- [ ] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
+  square, three bars without the dot at 24 px and below. Make it in `core/theme.py` (`_draw_icon`, `save_ico`,
   `save_icns`) with a simplified 16–24 px version. Check on light and dark taskbars and in the Mac Dock.
+
+**Animations (all steps; every one off with Reduce Motion or the Animations setting, none longer than 200 ms, no
+bounce):** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
+Sidebar now-playing panel: slides up and fades, 200 ms. Menus: fade and move 4 px, 120 ms. Fold-outs (More options,
+Adjust bands, Settings groups): open by height and fade, 200 ms; the › turns 90°. Activity drawer: slides up, 200 ms.
+Switch thumb: 150 ms; check mark draws in 100 ms. Button hover colours: 100 ms. New list rows: fade in, 200 ms.
+Playing song in the queue: three small level marks that move while playing and stop when paused. Qt notes: style
+sheets can't animate, so these use `QPropertyAnimation`/`QVariantAnimation` through `core/motion.py`; page fades can use
+a `QGraphicsOpacityEffect` only while animating (remove it afterwards: it slows tables).
 
 After step 7: record the chosen direction in ARCHITECTURE.md section 11 and `docs/design.md`, and add new general
 findings to `~/.claude/design-notes.md`.
@@ -150,7 +171,7 @@ HANDOFF: do this task yourself; do not hand it off again.
 Project: C:\Users\gersh\Documents\Claude Code Projects\audio-multitool (Mac: the same repo on the MacBook).
 Read first: CLAUDE.md, ARCHITECTURE.md, docs/redesign-plan.md (whole), docs/design.md; open
 docs/mockups/redesign.html to see the target look. Read other files only as the step needs them.
-Task: build step <N> of docs/redesign-plan.md, exactly as written there, with palette <A|B|C> (step 1 sets it).
+Task: build step <N> of docs/redesign-plan.md, exactly as written there, with palette A, Studio amber (step 1 sets it).
 Keep every existing function and text; change only what the step names.
 Done means: tests for the changed parts pass locally (only the affected test files for small parts, the full
 suite for step 1 and step 3); screenshots of every changed page shown to me; the step ticked [x] in
