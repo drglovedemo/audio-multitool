@@ -438,10 +438,11 @@ class Switch(QAbstractButton):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         tab_focus(self)
+        self.toggled.connect(self._slide)                # a click or Space (Qt skips checkStateSet for those)
 
     def checkStateSet(self):
-        """Qt calls this on every change of state, also while signals are blocked (a page showing a remembered
-        setting, or the Limiter staying on until the owner says yes), so the thumb always follows."""
+        """Qt calls this when ``setChecked`` changes the state, also while signals are blocked (a page showing a
+        remembered setting, or the Limiter staying on until the owner says yes), so the thumb always follows."""
         super().checkStateSet()
         self._slide(self.isChecked())
 

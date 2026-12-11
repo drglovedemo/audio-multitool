@@ -145,7 +145,7 @@ audio-multitool/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
-│                            eq_ui.py (EQ panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
+│                            eq_ui.py (EQ row + fold-out panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
 │                            V7.55: built when first opened; every text in mini_texts); tests/ has a fake sound card
 │                            and decoder
 │
@@ -154,7 +154,7 @@ audio-multitool/
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
-                             palette contrasts and controls (test_controls.py: buttons, Switch, check boxes, lists)
+                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -262,12 +262,14 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
   Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
   control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
-  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`.
+  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
+  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign in progress:** `docs/redesign-plan.md` (step 1, palette and controls, built in v.8.1.0; next the Player's
-  EQ row, the sidebar now-playing panel, Settings, Download); target look in `docs/mockups/redesign.html`.
+- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-2 built in v.8.1.0: palette and controls; the Player's
+  header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
+  and the band buttons. Next the sidebar now-playing panel, Settings, Download); target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 

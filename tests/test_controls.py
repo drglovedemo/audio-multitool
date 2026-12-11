@@ -268,3 +268,30 @@ def test_a_drop_down_opens_as_a_rounded_list_wide_enough_for_its_items(qtbot, ap
     finally:
         combo.hidePopup()
     QApplication.processEvents()
+
+
+def test_a_switch_set_with_its_signals_blocked_still_moves_its_thumb(qtbot):
+    """A page showing a remembered setting (or the Limiter staying on) blocks the signals: the thumb follows anyway."""
+    switch = widgets.Switch('Limiter', checked=True)
+    qtbot.addWidget(switch)
+    switch.blockSignals(True)
+    switch.setChecked(False)
+    switch.blockSignals(False)
+    assert switch.thumb_position() == 0.0
+
+
+def test_a_fold_button_is_quiet_and_its_chevron_turns_when_open(qtbot, monkeypatch):
+    monkeypatch.setenv(motion.ENV, 'on')
+    fold = widgets.FoldButton('Adjust bands')
+    qtbot.addWidget(fold)
+    assert fold.property('role') == 'ghost' and fold.accessibleName() == 'Adjust bands' and not fold.icon().isNull()
+    fold.show()
+    qtbot.waitExposed(fold)
+    fold.set_open(True)
+    animation = motion.running(fold, 'chevron')
+    assert animation is not None and animation.duration() == motion.NORMAL
+    animation.setCurrentTime(animation.duration())
+    assert fold.angle() == 90 and fold.is_open() and fold.accessibleDescription() == 'Open'
+    monkeypatch.setenv(motion.ENV, 'off')
+    fold.set_open(False)
+    assert fold.angle() == 0 and fold.text() == 'Adjust bands'

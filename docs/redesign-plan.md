@@ -5,7 +5,7 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Step 1 built (v.8.1.0).** Next: step 2.
+bars in a rounded square). Mock-up of every page done. **Steps 1 and 2 built (v.8.1.0).** Next: step 3.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -125,10 +125,22 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
       the sidebar marker is a full-height 3 px bar with small rounded corners, not the mock-up's shorter bar (style
       sheets can't inset it; step 3 rebuilds the sidebar). Layout spacing (8 px step) is unchanged inside pages: steps
       2-6 set it page by page. The `Switch` is not used yet (steps 2 and 4).
-- [ ] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
+- [x] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
   preset list, and a quiet **Adjust bands ›** button that opens the sliders, where Reset, Add/Remove band and a
   **Limiter** switch go. "Edit tags", "Big view" and "Mini player" become quiet buttons aligned with the song title.
   Remember the switch and the open/closed sliders as today.
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - The switch's on/off is remembered as before; the sliders start folded at every start, as before (they never were
+      remembered). Standard bands also moved into the fold-out (it acts on the bands). The limiter note ("Limiter off:
+      loud parts can distort") stays on the header row so it shows with the sliders folded. "Reset" keeps its name
+      (the mock-up says "Reset to 0 dB"; its tooltip says so).
+    - The fold-out is a framed panel (the `panel` role) with the tools in a column right of the bands behind a thin
+      divider. When the ten bands and that column don't both fit (960×600 window), the tools go in a row under the bands
+      instead of the bands scrolling sideways. The sliders grow to the tools column's height.
+    - New shared pieces: `widgets.FoldButton` (quiet button whose › turns 90° in 200 ms; reused by step 4 and 5's
+      fold-outs) and `Switch.checkStateSet` (the thumb follows a change made with signals blocked).
+    - The three buttons sit at the top of the now-playing row, level with the title; the title and artist now start at
+      the top beside the cover instead of being centred on it.
 - [ ] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
   - Small cover, title and artist (one line each, cut with "…"), a thin seek bar (hover: thicker and shows the time
     you'd jump to), previous / play-pause (main style) / next, and a volume slider sharing the Player's volume.

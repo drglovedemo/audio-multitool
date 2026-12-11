@@ -26,7 +26,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - Buttons, text boxes, number boxes and drop-down lists are all the same height.
 - Selected rows have a quiet grey shade, warnings are pale yellow (amber is the main colour now) and "done" messages
   are green. Keyboard focus rings are light grey everywhere.
-- Ready for the next steps: an on/off switch for the Equalizer, Limiter and Settings (not on any page yet).
+- Player: the equalizer row is now one **Equalizer** on/off switch, the preset list and **Adjust bands ›**. Adjust bands
+  opens the sliders in a framed panel with the **Limiter** switch, Reset, Add band, Remove band and Standard bands beside
+  them (in a row under them when the window is small). The › turns to point down while the sliders are open.
+- Player: Edit tags, Big view and Mini player are quiet buttons on the same line as the song title, which now starts at
+  the top next to the cover.
+- Ready for the next steps: on/off switches for Settings.
 
 ---
 

@@ -495,8 +495,15 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
 
 **The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
-when the window opens). One header row that is always visible: **Show equalizer / Hide equalizer** (a ghost button; the equalizer
-works either way), **EQ off | EQ on** (`Segmented`), the preset menu and **Reset**. The ten `BandSlider`s (hidden at first, not
+when the window opens). **Since v.8.1.0 (redesign step 2)** one header row that is always visible: the **Equalizer** switch
+(`widgets.Switch`, `eq_switch`), the preset menu and a quiet **Adjust bands ›** (`widgets.FoldButton`, `toggle_button`; the ›
+turns to point down while open; the equalizer works either way), then the limiter note. Adjust bands folds out `bands_widget`, a
+framed panel (`QFrame[role="panel"]`): the bands on the left, a thin divider (`QFrame[role="divider"]`), and on the right the
+**Limiter** switch, **Reset**, **Add band**, **Remove …** and **Standard bands** one under another. When the bands at their
+narrowest (`BAND_MIN_WIDTH`) and that column don't both fit, `_arrange` puts the tools in a row under the bands (the standard ten
+at 960×600), but only if that row fits, so the page never widens and flips back. The band block is as tall as the tools column, so
+the sliders grow into that room. Before v.8.1.0 the row read: Show/Hide equalizer, EQ off | EQ on (`Segmented`), preset, Reset,
+and the band buttons and a Limiter check box joined it while the sliders showed (history below). The ten `BandSlider`s (hidden at first, not
 remembered between runs) are in a block at most 900 px wide: the dB value above (`+3`, `0`, `−3`; dim at 0) and the frequency below
 (`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
 follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
@@ -514,7 +521,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   old text back, nothing sent; else the bands are sorted again and the box keeps the focus if it had it. **Remove** acts on the
   band last clicked or focused (`_picked`, via an event filter on press and focus-in) and names it ("Remove 1.5 kHz"); Add/Remove
   are greyed at 20/3 bands with a tooltip saying why (`ADD_FULL`, `REMOVE_FEW`, `REMOVE_PICK`). **Standard bands** reads the
-  current curve at the ten standard frequencies (`interpolate`). Unticking the limiter keeps it on and calls `ask_limiter_off(yes)`:
+  current curve at the ten standard frequencies (`interpolate`). Switching the limiter off keeps it on (the switch slides back:
+  `Switch.checkStateSet` moves the thumb even while signals are blocked) and calls `ask_limiter_off(yes)`:
   a `QMessageBox` opened with `open()` (never `exec()`), "Turn limiter off" / "Keep it on" (default, escape and focused); `yes()`
   runs only on "Turn limiter off". Ticking it asks nothing, nor does `set_state` (remembered settings). The limiter box is greyed
   while the EQ is off. `freqs()`, `limiter()`, `set_state(gains, on, freqs=, limiter=)`; the page sends

@@ -181,7 +181,8 @@ path. Entries for animations whose widget was deleted are removed (`destroyed`),
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
 2. Big view / List view: what appears fades in (`PlayerTab._apply_view`).
-3. Show / Hide equalizer: the band block's maximum height moves (`EqPanel.toggle_sliders`, key `reveal`), so the list slides.
+3. Adjust bands (Show / Hide equalizer before v.8.1.0): the fold-out's maximum height moves (`EqPanel.toggle_sliders`, key
+   `reveal`), so the list slides; the button's › turns 90° over 200 ms (`widgets.FoldButton`, key `chevron`).
 4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the
    sound change at once). A mouse press stops it.
 5. Activity slides open and closed (`MainWindow.toggle_drawer`: the splitter sizes; the drawer's `MIN_HEIGHT` is lifted while it

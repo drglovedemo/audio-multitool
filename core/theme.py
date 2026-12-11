@@ -113,6 +113,7 @@ QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
 /* cards */
 QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};
     border-radius: 10px; }}
+QFrame[role="divider"] {{ background: {p['line']}; border: none; }}
 QGroupBox {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 10px;
     margin-top: 26px; padding: 14px 12px 12px 12px; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 0px;

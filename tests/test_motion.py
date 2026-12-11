@@ -151,7 +151,7 @@ def test_3_the_equalizer_opens_and_closes_smoothly_and_can_turn_round(qtbot, win
     assert again.startValue() == half
     finish(again)
     assert panel.bands_widget.isVisible() and panel.bands_widget.maximumHeight() == MAX
-    assert panel.toggle_button.text() == 'Hide equalizer'
+    assert panel.toggle_button.is_open()
     qtbot.wait(20)
     panel.toggle_sliders()
     finish(motion.running(panel, 'reveal'))
