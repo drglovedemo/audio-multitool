@@ -5,7 +5,8 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Steps 1–5 built (v.8.1.0, not released yet).** Next: step 6.
+bars in a rounded square). Mock-up of every page done. **Steps 1–6 built (v.8.1.0, not released yet), with the
+animations listed under "Animations" below.** Next: step 7 (the app icon).
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -204,7 +205,7 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
       tooltip "Open the folder of a download." on Open folder ▾ and "Other ways to download" on the ▾. Send to Library,
       Retry failed and Download skipped again keep their kinds (normal); the mock-up draws them quiet (step 6 sets the
       toolbars' kinds for every page).
-- [ ] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
+- [x] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
   - Library: Number tracks, Revert selected edits and Clear all metadata… move onto the tag editor's header line; the
     editor header says "Editing N songs · N not saved yet"; edited rows get an accent edge and a warm tint; Save
     selected / Save all changes are dimmed until there is something to save; the two Export buttons become one
@@ -218,12 +219,49 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   grouped on the right). The page's main action (Save all changes, Convert, Analyze) stays bottom right as main.
   Library: tag editor labels aligned in two columns, Presets… as a small list button next to Genre, columns fitting
   without a sideways scroll at the default window size.
+  - **Added by the owner during step 6 (11 December 2026):** menus with clearly rounded corners and a visible highlight
+    on the item under the mouse; and the mock-up's animations (page change, sidebar highlight, menus and drop-downs
+    opening, hover).
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Library: the counts ("4 tracks · 1 selected · 2 unsaved") stay at the far right of the toolbar, after the tools.
+      The header's hint is the mock-up's: "· N not saved yet" counts every unsaved song in the list, "· changes are kept
+      until you save" while nothing is unsaved. Texts "Editing N tracks" / "Select tracks to edit" became "songs".
+      Clear all metadata… keeps its red-on-hover (danger) kind; Number tracks, Revert, Set… are quiet. The status line
+      moved under the bottom row. Ctrl+S still saves (and says "Nothing to save.") while Save all is dimmed.
+    - Two columns: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre, Comment | Explicit (four rows, as
+      before); the old switch between two and three per row (`EDITOR_WIDE`, `_place_fields`) is gone. Presets… is a
+      small ▾ `MenuButton` beside the Genre box (tooltip "Presets…: pick a common genre.").
+    - Edited rows: the accent edge is a 3 px bar at the row's far left (`TrackView.drawRow`, also on folder rows with
+      unsaved tracks) on the existing warm tint. Export for ▾ is a normal `MenuButton` opening upwards; its items
+      "Apple Music" / "Spotify" keep the old buttons' tooltips (Qt menus can't show the mock-up's small second line).
+    - Columns: Format now starts hidden as well as Comment (the mock-up has no Format column), File 150, Year 64,
+      Genre 96 px, and the name columns start at 110 px (`Columns(min_identity=…)`): on Windows they fill 1172 px at
+      1440×900 with no sideways scroll. Someone whose hidden columns were already saved keeps their own choice.
+    - Convert: the strip is a `panel` frame (accessible name still "Output format"): "Convert to" in bold, the other
+      names dim, Advanced options under them. "Check the setting marked under “Output format”" now says "under “Convert
+      to”". The count follows the selection, or the files not yet converted with these settings; "Convert" alone when
+      there is nothing. Each row's bar is painted in the Status column (`widgets.ProgressCellDelegate`, data role
+      `PROGRESS_ROLE`) beside "Converting 40%", or along the cell's bottom when the column is narrow; no bar before
+      a run or once a file is done, failed or cancelled (the mock-up keeps a full bar in a fourth column).
+    - BPM & Key: "Analyze 4 songs" / "Analyze 1 selected song" replace "Analyze remaining (4)" / "Analyze selected
+      (1)". An unsure tempo is pale yellow, and so is its row's note; an unsure key stays dim. Camelot tags:
+      `widgets.TagDelegate`. Copy results / Save as CSV were already dimmed until there are results.
+    - Menus (`core/style.py`, `round_menu`): every `QMenu` gets a frameless, see-through window and 10 px corners;
+      menu and drop-down list items under the mouse use a new, stronger `menu_hover` shade (contrast tested).
+    - Animations, all through `core/motion.py` and off with Reduce Motion or the Animations setting: page change
+      (`motion.page_in`, 160 ms, with the page title; switching again first finishes the page before), the sidebar
+      marker (`QFrame#NavMarker` behind the buttons, slides 200 ms; the checked button itself is now see-through),
+      menus and drop-down lists (`motion.popup_in`, 120 ms, up or down depending on where they open), hover colours
+      of every button kind (100 ms in two in-between steps: `theme.hover_steps` writes `hin`/`hout` rules, a shared
+      event filter in `core/style.py` steps them; skipped on checked, pressed and disabled buttons).
 - [ ] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
   square, three bars without the dot at 24 px and below. Make it in `core/theme.py` (`_draw_icon`, `save_ico`,
   `save_icns`) with a simplified 16–24 px version. Check on light and dark taskbars and in the Mac Dock.
 
 **Animations (all steps; every one off with Reduce Motion or the Animations setting, none longer than 200 ms, no
-bounce):** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
+bounce). Built by step 6: page change, sidebar highlight, sidebar panel, menus and drop-downs, fold-outs, Activity,
+switch thumb, check mark, button hover. Not yet: text boxes' hover, menu items' own hover fade (a style sheet can't),
+new list rows fading in, the playing song's level marks:** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
 Sidebar now-playing panel: slides up and fades, 200 ms. Menus: fade and move 4 px, 120 ms. Fold-outs (More options,
 Adjust bands, Settings groups): open by height and fade, 200 ms; the › turns 90°. Activity drawer: slides up, 200 ms.
 Switch thumb: 150 ms; check mark draws in 100 ms. Button hover colours: 100 ms. New list rows: fade in, 200 ms.

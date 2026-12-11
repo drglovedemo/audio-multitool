@@ -17,7 +17,7 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, show_file
+from core.widgets import EmptyHint, TagDelegate, add_shortcut, button, label, open_folder, page, show_file
 
 from . import logic
 
@@ -85,10 +85,11 @@ class AnalyzerTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
+        top.add_stretch()                   # BPM range is a page setting: on the right (redesign step 6)
         range_pair = QWidget()                # the label and its menu stay together when the row wraps
         range_row = QHBoxLayout(range_pair)
         range_row.setContentsMargins(0, 0, 0, 0)
-        range_name = label('BPM range')
+        range_name = label('BPM range', 'dim')
         range_row.addWidget(range_name)
         self.range_box = QComboBox()
         self.range_box.setAccessibleName('BPM range')
@@ -106,8 +107,9 @@ class AnalyzerTab(QWidget):
         self.table = FolderTree(COLUMNS, 'BPM and key results')
         self.table.setSortingEnabled(True)
         self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
-        self.columns = Columns(self.table, COLUMNS, widths={BPM: 90, KEY: 120, CAMELOT: 90}, identity=(FILE,),
-                               key=('analyzer', 'hidden_columns'))
+        self.columns = Columns(self.table, COLUMNS, widths={BPM: 90, KEY: 120, CAMELOT: 90, NOTES: 220},
+                               identity=(FILE,), key=('analyzer', 'hidden_columns'))
+        self.table.setItemDelegateForColumn(CAMELOT, TagDelegate(self.table))     # codes as small outlined tags
         self.table.headerItem().setToolTip(
             CAMELOT, 'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
                      '(8A–8B), mix well.')
@@ -165,10 +167,11 @@ class AnalyzerTab(QWidget):
         # The button says what it will analyze (UX-16): the selection, or what has no result yet.
         selected = len(self._selected_ids())
         if selected:
-            self.start_button.setText(f'Analyze selected ({selected})')
+            self.start_button.setText(f'Analyze {selected} selected song{"" if selected == 1 else "s"}')
         else:
             remaining = failed + unfinished
-            self.start_button.setText(f'Analyze remaining ({remaining})' if remaining else 'Analyze')
+            self.start_button.setText(f'Analyze {remaining} song{"" if remaining == 1 else "s"}' if remaining
+                                      else 'Analyze')
         self.start_button.setEnabled(not self._busy and bool(selected or failed + unfinished))
         self.copy_button.setText(f'Copy results ({ready})' if ready else 'Copy results')
         self.save_button.setText(f'Save as CSV ({ready})' if ready else 'Save as CSV')
@@ -209,15 +212,15 @@ class AnalyzerTab(QWidget):
         cells[CAMELOT].setText(result.camelot or '—')
         for column in (KEY, CAMELOT):
             cells[column].setData(SORT_ROLE, logic.camelot_order(result.camelot))
-        if not result.bpm_sure:
-            cells[BPM].setForeground(QColor(theme.DIM))
+        if not result.bpm_sure:                    # an unsure tempo, and the note saying so, in the warning colour
+            cells[BPM].setForeground(QColor(theme.WARNING))
         if not result.key_sure:
             for column in (KEY, CAMELOT):
                 cells[column].setForeground(QColor(theme.DIM))
         notes = result.notes()
         cells[NOTES].setText(' · '.join(notes))
         cells[NOTES].setToolTip('\n'.join(notes))
-        cells[NOTES].setForeground(QColor(theme.DIM))
+        cells[NOTES].setForeground(QColor(theme.DIM if result.bpm_sure else theme.WARNING))
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)

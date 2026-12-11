@@ -38,6 +38,7 @@ def palette_from(text: str, background: str, primary: str, secondary: str, accen
         'surface': mix(background, text, 0.035),       # sidebar, cards, table headers
         'raised': mix(background, text, 0.075),        # inputs and buttons
         'hover': mix(background, text, 0.13),
+        'menu_hover': mix(background, text, 0.2),      # the item under the mouse in menus and drop-down lists
         'border': mix(background, text, 0.18),         # outline of normal buttons
         'line': mix(background, text, 0.06),           # row separators
         'muted': secondary,                            # secondary text
@@ -77,6 +78,42 @@ ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': 
          'health': '', 'settings': '', 'activity': '', 'warning': ''}
 
 
+def _blend(a: str | None, b: str | None, amount: float) -> str:
+    """A colour ``amount`` of the way from a to b, where None is "transparent" (the other colour, see-through)."""
+    if a is None and b is None:
+        return 'transparent'
+    if a is None or b is None:
+        colour = QColor(b if a is None else a)
+        alpha = amount if a is None else 1 - amount
+        return f'rgba({colour.red()}, {colour.green()}, {colour.blue()}, {round(alpha * 255)})'
+    return mix(a, b, amount)
+
+
+def hover_steps(p: dict) -> str:
+    """The in-between looks of each button kind while its hover colours fade (redesign step 6; ``core.style`` steps the
+    ``hin`` property 1, 2 as the mouse comes, ``hout`` 2, 1 as it goes). Step k is k/3 of the way from rest to hover.
+    Each kind: (selector, {property: (resting colour, hover colour)}); None = transparent."""
+    kinds = [
+        ('QPushButton', {'background': (p['raised'], p['hover']), 'border-color': (p['border'], p['muted'])}),
+        ('QPushButton[role="primary"]', {'background': (p['primary'], p['primary_hover']),
+                                         'border-color': (p['primary'], p['primary_hover'])}),
+        ('QPushButton[role="ghost"]', {'background': (None, p['hover']), 'border-color': (None, p['border'])}),
+        ('QPushButton[role="icon"]', {'background': (None, p['hover']), 'border-color': (None, p['border'])}),
+        ('QPushButton[role="danger"]', {'background': (p['raised'], mix(p['background'], p['danger'], 0.25)),
+                                        'border-color': (p['border'], p['danger'])}),
+        ('QPushButton[role="segment"]', {'background': (p['raised'], p['hover']), 'color': (p['muted'], p['text']),
+                                         'border-color': (p['border'], p['border'])}),
+        ('QPushButton[nav="true"]', {'background': (None, p['raised']), 'color': (p['muted'], p['text']),
+                                     'border-color': (None, None)}),
+    ]
+    rules = []
+    for selector, colours in kinds:
+        for step in (1, 2):
+            body = ' '.join(f'{name}: {_blend(rest, hover, step / 3)};' for name, (rest, hover) in colours.items())
+            rules.append(f'{selector}[hin="{step}"]:hover, {selector}[hout="{step}"] {{ {body} }}')
+    return '\n'.join(rules) + '\n'
+
+
 def build_qss(p: dict) -> str:
     return f"""
 * {{ {FONT}font-size: 10pt; color: {p['text']}; }}
@@ -106,8 +143,12 @@ QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['line']
 QPushButton[nav="true"] {{ background: transparent; border: none; border-left: 3px solid transparent;
     border-radius: 7px; color: {p['muted']}; padding: 9px 12px 9px 9px; text-align: left; font-size: 10.5pt; }}
 QPushButton[nav="true"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
-QPushButton[nav="true"]:checked {{ background: {p['nav_active']}; color: {p['text']}; font-weight: 600;
-    border-left-color: {p['primary']}; border-top-left-radius: 2px; border-bottom-left-radius: 2px; }}
+/* the open page's tint and amber left edge are one marker behind the buttons (QFrame#NavMarker), which slides to the
+   page chosen (redesign step 6); the checked button itself stays clear so the marker shows through */
+QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
+    font-weight: 600; }}
+QFrame#NavMarker {{ background: {p['nav_active']}; border: none; border-left: 3px solid {p['primary']};
+    border-radius: 7px; border-top-left-radius: 2px; border-bottom-left-radius: 2px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
 
@@ -148,6 +189,7 @@ QPushButton[role="icon"] {{ padding: 6px 10px; }}
 QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']};
     border-color: {p['border']}; }}
 QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['border']}; }}
+QPushButton[role="ghost"]:checked {{ background: {p['hover']}; border-color: {p['muted']}; }}
 QPushButton[role="danger"]:hover {{ background: {mix(p['background'], p['danger'], 0.25)};
     border-color: {p['danger']}; }}
 QPushButton[role="segment"] {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 0px;
@@ -162,7 +204,7 @@ QPushButton:disabled, QPushButton[role="primary"]:disabled, QPushButton[role="gh
 QPushButton[role="danger"]:disabled, QPushButton[role="segment"]:disabled {{ color: {p['faint']};
     background: transparent; border: 1px dashed {p['border']}; }}
 QPushButton[role="icon"]:disabled {{ background: transparent; border-color: transparent; }}
-QSlider::groove:horizontal {{ background: {p['faint']}; height: 4px; border-radius: 2px; }}
+{hover_steps(p)}QSlider::groove:horizontal {{ background: {p['faint']}; height: 4px; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {p['primary']}; height: 4px; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {p['text']}; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }}
 QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {p['border']}; }}
@@ -184,11 +226,11 @@ QComboBox::drop-down {{ border: none; width: 22px; }}
 /* the open list of a drop-down: rounded (core.style makes its window see-through so the corners really are round),
    the hover shade on items, and a check mark beside the current item (drawn by core.style.ComboItems) */
 QComboBoxPrivateContainer {{ background: transparent; border: none; }}
-QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 8px;
-    padding: 4px; outline: 0; }}
-QComboBox QAbstractItemView::item {{ padding: 6px 10px 6px 28px; border: none; border-radius: 4px;
+QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 10px;
+    padding: 5px; outline: 0; }}
+QComboBox QAbstractItemView::item {{ padding: 6px 10px 6px 28px; border: none; border-radius: 6px;
     color: {p['text']}; }}
-QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {{ background: {p['hover']};
+QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {{ background: {p['menu_hover']};
     color: {p['text']}; }}
 /* check boxes: the box and its check mark are painted by core.style. The ::indicator rules give only the size (18 px):
    with a colour or border here, Qt would draw the box itself. */
@@ -260,9 +302,13 @@ QFrame#MessagePopup {{ background: {p['raised']}; border: 1px solid {p['border']
 QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
 QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt;
     background: {p['background']}; }}
-QMenu {{ background: {p['raised']}; border: 1px solid {p['border']}; padding: 4px; }}
-QMenu::item {{ padding: 6px 18px; border-radius: 4px; }}
-QMenu::item:selected {{ background: {p['hover']}; }}
+/* menus (redesign step 6, owner's request): rounded like the drop-down lists, see-through corners (core.style.round_menu),
+   and the item under the mouse (or chosen with the keys) clearly lit up with the hover shade */
+QMenu {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 10px; padding: 5px; }}
+QMenu::item {{ padding: 6px 18px; border: none; border-radius: 6px; color: {p['text']}; background: transparent; }}
+QMenu::item:selected {{ background: {p['menu_hover']}; color: {p['text']}; }}
+QMenu::item:disabled {{ color: {p['faint']}; background: transparent; }}
+QMenu::separator {{ height: 1px; background: {p['line']}; margin: 4px 8px; }}
 QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:vertical {{ height: 8px; }}
 QSplitter::handle:vertical:hover {{ background: {p['border']}; }}   /* Activity's height can be dragged */

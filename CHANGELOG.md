@@ -14,6 +14,25 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.1.0 — 11 December 2026
 
+- Redesign step 6: Library & Tags, Convert and BPM & Key share one toolbar layout: Add files… and Add folder… first,
+  quiet Remove and Clear, and the page's own tools (Sort by album, Reorder, Columns…, Capabilities, BPM range) on the
+  right.
+- Library & Tags: the editor's top line says what you are editing ("Editing 2 songs · 1 not saved yet") and holds
+  Number tracks, Revert selected edits and Clear all metadata…. Edited rows get an amber edge on the left. Save selected
+  and Save all changes stay dimmed until there is something to save (Ctrl+S still tells you "Nothing to save").
+- Library & Tags: the fields stand in two tidy columns (Track, Disc and Year share a row), and Genre has a small ▾ list
+  of presets beside it. The two Export buttons became one **Export for ▾** (Apple Music or Spotify) beside Play and Send
+  to Convert. Comment and Format start hidden in the list (Columns… shows them), so the columns fit without scrolling
+  sideways in the usual window size.
+- Convert: the format choice is one strip starting with **Convert to**, and the main button says how many files it will
+  convert ("Convert 3 files"). Each file shows its own thin progress bar while it converts.
+- BPM & Key: Camelot codes show as small outlined tags, tempos the app is unsure of are pale yellow (with their note),
+  and the main button says how many songs it will analyze ("Analyze 4 songs").
+- Menus and drop-down lists have rounder corners, and the item under the mouse is clearly lit up.
+- New animations (off with Settings → Animations or the computer's Reduce motion): a new page fades in and rises
+  slightly, the sidebar's highlight slides to the page you pick, menus and drop-down lists fade in as they open, and
+  buttons fade their colours when you point at them.
+
 - Redesign step 5: the Download page is simpler. **Paste** now sits inside the corner of the link box, and Audio/Video,
   the format, **More options** and **Download** share one row. **Download as album** moved into the small arrow (▾) on
   the right of the Download button.

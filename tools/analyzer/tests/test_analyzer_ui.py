@@ -138,9 +138,9 @@ def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, 
     tab.accept_files([song, fixture_dir / 'red.jpg'])
     wait(qtbot, tab)
     assert tab.copy_button.text() == 'Copy results (1)' and tab.save_button.text() == 'Save as CSV (1)'
-    assert tab.start_button.text() == 'Analyze remaining (1)'                # the one that could not be read
+    assert tab.start_button.text() == 'Analyze 1 song'             # the one that could not be read
     assert tab.scope.text() == 'Copy and CSV include the 1 song with a result; 1 that could not be analyzed is left out.'
     tab.table.setCurrentItem(tab.table.songs()[0])
-    assert tab.start_button.text() == 'Analyze selected (1)'
+    assert tab.start_button.text() == 'Analyze 1 selected song'
     tab.copy_results()
     assert tab.status.text().startswith('Copied 1 result(s) (1 without a result left out)')

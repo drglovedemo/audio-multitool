@@ -26,6 +26,7 @@ def test_the_palette_is_studio_amber():
 
 @pytest.mark.parametrize('text, back', [
     ('text', 'background'), ('text', 'surface'), ('text', 'raised'), ('text', 'hover'), ('text', 'nav_active'),
+    ('text', 'menu_hover'), ('warning', 'selection'),
     ('text', 'selection'), ('text', 'changed'), ('text', 'changed_selected'), ('muted', 'background'),
     ('muted', 'surface'), ('muted', 'raised'), ('on_primary', 'primary'), ('on_primary', 'primary_hover'),
     ('danger', 'background'), ('ok', 'background'), ('warning', 'background'), ('warning', 'changed'),
@@ -295,3 +296,35 @@ def test_a_fold_button_is_quiet_and_its_chevron_turns_when_open(qtbot, monkeypat
     monkeypatch.setenv(motion.ENV, 'off')
     fold.set_open(False)
     assert fold.angle() == 0 and fold.text() == 'Adjust bands'
+
+
+def test_menus_and_lists_are_rounded_and_light_up_the_item_under_the_mouse(qtbot, app_style):
+    """Owner's request with redesign step 6: the open menu has 10 px corners (see-through around them) and the item
+    under the mouse is clearly lit, in menus and drop-down lists alike."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QMenu, QWidget
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    holder.show()
+    menu = QMenu(holder)
+    for text in ('One', 'Two', 'Three'):
+        menu.addAction(text)
+    menu.popup(holder.mapToGlobal(QPoint(20, 20)))
+    qtbot.waitUntil(menu.isVisible)
+    assert menu.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    menu.setActiveAction(menu.actions()[1])
+    QApplication.processEvents()
+    image = menu.grab().toImage()
+    lit, plain = menu.actionGeometry(menu.actions()[1]), menu.actionGeometry(menu.actions()[0])
+    assert close(QColor(image.pixel(lit.center().x() + 30, lit.center().y())), P['menu_hover'], 3)
+    assert close(QColor(image.pixel(plain.center().x() + 30, plain.center().y())), P['raised'], 3)
+    assert QColor.fromRgba(image.pixel(1, 1)).alpha() == 0                      # a round corner, not a square one
+    menu.close()
+    assert P['menu_hover'] in theme.QSS.split('QComboBox QAbstractItemView::item:hover')[1].split('}')[0]
+
+
+def test_every_button_kind_has_two_in_between_hover_looks():
+    for selector in ('QPushButton', 'QPushButton[role="primary"]', 'QPushButton[role="ghost"]',
+                     'QPushButton[role="danger"]', 'QPushButton[role="segment"]', 'QPushButton[nav="true"]'):
+        for step in (1, 2):
+            assert f'{selector}[hin="{step}"]:hover, {selector}[hout="{step}"]' in theme.QSS

@@ -6,7 +6,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
@@ -78,6 +78,8 @@ class Navigator(QObject):
         self.titles: list[str] = []
         self.menu_buttons: dict[int, QToolButton] = {}
         self._menus: dict[int, object] = {}
+        self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
+        self.fade_with: list[QWidget] = []      # fade in with each new page (the page title)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
                menu=None, menu_label: str = '') -> int:
@@ -94,6 +96,7 @@ class Navigator(QObject):
         if icon:
             item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
+        item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
         self.group.addButton(item)
         (self.bottom if bottom else self.top).addWidget(item)
         self.buttons.append(item)
@@ -165,9 +168,50 @@ class Navigator(QObject):
 
     def setCurrentIndex(self, index: int):
         if 0 <= index < self.count():
+            switched = index != self.stack.currentIndex()
             self.stack.setCurrentIndex(index)
             self.buttons[index].setChecked(True)
             self.changed.emit(index)
+            shown = self.stack.isVisible()          # nothing moves while the window is being built
+            self.place_marker(slide=switched and shown)
+            if switched and shown:                  # the new page fades in and rises 6 px (redesign step 6)
+                motion.page_in(self.stack.widget(index), owner=self.stack, also=self.fade_with)
+
+    # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms -----
+    def place_marker(self, slide: bool = False):
+        button = self.buttons[self.currentIndex()] if 0 <= self.currentIndex() < len(self.buttons) else None
+        side = button.parentWidget() if button is not None else None
+        if side is None:
+            return
+        if self.marker is None or self.marker.parentWidget() is not side:
+            self.marker = QFrame(side)
+            self.marker.setObjectName('NavMarker')
+            self.marker.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        marker = self.marker
+        marker.setVisible(button.isVisibleTo(side))
+        marker.lower()                              # under the buttons: the checked one stays see-through
+
+        def target() -> QRect:
+            return QRect(button.mapTo(side, QPoint(0, 0)), button.size())
+        start = marker.geometry()
+        if not slide or not marker.isVisible() or start.isEmpty():
+            motion.stop(marker, 'slide')
+            marker.setGeometry(target())
+            return
+
+        def step(value):
+            end = target()
+            top = round(start.y() + (end.y() - start.y()) * value)
+            height = round(start.height() + (end.height() - start.height()) * value)
+            marker.setGeometry(end.x(), top, end.width(), height)
+        motion.tween(marker, 'slide', 0.0, 1.0, step, duration=motion.NORMAL)
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide) and \
+                0 <= self.currentIndex() < len(self.buttons) and obj is self.buttons[self.currentIndex()] and \
+                (self.marker is None or motion.running(self.marker, 'slide') is None):
+            self.place_marker()
+        return False
 
     def setCurrentWidget(self, widget: QWidget):
         self.setCurrentIndex(self.stack.indexOf(widget))
@@ -261,6 +305,7 @@ class MainWindow(QMainWindow):
         self._popped_note = ''
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
+        self.tabs.fade_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         startlog.note('window frame')
         self.load_tools()

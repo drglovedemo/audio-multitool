@@ -6,6 +6,10 @@
   first appearance).
 - **Rounded drop-down lists.** The open list of every ``QComboBox`` gets a frameless, see-through window, so the style
   sheet's rounded corners are really round, and a small check mark in the main colour beside the current item.
+- **Rounded menus and small animations (redesign step 6).** Every ``QMenu`` gets the same see-through window. Menus and
+  drop-down lists fade in while moving 4 px as they open (120 ms); buttons fade their hover colours in and out
+  (100 ms, in three steps that the style sheet defines as ``hin``/``hout`` properties, since a style sheet cannot
+  animate). All of it is off with Reduce Motion or the Animations setting (``core.motion``).
 
 Installed once by ``app.main`` (``app.setStyle(AppStyle())``); the style sheet (``core.theme.QSS``) sits on top and
 leaves these parts to it because its ``::indicator`` rules only give a size. Without this style (tests that only set the style
@@ -15,7 +19,9 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QCheckBox, QComboBox, QProxyStyle, QStyle, QStyledItemDelegate
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QMenu, QPushButton, QProxyStyle, QStyle,
+                               QStyledItemDelegate)
 
 from . import motion, theme
 
@@ -140,7 +146,97 @@ class AppStyle(QProxyStyle):
             # Its list is made round when first opened, not here: making every list window now would slow start-up
             target.setProperty('round_popup', True)
             target.installEventFilter(_opener())
+        elif isinstance(target, QMenu) and not target.isVisible():
+            round_menu(target)
+        elif isinstance(target, QPushButton) and not target.property('hover_fade'):
+            target.setProperty('hover_fade', True)
+            target.installEventFilter(_hover_fade())
         return result
+
+
+def round_menu(menu: QMenu):
+    """Menus ("Export for ▾", right-click menus) get really round corners (owner's request with redesign step 6): a
+    frameless, see-through window, so only the style sheet's rounded frame shows, with no square corners around it."""
+    if menu.property('round_menu'):
+        return
+    menu.setProperty('round_menu', True)
+    menu.setWindowFlags(menu.windowFlags() | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+    menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    menu.installEventFilter(_opening())
+
+
+class _Opening(QObject):
+    """A menu or drop-down list that is being shown fades in while moving 4 px towards where it opens: down, or up when
+    it opens above the mouse (a menu at the bottom of a page) or above its drop-down box."""
+
+    def eventFilter(self, window, event):
+        if event.type() == QEvent.Type.Show:
+            anchor = window.property('opens_from')
+            middle = window.geometry().center().y()
+            if isinstance(anchor, QComboBox):
+                up = middle < anchor.mapToGlobal(anchor.rect().center()).y()
+            else:
+                up = middle < QCursor.pos().y()
+            motion.popup_in(window, up=up)
+        return False
+
+
+class _HoverFade(QObject):
+    """Fades a button's hover colours in and out over 100 ms: while the mouse comes, ``hin`` steps 1, 2 and then the
+    style sheet's own :hover look; when it goes, ``hout`` steps 2, 1 and then the resting look. Not on a checked,
+    pressed or disabled button (their own looks win at once), nor without motion."""
+
+    def eventFilter(self, button, event):
+        kind = event.type()
+        if kind == QEvent.Type.Enter:
+            self.fade(button, 'hin')
+        elif kind == QEvent.Type.Leave:
+            self.fade(button, 'hout')
+        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.EnabledChange):
+            self.finish(button)
+        return False
+
+    def fade(self, button, name: str):
+        self.finish(button)
+        if not motion.enabled() or not button.isEnabled() or button.isChecked() or button.isDown():
+            return
+        first, last = ('1', '2') if name == 'hin' else ('2', '1')
+        _restyle(button, name, first)                   # at once: the first frame comes a moment later
+        motion.tween(button, 'hover', 0.0, 1.0,
+                     lambda value: _restyle(button, name, first if value < 0.5 else last),
+                     duration=motion.HOVER, done=lambda: _restyle(button, name, None))
+
+    @staticmethod
+    def finish(button):
+        motion.stop(button, 'hover')
+        _restyle(button, 'hin', None)
+        _restyle(button, 'hout', None)
+
+
+def _restyle(widget, name: str, value):
+    """Set a style property and refresh the look, only when it changes."""
+    if widget.property(name) != value:
+        widget.setProperty(name, value)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+
+_shared_opening: _Opening | None = None
+_shared_hover: _HoverFade | None = None
+
+
+def _opening() -> _Opening:
+    global _shared_opening
+    if _shared_opening is None:
+        _shared_opening = _Opening()
+    return _shared_opening
+
+
+def _hover_fade() -> _HoverFade:
+    global _shared_hover
+    if _shared_hover is None:
+        _shared_hover = _HoverFade()
+    return _shared_hover
 
 
 class _Opener(QObject):
@@ -193,3 +289,5 @@ def round_popup(combo: QComboBox):
                              | Qt.WindowType.NoDropShadowWindowHint)
         popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         popup.installEventFilter(_FitWidth(combo))
+        popup.setProperty('opens_from', combo)
+        popup.installEventFilter(_opening())

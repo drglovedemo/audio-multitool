@@ -5,6 +5,21 @@
 
 ## 12. Tests
 
+- v.8.1.0 redesign step 6 (branch `codex/redesign`): new `tools/library/tests/test_page_layout.py` (6: the shared
+  toolbar, the tag tools on the editor's header line and its texts, Save buttons dimmed until there are edits, the
+  accent edge on an edited row (pixel), one Export for ▾ menu, two lined-up field columns with the genre presets),
+  `tools/converter/tests/test_page_layout.py` (4: Capabilities on the right, one "Convert to" strip, "Convert 3 files"
+  following the selection, each row's bar (pixel)), `tools/analyzer/tests/test_page_layout.py` (2: BPM range on the
+  right, Camelot tags (pixel), unsure tempo and note in the warning colour, "Analyze 4 songs"); in `test_motion.py` 5
+  (page fade + rise and switching again half-way, the sliding sidebar marker, a menu fading in, a button's hover in
+  three steps, nothing moving without motion); in `test_controls.py` 2 (rounded menus with a lit item under the mouse
+  (pixel), hover steps for every button kind) and two more contrast pairs; `test_layout.py`: the editor's two columns
+  at 960×600 and 1600×1000, the Library columns adding up to less than the list at 1440×900. Older tests moved to the
+  new texts and controls. Local Windows full run after the last change: **1194 passed, 17 skipped** in 118 s. **By eye on Windows (real fonts):** Library with two edited rows and the Export for menu open (1440×900,
+  and 960×600 top and scrolled down), Convert with a done / converting / waiting row, BPM & Key with made-up results
+  (one unsure tempo), each at 1440×900 and 960×600: nothing cut off; Library and BPM & Key have no sideways scroll at
+  1440×900. Not checked: a real Mac (fonts, the see-through menu corners, window opacity while a menu opens), the
+  animations by eye in motion (only sampled by the tests), real mouse hover, a screen reader.
 - v.8.1.0 redesign step 5 (branch `codex/redesign`): new `tools/downloader/tests/test_page_layout.py` (7: Paste inside the
   link box's top-right corner and pasting, one row with Download and its ▾ on the right, the ▾ menu = Download as album
   under the arrow, More options folding out with its three controls and remembered at the next start, the artwork window

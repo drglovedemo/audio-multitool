@@ -66,8 +66,8 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     tab.explicit_box.setCurrentText('Explicit')
     tab.explicit_chosen(0)
     assert [t.current['explicit'] for t in tab.model.tracks] == ['Explicit', 'Explicit', '']
-    tab.genre_presets.setCurrentIndex(3)
-    tab.genre_preset(3)
+    [preset] = [a for a in tab.genre_presets.menu.actions() if a.text() == logic.GENRES[2]]
+    preset.trigger()                                        # picked from the small list beside Genre
     assert {t.current['genre'] for t in tab.model.tracks} == {logic.GENRES[2]}
     assert '3 unsaved' in tab.counts.text()
 
@@ -382,7 +382,7 @@ def test_choosing_a_folder_chooses_all_its_tracks_and_edits_reach_them(qtbot, ta
     tab.view.selectionModel().select(tab.model.index_of(group, 0),
                                      ui.QItemSelectionModel.SelectionFlag.ClearAndSelect | ui.QItemSelectionModel.SelectionFlag.Rows)
     assert [t.path.name for t in tab.selected()] == ['x.mp3', 'y.flac']
-    assert tab.editor_heading.text() == 'Editing 2 tracks'
+    assert tab.editor_heading.text() == 'Editing 2 songs'
     tab.boxes['title'].selectAll()
     qtbot.keyClicks(tab.boxes['title'], 'Whole folder')
     assert {t.current['title'] for t in group.tracks} == {'Whole folder'}
