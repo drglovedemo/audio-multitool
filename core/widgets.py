@@ -331,7 +331,8 @@ class TagDelegate(RowDelegate):
             QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
         metrics = option.fontMetrics
         height = metrics.height() + 2
-        tag = QRectF(option.rect.left() + 6, option.rect.center().y() - height / 2 + 0.5,
+        # on whole-pixel positions plus a half, so the 1 px outline is one crisp line (not two half-strength ones)
+        tag = QRectF(option.rect.left() + 6.5, round(option.rect.center().y() - height / 2) + 0.5,
                      metrics.horizontalAdvance(text) + 14, height)
         foreground = index.data(Qt.ItemDataRole.ForegroundRole)
         colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.TEXT)
