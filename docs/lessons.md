@@ -96,6 +96,9 @@
   mid-song; and the page reads the bands and presets from `eq_presets.py` (no scipy) so the window opens without it.
 - **A window shortcut on a plain key takes it from the focused control** (Qt asks the shortcut first): Space from a button, arrows from a slider or folder row. Use `widgets.add_shortcut` (it installs the guard) and teach `keeps_key` about new control types; send test keys to the focused widget, not the window (`QTest.keyClick(window, …)` skips the focus widget and hides this bug).
 - **Qt gives the opening focus to the first button it finds** (it was Activity); with the focus ring that showed at start-up. The window now takes the focus itself.
+  The same happens in every new window (the mini player's Previous button, V7.55) and when a window comes back after
+  another of the app's windows had the focus (the main window after the mini player gave a page button a Tab-style
+  focus): give the window itself the focus there too (`setFocus(Qt.FocusReason.OtherFocusReason)`).
 - **A test that adds a job to a window must pass `ask_before_close=False`** (or finish the job), else closing the test window opens "cancel running jobs?" and the test hangs.
 - **A list of "everything this page ever made" outlives the list on screen.** Download's `finished_files` and Convert's
   `outputs` survived Clear, so Send to Library sent files from runs no longer shown. Keep results on the rows themselves.

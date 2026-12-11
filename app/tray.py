@@ -1,6 +1,6 @@
 """The tray icon (V7.05): the app keeps running there when the window is closed with "Close button keeps the app
 running in the tray" on (Settings), or when it was started hidden at sign-in (``app.autostart``). Clicking the icon
-shows the window; its menu has Show and Quit. Windows: the notification area; Mac: the menu bar."""
+shows the window; its menu has Show, Mini player (V7.55) and Quit. Windows: the notification area; Mac: the menu bar."""
 from __future__ import annotations
 
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
@@ -24,6 +24,9 @@ class Tray:
         self.icon.setToolTip('Audio Multitool')
         self.menu = QMenu(window)
         self.menu.addAction('Show Audio Multitool', window.bring_forward)
+        entry = getattr(window, 'mini_player_entry', lambda: None)()
+        if entry is not None:                               # the mini player (V7.55), when the Player loaded
+            self.menu.addAction(*entry)
         self.menu.addSeparator()
         self.menu.addAction('Quit', window.quit_app)
         self.icon.setContextMenu(self.menu)

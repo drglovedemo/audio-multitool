@@ -267,6 +267,9 @@ Group boxes, top to bottom:
   shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
   replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
   window forward (the normal hand-over); not expected at sign-in.
+- **Mini player (V7.55):** the menu also has the Player's mini player entry: `Tray` asks `window.mini_player_entry()`
+  (text and toggle from the Player page, or None when the Player did not load), so `app/` never imports the Player.
+  `MainWindow.show_player_window()` answers the mini player's `full_window_wanted` (bring forward + Player page).
 - **Not tested on a Mac** (the tray is the menu bar there; Start with Windows is hidden).
 - V7.15: the command comes from `app/launch.py`; a packaged build writes `"<Audio Multitool.exe>" --background`.
 

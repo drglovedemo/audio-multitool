@@ -9,6 +9,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.55 — 11 December 2026
+
+**A mini player.**
+
+- The Player has a new **Mini player** button (next to Big view; shortcut **Ctrl+Shift+M**, **⇧⌘M** on a Mac). It opens
+  a small window with the song playing (cover, title, artist), **Previous / Play-Pause / Next**, a seek bar and the
+  volume. It stays on top of other windows, also while the main window is minimised or closed to the tray.
+- The tray icon's menu has **Mini player** too, so you can open it while the main window is hidden.
+- The button with the arrow out of a box (**Show the full window**) brings the main window back on the Player's page
+  and closes the mini player. Esc, the same shortcut, or its close button close it; the music keeps playing.
+- Keys while the mini player is in front: **Space** play/pause, **Left / Right** 5 seconds back/forward,
+  **Ctrl+Left / Ctrl+Right** previous/next song, **Up / Down** volume.
+- It opens where you left it last time (if that place is still on a screen; otherwise near the bottom-right corner).
+- It is built the first time you open it, so start-up is as fast as before (window up on your PC: 0.64 s before,
+  0.63 s after).
+
+---
+
 ## V7.45 — 11 December 2026
 
 **The packaged app updates itself.**
