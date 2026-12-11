@@ -57,6 +57,15 @@ def report(window) -> dict:
         work['sound_outputs'] = len(QMediaDevices.audioOutputs())
     except Exception:
         failed['sound_outputs'] = traceback.format_exc(limit=4)
+    try:                                          # the setup window can be made, and https downloads can be checked
+        from core import system
+        from .setup.window import SetupWindow
+        setup = SetupWindow(window.settings_page.installs, window)
+        work['setup_rows'] = len(setup.rows)
+        setup.deleteLater()
+        work['https_certificates'] = system.ssl_context().cert_store_stats()['x509_ca']
+    except Exception:
+        failed['setup'] = traceback.format_exc(limit=4)
     from core import __version__
     return {'shown_at': shown_at, 'version': __version__, 'packaged': bool(getattr(sys, 'frozen', False)),
             'python': sys.version.split()[0], 'imported': names, 'failed': failed, 'work': work,

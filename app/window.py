@@ -12,9 +12,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, media, motion, proc, safety, settings, startlog, theme
+from core import icons, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
-from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
@@ -23,6 +22,7 @@ from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_foc
 from . import registry, tray
 from .activity import ActivityDrawer, BottomBar, LogView
 from .settings_page import SettingsPage
+from .setup import texts as setup_texts
 
 
 DEFAULT_SIZE = (1440, 900)
@@ -267,6 +267,7 @@ class MainWindow(QMainWindow):
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
+        self.settings_page.installs.changed.connect(self.check_programs)
         QTimer.singleShot(1500, self.sweep_temp_folders)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
         self.tray = None
@@ -501,16 +502,20 @@ class MainWindow(QMainWindow):
 
     # ----- misc -----
     def check_programs(self):
-        missing = []
-        for name in proc.TOOLS:
-            try:
-                proc.exe(name)
-            except MultitoolError:
-                missing.append(name)
+        """Say in the bottom bar whether every needed program is found (fast: nothing is started). Also after each
+        install that starts or ends (V7.3)."""
+        missing = programs.missing()
         if missing:
-            self.bottom_bar.show_message(f'Missing: {", ".join(missing)}. Set their paths in Settings.', error=True)
+            self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
         else:
             self.bottom_bar.show_message('Ready', announce=False)
+
+    def offer_setup(self):
+        """Open the setup window when a needed program is missing (V7.3). ``app.main`` calls this a moment after the
+        window is shown (never for a start hidden in the tray, or in the tests); nothing missing = no window."""
+        if programs.missing():
+            return self.settings_page.open_setup()
+        return None
 
     def sweep_temp_folders(self):
         """Delete temp folders a crash or force-quit left in the output folder, in the background

@@ -17,7 +17,8 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
 | `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
-| Finding programs | PATH | PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
+| Finding programs | Settings path, then `%APPDATA%\Audio Multitool\programs` (V7.3), then PATH | Settings path, then `~/Library/Application Support/Audio Multitool/programs`, then PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
+| Setup downloads (V7.3, `app/setup/sources.py`) | gyan.dev ffmpeg essentials zip (or the same file from Gyan's GitHub releases when gyan.dev refuses); GitHub `yt-dlp.exe`; GitHub deno x86_64 zip | Apple silicon only: Martin Riedl's ffmpeg + ffprobe zips (signature team checked with `codesign`); GitHub `yt-dlp_macos`; GitHub deno aarch64 zip. Intel Mac: Homebrew command shown instead |
 | `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |
 | `core/theme` | Segoe UI, pt sizes as written, icon font | system font, pt x 4/3, drawn icons (`core/icons.py`) |
 | `downloader.logic.update_ytdlp` | `yt-dlp -U` | same, but if yt-dlp says it came from pip, runs `<its Python> -m pip install -U yt-dlp` (Python read from the script's first line); otherwise shows the command |
@@ -27,7 +28,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Shortcuts (`Ctrl+…` in code) | Ctrl+1…6, Ctrl+O, Ctrl+S, Ctrl+I (Details), Ctrl+B (Player big view); Space, Left, Right, Enter in the Player; Enter and Esc in Activity | Qt maps Ctrl to Cmd: ⌘1…6, ⌘O, ⌘S, ⌘I, ⌘B (tooltips use the native spelling); the others are plain keys |
 | Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
-| Missing-deno hint (`system.DENO_INSTALL`) | `winget install DenoLand.Deno` | `brew install deno` |
+| Missing-deno hint (`system.DENO_INSTALL`) | Install button (V7.3); the command `winget install DenoLand.Deno` only where nothing can be downloaded | Install button on Apple silicon; `brew install deno` elsewhere |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
 | GitHub builds (`.github/workflows/build.yml`) | `windows-latest`: the folder is the download | `macos-latest` (Apple Silicon): a `ditto` zip is the download |
 | Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |

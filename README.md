@@ -73,10 +73,17 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 ## Packaged app (no Python needed)
 
-GitHub builds a ready-to-run copy for Windows and Mac from every change. It needs no Python and no `.venv`, but it does
-need the same three programs as the source version: **ffmpeg** (with ffprobe), **yt-dlp** and **Deno** (installed as in
-step 3 of the Windows setup or step 1 of the Mac setup below; Settings → Programs finds them or lets you choose them).
-It uses the same settings, download history and output folder as the source version.
+GitHub builds a ready-to-run copy for Windows and for Macs with Apple silicon (M1 or newer) from every change. It needs
+no Python and no `.venv`. It uses the same settings, download history and output folder as the source version.
+
+**First start on a new computer:** the app needs three free programs, **ffmpeg** (with ffprobe), **yt-dlp** and
+**Deno**. If any is missing, a **Set up programs** window opens a moment after the app starts. Press **Install all** (or
+**Install** on one row) and wait until each row says **✓ Installed**, then **Continue**. Each program is downloaded from
+its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multitool\programs` on Windows,
+`~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
+computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
+example with winget or Homebrew) are used as they are, so on a computer that has all three, no window appears. Later:
+Settings → Programs → **Install** or **Run setup again**.
 
 **Download:** on GitHub, open the repository → **Actions** → **Build apps** → the newest run with a green tick → under
 **Artifacts**, click **Audio-Multitool-Windows** or **Audio-Multitool-Mac** (you must be signed in to GitHub). Builds
@@ -122,6 +129,9 @@ the command-line tools are not included. Start with Windows and "Open with" work
    - **ffmpeg + ffprobe**: reading and converting audio
    - **yt-dlp**: downloading
    - **Deno**: helps yt-dlp with YouTube
+
+   (Or skip this step: the app's **Set up programs** window installs any missing program into its own folder. The
+   tests below still need ffmpeg and yt-dlp installed this way.)
 4. Close and reopen PowerShell from the project folder so it sees the newly installed programs. Create the double-click shortcuts using this project's Python:
    ```powershell
    .\.venv\Scripts\python.exe -m app.shortcut --desktop

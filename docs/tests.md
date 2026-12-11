@@ -5,6 +5,28 @@
 
 ## 12. Tests
 
+- V7.3 first-time setup (branch `codex/first-time-setup`). Local Windows (3.15.1): **1054 passed, 15 skipped** in
+  111 s. New `tests/test_setup.py` (56): lookup order (Settings path → programs folder → PATH), the programs folder
+  follows the test settings, `_env` PATH, Update yt-dlp uses the app's copy, six checksum formats, installs from a fake
+  `Web` (placed and checked, only the missing program of a group, wrong or missing checksum, Cancel, a program that does
+  not start, a failure while moving in, never overwrite, an address that leads elsewhere or to http, zip problems, zip
+  names never used, leftovers swept, the mirror: used when the first site refuses, never after a wrong checksum,
+  checked the same way), `check_runs` with a real program, the Mac signature check (faked `codesign`),
+  `Web` with a fake opener (hashing, cut-off, too big, cancel, network errors, pin), the setup window (no window when
+  all found, Install, Install all, failure + Try again, Cancel), Settings Install buttons and Run setup again, a gone
+  Settings path cleared, no downloads on other systems. **Real installs** (`--online -k real_install`, owner's PC):
+  ffmpeg 9.1 essentials (gyan.dev, and again through Gyan's GitHub releases with gyan.dev refused on purpose),
+  yt-dlp 2026.12.06 and deno 2.9.9 from GitHub, each started; the installed yt-dlp updated itself with `-U`. First
+  GitHub run: macOS installed all three for real (Riedl's ffmpeg: checksum and signature team KU3N25YGLU); Windows got
+  "503" from gyan.dev every time (hence the mirror), and two window tests read the bottom bar while the Convert page's
+  encoder check still showed there (the tests now wait for the page checks to end). Second GitHub run (92254c8):
+  Tests **1054 passed, 15 skipped** (Windows), **1060 passed, 13 skipped** (macOS); Build apps green on both (window up
+  0.47 s Windows, 1.28 s macOS, off-screen; every module, the setup window and trusted certificates loaded in the
+  packaged copy); Setup downloads green on both (Windows: gyan.dev "503", so ffmpeg came from Gyan's GitHub releases).
+  Window up (`packager/check.py --times 5`, source, owner's PC): 0.58 s before, 0.57–0.61 s after (the setup code adds
+  ~4 ms of imports). The window's look was checked from pictures drawn off-screen with the real fonts.
+  **Not checked:** a really fresh PC or Mac, the owner's Mac, antivirus reactions to the downloaded programs, the window
+  shown on a real screen.
 - V7.2 hand-over crash (branch `codex/lock-and-package`): GitHub's Mac run of V7.15's docs commit crashed with a
   segmentation fault in `QLocalSocket`'s deletion (`app/single.py`), after 127 tests; the earlier Mac run of the same code
   passed, and no other crash in the 100 runs before. Reproduced every time on Windows (3.14 and 3.15) with a script;
