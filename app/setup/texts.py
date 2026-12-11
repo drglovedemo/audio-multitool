@@ -82,6 +82,12 @@ LOG_PLACED = 'Installed {program} in {folder}'
 REASON_HTTP = 'error {code}'                       # short reasons, for the log line below
 REASON_CERTIFICATE = 'its certificate could not be checked'
 REASON_CUT_OFF = 'the download stopped before the end'
+# what went wrong with the connection, in plain words (V7.7: the system's own text goes to the log only)
+REASON_TIMED_OUT = 'the connection timed out'
+REASON_NO_NAME = 'the address could not be looked up: is this computer online?'
+REASON_DROPPED = 'the connection was dropped'
+REASON_REFUSED = 'the connection was refused'
+REASON_NO_ANSWER = 'no answer'
 LOG_MIRROR = '{publisher} could not be reached ({reason}); downloading the same build from {mirror} instead.'
 LOG_NOTHING_TO_DO = 'Nothing to install: {unit} is already found.'
 LOG_CLEARED_PATH = ('Cleared the {program} path in Settings ({path}), which no longer exists: the app\'s own copy is '

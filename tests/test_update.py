@@ -210,6 +210,84 @@ def test_only_the_apps_own_github_page_is_downloaded_from():
         prepare.GitHub().save('https://example.test/Audio-Multitool-9-windows.zip', Path('unused'), None, None)
 
 
+class ShakyWeb:
+    """Fails the first ``failures`` tries the way the internet does, then works (V7.7 retries)."""
+
+    def __init__(self, failures, error):
+        self.failures, self.error, self.tries = failures, error, 0
+
+    def _try(self, result):
+        self.tries += 1
+        if self.tries <= self.failures:
+            raise self.error()
+        return result
+
+    def text(self, url):
+        return self._try('[]')
+
+    def save(self, url, path, progress, cancel):
+        path.write_bytes(b'part')                      # a failed try leaves a piece behind; the next one starts clean
+        return self._try('abc')
+
+
+def _unreachable(raw):
+    from app.setup import install
+    import urllib.error
+    def make():
+        try:
+            raise urllib.error.URLError(raw)
+        except urllib.error.URLError as error:
+            return install._unreachable('https://github.com/x', error)
+    return make
+
+
+def shaky_github(web):
+    lines = []
+    github = prepare.GitHub(lines.append, waits=(0, 0))
+    github.web = web
+    return github, lines
+
+
+def test_a_dropped_connection_is_tried_again_and_logged(tmp_path):
+    timed_out = TimeoutError('[WinError 10060] A connection attempt failed')
+    github, lines = shaky_github(ShakyWeb(2, _unreachable(timed_out)))
+    url = releases.DOWNLOADS + 'V9/Audio-Multitool-9-windows.zip'
+    assert github.save(url, tmp_path / 'download.zip', None, CancelToken()) == 'abc'
+    assert github.web.tries == 3 and len(lines) == 2 and 'WinError 10060' in lines[0]
+    github, lines = shaky_github(ShakyWeb(5, _unreachable(timed_out)))
+    with pytest.raises(Exception) as caught:
+        github.listing()
+    assert github.web.tries == 3 and 'gave up after 3 tries' in lines[-1]
+    message = str(caught.value)
+    assert message == 'Could not reach github.com (the connection timed out). Check the internet connection and try again.'
+
+
+def test_a_missing_file_is_not_tried_again():
+    from app.setup import install
+    import urllib.error
+
+    def not_found():
+        error = urllib.error.HTTPError('https://github.com/x', 404, 'Not Found', {}, None)
+        try:
+            raise install._refused('https://github.com/x', error) from error
+        except install.SetupFailed as failed:
+            return failed
+    github, lines = shaky_github(ShakyWeb(5, not_found))
+    with pytest.raises(Exception):
+        github.listing()
+    assert github.web.tries == 1 and lines == []
+
+
+def test_connection_problems_are_said_plainly():
+    import socket
+    from app.setup import install, texts as setup_texts
+    assert install.plain_reason(TimeoutError()) == setup_texts.REASON_TIMED_OUT
+    assert install.plain_reason(socket.gaierror(11001, 'getaddrinfo failed')) == setup_texts.REASON_NO_NAME
+    assert install.plain_reason(ConnectionResetError()) == setup_texts.REASON_DROPPED
+    assert install.plain_reason(ConnectionRefusedError()) == setup_texts.REASON_REFUSED
+    assert install.plain_reason('something else') == setup_texts.REASON_NO_ANSWER
+
+
 FAKE_CHECKED_APP = '''
 import json, os, sys, time
 if sys.argv[1] == 'crash':
