@@ -595,7 +595,7 @@ def test_a_missing_program_opens_the_setup_window_and_install_works(qtbot, empty
     assert rows['ffmpeg'].status.text() == texts.STATUS_FOUND and not rows['ffmpeg'].action.isVisible()
     assert rows['deno'].status.text() == texts.STATUS_MISSING and rows['deno'].action.text() == texts.BUTTON_INSTALL
     assert rows['deno'].action.accessibleName() == 'Install deno'
-    assert 'gyan.dev' in rows['ffmpeg'].detail.text()
+    assert "Gyan's GitHub releases" in rows['ffmpeg'].detail.text()
     assert not setup.install_all.isVisible()               # one group missing: its own button is enough
     rows['deno'].action.click()
     finished(qtbot, setup.installs, 'deno')
@@ -738,13 +738,15 @@ def test_real_install_from_the_mirror(empty_path):
     if recipe is None or not recipe.mirror:
         pytest.skip('no mirror for this computer')
     web = install.Web()
-    real_pin = web.pin
+    real_pin, real_text = web.pin, web.text
 
-    def refusing(url):                          # as gyan.dev does for GitHub's machines
-        if url == recipe.downloads[0].url:
-            raise install.SetupFailed('pretend the first site refuses', unreachable=True)
-        return real_pin(url)
-    web.pin = refusing
+    def refusing(real):                         # the first site turns this computer away
+        def ask(url):
+            if url == recipe.downloads[0].url:
+                raise install.SetupFailed('pretend the first site refuses', unreachable=True)
+            return real(url)
+        return ask
+    web.pin, web.text = refusing(real_pin), refusing(real_text)
     lines = []
     install.install('ffmpeg', web=web, log=lines.append)
     print('\n'.join(lines))
