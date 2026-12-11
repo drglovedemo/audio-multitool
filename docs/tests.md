@@ -14,7 +14,8 @@
   remembered and moved back onto a screen; plus `mini_pos` checks in `test_logic.py` and the tray entry (opens it with
   the window hidden; its button brings the window back on the Player page, focus on the window) in
   `tests/test_tray_autostart.py`. Local Windows runs: **1096 passed, 17 skipped** (before the last fixes), final
-  **1097 passed, 17 skipped** in 107 s.
+  **1097 passed, 17 skipped** in 107 s. GitHub (47e56f9): Tests **1097 passed, 17 skipped** (Windows), **1103 passed, 15
+  skipped** (macOS); Build apps green on both (window up 0.79 s Windows, 0.99 s macOS).
   **By eye on Windows** (owner's PC, temporary settings and single-copy name; driven by a small script because the
   owner was using the PC): the mini player with cover, title, artist, controls and seek bar; a song without a cover
   (quiet square); the main window hidden to the tray with the mini player still on top and following Next and the
