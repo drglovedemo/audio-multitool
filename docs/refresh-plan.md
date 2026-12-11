@@ -58,6 +58,8 @@ and the workflows to match.
 
 ## 3. The look (the real work, medium to large)
 
+**Planned (11 December 2026):** the owner's notes, research and seven steps are in [redesign-plan.md](redesign-plan.md).
+
 **Now:** PySide6 desktop window with a sidebar (Download, Library & Tags, Convert, BPM & Key, Player, Settings), one
 dark-grey palette with a teal accent, all colours and styles in `core/theme.py` (`docs/design.md`).
 
