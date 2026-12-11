@@ -92,11 +92,20 @@ def leftovers(folder: Path) -> list[str]:
 
 def test_versions_count_in_hundredths():
     key = releases.version_key
-    assert key('7.35') == (7, 35) and key('V7.4') == (7, 40) and key('7.05') == (7, 5) and key('8') == (8, 0)
+    assert key('7.35') == (7, 35, 0) and key('V7.4') == (7, 40, 0) and key('7.05') == (7, 5, 0) and key('8') == (8, 0, 0)
     assert releases.newer('7.4', '7.35') and releases.newer('7.45', '7.4') and releases.newer('8', '7.95')
     assert releases.newer('7.1', '7.05') and not releases.newer('7.35', '7.35') and not releases.newer('7.3', '7.35')
-    for wrong in ('', 'latest', '7.355', 'v7.3-beta', '7.'):
-        assert key(wrong) is None and not releases.newer(wrong, '1')
+    for wrong in ('', 'latest', '7.355', 'v7.3-beta', '7.', '8.0.0.1', 'v.8.0.0', '8.0.0-beta'):
+        assert key(wrong) is None and not releases.newer(wrong, '1'), wrong
+
+
+def test_semver_versions_after_the_switch():
+    """From 8.0.0 on versions are semver; they must be newer than every old-style one, and compare number by number."""
+    key, newer = releases.version_key, releases.newer
+    assert key('8.0.0') == (8, 0, 0) and key('V8.10.2') == (8, 10, 2)
+    assert newer('8.0.0', '7.75') and newer('8.0.0', '7.95') and not newer('7.75', '8.0.0')
+    assert newer('8.10.0', '8.9.0') and newer('8.0.1', '8.0.0') and newer('9.0.0', '8.99.99')
+    assert not newer('8.0.0', '8.0.0') and not newer('8.0.0', '8.0.1')
 
 
 def test_the_newest_release_for_this_computer_is_chosen():

@@ -27,9 +27,13 @@ def version() -> str:
 
 
 def version_numbers(text: str | None = None) -> tuple[int, int, int, int]:
-    """Windows wants four numbers. This project counts in hundredths (7.05, 7.1, 7.15), so 7.05 → (7, 5, 0, 0) and
-    7.1 → (7, 10, 0, 0): later versions always get larger numbers."""
-    major, _, minor = (text or version()).partition('.')
+    """Windows wants four numbers. Semver (from 8.0.0): 8.1.2 → (8, 1, 2, 0). The old scheme counted in hundredths
+    (7.05, 7.1, 7.75), so 7.05 → (7, 5, 0, 0) and 7.1 → (7, 10, 0, 0): later versions always get larger numbers."""
+    text = text or version()
+    parts = text.split('.')
+    if len(parts) == 3:
+        return int(parts[0]), int(parts[1]), int(parts[2]), 0
+    major, _, minor = text.partition('.')
     return int(major), int((minor + '00')[:2]) if minor else 0, 0, 0
 
 
