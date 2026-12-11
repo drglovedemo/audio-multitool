@@ -19,10 +19,14 @@
   yt-dlp 2026.12.06 and deno 2.9.9 from GitHub, each started; the installed yt-dlp updated itself with `-U`. First
   GitHub run: macOS installed all three for real (Riedl's ffmpeg: checksum and signature team KU3N25YGLU); Windows got
   "503" from gyan.dev every time (hence the mirror), and two window tests read the bottom bar while the Convert page's
-  encoder check still showed there (the tests now wait for the page checks to end). Window up (`packager/check.py --times 5`, source): 0.58 s before,
-  0.57–0.61 s after (the setup code adds ~4 ms of imports).
+  encoder check still showed there (the tests now wait for the page checks to end). Second GitHub run (92254c8):
+  Tests **1054 passed, 15 skipped** (Windows), **1060 passed, 13 skipped** (macOS); Build apps green on both (window up
+  0.47 s Windows, 1.28 s macOS, off-screen; every module, the setup window and trusted certificates loaded in the
+  packaged copy); Setup downloads green on both (Windows: gyan.dev "503", so ffmpeg came from Gyan's GitHub releases).
+  Window up (`packager/check.py --times 5`, source, owner's PC): 0.58 s before, 0.57–0.61 s after (the setup code adds
+  ~4 ms of imports). The window's look was checked from pictures drawn off-screen with the real fonts.
   **Not checked:** a really fresh PC or Mac, the owner's Mac, antivirus reactions to the downloaded programs, the window
-  by eye on a real screen.
+  shown on a real screen.
 - V7.2 hand-over crash (branch `codex/lock-and-package`): GitHub's Mac run of V7.15's docs commit crashed with a
   segmentation fault in `QLocalSocket`'s deletion (`app/single.py`), after 127 tests; the earlier Mac run of the same code
   passed, and no other crash in the 100 runs before. Reproduced every time on Windows (3.14 and 3.15) with a script;
