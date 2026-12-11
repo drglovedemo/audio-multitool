@@ -1,0 +1,102 @@
+"""Publish the GitHub release of the version on ``main`` in one step (docs/packaging.md, "Releases").
+
+    python packager/release.py <build-run-id> [--target <commit>]
+
+<build-run-id> is a green **Build apps** run whose files are exactly the target's (default: ``origin/main``): the
+merge commit's own run, or the branch's run when ``main`` did not move (same files, so the same apps). It downloads
+both apps (with retries), zips the Windows folder with ``Audio Multitool/`` at the top (what the self-update expects),
+uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (marked pre-release until the owner calls the app stable) on the target and
+checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off.
+Needs ``gh`` signed in. Not part of the app.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+TOP = 'Audio Multitool'
+
+
+def run(*args, retries: int = 1) -> str:
+    for attempt in range(retries):
+        done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
+        if done.returncode == 0:
+            return done.stdout.strip()
+        if attempt + 1 < retries:
+            time.sleep(10)
+    sys.exit(f'Failed: {" ".join(args[:4])}…\n{done.stderr.strip()[-600:]}')
+
+
+def tree(commit: str) -> str:
+    return run('git', 'rev-parse', f'{commit}^{{tree}}')
+
+
+def notes(version: str) -> str:
+    text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+    start = text.find(f'## V{version} ')
+    if start < 0:
+        sys.exit(f'CHANGELOG.md has no entry for V{version}.')
+    body = text[text.index('\n', start) + 1:]
+    return body.split('\n---', 1)[0].strip() + '\n'
+
+
+def zip_windows(folder: Path, out: Path) -> None:
+    if not (folder / f'{TOP}.exe').is_file():
+        sys.exit('The Windows download has no Audio Multitool.exe.')
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for path in sorted(folder.rglob('*')):
+            if path.is_file():
+                archive.write(path, f'{TOP}/{path.relative_to(folder).as_posix()}')
+    with zipfile.ZipFile(out) as archive:
+        if archive.testzip() is not None or not all(n.startswith(f'{TOP}/') for n in archive.namelist()):
+            sys.exit('The Windows zip did not check out.')
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('run_id')
+    parser.add_argument('--target', default='origin/main')
+    args = parser.parse_args()
+    from core import __version__ as version
+    from app.update import releases
+
+    run('git', 'fetch', '-q', 'origin', retries=4)
+    target = run('git', 'rev-parse', args.target)
+    if run('git', 'tag', '-l', f'V{version}'):
+        sys.exit(f'V{version} is already released: raise the version first.')
+    info = json.loads(run('gh', 'run', 'view', args.run_id, '--json', 'workflowName,conclusion,headSha', retries=4))
+    if info['workflowName'] != 'Build apps' or info['conclusion'] != 'success':
+        sys.exit(f'Run {args.run_id} is not a green Build apps run ({info["workflowName"]}: {info["conclusion"]}).')
+    if tree(info['headSha']) != tree(target):
+        sys.exit('That build was made from different files than the target: wait for Build apps on the target.')
+
+    with tempfile.TemporaryDirectory() as temp:
+        work = Path(temp)
+        run('gh', 'run', 'download', args.run_id, '-n', 'Audio-Multitool-Windows', '-D', str(work / 'win'), retries=4)
+        run('gh', 'run', 'download', args.run_id, '-n', 'Audio-Multitool-Mac', '-D', str(work / 'mac'), retries=4)
+        windows = work / f'Audio-Multitool-{version}-windows.zip'
+        mac = work / 'mac' / f'Audio-Multitool-{version}-mac.zip'
+        if not mac.is_file():
+            sys.exit(f'The Mac download has no {mac.name}.')
+        zip_windows(work / 'win', windows)
+        (work / 'notes.md').write_bytes(notes(version).encode('utf-8'))
+        run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool {version}',
+            '--notes-file', str(work / 'notes.md'), '--prerelease', str(windows), str(mac), retries=2)
+
+    listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)
+    found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}
+    if any(r is None or r.version != version for r in found.values()):
+        sys.exit(f'Published V{version}, but the self-update does not see it for both systems: check the release.')
+    print(f'Released V{version} on {target[:7]} (build run {args.run_id}); the self-update finds it on Windows and Mac.')
+
+
+if __name__ == '__main__':
+    main()
