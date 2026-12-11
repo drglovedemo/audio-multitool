@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.3.0 — 11 December 2026
+
+- The main window now extends to the top edge. On Windows, Minimize, Maximize or Restore, and Close match the app's
+  colours. On Mac, the three coloured window buttons stay at the top left.
+- Drag the top strip or the app name in the sidebar to move the window. Double-click either to enlarge or restore it.
+
 ## v.8.2.0 — 11 December 2026
 
 - Text boxes, drop-down boxes and number boxes now fade their outline when you point at them, like the buttons do.

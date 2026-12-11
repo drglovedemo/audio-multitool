@@ -1,32 +1,16 @@
-"""The window's own title bar (v.8.3.0, owner's request): no system bar at the top, the page runs up to the window's edge.
-
-- **Windows:** a 40 px strip at the top of the page holds our minimize, maximize/restore and close buttons in the app's
-  style (close turns red under the mouse, as in Windows). Qt removes the system bar (``ExpandedClientAreaHint`` with
-  ``CustomizeWindowHint``: it draws no title or buttons of its own) and keeps the real window, so its shadow, rounded
-  corners and resizing stay. A hook on ``WM_NCHITTEST`` (``_Hook``) tells Windows which spots are the title area (the
-  strip and the sidebar's name, where nothing can be clicked): dragging there moves the window with snapping,
-  double-click maximizes, a right click or Alt+Space shows the system menu; the edges resize. Two Qt 6.12 slips are
-  made up for after every resize (``_fit``): the minimize and maximize styles are put back (so the taskbar can minimize
-  the window), and the page is padded by the width Qt counts too much (6 px it would cut off on the right); if a
-  later Qt gets it right, the padding comes out as 0 by itself.
-- **Mac:** the system's three coloured buttons stay at the top left, as every Mac app has them; only the grey bar behind
-  them goes (``ExpandedClientAreaHint`` + ``NoTitleBarBackgroundHint``). The sidebar starts below the buttons;
-  dragging the strip or the app's name moves the window (``startSystemMove``), a double-click zooms.
-- **Elsewhere** (Linux): the system's title bar as before; the strip is hidden.
-"""
+"""Draw the main window up to its top edge while keeping the operating system's window frame."""
 from __future__ import annotations
 
-import os
-import sys
+from collections.abc import Callable
+from functools import cache
 
-from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QObject, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QHBoxLayout, QLineEdit,
-                               QPushButton, QWidget)
+                               QMainWindow, QPushButton, QWidget)
 
-from core import icons, theme
+from core import icons, system, theme
 
-IS_WINDOWS = os.name == 'nt'
-IS_MAC = sys.platform == 'darwin'
+IS_WINDOWS, IS_MAC = system.IS_WINDOWS, system.IS_MAC
 ACTIVE = IS_WINDOWS or IS_MAC       # the app draws its own top strip
 HEIGHT = 40                         # px: the strip, and the window buttons' height
 BUTTON_WIDTH = 46                   # px: like Windows' own
@@ -40,11 +24,13 @@ INTERACTIVE = (QAbstractButton, QAbstractSlider, QLineEdit, QComboBox)
 class TitleBar(QWidget):
     """The strip at the top of the page: the window buttons (Windows) and room to drag the window by."""
 
-    def __init__(self, window: QWidget):
-        super().__init__()
+    def __init__(self, window: QWidget, close: Callable[[], None]):
+        super().__init__(window)
         self.window_ = window
         self.setObjectName('TitleBar')
         self.setProperty('drag_area', True)
+        # The custom buttons occupy the area Qt normally reserves for its own caption.
+        self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, False)
         self.setFixedHeight(HEIGHT)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -54,7 +40,7 @@ class TitleBar(QWidget):
         if IS_WINDOWS:
             for key, text, slot in (('minimize', 'Minimize', window.showMinimized),
                                     ('maximize', 'Maximize', self.toggle_maximized),
-                                    ('close', 'Close', window.close)):
+                                    ('close', 'Close', close)):
                 widget = QPushButton()
                 widget.setProperty('role', 'caption_close' if key == 'close' else 'caption')
                 widget.setFixedSize(BUTTON_WIDTH, HEIGHT)
@@ -64,7 +50,7 @@ class TitleBar(QWidget):
                 layout.addWidget(widget)
                 self.buttons[key] = widget
                 self._label(key, text)
-        self.setVisible(ACTIVE)
+        self.setHidden(not ACTIVE)
         self.refresh()
 
     def refresh(self):
@@ -87,8 +73,8 @@ class TitleBar(QWidget):
         widget.setAccessibleName(text)
 
 
-def install(window: QWidget, bar: TitleBar, drag_areas=()):
-    """Take away the system's title bar from ``window`` (module text). ``drag_areas``: more spots to drag it by."""
+def install(window: QMainWindow, bar: TitleBar, drag_areas=()):
+    """Extend the main window into the title area and mark extra places to drag it by."""
     if not ACTIVE:
         return
     for area in drag_areas:
@@ -98,11 +84,11 @@ def install(window: QWidget, bar: TitleBar, drag_areas=()):
     if IS_WINDOWS:
         window.setWindowFlags(hint.Window | hint.ExpandedClientAreaHint | hint.NoTitleBarBackgroundHint
                               | hint.CustomizeWindowHint | hint.WindowSystemMenuHint)
-        _hook()
     else:
         window.setWindowFlags(window.windowFlags() | hint.ExpandedClientAreaHint | hint.NoTitleBarBackgroundHint)
+        mover = _Mover(window)
         for area in (bar, *drag_areas):
-            area.installEventFilter(_mover())
+            area.installEventFilter(mover)
     window.installEventFilter(_Watch(window, bar))
 
 
@@ -112,51 +98,69 @@ class _Watch(QObject):
     def __init__(self, window, bar):
         super().__init__(window)
         self.window, self.bar = window, bar
+        self.fit_timer = None
+        if IS_WINDOWS and QApplication.platformName() == 'windows':
+            self.fit_timer = QTimer(self, singleShot=True)
+            self.fit_timer.timeout.connect(self.fit)
 
     def eventFilter(self, window, event):     # noqa: N802 (Qt's name)
         kind = event.type()
         if kind == QEvent.Type.WindowStateChange:
             self.bar.refresh()
-        if IS_WINDOWS and kind in (QEvent.Type.Show, QEvent.Type.Resize, QEvent.Type.WindowStateChange):
-            QTimer.singleShot(0, lambda: _fit(self.window))
+        if self.fit_timer is not None and kind in (QEvent.Type.Show, QEvent.Type.Resize, QEvent.Type.WindowStateChange,
+                                                  QEvent.Type.DevicePixelRatioChange, QEvent.Type.WinIdChange):
+            self.fit_timer.start()
         return False
+
+    def fit(self):
+        _fit(self.window)
 
 
 class _Mover(QObject):
-    """Mac: dragging the strip or the app's name moves the window; a double-click zooms it."""
+    """Mac: drag the strip or the app name to move the window. Double-click to zoom."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.drag_from: QPoint | None = None
 
     def eventFilter(self, area, event):     # noqa: N802 (Qt's name)
         kind = event.type()
-        if kind == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
-            handle = area.window().windowHandle()
+        left = Qt.MouseButton.LeftButton
+        window = area.window()
+        if kind == QEvent.Type.MouseButtonPress and event.button() == left:
+            handle = window.windowHandle()
             if handle is not None and handle.startSystemMove():
-                return True
-        elif kind == QEvent.Type.MouseButtonDblClick:
-            window = area.window()
-            window.showNormal() if window.isMaximized() else window.showMaximized()
+                self.drag_from = None
+            else:
+                self.drag_from = event.globalPosition().toPoint() - window.pos()
             return True
+        if kind == QEvent.Type.MouseMove and self.drag_from is not None and event.buttons() & left:
+            if not window.isMaximized() and not window.isFullScreen():
+                window.move(event.globalPosition().toPoint() - self.drag_from)
+            return True
+        if kind == QEvent.Type.MouseButtonDblClick and event.button() == left:
+            self.drag_from = None
+            if not window.isFullScreen():
+                window.showNormal() if window.isMaximized() else window.showMaximized()
+            return True
+        if kind == QEvent.Type.MouseButtonRelease and event.button() == left:
+            self.drag_from = None
         return False
-
-
-_shared_mover: _Mover | None = None
-
-
-def _mover() -> _Mover:
-    global _shared_mover
-    if _shared_mover is None:
-        _shared_mover = _Mover()
-    return _shared_mover
 
 
 # ---------- Windows ----------
 
 WM_NCHITTEST = 0x0084
-HT = {'caption': 2, 'left': 10, 'right': 11, 'top': 12, 'topleft': 13, 'topright': 14, 'bottom': 15,
-      'bottomleft': 16, 'bottomright': 17}
+WM_NCRBUTTONDOWN, WM_NCRBUTTONUP = 0x00A4, 0x00A5
+WM_SYSCOMMAND, SC_MOUSEMENU = 0x0112, 0xF090
+HT = {'caption': 2, 'top': 12, 'topleft': 13, 'topright': 14}
 GWL_STYLE = -16
 WS_MINIMIZEBOX, WS_MAXIMIZEBOX = 0x20000, 0x10000
+SWP_FRAMECHANGED = 0x0020
+SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0001, 0x0002, 0x0004, 0x0010
 
 
+@cache
 def _user32():
     import ctypes
     from ctypes import wintypes
@@ -169,59 +173,55 @@ def _user32():
                                   ctypes.c_int, ctypes.c_uint]
     user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
     user.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     return user
 
 
-def _fit(window: QWidget):
-    """After a resize: the minimize/maximize styles back, and the page padded by what Qt counts too much."""
-    if not window.isVisible():
+def _fit(window: QMainWindow):
+    """Restore caption styles and account for any difference between Qt and Windows' client sizes."""
+    if not window.isVisible() or window.isMinimized():
         return
-    try:
-        from ctypes import byref, wintypes
-        user = _user32()
-        hwnd = int(window.winId())
-        _hook().windows[hwnd] = window
-        style = user.GetWindowLongPtrW(hwnd, GWL_STYLE)
-        if style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX) != (WS_MINIMIZEBOX | WS_MAXIMIZEBOX):
-            user.SetWindowLongPtrW(hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
-            user.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0027)        # FRAMECHANGED, no move, size or z-order
-        rect = wintypes.RECT()
-        user.GetClientRect(hwnd, byref(rect))
-        ratio = window.devicePixelRatioF() or 1.0
-        right = max(0, round(window.width() - rect.right / ratio))
-        bottom = max(0, round(window.height() - rect.bottom / ratio))
-        central = window.centralWidget() if hasattr(window, 'centralWidget') else None
-        margins = central.contentsMargins() if central is not None else None
-        if margins is not None and (margins.right(), margins.bottom()) != (right, bottom):
-            central.setContentsMargins(0, 0, right, bottom)
-    except Exception:                     # never let this stop the window; it only costs a few pixels
-        pass
-
-
-def hit_test(window: QWidget, x: int, y: int) -> int | None:
-    """What Windows should do with the mouse at screen pixel ``x``, ``y``: one of ``HT`` (move, resize from an edge)
-    or None for the page itself (Qt's own answer)."""
     from ctypes import byref, wintypes
     user = _user32()
     hwnd = int(window.winId())
-    point = wintypes.POINT(x, y)
-    user.ScreenToClient(hwnd, byref(point))
+    style = user.GetWindowLongPtrW(hwnd, GWL_STYLE)
+    caption_styles = WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+    if style and style & caption_styles != caption_styles:
+        user.SetWindowLongPtrW(hwnd, GWL_STYLE, style | caption_styles)
+        user.SetWindowPos(hwnd, None, 0, 0, 0, 0,
+                          SWP_FRAMECHANGED | SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+    central = window.centralWidget()
     rect = wintypes.RECT()
-    user.GetClientRect(hwnd, byref(rect))
-    ratio = window.devicePixelRatioF() or 1.0
-    width = rect.right - round(window.centralWidget().contentsMargins().right() * ratio) \
-        if hasattr(window, 'centralWidget') and window.centralWidget() is not None else rect.right
-    maximized = window.isMaximized()
-    left, right = point.x < 0, point.x >= rect.right
-    top = point.y < 0 or (not maximized and point.y < RESIZE * ratio)
-    bottom = point.y >= rect.bottom
-    if not maximized and (left or right or top or bottom):
+    if central is None or not user.GetClientRect(hwnd, byref(rect)) or not rect.right or not rect.bottom:
+        return
+    ratio = window.devicePixelRatioF()
+    right = max(0, central.width() - int(rect.right / ratio))
+    bottom = max(0, central.height() - int(rect.bottom / ratio))
+    margins = central.contentsMargins()
+    if (margins.right(), margins.bottom()) != (right, bottom):
+        central.setContentsMargins(margins.left(), margins.top(), right, bottom)
+
+
+def _hit_test(window: QMainWindow, hwnd: int, x: int, y: int) -> int | None:
+    """Answer native drag and resize hit tests. Let Qt handle the rest of the client area."""
+    from ctypes import byref, wintypes
+    user = _user32()
+    point = wintypes.POINT(x, y)
+    rect = wintypes.RECT()
+    if not user.ScreenToClient(hwnd, byref(point)) or not user.GetClientRect(hwnd, byref(rect)):
+        return None
+    ratio = window.devicePixelRatioF()
+    if point.y < RESIZE * ratio and not window.isMaximized() and not window.isFullScreen():
+        # Windows and Qt already hit-test the other edges of the retained frame.
         corner = 16 * ratio
-        left = left or (top and point.x < corner)
-        right = right or (top and point.x >= width - corner)
-        name = ('top' if top else 'bottom' if bottom else '') + ('left' if left else 'right' if right else '')
-        return HT[name]
-    local = QPoint(round(point.x / ratio), round(point.y / ratio))
+        if point.x < corner:
+            return HT['topleft']
+        if point.x >= rect.right - corner:
+            return HT['topright']
+        return HT['top']
+    if not (0 <= point.x < rect.right and 0 <= point.y < rect.bottom):
+        return None
+    local = QPoint(int(point.x / ratio), int(point.y / ratio))
     widget = window.childAt(local)
     while widget is not None and widget is not window:
         if isinstance(widget, INTERACTIVE):
@@ -232,36 +232,20 @@ def hit_test(window: QWidget, x: int, y: int) -> int | None:
     return None
 
 
-class _Hook(QAbstractNativeEventFilter):
-    """Answers ``WM_NCHITTEST`` for the windows given a title bar here (``hit_test``)."""
-
-    def __init__(self):
-        super().__init__()
-        self.windows: dict[int, QWidget] = {}
-
-    def nativeEventFilter(self, kind, message):     # noqa: N802 (Qt's name)
-        try:
-            if bytes(kind) != b'windows_generic_MSG':
-                return False, 0
-            from ctypes import c_short, wintypes
-            msg = wintypes.MSG.from_address(int(message))
-            if msg.message != WM_NCHITTEST:
-                return False, 0
-            window = self.windows.get(int(msg.hWnd or 0))
-            if window is None:
-                return False, 0
-            code = hit_test(window, c_short(msg.lParam & 0xFFFF).value, c_short((msg.lParam >> 16) & 0xFFFF).value)
-        except Exception:                 # a closed window, or anything unexpected: Windows' and Qt's own answer
-            return False, 0
-        return (True, code) if code is not None else (False, 0)
-
-
-_shared_hook: _Hook | None = None
-
-
-def _hook() -> _Hook:
-    global _shared_hook
-    if _shared_hook is None:
-        _shared_hook = _Hook()
-        QApplication.instance().installNativeEventFilter(_shared_hook)
-    return _shared_hook
+def native_event(window: QMainWindow, kind, message) -> tuple[bool, int]:
+    if not IS_WINDOWS or bytes(kind) != b'windows_generic_MSG':
+        return False, 0
+    from ctypes import c_short, wintypes
+    msg = wintypes.MSG.from_address(int(message))
+    if msg.wParam == HT['caption']:
+        if msg.message == WM_NCRBUTTONDOWN:
+            return True, 0
+        if msg.message == WM_NCRBUTTONUP:
+            # The custom caption has no icon for Windows to associate with a right-click.
+            return bool(_user32().PostMessageW(msg.hWnd, WM_SYSCOMMAND, SC_MOUSEMENU, msg.lParam)), 0
+    if msg.message != WM_NCHITTEST:
+        return False, 0
+    x = c_short(msg.lParam & 0xFFFF).value
+    y = c_short((msg.lParam >> 16) & 0xFFFF).value
+    code = _hit_test(window, msg.hWnd, x, y)
+    return (True, code) if code is not None else (False, 0)

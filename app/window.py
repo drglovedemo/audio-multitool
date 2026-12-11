@@ -273,7 +273,7 @@ class MainWindow(QMainWindow):
         content = QVBoxLayout()
         content.setContentsMargins(0, 0, 0, 0)
         content.setSpacing(0)
-        self.title_bar = titlebar.TitleBar(self)    # the window's own top strip and buttons (v.8.3.0)
+        self.title_bar = titlebar.TitleBar(self, self.close_from_title_bar)
         content.addWidget(self.title_bar)
         header = QHBoxLayout()
         header.setContentsMargins(28, titlebar.HEADER_TOP, 28, 4)
@@ -302,7 +302,7 @@ class MainWindow(QMainWindow):
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
-        titlebar.install(self, self.title_bar, [brand_area])
+        titlebar.install(self, self.title_bar, (brand_area,))
         # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
         self.popup = MessagePopup(central)
         self.popup.activity.connect(self.open_drawer)
@@ -523,10 +523,15 @@ class MainWindow(QMainWindow):
         return self.tray is not None
 
     def hides_on_close(self, spontaneous: bool) -> bool:
-        """Whether a close goes to the tray: only the close button or Alt+F4 (spontaneous), only with the setting on,
-        never Quit from the tray or the system quitting the app (Cmd+Q on a Mac, signing out)."""
+        """Apply Close to tray to a title bar close or Alt+F4. Quit still closes the app."""
         return (spontaneous and not self._quitting and self.tray is not None
                 and bool(self.ctx.settings.get(tray.SETTING)))
+
+    def close_from_title_bar(self):
+        if self.hides_on_close(spontaneous=True):
+            self.hide()
+        else:
+            self.close()
 
     def quit_app(self):
         """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs."""
@@ -711,6 +716,9 @@ class MainWindow(QMainWindow):
                 ready()
             except Exception:
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
+
+    def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
+        return titlebar.native_event(self, kind, message)
 
     def closeEvent(self, event):
         if self.hides_on_close(event.spontaneous()):
