@@ -1,9 +1,11 @@
 """Start with Windows (app/autostart.py, a fake registry from conftest.py) and the tray icon (app/tray.py) (V7.05)."""
 from pathlib import Path
 
+import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from app import autostart, tray
+from app import autostart, titlebar, tray
 from app.settings_page import SettingsPage
 from app.window import MainWindow
 
@@ -58,6 +60,23 @@ def test_close_to_tray_setting_adds_and_removes_the_icon(qtbot, monkeypatch):
     assert window.tray is None
     assert QApplication.instance().quitOnLastWindowClosed()
     assert not window.hides_on_close(spontaneous=True)
+
+
+@pytest.mark.skipif(not titlebar.IS_WINDOWS, reason='Windows draws its own Close button')
+@pytest.mark.parametrize('close_to_tray', [True, False])
+def test_title_bar_close_button_respects_close_to_tray(qtbot, monkeypatch, close_to_tray):
+    window = tray_window(qtbot, monkeypatch, close_to_tray)
+    assert window.start_hidden()
+    icon = window.tray
+    monkeypatch.setattr(QApplication, 'quit', lambda *_: None)
+    window.show()
+
+    qtbot.mouseClick(window.title_bar.buttons['close'], Qt.MouseButton.LeftButton)
+
+    assert not window.isVisible()
+    assert window.tray is (icon if close_to_tray else None)
+    if close_to_tray:
+        window.quit_app()
 
 
 def test_hidden_start_keeps_the_icon_but_the_close_button_follows_the_setting(qtbot, monkeypatch):

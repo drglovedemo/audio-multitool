@@ -137,12 +137,27 @@ def _close(p: QPainter):
     p.drawPath(_lines([(6.5, 6.5), (17.5, 17.5)], [(17.5, 6.5), (6.5, 17.5)]))
 
 
+def _minimize(p: QPainter):
+    """The window's minimize button (v.8.3.0): a short line."""
+    p.drawPath(_lines([(6.5, 12), (17.5, 12)]))
+
+
+def _maximize(p: QPainter):
+    p.drawRoundedRect(QRectF(6.5, 6.5, 11, 11), 1.5, 1.5)
+
+
+def _restore(p: QPainter):
+    """Two windows, one behind the other: back to the size before maximizing."""
+    p.drawRoundedRect(QRectF(6.5, 9, 8.5, 8.5), 1.5, 1.5)
+    p.drawPath(_lines([(9, 6.5), (17.5, 6.5), (17.5, 15)]))
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
         'analyzer': _analyzer, 'settings': _settings, 'player': _player,
         'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
         'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker,
         'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo, 'open_window': _open_window,
-        'close': _close}
+        'close': _close, 'minimize': _minimize, 'maximize': _maximize, 'restore': _restore}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:

@@ -39,6 +39,7 @@ def palette_from(text: str, background: str, primary: str, secondary: str, accen
         'raised': mix(background, text, 0.075),        # inputs and buttons
         'hover': mix(background, text, 0.13),
         'menu_hover': mix(background, text, 0.2),      # the item under the mouse in menus and drop-down lists
+        'caption_close': '#c42b1c',     # the window's close button under the mouse: the red Windows uses (v.8.3.0)
         'border': mix(background, text, 0.18),         # outline of normal buttons
         'line': mix(background, text, 0.06),           # row separators
         'muted': secondary,                            # secondary text
@@ -106,6 +107,8 @@ def hover_steps(p: dict) -> str:
                                          'border-color': (p['border'], p['border'])}),
         ('QPushButton[nav="true"]', {'background': (None, p['raised']), 'color': (p['muted'], p['text']),
                                      'border-color': (None, None)}),
+        ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
+        ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
         # text boxes, drop-down boxes and number boxes: only their outline brightens (v.8.2.0). These rules come
         # before the boxes' own :focus and :disabled rules, which win over the "hout" steps (and the fade skips a
         # box that has the keyboard focus, whose amber outline must win at once)
@@ -211,6 +214,13 @@ QPushButton:disabled, QPushButton[role="primary"]:disabled, QPushButton[role="gh
 QPushButton[role="danger"]:disabled, QPushButton[role="segment"]:disabled {{ color: {p['faint']};
     background: transparent; border: 1px dashed {p['border']}; }}
 QPushButton[role="icon"]:disabled {{ background: transparent; border-color: transparent; }}
+/* the window's own minimize / maximize / close buttons (app/titlebar.py, Windows): flat, square, full strip height */
+QPushButton[role="caption"], QPushButton[role="caption_close"] {{ background: transparent; border: none;
+    border-radius: 0px; padding: 0px; min-height: 0px; }}
+QPushButton[role="caption"]:hover {{ background: {p['hover']}; }}
+QPushButton[role="caption"]:pressed {{ background: {p['border']}; }}
+QPushButton[role="caption_close"]:hover {{ background: {p['caption_close']}; }}
+QPushButton[role="caption_close"]:pressed {{ background: {mix(p['caption_close'], p['background'], 0.25)}; }}
 {hover_steps(p)}QSlider::groove:horizontal {{ background: {p['faint']}; height: 4px; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {p['primary']}; height: 4px; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {p['text']}; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }}
