@@ -20,7 +20,7 @@ from core.theme import app_icon
 from core.toolkit import Context
 from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
 
-from . import registry, tray
+from . import registry, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
@@ -249,15 +249,17 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName('Sidebar')
         sidebar.setFixedWidth(210)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(12, 16, 12, 14)
+        side.setContentsMargins(12, titlebar.SIDEBAR_TOP, 12, 14)
         side.setSpacing(4)
-        brand = QHBoxLayout()
+        brand_area = QWidget()                  # the app's name: also a spot to drag the window by (v.8.3.0)
+        brand = QHBoxLayout(brand_area)
+        brand.setContentsMargins(0, 0, 0, 0)
         logo = QLabel()
         logo.setPixmap(app_icon().pixmap(26, 26))
         brand.addWidget(logo)
         brand.addWidget(label('Audio Multitool', 'brand'))
         brand.addStretch()
-        side.addLayout(brand)
+        side.addWidget(brand_area)
         side.addSpacing(18)
         top_nav, bottom_nav = QVBoxLayout(), QVBoxLayout()
         top_nav.setSpacing(2)
@@ -271,8 +273,10 @@ class MainWindow(QMainWindow):
         content = QVBoxLayout()
         content.setContentsMargins(0, 0, 0, 0)
         content.setSpacing(0)
+        self.title_bar = titlebar.TitleBar(self)    # the window's own top strip and buttons (v.8.3.0)
+        content.addWidget(self.title_bar)
         header = QHBoxLayout()
-        header.setContentsMargins(28, 18, 28, 4)
+        header.setContentsMargins(28, titlebar.HEADER_TOP, 28, 4)
         self.page_title = label('', 'title')
         header.addWidget(self.page_title)
         header.addStretch()
@@ -298,6 +302,7 @@ class MainWindow(QMainWindow):
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
+        titlebar.install(self, self.title_bar, [brand_area])
         # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
         self.popup = MessagePopup(central)
         self.popup.activity.connect(self.open_drawer)
