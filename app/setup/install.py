@@ -22,6 +22,7 @@ import os
 import posixpath
 import re
 import shutil
+import socket
 import ssl
 import tempfile
 import time
@@ -85,7 +86,23 @@ def _unreachable(url: str, error: BaseException) -> SetupFailed:
     if isinstance(reason, ssl.SSLCertVerificationError):
         return SetupFailed(texts.NOT_SECURE.format(host=_host(url)), unreachable=True,
                            reason=texts.REASON_CERTIFICATE)
-    return SetupFailed(texts.NO_CONNECTION.format(host=_host(url), reason=reason), unreachable=True, reason=str(reason))
+    return SetupFailed(texts.NO_CONNECTION.format(host=_host(url), reason=plain_reason(reason)), unreachable=True,
+                       reason=str(reason))
+
+
+def plain_reason(reason) -> str:
+    """Why a connection failed, in plain words (V7.7). The system's own text ("[WinError 10060] A connection attempt
+    failed because…") stays in ``SetupFailed.reason`` for the log."""
+    if (isinstance(reason, TimeoutError) or getattr(reason, 'winerror', None) == 10060
+            or 'timed out' in str(reason).lower()):
+        return texts.REASON_TIMED_OUT
+    if isinstance(reason, socket.gaierror):
+        return texts.REASON_NO_NAME
+    if isinstance(reason, ConnectionRefusedError):
+        return texts.REASON_REFUSED
+    if isinstance(reason, (ConnectionResetError, ConnectionAbortedError)):
+        return texts.REASON_DROPPED
+    return texts.REASON_NO_ANSWER
 
 
 def _refused(url: str, error: urllib.error.HTTPError) -> SetupFailed:
