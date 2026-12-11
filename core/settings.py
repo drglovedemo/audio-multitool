@@ -29,6 +29,10 @@ DEFAULTS = {
     # Small animations that soften things appearing or moving (core.motion, V5.2); off also when the computer asks
     # for reduced motion.
     'animations': True,
+    # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
+    # a day at start-up), and the newer release found then (None: none).
+    'update_checked': 0,
+    'update_found': None,
 }
 
 

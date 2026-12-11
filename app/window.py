@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
 import core
 from core import icons, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
+from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
@@ -23,6 +24,7 @@ from . import registry, tray
 from .activity import ActivityDrawer, BottomBar, LogView
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
+from .update import texts as update_texts
 
 
 DEFAULT_SIZE = (1440, 900)
@@ -268,6 +270,14 @@ class MainWindow(QMainWindow):
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         self.settings_page.installs.changed.connect(self.check_programs)
+        # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
+        self.update_question = None
+        updates = self.settings_page.updates
+        updates.note_changed.connect(self.show_update_note)
+        updates.ready.connect(self.ask_restart_for_update)
+        updates.restart_wanted.connect(self.restart_for_update)
+        self.bottom_bar.note_clicked.connect(self.show_updates)
+        self.show_update_note()
         QTimer.singleShot(1500, self.sweep_temp_folders)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
         self.tray = None
@@ -509,6 +519,41 @@ class MainWindow(QMainWindow):
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
         else:
             self.bottom_bar.show_message('Ready', announce=False)
+
+    # ----- self-update (V7.45) -----
+    def show_update_note(self):
+        self.bottom_bar.show_note(self.settings_page.updates.note, update_texts.NOTE_TIP)
+
+    def show_updates(self):
+        """Settings → Updates (the bottom bar's update note)."""
+        self.bring_forward()
+        self.show_tool('settings')
+        self.settings_page.show_updates()
+
+    def ask_restart_for_update(self):
+        from .update.panel import ask_restart
+        self.update_question = ask_restart(self, self.settings_page.updates)
+        return self.update_question
+
+    def restart_for_update(self):
+        """Restart now: start the finishing step (it waits for this copy to close), then close as Quit does (the usual
+        questions, e.g. about running jobs, still come). If the window stays open after all, the step is stopped."""
+        updates = self.settings_page.updates
+        try:
+            helper = updates.finish()
+        except MultitoolError as error:
+            updates.finish_failed(str(error))
+            self.show_updates()
+            return False
+        self.quit_app()
+        if self.isVisible():
+            updates.abort_finish(helper)
+            return False
+        self._quit_application()
+        return True
+
+    def _quit_application(self):
+        QApplication.instance().quit()
 
     def offer_setup(self):
         """Open the setup window when a needed program is missing (V7.3). ``app.main`` calls this a moment after the

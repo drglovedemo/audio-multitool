@@ -5,6 +5,33 @@
 
 ## 12. Tests
 
+- V7.45 self-update (branch `codex/self-update`). New `tests/test_update.py` (34; Windows skips the Mac `ditto` test, a
+  Mac the Windows "folder in use" test): version numbers, fake release lists (newer, older, drafts, odd tags, missing
+  zip, missing checksum, not a list), once a day, prepare from a fake source (placed next to the app, wrong checksum,
+  no checksum, Cancel, zips without the app or with names outside its folder: nothing left behind), only the app's own
+  GitHub downloads, the new copy's start check with a stand-in program (right version, wrong version, no report), the
+  environment for a new copy, unwritable folder and Mac App Translocation, leftovers, **the helper script really run**
+  on a fake app folder (swap and delete the old copy; roll back and restart the old one when the new one crashes; app
+  that does not close; Windows: a file held open in the folder), a new copy confirming only its own update, Settings →
+  Updates (source version: no buttons; check, notes, Update; nothing newer; the quiet check once a day and silent on
+  errors; a release found earlier; Update as a Job with Cancel; folder that cannot be replaced → releases page), the
+  bottom-bar note, Restart now, Later + a refused close stopping the helper, a helper that cannot start, after an
+  update (confirmed, or not finished and explained). First full local Windows run: **1083 passed, 17 skipped** (3
+  packaging tests failed only because the version was raised while it ran); final local run **1086 passed, 17 skipped** in 142 s. GitHub (158367c): Tests
+  **1086 passed, 17 skipped** (Windows), **1092 passed, 15 skipped** (macOS: the helper tests ran with `/bin/sh`);
+  Build apps green on both (window up 0.55 s Windows, 1.15 s macOS). The first Mac helper started the new app inside
+  a command substitution that waited for the app to end; found by trying the line in Git Bash (2.1 s for a 2 s
+  program) and fixed before that run. **End to end on Windows** (owner's PC, everything in a temporary folder:
+  temporary settings and single-copy name, a local test release folder through `AUDIO_MULTITOOL_UPDATE_SOURCE`):
+  installed a local packaged 7.45 build, published a local 7.5 build as a test release; the quiet check showed
+  "Update available: 7.5" in the bottom bar after 5 s; the note opened Settings → Updates (notes, Update); Check for
+  updates; Update downloaded, checked, unpacked and test-started 7.5 in ~5 s and asked to restart; Restart now →
+  "Audio Multitool 7.5" was up within 3 s with "Updated to 7.5"; the folder held the 7.5 program, the temporary folder
+  and the old copy were gone, `update-result.txt` said ok (the swap took ~1 s). Window up (`packager/check.py --times
+  5`, alternating 3 times): packaged 7.35 0.69–0.72 s vs 7.45 0.71–0.73 s; source (copies in the same temporary
+  folder) 0.87–0.94 s for both (the update code adds ~7 ms of loading; its heavy parts load only when used).
+  Not checked: a real Mac (only GitHub's tests), antivirus other than Defender, an update downloaded from the real
+  GitHub (the first one will be 7.45 → the next version).
 - V7.35 Windows ffmpeg from Gyan's GitHub releases first (branch `codex/ffmpeg-github-first`). Real installs on the
   owner's PC: from GitHub (checksum b9bbbb3a…, same as gyan.dev's), and from gyan.dev with GitHub refused on purpose.
   The owner tried V7.3's setup window as a new user on the PC (PATH emptied, settings folder renamed): it opened and

@@ -102,10 +102,14 @@ def main(argv=None) -> int:
     if check:
         from . import startcheck
         QTimer.singleShot(0, lambda: startcheck.finish(window, check))
-    elif shown:
-        # A needed program is missing (a first start, or one was removed): the setup window opens once the window is
-        # up, so start-up stays fast. Not for a start hidden in the tray: Settings → Programs offers the same.
-        QTimer.singleShot(SETUP_MS, window.offer_setup)
+    else:
+        if shown:
+            # A needed program is missing (a first start, or one was removed): the setup window opens once the window
+            # is up, so start-up stays fast. Not for a start hidden in the tray: Settings → Programs offers the same.
+            QTimer.singleShot(SETUP_MS, window.offer_setup)
+        # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
+        # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
+        QTimer.singleShot(0, window.settings_page.updates.startup)
     return app.exec()
 
 

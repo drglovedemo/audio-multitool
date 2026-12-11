@@ -1,4 +1,4 @@
-# Packaged app, first-time setup, locked versions and the Python version (V7.15, V7.3)
+# Packaged app, first-time setup, self-update, locked versions and the Python version (V7.15, V7.3, V7.45)
 
 How the app is built into a program that runs without Python, why it is done this way, and how the exact package
 versions are kept. Owner-facing download and start steps are in README.md ("Packaged app").
@@ -124,6 +124,65 @@ that does not start, no overwrite, zip problems, http refused, the mirror, the w
 runs real installs (and one through the mirror). `.github/workflows/setup-online.yml` ("Setup downloads") runs those on Windows and macOS when the setup code
 changes. `app/startcheck.py` also builds the setup window and counts the trusted certificates inside each packaged build.
 
+### 3.2 Self-update (`app/update/`, V7.45)
+
+**What the owner decided (11 December 2026):** an **Update** button in Settings → Updates, plus a quiet check at most
+once a day a few seconds after start-up that shows a small note in the bottom bar. Only the packaged app updates
+itself; the source version says it is updated with git. English only; every text is in `app/update/texts.py`.
+
+**Where versions come from:** GitHub's API list `https://api.github.com/repos/drglovedemo/audio-multitool/releases`
+(not `/releases/latest`, which skips pre-releases; every release so far is one). Drafts and tags that are not
+`V<version>` are skipped, and so is a release without this computer's zip (`Audio-Multitool-<version>-windows.zip`,
+`…-mac.zip`) or without GitHub's SHA-256 for it (`digest`). Versions compare in hundredths (`releases.version_key`:
+7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
+
+**The quiet check** (`runner.Updates.quiet_check`, 5 s after the window is up, on a thread): only when the last check
+(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). Problems only
+go to Activity → Log. A newer release it finds is kept in settings.json (`update_found`), so the note and the Update
+button show at the next start without asking again. Never in the tests or the start-up check (both skip `main()`'s
+start-up steps).
+
+**Update** (a Job, tool "Updates"; `prepare.prepare`):
+1. `cannot_write`: the folder must be replaceable: a hidden folder can be made next to it and a file inside it.
+   Otherwise (Program Files, a Mac app run from its download place) the group says why and offers the releases page.
+2. A hidden temporary folder `.Audio Multitool-update-…` NEXT TO the app (same drive, so the swap is a rename).
+3. Download with `app.setup.install.Web` (https only, certificates checked, at most 400 MB); only from
+   `https://github.com/drglovedemo/audio-multitool/releases/download/`. SHA-256 must equal GitHub's `digest`.
+4. Unpack: Windows with `zipfile`, every name inside `Audio Multitool/` (no `..`, no absolute path, at most 1.5 GB);
+   Mac with `ditto -x -k` (keeps the app's links and signature), then `codesign --verify --deep --strict`.
+5. Start the new copy once with `AUDIO_MULTITOOL_CHECK` (temporary settings inside the temporary folder, off-screen,
+   its own single-copy name; `child_env` drops what PyInstaller set up for the running copy and sets
+   `PYINSTALLER_RESET_ENVIRONMENT=1`). Its report must give the expected version, no failed part, no broken tool page.
+Failure or Cancel deletes the temporary folder. Success asks **Restart to finish the update?** (does not wait);
+**Later** keeps **Restart now** in the group.
+
+**Restart now** (`MainWindow.restart_for_update`, `swap.py`): writes `update-running.json` next to settings.json and
+starts the helper detached (Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File finish-update.ps1`, no
+window, out of the app's job; Mac: `/bin/sh finish-update.sh` in its own session), then closes like Quit (the usual
+questions about running jobs come; if the window stays open, the helper is stopped again) and quits. The helper:
+waits for the old process (60 s) → renames the app folder/`.app` into the temporary folder (`old`; retries 30 s: a
+virus scanner may hold a file) → moves the new copy into its place → starts it (Windows: the same `.exe` path; Mac: the
+program inside the `.app`, run directly) → waits up to 90 s for the new copy's marker (`swap.confirm_started`, called
+by `Updates.startup` right after the window is up) → deletes the temporary folder with the old copy. Old copy gone
+early, new copy not starting, or a rename failing: the old copy goes back and is started again. It writes
+`update-result.txt` (code, versions, its log) before starting a copy; the next start logs it and, unless it is `ok`,
+shows it in the group and the bottom bar. A copy that started but did not confirm: the old copy stays in the
+temporary folder; leftovers older than 10 minutes are deleted at a later start (`prepare.sweep`, not while
+`update-running.json` is recent). Same path, so Start with Windows, "Open with" and shortcuts keep working; the single
+copy rule is not in the way, as the old copy has ended. If power fails exactly between the two renames, the app folder
+is missing and the old copy is in the `.Audio Multitool-update-…\old` folder next to it: rename it back.
+
+**Trying it without publishing anything** (`AUDIO_MULTITOOL_UPDATE_SOURCE`, testing only): a folder holding a
+`releases.json` in GitHub's format whose `browser_download_url`s are file names in that folder, and those zips. Set the
+variable (and, to keep real settings apart, `AUDIO_MULTITOOL_CONFIG` and `AUDIO_MULTITOOL_INSTANCE`) in a PowerShell
+window and start the packaged app from it; the log says the test folder is used. Section 7 says what was checked this way.
+
+**Tests:** `tests/test_update.py`: versions, fake release lists (newer, older, drafts, missing zips, missing checksums),
+once a day, wrong checksum, no checksum, cancel, unsafe zips, the new copy's start check (a stand-in program), the
+environment for a new copy, unwritable folders, leftovers, the helper itself on a fake app folder (swap, roll back after
+a crash, app does not close, folder in use on Windows), Settings → Updates, the bottom-bar note, Restart now and Later.
+`--online` reads the real release list.
+
 ## 4. What is different inside a packaged copy
 
 `app/launch.py` answers "what starts this copy": the source version's `.venv` pythonw.exe + `run.pyw`, or the packaged
@@ -191,5 +250,8 @@ positives); none was seen with Windows Defender on the owner's PC (a local build
   sound output, Homebrew programs found from Finder). Only GitHub's macOS machine built and started it.
 - Start with Windows from the packaged program at a real sign-in; "Open with" a selection of songs in Explorer.
 - Antivirus and SmartScreen reactions to the GitHub-built Windows program.
+- Self-update on a real Mac (GitHub's Mac runs the helper script on a fake app folder; the whole update was tried on
+  Windows only, from a local 7.45 build to a test 7.5 build: section 3.2), and a virus scanner other than Windows
+  Defender holding the app's files during the swap.
 - The setup window on a really fresh PC or Mac (no programs anywhere), and a virus scanner's reaction to programs the
   app downloaded. Real installs run on the owner's PC and on GitHub's machines (online tests), not on a friend's.
