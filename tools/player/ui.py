@@ -23,6 +23,7 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
 
 from . import logic
+from . import mini_texts
 from core.columns import Columns
 
 from .eq_ui import EqPanel
@@ -37,6 +38,7 @@ COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 NO_SONGS = 'Add songs to the list first.'
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
+MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
 
 
 def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
@@ -127,6 +129,13 @@ class PlayerTab(QWidget):
     # (song title, playing?) while a song is playing or paused, ('', False) otherwise: the window shows a small
     # Pause/Play + Open Player control on every other page (UX-18). The window connects it; no tool imports the Player.
     now_playing = Signal(str, bool)
+    # The mini player (V7.55, mini.py) follows these: what is shown changed (song, cover, Play/Pause, buttons), and
+    # the position in seconds. full_window_wanted: its "full window" button; the window shows itself and this page.
+    shown = Signal()
+    position_shown = Signal(float)
+    full_window_wanted = Signal()
+    mini_player_text = mini_texts.TRAY          # the tray menu's entry (the window asks; no import of the Player)
+    MINI_KEYS = MINI_KEYS
 
     def __init__(self, ctx: Context):
         super().__init__()
@@ -134,6 +143,7 @@ class PlayerTab(QWidget):
         self.ctx = ctx
         self.queue = logic.Queue()
         self.audio = None                   # AudioOutput, created by warm_up or on the first Play
+        self.mini = None                    # the mini player, built the first time it is opened (V7.55)
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
@@ -209,6 +219,11 @@ class PlayerTab(QWidget):
         self.view_button = button('Big view', self.toggle_big_view, 'ghost')
         add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
         now.addWidget(self.view_button, 0, Qt.AlignmentFlag.AlignBottom)
+        self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
+                                  f'{mini_texts.OPEN_TIP}\nShortcut: {shortcut_text(MINI_KEYS)}')
+        self.mini_button.setAccessibleName(mini_texts.OPEN)
+        add_shortcut(self, MINI_KEYS, self.toggle_mini_player)
+        now.addWidget(self.mini_button, 0, Qt.AlignmentFlag.AlignBottom)
         layout.addLayout(now)
 
         # the big view: the cover as large as the room allows, then title, artist and album on lines of their own
@@ -673,6 +688,7 @@ class PlayerTab(QWidget):
         if not self.seek_slider.isSliderDown():
             self.seek_slider.setValue(int(seconds * 1000))
             self.elapsed_label.setText(logic.time_text(seconds) or '0:00')
+        self.position_shown.emit(seconds)
 
     def _song_ended(self, path):
         track = self.queue.current
@@ -749,6 +765,12 @@ class PlayerTab(QWidget):
         self._cover_image = image
         for view in (self.cover, self.big_cover):
             view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
+        self.shown.emit()
+
+    @property
+    def cover_image(self) -> QImage:
+        """The full-size cover of the song playing (a null image while there is none or it is being read)."""
+        return self._cover_image
 
     def _update_buttons(self):
         playing = self.state in ('playing', 'connecting')
@@ -777,6 +799,7 @@ class PlayerTab(QWidget):
         self.repeat_button.setAccessibleName(
             {logic.REPEAT_OFF: 'Repeat, off', logic.REPEAT_ALL: 'Repeat, whole list',
              logic.REPEAT_ONE: 'Repeat, this song'}[self.queue.repeat])
+        self.shown.emit()
 
     def _style_toggle(self, widget, on, name=None):
         widget.setIcon(icon(name or widget.property('icon_name'), theme.PRIMARY if on else theme.DIM))
@@ -807,6 +830,20 @@ class PlayerTab(QWidget):
         self.view_button.setAccessibleName(text)
         self.view_button.setToolTip(f'{tip}\nShortcut: {shortcut_text(BIG_VIEW_KEYS)}')
         self._update_buttons()
+
+    # ----- the mini player (V7.55) -----
+    def toggle_mini_player(self):
+        if self.mini is not None and self.mini.isVisible():
+            self.mini.close()
+        else:
+            self.show_mini_player()
+
+    def show_mini_player(self):
+        """Open the mini player (built now the first time: nothing of it exists before)."""
+        if self.mini is None:
+            from .mini import MiniPlayer
+            self.mini = MiniPlayer(self)
+        self.mini.open()
 
     # ----- shuffle, repeat, volume -----
     def toggle_shuffle(self):
@@ -881,6 +918,10 @@ class PlayerTab(QWidget):
         self._eq_timer.stop()
         self._save_volume()
         self._save_eq()
+        if self.mini is not None:                   # a window of its own: it would outlive the main window
+            self.mini.close()
+            self.mini.deleteLater()
+            self.mini = None
         if self.audio is not None:
             self.audio.close()
 

@@ -87,3 +87,19 @@ def test_quit_from_the_tray_closes_a_hidden_window_and_ends_the_app(qtbot, monke
     assert quits == [1]
     assert window.tray is None
     assert QApplication.instance().quitOnLastWindowClosed()
+
+
+def test_the_tray_menu_opens_the_mini_player_and_its_button_brings_the_window_back(qtbot, monkeypatch):
+    window = tray_window(qtbot, monkeypatch)
+    window.show()
+    window.hide()                                           # closed to the tray
+    entries = {action.text(): action for action in window.tray.menu.actions()}
+    entries['Mini player'].trigger()                        # (V7.55)
+    player = window.tool_widgets['player']
+    qtbot.waitExposed(player.mini)
+    assert player.mini.isVisible() and not window.isVisible()
+    player.mini.full_button.click()
+    assert window.isVisible() and window.tabs.currentWidget() is player and not player.mini.isVisible()
+    assert window.focusWidget() in (None, window)            # no button with a keyboard ring
+    window.tray.remove()
+    window.tray = None

@@ -89,6 +89,7 @@ QLabel[role="big"] {{ font-size: 14pt; }}
 QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 12pt; }}
 QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
 QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
+QLabel[role="strong"] {{ font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
 QLabel[role="dim"] {{ color: {p['muted']}; }}
 QLabel[role="error"] {{ color: {p['danger']}; }}

@@ -129,6 +129,16 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 - Left out on purpose: spectrum analysers, curve graphs, glow, gradients, knobs and LED-style
   meters.
 
+**Mini player (V7.55; research 11 December 2026).** Looked at: the Windows 11 Media Player (Ctrl+M, a small always-on-top
+window, controls shown over the cover), Apple Music's MiniPlayer (⇧⌘M "Switch to MiniPlayer"; keep-on-top is a setting;
+it remembers its place), Spotify's desktop miniplayer (a floating always-on-top window); foobar2000 and MusicBee leave
+it to layouts and skins. Chosen: one fixed size (380 px wide, about 120 tall), always on top (a mini player that can
+fall behind is only a small window), the system's own title bar (dragging and closing work as everywhere else, no
+custom chrome), its place remembered, off the taskbar and Dock (part of the app, not a second app). Same palette and
+roles as the page: a 72 px cover, the title in the `strong` role (600 weight), the artist dim, teal Play/Pause as the
+only filled button, the drawn line icons, the page's seek bar. Left out: shuffle/repeat and the EQ (the full window
+has them), controls shown only on hover (harder to find and to use with the keys), a see-through or frameless window.
+
 ### Motion (V5.2)
 
 **Research (December 2026, five sources):** [NN/g, "Executing UX Animations: Duration and Motion"](https://www.nngroup.com/articles/animation-duration/)
