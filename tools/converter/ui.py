@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu,
+from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
                                QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from core import safety, theme
@@ -15,11 +15,13 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, open_folder, page, set_role, show_file
+from core.widgets import (PROGRESS_ROLE, EmptyHint, ProgressCellDelegate, add_shortcut, button, label, open_folder, page,
+                          set_role, show_file)
 
 from . import logic
 
 COLUMNS = ['Source file', 'Audio stream', 'Status / output']
+STATUS = 2
 
 
 class _Relay(QObject):
@@ -55,12 +57,15 @@ class ConverterTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         top.addWidget(self.clear_button)
+        top.add_stretch()                   # the page's own tool, quiet on the right (redesign step 6)
         top.addWidget(button('Capabilities', self.show_capabilities, 'ghost',
                              'Every audio encoder and container your FFmpeg offers.'))
         layout.addLayout(top)
 
         self.table = FolderTree(COLUMNS, 'Files to convert')
-        self.columns = Columns(self.table, COLUMNS, widths={1: 260}, identity=(0,), key=('converter', 'hidden_columns'))
+        self.table.setItemDelegateForColumn(STATUS, ProgressCellDelegate(self.table))     # each row's own thin bar
+        self.columns = Columns(self.table, COLUMNS, widths={1: 260, STATUS: 240}, identity=(0,),
+                               key=('converter', 'hidden_columns'))      # Status: room for its text and bar
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -86,11 +91,15 @@ class ConverterTab(QWidget):
         # ----- format -----
         # UX-15: the preset and the controls that apply to it; the encoder, container and extension only under
         # "Advanced options" (shown with the Advanced preset). Each label sits with its control in a row that wraps,
-        # so nothing is cut off on a small window.
-        box = QGroupBox('Output format')
+        # so nothing is cut off on a small window. Redesign step 6: one labelled strip ("Convert to", then the rest
+        # with dim names), not a titled box around a box.
+        box = QFrame()
+        box.setProperty('role', 'panel')
+        box.setAccessibleName('Output format')
         self.form = box
         form = QVBoxLayout(box)
-        form.setSpacing(10)
+        form.setContentsMargins(12, 10, 12, 10)
+        form.setSpacing(8)
         self.preset = QComboBox()
         self.preset.setMinimumWidth(170)
         self.encoder = QComboBox()
@@ -124,7 +133,7 @@ class ConverterTab(QWidget):
             row = QHBoxLayout(holder)
             row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(8)
-            name = label(text)
+            name = label(text, 'strong' if key == 'preset' else 'dim')
             name.setBuddy(control)
             control.setAccessibleName(text)
             row.addWidget(name)
@@ -133,7 +142,7 @@ class ConverterTab(QWidget):
             return holder
 
         basic = FlowRow(spacing=16)
-        for key, text, control in (('preset', 'Preset', self.preset), ('mode', 'Rate control', self.mode),
+        for key, text, control in (('preset', 'Convert to', self.preset), ('mode', 'Rate control', self.mode),
                                    ('amount', 'Bitrate (kbps)', self.amount), ('bits', 'PCM bit depth', self.bits),
                                    ('rate', 'Sample rate (Hz)', self.rate), ('channels', 'Channels', self.channels)):
             basic.addWidget(pair(key, text, control))
@@ -327,6 +336,24 @@ class ConverterTab(QWidget):
             widget.setEnabled(not self._busy)
         self.cancel_button.setVisible(self._busy)
         self._update_result_buttons()
+        self._update_start_text()
+
+    def _to_convert(self, settings=None) -> list[int]:
+        """The rows Convert works on: the selected ones, or every file not yet converted with these settings."""
+        rows = self._selected_rows()
+        if rows:
+            return rows
+        if settings is None:
+            try:
+                settings = logic.build_settings(self.choice())
+            except MultitoolError:          # Convert itself will say what to fix; count every file meanwhile
+                return list(range(len(self.items)))
+        return [row for row, item in enumerate(self.items) if not self._already_made(item, settings)]
+
+    def _update_start_text(self):
+        """The main button says what it will do: "Convert 3 files" (redesign step 6)."""
+        count = len(self._to_convert()) if self.items else 0
+        self.start_button.setText(f'Convert {count} file{"" if count == 1 else "s"}' if count else 'Convert')
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -419,6 +446,7 @@ class ConverterTab(QWidget):
 
     def _selection_changed(self):
         self._update_result_buttons()
+        self._update_start_text()
         rows = self._selected_rows()
         self.stream_box.clear()
         item = self.items[rows[0]] if len(rows) == 1 else None
@@ -528,18 +556,16 @@ class ConverterTab(QWidget):
             control = self.fields.get(error.field, (None, None, None))[2]
             if control is not None and control.isVisible():
                 control.setFocus(Qt.FocusReason.OtherFocusReason)
-            self._say('Check the setting marked under “Output format”.', error=True)
+            self._say('Check the setting marked under “Convert to”.', error=True)
             return
         except MultitoolError as error:
             QMessageBox.warning(self, 'Check the settings', str(error))
             return
-        rows = self._selected_rows()
-        if not rows:            # nothing selected: every file not yet converted with exactly these settings
-            rows = [row for row, item in enumerate(self.items) if not self._already_made(item, settings)]
-            if not rows:
-                self._say('Every file in the list is already converted with these settings. Select files to convert '
-                          'them again.')
-                return
+        rows = self._to_convert(settings)   # nothing selected: every file not yet converted with exactly these settings
+        if not rows:
+            self._say('Every file in the list is already converted with these settings. Select files to convert '
+                      'them again.')
+            return
         items = [self.items[r] for r in rows]
         guard = self.ctx.guard()
         engine = self.engine
@@ -560,11 +586,23 @@ class ConverterTab(QWidget):
         for row in rows:
             self._song(row).setText(2, 'Waiting')
             self._song(row).setForeground(2, QColor(theme.TEXT))
+            self._song(row).setData(STATUS, PROGRESS_ROLE, 0)
         self.running = items
         self.job = self.ctx.jobs.submit(f'Convert {len(items)} file(s) to {settings.extension.upper()}', 'Convert',
                                         work, on_done=self._converted)
         self._set_busy(True)
         self._say(f'Converting {len(items)} file(s)…')
+
+    @staticmethod
+    def _progress(text: str, before):
+        """A row's bar from its status: 0 while waiting, the percent while converting (kept while ffmpeg cannot say),
+        none once the file is done, failed or cancelled."""
+        if text == 'Waiting':
+            return 0
+        if text.startswith('Converting'):
+            number = text.removeprefix('Converting').strip().rstrip('%')
+            return float(number) if number.replace('.', '', 1).isdigit() else (before or 0)
+        return None
 
     @staticmethod
     def _already_made(item, settings) -> bool:
@@ -575,12 +613,14 @@ class ConverterTab(QWidget):
         item, settings = made
         item.output, item.made_with = path, settings
         self._update_result_buttons()
+        self._update_start_text()
 
     def _row_status(self, row, text):
         if 0 <= row < len(self.items):
             song = self._song(row)
             song.setText(2, text)
             song.setToolTip(2, text)
+            song.setData(STATUS, PROGRESS_ROLE, self._progress(text, song.data(STATUS, PROGRESS_ROLE)))
             if text.startswith('Failed'):
                 song.setForeground(2, QColor(theme.ERROR))
             elif text.startswith(logic.WARNING_STATUS):
@@ -613,6 +653,7 @@ class ConverterTab(QWidget):
                 if song is not None:
                     song.setText(2, 'Not converted (cancelled)' if text == 'Waiting' else 'Cancelled')
                     song.setToolTip(2, song.text(2))
+                    song.setData(STATUS, PROGRESS_ROLE, None)
         self._update_result_buttons()
         cancelled = self.job is not None and self.job.state == 'Cancelled'
         reason = 'Cancelled' if cancelled else f'Stopped: {(self.job.error if self.job else "") or "the job failed"}'

@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.1.0 (11 December 2026, redesigned Download page).
+Last updated: v.8.1.0 (11 December 2026, redesign step 6: list pages, rounded menus, animations).
 
 ---
 
@@ -132,12 +132,14 @@ audio-multitool/
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
-│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists)
+│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists and
+│   │                        menus, their opening animation, buttons' hover fade)
 │   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
-│   │                        SettingRow/FoldRow/SettingGroup); wrapping button rows (add_stretch: right-hand part);
-│   │                        resizable/hideable columns
+│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate); wrapping button rows
+│   │                        (add_stretch: right-hand part); resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
-│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
+│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
+│   │                        (page change), popup_in (menus and drop-down lists opening)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
@@ -159,7 +161,8 @@ audio-multitool/
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
                              palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
                              Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
-                             the Download page's layout is in tools/downloader/tests/test_page_layout.py
+                             each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
+                             Library, Convert, BPM & Key)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -281,11 +284,17 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
-- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
+- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
+  fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
+  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`).
+- List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
+  `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
+  ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
 - **Redesign in progress:** `docs/redesign-plan.md` (steps 1-5 built in v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
   and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
-  Download ▾, "More options ›" folding out (remembered), one Open folder ▾. Next is Library & Tags, Convert, BPM & Key);
+  Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
+  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations. Next is the icon);
   target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
@@ -333,7 +342,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `selftest.SUITES`; update this file, README and CHANGELOG.
 - **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
   `settings.current().section/update_section('<tool>')`.
-- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`EDITOR_ROWS` +
+- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
+  and a cell in `LibraryTab.editor_cells` +
   tests in `tests/test_tags.py`.
 - **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
   `tests/test_controls.py`) and update the measured values in `docs/design.md`.

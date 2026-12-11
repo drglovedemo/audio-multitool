@@ -271,6 +271,80 @@ class RowDelegate(QStyledItemDelegate):
         return QSize(size.width(), max(size.height(), self.row_height))
 
 
+PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 20     # a cell's progress 0-100 for ProgressCellDelegate; None hides it
+
+
+class ProgressCellDelegate(RowDelegate):
+    """A cell that shows a thin progress bar beside its text while it has a ``PROGRESS_ROLE`` value (Convert's status:
+    "Converting 40%" and its own bar, redesign step 6). The bar sits on the right; in a cell too narrow for both it
+    runs along the bottom instead, so the text is never covered."""
+
+    BAR = 110       # px: the bar's width when there is room
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        value = index.data(PROGRESS_ROLE)
+        if value is None:
+            return
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor
+        from . import theme
+        rect = option.rect
+        text = option.fontMetrics.horizontalAdvance(str(index.data() or '')) + 24
+        width = min(self.BAR, rect.width() // 3)
+        if rect.width() - width - 10 >= text:
+            bar = QRectF(rect.right() - 10 - width, rect.center().y() - 2, width, 4)
+        else:
+            bar = QRectF(rect.left() + 6, rect.bottom() - 4, max(0, rect.width() - 12), 3)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(theme.BORDER))
+        painter.drawRoundedRect(bar, 2, 2)
+        done = max(0.0, min(100.0, float(value))) / 100
+        if done:
+            painter.setBrush(QColor(theme.PRIMARY))
+            painter.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * done, bar.height()), 2, 2)
+        painter.restore()
+
+
+class TagDelegate(RowDelegate):
+    """Shows a cell's text as a small outlined tag (BPM & Key's Camelot codes, redesign step 6). The text keeps the
+    cell's own colour (dim when unsure); a cell without a value ("—" or empty) stays plain text."""
+
+    PLAIN = ('', '—')
+
+    def paint(self, painter, option, index):
+        text = str(index.data() or '')
+        if text in self.PLAIN:
+            super().paint(painter, option, index)
+            return
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPen
+        from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
+        from . import theme
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ''                                          # the row's background and selection only
+        widget = option.widget
+        (widget.style() if widget else QApplication.style()).drawControl(
+            QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        metrics = option.fontMetrics
+        height = metrics.height() + 2
+        tag = QRectF(option.rect.left() + 6, option.rect.center().y() - height / 2 + 0.5,
+                     metrics.horizontalAdvance(text) + 14, height)
+        foreground = index.data(Qt.ItemDataRole.ForegroundRole)
+        colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.TEXT)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(theme.BORDER), 1))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(tag, height / 2, height / 2)
+        painter.setPen(colour)
+        painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
+
+
 def style_table(view, row_height: int = 30):
     """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection.
     Also used for tree lists (folders that open), which have no row numbers or grid to hide."""

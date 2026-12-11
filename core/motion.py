@@ -20,6 +20,9 @@ from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 QUICK = 150                     # ms: small things (a control fading in)
 NORMAL = 200                    # ms: a panel or a picture
 LONG = 250                      # ms: the largest movement (a drawer)
+HOVER = 100                     # ms: a button's colours when the mouse comes or goes (redesign step 6)
+MENU = 120                      # ms: a menu or drop-down list opening: fades in and moves 4 px
+PAGE = 160                      # ms: a page coming in: fades in and rises 6 px
 EASING = QEasingCurve.Type.OutCubic     # fast start, gentle stop; never past the end
 SETTING = 'animations'          # settings key (default on)
 ENV = 'AUDIO_MULTITOOL_MOTION'  # 'off' or 'on': overrides the setting (tests)
@@ -110,3 +113,67 @@ def fade_in(widget: QWidget, *, duration: int = QUICK, key: str = 'fade'):
         widget.setGraphicsEffect(effect)
     return tween(widget, key, effect.opacity(), 1.0, effect.setOpacity, duration=duration,
                  done=lambda: widget.setGraphicsEffect(None))
+
+
+_page_ends: dict[int, object] = {}       # id(owner) -> how to finish its page animation at once
+
+
+def page_in(page: QWidget, *, owner: QObject | None = None, rise: int = 6, duration: int = PAGE, also=()):
+    """A page that was just switched to fades in while rising ``rise`` px into place (``also``: more widgets that
+    fade with it, the page title). One at a time per ``owner`` (the page stack): switching again first finishes the
+    page before at once. The opacity effects are removed at the end: they would slow tables down."""
+    owner = owner if owner is not None else page
+    finish = _page_ends.pop(id(owner), None)
+    stop(owner, 'page')
+    if finish is not None:
+        finish()
+    if not enabled():
+        return None
+    widgets = [page, *also]
+    effects = []
+    for widget in widgets:
+        effect = QGraphicsOpacityEffect(widget)
+        effect.setOpacity(0.0)
+        widget.setGraphicsEffect(effect)
+        effects.append(effect)
+    home = page.pos()
+
+    def step(value):
+        try:
+            for effect in effects:
+                effect.setOpacity(value)
+            page.move(home.x(), home.y() + round(rise * (1 - value)))
+        except RuntimeError:                    # a page or its effect went away meanwhile
+            pass
+
+    def done():
+        _page_ends.pop(id(owner), None)
+        try:
+            for widget, effect in zip(widgets, effects):
+                if widget.graphicsEffect() is effect:
+                    widget.setGraphicsEffect(None)
+            page.move(home)
+        except RuntimeError:
+            pass
+    _page_ends[id(owner)] = done
+    return tween(owner, 'page', 0.0, 1.0, step, duration=duration, done=done)
+
+
+def popup_in(window: QWidget, *, up: bool = False, distance: int = 4, duration: int = MENU):
+    """A menu or drop-down list that is opening fades in while moving ``distance`` px towards where it opens (down for
+    one that drops down, up for one that opens above its button). Call it when the window is shown."""
+    stop(window, 'popup')
+    if not enabled():
+        return None
+    home = window.pos()
+    offset = distance if up else -distance
+
+    def step(value):
+        window.setWindowOpacity(value)
+        window.move(home.x(), home.y() + round(offset * (1 - value)))
+
+    def done():
+        window.setWindowOpacity(1.0)
+        window.move(home)
+    step(0.0)
+    return tween(window, 'popup', 0.0, 1.0, step, duration=duration, done=done)
