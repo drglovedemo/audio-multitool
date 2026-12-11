@@ -16,7 +16,7 @@ import traceback
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from core import __version__
+from core import __version__, shown_version
 from core.errors import MultitoolError
 from core.jobs import CANCELLED, DONE, Job
 from core.toolkit import Context
@@ -71,7 +71,7 @@ class Updates(QObject):
         if started:
             self.message = texts.STATUS_UPDATED.format(old=started.get('from'), new=__version__)
             self.message_role = 'ok'
-            self._set_note(texts.NOTE_UPDATED.format(version=__version__))
+            self._set_note(texts.NOTE_UPDATED.format(version=shown_version()))
             self.ctx.log(self.message)
         result = swap.take_result()
         if result is not None:

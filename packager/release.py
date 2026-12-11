@@ -41,9 +41,11 @@ def tree(commit: str) -> str:
 
 def notes(version: str) -> str:
     text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
-    start = text.find(f'## V{version} ')
+    start = text.find(f'## v.{version} ')                 # semver entries (8.0.0 on); older ones were "## V7.75 "
     if start < 0:
-        sys.exit(f'CHANGELOG.md has no entry for V{version}.')
+        start = text.find(f'## V{version} ')
+    if start < 0:
+        sys.exit(f'CHANGELOG.md has no entry for v.{version}.')
     body = text[text.index('\n', start) + 1:]
     return body.split('\n---', 1)[0].strip() + '\n'
 
@@ -88,7 +90,7 @@ def main() -> None:
             sys.exit(f'The Mac download has no {mac.name}.')
         zip_windows(work / 'win', windows)
         (work / 'notes.md').write_bytes(notes(version).encode('utf-8'))
-        run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool {version}',
+        run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
             '--notes-file', str(work / 'notes.md'), '--prerelease', str(windows), str(mac), retries=2)
 
     listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)

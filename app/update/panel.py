@@ -5,7 +5,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QGroupBox, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser
 
-from core import __version__
+from core import __version__, shown_version
 from core.widgets import button, keep_until_closed, label, set_role
 
 from . import releases, runner, texts
@@ -26,7 +26,7 @@ class UpdatesBox(QGroupBox):
         super().__init__(texts.GROUP_TITLE, parent)
         self.updates = updates
         grid = QGridLayout(self)
-        self.version = label(texts.THIS_VERSION.format(version=__version__))
+        self.version = label(texts.THIS_VERSION.format(version=shown_version()))
         grid.addWidget(self.version, 0, 0)
         self.status = label('', 'dim', True)
         grid.addWidget(self.status, 0, 1, 1, 3)

@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 
 from app.update import prepare, releases, runner, swap, texts, where
-from core import __version__, system
+from core import __version__, shown_version, system
 from core.errors import Cancelled
 from core.proc import CancelToken
 
@@ -708,7 +708,7 @@ def test_after_an_update_the_new_version_confirms_and_says_so(qtbot, isolated_se
     updates = window.settings_page.updates
     updates.after_update()
     assert marker.read_text() == __version__
-    assert window.bottom_bar.note.text() == texts.NOTE_UPDATED.format(version=__version__)
+    assert window.bottom_bar.note.text() == texts.NOTE_UPDATED.format(version=shown_version())
     assert window.settings_page.updates_box.status.text() == texts.STATUS_UPDATED.format(old='7.0', new=__version__)
 
 
