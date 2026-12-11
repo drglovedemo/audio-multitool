@@ -284,8 +284,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Commit messages start with the version (`V2.7: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
   without asking; never merge a red run. Doc-only changes merge without waiting for the run.
-- **Releases:** each new version on `main` becomes a GitHub release `V<version>` (Windows and Mac zips from its green
-  Build apps run, CHANGELOG entry as notes, pre-release below 1.0): github.com/drglovedemo/audio-multitool/releases.
+- **Releases:** each new version on `main` becomes a GitHub release `V<version>` made by `packager/release.py` from a
+  green Build apps run with the same files (the branch's when `main` did not move): `docs/packaging.md` section 5.1.
 - Line endings **LF** (`.gitattributes`); Python's `write_text` on Windows writes CRLF, so write bytes.
 - **Package versions:** change `requirements-lock.txt` (and `packager/requirements-build.txt`) together with
   requirements.txt, as in `docs/packaging.md` section 1; GitHub's tests and builds must pass on both systems.
