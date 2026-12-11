@@ -16,6 +16,7 @@ class FlowRow(QLayout):
         super().__init__(parent)
         self._items: list = []
         self._align = align
+        self._right_from: int | None = None             # items from this one on sit against the right edge
         self.setSpacing(spacing)
         self.setContentsMargins(0, 0, 0, 0)
 
@@ -26,6 +27,11 @@ class FlowRow(QLayout):
     def addWidget(self, widget):                            # noqa: N802 (Qt's name)
         self.addChildWidget(widget)
         self.addItem(QWidgetItem(widget))
+
+    def add_stretch(self):
+        """The items added after this sit against the right edge of their line (a page's main button), the ones
+        before against the left; when a line is too narrow they wrap like the rest."""
+        self._right_from = len(self._items)
 
     def count(self):
         return len(self._items)
@@ -84,12 +90,21 @@ class FlowRow(QLayout):
         y = area.y()
         for line in lines:
             height = max(i.sizeHint().height() for i in line)
-            total = sum(i.sizeHint().width() for i in line) + self.spacing() * (len(line) - 1)
-            x = area.x() + (area.width() - total if self._align == 'right' else 0)
-            for item in line:
-                hint = item.sizeHint()
-                if move:
-                    item.setGeometry(QRect(QPoint(x, y + (height - hint.height()) // 2), hint))
-                x += hint.width() + self.spacing()
+            for part, right in self._parts(line):
+                total = sum(i.sizeHint().width() for i in part) + self.spacing() * (len(part) - 1)
+                x = area.x() + (area.width() - total if right else 0)
+                for item in part:
+                    hint = item.sizeHint()
+                    if move:
+                        item.setGeometry(QRect(QPoint(x, y + (height - hint.height()) // 2), hint))
+                    x += hint.width() + self.spacing()
             y += height + self.spacing()
         return (y - self.spacing() - area.y() if lines else 0) + margins.top() + margins.bottom()
+
+    def _parts(self, line: list) -> list[tuple[list, bool]]:
+        """A line's items as (items, against the right edge?) groups."""
+        if self._right_from is None:
+            return [(line, self._align == 'right')]
+        right = [i for i in line if self._items.index(i) >= self._right_from]
+        left = [i for i in line if i not in right]
+        return [(part, side) for part, side in ((left, False), (right, True)) if part]

@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.1.0 (11 December 2026, redesigned Settings page and the Status bar setting).
+Last updated: v.8.1.0 (11 December 2026, redesigned Download page).
 
 ---
 
@@ -133,15 +133,16 @@ audio-multitool/
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
 │   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists)
-│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, SettingRow/FoldRow/SettingGroup);
-│   │                        wrapping button rows; resizable/hideable columns
+│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
+│   │                        SettingRow/FoldRow/SettingGroup); wrapping button rows (add_stretch: right-hand part);
+│   │                        resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup)
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup)
 │   ├── converter/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
@@ -157,7 +158,8 @@ audio-multitool/
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
                              palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
-                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J)
+                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
+                             the Download page's layout is in tools/downloader/tests/test_page_layout.py
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -275,14 +277,16 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
   fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open). Settings-style pages use
   `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
-  `FoldRow` folds out more rows), never one box per setting.
+  `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
+  button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-4 built in v.8.1.0: palette and controls; the Player's
+- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-5 built in v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
-  and the band buttons; the sidebar panel; the Settings page and the Status bar setting. Next is Download); target look
-  in `docs/mockups/redesign.html`.
+  and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
+  Download ▾, "More options ›" folding out (remembered), one Open folder ▾. Next is Library & Tags, Convert, BPM & Key);
+  target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 
