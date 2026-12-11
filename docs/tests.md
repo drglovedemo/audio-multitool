@@ -5,6 +5,20 @@
 
 ## 12. Tests
 
+- v.8.2.0, the redesign's last animations (branch `codex/animations`): in `tests/test_motion.py` 4 (a new row covered at
+  first, its cell widget too, part-way at half time and fully shown at the end with the layer deleted (pixel); rows
+  added mid-fade join it and the first carries on; 300 rows at once fade only the first 60; nothing moves without
+  motion, while the list is hidden or just after start-up); in `tests/test_controls.py` 2 (text, drop-down and number
+  boxes' hover outline at each step and at the end (pixel), not over a focused box, nothing without motion; tooltips
+  see-through with a round corner (pixel)); `tools/player/tests/test_levels.py` (3: the bars' movement sampled at the
+  start, half-way, the top and back; moving while playing, standing still where they were when paused (pixel); the
+  timer only while playing, shown and with motion on); `test_big_view.py`: the play controls in the middle in both
+  views; each list page's `test_page_layout.py`: added files fade in (Library, Convert, BPM & Key through their real
+  loading; Download's row and its progress bar). Local Windows full run: **1219 passed, 18 skipped, 1 failed** in 127 s:
+  the start check saw 8.1.0 because the version was raised to 8.2.0 while the run was going; re-run afterwards with
+  the changed areas (packaging, motion, controls, the Player, the four page layouts): **556 passed**. **By eye:** a
+  picture of the Player's list with the level marks and the centred controls, and of a tooltip (test fonts only).
+  **Not checked:** the movement by eye in the real app, real mouse hover, a real Mac.
 - v.8.1.0 redesign step 7, the app icon: new `tests/test_icon.py` (13, one Mac-only): every size is square with see-through
   rounded corners and a filled body, `app_icon()` holds 16-256 px, four bars and the dot in the text colour at 32 px
   and up, three bars and nothing light at 16/20/24 px (pixel), colours from the palette, the .ico holds every size in

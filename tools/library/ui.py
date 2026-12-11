@@ -23,8 +23,8 @@ from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
-from core.widgets import (EmptyHint, MenuButton, RowDelegate, add_shortcut, button, confirm, label, page, set_role,
-                          show_file, style_table)
+from core.widgets import (EmptyHint, MenuButton, RowDelegate, add_shortcut, button, confirm, fade_new_rows, label, page,
+                          set_role, show_file, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -547,6 +547,7 @@ class LibraryTab(QWidget):
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.view.setItemDelegate(ChangedRowDelegate(self.view))
+        fade_new_rows(self.view)                # added files fade in (v.8.2.0)
         header = self.view.header()
         header.setSectionsMovable(False)
         header.ensurePolished()     # header text in the app's font, so its width can be measured

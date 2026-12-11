@@ -11,7 +11,7 @@ import threading
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
                                QVBoxLayout, QWidget)
@@ -28,6 +28,7 @@ from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, icon
 from .eq_ui import EqPanel
+from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .nowplaying import CoverView, LinesLabel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
@@ -187,11 +188,16 @@ class PlayerTab(QWidget):
         self.play_button.setAccessibleName('Play')
         self.next_button = self._icon_button('next', 'Next song', self.next)
         self.repeat_button = self._icon_button('repeat', 'Repeat', self.cycle_repeat)
-        transport.addStretch()
+        # the buttons sit in the middle of the page, under the cover and title (v.8.2.0): the room on their left and
+        # the volume part on their right get equal shares (stretch 1 each), so the volume no longer pushes them left
+        transport.addWidget(QWidget(), 1)
         for widget in (self.shuffle_button, self.previous_button, self.play_button, self.next_button,
                        self.repeat_button):
             transport.addWidget(widget)
-        transport.addStretch()
+        volume = QHBoxLayout()
+        volume.setSpacing(4)
+        volume.addStretch()
+        transport.addLayout(volume, 1)
         self.volume_icon = QLabel()
         self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 18))
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
@@ -201,8 +207,8 @@ class PlayerTab(QWidget):
         self.volume_slider.setToolTip('Volume of the Player. Your computer\'s own volume still applies.')
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
-        transport.addWidget(self.volume_icon)
-        transport.addWidget(self.volume_slider)
+        volume.addWidget(self.volume_icon)
+        volume.addWidget(self.volume_slider)
         layout.addLayout(transport)
 
         # seek bar
@@ -237,6 +243,8 @@ class PlayerTab(QWidget):
                                key=('player', 'hidden_columns'))
         self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))
+        self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
+        self.table.setItemDelegateForColumn(TITLE, LevelDelegate(self.table, self.levels))
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
             add_shortcut(self.table, keys, self._play_current).setContext(Qt.ShortcutContext.WidgetShortcut)
@@ -421,7 +429,8 @@ class PlayerTab(QWidget):
 
     def _mark_song(self, song, track):
         playing = track is self.queue.current
-        song.setIcon(TITLE, icon('play', theme.PRIMARY, 14) if playing else QIcon())
+        song.setIcon(TITLE, still_icon() if playing else QIcon())     # LevelDelegate makes the marks move
+        song.setData(TITLE, LEVEL_ROLE, True if playing else None)
         why = self._failed.get(id(track))
         for column in range(len(COLUMNS)):
             font = song.font(column)
@@ -430,6 +439,10 @@ class PlayerTab(QWidget):
             song.setForeground(column, QColor(theme.ERROR if why and column == TITLE else
                                               theme.DIM if column != TITLE and not playing else theme.TEXT))
         song.setToolTip(TITLE, why or str(track.path))
+
+    def _playing_cell(self) -> QModelIndex:
+        song = self.table.song_for(self.queue.current) if self.queue.current is not None else None
+        return self.table.indexFromItem(song, TITLE) if song is not None else QModelIndex()
 
     def _mark_folders(self):
         """A folder row shows the play mark while the playing song is inside it (it may be closed)."""
@@ -605,6 +618,7 @@ class PlayerTab(QWidget):
     # ----- what the engine tells us -----
     def _state_changed(self, state: str):
         self.state = state
+        self.levels.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
             if self.status.text().startswith('Connecting'):

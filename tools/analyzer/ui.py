@@ -17,7 +17,8 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import EmptyHint, TagDelegate, add_shortcut, button, label, open_folder, page, show_file
+from core.widgets import (EmptyHint, TagDelegate, add_shortcut, button, fade_new_rows, label, open_folder, page,
+                          show_file)
 
 from . import logic
 
@@ -110,6 +111,7 @@ class AnalyzerTab(QWidget):
         self.columns = Columns(self.table, COLUMNS, widths={BPM: 90, KEY: 120, CAMELOT: 90, NOTES: 220},
                                identity=(FILE,), key=('analyzer', 'hidden_columns'))
         self.table.setItemDelegateForColumn(CAMELOT, TagDelegate(self.table))     # codes as small outlined tags
+        fade_new_rows(self.table)                                                 # added songs fade in
         self.table.headerItem().setToolTip(
             CAMELOT, 'DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number '
                      '(8A–8B), mix well.')

@@ -93,3 +93,18 @@ def test_each_row_shows_its_own_thin_progress_bar(qtbot, loaded):
     tab._row_status(1, 'Done → tone.flac')
     tab._row_status(0, 'Failed: no audio')
     assert songs[1].data(ui.STATUS, PROGRESS_ROLE) is None and songs[0].data(ui.STATUS, PROGRESS_ROLE) is None
+
+
+def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
+    """v.8.2.0: the rows of added files fade in (core.widgets.RowFadeIn), with the progress-bar cells kept."""
+    from PySide6.QtCore import QObject
+    from core import motion, widgets
+    monkeypatch.setenv(motion.ENV, 'on')
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
+    [fade] = tab.table.findChildren(QObject, 'RowFadeIn')
+    began = []
+    tab.table.model().rowsInserted.connect(lambda *_: began.append(motion.running(fade, 'rows') is not None))
+    tab.load([sources / 'tone.mp3', sources / 'tone.flac'])
+    qtbot.waitUntil(lambda: not tab.busy() and len(tab.items) == 2, timeout=20000)
+    assert len(began) == 2 and all(began)
+    qtbot.waitUntil(lambda: fade._veil is None)

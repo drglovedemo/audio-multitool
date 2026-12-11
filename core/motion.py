@@ -1,9 +1,10 @@
 """Restrained animation (V5.2): one place for durations, the easing curve, the on/off check and small helpers.
 
 Rules (docs/design.md, "Motion"): only to remove a visible jump (something appearing, disappearing or moving);
-120-250 ms; ease-out with no overshoot or bounce; never looping or idle; no glow, pulse or shimmer; never what the person is
-dragging; never at start-up. An animation that is interrupted (pressing a toggle quickly twice) starts again from where the
-first one had got to and always ends in the right final state.
+120-250 ms; ease-out with no overshoot or bounce; never looping or idle (one exception: the Player's level marks move
+while a song plays, ``tools/player/levels.py``); no glow, pulse or shimmer; never what the person is dragging; never at
+start-up. An animation that is interrupted (pressing a toggle quickly twice) starts again from where the first one had
+got to and always ends in the right final state.
 
 ``enabled()`` is False when the owner switched "Use animations" off in Settings, when the computer asks for reduced motion
 (Qt's ``QAccessibilityHints.motionPreference``, macOS and Windows), or while tests run (``AUDIO_MULTITOOL_MOTION=off``, set

@@ -501,8 +501,10 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
 Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat, then the volume slider); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
-Artist, Album, Length). The playing song is bold with a teal play mark, which also appears on its folder row. A song that failed is red with
+next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume slider on the right); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+Artist, Album, Length). The playing song is bold with three amber level marks beside its title (v.8.2.0,
+`levels.py`: `LevelDelegate` draws them in the title cell's icon room, `LevelClock` moves them while playing and the
+list shows, with motion on; still otherwise); its folder row shows the play mark. A song that failed is red with
 the reason as a tooltip. The page ends with a status line. Play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.

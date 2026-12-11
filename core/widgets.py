@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
@@ -394,6 +395,171 @@ class EmptyHint(QLabel):
     def refresh(self, *_):
         self.setGeometry(self.view.viewport().rect().adjusted(40, 0, -40, 0))
         self.setVisible(self.view.model().rowCount() == 0)
+
+
+# ---------- new rows fade in (v.8.2.0) ----------
+
+ROW_FADE_MS = 200       # new list rows fade in (docs/redesign-plan.md, "Animations")
+ROW_FADE_MAX = 60       # rows fading at once: more arriving together (a folder of hundreds) simply appear
+ROW_FADE_QUIET = 2.0    # seconds after the app started in which new rows simply appear (never at start-up)
+_STARTED = time.monotonic()
+
+
+class _RowVeil(QWidget):
+    """The see-through layer of ``RowFadeIn``: covers each new row with the list's own background colour, less and
+    less. It lies over the whole list (above the cells' own widgets, such as Download's progress bars) and ignores the
+    mouse."""
+
+    def __init__(self, fade: RowFadeIn):
+        super().__init__(fade.view.viewport())
+        self.fade = fade
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def paintEvent(self, event):                # noqa: N802 (Qt's name)
+        from PySide6.QtGui import QColor, QPainter
+        painter = QPainter(self)
+        offset = self.pos()
+        for band, cover in self.fade.bands():
+            colour = QColor(self.fade.colour)
+            colour.setAlphaF(cover)
+            painter.fillRect(band.translated(-offset), colour)
+
+
+class RowFadeIn(QObject):
+    """New rows of a list fade in over 200 ms when files are added (v.8.2.0: Library, Convert, BPM & Key, Download).
+
+    It works with any list and whatever its delegates and ``drawRow`` paint (Library's unsaved-row tint and edge,
+    Convert's progress bars, the Camelot tags, Download's cell widgets): the rows are drawn as always, and a short-lived
+    ``_RowVeil`` covers each new row with the list's background colour, from fully to not at all. That looks exactly
+    like the row's opacity rising from 0 to 1 over the empty list. More rows arriving during a fade join it, and the
+    rows already fading carry on from where they had got to.
+
+    Only while the list is on screen, with motion on (``core.motion``) and not in the first seconds after start-up; at
+    most ``ROW_FADE_MAX`` rows at a time (the rest appear at once, so hundreds of rows cost nothing). Once it ends
+    nothing is left: the layer is deleted and the rows forgotten; only a quick check per added row remains."""
+
+    def __init__(self, view):
+        super().__init__(view)
+        from . import theme
+        self.setObjectName('RowFadeIn')
+        self.view = view
+        self.colour = theme.PALETTE['background']      # the empty list's colour (item views in theme.QSS)
+        self._rows: list = []         # (QPersistentModelIndex, how much of the row showed when this fade began)
+        self._value = 0.0             # how far the fade has got (0-1, eased)
+        self._veil: _RowVeil | None = None
+        view.model().rowsInserted.connect(self._inserted)
+
+    # ----- rows coming -----
+    def _inserted(self, parent, first, last):
+        if len(self._rows) >= ROW_FADE_MAX or not self.view.isVisible():
+            return
+        from . import motion
+        if time.monotonic() - _STARTED < ROW_FADE_QUIET or not motion.enabled():
+            return
+        from PySide6.QtCore import QPersistentModelIndex
+        under_way = motion.running(self, 'rows') is not None
+        if under_way and self._value > 0:           # the rows already fading carry on from where they are
+            self._rows = [(row, self.shown(start)) for row, start in self._rows if row.isValid()]
+        model = self.view.model()
+        last = min(last, first + ROW_FADE_MAX - len(self._rows) - 1)
+        self._rows += [(QPersistentModelIndex(model.index(number, 0, parent)), 0.0)
+                       for number in range(first, last + 1)]
+        if not under_way or self._value > 0:        # (rows added before the first frame simply join that fade)
+            self._start()
+
+    def _start(self):
+        from . import motion
+        self._value = 0.0
+        if self._veil is None:
+            self._veil = _RowVeil(self)
+            self._veil.setGeometry(self.view.viewport().rect())
+            self._veil.show()
+            self.view.viewport().installEventFilter(self)     # cells' widgets made during the fade go under it
+        self._place()
+        self._veil.update()
+        motion.tween(self, 'rows', 0.0, 1.0, self._step, duration=ROW_FADE_MS, done=self._end)
+
+    def _step(self, value):
+        self._value = value
+        if self._veil is None:
+            return
+        if self._place():
+            self._veil.update()
+            return
+        from PySide6.QtGui import QRegion
+        region = QRegion()
+        offset = self._veil.pos()
+        for band, _cover in self.bands(every=True):
+            region += band.translated(-offset)
+        self._veil.update(region)
+
+    def _end(self):
+        veil, self._veil = self._veil, None
+        self._rows, self._value = [], 0.0
+        self.view.viewport().removeEventFilter(self)
+        if veil is not None:
+            veil.hide()                             # the rows below are drawn once more, now fully
+            veil.deleteLater()
+
+    def eventFilter(self, viewport, event):     # noqa: N802 (Qt's name)
+        if event.type() == QEvent.Type.ChildAdded and self._veil is not None and event.child() is not self._veil:
+            self._veil.raise_()                     # a cell's widget (Download's progress bar) for a new row
+        return False
+
+    def _place(self) -> bool:
+        """Keep the layer over the whole list and above the cells' own widgets (new ones come after it; scrolling
+        moves it with them). True if it had to move or grow."""
+        viewport = self.view.viewport()
+        moved = self._veil.geometry() != viewport.rect()
+        if moved:
+            self._veil.setGeometry(viewport.rect())
+        children = viewport.children()
+        if children and children[-1] is not self._veil:
+            self._veil.raise_()
+        return moved
+
+    # ----- what is drawn -----
+    def shown(self, start: float) -> float:
+        """How much of a row shows now (0-1), for a row that showed ``start`` when this fade began."""
+        return start + (1.0 - start) * self._value
+
+    def opacity(self, row: int, parent=None) -> float:
+        """How much of this row shows now (1 for a row that is not fading)."""
+        for persistent, start in self._rows:
+            if persistent.isValid() and persistent.row() == row and \
+                    (parent is None or persistent.parent() == parent):
+                return self.shown(start)
+        return 1.0
+
+    def bands(self, every: bool = False):
+        """(the row's band across the list, how much of it is still covered) for each fading row on screen."""
+        for persistent, start in self._rows:
+            cover = 1.0 - self.shown(start)
+            if not persistent.isValid() or (cover <= 0 and not every):
+                continue
+            band = self._band(persistent)
+            if band is not None:
+                yield band, cover
+
+    def _band(self, persistent):
+        from PySide6.QtCore import QRect
+        view = self.view
+        header = view.header() if isinstance(view, QTreeView) else view.horizontalHeader()
+        column = 0
+        while column < header.count() - 1 and header.isSectionHidden(column):
+            column += 1                             # a list whose first column is hidden
+        rect = view.visualRect(view.model().index(persistent.row(), column, persistent.parent()))
+        viewport = view.viewport().rect()
+        if rect.height() <= 0 or not viewport.intersects(QRect(0, rect.top(), viewport.width(), rect.height())):
+            return None                             # inside a closed folder, or scrolled out of sight
+        return QRect(0, rect.top(), viewport.width(), rect.height())
+
+
+def fade_new_rows(view) -> RowFadeIn:
+    """Make the rows added to ``view`` fade in (``RowFadeIn``); once per list."""
+    fade = view.findChild(QObject, 'RowFadeIn', Qt.FindChildOption.FindDirectChildrenOnly)
+    return fade if isinstance(fade, RowFadeIn) else RowFadeIn(view)
 
 
 class Segmented(QWidget):

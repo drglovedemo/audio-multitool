@@ -90,7 +90,8 @@ def _blend(a: str | None, b: str | None, amount: float) -> str:
 
 
 def hover_steps(p: dict) -> str:
-    """The in-between looks of each button kind while its hover colours fade (redesign step 6; ``core.style`` steps the
+    """The in-between looks of each button kind (redesign step 6) and of text, drop-down and number boxes (v.8.2.0)
+    while their hover colours fade (``core.style`` steps the
     ``hin`` property 1, 2 as the mouse comes, ``hout`` 2, 1 as it goes). Step k is k/3 of the way from rest to hover.
     Each kind: (selector, {property: (resting colour, hover colour)}); None = transparent."""
     kinds = [
@@ -105,6 +106,11 @@ def hover_steps(p: dict) -> str:
                                          'border-color': (p['border'], p['border'])}),
         ('QPushButton[nav="true"]', {'background': (None, p['raised']), 'color': (p['muted'], p['text']),
                                      'border-color': (None, None)}),
+        # text boxes, drop-down boxes and number boxes: only their outline brightens (v.8.2.0). These rules come
+        # before the boxes' own :focus and :disabled rules, which win over the "hout" steps (and the fade skips a
+        # box that has the keyboard focus, whose amber outline must win at once)
+        *((kind, {'border-color': (p['control_border'], p['muted'])})
+          for kind in ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')),
     ]
     rules = []
     for selector, colours in kinds:
@@ -120,7 +126,8 @@ def build_qss(p: dict) -> str:
 QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
 QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't black */
-QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 6px 8px; }}
+QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 6px 8px;
+    border-radius: 6px; }}   /* really round: core.style.round_tip makes the tooltip's window see-through */
 
 /* text */
 QLabel[role="title"] {{ font-size: 18pt; font-weight: 600; }}

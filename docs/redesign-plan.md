@@ -270,8 +270,9 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
 
 **Animations (all steps; every one off with Reduce Motion or the Animations setting, none longer than 200 ms, no
 bounce). Built by step 6: page change, sidebar highlight, sidebar panel, menus and drop-downs, fold-outs, Activity,
-switch thumb, check mark, button hover. Not yet: text boxes' hover, menu items' own hover fade (a style sheet can't),
-new list rows fading in, the playing song's level marks:** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
+switch thumb, check mark, button hover. Built in v.8.2.0: text boxes' hover (also drop-down and number boxes), new
+list rows fading in (fade only, without the mock-up's 4 px drop), the playing song's level marks. Left out on purpose:
+menu items' own hover fade (the style sheet draws menu items; it would need too much custom painting for 100 ms):** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
 Sidebar now-playing panel: slides up and fades, 200 ms. Menus: fade and move 4 px, 120 ms. Fold-outs (More options,
 Adjust bands, Settings groups): open by height and fade, 200 ms; the › turns 90°. Activity drawer: slides up, 200 ms.
 Switch thumb: 150 ms; check mark draws in 100 ms. Button hover colours: 100 ms. New list rows: fade in, 200 ms.
