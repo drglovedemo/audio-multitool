@@ -115,6 +115,16 @@ QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
 QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};
     border-radius: 10px; }}
 QFrame[role="divider"] {{ background: {p['line']}; border: none; }}
+/* settings (redesign step 4): one frame per group, a thin line between rows, fold-outs on the page's shade */
+QFrame#SettingGroup {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 8px; }}
+QFrame#SettingRow {{ background: transparent; border: none; }}
+QFrame#SettingRow[place="mid"], QFrame#SettingRow[place="last"], QFrame#FoldBody {{ border-top: 1px solid {p['line']}; }}
+QFrame#SettingRow[place="first"], QFrame#SettingRow[place="only"] {{ border-top-left-radius: 7px;
+    border-top-right-radius: 7px; }}
+QFrame#SettingRow[place="last"], QFrame#SettingRow[place="only"] {{ border-bottom-left-radius: 7px;
+    border-bottom-right-radius: 7px; }}
+QFrame#SettingRow[fold="true"]:hover {{ background: {p['raised']}; }}
+QFrame#FoldBody {{ background: {p['background']}; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }}
 QGroupBox {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 10px;
     margin-top: 26px; padding: 14px 12px 12px 12px; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 0px;
@@ -240,6 +250,7 @@ QSlider#DockSeek::groove:horizontal:hover, QSlider#DockSeek::sub-page:horizontal
 QSlider#DockSeek::handle:horizontal:hover, QSlider#DockSeek::handle:horizontal:focus {{ background: {p['text']}; }}
 QFrame#StatusDot {{ background: {p['primary']}; border-radius: 3px; }}
 QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
+QFrame#MessagePopup {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 8px; }}
 QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
 QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt;
     background: {p['background']}; }}

@@ -23,6 +23,10 @@
   and spin boxes their own padding), radius 6 px, open lists 8 px. Check boxes and rounded drop-down lists are painted by
   `core/style.py`; on/off settings use `widgets.Switch`. Segmented controls: the chosen one darker with a light outline,
   not amber. Tab bars and the sidebar's focus ring use the text colour (amber is not a focus colour).
+- **Settings page (v.8.1.0, redesign step 4):** one column of at most 860 px; groups with a short heading (`heading`
+  role) over one frame (`surface`, 1 px `line`, radius 8); rows 16 px in, 10 px top and bottom, a 1 px `line` between
+  them; fold-outs on the page's own shade (`background`) with their rows 32 px in; a fold row's hover is `raised`. The
+  status-bar-off pop-up is a `raised` box with a `border` outline (radius 8) and the amber dot, like the mock-up.
 - Short names used across tools: `BACK, PANEL, INPUT, BORDER, TEXT, DIM, SELECT, TEAL,
   PRIMARY, CHANGED, CHANGED_SELECT, ERROR, WARNING, OK`. **`CHANGED` is a dark background tint for edited rows: never use
   it as a text colour** (it was, for Convert's "Done, with a warning", at 1.5:1). Warning *text* is `WARNING`

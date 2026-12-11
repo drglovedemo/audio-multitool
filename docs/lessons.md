@@ -125,3 +125,7 @@
   with `totalMinimumHeightForWidth`. Other pages that get a wrapping row inside a scroll area may need the same.
 - **Copies of the app that Explorer starts together do not arrive together** on a slow or busy computer (V5.3–5.4, GitHub's Windows
   machine): never assume one batch per selection. Later parts must join the queue, not interrupt (`Incoming` `more`).
+- **Style-sheet properties must not reuse a Qt property's name** (v.8.1.0, redesign step 4): `setProperty('pos', 'first')`
+  on a widget does nothing, because `pos` is the widget's own position (a `QPoint`), so a `[pos="first"]` rule never
+  matched and the Settings rows lost their lines. The rows use `place` instead. Avoid `pos`, `size`, `width`, `height`,
+  `visible`, `enabled`, `font`, `geometry`, `windowTitle` and other `QWidget` property names.

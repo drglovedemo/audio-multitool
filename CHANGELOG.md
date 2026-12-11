@@ -14,6 +14,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.1.0 — 11 December 2026
 
+- Redesign step 4: Settings is one tidy column with five groups (Files, Programs, Downloads, App, Advanced). Each
+  setting is a row with its name, a short explanation under it and its control on the right, in one frame per group
+  instead of a box per setting. On/off settings (Animations, the tray, Start with Windows, online tests) are switches.
+- Settings: Programs shows one line, "All four found" or what's missing; click it to see each program, its path,
+  Install and Run setup again. It opens by itself when something is missing. "Files created in this output folder" and
+  Run tests (under Advanced) also fold out when you click them.
+- New setting **Status bar** (Settings → App, on by default). Turn it off to hide the bar at the bottom: messages then
+  pop up for four seconds in the bottom-right corner, with an Activity button. Activity also opens and closes with
+  Ctrl+J (Cmd+J on a Mac), with the bar on or off. The app remembers the choice.
+
 - Redesign step 3 adds the current song above Settings on every page except the Player. Click its cover or title to
   open the Player, or use Previous, Play/Pause, Next, seek and volume in place. The panel stays visible when paused.
 - Settings shows the app version beside its name. The bottom bar now marks a new status message with a small amber

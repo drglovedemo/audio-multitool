@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QGridLayout, QGroupBox, QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser
+from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QWidget
 
 from core import __version__, shown_version
-from core.widgets import button, keep_until_closed, label, set_role
+from core.widgets import SettingRow, button, keep_until_closed, label, set_role
 
 from . import releases, runner, texts
 
@@ -18,23 +18,23 @@ def open_releases_page():
     QDesktopServices.openUrl(QUrl(releases.RELEASES_PAGE))
 
 
-class UpdatesBox(QGroupBox):
-    """Version, Check for updates, and once a newer version is found: its notes and Update (Cancel while it runs,
-    Restart now once it is ready). The source version only says it is updated with git."""
+class UpdatesBox(SettingRow):
+    """Settings → App → Updates (a settings row since redesign step 4): version, Check for updates, and once a newer
+    version is found: its notes and Update (Cancel while it runs, Restart now once it is ready) under the row. The
+    source version only says it is updated with git."""
 
     def __init__(self, updates: runner.Updates, parent=None):
-        super().__init__(texts.GROUP_TITLE, parent)
+        self.version = label(texts.THIS_VERSION.format(version=shown_version()), 'dim', True)
+        self.check_button = button(texts.BUTTON_CHECK, updates.check_now, None, texts.CHECK_TIP)
+        super().__init__(texts.GROUP_TITLE, self.version, self.check_button)
+        if parent is not None:
+            self.setParent(parent)
         self.updates = updates
-        grid = QGridLayout(self)
-        self.version = label(texts.THIS_VERSION.format(version=shown_version()))
-        grid.addWidget(self.version, 0, 0)
-        self.status = label('', 'dim', True)
-        grid.addWidget(self.status, 0, 1, 1, 3)
-        self.check_button = button(texts.BUTTON_CHECK, updates.check_now, 'ghost', texts.CHECK_TIP)
-        grid.addWidget(self.check_button, 0, 4)
-        self.grid = grid
+        self.status = self.add_note(label('', 'dim', True))
         self.notes = None               # the release notes, made when there are some to show (start-up stays fast)
-        actions = QHBoxLayout()                 # Update / Restart now (one at a time), progress, releases page
+        self.actions = QWidget()                # Update / Restart now (one at a time), progress, releases page
+        actions = QHBoxLayout(self.actions)
+        actions.setContentsMargins(0, 0, 0, 0)
         self.update_button = button(texts.BUTTON_UPDATE, self.press_update, 'primary', texts.UPDATE_TIP)
         actions.addWidget(self.update_button)
         self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP)
@@ -48,8 +48,7 @@ class UpdatesBox(QGroupBox):
         self.releases_button = button(texts.BUTTON_RELEASES, open_releases_page, 'ghost', texts.RELEASES_TIP)
         actions.addWidget(self.releases_button)
         actions.addStretch()
-        grid.addLayout(actions, 2, 0, 1, 5)
-        grid.setColumnStretch(3, 1)
+        self.add_below(self.actions)
         self._shown_notes = None
         updates.changed.connect(self.refresh)
         self.refresh()
@@ -66,7 +65,8 @@ class UpdatesBox(QGroupBox):
         updates = self.updates
         if not updates.supported:
             self.status.setText(texts.SOURCE_COPY if updates.copy is None else texts.NO_DOWNLOADS_HERE)
-            for widget in (self.check_button, self.update_button, self.restart_button, self.bar, self.releases_button):
+            for widget in (self.check_button, self.update_button, self.restart_button, self.bar, self.releases_button,
+                           self.actions):
                 widget.setVisible(False)
             return
         state, release = updates.state, updates.release
@@ -92,7 +92,7 @@ class UpdatesBox(QGroupBox):
             self.notes.setOpenExternalLinks(True)
             self.notes.setFixedHeight(NOTES_MIN_HEIGHT)
             self.notes.document().documentLayout().documentSizeChanged.connect(self._fit_notes)
-            self.grid.addWidget(self.notes, 1, 0, 1, 5)
+            self.add_below(self.notes, at=0)          # above Update / Restart now
         if self.notes is not None:
             self.notes.setVisible(offer and bool(release.notes))
         if offer and release.notes and self._shown_notes != release.notes:
@@ -107,6 +107,7 @@ class UpdatesBox(QGroupBox):
         self.restart_button.setVisible(state == runner.READY)
         self.bar.setVisible(running)
         self.releases_button.setVisible(updates.blocked)
+        self.actions.setVisible(can_update or state == runner.READY or running or updates.blocked)
 
 
     def _fit_notes(self, size):

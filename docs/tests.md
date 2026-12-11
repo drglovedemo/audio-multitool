@@ -5,6 +5,15 @@
 
 ## 12. Tests
 
+- v.8.1.0 redesign step 4 (branch `codex/redesign`): new `tests/test_settings_page.py` (11: five groups of rows, no group
+  boxes or check boxes left, switches named, lines only between shown rows, the 860 px column, fold-outs by click and by
+  the ›, Programs summary and its opening by itself, created-files count, Status bar on by default, off = bar hidden and
+  messages popping up 4 s in the corner (errors red, "Ready" not, Activity button only opens), remembered at the next
+  start, Ctrl+J with the bar on and off, and the slide / rise / fade with animations on). Local Windows full run:
+  **1163 passed, 17 skipped** in 117 s. **By eye on Windows:** Settings folded and unfolded at 1280 px, unfolded at
+  960×600 (also with 30% wider text: nothing cut off, no sideways scroll), the pop-up and Activity with the bar off. Not
+  checked: a real Mac (Cmd+J is Qt's Ctrl mapping, tested only through Qt), real mouse hover on the rows, a screen reader.
+
 - v.8.1.0 redesign step 1 (branch `codex/redesign`): new `tests/test_controls.py` (41: Studio amber contrasts, one
   control height, dashed disabled buttons, the Switch (name, keys, 150 ms slide, hidden = no motion), painted check boxes
   (mark, 100 ms fill, inside lists), drop-down lists (rounded at first opening, wide enough, check beside the current
