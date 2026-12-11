@@ -219,6 +219,7 @@ class BottomBar(QFrame):
     toggle = Signal()
     play_pause = Signal()
     open_player = Signal()
+    note_clicked = Signal()
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
         super().__init__(parent)
@@ -244,6 +245,11 @@ class BottomBar(QFrame):
         self.bar.setFixedWidth(180)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
+        # A short note that stays until it is dealt with, e.g. "Update available: 7.45" (V7.45); hidden when empty.
+        self.note = button('', self.note_clicked.emit, 'ghost')
+        self.note.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        layout.addWidget(self.note)
+        self.note.setVisible(False)                     # only once it is in the bar (docs/lessons.md)
         self.playing = QWidget()                        # the song playing: shown while one plays or is paused
         playing_box = QHBoxLayout(self.playing)
         playing_box.setContentsMargins(0, 0, 0, 0)
@@ -264,6 +270,13 @@ class BottomBar(QFrame):
         self.button = button('Activity', self.toggle.emit, 'ghost', 'Show every job and the technical log.')
         layout.addWidget(self.button)
         manager.added.connect(self._watch)
+
+    def show_note(self, text: str, tip: str = ''):
+        """The note button ('' hides it); pressing it emits ``note_clicked``."""
+        self.note.setText(text)
+        self.note.setToolTip(tip)
+        self.note.setAccessibleName(text)
+        self.note.setVisible(bool(text))
 
     def show_playing(self, title: str, playing: bool):
         """The Player's song ('' = none) and whether it plays (the button then says Pause) or is paused (Play)."""

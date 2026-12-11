@@ -1,0 +1,118 @@
+"""Settings → Updates (V7.45) and the restart question. Shows ``runner.Updates``; does no work itself."""
+from __future__ import annotations
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QGridLayout, QGroupBox, QMessageBox, QProgressBar, QTextBrowser
+
+from core import __version__
+from core.widgets import button, keep_until_closed, label, set_role
+
+from . import releases, runner, texts
+
+NOTES_HEIGHT = 180          # the release notes scroll beyond this
+
+
+def open_releases_page():
+    QDesktopServices.openUrl(QUrl(releases.RELEASES_PAGE))
+
+
+class UpdatesBox(QGroupBox):
+    """Version, Check for updates, and once a newer version is found: its notes and Update (Cancel while it runs,
+    Restart now once it is ready). The source version only says it is updated with git."""
+
+    def __init__(self, updates: runner.Updates, parent=None):
+        super().__init__(texts.GROUP_TITLE, parent)
+        self.updates = updates
+        grid = QGridLayout(self)
+        self.version = label(texts.THIS_VERSION.format(version=__version__))
+        grid.addWidget(self.version, 0, 0)
+        self.status = label('', 'dim', True)
+        grid.addWidget(self.status, 0, 1, 1, 3)
+        self.check_button = button(texts.BUTTON_CHECK, updates.check_now, 'ghost', texts.CHECK_TIP)
+        grid.addWidget(self.check_button, 0, 4)
+        self.grid = grid
+        self.notes = None               # the release notes, made when there are some to show (start-up stays fast)
+        self.update_button = button(texts.BUTTON_UPDATE, self.press_update, 'primary', texts.UPDATE_TIP)
+        grid.addWidget(self.update_button, 2, 0)
+        self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP)
+        grid.addWidget(self.restart_button, 2, 1)
+        self.bar = QProgressBar()
+        self.bar.setProperty('role', 'thin')
+        self.bar.setTextVisible(False)
+        self.bar.setRange(0, 100)
+        grid.addWidget(self.bar, 2, 2)
+        self.releases_button = button(texts.BUTTON_RELEASES, open_releases_page, 'ghost', texts.RELEASES_TIP)
+        grid.addWidget(self.releases_button, 2, 3)
+        grid.setColumnStretch(3, 1)
+        self._shown_notes = None
+        updates.changed.connect(self.refresh)
+        self.refresh()
+
+    def press_update(self):
+        if self.updates.state == runner.RUNNING:
+            self.updates.cancel()
+        else:
+            self.updates.start_update()
+
+    def refresh(self):
+        """Every part's text and visibility from the updates' state (only ever called once the box has a parent,
+        or before it is shown: a widget shown without a parent becomes a window of its own)."""
+        updates = self.updates
+        if not updates.supported:
+            self.status.setText(texts.SOURCE_COPY if updates.copy is None else texts.NO_DOWNLOADS_HERE)
+            for widget in (self.check_button, self.update_button, self.restart_button, self.bar, self.releases_button):
+                widget.setVisible(False)
+            return
+        state, release = updates.state, updates.release
+        running = state == runner.RUNNING
+        job = updates.job
+        if running and job is not None:
+            self.status.setText(job.message or texts.STEP_DOWNLOADING_SIZE_UNKNOWN.format(done=0))
+            set_role(self.status, 'dim')
+            if job.progress is None:
+                self.bar.setRange(0, 0)
+            else:
+                self.bar.setRange(0, 100)
+                self.bar.setValue(int(job.progress))
+        else:
+            self.status.setText(updates.message)
+            set_role(self.status, updates.message_role)
+        self.status.setAccessibleName(self.status.text())
+        self.check_button.setVisible(True)
+        self.check_button.setEnabled(state not in (runner.CHECKING, runner.RUNNING))
+        offer = release is not None and state in (runner.AVAILABLE, runner.RUNNING, runner.FAILED, runner.READY)
+        if offer and release.notes and self.notes is None:
+            self.notes = QTextBrowser()
+            self.notes.setOpenExternalLinks(True)
+            self.notes.setMaximumHeight(NOTES_HEIGHT)
+            self.grid.addWidget(self.notes, 1, 0, 1, 5)
+        if self.notes is not None:
+            self.notes.setVisible(offer and bool(release.notes))
+        if offer and release.notes and self._shown_notes != release.notes:
+            self._shown_notes = release.notes
+            self.notes.setMarkdown(release.notes)
+            self.notes.setAccessibleName(texts.NOTES_NAME.format(version=release.version))
+        can_update = offer and state != runner.READY and not updates.blocked
+        self.update_button.setVisible(can_update)
+        self.update_button.setText(texts.BUTTON_CANCEL if running else texts.BUTTON_UPDATE)
+        self.update_button.setAccessibleName(texts.CANCEL_NAME if running else
+                                             texts.UPDATE_NAME.format(version=release.version if release else ''))
+        self.restart_button.setVisible(state == runner.READY)
+        self.bar.setVisible(running)
+        self.releases_button.setVisible(updates.blocked)
+
+
+def ask_restart(parent, updates: runner.Updates) -> QMessageBox:
+    """"Restart to finish the update?" It does not wait (the window keeps working); Later leaves Restart now in
+    Settings → Updates."""
+    version = updates.prepared.release.version if updates.prepared else ''
+    box = QMessageBox(QMessageBox.Icon.Question, texts.RESTART_TITLE,
+                      texts.RESTART_QUESTION.format(version=version, old=__version__), parent=parent)
+    restart = box.addButton(texts.BUTTON_RESTART, QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(texts.BUTTON_LATER, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(restart)
+    box.buttonClicked.connect(lambda clicked: updates.restart_now() if clicked is restart else None)
+    keep_until_closed(box)
+    box.open()
+    return box

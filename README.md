@@ -93,12 +93,11 @@ version is published there. Builds of unreleased changes: **Actions** → **Buil
 **Windows**
 1. Right-click the downloaded Windows zip → **Properties** → tick **Unblock** → OK. (This stops the
    "Windows protected your PC" warning.)
-2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs\Audio Multitool` as the folder → **Extract**.
+2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs` as the folder → **Extract**. (The zip holds an
+   `Audio Multitool` folder, so the program ends up in `%LOCALAPPDATA%\Programs\Audio Multitool`.)
 3. Double-click **Audio Multitool.exe** in that folder. If Windows still says "Windows protected your PC": **More info →
    Run anyway**. To keep it handy, right-click the .exe → **Pin to Start**, or **Show more options → Send to → Desktop
    (create shortcut)**.
-4. To update later: Quit the app (tray icon → Quit), delete the files in that folder, and extract the new download
-   there. Your settings stay.
 
 **Mac**
 1. Double-click the downloaded `Audio-Multitool-<version>-mac.zip` (Safari may already have opened it; from Actions
@@ -107,6 +106,17 @@ version is published there. Builds of unreleased changes: **Actions** → **Buil
    refuses it the first time: click **Done**. Open **System Settings → Privacy & Security**, scroll down to
    "Audio Multitool was blocked…", click **Open Anyway** and enter your password. After that it opens normally.
    (On macOS 14 or older: right-click the app → **Open** → **Open** instead.)
+
+**Updating (version 7.45 and later):** Settings → **Updates** → **Check for updates**. When a newer version is
+published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
+background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
+update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
+wrong, the old version is put back and the next start says why. Settings, installed programs, music and the output
+folder are not touched. The app also checks quietly once a day, a few seconds after it starts, and then shows
+**Update available** in the bottom bar. It needs a folder it may change (the ones above are fine; Program Files or
+`/Applications` on a Mac account without admin rights are not): there it offers **Open the releases page** instead.
+**Version 7.35 and older have no Update button:** update them once by hand: quit the app (tray icon → Quit), delete the
+old folder (Windows) or app (Mac), and install the new download as above. Your settings stay.
 
 **What is different from the source version:** Settings → Advanced → Run tests is off (GitHub tested the build), and
 the command-line tools are not included. Start with Windows and "Open with" work, but only one copy can have them: press
