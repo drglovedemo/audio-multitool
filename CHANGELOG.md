@@ -10,6 +10,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.75 — 11 December 2026
+
+- Prepares the switch to a new version numbering: from the next update the app counts like most programs
+  (8.0.0, 8.0.1, 8.1.0…). This version can already find and install those updates; older copies can't, so they
+  update to this one first.
+
+---
+
 ## V7.7 — 11 December 2026
 
 - Updates cope better with a shaky internet connection: when the connection to GitHub drops or times out, the app

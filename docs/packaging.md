@@ -139,7 +139,7 @@ answer), also in the setup window.
 **Where versions come from:** GitHub's API list `https://api.github.com/repos/drglovedemo/audio-multitool/releases`
 (not `/releases/latest`, which skips pre-releases; every release so far is one). Drafts and tags that are not
 `V<version>` are skipped, and so is a release without this computer's zip (`Audio-Multitool-<version>-windows.zip`,
-`…-mac.zip`) or without GitHub's SHA-256 for it (`digest`). Versions compare in hundredths (`releases.version_key`:
+`…-mac.zip`) or without GitHub's SHA-256 for it (`digest`). Versions compare in hundredths up to 7.75 and as semver from 8.0.0 (`releases.version_key`:
 7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
 
 **The quiet check** (`runner.Updates.quiet_check`, 5 s after the window is up, on a thread): only when the last check
