@@ -4,10 +4,10 @@ position, volume), its keys, and its remembered place. A hidden window with a fa
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QBuffer, QPoint, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QImage
+from PySide6.QtCore import QBuffer, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent, QWindow
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from tools.player import logic, mini, mini_texts, ui
 
@@ -64,6 +64,8 @@ def test_it_is_built_only_when_first_opened_and_toggles(qtbot, window):
     assert not first.previous_button.hasFocus()             # no keyboard ring before the keys are touched
     flags = first.windowFlags()
     assert flags & Qt.WindowType.WindowStaysOnTopHint and (flags & Qt.WindowType.Tool) == Qt.WindowType.Tool
+    assert flags & Qt.WindowType.FramelessWindowHint                   # no title bar (V7.65)
+    assert first.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)     # the rounded corners
     tab.toggle_mini_player()
     assert not first.isVisible()
     tab.toggle_mini_player()                                 # opened again: the same window, not a new one
@@ -177,6 +179,33 @@ def test_keys(qtbot, window):
     assert not mini_player.isVisible()
 
 
+def test_its_own_close_button_closes_it(qtbot, window):
+    _holder, tab = window()
+    mini_player = opened(qtbot, tab)
+    mini_player.close_button.click()
+    assert not mini_player.isVisible()
+
+
+def test_it_is_moved_by_dragging_an_empty_spot(qtbot, window, monkeypatch):
+    _holder, tab = window()
+    mini_player = opened(qtbot, tab)
+    asked = []
+    monkeypatch.setattr(QWindow, 'startSystemMove', lambda self: asked.append(1) or True)
+    QTest.mousePress(mini_player, Qt.MouseButton.LeftButton, pos=QPoint(4, 60))    # the system moves it
+    assert asked == [1]
+    QTest.mouseRelease(mini_player, Qt.MouseButton.LeftButton, pos=QPoint(4, 60))
+    monkeypatch.setattr(QWindow, 'startSystemMove', lambda self: False)           # no system move: by hand
+    start = mini_player.pos()
+    press = QPoint(4, 60)
+    QTest.mousePress(mini_player, Qt.MouseButton.LeftButton, pos=press)
+    moved = QMouseEvent(QEvent.Type.MouseMove, QPointF(press + QPoint(30, 20)),
+                        QPointF(mini_player.mapToGlobal(press) + QPoint(30, 20)),
+                        Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    QApplication.sendEvent(mini_player, moved)
+    QTest.mouseRelease(mini_player, Qt.MouseButton.LeftButton, pos=press + QPoint(30, 20))
+    assert mini_player.pos() == start + QPoint(30, 20)
+
+
 def test_its_place_is_remembered_and_never_off_the_screens(qtbot, window):
     _holder, tab = window()
     mini_player = opened(qtbot, tab)
@@ -199,7 +228,7 @@ def test_texts_and_names_for_screen_readers(qtbot, window):
     mini_player = opened(qtbot, tab)
     names = {w.accessibleName() for w in mini_player.findChildren(QWidget)}
     for name in (mini_texts.PLAY, mini_texts.PREVIOUS, mini_texts.NEXT, mini_texts.VOLUME, mini_texts.POSITION,
-                 mini_texts.FULL_WINDOW, mini_texts.COVER):
+                 mini_texts.FULL_WINDOW, mini_texts.COVER, mini_texts.CLOSE):
         assert name in names, name
     assert 'Ctrl' in mini_player.full_button.toolTip() or '⌘' in mini_player.full_button.toolTip()
     assert ui.MINI_KEYS == tab.MINI_KEYS

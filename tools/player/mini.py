@@ -8,15 +8,19 @@ first time it is opened (nothing at start-up) and then kept, hidden, until the a
 It is a window of its own, without a parent, so it stays while the main window is minimised or hidden in the tray.
 ``Qt.Tool`` keeps it off the taskbar and the Dock; on a Mac a tool window would hide whenever another app is in front,
 which ``WA_MacAlwaysShowToolWindow`` turns off. Where it was is remembered (the Player option ``mini_pos``).
+
+V7.65 (owner's request): no title bar, rounded corners. The window is frameless and see-through; ``paintEvent`` draws
+the rounded panel (``surface`` with a ``border`` line). Without a title bar it is moved by dragging any empty spot
+(the system's own move, ``QWindow.startSystemMove``; by hand where the system has none) and closed with its own ×.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
 from core import icons, theme
-from core.widgets import add_shortcut, button, label, page, shortcut_text
+from core.widgets import add_shortcut, button, label, shortcut_text
 
 from . import logic
 from . import mini_texts as T
@@ -27,13 +31,16 @@ COVER = 72
 MARGIN = 24                         # px from the screen's corner the first time
 VOLUME_STEP = 5                     # Up / Down
 SKIP_SECONDS = 5                    # Left / Right, as on the Player page
+RADIUS = 10                         # px: the rounded corners (V7.65)
 
 
 class MiniPlayer(QWidget):
     def __init__(self, tab):
-        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
-        page(self)                                  # the window background of the style sheet
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+                         | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)     # the corners outside the curve
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
+        self._drag_from = None                      # where a drag by hand started (no system move), else None
         self.setWindowTitle(T.WINDOW_TITLE)
         self.tab = tab
         self._cover_key = None                      # which picture the cover shows (QImage.cacheKey)
@@ -52,7 +59,13 @@ class MiniPlayer(QWidget):
         right.setSpacing(2)
         self.title_label = LinesLabel('strong', 1, T.SONG, Qt.AlignmentFlag.AlignLeft)
         self.artist_label = LinesLabel('dim', 1, T.ARTIST, Qt.AlignmentFlag.AlignLeft)
-        right.addWidget(self.title_label)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(4)
+        title_row.addWidget(self.title_label, 1)
+        self.close_button = self._icon_button('close', T.CLOSE, self.close, size=14)
+        self.close_button.setFixedSize(24, 24)
+        title_row.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
+        right.addLayout(title_row)
         right.addWidget(self.artist_label)
         right.addStretch()
         controls = QHBoxLayout()
@@ -113,6 +126,7 @@ class MiniPlayer(QWidget):
         self.previous_button.setToolTip(self._tip(T.PREVIOUS, 'Ctrl+Left'))
         self.next_button.setToolTip(self._tip(T.NEXT, 'Ctrl+Right'))
         self.full_button.setToolTip(self._tip(T.FULL_WINDOW, tab.MINI_KEYS))
+        self.close_button.setToolTip(self._tip(T.CLOSE, 'Escape'))
 
         tab.shown.connect(self.sync)
         tab.position_shown.connect(self._position)
@@ -125,12 +139,42 @@ class MiniPlayer(QWidget):
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
     # ----- small builders -----
-    def _icon_button(self, name, text, slot):
+    def _icon_button(self, name, text, slot, size=18):
         widget = button('', slot, 'icon', text)
         widget.setAccessibleName(text)
-        widget.setIconSize(QSize(18, 18))
-        widget.setIcon(self._icon(name, theme.DIM, 18))
+        widget.setIconSize(QSize(size, size))
+        widget.setIcon(self._icon(name, theme.DIM, size))
         return widget
+
+    # ----- the rounded panel, and moving it without a title bar (V7.65) -----
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(theme.PALETTE['border']), 1))
+        painter.setBrush(QColor(theme.PALETTE['surface']))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), RADIUS, RADIUS)
+
+    def mousePressEvent(self, event):
+        """A press on an empty spot (the cover and the words count: they take no clicks) starts moving the window."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        handle = self.windowHandle()
+        if handle is not None and handle.startSystemMove():
+            self._drag_from = None              # the system moves it (snapping and screen edges as usual)
+        else:
+            self._drag_from = event.globalPosition().toPoint() - self.pos()
+        event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self._drag_from is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag_from)
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_from = None
+        super().mouseReleaseEvent(event)
 
     @staticmethod
     def _tip(text: str, keys: str) -> str:

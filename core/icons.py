@@ -132,11 +132,17 @@ def _open_window(p: QPainter):
     p.drawPath(_lines([(14, 4.5), (19.5, 4.5), (19.5, 10)]))
 
 
+def _close(p: QPainter):
+    """An ×: closes the mini player, which has no title bar (V7.65)."""
+    p.drawPath(_lines([(6.5, 6.5), (17.5, 17.5)], [(17.5, 6.5), (6.5, 17.5)]))
+
+
 DRAW = {'downloader': _downloader, 'library': _library, 'converter': _converter,
         'analyzer': _analyzer, 'settings': _settings, 'player': _player,
         'play': _play, 'pause': _pause, 'previous': _previous, 'next': _next,
         'shuffle': _shuffle, 'repeat': _repeat, 'repeat_one': _repeat_one, 'speaker': _speaker,
-        'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo, 'open_window': _open_window}
+        'folder': _folder, 'chevron_down': _chevron_down, 'undo': _undo, 'open_window': _open_window,
+        'close': _close}
 
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:
