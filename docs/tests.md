@@ -5,6 +5,13 @@
 
 ## 12. Tests
 
+- v.8.3.0, integrated title bar (`codex/title-bar`). Regression tests cover the Windows caption controls, their
+  accessible names and state changes, and Close to tray on and off. The focused run passed all 92 tests. The full
+  Windows run had 1217 passed, 18 skipped and 6 failed. The same six failures reproduced on the starting commit in
+  this sandbox, where the file-handoff tests could not use named pipes and the file-association test could not write
+  to the registry. Native Windows checks at 100% and 150% scaling covered button placement, minimize and restore,
+  resize and drag hit tests, and double-click maximize. Native messages opened the system menu by right-click and
+  through the Alt+Space command. The look and interaction on a real Mac still need checking.
 - v.8.2.0, the redesign's last animations (branch `codex/animations`): in `tests/test_motion.py` 4 (a new row covered at
   first, its cell widget too, part-way at half time and fully shown at the end with the layer deleted (pixel); rows
   added mid-fade join it and the first carries on; 300 rows at once fade only the first 60; nothing moves without

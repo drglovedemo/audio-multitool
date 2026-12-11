@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
+from app import titlebar
 from app.window import MainWindow
 from core import settings, theme
 from core.columns import Columns
@@ -40,6 +41,23 @@ def cut_off(page: QWidget) -> list[str]:
     """Visible buttons narrower than their own words need (what "nload as al" looked like)."""
     return [f'{b.text()!r}: {b.width()} < {b.sizeHint().width()}' for b in page.findChildren(QAbstractButton)
             if b.isVisibleTo(page) and b.text().strip() and b.width() < b.sizeHint().width() - 2]
+
+
+@pytest.mark.skipif(not titlebar.IS_WINDOWS, reason='Windows draws its own window buttons')
+def test_window_buttons_fit_and_follow_the_window_state(qtbot, window):
+    bar = window.title_bar
+    minimize, maximize, close = bar.buttons.values()
+    assert [button.accessibleName() for button in (minimize, maximize, close)] == ['Minimize', 'Maximize', 'Close']
+    assert all(bar.rect().contains(button.geometry()) and not button.icon().isNull() for button in bar.buttons.values())
+    assert close.geometry().right() == bar.rect().right()
+
+    qtbot.mouseClick(maximize, Qt.MouseButton.LeftButton)
+    assert window.isMaximized() and maximize.accessibleName() == maximize.toolTip() == 'Restore'
+    qtbot.mouseClick(maximize, Qt.MouseButton.LeftButton)
+    assert not window.isMaximized() and maximize.accessibleName() == 'Maximize'
+    qtbot.mouseClick(minimize, Qt.MouseButton.LeftButton)
+    assert window.isMinimized()
+    window.showNormal()
 
 
 @pytest.mark.parametrize('tool', PAGES)
