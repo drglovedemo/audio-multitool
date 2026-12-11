@@ -205,25 +205,29 @@ class PlayerTab(QWidget):
         words.setContentsMargins(0, 0, 0, 0)
         words.setSpacing(2)
         # one line each, ending in "…" when too long (a long name used to push the page wider than the window)
+        # the title starts at the top, level with Edit tags / Big view / Mini player (redesign step 2)
         self.title_label = LinesLabel('title', 1, 'Song playing', Qt.AlignmentFlag.AlignLeft)
-        words.addStretch()
         words.addWidget(self.title_label)
         self.detail_label = LinesLabel('dim', 1, 'Artist and album', Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.detail_label)
         words.addStretch()
         now.addWidget(self.now_words, 1)
         now.addStretch()                            # takes the room when the words are hidden (big view)
+        acts = QHBoxLayout()                        # three quiet buttons, close together
+        acts.setSpacing(4)
+        now.addLayout(acts)
+        now.setAlignment(acts, Qt.AlignmentFlag.AlignTop)
         self.edit_button = button('Edit tags', self.edit_tags, 'ghost',
                                   'Open this song in Library & Tags to change its tags or cover.')
-        now.addWidget(self.edit_button, 0, Qt.AlignmentFlag.AlignBottom)
+        acts.addWidget(self.edit_button)
         self.view_button = button('Big view', self.toggle_big_view, 'ghost')
         add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
-        now.addWidget(self.view_button, 0, Qt.AlignmentFlag.AlignBottom)
+        acts.addWidget(self.view_button)
         self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
                                   f'{mini_texts.OPEN_TIP}\nShortcut: {shortcut_text(MINI_KEYS)}')
         self.mini_button.setAccessibleName(mini_texts.OPEN)
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player)
-        now.addWidget(self.mini_button, 0, Qt.AlignmentFlag.AlignBottom)
+        acts.addWidget(self.mini_button)
         layout.addLayout(now)
 
         # the big view: the cover as large as the room allows, then title, artist and album on lines of their own

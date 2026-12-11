@@ -2,16 +2,18 @@
 Reset, Add band / Remove band / Standard bands, and the limiter switch. Qt only: no sound, no numpy, no scipy (the page
 builds it when the window opens). The page sends ``changed`` on to the sound engine.
 
-Look (Player direction in docs/design.md): a faint line at 0 dB runs across all ten sliders; the
-track is filled in teal from that line to the handle, so a boost reads as a bar going up and a cut as a bar
-going down. The dB value sits above each slider and the frequency below it. Off dims the sliders but they
-stay usable. No new colours: everything comes from ``theme.PALETTE``.
+Layout (redesign step 2, v.8.1.0): one row with the Equalizer switch, the preset list and a quiet "Adjust bands ›"
+that folds out a framed panel: the bands on the left, then Limiter, Reset, Add band, Remove band and Standard bands
+on the right. Look (Player direction in docs/design.md): a faint line at 0 dB runs across all the sliders; the track
+is filled in the main colour from that line to the handle, so a boost reads as a bar going up and a cut as a bar going
+down. The dB value sits above each slider and the frequency below it. Off dims the sliders but they stay usable. No
+new colours: everything comes from ``theme.PALETTE``.
 """
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
+from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
                                QStyle, QVBoxLayout, QWidget)
 
 from core import motion, theme
@@ -30,6 +32,8 @@ BANDS_MAX_WIDTH = BAND_MAX_WIDTH * len(BANDS)
 TRACK = 3                           # groove thickness, px
 HANDLE = 6                          # handle radius, px
 PAGE_STEP = 3                       # Page Up / Page Down, in dB
+PANEL_MARGIN = 12                   # px inside the fold-out's frame
+PANEL_GAP = 16                      # px between the bands, the divider and the tools
 
 
 def frequency_text(freq: int, unit: bool = False) -> str:
@@ -48,7 +52,7 @@ def gain_spoken(db: int) -> str:
 
 
 class BandSlider(QSlider):
-    """One vertical gain slider, painted by hand so the teal bar can start at 0 dB. Whole dB, ±12.
+    """One vertical gain slider, painted by hand so the coloured bar can start at 0 dB. Whole dB, ±12.
     Up / Down arrows move one dB, Page Up / Page Down three, Home / End go to −12 / +12."""
 
     def __init__(self):
@@ -235,9 +239,10 @@ class EqPanel(QWidget):
         # the fold-out: a framed panel with the bands on the left and their tools on the right
         self.bands_widget = QFrame()
         self.bands_widget.setProperty('role', 'panel')
-        inside = QHBoxLayout(self.bands_widget)
-        inside.setContentsMargins(12, 12, 12, 12)
-        inside.setSpacing(16)
+        inside = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.bands_widget)
+        inside.setContentsMargins(PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN, PANEL_MARGIN)
+        inside.setSpacing(PANEL_GAP)
+        self._inside = inside
         bands = QVBoxLayout()                               # the bands: scroll sideways when they do not fit
         bands.setContentsMargins(0, 0, 0, 0)
         bands.setSpacing(4)
@@ -252,7 +257,7 @@ class EqPanel(QWidget):
         self.bands_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.bands_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.bands_scroll.setWidget(self.columns_widget)
-        self.bands_scroll.setStyleSheet('QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }')
+        self.bands_scroll.viewport().setAutoFillBackground(False)     # the panel's shade shows through
         bands.addWidget(self.bands_scroll)
         self.band_note = label('', 'error', wrap=True)          # a refused frequency, in plain words
         self.rate_note = label('', 'warning', wrap=True)        # bands too high for the sound output
@@ -260,12 +265,16 @@ class EqPanel(QWidget):
             note.setVisible(False)
             bands.addWidget(note)
         inside.addLayout(bands, 1)
-        divider = QFrame()
-        divider.setProperty('role', 'divider')
-        divider.setFixedWidth(1)
-        inside.addWidget(divider)
-        self.tools_widget = QWidget()                      # Limiter, Reset and the band buttons, one under another
-        tools = QVBoxLayout(self.tools_widget)
+        self.divider = QFrame()
+        self.divider.setProperty('role', 'divider')
+        self.divider.setFixedWidth(1)
+        inside.addWidget(self.divider)
+        # Limiter, Reset and the band buttons: one under another beside the bands, or in a row under them when the
+        # window is too narrow for both (the ten standard bands at 960 px)
+        self.tools_widget = QWidget()
+        tools = QBoxLayout(QBoxLayout.Direction.TopToBottom, self.tools_widget)
+        self._tools = tools
+        self._side = True                                  # the tools beside the bands (see _arrange)
         tools.setContentsMargins(0, 0, 0, 0)
         tools.setSpacing(4)
         self.limiter_switch = Switch('Limiter', limiter, tip=LIMITER_TIP)
@@ -276,7 +285,6 @@ class EqPanel(QWidget):
         self.remove_button = button('Remove band', self.remove_band, 'ghost')
         self.standard_button = button('Standard bands', self.standard_bands, 'ghost')
         for widget in (self.reset_button, self.add_button, self.remove_button, self.standard_button):
-            widget.setStyleSheet('text-align: left;')
             tools.addWidget(widget)
         tools.addStretch()
         inside.addWidget(self.tools_widget)
@@ -403,11 +411,40 @@ class EqPanel(QWidget):
         self.standard_button.setToolTip(STANDARD_ALREADY if standard else STANDARD_TIP)
 
     def _fit_scroll(self):
-        """The band block is as tall as the bands, plus the sideways scroll bar only while they do not fit."""
+        """The band block is as tall as the bands or the tools beside them (the sliders grow into that room), plus the
+        sideways scroll bar only while they do not fit."""
+        side = self._arrange()
+        room = self.width() - 2 * PANEL_MARGIN - (self._tools_width() + 2 * PANEL_GAP + 1 if side else 0)
         needed = self.columns_widget.minimumSizeHint().width() > self.bands_scroll.viewport().width() + 1 \
-            if self.bands_scroll.isVisible() else BAND_MIN_WIDTH * len(self._freqs) > self.width()
+            if self.bands_scroll.isVisible() else BAND_MIN_WIDTH * len(self._freqs) > room
         bar = self.bands_scroll.horizontalScrollBar().sizeHint().height() if needed else 0
-        self.bands_scroll.setFixedHeight(self.columns_widget.sizeHint().height() + bar)
+        tall = self.columns_widget.sizeHint().height()
+        if side:
+            tall = max(tall, self.tools_widget.sizeHint().height())
+        self.bands_scroll.setFixedHeight(tall + bar)
+
+    def _tool_widths(self) -> list[int]:
+        return [widget.sizeHint().width() for widget in (self.limiter_switch, self.reset_button, self.add_button,
+                                                          self.remove_button, self.standard_button)]
+
+    def _tools_width(self) -> int:
+        """How wide the tools are when one under another (the widest of them)."""
+        return max(self._tool_widths())
+
+    def _arrange(self) -> bool:
+        """Tools beside the bands when the bands fit at their narrowest next to them, else in a row under them, but
+        only if that row fits (else the page would widen, and then the tools would go back beside the bands, back and
+        forth). Returns True for beside."""
+        width = self.width()
+        need = BAND_MIN_WIDTH * len(self._freqs) + self._tools_width() + 2 * PANEL_MARGIN + 2 * PANEL_GAP + 1
+        row = sum(self._tool_widths()) + 4 * self._tools.spacing() + 2 * PANEL_MARGIN
+        side = need <= width or row > width
+        if side != self._side:                       # only on a change: a new direction lays the panel out again
+            self._side = side
+            self._inside.setDirection(QBoxLayout.Direction.LeftToRight if side else QBoxLayout.Direction.TopToBottom)
+            self._tools.setDirection(QBoxLayout.Direction.TopToBottom if side else QBoxLayout.Direction.LeftToRight)
+            self.divider.setVisible(side)
+        return side
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
