@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 WARM_UP_MS = 1000               # after start-up, when the Player gets its sound engine ready (see MainWindow.warm_up)
 STARTLOG_GIVE_UP_MS = 60_000    # a start with songs that has not played after this long still gets its line in the log
+SETUP_MS = 250                  # after start-up, when the setup window opens if a program is missing (V7.3)
 
 
 def wake_ffmpeg():
@@ -87,7 +88,8 @@ def main(argv=None) -> int:
     if files:
         window.warm_up()
     QTimer.singleShot(WARM_UP_MS, window.warm_up)
-    if not (hidden and window.start_hidden()):     # no tray on this desktop: show the window after all
+    shown = not (hidden and window.start_hidden())     # no tray on this desktop: show the window after all
+    if shown:
         window.show()
     QTimer.singleShot(0, lambda: startlog.note('window shown'))
     QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
@@ -100,6 +102,10 @@ def main(argv=None) -> int:
     if check:
         from . import startcheck
         QTimer.singleShot(0, lambda: startcheck.finish(window, check))
+    elif shown:
+        # A needed program is missing (a first start, or one was removed): the setup window opens once the window is
+        # up, so start-up stays fast. Not for a start hidden in the tray: Settings → Programs offers the same.
+        QTimer.singleShot(SETUP_MS, window.offer_setup)
     return app.exec()
 
 

@@ -114,8 +114,13 @@ def test_texts_fit_the_system(window):
     page = window.findChild(SettingsPage)
     page.show_programs(page._check_number, {name: (True, '1.0') for name in ('ffmpeg', 'ffprobe', 'yt-dlp')}
                        | {'deno': (False, '')})
-    assert system.DENO_INSTALL in page.deno.text()
-    assert ('brew install deno' in page.deno.text()) == system.IS_MAC
+    from app.setup import runner
+    from app.setup import texts as setup_texts
+    if runner.can_install('deno'):                      # Windows, Apple silicon Macs: Install does it (V7.3)
+        assert page.deno.text() == setup_texts.DENO_MISSING_INSTALL
+    else:                                               # elsewhere: the command to type
+        assert system.DENO_INSTALL in page.deno.text()
+    assert ('brew install deno' in system.DENO_INSTALL) == system.IS_MAC
     texts = [label.text() for label in page.findChildren(type(page.deno))]
     assert not [t for t in texts if 'few minutes' in t]
 

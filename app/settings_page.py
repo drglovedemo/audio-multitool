@@ -1,7 +1,6 @@
 """Settings tab: output folder, external programs, and the log of files the app created."""
 from __future__ import annotations
 
-import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDia
                                QHBoxLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import motion, parallel, proc, safety, system
+from core import motion, parallel, proc, programs, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
@@ -20,6 +19,9 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, button, label, open_folder, page, set_role, show_file, style_table
 
 from . import autostart, fileassoc, selftest, tray
+from .setup import runner as setup_runner
+from .setup import sources as setup_sources
+from .setup import texts as setup_texts
 
 # What the "Open audio files with Audio Multitool" group says (V5.1).
 OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
@@ -47,7 +49,7 @@ def program_report() -> dict[str, tuple[bool, str]]:
 
     with ThreadPoolExecutor(max_workers=len(proc.TOOLS)) as pool:
         report = dict(pool.map(one, proc.TOOLS))
-    report['deno'] = (shutil.which('deno') is not None, '')
+    report['deno'] = (programs.find('deno') is not None, '')
     return report
 
 
@@ -61,6 +63,11 @@ class SettingsPage(QWidget):
         self._check_number = 0
         self._checked_once = False
         self.programs_checked.connect(self.show_programs)
+        # Install buttons and the setup window (V7.3) share one set of install jobs.
+        self.installs = setup_runner.Installs(ctx, self)
+        self.installs.changed.connect(self._installs_changed)
+        self._installing: set[str] = set()
+        self.setup_window = None
         # The page is taller than a small screen: it scrolls instead of squeezing the groups together.
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -122,11 +129,28 @@ class SettingsPage(QWidget):
         self.deno = label('', 'dim')
         grid.addWidget(label('deno'), len(proc.TOOLS), 0)
         grid.addWidget(self.deno, len(proc.TOOLS), 1, 1, 3)
+        # Install (V7.3): shown for a program that is missing and that this computer can download.
+        self.install_buttons = {}
+        for row_index, name in enumerate(programs.NEEDED):
+            unit = setup_sources.unit_of(name)
+            install = button(setup_texts.BUTTON_INSTALL, lambda _=False, u=unit: self.press_install(u))
+            recipe = setup_sources.recipe(unit)
+            if recipe is not None:
+                install.setToolTip(setup_texts.INSTALL_TIP.format(unit=setup_texts.UNIT_NAMES[unit],
+                                                                  publisher=recipe.publisher))
+            install.setVisible(False)
+            self.install_buttons[name] = install
+            grid.addWidget(install, row_index, 4)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
+        actions = QHBoxLayout()
         check = button('Check again', self.check_programs, 'ghost')
         check.setAccessibleName('Check the programs again')
-        grid.addWidget(check, len(proc.TOOLS) + 1, 0)
+        actions.addWidget(check)
+        setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, 'ghost', setup_texts.RUN_SETUP_AGAIN_TIP)
+        actions.addWidget(setup)
+        actions.addStretch()
+        grid.addLayout(actions, len(programs.NEEDED), 0, 1, 5)
         layout.addWidget(box)
 
         # --- sign-in for downloads ---
@@ -372,10 +396,55 @@ class SettingsPage(QWidget):
             self.status[name].setAccessibleName(f'{name}: {"found, " if ok else "problem: "}{text}')
             set_role(self.status[name], 'ok' if ok else 'error')
         found = report['deno'][0]
-        self.deno.setText('✓ deno found (helps yt-dlp with YouTube)' if found else
-                          f'✗ deno not found: YouTube downloads may fail. Install it with: {system.DENO_INSTALL}')
+        hint = (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
+                setup_texts.DENO_MISSING_MANUAL.format(command=system.DENO_INSTALL))
+        self.deno.setText(setup_texts.DENO_FOUND if found else hint)
         self.deno.setAccessibleName('deno: found' if found else f'deno: not found. {self.deno.text()[2:]}')
         set_role(self.deno, 'ok' if found else 'error')
+        self.show_install_buttons()
+
+    # ----- installing programs (V7.3) -----
+    def show_install_buttons(self):
+        """Install next to each missing program this computer can download; Cancel while its group installs."""
+        for name, install in self.install_buttons.items():
+            unit = setup_sources.unit_of(name)
+            running = self.installs.running(unit)
+            wanted = running or (setup_runner.can_install(unit) and programs.find(name) is None)
+            install.setVisible(wanted)
+            text = setup_texts.BUTTON_CANCEL if running else setup_texts.BUTTON_INSTALL
+            install.setText(text)
+            name_text = setup_texts.CANCEL_NAME if running else setup_texts.INSTALL_NAME
+            install.setAccessibleName(name_text.format(unit=name))
+
+    def press_install(self, unit: str):
+        if self.installs.running(unit):
+            self.installs.cancel(unit)
+        else:
+            self.installs.start(unit)
+
+    def _installs_changed(self):
+        """An install started or ended: update the buttons; after an end, check the programs again (a path that no
+        longer existed may have been cleared, so the boxes are read from the settings again)."""
+        running = {unit for unit in setup_sources.UNITS if self.installs.running(unit)}
+        ended = self._installing - running
+        self._installing = running
+        self.show_install_buttons()
+        if ended:
+            configured = self.ctx.settings.get('tool_paths') or {}
+            for name, edit in self.paths.items():
+                edit.setText(configured.get(name, ''))
+            self.check_programs()
+
+    def open_setup(self):
+        """The setup window (Run setup again; at start-up when a program is missing): made once, then shown again."""
+        if self.setup_window is None:
+            from .setup.window import SetupWindow
+            self.setup_window = SetupWindow(self.installs, self.window())
+        self.setup_window.refresh()
+        self.setup_window.show()
+        self.setup_window.raise_()
+        self.setup_window.activateWindow()
+        return self.setup_window
 
     # ----- opening audio files (V5.1) -----
     def _say_open_with(self, text: str, role: str = 'dim'):
