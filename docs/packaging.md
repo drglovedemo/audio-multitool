@@ -216,7 +216,29 @@ program (`sys.frozen`, set by PyInstaller).
 | `packager/build.py` | Makes the icon (drawn by `core/theme.py`), runs PyInstaller, Mac: checks the signature and zips with `ditto`, then runs the start-up check |
 | `packager/check.py` | Starts a build (or the source version) with temporary settings and `AUDIO_MULTITOOL_CHECK`; fails if any module, tool page, numpy/scipy or Qt Multimedia did not load; times the start |
 | `app/startcheck.py` | Inside the app: writes that report once the window is up and quits (only when the variable is set) |
+| `packager/release.py` | Publishes the GitHub release of the version on `main` (section 5.1) |
 | `.github/workflows/build.yml` | Builds on `windows-latest` and `macos-latest` for every push to `main` or a `codex/` branch (not doc-only pushes) and on request (Actions → Build apps → Run workflow); keeps the downloads 30 days |
+
+### 5.1 Releases (owner's instructions, 11 December 2026)
+
+Every version merged into `main` is published as a GitHub release `V<version>`, without asking; doc-only changes make
+none. The self-update (section 3.2) reads these releases, so the names and the zip layout below must not change.
+
+1. **Branch:** commit, push. Small changes (one window, a text, a style): run only the affected test file locally and
+   look at it; the full local suite only for bigger or risky changes (playback, files, start-up, update,
+   `OutputGuard`). GitHub's Tests (Windows and macOS) and Build apps run on the push.
+2. **Wait without polling:** one background `gh run watch <id> --exit-status` per run; it wakes the session when it
+   ends. Read CI logs only when a run failed (then fix, push, wait again).
+3. **Merge** with `--no-ff` once both are green, push `main`.
+4. **Release:** `python packager/release.py <build-run-id>`. If `main` had no other commits since the branch was cut,
+   the merge commit holds exactly the branch's files: use the **branch's** Build apps run at once. Otherwise wait for
+   Build apps on `main` and use that run. The script refuses a run built from different files (it compares git trees).
+   It downloads both apps (with retries: GitHub's connection sometimes drops), zips the Windows folder as
+   `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac zip as built, uses the
+   version's CHANGELOG entry as the notes, tags the target commit, marks it pre-release (until the owner calls the app
+   stable) and checks that the self-update finds the new version on both systems. Report only its last line.
+5. **Test record:** one short line per version in `docs/tests.md` (GitHub's counts; start-up time if measured);
+   long write-ups only for big changes.
 
 **Building on your own computer** (not needed; GitHub does it): from the project folder,
 `.\.venv\Scripts\python.exe -m pip install -r packager\requirements-build.txt` then
