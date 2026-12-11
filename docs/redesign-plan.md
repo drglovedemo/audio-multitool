@@ -5,8 +5,8 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Steps 1–6 built (v.8.1.0, not released yet), with the
-animations listed under "Animations" below.** Next: step 7 (the app icon).
+bars in a rounded square). Mock-up of every page done. **Steps 1–7 built (v.8.1.0), with the
+animations listed under "Animations" below: the redesign is complete.** Step 7 (the app icon) was the last.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -254,9 +254,19 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
       menus and drop-down lists (`motion.popup_in`, 120 ms, up or down depending on where they open), hover colours
       of every button kind (100 ms in two in-between steps: `theme.hover_steps` writes `hin`/`hout` rules, a shared
       event filter in `core/style.py` steps them; skipped on checked, pressed and disabled buttons).
-- [ ] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
+- [x] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
   square, three bars without the dot at 24 px and below. Make it in `core/theme.py` (`_draw_icon`, `save_ico`,
   `save_icns`) with a simplified 16–24 px version. Check on light and dark taskbars and in the Mac Dock.
+  - **Built (v.8.1.0), and how it differs from the text above:** `_draw_icon` paints on the mock-up's 128-unit grid, so
+    every size comes from one drawing; the colours are palette shades (`raised` square, `border` outline, `primary`
+    bars, `text` dot), nothing new. Three looks: 64 px and up has the thin outline, 11-unit bars and a 10-unit dot;
+    25-63 px has no outline, thicker bars (13) and a bigger dot (11); 24 px and below (`SMALL_ICON`) has three bars
+    of width 16 and no dot (the mock-up's own small drawing). The outline is left out below 64 px because it would be
+    about one pixel and blur. The mock-up's 32 px picture used bars of 14; the build uses 13 to match the 48 px one.
+    `save_ico` / `save_icns` are unchanged (they call `_draw_icon`); `app_icon()` still holds 16-256 px.
+    Checked by eye on Windows at 16, 24, 32, 48 and 256 px on a light and a dark background (small ones enlarged). On
+    a dark background the small squares nearly vanish (the square is darker than a dark taskbar), so the bars carry the
+    icon; that is why they are bright amber. **Not checked: the icon in the Mac Dock** (and the .icns itself on a Mac).
 
 **Animations (all steps; every one off with Reduce Motion or the Animations setting, none longer than 200 ms, no
 bounce). Built by step 6: page change, sidebar highlight, sidebar panel, menus and drop-downs, fold-outs, Activity,

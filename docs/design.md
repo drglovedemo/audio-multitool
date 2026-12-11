@@ -48,8 +48,13 @@
   icons for downloader, library, converter, analyzer, player and settings (add a drawing function when adding a tool; the Player's transport icons are drawn there too). Player sidebar glyph: Play, U+E768.
   BPM & Key uses the stopwatch glyph (U+E916). New pages reuse the existing roles and palette
   (e.g. "unsure" values in `DIM`, errors in `ERROR`); no new colours.
-- App icon drawn in code (`_draw_icon`: dark disc, teal ring, white note), `app_icon()`
-  (cached QIcon), `save_ico()` (multi-size .ico for the shortcut).
+- **App icon (v.8.1.0):** drawn in code (`_draw_icon`) on a 128-unit grid: dark rounded square (`raised`), amber level
+  bars (`primary`) and a light dot (`text`); from 64 px a thin `border` outline too. At 24 px and below: three thicker
+  bars, no dot, no outline. Chosen because a level meter is one simple metaphor for an audio tool, ties to the amber
+  palette, has no text, and a rounded square is shown as it is by macOS 26 (squircle-less icons get a grey box). On a
+  dark taskbar the small square is barely visible, so the bars are the bright part. `app_icon()` (cached QIcon,
+  16-256 px), `save_ico()` (multi-size .ico for the shortcut and the packaged .exe), `save_icns()` (Mac app).
+  Until v.8.0.0 it was a dark disc with a teal ring and a note.
 
 ### Design research and direction (written 6 December 2026)
 

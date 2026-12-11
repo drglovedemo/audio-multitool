@@ -10,7 +10,7 @@ import re
 from functools import cache
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPixmap, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPen, QPixmap
 
 from . import system
 
@@ -335,22 +335,39 @@ def icon_font_family() -> str | None:
     return next((name for name in ICON_FONT if name in families), None)
 
 
+# The app icon (the mock-up's, v.8.1.0): amber level bars and a light dot on a dark rounded square. Drawn on a 128-unit
+# grid. Up to SMALL_ICON px the dot goes and three thicker bars stay, so it still reads in a taskbar or a tab.
+SMALL_ICON = 24
+RING_ICON = 64          # from this size up, a thin lighter outline round the square (Dock, Start menu)
+_BARS = ((32, 76, 52), (50, 92, 36), (68, 80, 48), (86, 70, 58))     # x, bottom y, top y
+_BARS_SMALL = ((34, 80, 48), (60, 96, 32), (86, 78, 50))
+
+
 def _draw_icon(size: int) -> QImage:
-    """App icon: dark disc, primary-coloured ring, a note (same design as the old Audio Tagger icon)."""
+    """App icon: dark rounded square, amber level bars, a light dot (three thicker bars, no dot, at 24 px and below)."""
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
     p = QPainter(image)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(size / 256.0, size / 256.0)
+    p.scale(size / 128.0, size / 128.0)
+    small = size <= SMALL_ICON
     p.setPen(Qt.PenStyle.NoPen)
-    dark, ring, note = QColor(mix(P['background'], P['text'], 0.06)), QColor(P['primary']), QColor(P['text'])
-    p.setBrush(QBrush(dark)); p.drawEllipse(QRectF(4, 4, 248, 248))
-    p.setBrush(QBrush(ring)); p.drawEllipse(QRectF(29, 29, 198, 198))
-    p.setBrush(QBrush(dark)); p.drawEllipse(QRectF(48, 48, 160, 160))
-    p.setBrush(QBrush(note))
-    p.drawRect(QRectF(133, 67, 15, 98))
-    p.drawPolygon(QPolygonF([QPointF(133, 67), QPointF(191, 84), QPointF(191, 108), QPointF(133, 90)]))
-    p.drawEllipse(QRectF(95, 146, 53, 36))
+    p.setBrush(QBrush(QColor(P['raised'])))
+    p.drawRoundedRect(QRectF(0, 0, 128, 128), 28, 28)
+    if size >= RING_ICON:
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(P['border']), 3))
+        p.drawRoundedRect(QRectF(1.5, 1.5, 125, 125), 26.5, 26.5)
+    pen = QPen(QColor(P['primary']), 16 if small else 11 if size >= RING_ICON else 13)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    p.setPen(pen)
+    for x, bottom, top in (_BARS_SMALL if small else _BARS):
+        p.drawLine(QPointF(x, bottom), QPointF(x, top))
+    if not small:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(QColor(P['text'])))
+        radius = 10 if size >= RING_ICON else 11
+        p.drawEllipse(QPointF(97, 40), radius, radius)
     p.end()
     return image
 
