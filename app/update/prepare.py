@@ -327,7 +327,7 @@ def prepare(release: releases.Release, copy: Copy, *, web, cancel, report=lambda
                                      seconds=result['seconds']))
         remove_tree(work / 'check')
         log(texts.LOG_READY.format(version=release.version, folder=new))
-        report(100, None)
+        report(100, texts.STEP_READY)
         return Prepared(release, copy, work, new)
     except BaseException:
         remove_tree(work)

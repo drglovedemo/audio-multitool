@@ -41,6 +41,7 @@ STEP_DOWNLOADING_SIZE_UNKNOWN = 'Downloading… {done} MB'
 STEP_CHECKING = 'Checking the download…'
 STEP_UNPACKING = 'Unpacking…'
 STEP_TESTING = 'Testing the new version…'
+STEP_READY = 'Ready: restart to finish'
 
 # ----- the restart question -----
 RESTART_TITLE = 'Update ready'
