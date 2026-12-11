@@ -26,3 +26,7 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   asking only once **GitHub's Windows and macOS tests pass** on the branch; never merge a red run, and list what the
   tests don't cover. Doc-only changes skip the local test run and merge without waiting for GitHub (owner's
   instructions, 7 December 2026).
+- **Releases (owner's instruction, 11 December 2026):** every new version merged into `main` is published as a GitHub
+  release, without asking: once **Build apps** on `main` is green for that commit, release `V<version>` (tag on that
+  commit) with the Windows folder zipped as `Audio-Multitool-<version>-windows.zip` and the Mac zip from the build,
+  the version's CHANGELOG entry as the notes, marked pre-release while below 1.0. Doc-only changes make no release.
