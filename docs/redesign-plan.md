@@ -1,0 +1,160 @@
+# Redesign plan (written at V7.7, 11 December 2026)
+
+Follows [refresh-plan.md](refresh-plan.md), section 3. Mock-up to open in a browser:
+[mockups/redesign.html](mockups/redesign.html) (palette switch at the top, clickable sidebar, switches and check boxes).
+
+**Status:** waiting for the owner to pick a palette (A, B or C below). Then build the steps in order, one change each.
+
+## What the owner said (11 December 2026, with screenshots of every page)
+
+- **Likes:** the sidebar. Library & Tags, Convert and BPM & Key look "good enough", but something is missing or
+  doesn't quite click.
+- **Dislikes:** inconsistency between parts. The EQ buttons are big and square and barely stand out. Hovering doesn't
+  outline anything. Check boxes are solid boxes with no check mark and no animation. Settings needs serious work. The
+  colours look dull, with no personality. The app icon isn't good. The Download page is convoluted.
+- **Wants:** the current song shown in the empty space above Settings in the sidebar, with the mini player's controls
+  (next, play/pause, volume…). Shown only when a page other than the Player is open.
+
+## Diagnosis: why it "doesn't click"
+
+Measured against `core/theme.py` and the screenshots:
+1. **Teal on near-black is the generic AI look.** The shared design notes list "cyan-on-dark accents" as a tell, and
+   `#5fd3bc` on `#0f1319` is exactly that. Blue-black backgrounds plus teal read as "default", hence no personality.
+2. **The accent means five things:** the main button, the selected nav item, the selected row, ticked boxes and
+   on-segments. When everything is teal, nothing stands out.
+3. **Five button looks** (raised, ghost, segment, icon, danger), and the **ghost buttons look disabled.** "Remove" and
+   "Clear" next to a really disabled "Send to Library" are almost the same: dim text, faint outline.
+4. **Hover is a 5 % shade change** (`raised` → `hover`) with no outline change: invisible on most screens.
+5. **Check boxes:** Qt style sheets can't draw a check mark without a picture, and can't animate. The current box
+   is just filled teal.
+6. **On/off settings use the wrong control:** "EQ off / EQ on" is a two-segment control and "Limiter" a check box.
+   Design systems agree that a single on/off setting that applies at once is a switch, and segments are for picking
+   between options ([Toyota](https://dx-playbook-prev.toyota-europe.com/cds/components/forms/segmented-control-pages/design/),
+   [Innovaccer](https://design.innovaccer.com/components/segmentedControl/usage/),
+   [NN/g toggle guidelines](https://www.nngroup.com/articles/toggle-switch-guidelines/)).
+7. **Settings is "everything in cards":** each one-line setting sits in its own box, with its label outside the box.
+   That's another AI tell, and it makes the page long and flat.
+8. **Download shows everything at once:** four rows of controls before the list, two "Open folder" buttons, a
+   separate artwork tool in the middle, and two competing "Download" buttons.
+
+## Research used (December 2026)
+
+- **Settings pages:** Microsoft's app-settings guidance: one scrollable column of about 1000 px at most, settings
+  grouped under short bold headings, each setting a row with title, short description and the control on the right,
+  and rarely used settings folded into an expander
+  ([Guidelines for app settings](https://learn.microsoft.com/en-us/windows/apps/design/app-settings/guidelines-for-app-settings),
+  [SettingsCard](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/windows/settingscontrols/settingscard)).
+- **Switch or check box:** a switch for an on/off that applies at once; a check box for picking items or when a
+  Save button confirms ([NN/g](https://www.nngroup.com/videos/checkboxes-vs-switches-forms/),
+  [Apple HIG toggles](https://developer.apple.com/design/human-interface-guidelines/toggles)).
+- **Button hierarchy:** one main action per group, the rest all normal or all quiet; every button needs rest, hover,
+  focus, pressed and disabled looks ([Carbon](https://www.carbondesignsystem.com/components/button/style),
+  [UK ICDS](https://design.sis.gov.uk/components/inputs/button), [Clay](https://clay.global/blog/buttons-web-design)).
+- **Small animations:** about 100 ms for a check box, 150–200 ms for a switch thumb, ease-out, off with Reduce Motion
+  ([NN/g animation duration](https://nngroup.com/articles/animation-duration)). The project already avoids bounce.
+- **Progressive disclosure** for Download: the most used options first and the rest behind one clearly labelled
+  control, never more than two levels ([NN/g](https://nngroup.com/articles/progressive-disclosure/)).
+- **Now-playing in a music app:** Spotify's desktop puts the library in a sidebar with the playing song visible at all
+  times; Apple Music's mini player keeps volume and up-next in very little space
+  ([Spotify](https://newsroom.spotify.com/?p=23515), [Apple](https://support.apple.com/en-euro/guide/music/mus71d7dcfce/mac)).
+  Ideas only; nothing is copied.
+- **App icons:** Windows 11: one simple metaphor, no lettering, flat layers, corners matching the icon grid, check on
+  light and dark ([Microsoft](https://learn.microsoft.com/windows/apps/design/iconography/app-icon-design)). macOS 26
+  puts any icon that isn't a rounded square inside a grey box ("squircle jail"), so a round icon like today's looks
+  shrunk in the Dock ([9to5Mac](https://9to5mac.com/2025/08/08/macos-tahoe-fix-gray-box-icons/),
+  [heise](https://heise.de/-11075561)).
+
+## Decisions to make
+
+**Palette (owner picks one; see the mock-up).** All three are warm or neutral greys instead of blue-black, with one
+accent kept for main actions, playing state, switches that are on, and progress.
+- **A · Studio amber:** warm graphite `#131211` and amber `#f2a93b`, like the glow of a VU meter on studio hardware.
+  The most personality. *Trade-off:* warnings are amber today, so they move to a pale yellow `#e6d36a` with an icon.
+- **B · Display lime:** neutral `#111312` and soft lime `#c5e86c`, like a device's LCD. Distinctive. "OK" messages
+  use the accent.
+- **C · Current teal, toned down:** `#12161b` and a calmer `#4fbfa8`. Least change, least personality.
+
+Defaults for everything else (change if the owner disagrees):
+- The sidebar panel shows whenever a song is loaded (playing or paused), on every page except the Player. It hides
+  when the queue is empty or stopped.
+- The bottom bar's song name, Pause and Open Player go away: the sidebar panel replaces them.
+
+## The steps (each its own branch, version and CHANGELOG entry; release when the owner says)
+
+Every step keeps all functions and texts that work today, changes only what the step names, and ends with
+screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests only, unless the owner checks).
+
+- [ ] **1. Palette and controls (the foundation).** `core/theme.py` and `core/widgets.py`:
+  - The chosen palette at `PALETTE = palette_from(...)`. Re-measure every contrast in `docs/design.md` (text 4.5:1,
+    controls and focus 3:1) and update `tests/test_access.py`.
+  - Accent used only for: the main button, playing state, switches that are on, progress, and the nav item's thin
+    left marker. Selected rows and active nav use a quiet tint.
+  - Three button kinds: **main** (filled, one per page), **normal** (outlined; on hover the outline brightens to the
+    muted text colour and the fill lightens), **quiet** (no outline until hover). Map today's roles: `primary` →
+    main, plain → normal, `ghost` and `icon` → quiet, `danger` keeps its red hover. **Disabled:** dim text and a
+    dashed faint outline, so it never looks like a quiet button.
+  - One control height (32 px), an 8 px spacing step, one corner radius for controls (6 px).
+  - **`Switch` widget** (new, `core/widgets.py`): QAbstractButton painted with QPainter; thumb slides in 150 ms
+    ease-out through `core/motion.py`, no movement with Reduce Motion; keyboard focus ring; accessible name.
+  - **Check boxes with a check mark:** a painted `CheckBox` (100 ms fill + mark) or, at least, a QSS `image:` with an
+    SVG check mark made at start-up (also for `QListView::indicator`). Choose the painted one if it's under ~100 lines.
+  - Check: every page still opens; the self-test passes; start-up time not worse (`perf/`).
+- [ ] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
+  preset list, and a quiet **Adjust bands ›** button that opens the sliders, where Reset, Add/Remove band and a
+  **Limiter** switch go. "Edit tags", "Big view" and "Mini player" become quiet buttons aligned with the song title.
+  Remember the switch and the open/closed sliders as today.
+- [ ] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
+  - Small cover, title and artist (one line each, cut with "…"), a thin seek bar (hover: thicker and shows the time
+    you'd jump to), previous / play-pause (main style) / next, and a volume slider sharing the Player's volume.
+  - Click on cover or title → opens the Player page. Hidden on the Player page; slides up and fades in (200 ms
+    ease-out) on other pages; no motion with Reduce Motion.
+  - Reuse the mini player's control code (`tools/player/mini.py`): move what both need into one shared module so
+    nothing is copied. The window asks the Player tool for the panel (`getattr(player, 'sidebar_panel', None)`, like
+    `mini_player_entry`), so the app still works if the Player fails to load.
+  - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`).
+  - Tests: shown/hidden by page and by queue state; buttons call the Player; volume stays in step both ways.
+- [ ] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
+  - One column (max ~860 px), groups with short headings: **Files** (output folder, created files), **Programs**
+    (one summary row "All four found" or what's missing, folding out to each program, Check again, Run setup
+    again), **Downloads** (sign-in from browser, downloads at once), **App** (updates, animations, files at once,
+    start and close, "Open with"), **Advanced** (folded: Run tests and the rest).
+  - Each row: title, one short note in dim text, control on the right. On/off settings become switches. One frame
+    per group with thin lines between rows, not one box per setting.
+  - Keep every setting, text and behaviour; only the layout and control types change.
+- [ ] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
+  - Link box with **Paste** inside its corner. One row: Audio/Video, quality list, quiet **More options ›**, and on the
+    right the main **Download** with a small arrow menu holding **Download as album**.
+  - **More options** folds out (remembered): Playlist links, **Get SoundCloud artwork…** (opens the artwork tool as a
+    small dialog), Update yt-dlp and the rest of today's More menu.
+  - Under the list: one **Open folder ▾** (Output / Albums), Send to Library; Clear list on the right. Retry failed and
+    Download skipped again only when there is something to retry or skip.
+- [ ] **6. Library & Tags, Convert, BPM & Key polish:** the same toolbar pattern on all three (Add files…, Add
+  folder… normal; Remove, Clear quiet; page tools such as Sort by album, Reorder, Columns…, Capabilities quiet,
+  grouped on the right). The page's main action (Save all changes, Convert, Analyze) stays bottom right as main.
+  Library: tag editor labels aligned in two columns, Presets… as a small list button next to Genre, columns fitting
+  without a sideways scroll at the default window size.
+- [ ] **7. App icon:** draw two or three ideas in the chosen palette as rounded squares (the mock-up shows one: level
+  bars making a sound wave), let the owner pick, then make it in `core/theme.py` (`_draw_icon`, `save_ico`,
+  `save_icns`) with a simplified 16–24 px version. Check on light and dark taskbars and in the Mac Dock.
+
+After step 7: record the chosen direction in ARCHITECTURE.md section 11 and `docs/design.md`, and add new general
+findings to `~/.claude/design-notes.md`.
+
+## Handoff
+
+Build each step in a **new Opus session at high effort** (code across several connected parts; nothing touches
+`OutputGuard`). One step per session (steps 6 and 7 may share one). Paste this, with the step number:
+
+```
+HANDOFF: do this task yourself; do not hand it off again.
+Project: C:\Users\gersh\Documents\Claude Code Projects\audio-multitool (Mac: the same repo on the MacBook).
+Read first: CLAUDE.md, ARCHITECTURE.md, docs/redesign-plan.md (whole), docs/design.md; open
+docs/mockups/redesign.html to see the target look. Read other files only as the step needs them.
+Task: build step <N> of docs/redesign-plan.md, exactly as written there, with palette <A|B|C> (step 1 sets it).
+Keep every existing function and text; change only what the step names.
+Done means: tests for the changed parts pass locally (only the affected test files for small parts, the full
+suite for step 1 and step 3); screenshots of every changed page shown to me; the step ticked [x] in
+docs/redesign-plan.md; version raised and a CHANGELOG entry written (project rules); ARCHITECTURE.md updated in
+the same commit; branch pushed and merged once GitHub's Windows and macOS tests pass. No release unless I say so.
+Tell me plainly what wasn't checked (for example the look on a Mac).
+```
