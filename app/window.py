@@ -176,7 +176,7 @@ class Navigator(QObject):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f'Audio Multitool {core.__version__}')
+        self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
         self.setWindowIcon(app_icon())
         self.setMinimumSize(*MINIMUM_SIZE)
         self.resize(*default_size())
