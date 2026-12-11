@@ -282,7 +282,7 @@ Group boxes, top to bottom:
 - `texts.py`: every text of the setup (window, Settings buttons, messages, log lines), for a later translation.
 - `sources.py` (no Qt): `UNITS` (ffmpeg + ffprobe are one group), `Recipe`/`Download` per system (`WINDOWS`,
   `MAC_APPLE_SILICON`; others none; a `Recipe.mirror` is used only when the first site cannot be reached: Windows
-  ffmpeg from Gyan's GitHub releases, a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
+  ffmpeg comes from Gyan's GitHub releases first (gyan.dev is the mirror), a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
   `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `VERSION_CHECK`, `RIEDL_TEAM`.
 - `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
