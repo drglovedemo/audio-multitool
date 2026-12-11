@@ -129,3 +129,6 @@
   on a widget does nothing, because `pos` is the widget's own position (a `QPoint`), so a `[pos="first"]` rule never
   matched and the Settings rows lost their lines. The rows use `place` instead. Avoid `pos`, `size`, `width`, `height`,
   `visible`, `enabled`, `font`, `geometry`, `windowTitle` and other `QWidget` property names.
+- **A list or table re-shows the widgets placed in its rows** (`setItemWidget` / `setIndexWidget`) every time it lays out its
+  rows, so `setVisible(False)` on such a widget does not last (v.8.1.0: finished jobs in Activity kept their Cancel). Put
+  the widget in a holder and hide the widget inside it (`ActivityPanel.cancel_button`, like the progress bar's holder).

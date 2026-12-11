@@ -70,7 +70,13 @@ class ActivityPanel(QWidget):
         cancel.setToolTip(f'Cancel: {job.title}')
         tab_focus(cancel)
         cancel.clicked.connect(job.cancel)
-        self.tree.setItemWidget(item, 3, cancel)
+        # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
+        # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
+        holder = QWidget()
+        box = QHBoxLayout(holder)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(cancel)
+        self.tree.setItemWidget(item, 3, holder)
         self.items[job] = item
         job.changed.connect(lambda job=job: self.update_job(job))
         self.update_job(job)
@@ -95,9 +101,15 @@ class ActivityPanel(QWidget):
             else:
                 bar.setRange(0, 100)
                 bar.setValue(int(job.progress or 0))
-        cancel = self.tree.itemWidget(item, 3)
+        cancel = self.cancel_button(job)
         if cancel is not None:
             cancel.setVisible(job.active)
+
+    def cancel_button(self, job: jobs_module.Job) -> QPushButton | None:
+        """The Cancel button on a job's row (inside its holder, see ``add``)."""
+        item = self.items.get(job)
+        holder = self.tree.itemWidget(item, 3) if item is not None else None
+        return holder.findChild(QPushButton) if holder is not None else None
 
     def job_at(self, item: QTreeWidgetItem | None):
         return next((job for job, shown in self.items.items() if shown is item), None) if item else None

@@ -23,6 +23,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - New setting **Status bar** (Settings → App, on by default). Turn it off to hide the bar at the bottom: messages then
   pop up for four seconds in the bottom-right corner, with an Activity button. Activity also opens and closes with
   Ctrl+J (Cmd+J on a Mac), with the bar on or off. The app remembers the choice.
+- Fix: Activity no longer shows a Cancel button next to jobs that have already finished.
 
 - Redesign step 3 adds the current song above Settings on every page except the Player. Click its cover or title to
   open the Player, or use Previous, Play/Pause, Next, seek and volume in place. The panel stays visible when paused.

@@ -145,7 +145,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
   status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
-  after its window closed).
+  after its window closed). v.8.1.0: each row's Cancel sits in a holder widget (`cancel_button(job)` finds it), because the list
+  re-shows row widgets whenever it lays out its rows: a Cancel hidden directly came back on finished jobs.
 - V4.0 names: each job row's Cancel is "Cancel job: <title>" and its bar "Progress of <title>"; the list is "Jobs", the log
   "Technical log"; the bottom bar's Activity button says "Activity, N running, shown/hidden" instead of the ▾ sign.
   `ActivityDrawer.focus_content()` focuses the open tab. V4.1: **double-click, Enter, ⌘I/Ctrl+I or right-click → Details…** on a
