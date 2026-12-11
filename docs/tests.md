@@ -5,17 +5,21 @@
 
 ## 12. Tests
 
-- V7.3 first-time setup (branch `codex/first-time-setup`). Local Windows (3.15.1): **1048 passed, 14 skipped** in
-  123 s. New `tests/test_setup.py` (49): lookup order (Settings path → programs folder → PATH), the programs folder
+- V7.3 first-time setup (branch `codex/first-time-setup`). Local Windows (3.15.1): **1054 passed, 15 skipped** in
+  111 s. New `tests/test_setup.py` (56): lookup order (Settings path → programs folder → PATH), the programs folder
   follows the test settings, `_env` PATH, Update yt-dlp uses the app's copy, six checksum formats, installs from a fake
   `Web` (placed and checked, only the missing program of a group, wrong or missing checksum, Cancel, a program that does
   not start, a failure while moving in, never overwrite, an address that leads elsewhere or to http, zip problems, zip
-  names never used, leftovers swept), `check_runs` with a real program, the Mac signature check (faked `codesign`),
+  names never used, leftovers swept, the mirror: used when the first site refuses, never after a wrong checksum,
+  checked the same way), `check_runs` with a real program, the Mac signature check (faked `codesign`),
   `Web` with a fake opener (hashing, cut-off, too big, cancel, network errors, pin), the setup window (no window when
   all found, Install, Install all, failure + Try again, Cancel), Settings Install buttons and Run setup again, a gone
   Settings path cleared, no downloads on other systems. **Real installs** (`--online -k real_install`, owner's PC):
-  ffmpeg 9.1 essentials (gyan.dev), yt-dlp 2026.12.06 and deno 2.9.9 from GitHub installed in 19 s, each started, and
-  the installed yt-dlp updated itself with `-U`. Window up (`packager/check.py --times 5`, source): 0.58 s before,
+  ffmpeg 9.1 essentials (gyan.dev, and again through Gyan's GitHub releases with gyan.dev refused on purpose),
+  yt-dlp 2026.12.06 and deno 2.9.9 from GitHub, each started; the installed yt-dlp updated itself with `-U`. First
+  GitHub run: macOS installed all three for real (Riedl's ffmpeg: checksum and signature team KU3N25YGLU); Windows got
+  "503" from gyan.dev every time (hence the mirror), and two window tests read the bottom bar while the Convert page's
+  encoder check still showed there (the tests now wait for the page checks to end). Window up (`packager/check.py --times 5`, source): 0.58 s before,
   0.57–0.61 s after (the setup code adds ~4 ms of imports).
   **Not checked:** a really fresh PC or Mac, the owner's Mac, antivirus reactions to the downloaded programs, the window
   by eye on a real screen.

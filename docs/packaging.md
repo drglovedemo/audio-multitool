@@ -83,7 +83,14 @@ app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp 
 |---|---|---|---|
 | yt-dlp | GitHub release `yt-dlp.exe` (~24 MB) | GitHub release `yt-dlp_macos` (~37 MB) | `SHA2-256SUMS` of that release |
 | deno | GitHub release `deno-x86_64-pc-windows-msvc.zip` (~44 MB) | `deno-aarch64-apple-darwin.zip` (~40 MB) | `<file>.sha256sum` (Windows: PowerShell "Hash :" format) |
-| ffmpeg + ffprobe | gyan.dev `ffmpeg-release-essentials.zip` (~119 MB, linked from ffmpeg.org) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; Mac also the code signature, team `KU3N25YGLU` |
+| ffmpeg + ffprobe | gyan.dev `ffmpeg-release-essentials.zip` (~119 MB, linked from ffmpeg.org); if gyan.dev cannot be reached: the same file from Gyan's GitHub releases (`GyanD/codexffmpeg`, the copy winget uses) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; GitHub copy: the SHA-256 GitHub lists for the release file (same value); Mac also the code signature, team `KU3N25YGLU` |
+
+**gyan.dev turns GitHub's machines away** (every request answered "503 Service Unavailable", seen twice on 11
+December 2026; plain Apache, no Cloudflare), while the owner's home connection gets through. A friend on a VPN or a
+work network might be turned away too, so when gyan.dev cannot be reached (an HTTP error, no connection, a cut-off
+download; never after a wrong checksum) the installer takes the same build from Gyan's GitHub releases: the GitHub API
+lists the release file (`ffmpeg-<version>-essentials_build.zip`) and its SHA-256, which equals gyan.dev's published one.
+The log says when this happens. Both ways were installed for real on the owner's PC (online tests).
 
 **Mac ffmpeg research:** ffmpeg.org's only Mac link, evermeet.cx, has Intel builds only and its author says he does not
 plan Apple silicon ones (Intel programs need Rosetta, which a new Mac does not have and which needs an admin to install).
@@ -112,8 +119,8 @@ On the owner's Mac Homebrew's programs are always found (`add_program_dirs`), so
 Run setup again; GitHub's "Setup downloads" workflow installs all three on a real Apple silicon Mac instead.
 
 **Tests:** `tests/test_setup.py` (fake downloads: lookup order, checksum formats, wrong checksum, cancel, a program
-that does not start, no overwrite, zip problems, http refused, the window and Settings buttons); `--online` runs real
-installs. `.github/workflows/setup-online.yml` ("Setup downloads") runs those on Windows and macOS when the setup code
+that does not start, no overwrite, zip problems, http refused, the mirror, the window and Settings buttons); `--online`
+runs real installs (and one through the mirror). `.github/workflows/setup-online.yml` ("Setup downloads") runs those on Windows and macOS when the setup code
 changes. `app/startcheck.py` also builds the setup window and counts the trusted certificates inside each packaged build.
 
 ## 4. What is different inside a packaged copy

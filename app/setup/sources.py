@@ -5,7 +5,9 @@ for that exact version. A "latest" address is first followed one step to the exa
 ``pin``), and the checksum is read for that version, so a release published mid-install cannot mix versions.
 
 - yt-dlp and deno: their own GitHub releases (yt-dlp's ``SHA2-256SUMS``; Deno's ``.sha256sum`` per file).
-- ffmpeg/ffprobe on Windows: gyan.dev's "essentials" build, linked from ffmpeg.org (``.sha256`` per file).
+- ffmpeg/ffprobe on Windows: gyan.dev's "essentials" build, linked from ffmpeg.org (``.sha256`` per file). gyan.dev
+  turns some networks away (GitHub's machines always get "503"), so when it cannot be reached the same build comes from
+  Gyan's own GitHub releases instead (``mirror``), checked against the SHA-256 GitHub lists for that file.
 - ffmpeg/ffprobe on a Mac with Apple silicon: Martin Riedl's build server. ffmpeg.org's Mac link (evermeet.cx) has
   Intel builds only, and its author does not plan Apple silicon ones. Riedl's programs are signed with his Apple
   Developer ID, and the installer also checks that signature (team ``RIEDL_TEAM``), so a changed file on his server
@@ -34,6 +36,8 @@ HOMEBREW = {'ffmpeg': 'ffmpeg', 'yt-dlp': 'yt-dlp', 'deno': 'deno'}
 
 GITHUB = 'https://github.com/{repo}/releases/latest/download/{file}'
 GYAN = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+GYAN_GITHUB = 'https://api.github.com/repos/GyanD/codexffmpeg/releases/latest'      # Gyan's own copies on GitHub
+GITHUB_DIGEST = 'github-digest'
 RIEDL = 'https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/{file}'
 RIEDL_TEAM = 'KU3N25YGLU'           # Martin Riedl's Apple Developer team (in his programs' signatures)
 
@@ -41,9 +45,11 @@ RIEDL_TEAM = 'KU3N25YGLU'           # Martin Riedl's Apple Developer team (in hi
 @dataclass(frozen=True)
 class Download:
     url: str                        # https; a "latest" address is pinned to the exact version first
-    checksum: str                   # '.sha256' = the pinned address + this ending; else a file in the same folder
+    checksum: str                   # '.sha256' = the pinned address + this ending; else a file in the same folder;
+                                    # GITHUB_DIGEST = the SHA-256 GitHub lists for the release file (with ``asset``)
     files: tuple                    # (program, file name inside the zip); '' = the download is the program itself
     team: str = ''                  # Mac: the Apple Developer team that must have signed each program ('' = none)
+    asset: str = ''                 # with a GitHub API release address: the release file whose name matches this
 
     def checksum_url(self, pinned: str) -> str:
         if self.checksum.startswith('.'):
@@ -56,6 +62,8 @@ class Recipe:
     unit: str
     publisher: str                  # shown in the setup window and in messages
     downloads: tuple
+    mirror: tuple = ()              # the same build from another official place, used only when the first cannot be
+    mirror_publisher: str = ''      # reached (never after a wrong checksum)
 
 
 def _github(repo: str, file: str) -> str:
@@ -64,7 +72,10 @@ def _github(repo: str, file: str) -> str:
 
 WINDOWS = {
     'ffmpeg': Recipe('ffmpeg', 'gyan.dev', (
-        Download(GYAN, '.sha256', (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe'))),)),
+        Download(GYAN, '.sha256', (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe'))),),
+        mirror=(Download(GYAN_GITHUB, GITHUB_DIGEST, (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe')),
+                         asset=r'ffmpeg-[0-9.]+-essentials_build\.zip'),),
+        mirror_publisher="Gyan's GitHub releases"),
     'yt-dlp': Recipe('yt-dlp', 'yt-dlp on GitHub', (
         Download(_github('yt-dlp/yt-dlp', 'yt-dlp.exe'), 'SHA2-256SUMS', (('yt-dlp', ''),)),)),
     'deno': Recipe('deno', 'Deno on GitHub', (

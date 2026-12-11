@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import http.client
+import json
 import os
 import posixpath
 import re
@@ -48,7 +49,13 @@ REDIRECTS = (301, 302, 303, 307, 308)
 
 
 class SetupFailed(MultitoolError):
-    """A program could not be installed. The message says why in plain words; nothing was left behind."""
+    """A program could not be installed. The message says why in plain words; nothing was left behind.
+    ``unreachable``: the site did not answer or refused (a mirror may still work); never for a wrong checksum."""
+
+    def __init__(self, message: str, unreachable: bool = False, reason: str = ''):
+        super().__init__(message)
+        self.unreachable = unreachable
+        self.reason = reason or message         # short, for the log line when a mirror is used
 
 
 # ---------- the internet ----------
@@ -76,8 +83,14 @@ def _host(url: str) -> str:
 def _unreachable(url: str, error: BaseException) -> SetupFailed:
     reason = getattr(error, 'reason', None) or error
     if isinstance(reason, ssl.SSLCertVerificationError):
-        return SetupFailed(texts.NOT_SECURE.format(host=_host(url)))
-    return SetupFailed(texts.NO_CONNECTION.format(host=_host(url), reason=reason))
+        return SetupFailed(texts.NOT_SECURE.format(host=_host(url)), unreachable=True,
+                           reason=texts.REASON_CERTIFICATE)
+    return SetupFailed(texts.NO_CONNECTION.format(host=_host(url), reason=reason), unreachable=True, reason=str(reason))
+
+
+def _refused(url: str, error: urllib.error.HTTPError) -> SetupFailed:
+    return SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code), unreachable=True,
+                       reason=texts.REASON_HTTP.format(code=error.code))
 
 
 class Web:
@@ -104,7 +117,7 @@ class Web:
             error.close()
             if location:
                 return urljoin(url, location)
-            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+            raise _refused(url, error) from error
         except (OSError, http.client.HTTPException) as error:
             raise _unreachable(url, error) from error
         response.close()
@@ -117,7 +130,7 @@ class Web:
                 data = response.read(MAX_TEXT + 1)
         except urllib.error.HTTPError as error:
             error.close()
-            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+            raise _refused(url, error) from error
         except (OSError, http.client.HTTPException) as error:
             raise _unreachable(url, error) from error
         data = data[:MAX_TEXT]
@@ -151,11 +164,12 @@ class Web:
                         progress(done, total)
         except urllib.error.HTTPError as error:
             error.close()
-            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+            raise _refused(url, error) from error
         except (urllib.error.URLError, ssl.SSLError, ConnectionError, TimeoutError, http.client.HTTPException) as error:
             raise _unreachable(url, error) from error
         if total is not None and done != total:
-            raise SetupFailed(texts.CUT_OFF.format(unit=posixpath.basename(urlparse(url).path)))
+            raise SetupFailed(texts.CUT_OFF.format(unit=posixpath.basename(urlparse(url).path)), unreachable=True,
+                              reason=texts.REASON_CUT_OFF)
         return digest.hexdigest()
 
 
@@ -307,26 +321,49 @@ class _Progress:
             self.report(percent, message)
 
 
-def _fetch(web, download, recipe, wanted, work: Path, index: int, progress: _Progress, cancel, log) -> dict:
+def _release_file(web, download, publisher: str) -> tuple[str, str, str | None]:
+    """A GitHub release (API address) → (download address, file name, the SHA-256 GitHub lists for it or None)."""
+    problem = SetupFailed(texts.NO_RELEASE_FILE.format(publisher=publisher, pattern=download.asset))
+    try:
+        release = json.loads(web.text(download.url))
+    except ValueError as error:
+        raise problem from error
+    assets = release.get('assets') if isinstance(release, dict) else None
+    matches = [asset for asset in assets or [] if isinstance(asset, dict)
+               and re.fullmatch(download.asset, str(asset.get('name', '')))]
+    if len(matches) != 1:
+        raise problem
+    digest = str(matches[0].get('digest') or '')
+    expected = digest[7:].lower() if digest.lower().startswith('sha256:') and HEX64.fullmatch(digest[7:]) else None
+    return str(matches[0].get('browser_download_url', '')), str(matches[0]['name']), expected
+
+
+def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, index: int, progress: _Progress, cancel,
+           log) -> dict:
     """Steps 1-5 for one download; returns {program: checked file in the temporary folder}."""
-    unit = texts.UNIT_NAMES[recipe.unit]
-    pinned = web.pin(download.url)
+    unit = texts.UNIT_NAMES[unit_key]
+    if download.asset:                              # a GitHub release: its file and checksum come from GitHub's list
+        pinned, file, expected = _release_file(web, download, publisher)
+        home = 'github.com'
+    else:
+        pinned = web.pin(download.url)
+        file, expected, home = posixpath.basename(urlparse(pinned).path), None, _host(download.url)
     if urlparse(pinned).scheme != 'https':
         raise SetupFailed(texts.NOT_HTTPS.format(host=_host(download.url)))
-    if _host(pinned) != _host(download.url):
+    if _host(pinned) != home:
         raise SetupFailed(texts.MOVED.format(unit=unit, host=_host(pinned)))
-    file = posixpath.basename(urlparse(pinned).path)
     log(texts.LOG_SOURCE.format(file=file, url=pinned))
-    expected = published_sha256(web.text(download.checksum_url(pinned)), file)
+    if not download.asset:
+        expected = published_sha256(web.text(download.checksum_url(pinned)), file)
     if not expected:
-        raise SetupFailed(texts.NO_CHECKSUM.format(publisher=recipe.publisher, file=file))
+        raise SetupFailed(texts.NO_CHECKSUM.format(publisher=publisher, file=file))
     cancel.check()
     saved = work / f'download-{index}'               # the app's own name, never one from the internet
     progress.index = index
     actual = web.save(pinned, saved, progress, cancel)
     progress.report(None, texts.STATUS_CHECKING)
     if actual.lower() != expected:
-        raise SetupFailed(texts.BAD_CHECKSUM.format(unit=unit, publisher=recipe.publisher))
+        raise SetupFailed(texts.BAD_CHECKSUM.format(unit=unit, publisher=publisher))
     log(texts.LOG_CHECKSUM_OK.format(file=file, sha256=expected))
     ready = {}
     for program, member in download.files:
@@ -346,6 +383,15 @@ def _fetch(web, download, recipe, wanted, work: Path, index: int, progress: _Pro
         cancel.check()
     if saved.exists():
         saved.unlink()
+    return ready
+
+
+def _fetch_all(web, downloads, unit: str, publisher: str, wanted, work: Path, report, cancel, log) -> dict:
+    work.mkdir()
+    progress = _Progress(report, len(downloads))
+    ready = {}
+    for index, download in enumerate(downloads):
+        ready.update(_fetch(web, download, unit, publisher, wanted, work, index, progress, cancel, log))
     return ready
 
 
@@ -374,10 +420,15 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
     work = Path(tempfile.mkdtemp(prefix=WORK_PREFIX, dir=target))
     placed: list[Path] = []
     try:
-        progress = _Progress(report, len(downloads))
-        ready = {}
-        for index, download in enumerate(downloads):
-            ready.update(_fetch(web, download, recipe, wanted, work, index, progress, cancel, log))
+        try:
+            ready = _fetch_all(web, downloads, unit, recipe.publisher, wanted, work / 'first', report, cancel, log)
+        except SetupFailed as error:
+            mirror = [d for d in recipe.mirror if any(program in wanted for program, _ in d.files)]
+            if not (error.unreachable and mirror):
+                raise
+            log(texts.LOG_MIRROR.format(publisher=recipe.publisher, reason=error.reason,
+                                        mirror=recipe.mirror_publisher))
+            ready = _fetch_all(web, mirror, unit, recipe.mirror_publisher, wanted, work / 'mirror', report, cancel, log)
         for program, path in ready.items():
             report(92, texts.STATUS_TESTING.format(program=program))
             log(texts.LOG_RUNS.format(program=program, version=check_runs(path, program, cancel)))

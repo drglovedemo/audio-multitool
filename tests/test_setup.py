@@ -54,16 +54,23 @@ def sha(data: bytes) -> str:
 class FakeWeb:
     """The internet for these tests: ``files`` {address: bytes}; ``redirects`` {latest address: exact address}."""
 
-    def __init__(self, files: dict, redirects: dict | None = None, on_piece=None):
-        self.files, self.redirects, self.on_piece = files, redirects or {}, on_piece
+    def __init__(self, files: dict, redirects: dict | None = None, on_piece=None, down=()):
+        self.files, self.redirects, self.on_piece, self.down = files, redirects or {}, on_piece, set(down)
         self.asked: list[tuple[str, str]] = []
+
+    def _refuse(self, url):
+        if url in self.down:                    # the site turns this computer away, as gyan.dev does GitHub's
+            raise install.SetupFailed(texts.HTTP_ERROR.format(host='example.test', code=503), unreachable=True,
+                                      reason=texts.REASON_HTTP.format(code=503))
 
     def pin(self, url):
         self.asked.append(('pin', url))
+        self._refuse(url)
         return self.redirects.get(url, url)
 
     def text(self, url):
         self.asked.append(('text', url))
+        self._refuse(url)
         if url not in self.files:
             raise install.SetupFailed(f'not found: {url}')
         return self.files[url].decode()
@@ -83,7 +90,8 @@ class FakeWeb:
         return digest.hexdigest()
 
 
-FFMPEG_ZIP = a_zip({'build-9/bin/ffmpeg-file': b'the ffmpeg program', 'build-9/bin/ffprobe-file': b'the ffprobe program',
+FFMPEG_ZIP = a_zip({'build-9/bin/ffmpeg-file': b'the ffmpeg program',
+                    'build-9/bin/ffprobe-file': b'the ffprobe program',
                     'build-9/doc/ffmpeg.html': b'<html>'})
 TEST_RECIPES = {
     'ffmpeg': sources.Recipe('ffmpeg', 'example.test', (
@@ -216,7 +224,7 @@ def test_install_puts_checked_programs_in_place_and_leaves_nothing_else(recipes,
     assert web.asked == [('pin', LATEST), ('text', PINNED + '.sha256'), ('save', PINNED)]
     assert any(sha(FFMPEG_ZIP) in line for line in lines)
     assert [program for _, program in recipes] == ['ffmpeg', 'ffprobe']        # both started before moving in
-    assert all(folder.name.startswith(install.WORK_PREFIX) for folder, _ in recipes)
+    assert all(folder.parent.name.startswith(install.WORK_PREFIX) for folder, _ in recipes)   # tried there first
     assert reports[-1] == (98, texts.STATUS_PLACING) and any((p or 0) >= 89 for p, _ in reports)
     assert programs.missing(['ffmpeg', 'ffprobe']) == []
 
@@ -321,6 +329,66 @@ def test_names_inside_the_zip_never_reach_the_disk(recipes, empty_path, tmp_path
     assert not list(tmp_path.rglob('escaped'))
 
 
+RELEASE_API = 'https://api.example.test/repos/someone/builds/releases/latest'
+ASSET_URL = 'https://github.com/someone/builds/releases/download/9.1/tools-9.1-build.zip'
+
+
+def with_mirror(monkeypatch, asset_url=ASSET_URL, digest=None):
+    """The ffmpeg test recipe with a GitHub-release mirror, and that release's listing."""
+    recipe = sources.Recipe('ffmpeg', 'example.test', TEST_RECIPES['ffmpeg'].downloads, mirror=(
+        sources.Download(RELEASE_API, sources.GITHUB_DIGEST, (('ffmpeg', 'ffmpeg-file'), ('ffprobe', 'ffprobe-file')),
+                         asset=r'tools-[0-9.]+-build\.zip'),), mirror_publisher='the mirror')
+    monkeypatch.setattr(sources, '_recipes', lambda: dict(TEST_RECIPES, ffmpeg=recipe))
+    listing = {'tag_name': '9.1', 'assets': [
+        {'name': 'tools-9.1-build.7z', 'browser_download_url': ASSET_URL[:-4] + '.7z', 'digest': 'sha256:' + '1' * 64},
+        {'name': 'tools-9.1-build.zip', 'browser_download_url': asset_url,
+         'digest': digest if digest is not None else 'sha256:' + sha(FFMPEG_ZIP).upper()}]}
+    import json
+    return {RELEASE_API: json.dumps(listing).encode(), asset_url: FFMPEG_ZIP}
+
+
+def test_when_the_first_site_refuses_the_same_build_comes_from_the_mirror(recipes, empty_path, monkeypatch):
+    files = with_mirror(monkeypatch)
+    web, lines = FakeWeb(files, down={LATEST}), []
+    install.install('ffmpeg', web=web, log=lines.append)
+    assert own('ffmpeg').read_bytes() == b'the ffmpeg program' and own('ffprobe').is_file()
+    assert web.asked == [('pin', LATEST), ('text', RELEASE_API), ('save', ASSET_URL)]
+    assert 'example.test could not be reached (error 503); downloading the same build from the mirror instead.' in lines
+    assert not [p for p in programs.folder().iterdir() if p.name.startswith(install.WORK_PREFIX)]
+
+
+def test_a_wrong_checksum_is_never_retried_from_the_mirror(recipes, empty_path, monkeypatch):
+    files = with_mirror(monkeypatch)
+    files.update({PINNED: FFMPEG_ZIP, PINNED + '.sha256': ('0' * 64).encode()})
+    web = FakeWeb(files, {LATEST: PINNED})
+    with pytest.raises(install.SetupFailed, match='does not match the checksum'):
+        install.install('ffmpeg', web=web)
+    assert ('text', RELEASE_API) not in web.asked and leftovers() == []
+
+
+@pytest.mark.parametrize('asset_url, digest, message', [
+    (ASSET_URL, '', 'did not publish a checksum'),                                  # GitHub lists no checksum
+    (ASSET_URL, 'sha256:' + '0' * 64, 'does not match the checksum'),
+    ('https://elsewhere.test/tools-9.1-build.zip', None, 'leads to another site'),
+])
+def test_the_mirror_is_checked_like_the_first_site(recipes, empty_path, monkeypatch, asset_url, digest, message):
+    web = FakeWeb(with_mirror(monkeypatch, asset_url, digest), down={LATEST})
+    with pytest.raises(install.SetupFailed, match=message):
+        install.install('ffmpeg', web=web)
+    assert leftovers() == []
+
+
+def test_a_release_without_exactly_one_matching_file_is_refused(recipes, empty_path, monkeypatch):
+    files = with_mirror(monkeypatch)
+    files[RELEASE_API] = b'{"assets": []}'
+    with pytest.raises(install.SetupFailed, match='no single release file'):
+        install.install('ffmpeg', web=FakeWeb(files, down={LATEST}))
+    files[RELEASE_API] = b'not json'
+    with pytest.raises(install.SetupFailed, match='no single release file'):
+        install.install('ffmpeg', web=FakeWeb(files, down={LATEST}))
+    assert leftovers() == []
+
+
 def test_old_leftovers_of_a_crash_are_swept_but_not_a_running_install(empty_path):
     programs.folder().mkdir(parents=True)
     old = programs.folder() / f'{install.WORK_PREFIX}old'
@@ -353,7 +421,8 @@ def test_the_version_check_starts_a_real_program_and_reads_its_answer(monkeypatc
         install.check_runs(Path(sys.executable).with_name('no-such-program.exe'), 'python')
 
 
-@pytest.mark.parametrize('verify, team, ok', [(0, 'KU3N25YGLU', True), (0, 'SOMEONEELS', False), (1, 'KU3N25YGLU', False)])
+@pytest.mark.parametrize('verify, team, ok', [(0, 'KU3N25YGLU', True), (0, 'SOMEONEELS', False),
+                                              (1, 'KU3N25YGLU', False)])
 def test_the_mac_signature_must_be_valid_and_from_the_publishers_team(monkeypatch, tmp_path, verify, team, ok):
     import subprocess
 
@@ -448,7 +517,8 @@ def test_every_real_source_is_https_with_a_checksum_and_mac_ffmpeg_is_signature_
         assert set(table) == set(sources.UNITS)
         for unit, recipe in table.items():
             assert recipe.unit == unit
-            for download in recipe.downloads:
+            assert bool(recipe.mirror) == bool(recipe.mirror_publisher)
+            for download in recipe.downloads + recipe.mirror:
                 assert download.url.startswith('https://') and download.checksum
                 assert {program for program, _ in download.files} <= set(sources.UNITS[unit])
     assert all(d.team == sources.RIEDL_TEAM for d in sources.MAC_APPLE_SILICON['ffmpeg'].downloads)
@@ -487,12 +557,14 @@ def fake_install(monkeypatch):
 
 
 def window_with(qtbot, *found):
-    """A main window with only these programs found (in the programs folder; PATH is empty)."""
+    """A main window with only these programs found (in the programs folder; PATH is empty), once the pages' own
+    start-up checks have ended (a running job's text would cover the bottom bar's message)."""
     from app.window import MainWindow
     for name in found:
         make_program(own(name))
     window = MainWindow()
     qtbot.addWidget(window)
+    qtbot.waitUntil(lambda: not window.jobs.active(), timeout=15000)
     return window
 
 
@@ -658,3 +730,23 @@ def test_real_install_from_the_publisher(unit, empty_path):
         from tools.downloader import logic
         assert logic.update_ytdlp()           # the app's own copy updates itself (yt-dlp -U)
     assert not [p for p in programs.folder().iterdir() if p.name.startswith(install.WORK_PREFIX)]
+
+
+@pytest.mark.online
+def test_real_install_from_the_mirror(empty_path):
+    recipe = sources.recipe('ffmpeg')
+    if recipe is None or not recipe.mirror:
+        pytest.skip('no mirror for this computer')
+    web = install.Web()
+    real_pin = web.pin
+
+    def refusing(url):                          # as gyan.dev does for GitHub's machines
+        if url == recipe.downloads[0].url:
+            raise install.SetupFailed('pretend the first site refuses', unreachable=True)
+        return real_pin(url)
+    web.pin = refusing
+    lines = []
+    install.install('ffmpeg', web=web, log=lines.append)
+    print('\n'.join(lines))
+    assert programs.missing(['ffmpeg', 'ffprobe']) == [] and proc.version('ffmpeg')
+    assert any('could not be reached' in line for line in lines)

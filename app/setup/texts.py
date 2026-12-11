@@ -70,6 +70,7 @@ ARCHIVE_MISSING = '{file} is not in it'
 ARCHIVE_TWICE = '{file} is in it more than once'
 BAD_SIGNATURE = '{program} is not signed by its publisher, so it was not installed.'
 DOES_NOT_RUN = '{program} was downloaded but does not start on this computer, so it was not installed: {output}'
+NO_RELEASE_FILE = '{publisher} has no single release file named like {pattern}, so nothing was downloaded.'
 ALREADY_THERE = '{program} is already in the app\'s programs folder ({folder}); it was left as it is.'
 
 # ----- Activity → Log -----
@@ -78,6 +79,10 @@ LOG_CHECKSUM_OK = '{file}: checksum matches ({sha256})'
 LOG_SIGNATURE_OK = '{program}: signed by the publisher (team {team})'
 LOG_RUNS = '{program} starts: {version}'
 LOG_PLACED = 'Installed {program} in {folder}'
+REASON_HTTP = 'error {code}'                       # short reasons, for the log line below
+REASON_CERTIFICATE = 'its certificate could not be checked'
+REASON_CUT_OFF = 'the download stopped before the end'
+LOG_MIRROR = '{publisher} could not be reached ({reason}); downloading the same build from {mirror} instead.'
 LOG_NOTHING_TO_DO = 'Nothing to install: {unit} is already found.'
 LOG_CLEARED_PATH = ('Cleared the {program} path in Settings ({path}), which no longer exists: the app\'s own copy is '
                     'used now.')
