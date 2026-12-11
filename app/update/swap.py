@@ -229,9 +229,10 @@ move() {
 }
 
 start_app() {
-    # Started from a subshell that ends at once, so the app is not this script's child (its end is then seen).
-    APP_PID=$( (cd / && __START__ >/dev/null 2>&1 </dev/null & echo $!) )
-    note "started version (process $APP_PID)"
+    # Started from a subshell that ends at once, so the app is not this script's child (its end is then seen), with
+    # nothing of the subshell's output kept open (else the subshell would wait for the app to end).
+    APP_PID=$( (cd / && exec __START__) >/dev/null 2>&1 </dev/null & echo $! )
+    note "started $INSTALL (process $APP_PID)"
 }
 
 alive() {
