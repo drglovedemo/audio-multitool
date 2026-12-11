@@ -100,6 +100,10 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     ease-out through `core/motion.py`, no movement with Reduce Motion; keyboard focus ring; accessible name.
   - **Check boxes with a check mark:** a painted `CheckBox` (100 ms fill + mark) or, at least, a QSS `image:` with an
     SVG check mark made at start-up (also for `QListView::indicator`). Choose the painted one if it's under ~100 lines.
+  - **Drop-down lists** (`QComboBox`): the open list gets rounded corners, the raised shade, a thin border, the
+    hover shade on items and a small accent check mark beside the current item (owner's request, 11 December 2026:
+    the square native lists looked out of place). Qt: style `QComboBox QAbstractItemView`, and make the popup frameless
+    with a translucent background so the corners are really round; check on Windows and the Mac.
   - Check: every page still opens; the self-test passes; start-up time not worse (`perf/`).
 - [ ] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
   preset list, and a quiet **Adjust bands ›** button that opens the sliders, where Reset, Add/Remove band and a
@@ -113,6 +117,8 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   - Reuse the mini player's control code (`tools/player/mini.py`): move what both need into one shared module so
     nothing is copied. The window asks the Player tool for the panel (`getattr(player, 'sidebar_panel', None)`, like
     `mini_player_entry`), so the app still works if the Player fails to load.
+  - **Version beside Settings** (owner's request): the Settings item in the sidebar shows the version on its right in
+    dim small text, e.g. `Settings · v.8.0.0` (whatever the version is when built: `v.8.0.0` style once semver is in).
   - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`). Status messages in the bottom bar
     get a small accent dot that fades out after 4 s (mock-up: "Saved 1 song").
   - Tests: shown/hidden by page and by queue state; buttons call the Player; volume stays in step both ways.
@@ -123,6 +129,9 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     start and close, "Open with"), **Advanced** (folded: Run tests and the rest).
   - Each row: title, one short note in dim text, control on the right. On/off settings become switches. One frame
     per group with thin lines between rows, not one box per setting.
+  - New setting **Status bar** (owner's request, on by default): off hides the bottom bar with its messages and
+    Activity button. Messages then pop up for 4 s in the bottom-right corner with an Activity button, and Activity
+    also opens with Ctrl+J (Cmd+J on a Mac). Remembered between starts.
   - Keep every setting, text and behaviour; only the layout and control types change.
 - [ ] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
   - Link box with **Paste** inside its corner. One row: Audio/Video, quality list, quiet **More options ›**, and on the
