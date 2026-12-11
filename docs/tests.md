@@ -19,6 +19,7 @@
   the changed areas (packaging, motion, controls, the Player, the four page layouts): **556 passed**. **By eye:** a
   picture of the Player's list with the level marks and the centred controls, and of a tooltip (test fonts only).
   **Not checked:** the movement by eye in the real app, real mouse hover, a real Mac.
+  GitHub: Tests green on Windows and macOS (run 48878722003); released as V8.2.0 from Build apps run 48879312965.
 - v.8.1.0 redesign step 7, the app icon: new `tests/test_icon.py` (13, one Mac-only): every size is square with see-through
   rounded corners and a filled body, `app_icon()` holds 16-256 px, four bars and the dot in the text colour at 32 px
   and up, three bars and nothing light at 16/20/24 px (pixel), colours from the palette, the .ico holds every size in
