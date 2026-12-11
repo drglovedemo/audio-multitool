@@ -1,0 +1,268 @@
+"""Redesign step 1 (v.8.1.0): the Studio amber palette's contrasts, the three button kinds, one control height, the
+Switch, painted check boxes and the rounded drop-down lists (core/theme.py, core/widgets.py, core/style.py)."""
+from __future__ import annotations
+
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QLineEdit, QListWidget, QListWidgetItem, QSpinBox,
+                               QWidget)
+
+from core import motion, style, system, theme, widgets
+
+from .test_access import close, contrast
+
+pytestmark = pytest.mark.gui
+P = theme.PALETTE
+
+
+# ---------- palette: measured contrasts (text 4.5:1, controls and focus 3:1) ----------
+
+def test_the_palette_is_studio_amber():
+    assert (P['background'], P['primary'], P['text']) == ('#131211', '#f2a93b', '#ece7df')
+    assert theme.WARNING == '#e6d36a' and theme.OK == P['ok'] != P['primary']    # warnings are no longer amber
+
+
+@pytest.mark.parametrize('text, back', [
+    ('text', 'background'), ('text', 'surface'), ('text', 'raised'), ('text', 'hover'), ('text', 'nav_active'),
+    ('text', 'selection'), ('text', 'changed'), ('text', 'changed_selected'), ('muted', 'background'),
+    ('muted', 'surface'), ('muted', 'raised'), ('on_primary', 'primary'), ('on_primary', 'primary_hover'),
+    ('danger', 'background'), ('ok', 'background'), ('warning', 'background'), ('warning', 'changed'),
+    ('primary', 'background'), ('primary', 'surface')])
+def test_text_reaches_four_and_a_half_to_one(text, back):
+    assert contrast(P[text], P[back]) >= 4.5, f'{text} on {back}: {contrast(P[text], P[back]):.2f}'
+
+
+@pytest.mark.parametrize('part, back', [
+    ('muted', 'background'), ('muted', 'surface'),           # check box and switch outline when off; hover outline
+    ('primary', 'background'), ('primary', 'surface'),       # switch on, ticked box, progress, the sidebar marker
+    ('text', 'background'), ('text', 'surface'),             # keyboard focus rings
+    ('control_border', 'background'), ('control_border', 'surface')])
+def test_controls_and_focus_reach_three_to_one(part, back):
+    assert contrast(P[part], P[back]) >= 3.0
+
+
+def test_selected_rows_use_a_quiet_tint_that_differs_from_edited_rows():
+    assert contrast(P['selection'], P['background']) < 1.5          # quiet: not the main colour
+    hue = QColor(P['changed']).hsvHue()
+    assert QColor(P['selection']).hsvSaturation() < QColor(P['changed']).hsvSaturation()
+    assert 25 <= hue <= 45                                          # edited rows keep a warm tint
+
+
+# ---------- buttons and inputs ----------
+
+@pytest.fixture
+def app_style(qapp):
+    """The app's own style (as app.main sets it) with the style sheet; put back afterwards."""
+    old_style, old_sheet = qapp.style().name(), qapp.styleSheet()
+    qapp.setStyle(style.AppStyle())
+    qapp.setStyleSheet(theme.QSS)
+    yield qapp
+    qapp.setStyleSheet(old_sheet)
+    qapp.setStyle(old_style)
+
+
+def test_buttons_text_boxes_and_drop_downs_share_one_height(qtbot, app_style):
+    controls = [widgets.button('Add files…'), widgets.button('Download', role='primary'),
+                widgets.button('Clear', role='ghost'), widgets.button('Remove', role='danger'),
+                QLineEdit('https://'), QComboBox(), QSpinBox()]
+    controls[-2].addItems(['Original quality'])
+    off = widgets.button('Send to Library')
+    off.setEnabled(False)
+    heights = {control.sizeHint().height() for control in controls + [off]}
+    if system.IS_WINDOWS:
+        assert heights == {32}
+    else:                                           # a Mac's larger font may make them a little taller
+        assert min(heights) >= 32 and max(heights) - min(heights) <= 3
+
+
+def edge_pixels(widget) -> set[str]:
+    """Colours on the left edge of a widget (where its outline is), read from its page's picture so a see-through
+    button shows the page behind it."""
+    image = widget.parentWidget().grab().toImage()
+    box = widget.geometry()
+    return {QColor(image.pixel(box.left(), y)).name() for y in range(box.top() + 4, box.bottom() - 4)}
+
+
+def test_a_disabled_button_has_a_dashed_outline_and_a_quiet_one_none(qtbot, app_style):
+    page = QWidget()
+    widgets.page(page)
+    qtbot.addWidget(page)
+    quiet = widgets.button('Clear', role='ghost')
+    off = widgets.button('Clear', role='ghost')
+    off.setEnabled(False)
+    for number, button in enumerate((quiet, off)):
+        button.setParent(page)
+        button.move(10, 10 + 40 * number)
+    page.show()
+    qtbot.waitExposed(page)
+    assert edge_pixels(quiet) <= {P['background']}                 # no outline at rest
+    dashed = edge_pixels(off)
+    assert len(dashed) > 1 and P['background'] in dashed           # an outline drawn with gaps
+    assert 'dashed' in theme.QSS.split('QPushButton:disabled')[1].split('}')[0]
+
+
+def test_hovering_a_normal_button_brightens_its_outline():
+    rule = theme.QSS.split('QPushButton:hover {')[1].split('}')[0]
+    assert P['muted'] in rule and P['hover'] in rule
+
+
+# ---------- the switch ----------
+
+def test_a_switch_names_itself_and_jumps_without_motion(qtbot):
+    switch = widgets.Switch('Equalizer')
+    qtbot.addWidget(switch)
+    assert switch.accessibleName() == 'Equalizer' and switch.isCheckable() and not switch.isChecked()
+    assert switch.focusPolicy() == Qt.FocusPolicy.TabFocus
+    assert switch.sizeHint().width() > widgets.Switch().sizeHint().width()       # room for its text
+    switch.show()
+    qtbot.waitExposed(switch)
+    switch.setChecked(True)
+    assert switch.thumb_position() == 1.0                     # tests run without animation
+    assert widgets.Switch('On', checked=True).thumb_position() == 1.0
+
+
+def test_the_thumb_slides_in_150_ms_and_ends_in_place_when_toggled_quickly(qtbot, monkeypatch):
+    monkeypatch.setenv(motion.ENV, 'on')
+    switch = widgets.Switch('Limiter')
+    qtbot.addWidget(switch)
+    switch.show()
+    qtbot.waitExposed(switch)
+    switch.setChecked(True)
+    animation = motion.running(switch, 'thumb')
+    assert animation is not None and animation.duration() == motion.QUICK == 150
+    animation.setCurrentTime(75)
+    assert 0 < switch.thumb_position() < 1
+    switch.setChecked(False)                                  # back before it got there: starts from where it is
+    again = motion.running(switch, 'thumb')
+    again.setCurrentTime(again.duration())
+    assert switch.thumb_position() == 0.0 and motion.running(switch, 'thumb') is None
+
+
+def test_a_hidden_switch_never_animates(qtbot, monkeypatch):
+    monkeypatch.setenv(motion.ENV, 'on')
+    switch = widgets.Switch('Hidden')
+    qtbot.addWidget(switch)
+    switch.setChecked(True)
+    assert switch.thumb_position() == 1.0 and motion.running(switch, 'thumb') is None
+
+
+def test_space_toggles_a_switch_and_its_colours_follow(qtbot, app_style):
+    switch = widgets.Switch('Equalizer')
+    qtbot.addWidget(switch)
+    switch.show()
+    qtbot.waitExposed(switch)
+    switch.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(switch, Qt.Key.Key_Space)
+    assert switch.isChecked()
+    image = switch.grab().toImage()
+    middle = image.height() // 2
+    track = QColor(image.pixel(switch.MARGIN + 6, middle))
+    assert close(track, P['primary'], 12) or close(track, P['primary_hover'], 12)
+    switch.setEnabled(False)
+    image = switch.grab().toImage()
+    assert not close(QColor(image.pixel(switch.MARGIN + 6, middle)), P['primary'], 30)
+
+
+# ---------- check boxes ----------
+
+def colours_in(widget) -> set[str]:
+    image = widget.grab().toImage()
+    return {QColor(image.pixel(x, y)).name() for x in range(image.width()) for y in range(image.height())}
+
+
+def has(colours, expected, tolerance=6) -> bool:
+    return any(close(QColor(colour), expected, tolerance) for colour in colours)
+
+
+def test_a_ticked_check_box_is_filled_and_shows_a_check_mark(qtbot, app_style):
+    box = QCheckBox('Mark as Explicit')
+    qtbot.addWidget(box)
+    box.show()
+    qtbot.waitExposed(box)
+    assert not has(colours_in(box), P['primary'])
+    box.setChecked(True)
+    colours = colours_in(box)
+    assert box.property('check_shown') == 1.0                # tests run without animation: no in-between
+    assert has(colours, P['primary']) and has(colours, P['on_primary'])          # the box and its mark
+
+
+def test_a_check_box_fills_in_100_ms_with_motion_on(qtbot, app_style, monkeypatch):
+    monkeypatch.setenv(motion.ENV, 'on')
+    box = QCheckBox('Include online tests')
+    qtbot.addWidget(box)
+    box.show()
+    qtbot.waitExposed(box)
+    box.grab()                                                # its first picture: never animated
+    assert motion.running(box, 'check') is None
+    box.setChecked(True)
+    box.grab()                                                # (off screen, Qt paints when asked for a picture)
+    animation = motion.running(box, 'check')
+    assert animation is not None and animation.duration() == style.CHECK_MS == 100
+    animation.setCurrentTime(50)
+    assert 0 < box.property('check_shown') < 1
+    animation.setCurrentTime(100)
+    assert box.property('check_shown') == 1.0
+
+
+def test_check_boxes_inside_lists_get_the_check_mark_too(qtbot, app_style):
+    listing = QListWidget()
+    qtbot.addWidget(listing)
+    item = QListWidgetItem('01 Intro')
+    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+    item.setCheckState(Qt.CheckState.Checked)
+    listing.addItem(item)
+    listing.resize(240, 80)
+    listing.show()
+    qtbot.waitExposed(listing)
+    colours = colours_in(listing)
+    assert has(colours, P['primary']) and has(colours, P['on_primary'])
+
+
+def test_the_check_mark_can_be_drawn_part_way():
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QImage, QPainter
+    counts = []
+    for amount in (0.0, 0.5, 1.0):
+        image = QImage(40, 40, QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.black)
+        painter = QPainter(image)
+        style.draw_mark(painter, QRectF(4, 4, 32, 32), '#ffffff', amount)
+        painter.end()
+        counts.append(sum(QColor(image.pixel(x, y)).red() > 128 for x in range(40) for y in range(40)))
+    assert counts[0] == 0 < counts[1] < counts[2]
+
+
+# ---------- drop-down lists ----------
+
+def test_a_drop_down_opens_as_a_rounded_list_wide_enough_for_its_items(qtbot, app_style):
+    combo = QComboBox()
+    combo.addItems(['Original quality (no re-encoding)', 'Best', 'Small'])
+    combo.setCurrentIndex(1)
+    combo.setMinimumWidth(10)
+    combo.resize(90, 32)
+    qtbot.addWidget(combo)
+    combo.show()
+    qtbot.waitExposed(combo)
+    assert not isinstance(combo.itemDelegate(), style.ComboItems)   # nothing is made before it is first opened
+    QTest.mouseClick(combo, Qt.MouseButton.LeftButton)                 # opens it
+    assert isinstance(combo.itemDelegate(), style.ComboItems)
+    popup = combo.view().window()
+    assert popup.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert popup.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    qtbot.waitUntil(popup.isVisible)
+    try:
+        view = combo.view()
+        assert view.viewport().width() >= view.sizeHintForColumn(0)       # the longest name is not cut short
+        current = view.visualRect(combo.model().index(1, 0))
+        image = view.viewport().grab().toImage()
+        marks = [QColor(image.pixel(x, y)) for x in range(current.left(), current.left() + 26)
+                 for y in range(current.top(), current.bottom())]
+        assert any(close(colour, P['primary'], 20) for colour in marks)   # the check beside the current item
+        combo.hidePopup()
+        QTest.keyClick(combo, Qt.Key.Key_F4)                           # opening by key works the same way
+        qtbot.waitUntil(popup.isVisible)
+    finally:
+        combo.hidePopup()
+    QApplication.processEvents()

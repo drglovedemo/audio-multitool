@@ -5,6 +5,15 @@
 
 ## 12. Tests
 
+- v.8.1.0 redesign step 1 (branch `codex/redesign`): new `tests/test_controls.py` (41: Studio amber contrasts, one
+  control height, dashed disabled buttons, the Switch (name, keys, 150 ms slide, hidden = no motion), painted check boxes
+  (mark, 100 ms fill, inside lists), drop-down lists (rounded at first opening, wide enough, check beside the current
+  item)); `test_access.py` sidebar focus ring now the text colour; `test_polish.py` quiet-button hover. Local Windows
+  full run: **1144 passed, 17 skipped** in 104 s. Window build with the new style 0.316 s against 0.315 s before (median
+  of 7, offscreen). **By eye on Windows:** every page, a selected row, Settings top and bottom, an open drop-down list on
+  the real screen (round corners, no square shadow). Not checked: a real Mac (GitHub's tests only), the look on a light
+  taskbar or other screen scalings, real mouse hover (the tests check the rules and colours).
+
 - V7.7 update retries and plain connection messages (branch `codex/update-retries`): 3 new tests in
   `tests/test_update.py` (tried again and logged, a 404 not tried again, plain reasons); `test_update.py` +
   `test_setup.py` locally: 86 passed, 7 skipped.

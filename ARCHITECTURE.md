@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.65 (11 December 2026: the mini player without a title bar, rounded corners).
+Last updated: v.8.1.0 (11 December 2026: redesign step 1, Studio amber palette and new controls).
 
 ---
 
@@ -131,7 +131,8 @@ audio-multitool/
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
-│   ├── widgets.py, flow.py, columns.py  UI helpers; wrapping button rows; resizable/hideable columns
+│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists)
+│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch); wrapping button rows; resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
@@ -152,7 +153,8 @@ audio-multitool/
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
-                             (test_update.py: fake releases; the helper script really runs on a fake app folder)
+                             (test_update.py: fake releases; the helper script really runs on a fake app folder),
+                             palette contrasts and controls (test_controls.py: buttons, Switch, check boxes, lists)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -252,15 +254,20 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 11. Look and feel (chosen direction)
 
-- **One dark-grey palette with one accent** (teal `#5fd3bc` on `#0f1319`), all shades mixed from five colours at
-  `PALETTE = palette_from(...)` in `core/theme.py`. Reason: a tool for long listening/editing sessions; calm, readable,
-  no decoration competing with the data. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
+- **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
+  meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
+  `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
+  only for the main button, playing state, switches that are on, progress and the sidebar's marker; selected rows and
+  the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
 - One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
+  Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
+  control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
+  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`.
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign planned (11 December 2026):** `docs/redesign-plan.md` replaces this direction step by step: palette
-  "Studio amber" (chosen), new controls, sidebar now-playing panel; target look in `docs/mockups/redesign.html`.
+- **Redesign in progress:** `docs/redesign-plan.md` (step 1, palette and controls, built in v.8.1.0; next the Player's
+  EQ row, the sidebar now-playing panel, Settings, Download); target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 
@@ -286,7 +293,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what the owner will notice).
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
-  without asking; never merge a red run. Doc-only changes merge without waiting for the run.
+  without asking; never merge a red run. Doc-only changes merge without waiting for the run. **Exception:** the
+  redesign's steps stay on branch `codex/redesign`, unmerged, until the owner says the whole redesign is done.
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
@@ -307,7 +315,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `settings.current().section/update_section('<tool>')`.
 - **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`EDITOR_ROWS` +
   tests in `tests/test_tags.py`.
-- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`).
+- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
+  `tests/test_controls.py`) and update the measured values in `docs/design.md`.
 - **Measure speed:** `perf/bench.py` and `perf/open_timing/` (see `docs/performance-audit.md`).
 
 ---

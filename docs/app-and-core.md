@@ -543,6 +543,10 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `confirm` / `info` / `error` message boxes,
 `style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
+v.8.1.0: **`Switch(text, checked, parent, tip)`**, an on/off switch (`QAbstractButton`, checkable) painted with
+`QPainter`: 38 × 20 track, 12 px thumb that slides in 150 ms through `motion.tween(self, 'thumb', …)` (jumps while hidden
+or with motion off), hover brightens it, a 2 px text-coloured ring with keyboard focus (`tab_focus`), optional text to its
+right that is also its accessible name; `thumb_position()` for tests.
 V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
@@ -588,3 +592,15 @@ pixels", "that file is not an image"); the buttons say which cover they belong t
 
 ### `core/theme.py`
 See section 11.
+
+### `core/style.py` (v.8.1.0, redesign step 1)
+`AppStyle(QProxyStyle)` on top of Fusion, set once in `app/main.py`; the style sheet sits on top of it. It paints
+`PE_IndicatorCheckBox` and `PE_IndicatorItemViewItemCheck` (`paint_check`: an 18 px outlined box that fills with the
+main colour, `draw_mark` for the check mark, a short line for "some"). A `QCheckBox` animates: its state is kept in the
+dynamic properties `check_target` / `check_shown`, and a change starts `motion.tween(box, 'check', …, 100 ms)`; the first
+drawing, a hidden box or motion off jump to the end. The style sheet's `::indicator` rules give only the size, so Qt
+leaves the drawing to this style (a colour there would take it back). `polish` marks each `QComboBox` and adds one
+shared `_Opener` filter; at the list's first opening (mouse press or key) `round_popup` sets `ComboItems` (draws a check
+beside the current item), makes Qt's popup window frameless, without the system shadow and see-through (so the style
+sheet's 8 px corners are really round) and adds `_FitWidth` (widens the list to its longest item). Kept out on
+purpose: `pixelMetric` (Python there cost ~25 ms at start-up: Qt asks thousands of times). Tests: `tests/test_controls.py`.

@@ -409,3 +409,102 @@ class CellProgress(QWidget):
 
     def maximum(self):
         return self.bar.maximum()
+
+
+# ---------- on/off switch (redesign step 1) ----------
+
+class Switch(QAbstractButton):
+    """An on/off switch for a setting that applies at once (a check box is for picking items, or when a Save button
+    confirms). A painted track with a thumb that slides in 150 ms, ease-out (``core.motion``; it jumps with Reduce
+    Motion, with the Animations setting off, and while hidden). Optional text to its right, which is also its name for
+    screen readers. Space toggles it once it has the keyboard focus (Tab), which shows a ring around the track."""
+
+    TRACK_W, TRACK_H = 38, 20       # px, as in the mock-up
+    THUMB = 12
+    MARGIN = 4                      # room for the focus ring
+    GAP = 9                         # between the track and the text
+
+    def __init__(self, text: str = '', checked: bool = False, parent: QWidget | None = None, tip: str = ''):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setText(text)
+        self.setChecked(checked)
+        self._position = 1.0 if checked else 0.0       # 0 = off (left), 1 = on (right); between while sliding
+        if text:
+            self.setAccessibleName(text)
+        if tip:
+            self.setToolTip(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        tab_focus(self)
+        self.toggled.connect(self._slide)
+
+    def sizeHint(self) -> QSize:
+        width = self.MARGIN * 2 + self.TRACK_W
+        if self.text():
+            width += self.GAP + self.fontMetrics().horizontalAdvance(self.text())
+        return QSize(width, max(self.TRACK_H + self.MARGIN * 2, self.fontMetrics().height()))
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def thumb_position(self) -> float:
+        return self._position
+
+    def _slide(self, on: bool):
+        from . import motion
+        target = 1.0 if on else 0.0
+        if not self.isVisible():
+            motion.stop(self, 'thumb')
+            self._move(target)
+            return
+        motion.tween(self, 'thumb', self._position, target, self._move, duration=motion.QUICK)
+
+    def _move(self, value: float):
+        self._position = value
+        self.update()
+
+    def track_rect(self):
+        from PySide6.QtCore import QRectF
+        return QRectF(self.MARGIN, (self.height() - self.TRACK_H) / 2, self.TRACK_W, self.TRACK_H)
+
+    def paintEvent(self, event):
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPainter, QPen
+        from . import theme
+        p = theme.PALETTE
+        amount = self._position
+        hover = self.underMouse() and self.isEnabled()
+        if not self.isEnabled():
+            track, edge, thumb, words = (theme.mix(p['surface'], p['faint'], amount * 0.6), p['faint'],
+                                         p['faint'] if amount < 0.5 else p['surface'], p['faint'])
+        else:
+            rest = p['text'] if hover else p['muted']
+            track = theme.mix(p['raised'], p['primary_hover'] if hover else p['primary'], amount)
+            edge = theme.mix(rest, p['primary_hover'] if hover else p['primary'], amount)
+            thumb = theme.mix(rest, p['on_primary'], amount)
+            words = p['text']
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = self.track_rect()
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(p['text']), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            ring = rect.adjusted(-3, -3, 3, 3)
+            painter.drawRoundedRect(ring, ring.height() / 2, ring.height() / 2)
+        painter.setPen(QPen(QColor(edge), 1))
+        painter.setBrush(QColor(track))
+        body = rect.adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.drawRoundedRect(body, body.height() / 2, body.height() / 2)
+        inset = (self.TRACK_H - self.THUMB) / 2
+        travel = self.TRACK_W - 2 * inset - self.THUMB
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(thumb))
+        painter.drawEllipse(QRectF(rect.left() + inset + travel * amount, rect.top() + inset, self.THUMB, self.THUMB))
+        if self.text():
+            painter.setPen(QColor(words))
+            left = int(rect.right()) + self.GAP
+            painter.drawText(left, 0, self.width() - left, self.height(),
+                             int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
+        painter.end()
