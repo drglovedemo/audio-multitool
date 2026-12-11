@@ -133,11 +133,14 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 window, controls shown over the cover), Apple Music's MiniPlayer (⇧⌘M "Switch to MiniPlayer"; keep-on-top is a setting;
 it remembers its place), Spotify's desktop miniplayer (a floating always-on-top window); foobar2000 and MusicBee leave
 it to layouts and skins. Chosen: one fixed size (380 px wide, about 120 tall), always on top (a mini player that can
-fall behind is only a small window), the system's own title bar (dragging and closing work as everywhere else, no
-custom chrome), its place remembered, off the taskbar and Dock (part of the app, not a second app). Same palette and
+fall behind is only a small window), its place remembered, off the taskbar and Dock (part of the app, not a second
+app). V7.55 used the system's own title bar; **V7.65 (owner's decision):** no title bar ("it's redundant") and
+**rounded corners** (10 px, "they're not always bad"): a frameless, see-through window that paints one rounded panel
+(`surface`, a 1 px `border` line, no shadow), moved by dragging any empty spot (the system's own move, so snapping
+works), closed with its own × (a drawn line icon, top-right next to the title) or Esc. Same palette and
 roles as the page: a 72 px cover, the title in the `strong` role (600 weight), the artist dim, teal Play/Pause as the
 only filled button, the drawn line icons, the page's seek bar. Left out: shuffle/repeat and the EQ (the full window
-has them), controls shown only on hover (harder to find and to use with the keys), a see-through or frameless window.
+has them), controls shown only on hover (harder to find and to use with the keys).
 
 ### Motion (V5.2)
 
