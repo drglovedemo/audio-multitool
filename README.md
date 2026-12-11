@@ -85,12 +85,13 @@ computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Pro
 example with winget or Homebrew) are used as they are, so on a computer that has all three, no window appears. Later:
 Settings → Programs → **Install** or **Run setup again**.
 
-**Download:** on GitHub, open the repository → **Actions** → **Build apps** → the newest run with a green tick → under
-**Artifacts**, click **Audio-Multitool-Windows** or **Audio-Multitool-Mac** (you must be signed in to GitHub). Builds
-are kept for 30 days.
+**Download:** https://github.com/drglovedemo/audio-multitool/releases/latest → under **Assets**, click
+`Audio-Multitool-<version>-windows.zip` or `Audio-Multitool-<version>-mac.zip` (no GitHub account needed). Every
+version is published there. Builds of unreleased changes: **Actions** → **Build apps** → a green run → **Artifacts**
+(signed in to GitHub; kept 30 days).
 
 **Windows**
-1. Right-click the downloaded `Audio-Multitool-Windows.zip` → **Properties** → tick **Unblock** → OK. (This stops the
+1. Right-click the downloaded Windows zip → **Properties** → tick **Unblock** → OK. (This stops the
    "Windows protected your PC" warning.)
 2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs\Audio Multitool` as the folder → **Extract**.
 3. Double-click **Audio Multitool.exe** in that folder. If Windows still says "Windows protected your PC": **More info →
@@ -100,8 +101,8 @@ are kept for 30 days.
    there. Your settings stay.
 
 **Mac**
-1. Double-click the downloaded `Audio-Multitool-Mac.zip` (Safari may already have opened it), then double-click the
-   `Audio-Multitool-<version>-mac.zip` inside it. Drag **Audio Multitool.app** to **Applications**.
+1. Double-click the downloaded `Audio-Multitool-<version>-mac.zip` (Safari may already have opened it; from Actions
+   there is one more zip inside to open). Drag **Audio Multitool.app** to **Applications**.
 2. Double-click it in Applications. The app is not signed by Apple (that needs a paid Apple Developer account), so macOS
    refuses it the first time: click **Done**. Open **System Settings → Privacy & Security**, scroll down to
    "Audio Multitool was blocked…", click **Open Anyway** and enter your password. After that it opens normally.
