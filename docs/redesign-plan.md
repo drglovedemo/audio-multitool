@@ -83,8 +83,10 @@ Defaults for everything else (change if the owner disagrees):
 
 ## The steps (each its own version and CHANGELOG entry; release when the owner says)
 
-**Branch (owner's instruction, 11 December 2026): all steps go on the one branch `codex/redesign`, each continuing from
-the previous step there. Nothing is merged into `main` until the owner says the whole redesign is done.**
+**Branch and tests (owner's instructions, 11 December 2026): all steps go on the one branch `codex/redesign`, each
+continuing from the previous step there, pushed with `[skip ci]` in the commit message (GitHub runs nothing; each step's
+local full test run is its check). Nothing is merged into `main` until the owner says the whole redesign is done; then
+one normal push runs GitHub's Windows and macOS tests once, before the merge.**
 
 Every step keeps all functions and texts that work today, changes only what the step names, and ends with
 screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests only, unless the owner checks).
@@ -200,11 +202,10 @@ Read first: CLAUDE.md, ARCHITECTURE.md, docs/redesign-plan.md (whole), docs/desi
 docs/mockups/redesign.html to see the target look. Read other files only as the step needs them.
 Task: build step <N> of docs/redesign-plan.md, exactly as written there, with palette A, Studio amber (step 1 sets it).
 Keep every existing function and text; change only what the step names.
-Done means: tests for the changed parts pass locally (only the affected test files for small parts, the full
-suite for step 1 and step 3); screenshots of every changed page shown to me; the step ticked [x] in
+Done means: the full test suite passes locally (it is the only test run until the redesign is done); screenshots of every changed page shown to me; the step ticked [x] in
 docs/redesign-plan.md; version raised and a CHANGELOG entry written (project rules); ARCHITECTURE.md updated in
-the same commit; committed on branch codex/redesign (continue from the previous step there), pushed, GitHub's
-Windows and macOS tests green. Do NOT merge into main: that waits until I say the whole redesign is done. No release
-unless I say so.
+the same commit; committed on branch codex/redesign (continue from the previous step there) with [skip ci] in the
+commit message, and pushed: GitHub's tests run only once, when the whole redesign is done. Do NOT merge into main: that
+waits until I say the whole redesign is done. No release unless I say so.
 Tell me plainly what wasn't checked (for example the look on a Mac).
 ```

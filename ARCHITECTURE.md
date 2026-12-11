@@ -294,7 +294,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
   without asking; never merge a red run. Doc-only changes merge without waiting for the run. **Exception:** the
-  redesign's steps stay on branch `codex/redesign`, unmerged, until the owner says the whole redesign is done.
+  redesign's steps stay on branch `codex/redesign`, pushed with `[skip ci]` and unmerged, until the owner says the
+  whole redesign is done; then GitHub's tests run once before the merge (`docs/redesign-plan.md`).
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
