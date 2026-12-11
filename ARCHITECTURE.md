@@ -259,8 +259,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
-- **Redesign planned (11 December 2026):** `docs/redesign-plan.md` replaces this direction step by step once the owner
-  picks a palette.
+- **Redesign planned (11 December 2026):** `docs/redesign-plan.md` replaces this direction step by step: palette
+  "Studio amber" (chosen), new controls, sidebar now-playing panel; target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 
