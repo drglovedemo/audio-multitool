@@ -107,11 +107,11 @@ def hover_steps(p: dict) -> str:
                                          'border-color': (p['border'], p['border'])}),
         ('QPushButton[nav="true"]', {'background': (None, p['raised']), 'color': (p['muted'], p['text']),
                                      'border-color': (None, None)}),
+        ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
+        ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
         # text boxes, drop-down boxes and number boxes: only their outline brightens (v.8.2.0). These rules come
         # before the boxes' own :focus and :disabled rules, which win over the "hout" steps (and the fade skips a
         # box that has the keyboard focus, whose amber outline must win at once)
-        ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
-        ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
         *((kind, {'border-color': (p['control_border'], p['muted'])})
           for kind in ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')),
     ]

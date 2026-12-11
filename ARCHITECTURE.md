@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.2.0 (11 December 2026: the redesign's last animations, rounded tooltips, centred play controls).
+Last updated: v.8.3.0 (11 December 2026, integrated title bar).
 
 ---
 
@@ -94,6 +94,7 @@ audio-multitool/
 ├── app/                     The window
 │   ├── main.py              main(): hand-over, QApplication, theme, MainWindow, event loop
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
@@ -117,7 +118,7 @@ audio-multitool/
 │                            Updates, restart question)
 │
 ├── core/                    Shared by every tool; tools import only from here
-│   ├── __init__.py          __version__ (shown in the window title)
+│   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
 │   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
@@ -230,6 +231,10 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
   hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
   bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
+- **Main window title bar (v.8.3.0):** `app/titlebar.py` extends the page into the title area on Windows and macOS.
+  Windows keeps its native frame. The app draws its caption buttons and returns native hit-test results for the top
+  resize edge and the drag areas. The native size adjustment runs only with the Windows Qt plugin. macOS keeps its
+  system buttons and uses the top strip and sidebar name for dragging and double-click zoom. Linux uses its system bar.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
