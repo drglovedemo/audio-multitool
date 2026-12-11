@@ -338,4 +338,5 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
 | [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
 | [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
+| [docs/refresh-plan.md](docs/refresh-plan.md) | Plan (V7.7): no rebuild; switch to semver via a bridge release, faster releases, redesign of the look |
 | [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), self-update (3.2), Mac signing, the lock and Python version |
