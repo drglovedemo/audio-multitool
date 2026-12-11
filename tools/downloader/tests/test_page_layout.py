@@ -141,3 +141,17 @@ def test_while_downloading_download_its_menu_and_clear_are_greyed_and_cancel_sho
     tab._set_busy(False)
     assert tab.start_button.isEnabled() and tab.download_arrow.isEnabled() and tab.album_action.isEnabled()
     assert tab.cancel_button.isHidden()
+
+
+def test_a_new_download_row_fades_in_with_its_progress_bar(qtbot, tab, monkeypatch):
+    """v.8.2.0: a new row fades in (core.widgets.RowFadeIn); its progress bar, a widget of its own, fades with it."""
+    from PySide6.QtCore import QObject
+    from core import motion, widgets
+    monkeypatch.setenv(motion.ENV, 'on')
+    monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
+    [fade] = tab.table.findChildren(QObject, 'RowFadeIn')
+    row = tab._add_row('https://example.com/song', 'Waiting', bold=True)
+    assert motion.running(fade, 'rows') is not None and fade.opacity(row) == 0.0
+    assert tab.table.viewport().children()[-1] is fade._veil      # above the row's progress bar
+    motion.running(fade, 'rows').setCurrentTime(widgets.ROW_FADE_MS)
+    assert fade.opacity(row) == 1.0 and fade._veil is None

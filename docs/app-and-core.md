@@ -554,6 +554,12 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `confirm` / `info` / `error` message boxes,
 `style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
+v.8.2.0: **`fade_new_rows(view)`** (one `RowFadeIn` per list, found by its object name): on the model's `rowsInserted`
+it follows up to `ROW_FADE_MAX` (60) new rows as `QPersistentModelIndex`es and runs `motion.tween(fade, 'rows', …,
+200 ms)`; a `_RowVeil` child of the viewport (mouse goes through) paints each new row's band in the list's background
+colour with alpha 1 − shown, kept on top of cell widgets made during the fade (a `ChildAdded` filter). Rows arriving
+mid-fade restart it, the earlier rows carrying on from where they were. Skipped while the list is hidden, with motion
+off and for `ROW_FADE_QUIET` (2 s) after `core.widgets` was imported (start-up); the layer is deleted at the end.
 v.8.1.0: **`Switch(text, checked, parent, tip)`**, an on/off switch (`QAbstractButton`, checkable) painted with
 `QPainter`: 38 × 20 track, 12 px thumb that slides in 150 ms through `motion.tween(self, 'thumb', …)` (jumps while hidden
 or with motion off), hover brightens it, a 2 px text-coloured ring with keyboard focus (`tab_focus`), optional text to its
@@ -622,3 +628,8 @@ shared `_Opener` filter; at the list's first opening (mouse press or key) `round
 beside the current item), makes Qt's popup window frameless, without the system shadow and see-through (so the style
 sheet's 8 px corners are really round) and adds `_FitWidth` (widens the list to its longest item). Kept out on
 purpose: `pixelMetric` (Python there cost ~25 ms at start-up: Qt asks thousands of times). Tests: `tests/test_controls.py`.
+v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboBox` and `QAbstractSpinBox`
+(`HOVER_FADES`; not the text box inside an editable drop-down or a number box), stepping `hin`/`hout` for their outline
+(`theme.hover_steps`); it skips a box with the keyboard focus or its list open and ends at a press or `FocusIn`.
+`round_tip`: Qt's tooltip window (`QTipLabel`, made new for each tooltip and polished in its constructor) gets
+`WA_TranslucentBackground` and `NoDropShadowWindowHint`, so the style sheet's 6 px corners are really round.

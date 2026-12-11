@@ -185,6 +185,18 @@ skipped) and starts from there, so rapid toggling always ends in the right state
 end. `enabled()`: the setting `animations`, Qt's `QAccessibilityHints.motionPreference()` (macOS and Windows reduce-motion,
 Qt 6.12), and `AUDIO_MULTITOOL_MOTION` for tests. Switched off, every helper jumps to the end state, so callers have one code
 path. Entries for animations whose widget was deleted are removed (`destroyed`), so a later lookup never finds a dead one.
+One exception to "nothing loops" (redesign mock-up, v.8.2.0): the playing song's level marks in the Player's list move
+while it plays, to show that sound is playing; they stand still when paused, without motion, and whenever the list is
+not on screen (`tools/player/levels.py`, ~30 frames a second, redrawing one cell).
+
+**Added in v.8.2.0 (the redesign's last ones):** text, drop-down and number boxes fade their hover outline in two steps
+over 100 ms (`theme.hover_steps`, `style._HoverFade`, as buttons since v.8.1.0; skipped while the box has the keyboard
+focus or its list open, whose amber outline wins at once). New list rows fade in over 200 ms
+(`widgets.RowFadeIn`, Library, Convert, BPM & Key, Download): a see-through layer covers each new row with the list's
+background colour, less and less, which looks exactly like the row's opacity rising, works with every page's own
+delegates and covers cell widgets too; at most 60 rows (hundreds arriving together cost nothing), only while the list
+shows and not in the first 2 s after start-up; the layer is deleted at the end. The mock-up's 4 px drop is left out
+(a moving row would need every delegate to draw it moved). Not done: menu items' own highlight fade.
 
 **Animated (6):**
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
