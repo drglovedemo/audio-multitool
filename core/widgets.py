@@ -426,10 +426,10 @@ class Switch(QAbstractButton):
 
     def __init__(self, text: str = '', checked: bool = False, parent: QWidget | None = None, tip: str = ''):
         super().__init__(parent)
+        self._position = 1.0 if checked else 0.0       # 0 = off (left), 1 = on (right); between while sliding
         self.setCheckable(True)
         self.setText(text)
         self.setChecked(checked)
-        self._position = 1.0 if checked else 0.0       # 0 = off (left), 1 = on (right); between while sliding
         if text:
             self.setAccessibleName(text)
         if tip:
@@ -438,7 +438,12 @@ class Switch(QAbstractButton):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         tab_focus(self)
-        self.toggled.connect(self._slide)
+
+    def checkStateSet(self):
+        """Qt calls this on every change of state, also while signals are blocked (a page showing a remembered
+        setting, or the Limiter staying on until the owner says yes), so the thumb always follows."""
+        super().checkStateSet()
+        self._slide(self.isChecked())
 
     def sizeHint(self) -> QSize:
         width = self.MARGIN * 2 + self.TRACK_W
@@ -508,3 +513,72 @@ class Switch(QAbstractButton):
             painter.drawText(left, 0, self.width() - left, self.height(),
                              int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.text())
         painter.end()
+
+
+class FoldButton(QPushButton):
+    """A quiet button that opens and closes a fold-out ("Adjust bands ›"): the › on its right turns 90° (pointing
+    down) while open, over ``motion.NORMAL`` (it jumps with Reduce Motion or the Animations setting off). The owner
+    calls ``set_open`` when the fold-out opens or closes; the text stays the same, screen readers hear the state from
+    the accessible description."""
+
+    SIZE = 14                       # px, the chevron's square
+
+    def __init__(self, text: str, slot=None, tip: str = ''):
+        super().__init__(text)
+        self.setProperty('role', 'ghost')
+        self.setAccessibleName(text)
+        if slot:
+            self.clicked.connect(slot)
+        if tip:
+            self.setToolTip(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the icon (the ›) after the words
+        self.setIconSize(QSize(self.SIZE, self.SIZE))
+        tab_focus(self)
+        self._open = False
+        self._angle = 0.0
+        self._draw()
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def angle(self) -> float:
+        return self._angle
+
+    def set_open(self, open_: bool):
+        from . import motion
+        self._open = bool(open_)
+        self.setAccessibleDescription('Open' if self._open else 'Closed')
+        target = 90.0 if self._open else 0.0
+        if not self.isVisible():
+            motion.stop(self, 'chevron')
+            self._turn(target)
+            return
+        motion.tween(self, 'chevron', self._angle, target, self._turn, duration=motion.NORMAL)
+
+    def _turn(self, angle: float):
+        self._angle = angle
+        self._draw()
+
+    def _draw(self):
+        from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+        from . import theme
+        size, scale = self.SIZE, 2
+        pixmap = QPixmap(size * scale, size * scale)
+        pixmap.setDevicePixelRatio(scale)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(size / 2, size / 2)
+        painter.rotate(self._angle)
+        pen = QPen(QColor(theme.PALETTE['muted']), 1.6)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        path = QPainterPath()
+        path.moveTo(-2, -4)
+        path.lineTo(2, 0)
+        path.lineTo(-2, 4)
+        painter.drawPath(path)
+        painter.end()
+        self.setIcon(QIcon(pixmap))

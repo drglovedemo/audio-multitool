@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
                                QStyle, QVBoxLayout, QWidget)
 
 from core import motion, theme
 from core.flow import FlowRow
-from core.widgets import Segmented, button, label, set_role, tab_focus
+from core.widgets import FoldButton, Switch, button, label, set_role
 
 from .eq_presets import (BANDS, CUSTOM, FREQUENCY_HELP, MAX_BANDS, MAX_GAIN, MIN_BANDS, PRESETS, free_frequency,
                          frequency_name, frequency_short, interpolate, parse_frequency, preset_for, preset_gains,
@@ -163,6 +163,7 @@ REMOVE_PICK = "Click a band's slider or frequency box first, then press this to 
 REMOVE_FEW = f'The equalizer needs at least {MIN_BANDS} bands.'
 STANDARD_TIP = 'Go back to the ten standard bands (31 Hz to 16 kHz). The sliders keep roughly the same shape.'
 STANDARD_ALREADY = 'The bands are already the standard ten.'
+ADJUST = 'Adjust bands'
 
 
 class BandColumn(QWidget):
@@ -209,17 +210,13 @@ class EqPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        # one row of controls that wraps onto a second line when the window is narrow
+        # one row: the Equalizer switch, the preset list and "Adjust bands ›" (wraps onto a second line when narrow)
         self.header = QWidget()
         header = FlowRow(self.header)
-        self.toggle_button = button('Show equalizer', self.toggle_sliders, 'ghost',
-                                    'Show or hide the sliders. The equalizer works either way.')
-        self.toggle_button.setAccessibleName('Show equalizer')
-        header.addWidget(self.toggle_button)
-        self.on_off = Segmented([('off', 'EQ off'), ('on', 'EQ on')], 'on' if on else 'off')
-        self.on_off.setAccessibleName('Equalizer on or off')
-        self.on_off.on_change(self._on_off_changed)
-        header.addWidget(self.on_off)
+        self.eq_switch = Switch('Equalizer', on, tip='Turn the equalizer on or off. The sliders keep their places.')
+        self.eq_switch.setAccessibleName('Equalizer')
+        self.eq_switch.toggled.connect(self._on_off_changed)
+        header.addWidget(self.eq_switch)
         self.preset_box = QComboBox()
         self.preset_box.setAccessibleName('Equalizer preset')
         self.preset_box.setToolTip('Ready-made slider settings. Moving a slider by hand changes this to Custom.')
@@ -227,31 +224,23 @@ class EqPanel(QWidget):
         self.preset_box.addItems(list(PRESETS))
         self.preset_box.activated.connect(self._preset_chosen)
         header.addWidget(self.preset_box)
-        self.reset_button = button('Reset', self.reset, 'ghost', 'Put every slider back to 0 dB.')
-        header.addWidget(self.reset_button)
-        self.add_button = button('Add band', self.add_band, 'ghost')
-        header.addWidget(self.add_button)
-        self.remove_button = button('Remove band', self.remove_band, 'ghost')
-        header.addWidget(self.remove_button)
-        self.standard_button = button('Standard bands', self.standard_bands, 'ghost')
-        header.addWidget(self.standard_button)
-        self.limiter_switch = QCheckBox('Limiter')          # ticked = on; a compact switch so the row fits one line
-        self.limiter_switch.setChecked(limiter)
-        self.limiter_switch.setAccessibleName('Limiter')
-        self.limiter_switch.setToolTip(LIMITER_TIP)
-        tab_focus(self.limiter_switch)
-        self.limiter_switch.toggled.connect(self._limiter_changed)
-        header.addWidget(self.limiter_switch)
-        self.limiter_note = label(LIMITER_NOTE, 'warning')
+        self.toggle_button = FoldButton(ADJUST, self.toggle_sliders,
+                                        'Show or hide the sliders. The equalizer works either way.')
+        header.addWidget(self.toggle_button)
+        self.limiter_note = label(LIMITER_NOTE, 'warning')        # on this row, so it shows with the sliders closed
         self.limiter_note.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         header.addWidget(self.limiter_note)
         layout.addWidget(self.header)
 
-        # the bands: a block that scrolls sideways when they do not fit (20 bands in a small window)
-        self.bands_widget = QWidget()
-        area = QVBoxLayout(self.bands_widget)
-        area.setContentsMargins(0, 0, 0, 0)
-        area.setSpacing(4)
+        # the fold-out: a framed panel with the bands on the left and their tools on the right
+        self.bands_widget = QFrame()
+        self.bands_widget.setProperty('role', 'panel')
+        inside = QHBoxLayout(self.bands_widget)
+        inside.setContentsMargins(12, 12, 12, 12)
+        inside.setSpacing(16)
+        bands = QVBoxLayout()                               # the bands: scroll sideways when they do not fit
+        bands.setContentsMargins(0, 0, 0, 0)
+        bands.setSpacing(4)
         self.columns_widget = QWidget()
         self._columns_layout = QHBoxLayout(self.columns_widget)
         self._columns_layout.setContentsMargins(0, 0, 0, 0)
@@ -263,18 +252,37 @@ class EqPanel(QWidget):
         self.bands_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.bands_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.bands_scroll.setWidget(self.columns_widget)
-        area.addWidget(self.bands_scroll)
+        self.bands_scroll.setStyleSheet('QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }')
+        bands.addWidget(self.bands_scroll)
         self.band_note = label('', 'error', wrap=True)          # a refused frequency, in plain words
         self.rate_note = label('', 'warning', wrap=True)        # bands too high for the sound output
         for note in (self.band_note, self.rate_note):
             note.setVisible(False)
-            area.addWidget(note)
+            bands.addWidget(note)
+        inside.addLayout(bands, 1)
+        divider = QFrame()
+        divider.setProperty('role', 'divider')
+        divider.setFixedWidth(1)
+        inside.addWidget(divider)
+        self.tools_widget = QWidget()                      # Limiter, Reset and the band buttons, one under another
+        tools = QVBoxLayout(self.tools_widget)
+        tools.setContentsMargins(0, 0, 0, 0)
+        tools.setSpacing(4)
+        self.limiter_switch = Switch('Limiter', limiter, tip=LIMITER_TIP)
+        self.limiter_switch.toggled.connect(self._limiter_changed)
+        tools.addWidget(self.limiter_switch)
+        self.reset_button = button('Reset', self.reset, 'ghost', 'Put every slider back to 0 dB.')
+        self.add_button = button('Add band', self.add_band, 'ghost')
+        self.remove_button = button('Remove band', self.remove_band, 'ghost')
+        self.standard_button = button('Standard bands', self.standard_bands, 'ghost')
+        for widget in (self.reset_button, self.add_button, self.remove_button, self.standard_button):
+            widget.setStyleSheet('text-align: left;')
+            tools.addWidget(widget)
+        tools.addStretch()
+        inside.addWidget(self.tools_widget)
         layout.addWidget(self.bands_widget)
         self.bands_widget.setVisible(False)
         self._sliders_shown = False
-        self._band_buttons = (self.add_button, self.remove_button, self.standard_button)
-        for widget in self._band_buttons:                 # shown with the sliders (they act on them)
-            widget.setVisible(False)
 
         self.columns: list[BandColumn] = []          # made as needed, kept for reuse (the first len(freqs) are shown)
         self.sliders: list[BandSlider] = []          # the shown bands' sliders, low to high
@@ -294,7 +302,7 @@ class EqPanel(QWidget):
         return list(self._freqs)
 
     def on(self) -> bool:
-        return self.on_off.value() == 'on'
+        return self.eq_switch.isChecked()
 
     def limiter(self) -> bool:
         return self._limiter
@@ -306,9 +314,9 @@ class EqPanel(QWidget):
         """Show these gains (and bands, limiter) and on/off without telling anyone (the page uses it to load remembered
         settings). No question is asked about the limiter here."""
         self._set_bands(list(freqs) if freqs is not None else self._freqs or list(BANDS), gains)
-        self.on_off.group.blockSignals(True)
-        self.on_off.set_value('on' if on else 'off')
-        self.on_off.group.blockSignals(False)
+        self.eq_switch.blockSignals(True)
+        self.eq_switch.setChecked(bool(on))
+        self.eq_switch.blockSignals(False)
         if limiter is not None:
             self._show_limiter(limiter)
         self._dim(not on)
@@ -440,11 +448,7 @@ class EqPanel(QWidget):
         show = not self._sliders_shown
         self._sliders_shown = show
         area = self.bands_widget
-        for widget in self._band_buttons:
-            widget.setVisible(show)
-        text = 'Hide equalizer' if show else 'Show equalizer'
-        self.toggle_button.setText(text)
-        self.toggle_button.setAccessibleName(text)
+        self.toggle_button.set_open(show)
         # turning round half-way starts from the height it has got to (its limit is the animated value)
         start = area.maximumHeight() if motion.running(self, 'reveal') else (0 if show else area.height())
         area.setVisible(True)
@@ -535,8 +539,8 @@ class EqPanel(QWidget):
         self._dim(not self.on())
         self._changed()
 
-    def _on_off_changed(self, value: str):
-        self._dim(value != 'on')
+    def _on_off_changed(self, on: bool):
+        self._dim(not on)
         self._update_limiter()
         self._changed()
 
