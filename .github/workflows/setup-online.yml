@@ -1,0 +1,37 @@
+# Real downloads of ffmpeg/ffprobe, yt-dlp and deno from their publishers (tests/test_setup.py with --online), on
+# Windows and on an Apple silicon Mac: proves that the setup's addresses, checksums, the Mac signature check and the
+# installs still work. Runs when the setup code changes, and on request (Actions -> Setup downloads -> Run workflow).
+# Separate from tests.yml so a publisher's slow or down server never makes the normal tests fail.
+name: Setup downloads
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths: ['app/setup/**', 'core/programs.py', 'core/proc.py', 'tests/test_setup.py',
+            '.github/workflows/setup-online.yml']
+  workflow_dispatch:
+
+jobs:
+  downloads:
+    name: Setup downloads (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: '.python-version'
+
+      - name: Install Python packages (the exact tested versions)
+        run: python -m pip install -r requirements-lock.txt
+
+      # Each program is installed into a test folder from its publisher, started, and (yt-dlp) updated with -U.
+      - name: Download and install each program
+        run: python -m pytest -q --online -s -k real_install tests/test_setup.py

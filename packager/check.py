@@ -64,6 +64,8 @@ def problems(data: dict) -> list[str]:
         found.append('parts of the app missing from this copy: ' + ', '.join(missing))
     if data.get('tool_errors'):
         found.append(f'{data["tool_errors"]} tool page(s) show "could not be loaded"')
+    if data.get('work', {}).get('https_certificates') == 0:
+        found.append('no trusted web certificates: the setup window could not download programs')
     if data.get('version') != recipe.version():
         found.append(f'version {data.get("version")} shown, but the source says {recipe.version()}')
     return found

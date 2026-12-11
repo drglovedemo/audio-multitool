@@ -161,9 +161,13 @@ Group boxes, top to bottom:
    (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it may not exist yet) and normalised;
    a refused one gets a red note and the old folder stays; an accepted one gets the note "New jobs will use this folder. Files
    already made stay where they are (nothing is moved), and jobs already running finish in the old folder."
-2. **Programs**: path box per program (`tool_paths`; empty = find on PATH), Browse…, status
-   label; deno status (the install hint is `system.DENO_INSTALL`: `brew install deno` on a Mac,
-   `winget install DenoLand.Deno` on Windows); "Check again". Checks run in the background (see section 5):
+2. **Programs**: path box per program (`tool_paths`; empty = the app's programs folder, then PATH), Browse…, status
+   label; deno status; V7.3: an **Install** button per program (`install_buttons`, shown when it is missing and this
+   computer has a download for it, "Cancel" while its group installs; ffmpeg and ffprobe share one install), and
+   **Run setup again** (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs`
+   (`app/setup/runner.Installs`) is shared with the setup window; after an install ends, the path boxes are re-read
+   and the programs checked again. Where nothing can be downloaded (Intel Mac, Linux) the deno hint is
+   `system.DENO_INSTALL` (`brew install deno` on a Mac). "Check again". Checks run in the background (see section 5):
    `check_programs()` bumps a check number, starts a thread running `program_report()`, which
    emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
 3. **Sign-in for downloads** (V3.2): *Use sign-in from browser* combo: None, then
@@ -271,7 +275,24 @@ Group boxes, top to bottom:
   otherwise): once the window is up it records the time, imports every app module (`pkgutil.walk_packages`, tests and
   `__main__` left out) plus numpy, scipy.signal and Qt Multimedia, runs one scipy filter, counts sound outputs, writes
   JSON and ends the event loop. `packager/check.py` compares it with `packager/recipe.app_modules()`. Details:
-  `docs/packaging.md`.
+  `docs/packaging.md`. V7.3: it also builds the setup window and counts the trusted web certificates
+  (`https_certificates`; 0 is a problem: the setup could not download).
+
+### `app/setup/` (V7.3): installing missing programs
+- `texts.py`: every text of the setup (window, Settings buttons, messages, log lines), for a later translation.
+- `sources.py` (no Qt): `UNITS` (ffmpeg + ffprobe are one group), `Recipe`/`Download` per system (`WINDOWS`,
+  `MAC_APPLE_SILICON`; others none), `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command),
+  `VERSION_CHECK` (option and first-line pattern per program), `RIEDL_TEAM`.
+- `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
+  / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
+  `published_sha256(text, file)`; `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
+  replaces a file); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
+- `runner.py`: `Installs` (QObject): `start(unit)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
+  a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
+- `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
+  purpose and publisher; status; thin progress bar; Install / Cancel / Try again), Install all (2+ groups missing),
+  "All programs are ready.", Continue. `refresh()` looks everything up again; `show_progress()` only updates running rows.
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
@@ -375,10 +396,16 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     A missing or unreadable (OSError) manifest still counts as empty, as before.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
+### `core/programs.py` (V7.3)
+- `NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')`; `folder()` = `programs` next to settings.json (follows
+  `AUDIO_MULTITOOL_CONFIG`, so tests use their own); `file_name(name)` (`.exe` on Windows); `installed(name)` (the app's
+  copy, if it may be started); `find(name)` (`proc.exe` without raising); `missing(names=NEEDED)`. Fast, no Qt.
+
 ### `core/proc.py`
-- `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')`.
-- `exe(name)`: Settings path if set (must exist), else `shutil.which` (cached per PATH;
-  re-checked if the file disappeared). Raises `ToolMissing` with a helpful message.
+- `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')` (the ones with a path box in Settings).
+- `exe(name)`: Settings path if set (must exist), else the app's programs folder (`programs.installed`, V7.3), else
+  `shutil.which` (cached per PATH; re-checked if the file disappeared). Raises `ToolMissing` with a helpful message.
+  `_env()` puts the programs folder first on the PATH of every program the app starts (yt-dlp finds deno there).
 - `run(args, cancel=, timeout=, check=, text=True)`: run to completion; UTF-8 decode
   (`text=False`: stdout stays bytes, e.g. raw PCM from ffmpeg); `ProcessFailed` with the last
   lines of stderr.

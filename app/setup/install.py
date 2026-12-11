@@ -1,0 +1,400 @@
+"""Installing ffmpeg/ffprobe, yt-dlp and deno into the app's own programs folder (V7.3). No Qt: the setup window and
+Settings → Programs run ``install`` in a background job (``app.setup.runner``).
+
+For each download (``app.setup.sources``):
+1. pin the "latest" address to the exact version it leads to (same site, https only);
+2. read the SHA-256 checksum the publisher published for that version;
+3. download into a hidden temporary folder inside the programs folder (``.setup-…``), over https with the
+   certificates checked (``core.system.ssl_context``), never larger than ``MAX_BYTES``;
+4. compare the checksums; take only the needed programs out of the zip, under names the app chooses;
+5. Mac: mark them as programs, and check the publisher's signature where one is required (ffmpeg);
+6. start each one with its version option and check the answer;
+7. only then move them into the programs folder, never over an existing file.
+Anything that fails, and Cancel, leaves nothing behind: the temporary folder is always deleted, and programs this
+install already moved in are taken out again. Messages are in ``app.setup.texts``.
+"""
+from __future__ import annotations
+
+import hashlib
+import http.client
+import os
+import posixpath
+import re
+import shutil
+import ssl
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path, PurePosixPath
+from urllib.parse import urljoin, urlparse
+
+from core import programs, proc, system
+from core.errors import MultitoolError, ProcessFailed, ToolMissing
+
+from . import sources, texts
+
+CHUNK = 256 * 1024
+TIMEOUT_S = 30                      # seconds without an answer before a connection counts as lost
+MAX_BYTES = 400 * 1024 * 1024       # far above any of these downloads (ffmpeg for Windows is ~115 MB)
+MAX_TEXT = 1024 * 1024              # checksum files are a few kB
+RUN_TIMEOUT_S = 120                 # a first start can be slow while a virus scanner looks at the new program
+WORK_PREFIX = '.setup-'
+STALE_S = 24 * 3600                 # temporary folders left by a crash are deleted by a later install after this
+USER_AGENT = 'Audio-Multitool-setup'
+HEX64 = re.compile(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])')
+REDIRECTS = (301, 302, 303, 307, 308)
+
+
+class SetupFailed(MultitoolError):
+    """A program could not be installed. The message says why in plain words; nothing was left behind."""
+
+
+# ---------- the internet ----------
+
+class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows redirects only to https addresses (a download must never continue over plain http)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlparse(urljoin(req.full_url, newurl)).scheme != 'https':
+            raise SetupFailed(texts.NOT_HTTPS.format(host=_host(req.full_url)))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """Does not follow redirects: ``Web.pin`` reads where a "latest" address leads instead."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _host(url: str) -> str:
+    return urlparse(url).hostname or url
+
+
+def _unreachable(url: str, error: BaseException) -> SetupFailed:
+    reason = getattr(error, 'reason', None) or error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return SetupFailed(texts.NOT_SECURE.format(host=_host(url)))
+    return SetupFailed(texts.NO_CONNECTION.format(host=_host(url), reason=reason))
+
+
+class Web:
+    """The internet as the installer uses it: https only, certificates always checked. The tests use a fake with the
+    same three methods instead."""
+
+    def __init__(self):
+        https = urllib.request.HTTPSHandler(context=system.ssl_context())
+        self._follow = urllib.request.build_opener(https, _HttpsOnlyRedirects())
+        self._stay = urllib.request.build_opener(https, _NoRedirects())
+
+    def _open(self, opener, url: str):
+        if urlparse(url).scheme != 'https':
+            raise SetupFailed(texts.NOT_HTTPS.format(host=_host(url)))
+        request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+        return opener.open(request, timeout=TIMEOUT_S)
+
+    def pin(self, url: str) -> str:
+        """Where a "latest" address leads (its first redirect: the exact version), or the address itself."""
+        try:
+            response = self._open(self._stay, url)
+        except urllib.error.HTTPError as error:
+            location = error.headers.get('Location') if error.code in REDIRECTS else None
+            error.close()
+            if location:
+                return urljoin(url, location)
+            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+        except (OSError, http.client.HTTPException) as error:
+            raise _unreachable(url, error) from error
+        response.close()
+        return url
+
+    def text(self, url: str) -> str:
+        """A small text file, such as a checksum list."""
+        try:
+            with self._open(self._follow, url) as response:
+                data = response.read(MAX_TEXT + 1)
+        except urllib.error.HTTPError as error:
+            error.close()
+            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+        except (OSError, http.client.HTTPException) as error:
+            raise _unreachable(url, error) from error
+        data = data[:MAX_TEXT]
+        if data[:2] in (b'\xff\xfe', b'\xfe\xff'):        # PowerShell may write its checksum lists as UTF-16
+            return data.decode('utf-16', 'replace')
+        return data.decode('utf-8', 'replace')
+
+    def save(self, url: str, path: Path, progress, cancel) -> str:
+        """Download ``url`` into ``path`` and return its SHA-256 (hex). ``progress(done_bytes, total_bytes or None)``
+        after each piece; ``cancel.check()`` between pieces. Raises SetupFailed for anything that goes wrong."""
+        digest = hashlib.sha256()
+        done = 0
+        try:
+            with self._open(self._follow, url) as response:
+                length = response.headers.get('Content-Length', '')
+                total = int(length) if length.isdigit() else None
+                if total is not None and total > MAX_BYTES:
+                    raise SetupFailed(texts.TOO_BIG.format(unit=posixpath.basename(urlparse(url).path)))
+                progress(0, total)
+                with open(path, 'xb') as out:
+                    while True:
+                        cancel.check()
+                        piece = response.read(CHUNK)
+                        if not piece:
+                            break
+                        done += len(piece)
+                        if done > MAX_BYTES:
+                            raise SetupFailed(texts.TOO_BIG.format(unit=posixpath.basename(urlparse(url).path)))
+                        out.write(piece)
+                        digest.update(piece)
+                        progress(done, total)
+        except urllib.error.HTTPError as error:
+            error.close()
+            raise SetupFailed(texts.HTTP_ERROR.format(host=_host(url), code=error.code)) from error
+        except (urllib.error.URLError, ssl.SSLError, ConnectionError, TimeoutError, http.client.HTTPException) as error:
+            raise _unreachable(url, error) from error
+        if total is not None and done != total:
+            raise SetupFailed(texts.CUT_OFF.format(unit=posixpath.basename(urlparse(url).path)))
+        return digest.hexdigest()
+
+
+# ---------- checks ----------
+
+def _names(line: str, file: str) -> bool:
+    for word in line.split():
+        word = word.lstrip('*')         # sha256sum marks binary files with a '*'
+        if word == file or word.endswith('/' + file) or word.endswith('\\' + file):
+            return True
+    return False
+
+
+def published_sha256(text: str, file: str) -> str | None:
+    """The SHA-256 a checksum file gives for ``file``: from the line that names it, else the one checksum of a file
+    that holds only one (gyan.dev's file is just the checksum; Deno's Windows one is PowerShell's "Hash : …" list)."""
+    for line in text.splitlines():
+        found = HEX64.findall(line)
+        if found and _names(line, file):
+            return found[0].lower()
+    every = {value.lower() for value in HEX64.findall(text)}
+    return every.pop() if len(every) == 1 else None
+
+
+def _take_out(archive: Path, member: str, target: Path, unit: str) -> None:
+    """Copy the one file called ``member`` (anywhere in the zip) to ``target``. Only its contents are used: no name
+    or folder from the zip ever reaches the disk."""
+    def bad(problem):
+        return SetupFailed(texts.BAD_ARCHIVE.format(unit=unit, problem=problem))
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            matches = [info for info in bundle.infolist() if not info.is_dir()
+                       and PurePosixPath(info.filename.replace('\\', '/')).name == member]
+            if not matches:
+                raise bad(texts.ARCHIVE_MISSING.format(file=member))
+            if len(matches) > 1:
+                raise bad(texts.ARCHIVE_TWICE.format(file=member))
+            if matches[0].file_size > MAX_BYTES:
+                raise SetupFailed(texts.TOO_BIG.format(unit=unit))
+            with bundle.open(matches[0]) as source, open(target, 'xb') as out:
+                shutil.copyfileobj(source, out, CHUNK)          # zipfile checks the zip's own CRC at the end
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, EOFError, NotImplementedError) as error:
+        raise bad(texts.ARCHIVE_DAMAGED) from error
+
+
+def _check_signature(path: Path, program: str, team: str) -> None:
+    """Mac: the program must carry a valid signature made by the publisher's Apple Developer team."""
+    codesign = '/usr/bin/codesign'
+    try:
+        valid = proc.run([codesign, '--verify', '--strict', path], timeout=60, check=False)
+        about = proc.run([codesign, '-d', '--verbose=2', path], timeout=60, check=False)
+    except (ToolMissing, ProcessFailed) as error:
+        raise SetupFailed(texts.BAD_SIGNATURE.format(program=program)) from error
+    lines = (about.stderr + '\n' + about.stdout).splitlines()
+    if valid.returncode or about.returncode or f'TeamIdentifier={team}' not in (line.strip() for line in lines):
+        raise SetupFailed(texts.BAD_SIGNATURE.format(program=program))
+
+
+def _tail(text: str, lines: int = 4) -> str:
+    return ' '.join(text.strip().splitlines()[-lines:])[:400]
+
+
+def check_runs(path: Path, program: str, cancel=None) -> str:
+    """Start the program with its version option; return the first line of its answer. Raises SetupFailed when it
+    does not start, fails, or answers something unexpected (not that program)."""
+    flag, pattern = sources.VERSION_CHECK[program]
+    try:
+        result = proc.run([path, flag], cancel=cancel, timeout=RUN_TIMEOUT_S, check=False)
+    except (ToolMissing, ProcessFailed) as error:
+        raise SetupFailed(texts.DOES_NOT_RUN.format(program=program, output=error)) from error
+    answer = (result.stdout or result.stderr).strip()
+    first = answer.splitlines()[0] if answer else ''
+    if result.returncode or not re.match(pattern, first):
+        output = _tail(result.stderr or result.stdout) or f'exit code {result.returncode}'
+        raise SetupFailed(texts.DOES_NOT_RUN.format(program=program, output=output))
+    return first
+
+
+# ---------- files ----------
+
+def _remove_tree(folder: Path) -> None:
+    """Delete one of the installer's own temporary folders. On Windows a virus scanner may hold a program that just
+    ran for a moment, so it tries a few times; what is still left is deleted by a later install (``_sweep``)."""
+    for attempt in range(5):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(0.4)
+
+
+def _sweep(target: Path) -> None:
+    """Delete temporary folders a crash or force-quit left behind (older than a day, so never a running install's)."""
+    now = time.time()
+    for leftover in target.glob(WORK_PREFIX + '*'):
+        try:
+            if leftover.is_dir() and now - leftover.stat().st_mtime > STALE_S:
+                _remove_tree(leftover)
+        except OSError:
+            pass
+
+
+def _place(source: Path, target: Path, program: str) -> None:
+    """Move a checked program into the programs folder, never over an existing file."""
+    for attempt in range(10):
+        try:
+            if system.IS_WINDOWS:
+                os.rename(source, target)           # refuses when the target exists
+            else:
+                try:
+                    os.link(source, target)         # refuses when the target exists
+                except FileExistsError:
+                    raise
+                except OSError:                     # a drive without hard links
+                    if target.exists():
+                        raise FileExistsError(target)
+                    os.rename(source, target)
+                    return
+                os.unlink(source)
+            return
+        except FileExistsError as error:
+            raise SetupFailed(texts.ALREADY_THERE.format(program=program, folder=target.parent)) from error
+        except PermissionError:
+            if not system.IS_WINDOWS or attempt == 9:
+                raise
+            time.sleep(0.5)                         # a virus scanner is still looking at the program that just ran
+
+
+# ---------- installing ----------
+
+class _Progress:
+    """Turns bytes into the job's percentage and message, at most once per percent (downloads are 90% of the bar)."""
+
+    def __init__(self, report, count: int):
+        self.report, self.count, self.index, self._last = report, count, 0, None
+
+    def __call__(self, done: int, total: int | None):
+        mb_done = done // (1024 * 1024)
+        if total:
+            share = (self.index + done / total) / self.count
+            key = (self.index, int(share * 100))
+            message = texts.STATUS_DOWNLOADING.format(done=mb_done, total=max(1, round(total / (1024 * 1024))))
+            percent = share * 90
+        else:
+            key = (self.index, mb_done)
+            message = texts.STATUS_DOWNLOADING_SIZE_UNKNOWN.format(done=mb_done)
+            percent = None
+        if key != self._last:
+            self._last = key
+            self.report(percent, message)
+
+
+def _fetch(web, download, recipe, wanted, work: Path, index: int, progress: _Progress, cancel, log) -> dict:
+    """Steps 1-5 for one download; returns {program: checked file in the temporary folder}."""
+    unit = texts.UNIT_NAMES[recipe.unit]
+    pinned = web.pin(download.url)
+    if urlparse(pinned).scheme != 'https':
+        raise SetupFailed(texts.NOT_HTTPS.format(host=_host(download.url)))
+    if _host(pinned) != _host(download.url):
+        raise SetupFailed(texts.MOVED.format(unit=unit, host=_host(pinned)))
+    file = posixpath.basename(urlparse(pinned).path)
+    log(texts.LOG_SOURCE.format(file=file, url=pinned))
+    expected = published_sha256(web.text(download.checksum_url(pinned)), file)
+    if not expected:
+        raise SetupFailed(texts.NO_CHECKSUM.format(publisher=recipe.publisher, file=file))
+    cancel.check()
+    saved = work / f'download-{index}'               # the app's own name, never one from the internet
+    progress.index = index
+    actual = web.save(pinned, saved, progress, cancel)
+    progress.report(None, texts.STATUS_CHECKING)
+    if actual.lower() != expected:
+        raise SetupFailed(texts.BAD_CHECKSUM.format(unit=unit, publisher=recipe.publisher))
+    log(texts.LOG_CHECKSUM_OK.format(file=file, sha256=expected))
+    ready = {}
+    for program, member in download.files:
+        if program not in wanted:
+            continue
+        path = work / programs.file_name(program)
+        if member:
+            _take_out(saved, member, path, unit)
+        else:
+            os.replace(saved, path)
+        if not system.IS_WINDOWS:
+            os.chmod(path, 0o755)
+        if download.team:
+            _check_signature(path, program, download.team)
+            log(texts.LOG_SIGNATURE_OK.format(program=program, team=download.team))
+        ready[program] = path
+        cancel.check()
+    if saved.exists():
+        saved.unlink()
+    return ready
+
+
+def install(unit: str, *, only=None, cancel=None, report=lambda progress, message=None: None,
+            log=lambda text: None, web=None, folder=None) -> list[Path]:
+    """Install a group's programs (``only``: just these of them) into the programs folder; return where they went.
+
+    Raises SetupFailed with a plain message, or Cancelled; either way nothing new is left behind. Runs in a
+    background job: ``report(percent or None, message)`` and ``log(text)`` are the job's, ``cancel`` its token."""
+    recipe = sources.recipe(unit)
+    if recipe is None:
+        raise SetupFailed(texts.NOT_HERE.format(unit=texts.UNIT_NAMES[unit], manual=sources.manual(unit)))
+    wanted = [name for name in sources.UNITS[unit] if only is None or name in only]
+    downloads = [d for d in recipe.downloads if any(program in wanted for program, _ in d.files)]
+    if not downloads:
+        log(texts.LOG_NOTHING_TO_DO.format(unit=texts.UNIT_NAMES[unit]))
+        return []
+    cancel = cancel or proc.CancelToken()
+    web = web or Web()
+    target = Path(folder) if folder else programs.folder()
+    for program in wanted:
+        if (target / programs.file_name(program)).exists():
+            raise SetupFailed(texts.ALREADY_THERE.format(program=program, folder=target))
+    target.mkdir(parents=True, exist_ok=True)
+    _sweep(target)
+    work = Path(tempfile.mkdtemp(prefix=WORK_PREFIX, dir=target))
+    placed: list[Path] = []
+    try:
+        progress = _Progress(report, len(downloads))
+        ready = {}
+        for index, download in enumerate(downloads):
+            ready.update(_fetch(web, download, recipe, wanted, work, index, progress, cancel, log))
+        for program, path in ready.items():
+            report(92, texts.STATUS_TESTING.format(program=program))
+            log(texts.LOG_RUNS.format(program=program, version=check_runs(path, program, cancel)))
+        cancel.check()
+        report(98, texts.STATUS_PLACING)
+        for program, path in ready.items():
+            destination = target / programs.file_name(program)
+            _place(path, destination, program)
+            placed.append(destination)
+            log(texts.LOG_PLACED.format(program=program, folder=target))
+        return placed
+    except BaseException:
+        for path in placed:                 # this install's own programs: all or nothing
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise
+    finally:
+        _remove_tree(work)

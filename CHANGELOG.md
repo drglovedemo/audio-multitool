@@ -9,6 +9,28 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.3 — 11 December 2026
+
+**The app installs the programs it needs.** A friend can now use the packaged app on a fresh Windows PC or Apple silicon
+Mac without installing anything else first.
+
+- When ffmpeg/ffprobe, yt-dlp or Deno is missing, a **Set up programs** window opens a moment after the app starts. It
+  shows which programs are found and has an **Install** button for each missing one, plus **Install all**. If nothing is
+  missing, no window appears.
+- Install downloads the program from its publisher (yt-dlp and Deno from their GitHub pages; ffmpeg from gyan.dev on
+  Windows, from Martin Riedl's build server on a Mac). It checks the download against the checksum the publisher
+  published and makes sure the program starts before keeping it. On a Mac it also checks that ffmpeg is signed by its
+  maker. Cancel or any problem leaves nothing behind, and a plain message says what went wrong.
+- Installed programs go into the app's own folder, next to its settings (`%APPDATA%\Audio Multitool\programs` on
+  Windows, `~/Library/Application Support/Audio Multitool/programs` on a Mac). No admin password is needed and nothing
+  else on the computer changes. The app looks for a program in this order: a path you set in Settings, that folder,
+  then the programs installed on the computer. **Your own computers keep using the programs they already have.**
+- Settings → Programs has an **Install** button next to each missing program and **Run setup again**.
+- **Update yt-dlp** also updates a yt-dlp that the app installed.
+- Start-up is as fast as before (window up in 0.57–0.61 s on your PC; 0.58 s before).
+
+---
+
 ## V7.2 — 10 December 2026
 
 - Fixed a rare crash in the part of the app that receives songs from a second copy (when you open songs while the app
