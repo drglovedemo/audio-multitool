@@ -17,6 +17,8 @@ separately, in the order below, each as its own change.
 
 ## 1. Versioning: switch to semver (small, do first)
 
+**Done (11 December 2026):** bridge release V7.75, then v.8.0.0.
+
 **Now:** the project's own scheme (+0.05 / +0.1 / +1, version 7.7), an exception to the owner's semver rule.
 
 **Change:** move to `MAJOR.MINOR.PATCH` like the owner's other projects. The first semver version is **8.0.0**, so it

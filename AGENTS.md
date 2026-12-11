@@ -8,10 +8,10 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
 - **Handoff prompts** start with this line: "HANDOFF: do this task yourself; do not hand it off again." A task that
   arrives with that line is never handed off again; if it truly goes beyond you, do what you safely can and say plainly
   what is left.
-- **Versions (deliberately not semver):** this project predates the owner's semver rule and keeps its own scheme
-  (+0.05 tiny fix, +0.1 feature, +1 big change; now 7.05). Do not switch it. Code changes bump `core/__init__.py`
-  `__version__` by the rules at the top of `CHANGELOG.md`, with a CHANGELOG entry. Doc-only changes keep the version
-  and need no entry. Commit messages start with the current version as written there (`V7.05: …`), not `v.1.2.3`.
+- **Versions: semver since v.8.0.0** (owner's decision, 11 December 2026; 7.75 and earlier counted in hundredths).
+  Code changes bump `core/__init__.py` `__version__` (`8.0.0` form) by the rules at the top of `CHANGELOG.md`, with a
+  CHANGELOG entry headed `## v.8.0.1 — date`. Doc-only changes keep the version and need no entry. Commit messages
+  start `v.8.0.1: …`. The app shows `v.8.0.1`; git tags stay `V8.0.1` (older updaters read only that form).
 - **Ground rules** (ARCHITECTURE.md section 4): sources never changed, media/report writes through `OutputGuard`,
   no overwrites, slow work in background jobs, fast start-up.
 - **Player and EQ** are built (roadmap phases 0–6). Keep `docs/player-roadmap.md` as the decision and measurement

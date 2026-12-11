@@ -2,11 +2,21 @@
 
 Newest first. The version number is also in `core/__init__.py` and shows in the window title.
 
-**How the number goes up**
-- **+0.05**: a tiny fix, usually a couple of lines (1.0 → 1.05)
-- **+0.1**: a noticeable change or new feature in one part of the app (1.05 → 1.15)
-- **+1**: a big change to major parts of the app (1.15 → 2.15)
+**How the number goes up** (semver, from v.8.0.0; versions up to 7.75 counted in hundredths)
+- **PATCH** (8.0.0 → 8.0.1): a bug fix or tweak, nothing new
+- **MINOR** (8.0.1 → 8.1.0): a new feature or noticeable change that breaks nothing
+- **MAJOR** (8.1.0 → 9.0.0): a breaking change (old settings or data stop working, or a feature is removed)
+- A bump resets the numbers to its right to 0. Shown as `v.8.0.0` in the app and here; git tags stay `V8.0.0` (older
+  copies' updaters read only that form).
 - Between releases, changes share one upcoming version and one entry; a release is made only on request.
+
+---
+
+## v.8.0.0 — 11 December 2026
+
+- Version numbers now work like most programs: v.8.0.0, then v.8.0.1 for a fix, v.8.1.0 for something new. The window
+  title and Settings → Updates show the new form.
+- Nothing else changes.
 
 ---
 
