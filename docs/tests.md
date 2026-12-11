@@ -5,6 +5,10 @@
 
 ## 12. Tests
 
+- V7.35 Windows ffmpeg from Gyan's GitHub releases first (branch `codex/ffmpeg-github-first`). Real installs on the
+  owner's PC: from GitHub (checksum b9bbbb3a…, same as gyan.dev's), and from gyan.dev with GitHub refused on purpose.
+  The owner tried V7.3's setup window as a new user on the PC (PATH emptied, settings folder renamed): it opened and
+  installed all three; ffmpeg from gyan.dev was slow, hence this change.
 - V7.3 first-time setup (branch `codex/first-time-setup`). Local Windows (3.15.1): **1054 passed, 15 skipped** in
   111 s. New `tests/test_setup.py` (56): lookup order (Settings path → programs folder → PATH), the programs folder
   follows the test settings, `_env` PATH, Update yt-dlp uses the app's copy, six checksum formats, installs from a fake

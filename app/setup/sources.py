@@ -5,9 +5,10 @@ for that exact version. A "latest" address is first followed one step to the exa
 ``pin``), and the checksum is read for that version, so a release published mid-install cannot mix versions.
 
 - yt-dlp and deno: their own GitHub releases (yt-dlp's ``SHA2-256SUMS``; Deno's ``.sha256sum`` per file).
-- ffmpeg/ffprobe on Windows: gyan.dev's "essentials" build, linked from ffmpeg.org (``.sha256`` per file). gyan.dev
-  turns some networks away (GitHub's machines always get "503"), so when it cannot be reached the same build comes from
-  Gyan's own GitHub releases instead (``mirror``), checked against the SHA-256 GitHub lists for that file.
+- ffmpeg/ffprobe on Windows: Gyan's "essentials" build (linked from ffmpeg.org) from Gyan's own GitHub releases,
+  checked against the SHA-256 GitHub lists for that file (the same value gyan.dev publishes). GitHub is much faster
+  than gyan.dev, which also turns some networks away. If GitHub cannot be reached, the same file comes from gyan.dev
+  (``mirror``, its ``.sha256``).
 - ffmpeg/ffprobe on a Mac with Apple silicon: Martin Riedl's build server. ffmpeg.org's Mac link (evermeet.cx) has
   Intel builds only, and its author does not plan Apple silicon ones. Riedl's programs are signed with his Apple
   Developer ID, and the installer also checks that signature (team ``RIEDL_TEAM``), so a changed file on his server
@@ -71,11 +72,11 @@ def _github(repo: str, file: str) -> str:
 
 
 WINDOWS = {
-    'ffmpeg': Recipe('ffmpeg', 'gyan.dev', (
-        Download(GYAN, '.sha256', (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe'))),),
-        mirror=(Download(GYAN_GITHUB, GITHUB_DIGEST, (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe')),
-                         asset=r'ffmpeg-[0-9.]+-essentials_build\.zip'),),
-        mirror_publisher="Gyan's GitHub releases"),
+    'ffmpeg': Recipe('ffmpeg', "Gyan's GitHub releases", (
+        Download(GYAN_GITHUB, GITHUB_DIGEST, (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe')),
+                 asset=r'ffmpeg-[0-9.]+-essentials_build\.zip'),),
+        mirror=(Download(GYAN, '.sha256', (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe'))),),
+        mirror_publisher='gyan.dev'),
     'yt-dlp': Recipe('yt-dlp', 'yt-dlp on GitHub', (
         Download(_github('yt-dlp/yt-dlp', 'yt-dlp.exe'), 'SHA2-256SUMS', (('yt-dlp', ''),)),)),
     'deno': Recipe('deno', 'Deno on GitHub', (

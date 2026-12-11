@@ -9,6 +9,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.35 — 11 December 2026
+
+- On Windows, Install now downloads ffmpeg from Gyan's GitHub page first: the same file as on gyan.dev (same
+  checksum), but much faster. gyan.dev is now the backup, used only if GitHub cannot be reached.
+
+---
+
 ## V7.3 — 11 December 2026
 
 **The app installs the programs it needs.** A friend can now use the packaged app on a fresh Windows PC or Apple silicon
