@@ -261,7 +261,14 @@ class MainWindow(QMainWindow):
         self.load_tools()
         self.settings_page = SettingsPage(self.ctx)
         startlog.note('Settings page')
-        self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
+        settings_index = self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
+        settings_button = self.tabs.buttons[settings_index]
+        version = label(core.shown_version(), 'version')
+        version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        version_box = QHBoxLayout(settings_button)
+        version_box.setContentsMargins(0, 0, 12, 0)
+        version_box.addStretch()
+        version_box.addWidget(version)
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
@@ -355,16 +362,19 @@ class MainWindow(QMainWindow):
             return 'The files could not be added (the technical log under Activity says why).'
 
     def _connect_player(self):
-        """The small Pause/Play + Open Player control in the bottom bar (UX-18), if the Player loaded."""
+        """A Player that loaded can offer a sidebar panel and a floating mini player."""
         player = self.tool_widgets.get('player')
-        signal = getattr(player, 'now_playing', None)
-        if signal is None:
-            return
-        signal.connect(self.bottom_bar.show_playing)
-        self.bottom_bar.play_pause.connect(player.toggle_play)
-        self.bottom_bar.open_player.connect(lambda: self.show_tool('player'))
-        self.tabs.changed.connect(lambda _i: self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player))
-        self.bottom_bar.set_on_player_page(self.tabs.currentWidget() is player)
+        self.player_panel = None
+        build = getattr(player, 'sidebar_panel', None)
+        if build is not None:
+            try:
+                panel = build()
+                self.tabs.bottom.insertWidget(0, panel)
+                self.tabs.changed.connect(lambda _i: panel.set_on_player_page(self.tabs.currentWidget() is player))
+                panel.set_on_player_page(self.tabs.currentWidget() is player)
+                self.player_panel = panel
+            except Exception:
+                self.sink.write(f'Player sidebar panel failed to load:\n{traceback.format_exc()}')
         wanted = getattr(player, 'full_window_wanted', None)    # the mini player's "full window" button (V7.55)
         if wanted is not None:
             wanted.connect(self.show_player_window)

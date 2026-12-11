@@ -1076,7 +1076,8 @@ def album_cover(data: bytes, guard: safety.OutputGuard, cancel=None) -> bytes:
     except TagError:
         pass
     with guard.workspace(safety.ALBUMS) as workspace:
-        source, output = workspace / 'cover-in.img', workspace / 'cover.jpg'
+        # No extension: FFmpeg must probe the bytes (.img can select the GEM image decoder).
+        source, output = workspace / 'cover-in', workspace / 'cover.jpg'
         source.write_bytes(data)
         try:
             proc.run([proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-y', '-i', str(source),

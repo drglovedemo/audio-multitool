@@ -439,7 +439,8 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
         mime = ''
     if not square and mime:
         return image, notes
-    source = workspace / 'cover-in.img'
+    # Both ffprobe and FFmpeg must detect the actual image format from its contents.
+    source = workspace / 'cover-in'
     source.write_bytes(image)
     info = media.probe(source, cancel=cancel)
     picture = next((s for s in info.get('streams', []) if s.get('codec_type') == 'video'), None)

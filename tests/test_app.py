@@ -69,6 +69,23 @@ def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
     assert isinstance(broken, ToolError)
 
 
+def test_player_load_failure_leaves_sidebar_navigation_working(qtbot, monkeypatch):
+    original = registry.widget_class
+
+    def load(spec):
+        if spec.id == 'player':
+            raise ImportError('Player unavailable')
+        return original(spec)
+
+    monkeypatch.setattr(registry, 'widget_class', load)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert isinstance(window.tool_widgets['player'], ToolError)
+    assert window.player_panel is None
+    window.show_tool('settings')
+    assert window.stack.currentWidget() is window.settings_page
+
+
 def test_speed_settings(qtbot, isolated_settings):
     from app.settings_page import SettingsPage
     from core import parallel
