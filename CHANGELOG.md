@@ -14,6 +14,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.1.0 — 11 December 2026
 
+- Redesign step 3 adds the current song above Settings on every page except the Player. Click its cover or title to
+  open the Player, or use Previous, Play/Pause, Next, seek and volume in place. The panel stays visible when paused.
+- Settings shows the app version beside its name. The bottom bar now marks a new status message with a small amber
+  dot that fades after four seconds.
+- Fix: album covers and covers set in Library & Tags are recognised by their contents, so an unusual picture
+  file is no longer misread.
+
 - New look, step 1 of the redesign ("Studio amber"): a warm dark grey with amber instead of teal on blue-black. Amber
   now marks only what matters: the main button of a page, what is playing, progress, and the open page in the sidebar
   (a thin amber bar on its left, on a faint warm shade).

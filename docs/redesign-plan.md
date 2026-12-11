@@ -5,7 +5,7 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Steps 1 and 2 built (v.8.1.0).** Next: step 3.
+bars in a rounded square). Mock-up of every page done. **Steps 1–3 built (v.8.1.0, not released yet).** Next: step 4.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -141,7 +141,7 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
       fold-outs) and `Switch.checkStateSet` (the thumb follows a change made with signals blocked).
     - The three buttons sit at the top of the now-playing row, level with the title; the title and artist now start at
       the top beside the cover instead of being centred on it.
-- [ ] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
+- [x] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
   - Small cover, title and artist (one line each, cut with "…"), a thin seek bar (hover: thicker and shows the time
     you'd jump to), previous / play-pause (main style) / next, and a volume slider sharing the Player's volume.
   - Click on cover or title → opens the Player page. Hidden on the Player page; slides up and fades in (200 ms

@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
-                               QStyle, QToolTip, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from core import icons, media, motion, startlog, tags, theme
 from core.folders import folder_title, natural_key
@@ -26,88 +26,18 @@ from . import logic
 from . import mini_texts
 from core.columns import Columns
 
+from .compact import SKIP_SECONDS, SeekSlider, icon
 from .eq_ui import EqPanel
 from .nowplaying import CoverView, LinesLabel
 
 COLUMNS = ['Title', 'Artist', 'Album', 'Length']
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
-SKIP_SECONDS = 5                    # Left / Right
-PAGE_SECONDS = 30                   # Page Up / Page Down on the seek bar
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 NO_SONGS = 'Add songs to the list first.'
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
-
-
-def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
-    """A transport icon drawn in code (core.icons), in one colour; greyed when disabled."""
-    result = QIcon()
-    result.addPixmap(icons.line_icon(name, colour, size), QIcon.Mode.Normal)
-    result.addPixmap(icons.line_icon(name, theme.PALETTE['faint'], size), QIcon.Mode.Disabled)
-    return result
-
-
-class SeekSlider(QSlider):
-    """A seek bar: a click jumps there, dragging moves, and hovering shows the time you would jump to.
-    Positions are milliseconds. ``sought(ms)`` is emitted when the mouse is let go, or after a key: Left/Right
-    (and Down/Up) move 5 seconds, Page Down/Page Up 30 seconds, Home goes to the start. A screen reader is told
-    the time ("1:05 of 3:40") instead of the raw milliseconds."""
-    sought = Signal(int)
-
-    def __init__(self):
-        super().__init__(Qt.Orientation.Horizontal)
-        self.setMouseTracking(True)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)    # the Tab key only: a mouse click leaves no outline behind
-        self.setSingleStep(SKIP_SECONDS * 1000)
-        self.setPageStep(PAGE_SECONDS * 1000)
-        self._spoken = ''
-        self.valueChanged.connect(self._describe)
-        self.rangeChanged.connect(self._describe)
-        self.setRange(0, 0)
-
-    def _describe(self, *_):
-        text = (f'{logic.time_text(self.value() / 1000)} of {logic.time_text(self.maximum() / 1000)}'
-                if self.maximum() > 0 else '')
-        if text != self._spoken:                    # changes once a second, not with every little movement
-            self._spoken = text
-            self.setAccessibleDescription(text)
-
-    def keyPressEvent(self, event):
-        key = event.key()
-        moves = {Qt.Key.Key_Left: -SKIP_SECONDS, Qt.Key.Key_Down: -SKIP_SECONDS, Qt.Key.Key_Right: SKIP_SECONDS,
-                 Qt.Key.Key_Up: SKIP_SECONDS, Qt.Key.Key_PageDown: -PAGE_SECONDS, Qt.Key.Key_PageUp: PAGE_SECONDS}
-        if self.maximum() <= 0 or not (key in moves or key == Qt.Key.Key_Home):
-            event.ignore()                          # End is left out on purpose: it would jump past the last second
-            return
-        at = 0 if key == Qt.Key.Key_Home else min(max(self.value() + moves[key] * 1000, 0), self.maximum())
-        self.setValue(at)
-        self.sought.emit(at)
-        event.accept()
-
-    def _value_at(self, x: float) -> int:
-        return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), int(x), max(1, self.width()))
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.maximum() > 0:
-            self.setSliderDown(True)
-            self.setSliderPosition(self._value_at(event.position().x()))
-            event.accept()
-
-    def mouseMoveEvent(self, event):
-        if self.maximum() <= 0:
-            return
-        at = self._value_at(event.position().x())
-        if self.isSliderDown():
-            self.setSliderPosition(at)
-        QToolTip.showText(event.globalPosition().toPoint(), logic.time_text(at / 1000), self)
-
-    def mouseReleaseEvent(self, event):
-        if self.isSliderDown():
-            self.setSliderDown(False)
-            self.sought.emit(self.sliderPosition())
-            event.accept()
 
 
 class _Content(QWidget):
@@ -126,8 +56,7 @@ class _Relay(QObject):
 
 class PlayerTab(QWidget):
     sidebar_menu_label = 'Recent folders'       # the ▾ next to the Player in the sidebar (see sidebar_menu)
-    # (song title, playing?) while a song is playing or paused, ('', False) otherwise: the window shows a small
-    # Pause/Play + Open Player control on every other page (UX-18). The window connects it; no tool imports the Player.
+    # (song title, playing?) for listeners that only need the playback summary.
     now_playing = Signal(str, bool)
     # The mini player (V7.55, mini.py) follows these: what is shown changed (song, cover, Play/Pause, buttons), and
     # the position in seconds. full_window_wanted: its "full window" button; the window shows itself and this page.
@@ -896,6 +825,10 @@ class PlayerTab(QWidget):
             self._say(refusal, error=True)
 
     # ----- the sidebar's list of recent folders -----
+    def sidebar_panel(self):
+        from .dock import SidebarPanel
+        return SidebarPanel(self)
+
     def sidebar_menu(self):
         """What the ▾ next to the Player in the sidebar lists: (text, tooltip, what to do); nothing to do = greyed."""
         folders = logic.recent_folders()

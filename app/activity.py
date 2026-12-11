@@ -1,9 +1,9 @@
 """Bottom bar (what is happening now), the Activity drawer (every job, any tool) and the technical log."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
+from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
                                QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import jobs as jobs_module
@@ -179,46 +179,9 @@ class ActivityDrawer(QFrame):
         (self.tree if shown is self.panel else shown).setFocus(Qt.FocusReason.TabFocusReason)
 
 
-class _ShrinkingLabel(QLabel):
-    """One line that gives way when the bar is narrow, ending in "…" (the whole text stays in its tooltip)."""
-
-    def __init__(self):
-        super().__init__()
-        self.full = ''
-        self.setProperty('role', 'dim')
-        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-
-    def minimumSizeHint(self):                      # may shrink to a few letters; it wants its whole text
-        hint = super().minimumSizeHint()
-        hint.setWidth(40)
-        return hint
-
-    def set_full(self, text: str):
-        self.full = text
-        self.setToolTip(text)
-        self.setAccessibleName(text)
-        self._fit()
-        self.updateGeometry()
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._fit()
-
-    def sizeHint(self):
-        hint = super().sizeHint()
-        hint.setWidth(min(260, self.fontMetrics().horizontalAdvance(self.full) + 4))
-        return hint
-
-    def _fit(self):
-        self.setText(self.fontMetrics().elidedText(self.full, Qt.TextElideMode.ElideRight, max(0, self.width())))
-
-
 class BottomBar(QFrame):
-    """One line at the bottom: the running job (or the last message), the song playing (with Pause/Play and Open
-    Player, on every page but the Player's own, V4.6) and the Activity toggle."""
+    """The running job or latest status message, update note and Activity toggle."""
     toggle = Signal()
-    play_pause = Signal()
-    open_player = Signal()
     note_clicked = Signal()
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
@@ -234,6 +197,18 @@ class BottomBar(QFrame):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(20, 0, 12, 0)
         layout.setSpacing(12)
+        self.dot = QFrame()
+        self.dot.setObjectName('StatusDot')
+        self.dot.setFixedSize(6, 6)
+        policy = self.dot.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.dot.setSizePolicy(policy)
+        layout.addWidget(self.dot)
+        self.dot.hide()
+        self.dot_timer = QTimer(self)
+        self.dot_timer.setSingleShot(True)
+        self.dot_timer.setInterval(4000)
+        self.dot_timer.timeout.connect(self._fade_dot)
         self.text = label('', 'dim')
         # The job or message line gives way first when the window is narrow (it never pushes the buttons off).
         self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -250,23 +225,6 @@ class BottomBar(QFrame):
         self.note.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.note)
         self.note.setVisible(False)                     # only once it is in the bar (docs/lessons.md)
-        self.playing = QWidget()                        # the song playing: shown while one plays or is paused
-        playing_box = QHBoxLayout(self.playing)
-        playing_box.setContentsMargins(0, 0, 0, 0)
-        playing_box.setSpacing(6)
-        self.playing_label = _ShrinkingLabel()
-        self.playing_label.setMaximumWidth(260)
-        playing_box.addWidget(self.playing_label, 1)
-        self.playing_button = button('Pause', self.play_pause.emit, 'ghost')
-        playing_box.addWidget(self.playing_button)
-        self.open_player_button = button('Open Player', self.open_player.emit, 'ghost', 'Go to the Player.')
-        playing_box.addWidget(self.open_player_button)
-        for fixed in (self.playing_button, self.open_player_button):
-            fixed.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.playing.setVisible(False)
-        self._song = ('', False)
-        self._on_player_page = False
-        layout.addWidget(self.playing)
         self.button = button('Activity', self.toggle.emit, 'ghost', 'Show every job and the technical log.')
         layout.addWidget(self.button)
         manager.added.connect(self._watch)
@@ -277,25 +235,6 @@ class BottomBar(QFrame):
         self.note.setToolTip(tip)
         self.note.setAccessibleName(text)
         self.note.setVisible(bool(text))
-
-    def show_playing(self, title: str, playing: bool):
-        """The Player's song ('' = none) and whether it plays (the button then says Pause) or is paused (Play)."""
-        starting = not self._song[0] and bool(title)
-        self._song = (title, playing)
-        self.playing_label.set_full(title)
-        self.playing_button.setText('Pause' if playing else 'Play')
-        self.playing_button.setAccessibleName(f'{"Pause" if playing else "Play"} {title}')
-        self._show_playing()
-        if starting and self.playing.isVisibleTo(self):
-            motion.fade_in(self.playing)            # a song started from another page (V5.2); page switches stay instant
-
-    def set_on_player_page(self, shown: bool):
-        """The Player has its own controls: the small one is hidden while its page is shown."""
-        self._on_player_page = shown
-        self._show_playing()
-
-    def _show_playing(self):
-        self.playing.setVisible(bool(self._song[0]) and not self._on_player_page)
 
     def _watch(self, job):
         job.changed.connect(self.refresh)
@@ -310,6 +249,8 @@ class BottomBar(QFrame):
         when anything on the PC listens for them), for a message that is not news, such as "Ready" at start-up."""
         self._message, self._error = text, error
         self._message_serial += 1
+        if not announce or not text:
+            self._clear_dot()
         if not announce:
             self._announced = ('message', self._message_serial)
         self._message_after = self._last_finished()     # newer jobs replace this message
@@ -331,6 +272,7 @@ class BottomBar(QFrame):
         active = self.manager.active()
         opened = self.button.text().endswith('▾')
         if active:
+            self._clear_dot()
             job = active[-1]
             text = job.title + (f' · {job.message}' if job.message else '')
             self.text.setText(text)
@@ -365,7 +307,25 @@ class BottomBar(QFrame):
         announced (this is only reached when nothing is running)."""
         if key != self._announced and self.text.text():
             self._announced = key
+            self._clear_dot()
+            self.dot.show()
+            self.dot_timer.start()
             self._alert()
+
+    def _clear_dot(self):
+        self.dot_timer.stop()
+        motion.stop(self.dot, 'status')
+        self.dot.hide()
+        self.dot.setGraphicsEffect(None)
+
+    def _fade_dot(self):
+        if not motion.enabled():
+            self._clear_dot()
+            return
+        effect = QGraphicsOpacityEffect(self.dot)
+        effect.setOpacity(1.0)
+        self.dot.setGraphicsEffect(effect)
+        motion.tween(self.dot, 'status', 1, 0, effect.setOpacity, done=self._clear_dot)
 
     def _alert(self):
         if QAccessible.isActive():

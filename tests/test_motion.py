@@ -198,20 +198,40 @@ def test_5_activity_slides_open_and_closed_and_turns_round(qtbot, window):
     assert not window.drawer.isVisible() and window.drawer.minimumHeight() == window.drawer.MIN_HEIGHT
 
 
-def test_6_the_bottom_bar_control_fades_in_only_when_a_song_starts(qtbot, window):
-    bar = window.bottom_bar
-    window.show_tool('library')
-    bar.show_playing('Song', True)
-    animation = motion.running(bar.playing, 'fade')
+def test_sidebar_reverses_a_page_transition(qtbot, window):
+    from tools.player.logic import PlayerTrack
+    player, panel = window.tool_widgets['player'], window.player_panel
+    player.queue.add([PlayerTrack(Path('song.mp3'), 'Song')])
+    player.queue.select(0)
+    player._state_changed('playing')
+    animation = motion.running(panel, 'dock')
+    assert animation.duration() == 200
     middle(animation)
-    assert bar.playing.isVisible() and 0 < bar.playing.graphicsEffect().opacity() < 1
-    finish(animation)
-    assert bar.playing.graphicsEffect() is None
-    bar.set_on_player_page(True)
-    bar.set_on_player_page(False)                              # switching pages: shown at once, nothing moves
-    assert bar.playing.isVisible() and motion.running(bar.playing, 'fade') is None
-    bar.show_playing('Song', False)                            # pausing: no animation either
-    assert motion.running(bar.playing, 'fade') is None
+    assert 0 < panel.graphicsEffect().opacity() < 1
+    assert 0 < panel.outer.contentsMargins().top() < 12
+    window.show_tool('player')
+    middle(motion.running(panel, 'dock'))
+    window.show_tool('converter')
+    finish(motion.running(panel, 'dock'))
+    assert panel.isVisible() and panel.graphicsEffect() is None
+    assert panel.outer.contentsMargins().top() == 0
+    window.show_tool('player')
+    finish(motion.running(panel, 'dock'))
+    assert panel.isHidden()
+
+
+def test_status_dot_fades_and_a_new_message_restarts_it(window):
+    bar = window.bottom_bar
+    bar.show_message('Saved 1 song')
+    assert bar.dot.isVisible() and bar.dot_timer.interval() == 4000
+    bar.dot_timer.timeout.emit()
+    middle(motion.running(bar.dot, 'status'))
+    assert 0 < bar.dot.graphicsEffect().opacity() < 1
+    bar.show_message('Saved 2 songs')
+    assert bar.dot.isVisible() and bar.dot.graphicsEffect() is None and bar.dot_timer.isActive()
+    bar.dot_timer.timeout.emit()
+    finish(motion.running(bar.dot, 'status'))
+    assert bar.dot.isHidden() and bar.currentMessage() == 'Saved 2 songs'
 
 
 def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatch, isolated_settings):

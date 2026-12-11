@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.1.0 (11 December 2026: redesign step 1, Studio amber palette and new controls).
+Last updated: v.8.1.0 (11 December 2026, sidebar now-playing panel).
 
 ---
 
@@ -146,7 +146,7 @@ audio-multitool/
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
-│                            V7.55: built when first opened; every text in mini_texts); tests/ has a fake sound card
+│                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
 │                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
@@ -211,6 +211,10 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+- **Sidebar playback:** `app/window.py` asks the Player for its optional `sidebar_panel()`. The sidebar and floating
+  mini player share transport, seek, artwork and volume in `tools/player/compact.py`. The sidebar panel appears above
+  Settings on other pages while playing or paused. The version is on the Settings button even if the Player fails.
+  The bottom bar shows jobs, messages with a four-second accent dot, updates and Activity.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
@@ -269,7 +273,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`).
 - **Redesign in progress:** `docs/redesign-plan.md` (steps 1-2 built in v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
-  and the band buttons. Next the sidebar now-playing panel, Settings, Download); target look in `docs/mockups/redesign.html`.
+  and the band buttons. Step 3 adds the sidebar panel (also v.8.1.0). Next are Settings and Download); target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.
 

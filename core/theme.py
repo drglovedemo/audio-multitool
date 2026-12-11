@@ -94,6 +94,7 @@ QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
 QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
 QLabel[role="strong"] {{ font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
+QLabel[role="version"] {{ color: {p['muted']}; font-size: 9pt; }}
 QLabel[role="dim"] {{ color: {p['muted']}; }}
 QLabel[role="error"] {{ color: {p['danger']}; }}
 QLabel[role="ok"] {{ color: {p['ok']}; }}
@@ -231,6 +232,13 @@ QComboBox QAbstractItemView:focus {{ border: 1px solid {p['border']}; }}   /* an
 QTabBar::tab:selected:focus {{ background: {p['hover']}; }}
 
 /* bottom bar, menus, splitters */
+QFrame#NowPlayingDock {{ border-top: 1px solid {p['line']}; }}
+QFrame#NowPlayingDock QPushButton {{ padding: 0; min-height: 30px; }}
+QFrame#NowPlayingDock QPushButton#OpenPlayingSong {{ min-height: 44px; }}
+QSlider#DockSeek::handle:horizontal {{ background: transparent; }}
+QSlider#DockSeek::groove:horizontal:hover, QSlider#DockSeek::sub-page:horizontal:hover {{ height: 6px; }}
+QSlider#DockSeek::handle:horizontal:hover, QSlider#DockSeek::handle:horizontal:focus {{ background: {p['text']}; }}
+QFrame#StatusDot {{ background: {p['primary']}; border-radius: 3px; }}
 QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
 QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
 QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt;
