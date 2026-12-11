@@ -9,11 +9,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.7 — 11 December 2026
+
+- Updates cope better with a shaky internet connection: when the connection to GitHub drops or times out, the app
+  quietly tries again twice (after 2 and 5 seconds) before it gives up.
+- When it does give up, the message is short and plain, for example "Could not reach github.com (the connection timed
+  out)". The technical details are only in Activity → Log. The same goes for installing programs in the setup window.
+- The update notes no longer show a box instead of the Mac's Shift symbol.
+
+---
+
 ## V7.65 — 11 December 2026
 
 - The mini player has no title bar any more, and its corners are rounded.
 - To move it, drag it by any empty spot (the cover and the song's name work too).
-- Close it with the **×** in its top-right corner, with Esc, or with Ctrl+Shift+M (⇧⌘M on a Mac).
+- Close it with the **×** in its top-right corner, with Esc, or with Ctrl+Shift+M (Shift+Cmd+M on a Mac).
 
 ---
 
@@ -21,7 +31,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 **A mini player.**
 
-- The Player has a new **Mini player** button (next to Big view; shortcut **Ctrl+Shift+M**, **⇧⌘M** on a Mac). It opens
+- The Player has a new **Mini player** button (next to Big view; shortcut **Ctrl+Shift+M**, **Shift+Cmd+M** on a Mac). It opens
   a small window with the song playing (cover, title, artist), **Previous / Play-Pause / Next**, a seek bar and the
   volume. It stays on top of other windows, also while the main window is minimised or closed to the tray.
 - The tray icon's menu has **Mini player** too, so you can open it while the main window is hidden.

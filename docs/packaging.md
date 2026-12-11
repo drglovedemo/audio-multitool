@@ -130,6 +130,12 @@ changes. `app/startcheck.py` also builds the setup window and counts the trusted
 once a day a few seconds after start-up that shows a small note in the bottom bar. Only the packaged app updates
 itself; the source version says it is updated with git. English only; every text is in `app/update/texts.py`.
 
+**Shaky connections (V7.7, after the owner's first real update timed out):** `prepare.GitHub` tries the release list
+and the download twice more (after `RETRY_WAITS_S` 2 and 5 s; Cancel works while it waits) when the connection fails,
+is cut off or the server has a 5xx error; never for a 4xx answer. Each failed try writes a log line with the system's
+own text; the message shown is plain (`install.plain_reason`: timed out, address not found, dropped, refused, no
+answer), also in the setup window.
+
 **Where versions come from:** GitHub's API list `https://api.github.com/repos/drglovedemo/audio-multitool/releases`
 (not `/releases/latest`, which skips pre-releases; every release so far is one). Drafts and tags that are not
 `V<version>` are skipped, and so is a release without this computer's zip (`Audio-Multitool-<version>-windows.zip`,
