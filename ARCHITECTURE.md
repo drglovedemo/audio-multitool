@@ -263,7 +263,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V7.3, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+- Latest full local run (V7.45, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts

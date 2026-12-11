@@ -30,6 +30,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   page** to download the new version by hand.
 - The source version (run from the project folder) is still updated with git; its Updates group only says so.
 - Versions before 7.45 have no Update button: update them by hand once (README, "Packaged app").
+- Start-up is as fast as before (window up, your PC: packaged 0.71–0.73 s, 7.35 0.69–0.72 s; source 0.87–0.94 s for
+  both).
 
 ---
 
