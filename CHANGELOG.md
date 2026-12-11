@@ -6,6 +6,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **+0.05**: a tiny fix, usually a couple of lines (1.0 → 1.05)
 - **+0.1**: a noticeable change or new feature in one part of the app (1.05 → 1.15)
 - **+1**: a big change to major parts of the app (1.15 → 2.15)
+- Between releases, changes share one upcoming version and one entry; a release is made only on request.
 
 ---
 

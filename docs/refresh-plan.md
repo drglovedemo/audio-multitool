@@ -52,7 +52,8 @@ release. Each small fix pays for the whole chain, and so does the session's time
   Windows test is green without waiting for the Mac. *Trade-off:* a Mac-only break shows up one change later. Only
   worth it if the waiting is still too long after the first option.
 
-**To decide:** which of these the owner wants. Then update `CLAUDE.md`, `AGENTS.md`, `docs/packaging.md` section 5.1
+**Done (11 December 2026):** release on request, with one shared upcoming version between releases (the
+first option). The others stay open in case it is still too slow. **Was to decide:** which of these the owner wants. Then update `CLAUDE.md`, `AGENTS.md`, `docs/packaging.md` section 5.1
 and the workflows to match.
 
 ## 3. The look (the real work, medium to large)
