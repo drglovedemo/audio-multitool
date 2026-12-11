@@ -160,6 +160,7 @@ audio-multitool/
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
                              palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
+                             the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
                              Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
                              Library, Convert, BPM & Key)
@@ -283,6 +284,10 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
   button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
+- **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
+  thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
+  `.ico` (`save_ico`) and `.icns` (`save_icns`). Reason: one simple metaphor (a level meter, like the amber glow), flat
+  layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
   fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
@@ -290,11 +295,11 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
   `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
   ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
-- **Redesign in progress:** `docs/redesign-plan.md` (steps 1-5 built in v.8.1.0: palette and controls; the Player's
+- **Redesign (all 7 steps built):** `docs/redesign-plan.md` (steps 1-7 built in v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
   and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
   Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
-  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations. Next is the icon);
+  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon: step 7, the last: complete);
   target look in `docs/mockups/redesign.html`.
 - Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
   the owner's projects: `~/.claude/design-notes.md`.

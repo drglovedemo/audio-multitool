@@ -14,6 +14,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.1.0 — 11 December 2026
 
+- Redesign step 7: a new app icon: amber level bars and a light dot on a dark rounded square (Start menu, taskbar,
+  shortcut, window, tray, Mac Dock). At 24 pixels and smaller it shows three thicker bars without the dot so it stays
+  readable. It replaces the old disc with a note.
 - Redesign step 6: Library & Tags, Convert and BPM & Key share one toolbar layout: Add files… and Add folder… first,
   quiet Remove and Clear, and the page's own tools (Sort by album, Reorder, Columns…, Capabilities, BPM range) on the
   right.
