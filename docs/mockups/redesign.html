@@ -120,6 +120,23 @@ input[type=range]:hover::-webkit-slider-thumb { transform:scale(1.15); }
 .menu div:hover { background:var(--hover); }
 .menu small { color:var(--muted); display:block; font-size:12px; }
 
+/* Drop-down lists: rounded list, current item marked (the Qt popup gets the same look) */
+.dd { position:relative; display:inline-flex; }
+.dd > .in { display:inline-flex; align-items:center; gap:10px; cursor:pointer; justify-content:space-between; text-align:left; }
+.dd > .in .chev { color:var(--muted); transition: transform .15s ease-out; }
+.dd.open > .in { border-color:var(--accent); }
+.dd.open > .in .chev { transform:rotate(180deg); }
+.dd .menu { top:36px; left:0; min-width:100%; max-height:240px; overflow:auto; }
+.dd .menu div { display:flex; align-items:center; gap:8px; padding:6px 10px 6px 8px; }
+.dd .menu div::before { content:""; width:14px; height:14px; flex:none; }
+.dd .menu div.cur { color:var(--text); font-weight:600; }
+.dd .menu div.cur::before { background: no-repeat center/12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.4' fill='none' stroke='%23f2a93b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.ver { color:var(--faint); font-size:12px; margin-left:auto; font-variant-numeric:tabular-nums; }
+.floattoast { position:absolute; right:16px; bottom:14px; z-index:4; display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--raised); border:1px solid var(--border); border-radius:8px;
+  opacity:0; transform:translateY(6px); pointer-events:none; transition: opacity .2s ease-out, transform .2s var(--ease); }
+.floattoast.on { opacity:1; transform:none; }
+.nobar .bar { display:none; } .nobar .drawer { bottom:0; }
+
 /* Segmented */
 .seg { display:inline-flex; background:var(--raised); border:1px solid var(--border); border-radius:7px; padding:2px; height:32px; }
 .seg button { font:inherit; border:0; background:none; color:var(--muted); padding:0 12px; border-radius:5px; cursor:pointer; transition: background-color .12s ease-out, color .12s ease-out; }
@@ -160,6 +177,8 @@ select.in { padding-right:24px; }
 .fold { display:grid; grid-template-rows:0fr; opacity:0; transition: grid-template-rows .2s var(--ease), opacity .2s ease-out, margin .2s var(--ease); }
 .fold > div { overflow:hidden; }
 .fold.open { grid-template-rows:1fr; opacity:1; }
+.fold.open > div { animation: unclip 0s .2s forwards; }
+@keyframes unclip { to { overflow:visible; } }
 
 /* Tables */
 .tbl { flex:1; min-height:120px; border:1px solid var(--line); border-radius:8px; overflow:auto; position:relative; }
@@ -232,7 +251,7 @@ tbody tr.new { animation: rowin .2s ease-out; }
 .sets { max-width:860px; width:100%; }
 .grp { margin-bottom:20px; }
 .grp h3 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 6px 2px; }
-.rows { border:1px solid var(--line); border-radius:8px; background:var(--surface); overflow:hidden; }
+.rows { border:1px solid var(--line); border-radius:8px; background:var(--surface); }
 .r { display:flex; align-items:center; gap:14px; padding:10px 14px; border-top:1px solid var(--line); min-height:56px; }
 .rows > .r:first-child { border-top:0; }
 .r .d { flex:1; min-width:0; }
@@ -295,7 +314,7 @@ tbody tr.new { animation: rowin .2s ease-out; }
         <span style="display:flex;align-items:center;gap:4px;margin-left:6px;flex:1;color:var(--muted)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg><input type="range" class="np-vol" style="width:100%" aria-label="Volume"></span>
       </div>
     </div>
-    <div class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</div>
+    <div class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings<span class="ver" title="Version">v.8.0.0</span></div>
   </aside>
 
   <section class="content">
@@ -488,6 +507,7 @@ tbody tr.new { animation: rowin .2s ease-out; }
           <div class="grp"><h3>App</h3><div class="rows">
             <div class="r"><div class="d">Updates<small class="okline">Version 7.7 · updated from 7.65</small></div><button class="btn normal" onclick="toast('No newer version on GitHub')">Check for updates</button></div>
             <div class="r"><div class="d">Files at once<small>How many files are tagged, converted or read at the same time</small></div><select class="in"><option>Automatic (8)</option><option>2</option><option>4</option><option>8</option></select></div>
+            <div class="r"><div class="d">Status bar<small>The bar at the bottom with messages and Activity. When it's off, messages pop up briefly in the corner; Activity opens with Ctrl+J</small></div><button class="sw on" id="barSw" aria-label="Status bar"></button></div>
             <div class="r"><div class="d">Animations<small>Short movements when panels open and close</small></div><button class="sw on" id="animSw" aria-label="Animations"></button></div>
             <div class="r"><div class="d">Keep running in the tray<small>The close button hides the window; music keeps playing</small></div><button class="sw on" aria-label="Keep running in the tray"></button></div>
             <div class="r"><div class="d">Start with Windows</div><button class="sw" aria-label="Start with Windows"></button></div>
@@ -510,6 +530,7 @@ tbody tr.new { animation: rowin .2s ease-out; }
       <div class="dh"><b style="font-weight:600">Activity</b><div class="seg" style="height:28px;margin-left:8px"><button class="on">Jobs</button><button>Log</button></div><span class="grow"></span><button class="ib" id="drawerClose" title="Close">✕</button></div>
       <div class="log" id="log"></div>
     </div>
+    <div class="floattoast" id="ftoast"><span class="toastdot on"></span><span id="ftext"></span><button class="btn quiet" style="height:24px;font-size:12.5px" onclick="$('#drawer').classList.add('open')">Activity</button></div>
     <div class="bar">
       <span class="toastdot" id="tdot"></span><span class="msg" id="msg">Ready</span><span class="sp"></span>
       <button class="btn quiet" onclick="go('settings')">Updated to 7.7</button>
@@ -569,7 +590,7 @@ const SCOPE = {
 };
 function showScope(p) {
   const [name, items] = SCOPE[p];
-  $('#scope').innerHTML = `<b>What changes on ${name}</b> · everywhere: Studio amber palette, three button kinds with visible hover, dashed look for buttons you can't use, animated switches and check marks, the sidebar now-playing panel.<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+  $('#scope').innerHTML = `<b>What changes on ${name}</b> · everywhere: Studio amber palette, rounded drop-down lists, version beside Settings, a Settings switch to hide the bottom bar, three button kinds with visible hover, dashed look for buttons you can't use, animated switches and check marks, the sidebar now-playing panel.<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 }
 
 /* ----- Navigation ----- */
@@ -631,12 +652,16 @@ menu('dlArrow', 'dlMenu'); menu('ofBtn', 'ofMenu'); menu('expBtn', 'expMenu');
 document.addEventListener('click', () => $$('.menu.open').forEach(m => m.classList.remove('open')));
 let tt;
 function toast(text) {
+  if ($('#root').classList.contains('nobar')) { $('#ftext').textContent = text; $('#ftoast').classList.add('on'); log(text);
+    clearTimeout(tt); tt = setTimeout(() => $('#ftoast').classList.remove('on'), 4000); return; }
   $('#msg').textContent = text; $('#msg').classList.add('flash'); $('#tdot').classList.add('on');
   log(text); clearTimeout(tt); tt = setTimeout(() => { $('#msg').classList.remove('flash'); $('#tdot').classList.remove('on'); }, 4000);
 }
 const logLines = ['14:02  Started · version 7.7', '14:02  Programs found: ffmpeg, ffprobe, yt-dlp, deno'];
 function log(t) { const d = new Date(); logLines.push(d.toTimeString().slice(0, 5) + '  ' + t); $('#log').innerHTML = logLines.map(l => `<div>${l}</div>`).join(''); }
 log('Player: queue of 4 songs');
+$('#barSw').addEventListener('click', () => setTimeout(() => $('#root').classList.toggle('nobar', !$('#barSw').classList.contains('on'))));
+document.addEventListener('keydown', e => { if (e.ctrlKey && e.key.toLowerCase() === 'j') { e.preventDefault(); $('#drawer').classList.toggle('open'); } });
 $('#actBtn').onclick = () => $('#drawer').classList.toggle('open');
 $('#drawerClose').onclick = () => $('#drawer').classList.remove('open');
 $('#animSw').addEventListener('click', () => setTimeout(() => { const off = !$('#animSw').classList.contains('on'); $('#root').classList.toggle('rm', off); $('#rmToggle .sw').classList.toggle('on', off); }));
@@ -705,6 +730,20 @@ $('#bands').innerHTML = BANDS.map((b, k) => `<div class="band"><span class="db">
 $$('.band input').forEach(i => i.oninput = () => { i.previousElementSibling.textContent = (i.value > 0 ? '+' : '') + i.value; });
 $('#eqReset').onclick = () => $$('.band input').forEach(i => { i.value = 0; i.previousElementSibling.textContent = '0'; });
 
+$$('select.in').forEach(sel => {
+  const dd = document.createElement('span'); dd.className = 'dd';
+  const b = document.createElement('button'); b.className = 'in'; b.type = 'button';
+  if (sel.style.width) b.style.width = sel.style.width;
+  const m = document.createElement('div'); m.className = 'menu';
+  const show = () => { b.innerHTML = `<span>${sel.options[sel.selectedIndex].text}</span><span class="chev">▾</span>`;
+    m.innerHTML = [...sel.options].map((o, k) => `<div data-k="${k}" class="${k === sel.selectedIndex ? 'cur' : ''}">${o.text}</div>`).join(''); };
+  sel.replaceWith(dd); dd.append(b, m, sel); sel.style.display = 'none'; show();
+  b.onclick = e => { e.stopPropagation(); const was = dd.classList.contains('open');
+    $$('.menu.open').forEach(x => x.classList.remove('open')); $$('.dd.open').forEach(x => x.classList.remove('open'));
+    if (!was) { dd.classList.add('open'); m.classList.add('open'); } };
+  m.onclick = e => { const it = e.target.closest('[data-k]'); if (!it) return; sel.selectedIndex = +it.dataset.k; show(); };
+});
+document.addEventListener('click', () => $$('.dd.open').forEach(x => x.classList.remove('open')));
 render(); libRender(); go('download');
 window.addEventListener('resize', () => go($('.nav.on').dataset.page));
 </script>
