@@ -227,8 +227,13 @@ program (`sys.frozen`, set by PyInstaller).
 
 ### 5.1 Releases (owner's instructions, 11 December 2026)
 
-Every version merged into `main` is published as a GitHub release `V<version>`, without asking; doc-only changes make
-none. The self-update (section 3.2) reads these releases, so the names and the zip layout below must not change.
+**Release on request (changed 11 December 2026):** merging into `main` makes no release. A GitHub release `V<version>`
+is published only when the owner says "release", so several changes share one wait for builds and one release.
+Between releases they share **one upcoming version**: the first code change after a release raises the version and
+starts its CHANGELOG entry; later changes add lines to that entry and raise the number only for a bigger step (a
++0.1 change after a +0.05 one makes it +0.1 over the last release). When `main` holds an unreleased version at the end
+of a turn, offer "Release now". The self-update (section 3.2) reads these releases, so the names and the zip layout
+below must not change.
 
 1. **Branch:** commit, push. Small changes (one window, a text, a style): run only the affected test file locally and
    look at it; the full local suite only for bigger or risky changes (playback, files, start-up, update,
@@ -236,9 +241,10 @@ none. The self-update (section 3.2) reads these releases, so the names and the z
 2. **Wait without polling:** one background `gh run watch <id> --exit-status` per run; it wakes the session when it
    ends. Read CI logs only when a run failed (then fix, push, wait again).
 3. **Merge** with `--no-ff` once both are green, push `main`.
-4. **Release:** `python packager/release.py <build-run-id>`. If `main` had no other commits since the branch was cut,
-   the merge commit holds exactly the branch's files: use the **branch's** Build apps run at once. Otherwise wait for
-   Build apps on `main` and use that run. The script refuses a run built from different files (it compares git trees).
+4. **Release (only when the owner says so):** `python packager/release.py <build-run-id>` with `main`'s newest Build
+   apps run (`gh run list -w "Build apps" -b main -L 1`). If it is still running, wait for it; it must be green and
+   built from `main`'s current files. If the last merge was a branch cut from the current `main`, that branch's green
+   Build apps run holds the same files and can be used at once. The script refuses a run built from different files (it compares git trees).
    It downloads both apps (with retries: GitHub's connection sometimes drops), zips the Windows folder as
    `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac zip as built, uses the
    version's CHANGELOG entry as the notes, tags the target commit, marks it pre-release (until the owner calls the app

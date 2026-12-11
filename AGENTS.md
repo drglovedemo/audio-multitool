@@ -26,7 +26,10 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   asking only once **GitHub's Windows and macOS tests pass** on the branch; never merge a red run, and list what the
   tests don't cover. Doc-only changes skip the local test run and merge without waiting for GitHub (owner's
   instructions, 7 December 2026).
-- **Releases (owner's instructions, 11 December 2026):** every version merged into `main` becomes a GitHub release,
-  without asking, with `python packager/release.py <build-run-id>` (steps and rules: `docs/packaging.md`, "Releases";
-  read it before releasing). Reuse the branch's green build when `main` did not move; wait for CI with one background
-  `gh run watch`; small changes: only the affected tests + a look. Doc-only changes make no release.
+- **Releases (owner's instructions, 11 December 2026, changed the same day):** merging into `main` makes **no** release.
+  Release only when the owner says "release", with `python packager/release.py <build-run-id>` using `main`'s newest
+  green Build apps run (steps and rules: `docs/packaging.md`, "Releases"; read it before releasing). Between releases
+  all changes share **one upcoming version**: the first code change after a release raises the version and starts its
+  CHANGELOG entry, later ones add lines to that entry (and raise the number only for a bigger step). When `main` holds
+  an unreleased version at the end of a turn, offer "Release now" as the next step. Wait for CI with one background
+  `gh run watch`; small changes: only the affected tests + a look. Doc-only changes never need a release.
