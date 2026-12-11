@@ -13,6 +13,9 @@
   **1163 passed, 17 skipped** in 117 s. **By eye on Windows:** Settings folded and unfolded at 1280 px, unfolded at
   960×600 (also with 30% wider text: nothing cut off, no sideways scroll), the pop-up and Activity with the bar off. Not
   checked: a real Mac (Cmd+J is Qt's Ctrl mapping, tested only through Qt), real mouse hover on the rows, a screen reader.
+  Then the Activity Cancel fix: new `test_finished_jobs_have_no_cancel_in_activity_even_after_the_list_is_laid_out`
+  (fails with the old row layout, passes with the holder); the six test files that touch Activity: **95 passed**; by eye:
+  Activity with a finished job shows no Cancel. Full suite not run again for this small fix.
 
 - v.8.1.0 redesign step 1 (branch `codex/redesign`): new `tests/test_controls.py` (41: Studio amber contrasts, one
   control height, dashed disabled buttons, the Switch (name, keys, 150 ms slide, hidden = no motion), painted check boxes

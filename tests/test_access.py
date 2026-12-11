@@ -330,7 +330,7 @@ def test_each_activity_job_has_its_own_cancel_and_progress_names(qtbot, window):
     names = {}
     for job in (first, second):
         item = panel.items[job]
-        names[job.title] = (panel.tree.itemWidget(item, 3).accessibleName(),
+        names[job.title] = (panel.cancel_button(job).accessibleName(),
                             panel.tree.itemWidget(item, 2).findChildren(type(window.bottom_bar.bar))[0].accessibleName())
     assert names['Convert 12 file(s) to MP3'] == ('Cancel job: Convert 12 file(s) to MP3',
                                                   'Progress of Convert 12 file(s) to MP3')
