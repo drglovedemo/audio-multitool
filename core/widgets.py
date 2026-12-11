@@ -562,17 +562,26 @@ class FoldButton(QPushButton):
         self._draw()
 
     def _draw(self):
-        from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
         from . import theme
-        size, scale = self.SIZE, 2
+        self.setIcon(chevron_icon(self._angle, theme.PALETTE['muted'], self.SIZE))
+
+
+def chevron_icon(angle: float, colour: str, size: int = 14):
+    """A small › drawn with round ends, turned by ``angle`` degrees (90 points down): FoldButton's and MenuButton's.
+    Disabled, it takes the faint text colour (like a disabled button's words)."""
+    from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    from . import theme
+
+    def draw(shade: str) -> QPixmap:
+        scale = 2
         pixmap = QPixmap(size * scale, size * scale)
         pixmap.setDevicePixelRatio(scale)
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.translate(size / 2, size / 2)
-        painter.rotate(self._angle)
-        pen = QPen(QColor(theme.PALETTE['muted']), 1.6)
+        painter.rotate(angle)
+        pen = QPen(QColor(shade), 1.6)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
@@ -582,7 +591,72 @@ class FoldButton(QPushButton):
         path.lineTo(-2, 4)
         painter.drawPath(path)
         painter.end()
-        self.setIcon(QIcon(pixmap))
+        return pixmap
+    icon = QIcon(draw(colour))
+    icon.addPixmap(draw(theme.PALETTE['faint']), QIcon.Mode.Disabled)
+    return icon
+
+
+class MenuButton(QPushButton):
+    """A button that opens a small menu (``self.menu``): "Open folder ▾", the arrow beside Download. The ▾ is drawn
+    after the words (alone when there are none). The menu opens under the button, or over it with ``up=True`` (rows at
+    the bottom of a page), lined up with its left edge, or its right edge with ``align='right'``."""
+
+    def __init__(self, text: str = '', role: str | None = None, tip: str = '', *, up: bool = False,
+                 align: str = 'left', parent: QWidget | None = None):
+        super().__init__(text, parent)
+        from PySide6.QtWidgets import QMenu
+        from . import theme
+        if role:
+            self.setProperty('role', role)
+        if tip:
+            self.setToolTip(tip)
+        self.setAccessibleName(text or tip)
+        self.setAccessibleDescription('Opens a menu')
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
+        colour = theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted']
+        self.setIcon(chevron_icon(90, colour))
+        self.setIconSize(QSize(14, 14))
+        tab_focus(self)
+        self.up, self.align = up, align
+        self.menu = QMenu(self)
+        self.menu.setToolTipsVisible(True)
+        self.clicked.connect(self.show_menu)
+
+    def add_action(self, text: str, slot, tip: str = ''):
+        from PySide6.QtGui import QAction
+        action = QAction(text, self.menu)
+        action.triggered.connect(slot)
+        if tip:
+            action.setToolTip(tip)
+        self.menu.addAction(action)
+        return action
+
+    def show_menu(self):
+        from PySide6.QtCore import QPoint
+        size = self.menu.sizeHint()
+        x = self.width() - size.width() if self.align == 'right' else 0
+        y = -size.height() - 4 if self.up else self.height() + 4
+        self.menu.popup(self.mapToGlobal(QPoint(x, y)))
+
+
+class SplitButton(QWidget):
+    """The page's main button with a small arrow on its right that opens a menu of other ways to do it ("Download" +
+    "Download as album"). ``main`` is the button, ``arrow`` the MenuButton; both are main buttons joined into one."""
+
+    def __init__(self, text: str, slot, arrow_tip: str):
+        super().__init__()
+        from PySide6.QtWidgets import QHBoxLayout
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.main = button(text, slot, 'primary')
+        self.main.setProperty('split', 'main')
+        self.arrow = MenuButton('', 'primary', arrow_tip, align='right')
+        self.arrow.setProperty('split', 'arrow')
+        layout.addWidget(self.main)
+        layout.addWidget(self.arrow)
 
 
 # ---------- settings rows (redesign step 4) ----------

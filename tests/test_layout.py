@@ -87,13 +87,14 @@ def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, mon
         qapp.setStyleSheet(old)
 
 
-def test_the_download_controls_are_two_rows_and_update_ytdlp_is_under_more(qtbot, window):
+def test_download_is_one_row_and_its_bottom_row_wraps_instead_of_squeezing(qtbot, window):
     tab = window.tool_widgets['downloader']
     window.show_tool('downloader')
     qtbot.wait(30)
-    assert tab.start_button.geometry().top() > tab.mode_switch.geometry().bottom() - 1 or \
-        tab.start_button.mapTo(tab, QPoint()).y() > tab.mode_switch.mapTo(tab, QPoint()).y()
-    assert [a.text() for a in tab.more_button.menu().actions()] == ['Update yt-dlp']
+    arrow = tab.download_arrow                              # (the test font is big: the row may wrap here)
+    assert tab.width() - (arrow.mapTo(tab, QPoint()).x() + arrow.width()) <= 30     # Download stays on the right
+    tab.set_more_open(True)                                 # More options fits too
+    qtbot.wait(30)
     tab.retry_button.setVisible(True)                       # the bottom row wraps instead of squeezing
     tab.force_button.setVisible(True)
     qtbot.wait(30)
@@ -198,6 +199,23 @@ def test_a_flow_row_wraps_instead_of_cutting_buttons(qtbot, styled):
     qtbot.wait(20)
     assert all(b.width() >= b.sizeHint().width() for b in buttons)
     assert len({b.y() for b in buttons}) > 1
+
+
+def test_a_flow_row_keeps_the_items_after_its_stretch_on_the_right(qtbot, styled):
+    holder = QWidget()
+    row = FlowRow(holder)
+    left, right = QPushButton('Left'), QPushButton('Download')
+    row.addWidget(left)
+    row.add_stretch()
+    row.addWidget(right)
+    holder.resize(600, row.heightForWidth(600))
+    holder.show()
+    qtbot.waitExposed(holder)
+    assert left.x() == 0 and right.geometry().right() == 599 and left.y() == right.y()      # one line, both edges
+    narrow = max(left.sizeHint().width(), right.sizeHint().width()) + 20        # too narrow for both
+    holder.resize(narrow, row.heightForWidth(narrow))
+    qtbot.wait(20)
+    assert right.y() > left.y() and right.geometry().right() == narrow - 1                 # wrapped, still right
 
 
 # ---------- the Player's big view (V4.9) ----------

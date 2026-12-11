@@ -292,7 +292,7 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     assert 'Paste the album' in tab.summary.text() and not seen
     tab.urls.setPlainText(SET)
     tab.start_album()
-    qtbot.waitUntil(lambda: tab.album_button.isEnabled() and tab.start_button.isEnabled(), timeout=10000)
+    qtbot.waitUntil(lambda: tab.album_action.isEnabled() and tab.start_button.isEnabled(), timeout=10000)
     assert seen == [[SET]] and tab.urls.toPlainText() == ''
     assert tab.table.item(0, 0).text() == 'Soulhack' and tab.table.item(0, 1).text() == '1 downloaded'
     assert tab.table.item(0, 5).text() == str(Path('Albums', 'Soulhack'))     # the system's own separator
@@ -300,11 +300,11 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
 
 
 @pytest.mark.gui
-def test_open_albums_folder_button(tab, monkeypatch):
+def test_open_folder_menu_opens_albums(tab, monkeypatch):
     from core.safety import current_guard
     from tools.downloader import ui
     opened = []
     monkeypatch.setattr(ui, 'open_folder', lambda path, parent=None: opened.append(path))
-    tab.albums_button.click()
+    next(a for a in tab.folder_button.menu.actions() if a.text() == 'Albums folder').trigger()
     albums = current_guard().root / safety.ALBUMS
     assert opened == [albums] and albums.is_dir()

@@ -237,6 +237,12 @@ QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['text']}; 
 QPushButton[nav="true"]:focus {{ border: 2px solid {p['text']}; padding: 7px 10px; }}
 QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['text']}; padding: 1px; }}
 QCheckBox:focus {{ border: 1px solid {p['text']}; }}
+/* a split main button (widgets.SplitButton: Download + its ▾ menu): one shape, a thin dark line between the halves */
+QPushButton[split="main"] {{ border-top-right-radius: 0px; border-bottom-right-radius: 0px; }}
+QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 6px 7px;
+    border-left: 1px solid {mix(p['primary'], p['on_primary'], 0.35)}; }}
+QPushButton[split="arrow"]:focus {{ border: 2px solid {p['text']}; padding: 5px 6px; }}
+QPushButton[split="arrow"]:disabled {{ border: 1px dashed {p['border']}; border-left: none; }}
 QTableView:focus, QTreeView:focus, QListView:focus {{ border: 1px solid {p['primary']}; }}
 QComboBox QAbstractItemView:focus {{ border: 1px solid {p['border']}; }}   /* an open drop-down list keeps its outline */
 QTabBar::tab:selected:focus {{ background: {p['hover']}; }}

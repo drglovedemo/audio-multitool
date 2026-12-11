@@ -41,7 +41,8 @@ AUDIO_TEMPLATE = '%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s'
 VIDEO_TEMPLATE = '%(playlist_title|.)s/%(uploader)s - %(title)s.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
-DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False}
+DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
+            'more_open': False}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')

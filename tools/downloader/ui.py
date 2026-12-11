@@ -4,23 +4,24 @@ from __future__ import annotations
 import dataclasses
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QHeaderView,
-                               QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QTableWidget,
-                               QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHeaderView,
+                               QMenu, QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
-from core import parallel, safety, theme
+from core import motion, parallel, safety, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.flow import FlowRow
-from core.widgets import (CellProgress, EmptyHint, Segmented, button, label, open_folder, page, set_role,
-                          show_file, style_table)
+from core.widgets import (CellProgress, EmptyHint, FoldButton, MenuButton, Segmented, SplitButton, button, label,
+                          open_folder, page, set_role, show_file, style_table)
 
 from . import logic
 from .album_ui import AlbumDialog
+from .artwork_ui import ArtworkDialog
 
 COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File', '']
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
@@ -32,6 +33,30 @@ class _Relay(QObject):
     """Carries updates from the download thread to the window."""
     item = Signal(int, object, object)    # url index, item key, Item snapshot
     url_done = Signal(int, object)        # url index, Result
+
+
+class LinkBox(QPlainTextEdit):
+    """The link box with Paste inside its top-right corner; the links wrap before they reach it."""
+
+    GAP = 6                                         # px between Paste and the box's edges
+
+    def __init__(self, paste):
+        super().__init__()
+        self.paste_button = button('Paste', paste, None, 'Paste links from the clipboard.')
+        self.paste_button.setParent(self)
+        self.setViewportMargins(0, 0, self.paste_button.sizeHint().width() + 2 * self.GAP, 0)
+        # a scroll bar appearing (many links) moves the viewport: Paste moves with it
+        self.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self._place_paste))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place_paste()
+
+    def _place_paste(self):
+        hint = self.paste_button.sizeHint()
+        right = self.viewport().geometry().right() + 1          # Paste sits in the margin right of the text
+        self.paste_button.setGeometry(right + self.GAP, self.GAP, hint.width(), hint.height())
+        self.paste_button.raise_()
 
 
 class DownloaderTab(QWidget):
@@ -63,19 +88,19 @@ class DownloaderTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
-        self.urls = QPlainTextEdit()
+        self.urls = LinkBox(self.paste)
         self.urls.setAccessibleName('Links to download')
         self.urls.setPlaceholderText('YouTube, SoundCloud, Bandcamp… one link per line')
         self.urls.setFixedHeight(92)
+        self.paste_button = self.urls.paste_button
         layout.addWidget(self.urls)
 
-        # Two rows (UX-11): what to download, then the actions. One row needed ~1150 px, so a small window cut the
-        # buttons' words off. The options wrap onto another line if even this is too wide.
+        # One row (redesign step 5): what to download and More options on the left, Download with its ▾ menu on the
+        # right; in a narrow window they wrap onto another line instead of cutting words off (UX-11).
         options = FlowRow(spacing=10)
-        row = options
         self.mode_switch = Segmented([('audio', 'Audio'), ('video', 'Video')], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
-        row.addWidget(self.mode_switch)
+        options.addWidget(self.mode_switch)
         self.rule = QComboBox()
         self.rule.setAccessibleName('Audio format')
         for key, (text, _) in logic.AUDIO_RULES.items():
@@ -83,7 +108,30 @@ class DownloaderTab(QWidget):
         self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
         self.rule.setToolTip('Audio format')
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
-        row.addWidget(self.rule)
+        options.addWidget(self.rule)
+        self.more_button = FoldButton('More options', self.toggle_more,
+                                      'Playlist links, SoundCloud artwork and Update yt-dlp (run it first when '
+                                      'downloads suddenly start failing).')
+        options.addWidget(self.more_button)
+        options.add_stretch()
+        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button.setVisible(False)
+        options.addWidget(self.cancel_button)
+        self.download = SplitButton('Download', self.start, 'Other ways to download')
+        self.start_button = self.download.main
+        self.download_arrow = self.download.arrow
+        self.album_action = self.download_arrow.add_action(
+            'Download as album', self.start_album,
+            'Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered and tagged '
+            'as one album, with an optional cover. Always audio.')
+        options.addWidget(self.download)
+        layout.addLayout(options)
+
+        # ----- More options: folds out under the row (remembered) -----
+        self.more_panel = QFrame()
+        self.more_panel.setProperty('role', 'panel')
+        more = FlowRow(self.more_panel, spacing=10)
+        more.setContentsMargins(12, 10, 12, 10)
         self.playlist = QComboBox()
         self.playlist.setAccessibleName('Playlist links')
         for text, key in (('Playlist links: ask', logic.PLAYLIST_ASK), ('Playlist links: just the video',
@@ -93,53 +141,22 @@ class DownloaderTab(QWidget):
         self.playlist.setCurrentIndex(max(0, self.playlist.findData(opts['playlist'])))
         self.playlist.setToolTip('What to do with a video link that is also part of a playlist (…&list=…).')
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
-        row.addWidget(self.playlist)
-        layout.addLayout(options)
-
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        row.addWidget(button('Paste', self.paste, 'ghost', 'Paste links from the clipboard.'))
-        more = QMenu(self)
-        update = QAction('Update yt-dlp', more)
-        update.setToolTip('Run this first when downloads suddenly start failing.')
-        update.triggered.connect(self.update_ytdlp)
-        more.addAction(update)
-        self.more_button = button('More', None, 'ghost', 'Less common actions, such as Update yt-dlp (run it first '
-                                                        'when downloads suddenly start failing).')
-        self.more_button.setMenu(more)
-        row.addWidget(self.more_button)
-        row.addStretch()
-        self.cancel_button = button('Cancel', self.cancel, 'danger')
-        self.cancel_button.setVisible(False)
-        row.addWidget(self.cancel_button)
-        self.album_button = button('Download as album', self.start_album, None,
-                                   'Download the links (a set, a playlist or single tracks) into one folder in '
-                                   '“Albums”,\nnumbered and tagged as one album, with an optional cover. '
-                                   'Always audio.')
-        row.addWidget(self.album_button)
-        self.start_button = button('Download', self.start, 'primary')
-        row.addWidget(self.start_button)
-        layout.addLayout(row)
-
-        # ----- SoundCloud artwork -----
-        art = QFrame()
-        art.setProperty('role', 'card')
-        art_row = QHBoxLayout(art)
-        art_row.setContentsMargins(14, 8, 8, 8)
-        art_row.setSpacing(10)
-        art_row.addWidget(label('SoundCloud artwork', 'section'))
-        self.art_urls = QLineEdit()
-        self.art_urls.setAccessibleName('SoundCloud artwork link')
-        self.art_urls.setPlaceholderText('Track, set or profile link')
-        self.art_urls.setToolTip('Saves only the full-size cover art (no audio) into the “Artwork” folder.\n'
-                                 'For a set, every track’s artwork is saved; identical covers are saved once.')
-        self.art_urls.returnPressed.connect(self.start_artwork)
-        art_row.addWidget(self.art_urls, 1)
-        self.art_button = button('Get artwork', self.start_artwork)
-        art_row.addWidget(self.art_button)
-        art_row.addWidget(button('Open folder', lambda: open_folder(self.ctx.guard().folder(safety.ARTWORK), self),
-                                 'ghost'))
-        layout.addWidget(art)
+        more.addWidget(self.playlist)
+        self.artwork_button = button('Get SoundCloud artwork…', self.show_artwork, None,
+                                     'Saves only the full-size cover art (no audio) into the “Artwork” folder.')
+        more.addWidget(self.artwork_button)
+        divider = QFrame()
+        divider.setProperty('role', 'divider')
+        divider.setFixedSize(1, 24)
+        more.addWidget(divider)
+        self.update_button = button('Update yt-dlp', self.update_ytdlp, 'ghost',
+                                    'Run this first when downloads suddenly start failing.')
+        more.addWidget(self.update_button)
+        layout.addWidget(self.more_panel)
+        self._more_open = bool(opts['more_open'])
+        self.more_panel.setVisible(self._more_open)
+        self.more_button.set_open(self._more_open)
+        self._artwork: ArtworkDialog | None = None
 
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setAccessibleName('Downloads')
@@ -159,7 +176,16 @@ class DownloaderTab(QWidget):
         EmptyHint(self.table, 'Downloads will show up here.')
         layout.addWidget(self.table, 1)
 
-        bottom = FlowRow()                   # wraps when Retry failed / Download skipped again make it too wide
+        # Under the list: Open folder ▾, Send to Library, the "again" buttons when there is something to retry or skip
+        # (they wrap onto another line when too wide), and Clear list on the right.
+        bottom = FlowRow()
+        self.folder_button = MenuButton('Open folder', None, 'Open the folder of a download.', up=True)
+        self.folder_button.add_action('Output folder', self.open_results_folder,
+                                      'Open the folder of the newest download in this list, or the “Downloads” (or '
+                                      '“Videos”) folder.')
+        self.folder_button.add_action('Albums folder', self.open_albums,
+                                      'Open the “Albums” folder, where Download as album saves its albums.')
+        bottom.addWidget(self.folder_button)
         self.send_button = button('Send to Library', self.send_to_library, None,
                                   'Open the downloaded files in Library & Tags: those of the selected rows, or of every '
                                   'row in the list. Only files shown in the list are sent.')
@@ -176,12 +202,7 @@ class DownloaderTab(QWidget):
                                    'is replaced.')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
-        bottom.addWidget(button('Open folder', self.open_results_folder, 'ghost',
-                                'Open the folder of the newest download in this list, or the “Downloads” (or “Videos”) '
-                                'folder.'))
-        self.albums_button = button('Open Albums folder', self.open_albums, 'ghost',
-                                    'Open the “Albums” folder, where Download as album saves its albums.')
-        bottom.addWidget(self.albums_button)
+        bottom.add_stretch()
         self.clear_button = button('Clear list', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
         bottom.addWidget(self.clear_button)
         layout.addLayout(bottom)
@@ -428,23 +449,84 @@ class DownloaderTab(QWidget):
                   f'Album “{album.name}” ({len(album.tracks)} tracks)', f'Downloading the album “{album.name}”…',
                   kind='album')
 
-    def start_artwork(self):
+    def start_artwork(self) -> bool:
+        """Get the artwork of the links in the artwork window; True when it started (the window then closes)."""
         if self.job is not None and self.job.active:
-            return
+            return False
         urls = logic.parse_urls(self.art_urls.text())
         if not urls:
             self._say('Paste a SoundCloud link first.')
-            return
+            return False
         other = [u for u in urls if not logic.is_soundcloud(u)]
         urls = [u for u in urls if logic.is_soundcloud(u)]
         if not urls:
             self._say('Artwork only works with SoundCloud links.')
-            return
+            return False
         self.art_urls.clear()
         if other:
             self.ctx.log(f'Skipped {len(other)} non-SoundCloud link(s) for artwork.')
         self._run(urls, urls, lambda url, guard, **kw: logic.artwork(url, guard, **kw),
                   f'Artwork for {len(urls)} link(s)', 'Getting artwork…', kind='artwork')
+        return True
+
+    # ----- More options and the artwork window (redesign step 5) -----
+    def toggle_more(self):
+        self.set_more_open(not self._more_open)
+
+    def set_more_open(self, open_: bool):
+        """Fold More options out or in (remembered between starts): it opens by height over ``motion.NORMAL``, or at
+        once with Reduce Motion or the Animations setting off; pressing again half-way turns round from there."""
+        show = bool(open_)
+        if show == self._more_open and motion.running(self, 'reveal') is None:
+            return
+        self._more_open = show
+        logic.save_options(more_open=show)
+        self.more_button.set_open(show)
+        panel = self.more_panel
+
+        def done():
+            panel.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
+            panel.setVisible(show)
+        if not self.isVisible():
+            motion.stop(self, 'reveal')
+            done()
+            return
+        start = panel.maximumHeight() if motion.running(self, 'reveal') else (0 if show else panel.height())
+        panel.setVisible(True)
+        wanted = panel.heightForWidth(self.urls.width())          # its options may wrap onto a second line
+        target = (wanted if wanted > 0 else panel.sizeHint().height()) if show else 0
+        panel.setMaximumHeight(start)
+        motion.tween(self, 'reveal', start, target, lambda value: panel.setMaximumHeight(round(value)),
+                     duration=motion.NORMAL, done=done)
+
+    def artwork_dialog(self) -> ArtworkDialog:
+        """The SoundCloud artwork window, made the first time it is needed."""
+        if self._artwork is None:
+            self._artwork = ArtworkDialog(self, self.start_artwork,
+                                          lambda: open_folder(self.ctx.guard().folder(safety.ARTWORK), self),
+                                          lambda: self.summary.text())
+            self._artwork.get_button.setEnabled(not (self.job is not None and self.job.active))
+        return self._artwork
+
+    @property
+    def art_urls(self):
+        return self.artwork_dialog().urls
+
+    @property
+    def art_button(self):
+        return self.artwork_dialog().get_button
+
+    def show_artwork(self):
+        self.artwork_dialog().open()
+
+    def _set_busy(self, busy: bool):
+        """While downloads run: Download, its ▾ menu, Get artwork and Clear list are greyed out; Cancel shows."""
+        for widget in (self.start_button, self.download_arrow, self.clear_button):
+            widget.setEnabled(not busy)
+        self.album_action.setEnabled(not busy)
+        if self._artwork is not None:
+            self._artwork.get_button.setEnabled(not busy)
+        self.cancel_button.setVisible(busy)
 
     def _run(self, urls, requests, run_one, name: str, message: str, kind: str = 'download'):
         """Run one job that handles each request in turn, showing progress in the table."""
@@ -496,11 +578,7 @@ class DownloaderTab(QWidget):
 
         # on_done is connected before the job starts, so a job that ends at once still re-enables the buttons.
         self.job = self.ctx.jobs.submit(name, 'Download', work, on_done=self._job_finished)
-        self.start_button.setEnabled(False)
-        self.album_button.setEnabled(False)
-        self.art_button.setEnabled(False)
-        self.clear_button.setEnabled(False)
-        self.cancel_button.setVisible(True)
+        self._set_busy(True)
         self._say(message)
         self._update_force_button(busy=True)
 
@@ -514,11 +592,7 @@ class DownloaderTab(QWidget):
             self.job.cancel()
 
     def _job_finished(self, _result):
-        self.start_button.setEnabled(True)
-        self.album_button.setEnabled(True)
-        self.art_button.setEnabled(True)
-        self.clear_button.setEnabled(True)
-        self.cancel_button.setVisible(False)
+        self._set_busy(False)
         self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
         if state == 'Cancelled':

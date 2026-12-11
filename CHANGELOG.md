@@ -14,6 +14,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.1.0 — 11 December 2026
 
+- Redesign step 5: the Download page is simpler. **Paste** now sits inside the corner of the link box, and Audio/Video,
+  the format, **More options** and **Download** share one row. **Download as album** moved into the small arrow (▾) on
+  the right of the Download button.
+- Download → **More options** folds out the playlist choice, **Get SoundCloud artwork…** (it now opens a small window of
+  its own) and Update yt-dlp. The app remembers whether More options was open.
+- Under the list there is one **Open folder ▾** button (Output folder or Albums folder) instead of two, and Clear list
+  sits on the right. Retry failed and Download skipped again still appear only when there is something to retry.
+
 - Redesign step 4: Settings is one tidy column with five groups (Files, Programs, Downloads, App, Advanced). Each
   setting is a row with its name, a short explanation under it and its control on the right, in one frame per group
   instead of a box per setting. On/off settings (Animations, the tray, Start with Windows, online tests) are switches.

@@ -134,11 +134,18 @@ problem and the reading job's log lines; a Details window opened from it is its 
 **Open folder (V4.8, UX-17)** opens the folder of the newest download in the list (where it really went), else the current
 Downloads/Videos folder.
 
-**`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
-format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
-album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
-Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
-Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
+**`ui.py` (`DownloaderTab`, layout since redesign step 5, v.8.1.0):** the link box (`LinkBox`, a QPlainTextEdit with
+**Paste** inside its top-right corner; the viewport stops short of it). One `FlowRow` under it: Audio|Video, the format
+list, the quiet **More options ›** (`FoldButton`), then after `add_stretch()` Cancel (while running) and the main
+**Download** with its ▾ (`widgets.SplitButton`; the ▾ menu holds **Download as album**, `album_action`). In a narrow
+window the row wraps; Download stays on the right. **More options** folds out a `panel` (opens by height, 200 ms, via
+`set_more_open`; open/closed is remembered as `more_open` in the downloader's settings section): the playlist list,
+**Get SoundCloud artwork…** (opens `artwork_ui.ArtworkDialog`, a small window built on first use with the link box, Open
+folder (Artwork) and Get artwork; it closes once the artwork job starts, or shows why not) and Update yt-dlp. Under the
+list one `FlowRow`: **Open folder ▾** (`widgets.MenuButton`, opens upwards: Output folder = `open_results_folder`, Albums
+folder = `open_albums`), Send to Library, Retry failed and Download skipped again (hidden until needed), and Clear list on
+the right; the summary line under them. `_set_busy` greys Download, its ▾, Get artwork and Clear list while a job runs.
+And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object

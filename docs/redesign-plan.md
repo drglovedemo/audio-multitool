@@ -5,7 +5,7 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. **Steps 1–4 built (v.8.1.0, not released yet).** Next: step 5.
+bars in a rounded square). Mock-up of every page done. **Steps 1–5 built (v.8.1.0, not released yet).** Next: step 6.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -180,13 +180,30 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     - Status bar off: messages pop up (`app/activity.py`, `MessagePopup`) for every new message or finished job the bar
       would have announced, and once for a new update note; not for running jobs' progress (Ctrl+J shows Activity). The
       pop-up stays while the mouse is over it and covers the page's bottom-right corner for those 4 s, as in the mock-up.
-- [ ] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
+- [x] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
   - Link box with **Paste** inside its corner. One row: Audio/Video, quality list, quiet **More options ›**, and on the
     right the main **Download** with a small arrow menu holding **Download as album**.
   - **More options** folds out (remembered): Playlist links, **Get SoundCloud artwork…** (opens the artwork tool as a
     small dialog), Update yt-dlp and the rest of today's More menu.
   - Under the list: one **Open folder ▾** (Output / Albums), Send to Library; Clear list on the right. Retry failed and
     Download skipped again only when there is something to retry or skip.
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - `album_ui.py` needed no change; the artwork window is a new `tools/downloader/artwork_ui.py` (`ArtworkDialog`,
+      built the first time it opens; it closes when the artwork job starts, or shows the reason under the link box).
+      The link box's tooltip became the window's dim note (same words, shown once).
+    - New shared pieces: `widgets.MenuButton` (a button with a drawn ▾ that opens its menu under it, or over it for rows
+      at the bottom of a page) and `widgets.SplitButton` (main button + its ▾ as one shape); `FoldButton`'s chevron is
+      now `widgets.chevron_icon`. `FlowRow.add_stretch()` keeps the items after it against the right edge, so the main
+      row and the bottom row still wrap in a narrow window (the test font is wide enough to need it) with Download and
+      Clear list on the right.
+    - More options is a framed panel opening by height (200 ms, no fade, like Adjust bands), remembered as `more_open`.
+      The playlist list keeps its "Playlist links: …" texts, so it has no separate label. The mock-up's "Download again
+      (even if downloaded before)" is not in More options: it is a per-row action and stays in the row's right-click
+      menu (today's More menu held only Update yt-dlp).
+    - Texts: menu items "Output folder" and "Albums folder" (the mock-up's), keeping the old buttons' tooltips; new
+      tooltip "Open the folder of a download." on Open folder ▾ and "Other ways to download" on the ▾. Send to Library,
+      Retry failed and Download skipped again keep their kinds (normal); the mock-up draws them quiet (step 6 sets the
+      toolbars' kinds for every page).
 - [ ] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
   - Library: Number tracks, Revert selected edits and Clear all metadata… move onto the tag editor's header line; the
     editor header says "Editing N songs · N not saved yet"; edited rows get an accent edge and a warm tint; Save

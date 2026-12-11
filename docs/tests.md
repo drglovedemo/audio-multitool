@@ -5,6 +5,16 @@
 
 ## 12. Tests
 
+- v.8.1.0 redesign step 5 (branch `codex/redesign`): new `tools/downloader/tests/test_page_layout.py` (7: Paste inside the
+  link box's top-right corner and pasting, one row with Download and its ▾ on the right, the ▾ menu = Download as album
+  under the arrow, More options folding out with its three controls and remembered at the next start, the artwork window
+  (made on first use, says why and stays for a non-SoundCloud link, closes and runs for a SoundCloud one, its Open
+  folder), one Open folder ▾ opening upwards with Output / Albums, Clear list on the right, the busy state) and
+  `test_a_flow_row_keeps_the_items_after_its_stretch_on_the_right`; two older tests moved to the new controls. Local
+  Windows full run: **1172 passed, 17 skipped** in 123 s. **By eye on Windows:** the page at 1100×720 with More options
+  folded and unfolded, the ▾ menu, the Open folder menu, the artwork window, and 960×600 unfolded (nothing cut off).
+  Menus in those pictures were pasted onto the window picture (they are separate windows). Not checked: a real Mac,
+  real mouse hover, a screen reader, a real download or artwork fetch through the page (faked in the tests).
 - v.8.1.0 redesign step 4 (branch `codex/redesign`): new `tests/test_settings_page.py` (11: five groups of rows, no group
   boxes or check boxes left, switches named, lines only between shown rows, the 860 px column, fold-outs by click and by
   the ›, Programs summary and its opening by itself, created-files count, Status bar on by default, off = bar hidden and
