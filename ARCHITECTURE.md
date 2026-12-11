@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.55 (11 December 2026: the Player's mini player).
+Last updated: V7.65 (11 December 2026: the mini player without a title bar, rounded corners).
 
 ---
 
@@ -209,7 +209,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
-- **Mini player (V7.55):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
+- **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
 
