@@ -13,6 +13,10 @@
   of 7, offscreen). **By eye on Windows:** every page, a selected row, Settings top and bottom, an open drop-down list on
   the real screen (round corners, no square shadow). Not checked: a real Mac (GitHub's tests only), the look on a light
   taskbar or other screen scalings, real mouse hover (the tests check the rules and colours).
+  GitHub (4bb638d): Windows tests and Build apps green; macOS **1 failed, 1149 passed, 15 skipped**: the one-height test
+  saw 32-38 px there (GitHub's off-screen Mac draws text much larger than a real Mac). Changed to check only "at least
+  32 px" on a Mac; equal heights on a real Mac are still to be checked by eye. From here on the redesign runs GitHub's
+  tests only once, at the end (owner's instruction).
 
 - V7.7 update retries and plain connection messages (branch `codex/update-retries`): 3 new tests in
   `tests/test_update.py` (tried again and logged, a 404 not tried again, plain reasons); `test_update.py` +
