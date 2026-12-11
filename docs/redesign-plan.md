@@ -5,7 +5,8 @@ Follows [refresh-plan.md](refresh-plan.md), section 3. **The mock-up is the targ
 "What changes on this page" note above the window, and a Reduce motion switch.
 
 **Status (11 December 2026):** the owner chose **palette A, Studio amber** and approved the **icon direction** (level
-bars in a rounded square). Mock-up of every page done. Next: build the steps in order, one change each.
+bars in a rounded square). Mock-up of every page done. **Steps 1–7 built (v.8.1.0), with the
+animations listed under "Animations" below: the redesign is complete.** Step 7 (the app icon) was the last.
 
 ## What the owner said (11 December 2026, with screenshots of every page)
 
@@ -81,12 +82,17 @@ Defaults for everything else (change if the owner disagrees):
   when the queue is empty or stopped.
 - The bottom bar's song name, Pause and Open Player go away: the sidebar panel replaces them.
 
-## The steps (each its own branch, version and CHANGELOG entry; release when the owner says)
+## The steps (each its own version and CHANGELOG entry; release when the owner says)
+
+**Branch and tests (owner's instructions, 11 December 2026): all steps go on the one branch `codex/redesign`, each
+continuing from the previous step there, pushed with `[skip ci]` in the commit message (GitHub runs nothing; each step's
+local full test run is its check). Nothing is merged into `main` until the owner says the whole redesign is done; then
+one normal push runs GitHub's Windows and macOS tests once, before the merge.**
 
 Every step keeps all functions and texts that work today, changes only what the step names, and ends with
 screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests only, unless the owner checks).
 
-- [ ] **1. Palette and controls (the foundation).** `core/theme.py` and `core/widgets.py`:
+- [x] **1. Palette and controls (the foundation).** `core/theme.py` and `core/widgets.py`:
   - The chosen palette at `PALETTE = palette_from(...)`. Re-measure every contrast in `docs/design.md` (text 4.5:1,
     controls and focus 3:1) and update `tests/test_access.py`.
   - Accent used only for: the main button, playing state, switches that are on, progress, and the nav item's thin
@@ -105,11 +111,38 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     the square native lists looked out of place). Qt: style `QComboBox QAbstractItemView`, and make the popup frameless
     with a translucent background so the corners are really round; check on Windows and the Mac.
   - Check: every page still opens; the self-test passes; start-up time not worse (`perf/`).
-- [ ] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Palette: `palette_from(text, background, primary, secondary, accent)` now takes the dim text as `secondary` and
+      the main colour's hover shade as `accent`; danger `#ef6b6b`, warning `#e6d36a`, a new `ok` green `#8fcf7a`.
+      Selected rows are a neutral tint (`#292726`) so they stay distinct from edited rows (warm `#292115`).
+    - Check boxes: neither a `CheckBox` class nor a picture file. A small Qt style (`core/style.py`, `AppStyle`, Fusion
+      underneath, set in `app/main.py`) paints every check box: each `QCheckBox` (box fills, mark draws in, 100 ms) and
+      those inside lists. So no page had to swap its check boxes, and list check boxes get the mark too. The same style
+      rounds the drop-down lists (frameless see-through popup, `ComboItems` draws the check; done at a list's first
+      opening, and the list widens to its longest item).
+    - Start-up: a Python `pixelMetric` in that style cost ~25 ms (Qt asks thousands of times), so the 18 px box size is
+      in the style sheet instead; window built in 0.316 s against 0.315 s before (median of 7, Windows, offscreen).
+    - Not done in step 1: hover colours don't fade (style sheets can't animate; 100 ms planned under "Animations");
+      the sidebar marker is a full-height 3 px bar with small rounded corners, not the mock-up's shorter bar (style
+      sheets can't inset it; step 3 rebuilds the sidebar). Layout spacing (8 px step) is unchanged inside pages: steps
+      2-6 set it page by page. The `Switch` is not used yet (steps 2 and 4).
+- [x] **2. Player header and equalizer row** (`tools/player/ui.py`, `eq_ui.py`): one **Equalizer** switch, the
   preset list, and a quiet **Adjust bands ›** button that opens the sliders, where Reset, Add/Remove band and a
   **Limiter** switch go. "Edit tags", "Big view" and "Mini player" become quiet buttons aligned with the song title.
   Remember the switch and the open/closed sliders as today.
-- [ ] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - The switch's on/off is remembered as before; the sliders start folded at every start, as before (they never were
+      remembered). Standard bands also moved into the fold-out (it acts on the bands). The limiter note ("Limiter off:
+      loud parts can distort") stays on the header row so it shows with the sliders folded. "Reset" keeps its name
+      (the mock-up says "Reset to 0 dB"; its tooltip says so).
+    - The fold-out is a framed panel (the `panel` role) with the tools in a column right of the bands behind a thin
+      divider. When the ten bands and that column don't both fit (960×600 window), the tools go in a row under the bands
+      instead of the bands scrolling sideways. The sliders grow to the tools column's height.
+    - New shared pieces: `widgets.FoldButton` (quiet button whose › turns 90° in 200 ms; reused by step 4 and 5's
+      fold-outs) and `Switch.checkStateSet` (the thumb follows a change made with signals blocked).
+    - The three buttons sit at the top of the now-playing row, level with the title; the title and artist now start at
+      the top beside the cover instead of being centred on it.
+- [x] **3. Now-playing panel in the sidebar** (new `tools/player/dock.py`, wiring in `app/window.py`):
   - Small cover, title and artist (one line each, cut with "…"), a thin seek bar (hover: thicker and shows the time
     you'd jump to), previous / play-pause (main style) / next, and a volume slider sharing the Player's volume.
   - Click on cover or title → opens the Player page. Hidden on the Player page; slides up and fades in (200 ms
@@ -122,7 +155,7 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   - Remove the bottom bar's song name, Pause and Open Player (`app/activity.py`). Status messages in the bottom bar
     get a small accent dot that fades out after 4 s (mock-up: "Saved 1 song").
   - Tests: shown/hidden by page and by queue state; buttons call the Player; volume stays in step both ways.
-- [ ] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
+- [x] **4. Settings page** (`app/settings_page.py`, plus a small `SettingRow` helper in `core/widgets.py`):
   - One column (max ~860 px), groups with short headings: **Files** (output folder, created files), **Programs**
     (one summary row "All four found" or what's missing, folding out to each program, Check again, Run setup
     again), **Downloads** (sign-in from browser, downloads at once), **App** (updates, animations, files at once,
@@ -133,14 +166,46 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
     Activity button. Messages then pop up for 4 s in the bottom-right corner with an Activity button, and Activity
     also opens with Ctrl+J (Cmd+J on a Mac). Remembered between starts.
   - Keep every setting, text and behaviour; only the layout and control types change.
-- [ ] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Shared pieces in `core/widgets.py`: `SettingRow` (title, dim notes, controls right, `add_below` for full-width
+      parts), `FoldRow` (click the row or its ›; the body opens by height over 200 ms; reuses step 2's `FoldButton`),
+      `SettingGroup` (heading + one frame; `line_up()` draws the lines between the rows shown). Updates became a row
+      (`UpdatesBox` is now a `SettingRow`; release notes and Update / Restart now go under it).
+    - Texts: tooltips that only explained a setting became its note (same words); the line edits, Browse…, Install and
+      the path boxes stay (the mock-up's "Change…" and "Choose file…" keep today's "Choose…" and "Browse…"). New texts:
+      the group headings, "Setup" (the Run setup again row), the Programs summary ("All four found" / "Missing or not
+      working: …", which also folds the row out by itself so Install shows), the created-files count ("N files made by
+      the app, newest first", "None yet") and the Status bar note. "Include online tests" is a switch, as in the mock-up.
+      Run tests is a normal button (the mock-up's), Update and Restart now stay main.
+    - Fold-outs open by height only, not also by fade (as step 2's Adjust bands); all three start closed at every start.
+    - Status bar off: messages pop up (`app/activity.py`, `MessagePopup`) for every new message or finished job the bar
+      would have announced, and once for a new update note; not for running jobs' progress (Ctrl+J shows Activity). The
+      pop-up stays while the mouse is over it and covers the page's bottom-right corner for those 4 s, as in the mock-up.
+- [x] **5. Download page** (`tools/downloader/ui.py`, `album_ui.py`):
   - Link box with **Paste** inside its corner. One row: Audio/Video, quality list, quiet **More options ›**, and on the
     right the main **Download** with a small arrow menu holding **Download as album**.
   - **More options** folds out (remembered): Playlist links, **Get SoundCloud artwork…** (opens the artwork tool as a
     small dialog), Update yt-dlp and the rest of today's More menu.
   - Under the list: one **Open folder ▾** (Output / Albums), Send to Library; Clear list on the right. Retry failed and
     Download skipped again only when there is something to retry or skip.
-- [ ] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - `album_ui.py` needed no change; the artwork window is a new `tools/downloader/artwork_ui.py` (`ArtworkDialog`,
+      built the first time it opens; it closes when the artwork job starts, or shows the reason under the link box).
+      The link box's tooltip became the window's dim note (same words, shown once).
+    - New shared pieces: `widgets.MenuButton` (a button with a drawn ▾ that opens its menu under it, or over it for rows
+      at the bottom of a page) and `widgets.SplitButton` (main button + its ▾ as one shape); `FoldButton`'s chevron is
+      now `widgets.chevron_icon`. `FlowRow.add_stretch()` keeps the items after it against the right edge, so the main
+      row and the bottom row still wrap in a narrow window (the test font is wide enough to need it) with Download and
+      Clear list on the right.
+    - More options is a framed panel opening by height (200 ms, no fade, like Adjust bands), remembered as `more_open`.
+      The playlist list keeps its "Playlist links: …" texts, so it has no separate label. The mock-up's "Download again
+      (even if downloaded before)" is not in More options: it is a per-row action and stays in the row's right-click
+      menu (today's More menu held only Update yt-dlp).
+    - Texts: menu items "Output folder" and "Albums folder" (the mock-up's), keeping the old buttons' tooltips; new
+      tooltip "Open the folder of a download." on Open folder ▾ and "Other ways to download" on the ▾. Send to Library,
+      Retry failed and Download skipped again keep their kinds (normal); the mock-up draws them quiet (step 6 sets the
+      toolbars' kinds for every page).
+- [x] **6. Library & Tags, Convert, BPM & Key polish** (match the mock-up):
   - Library: Number tracks, Revert selected edits and Clear all metadata… move onto the tag editor's header line; the
     editor header says "Editing N songs · N not saved yet"; edited rows get an accent edge and a warm tint; Save
     selected / Save all changes are dimmed until there is something to save; the two Export buttons become one
@@ -154,12 +219,59 @@ screenshots of the changed pages for the owner (Windows; Mac by GitHub's tests o
   grouped on the right). The page's main action (Save all changes, Convert, Analyze) stays bottom right as main.
   Library: tag editor labels aligned in two columns, Presets… as a small list button next to Genre, columns fitting
   without a sideways scroll at the default window size.
-- [ ] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
+  - **Added by the owner during step 6 (11 December 2026):** menus with clearly rounded corners and a visible highlight
+    on the item under the mouse; and the mock-up's animations (page change, sidebar highlight, menus and drop-downs
+    opening, hover).
+  - **Built (v.8.1.0), and how it differs from the text above:**
+    - Library: the counts ("4 tracks · 1 selected · 2 unsaved") stay at the far right of the toolbar, after the tools.
+      The header's hint is the mock-up's: "· N not saved yet" counts every unsaved song in the list, "· changes are kept
+      until you save" while nothing is unsaved. Texts "Editing N tracks" / "Select tracks to edit" became "songs".
+      Clear all metadata… keeps its red-on-hover (danger) kind; Number tracks, Revert, Set… are quiet. The status line
+      moved under the bottom row. Ctrl+S still saves (and says "Nothing to save.") while Save all is dimmed.
+    - Two columns: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre, Comment | Explicit (four rows, as
+      before); the old switch between two and three per row (`EDITOR_WIDE`, `_place_fields`) is gone. Presets… is a
+      small ▾ `MenuButton` beside the Genre box (tooltip "Presets…: pick a common genre.").
+    - Edited rows: the accent edge is a 3 px bar at the row's far left (`TrackView.drawRow`, also on folder rows with
+      unsaved tracks) on the existing warm tint. Export for ▾ is a normal `MenuButton` opening upwards; its items
+      "Apple Music" / "Spotify" keep the old buttons' tooltips (Qt menus can't show the mock-up's small second line).
+    - Columns: Format now starts hidden as well as Comment (the mock-up has no Format column), File 150, Year 64,
+      Genre 96 px, and the name columns start at 110 px (`Columns(min_identity=…)`): on Windows they fill 1172 px at
+      1440×900 with no sideways scroll. Someone whose hidden columns were already saved keeps their own choice.
+    - Convert: the strip is a `panel` frame (accessible name still "Output format"): "Convert to" in bold, the other
+      names dim, Advanced options under them. "Check the setting marked under “Output format”" now says "under “Convert
+      to”". The count follows the selection, or the files not yet converted with these settings; "Convert" alone when
+      there is nothing. Each row's bar is painted in the Status column (`widgets.ProgressCellDelegate`, data role
+      `PROGRESS_ROLE`) beside "Converting 40%", or along the cell's bottom when the column is narrow; no bar before
+      a run or once a file is done, failed or cancelled (the mock-up keeps a full bar in a fourth column).
+    - BPM & Key: "Analyze 4 songs" / "Analyze 1 selected song" replace "Analyze remaining (4)" / "Analyze selected
+      (1)". An unsure tempo is pale yellow, and so is its row's note; an unsure key stays dim. Camelot tags:
+      `widgets.TagDelegate`. Copy results / Save as CSV were already dimmed until there are results.
+    - Menus (`core/style.py`, `round_menu`): every `QMenu` gets a frameless, see-through window and 10 px corners;
+      menu and drop-down list items under the mouse use a new, stronger `menu_hover` shade (contrast tested).
+    - Animations, all through `core/motion.py` and off with Reduce Motion or the Animations setting: page change
+      (`motion.page_in`, 160 ms, with the page title; switching again first finishes the page before), the sidebar
+      marker (`QFrame#NavMarker` behind the buttons, slides 200 ms; the checked button itself is now see-through),
+      menus and drop-down lists (`motion.popup_in`, 120 ms, up or down depending on where they open), hover colours
+      of every button kind (100 ms in two in-between steps: `theme.hover_steps` writes `hin`/`hout` rules, a shared
+      event filter in `core/style.py` steps them; skipped on checked, pressed and disabled buttons).
+- [x] **7. App icon (direction approved):** the mock-up's icon: amber level bars and a light dot on a dark rounded
   square, three bars without the dot at 24 px and below. Make it in `core/theme.py` (`_draw_icon`, `save_ico`,
   `save_icns`) with a simplified 16–24 px version. Check on light and dark taskbars and in the Mac Dock.
+  - **Built (v.8.1.0), and how it differs from the text above:** `_draw_icon` paints on the mock-up's 128-unit grid, so
+    every size comes from one drawing; the colours are palette shades (`raised` square, `border` outline, `primary`
+    bars, `text` dot), nothing new. Three looks: 64 px and up has the thin outline, 11-unit bars and a 10-unit dot;
+    25-63 px has no outline, thicker bars (13) and a bigger dot (11); 24 px and below (`SMALL_ICON`) has three bars
+    of width 16 and no dot (the mock-up's own small drawing). The outline is left out below 64 px because it would be
+    about one pixel and blur. The mock-up's 32 px picture used bars of 14; the build uses 13 to match the 48 px one.
+    `save_ico` / `save_icns` are unchanged (they call `_draw_icon`); `app_icon()` still holds 16-256 px.
+    Checked by eye on Windows at 16, 24, 32, 48 and 256 px on a light and a dark background (small ones enlarged). On
+    a dark background the small squares nearly vanish (the square is darker than a dark taskbar), so the bars carry the
+    icon; that is why they are bright amber. **Not checked: the icon in the Mac Dock** (and the .icns itself on a Mac).
 
 **Animations (all steps; every one off with Reduce Motion or the Animations setting, none longer than 200 ms, no
-bounce):** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
+bounce). Built by step 6: page change, sidebar highlight, sidebar panel, menus and drop-downs, fold-outs, Activity,
+switch thumb, check mark, button hover. Not yet: text boxes' hover, menu items' own hover fade (a style sheet can't),
+new list rows fading in, the playing song's level marks:** page change: fade in and rise 6 px, 160 ms. Sidebar: the highlight slides to the new page, 200 ms.
 Sidebar now-playing panel: slides up and fades, 200 ms. Menus: fade and move 4 px, 120 ms. Fold-outs (More options,
 Adjust bands, Settings groups): open by height and fade, 200 ms; the › turns 90°. Activity drawer: slides up, 200 ms.
 Switch thumb: 150 ms; check mark draws in 100 ms. Button hover colours: 100 ms. New list rows: fade in, 200 ms.
@@ -182,9 +294,10 @@ Read first: CLAUDE.md, ARCHITECTURE.md, docs/redesign-plan.md (whole), docs/desi
 docs/mockups/redesign.html to see the target look. Read other files only as the step needs them.
 Task: build step <N> of docs/redesign-plan.md, exactly as written there, with palette A, Studio amber (step 1 sets it).
 Keep every existing function and text; change only what the step names.
-Done means: tests for the changed parts pass locally (only the affected test files for small parts, the full
-suite for step 1 and step 3); screenshots of every changed page shown to me; the step ticked [x] in
+Done means: the full test suite passes locally (it is the only test run until the redesign is done); screenshots of every changed page shown to me; the step ticked [x] in
 docs/redesign-plan.md; version raised and a CHANGELOG entry written (project rules); ARCHITECTURE.md updated in
-the same commit; branch pushed and merged once GitHub's Windows and macOS tests pass. No release unless I say so.
+the same commit; committed on branch codex/redesign (continue from the previous step there) with [skip ci] in the
+commit message, and pushed: GitHub's tests run only once, when the whole redesign is done. Do NOT merge into main: that
+waits until I say the whole redesign is done. No release unless I say so.
 Tell me plainly what wasn't checked (for example the look on a Mac).
 ```

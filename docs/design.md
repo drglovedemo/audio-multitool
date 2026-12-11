@@ -6,9 +6,27 @@
 ## 11. Look and feel (theme)
 
 - **One palette** in `core/theme.py`: `palette_from(text, background, primary, secondary,
-  accent)` mixes every other shade (surface, raised, hover, border, line, muted, faint,
-  selection, nav_active, danger, changed…). Current: dark `#0f1319` background, teal
-  `#5fd3bc` primary. To restyle, change the five colours at `PALETTE = palette_from(...)`.
+  accent)` mixes every other shade (surface, raised, hover, border, line, faint, selection,
+  nav_active, changed…); `secondary` is the dim text, `accent` the main colour's hover shade.
+  **Current (v.8.1.0): "Studio amber"**, warm graphite `#131211`, text `#ece7df`, amber
+  `#f2a93b` (hover `#f6bf6b`), dim text `#a39b90`; danger `#ef6b6b`, warning `#e6d36a`, ok
+  `#8fcf7a`. Until v.8.0.0 it was teal `#5fd3bc` on `#0f1319` (the measurements further down
+  are from then). To restyle, change the five colours at `PALETTE = palette_from(...)`.
+- **Studio amber, measured (v.8.1.0; `tests/test_controls.py` checks each):** text 15.2:1 on the page, 14.2 on the
+  sidebar, 12.1 on a selected row, 12.4 on the open page's tint, 9.3 on a selected edited row; dim text 6.8 (6.4 on the
+  sidebar, 6.6 on alternating rows); amber on the page 9.4, button text on amber 9.4; errors 6.2, "ok" green 10.1,
+  warnings 12.4 (9.8 on a selected row); progress number on its fill 4.8; text-box outlines 3.5 (3.3 on the sidebar);
+  disabled text 3.3 (on purpose). Normal buttons' outline (`border`) is only 1.6:1: the button is recognised by its fill
+  and text, and the hover outline is the dim text colour (6.8). Focus rings are the text colour (15.2).
+- **Controls (v.8.1.0):** three button kinds (main `primary`, normal, quiet `ghost`/`icon`; `danger` normal with a red
+  hover), disabled = dim text and a dashed outline. One control height, 32 px on Windows (buttons `min-height`, inputs
+  and spin boxes their own padding), radius 6 px, open lists 8 px. Check boxes and rounded drop-down lists are painted by
+  `core/style.py`; on/off settings use `widgets.Switch`. Segmented controls: the chosen one darker with a light outline,
+  not amber. Tab bars and the sidebar's focus ring use the text colour (amber is not a focus colour).
+- **Settings page (v.8.1.0, redesign step 4):** one column of at most 860 px; groups with a short heading (`heading`
+  role) over one frame (`surface`, 1 px `line`, radius 8); rows 16 px in, 10 px top and bottom, a 1 px `line` between
+  them; fold-outs on the page's own shade (`background`) with their rows 32 px in; a fold row's hover is `raised`. The
+  status-bar-off pop-up is a `raised` box with a `border` outline (radius 8) and the amber dot, like the mock-up.
 - Short names used across tools: `BACK, PANEL, INPUT, BORDER, TEXT, DIM, SELECT, TEAL,
   PRIMARY, CHANGED, CHANGED_SELECT, ERROR, WARNING, OK`. **`CHANGED` is a dark background tint for edited rows: never use
   it as a text colour** (it was, for Convert's "Done, with a warning", at 1.5:1). Warning *text* is `WARNING`
@@ -30,8 +48,13 @@
   icons for downloader, library, converter, analyzer, player and settings (add a drawing function when adding a tool; the Player's transport icons are drawn there too). Player sidebar glyph: Play, U+E768.
   BPM & Key uses the stopwatch glyph (U+E916). New pages reuse the existing roles and palette
   (e.g. "unsure" values in `DIM`, errors in `ERROR`); no new colours.
-- App icon drawn in code (`_draw_icon`: dark disc, teal ring, white note), `app_icon()`
-  (cached QIcon), `save_ico()` (multi-size .ico for the shortcut).
+- **App icon (v.8.1.0):** drawn in code (`_draw_icon`) on a 128-unit grid: dark rounded square (`raised`), amber level
+  bars (`primary`) and a light dot (`text`); from 64 px a thin `border` outline too. At 24 px and below: three thicker
+  bars, no dot, no outline. Chosen because a level meter is one simple metaphor for an audio tool, ties to the amber
+  palette, has no text, and a rounded square is shown as it is by macOS 26 (squircle-less icons get a grey box). On a
+  dark taskbar the small square is barely visible, so the bars are the bright part. `app_icon()` (cached QIcon,
+  16-256 px), `save_ico()` (multi-size .ico for the shortcut and the packaged .exe), `save_icns()` (Mac app).
+  Until v.8.0.0 it was a dark disc with a teal ring and a note.
 
 ### Design research and direction (written 6 December 2026)
 
@@ -167,7 +190,8 @@ path. Entries for animations whose widget was deleted are removed (`destroyed`),
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
 2. Big view / List view: what appears fades in (`PlayerTab._apply_view`).
-3. Show / Hide equalizer: the band block's maximum height moves (`EqPanel.toggle_sliders`, key `reveal`), so the list slides.
+3. Adjust bands (Show / Hide equalizer before v.8.1.0): the fold-out's maximum height moves (`EqPanel.toggle_sliders`, key
+   `reveal`), so the list slides; the button's › turns 90° over 200 ms (`widgets.FoldButton`, key `chevron`).
 4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the
    sound change at once). A mouse press stops it.
 5. Activity slides open and closed (`MainWindow.toggle_drawer`: the splitter sizes; the drawer's `MIN_HEIGHT` is lifted while it

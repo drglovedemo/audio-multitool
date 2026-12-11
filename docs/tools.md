@@ -134,11 +134,18 @@ problem and the reading job's log lines; a Details window opened from it is its 
 **Open folder (V4.8, UX-17)** opens the folder of the newest download in the list (where it really went), else the current
 Downloads/Videos folder.
 
-**`ui.py` (`DownloaderTab`):** link box (paste); V4.7 (UX-11) two rows under it: the options (Audio|Video segmented switch,
-format combo, playlist combo; a `FlowRow`) and the actions (Paste, **More ▾** holding Update yt-dlp, then Cancel, Download as
-album, Download); the bottom buttons are a `FlowRow` too, with the summary line under them. Buttons (Paste, Clear list,
-Download, Download as album, Get artwork, Cancel, Update yt-dlp, Open folder, Open
-Albums folder, Send to Library, Retry failed and Download skipped again (hidden until needed)), and a table (`COLUMNS`: Title/link, Status, Progress, Speed,
+**`ui.py` (`DownloaderTab`, layout since redesign step 5, v.8.1.0):** the link box (`LinkBox`, a QPlainTextEdit with
+**Paste** inside its top-right corner; the viewport stops short of it). One `FlowRow` under it: Audio|Video, the format
+list, the quiet **More options ›** (`FoldButton`), then after `add_stretch()` Cancel (while running) and the main
+**Download** with its ▾ (`widgets.SplitButton`; the ▾ menu holds **Download as album**, `album_action`). In a narrow
+window the row wraps; Download stays on the right. **More options** folds out a `panel` (opens by height, 200 ms, via
+`set_more_open`; open/closed is remembered as `more_open` in the downloader's settings section): the playlist list,
+**Get SoundCloud artwork…** (opens `artwork_ui.ArtworkDialog`, a small window built on first use with the link box, Open
+folder (Artwork) and Get artwork; it closes once the artwork job starts, or shows why not) and Update yt-dlp. Under the
+list one `FlowRow`: **Open folder ▾** (`widgets.MenuButton`, opens upwards: Output folder = `open_results_folder`, Albums
+folder = `open_albums`), Send to Library, Retry failed and Download skipped again (hidden until needed), and Clear list on
+the right; the summary line under them. `_set_busy` greys Download, its ▾, Get artwork and Clear list while a job runs.
+And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
@@ -193,23 +200,29 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 **`ui.py`:**
 - **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
   Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
-  `FlowRow` (counts at the right). The editor's fields go three to a row when the page has at least `EDITOR_WIDE` (860 px)
-  for it, else two (`_place_fields`, run when the scroll area's viewport resizes; deciding by the editor's own width failed on
-  Windows, where its three-per-row minimum was already over the limit); its buttons sit under the fields and the cover in two
-  `FlowRow`s. **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
-  `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width; Track,
-  Disc and Year are right-aligned.
+  `FlowRow` (counts at the right; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
+  `add_stretch()`). **Editor (redesign step 6):** a header line (`editor_heading` "Editing 2 songs", `editor_hint` "· 1 not
+  saved yet") with Number tracks, Revert selected edits and Clear all metadata… on its right; the fields in two columns of
+  name + box (`editor_cells`: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre with its ▾ presets
+  `MenuButton`, Comment | Explicit), the boxes sharing the width equally above a minimum; the cover on the right. Under the
+  list and editor one `FlowRow`: Play, Send to Convert, **Export for ▾** (Apple Music / Spotify) left, Save selected and
+  Save all changes right (dimmed until there is something to save, `_update_saves`); the status line under it.
+  **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
+  `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width
+  (at least `MIN_IDENTITY`, 110 px); Track, Disc and Year are right-aligned.
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
-  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format and Status.
+  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format (hidden since
+  step 6) and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
-  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows amber, and
+  within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows with a warm
+  tint (`TrackView.drawRow` adds a 3 px amber edge at the row's left, step 6), and
   (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
-- `LibraryTab`: add files/folder, editor panel (`EDITOR_ROWS` grid of fields + genre presets +
+- `LibraryTab`: add files/folder, editor panel (`FIELD_ORDER` boxes in `editor_cells` + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
-  Save all changes, Export for Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
+  Save all changes, Export for ▾ Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
   reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
   (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
   were not included) or Cancel.
@@ -495,8 +508,15 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
 
 **The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
-when the window opens). One header row that is always visible: **Show equalizer / Hide equalizer** (a ghost button; the equalizer
-works either way), **EQ off | EQ on** (`Segmented`), the preset menu and **Reset**. The ten `BandSlider`s (hidden at first, not
+when the window opens). **Since v.8.1.0 (redesign step 2)** one header row that is always visible: the **Equalizer** switch
+(`widgets.Switch`, `eq_switch`), the preset menu and a quiet **Adjust bands ›** (`widgets.FoldButton`, `toggle_button`; the ›
+turns to point down while open; the equalizer works either way), then the limiter note. Adjust bands folds out `bands_widget`, a
+framed panel (`QFrame[role="panel"]`): the bands on the left, a thin divider (`QFrame[role="divider"]`), and on the right the
+**Limiter** switch, **Reset**, **Add band**, **Remove …** and **Standard bands** one under another. When the bands at their
+narrowest (`BAND_MIN_WIDTH`) and that column don't both fit, `_arrange` puts the tools in a row under the bands (the standard ten
+at 960×600), but only if that row fits, so the page never widens and flips back. The band block is as tall as the tools column, so
+the sliders grow into that room. Before v.8.1.0 the row read: Show/Hide equalizer, EQ off | EQ on (`Segmented`), preset, Reset,
+and the band buttons and a Limiter check box joined it while the sliders showed (history below). The ten `BandSlider`s (hidden at first, not
 remembered between runs) are in a block at most 900 px wide: the dB value above (`+3`, `0`, `−3`; dim at 0) and the frequency below
 (`31 … 500, 1k … 16k`). A `BandSlider` is a `QSlider` drawn by hand (`paintEvent`, own mouse handling: a click jumps there, dragging
 follows; Up/Down 1 dB, Page Up/Down 3 dB, Home/End −12/+12; since V4.0 Left/Right also move a focused band 1 dB, see `keeps_key`): a faint line at 0 dB
@@ -514,7 +534,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   old text back, nothing sent; else the bands are sorted again and the box keeps the focus if it had it. **Remove** acts on the
   band last clicked or focused (`_picked`, via an event filter on press and focus-in) and names it ("Remove 1.5 kHz"); Add/Remove
   are greyed at 20/3 bands with a tooltip saying why (`ADD_FULL`, `REMOVE_FEW`, `REMOVE_PICK`). **Standard bands** reads the
-  current curve at the ten standard frequencies (`interpolate`). Unticking the limiter keeps it on and calls `ask_limiter_off(yes)`:
+  current curve at the ten standard frequencies (`interpolate`). Switching the limiter off keeps it on (the switch slides back:
+  `Switch.checkStateSet` moves the thumb even while signals are blocked) and calls `ask_limiter_off(yes)`:
   a `QMessageBox` opened with `open()` (never `exec()`), "Turn limiter off" / "Keep it on" (default, escape and focused); `yes()`
   runs only on "Turn limiter off". Ticking it asks nothing, nor does `set_state` (remembered settings). The limiter box is greyed
   while the EQ is off. `freqs()`, `limiter()`, `set_state(gains, on, freqs=, limiter=)`; the page sends

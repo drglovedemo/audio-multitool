@@ -41,7 +41,8 @@ AUDIO_TEMPLATE = '%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s'
 VIDEO_TEMPLATE = '%(playlist_title|.)s/%(uploader)s - %(title)s.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
-DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False}
+DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
+            'more_open': False}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')
@@ -1076,7 +1077,8 @@ def album_cover(data: bytes, guard: safety.OutputGuard, cancel=None) -> bytes:
     except TagError:
         pass
     with guard.workspace(safety.ALBUMS) as workspace:
-        source, output = workspace / 'cover-in.img', workspace / 'cover.jpg'
+        # No extension: FFmpeg must probe the bytes (.img can select the GEM image decoder).
+        source, output = workspace / 'cover-in', workspace / 'cover.jpg'
         source.write_bytes(data)
         try:
             proc.run([proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-y', '-i', str(source),

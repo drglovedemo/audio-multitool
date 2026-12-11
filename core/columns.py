@@ -23,11 +23,14 @@ class Columns:
     """Set up ``view``'s columns. ``names``: header texts in column order; ``widths``: {column: start width} for the
     secondary columns; ``identity``: the columns that share the spare width at the start (at least MIN_IDENTITY each);
     ``hidden``: columns hidden until the person shows them; ``key``: (settings section, entry) remembering hidden
-    columns, or None. ``fixed``: columns that must keep their width (a column of buttons)."""
+    columns, or None. ``fixed``: columns that must keep their width (a column of buttons). ``min_identity``: the
+    narrowest the identifying columns start (a page with many of them, Library & Tags, uses less)."""
 
     def __init__(self, view, names: list[str], *, widths: dict[int, int] | None = None, identity=(), hidden=(),
-                 key: tuple[str, str] | None = None, fixed=(), locked=(0,), fill: int | None = None):
+                 key: tuple[str, str] | None = None, fixed=(), locked=(0,), fill: int | None = None,
+                 min_identity: int = MIN_IDENTITY):
         self.view, self.names, self.key = view, list(names), key
+        self.min_identity = min_identity
         self.widths, self.identity, self.default_hidden = dict(widths or {}), tuple(identity), set(hidden)
         self.locked = set(locked)                  # never hidden (the column that names the row)
         self.user_sized = False                    # once the person drags a column, widths are theirs
@@ -117,7 +120,7 @@ class Columns:
         spare = self.view.viewport().width() - others - last_width
         names = [c for c in self.identity if c in shown and c != last]
         if names:
-            each = max(MIN_IDENTITY, spare // len(names))
+            each = max(self.min_identity, spare // len(names))
             for column in names:
                 self.view.setColumnWidth(column, each)
 

@@ -87,26 +87,36 @@ def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, mon
         qapp.setStyleSheet(old)
 
 
-def test_the_download_controls_are_two_rows_and_update_ytdlp_is_under_more(qtbot, window):
+def test_download_is_one_row_and_its_bottom_row_wraps_instead_of_squeezing(qtbot, window):
     tab = window.tool_widgets['downloader']
     window.show_tool('downloader')
     qtbot.wait(30)
-    assert tab.start_button.geometry().top() > tab.mode_switch.geometry().bottom() - 1 or \
-        tab.start_button.mapTo(tab, QPoint()).y() > tab.mode_switch.mapTo(tab, QPoint()).y()
-    assert [a.text() for a in tab.more_button.menu().actions()] == ['Update yt-dlp']
+    arrow = tab.download_arrow                              # (the test font is big: the row may wrap here)
+    assert tab.width() - (arrow.mapTo(tab, QPoint()).x() + arrow.width()) <= 30     # Download stays on the right
+    tab.set_more_open(True)                                 # More options fits too
+    qtbot.wait(30)
     tab.retry_button.setVisible(True)                       # the bottom row wraps instead of squeezing
     tab.force_button.setVisible(True)
     qtbot.wait(30)
     assert cut_off(tab) == []
 
 
-def test_library_editor_puts_two_fields_per_row_when_narrow_and_three_when_wide(qtbot, window):
+def test_library_editor_fields_stand_in_two_columns_with_their_names_lined_up(qtbot, window):
+    """Redesign step 6: name + box, two to a row, the names of each column starting at the same x; at 960×600 and
+    on a large window alike, no box squeezed below its own minimum."""
     tab = window.tool_widgets['library']
     window.show_tool('library')
-    qtbot.wait(30)
-    assert tab._fields_per_row == 2, too_wide(window) + f'\neditor {tab.editor.width()}'
-    window.resize(1600, 1000)
-    qtbot.waitUntil(lambda: tab._fields_per_row == 3, timeout=2000)
+    for size in ((960, 600), (1600, 1000)):
+        window.resize(*size)
+        qtbot.wait(30)
+        names = [name for name, _field in tab.editor_cells]
+        lefts = {name.mapTo(tab.editor, QPoint()).x() for name in names[0::2]}
+        rights = {name.mapTo(tab.editor, QPoint()).x() for name in names[1::2]}
+        assert len(lefts) == 1 and len(rights) == 1 and min(rights) > min(lefts), size
+        assert all(field.width() >= max(field.minimumWidth(), 90) for _name, field in tab.editor_cells), size
+        right = [field.width() for _name, field in tab.editor_cells[1::2]]
+        assert min(right) >= 90, size                           # Artist, Genre… never squeezed to nothing
+        assert cut_off(tab) == [], size
 
 
 def test_activity_opens_smaller_on_a_small_window_and_can_be_dragged_taller(qtbot, window):
@@ -137,7 +147,7 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     year = columns.names.index('Year')
     columns.set_shown(year, False)
     assert tab.view.isColumnHidden(year) and settings.current().section('library')['hidden_columns'] == \
-        ['Year', 'Comment']                                  # remembered (in column order)
+        ['Year', 'Comment', 'Format']                        # remembered (in column order)
     menu = columns.menu()
     [action] = [a for a in menu.actions() if a.text() == 'Year']
     assert not action.isChecked()
@@ -160,7 +170,7 @@ def test_identifying_columns_share_the_room_until_the_person_drags_one(qtbot, wi
     window.resize(1920, 1040)
     qtbot.wait(50)
     wider = tab.view.columnWidth(title)
-    assert wider > narrower >= 140                           # the room goes to Title/Artist/…,
+    assert wider > narrower >= 110                           # the room goes to Title/Artist/…,
     assert tab.view.columnWidth(status) < 150                # not to the last column (Status)
     tab.columns._dragging = True                             # the person drags Title's edge
     tab.view.setColumnWidth(title, 180)
@@ -198,6 +208,23 @@ def test_a_flow_row_wraps_instead_of_cutting_buttons(qtbot, styled):
     qtbot.wait(20)
     assert all(b.width() >= b.sizeHint().width() for b in buttons)
     assert len({b.y() for b in buttons}) > 1
+
+
+def test_a_flow_row_keeps_the_items_after_its_stretch_on_the_right(qtbot, styled):
+    holder = QWidget()
+    row = FlowRow(holder)
+    left, right = QPushButton('Left'), QPushButton('Download')
+    row.addWidget(left)
+    row.add_stretch()
+    row.addWidget(right)
+    holder.resize(600, row.heightForWidth(600))
+    holder.show()
+    qtbot.waitExposed(holder)
+    assert left.x() == 0 and right.geometry().right() == 599 and left.y() == right.y()      # one line, both edges
+    narrow = max(left.sizeHint().width(), right.sizeHint().width()) + 20        # too narrow for both
+    holder.resize(narrow, row.heightForWidth(narrow))
+    qtbot.wait(20)
+    assert right.y() > left.y() and right.geometry().right() == narrow - 1                 # wrapped, still right
 
 
 # ---------- the Player's big view (V4.9) ----------
@@ -270,3 +297,15 @@ def test_twenty_equalizer_bands_scroll_inside_the_panel_at_960_by_600(qtbot, qap
         assert all(column.width() >= 52 for column in panel.columns[:20])
     finally:
         qapp.setStyleSheet(old)
+
+
+def test_library_columns_fit_without_a_sideways_scroll_at_the_usual_window_size():
+    """Redesign step 6: at the default 1440×900 window the shown columns' starting widths add up to less than the list
+    is wide (sidebar 210 px, page margins 56 px, frame), with room to spare for a Mac's wider header text. (Added up
+    from the settings: the test font is far wider than real text. Measured on Windows: no sideways scroll.)"""
+    from app.window import DEFAULT_SIZE
+    from tools.library import ui
+    shown = [(key, width) for key, _name, width in ui.COLUMNS if key not in ui.HIDDEN_COLUMNS]
+    total = sum(width for key, width in shown if key not in ui.IDENTITY_COLUMNS)
+    total += ui.MIN_IDENTITY * len(ui.IDENTITY_COLUMNS)
+    assert total + 30 <= DEFAULT_SIZE[0] - 210 - ui.PAGE_MARGINS - 4

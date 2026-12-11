@@ -26,6 +26,10 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   asking only once **GitHub's Windows and macOS tests pass** on the branch; never merge a red run, and list what the
   tests don't cover. Doc-only changes skip the local test run and merge without waiting for GitHub (owner's
   instructions, 7 December 2026).
+- **Redesign (owner's instructions, 11 December 2026):** every step of `docs/redesign-plan.md` goes on the one branch
+  `codex/redesign` (each step adds its commits there and is pushed with `[skip ci]` in the commit message, so GitHub runs
+  nothing; the local full test run is the check per step). **Nothing of it is merged into `main` until the owner says the
+  whole redesign is done**; then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them.
 - **Releases (owner's instructions, 11 December 2026, changed the same day):** merging into `main` makes **no** release.
   Release only when the owner says "release", with `python packager/release.py <build-run-id>` using `main`'s newest
   green Build apps run (steps and rules: `docs/packaging.md`, "Releases"; read it before releasing). Between releases

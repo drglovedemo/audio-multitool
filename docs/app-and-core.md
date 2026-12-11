@@ -137,10 +137,16 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
   window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+- **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
+  shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
+  Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
+  movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
+  once too. `ACTIVITY_KEYS` (`Ctrl+J`, ⌘J on a Mac) opens and closes Activity in both modes.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
   status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
-  after its window closed).
+  after its window closed). v.8.1.0: each row's Cancel sits in a holder widget (`cancel_button(job)` finds it), because the list
+  re-shows row widgets whenever it lays out its rows: a Cancel hidden directly came back on finished jobs.
 - V4.0 names: each job row's Cancel is "Cancel job: <title>" and its bar "Progress of <title>"; the list is "Jobs", the log
   "Technical log"; the bottom bar's Activity button says "Activity, N running, shown/hidden" instead of the ▾ sign.
   `ActivityDrawer.focus_content()` focuses the open tab. V4.1: **double-click, Enter, ⌘I/Ctrl+I or right-click → Details…** on a
@@ -148,50 +154,55 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   Status column shows) and its last log lines (`job.lines()`); a `ToolMissing` failure offers **Open Settings** (the window
   passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
   once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
-  no job is running, so progress is never announced. `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` is true on the owner's PC). Real screen-reader behaviour is not verified.
+  no job is running, so progress is never announced. Each announcement is also emitted as `announced(text, role)`
+  (redesign step 4). `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` is true on the owner's PC). Real screen-reader behaviour is not verified.
 
 ### `app/settings_page.py` (`SettingsPage`)
 V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
 "Files created by the app") and its visible label is its `setBuddy`; the program status labels are renamed with their result
 ("ffmpeg: found, …", "yt-dlp: problem: …") because a label's accessible name replaces its text.
-The groups sit in a frameless `QScrollArea` (V3.3): the page needs about 1000 px of height, so on a
-smaller window it scrolls instead of squeezing the groups on top of each other.
-Group boxes, top to bottom:
-1. **Output folder**: line edit + Choose… + Open. Saves `output_root`. V4.8 (UX-17): a typed or chosen folder is checked first
-   (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it may not exist yet) and normalised;
-   a refused one gets a red note and the old folder stays; an accepted one gets the note "New jobs will use this folder. Files
-   already made stay where they are (nothing is moved), and jobs already running finish in the old folder."
-2. **Programs**: path box per program (`tool_paths`; empty = the app's programs folder, then PATH), Browse…, status
-   label; deno status; V7.3: an **Install** button per program (`install_buttons`, shown when it is missing and this
-   computer has a download for it, "Cancel" while its group installs; ffmpeg and ffprobe share one install), and
-   **Run setup again** (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs`
-   (`app/setup/runner.Installs`) is shared with the setup window; after an install ends, the path boxes are re-read
-   and the programs checked again. Where nothing can be downloaded (Intel Mac, Linux) the deno hint is
-   `system.DENO_INSTALL` (`brew install deno` on a Mac). "Check again". Checks run in the background (see section 5):
-   `check_programs()` bumps a check number, starts a thread running `program_report()`, which
-   emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
-2b. **Updates** (V7.45): `self.updates` (`app/update/runner.Updates`) and `self.updates_box` (`app/update/panel.UpdatesBox`):
-   version, status line, Check for updates; release notes, Update / Cancel, progress bar, Restart now, Open the releases
-   page. The source version shows only "updated with git". `show_updates()` scrolls to it (the bottom bar's note).
-3. **Sign-in for downloads** (V3.2): *Use sign-in from browser* combo: None, then
-   `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave; Safari on a Mac only). Saves
-   `cookies_browser` (only the browser's yt-dlp name). One dim sentence says yt-dlp reads that
-   browser's sign-in only while downloading and the app stores nothing but the name.
-4. **Speed**: *Files at once* (`parallel_files`, 0 = Automatic) and *Downloads at once*
-   (`parallel_downloads`, 1–8).
-5. **Animations** (V5.2): *Use animations* (setting `animations`, default on); a dim line "Your computer asks for less motion,
-   so nothing moves." shows when the system's reduce-motion setting is on (`motion.system_reduces_motion`).
-6. **Open audio files with Audio Multitool** (V5.1; Windows and Mac only): **Set up** runs `fileassoc.set_up_windows` /
-   `set_up_mac` as a Job; on Windows it then opens the Default apps page (`default_apps_link`). The note under the buttons says
-   what to do next (Open with → … → Always / Get Info → Change All…), or the state on Windows (set up, or set up for another
-   folder: press Set up again), or the plain reason it failed. **Remove** (Windows only) runs `remove_windows`. A failed job
-   also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set up" text would replace the error.
-7. **Advanced**: test set (combo from `selftest.SUITES`), *Include online tests*, **Run
-   tests** button, result line. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
+The page sits in a frameless `QScrollArea` (V3.3), so on a small window it scrolls instead of squeezing.
+**Redesign step 4 (v.8.1.0):** one column of at most `COLUMN_WIDTH` (860 px), five `SettingGroup`s (`self.groups`, a
+short heading and one frame, a thin line between rows), each setting a `SettingRow` (title, dim note, control on the
+right); on/off settings are `Switch`es; Files created, Programs and Run tests are `FoldRow`s (closed at every start).
+Every control, attribute name and text of before is kept (tooltips that only explained a setting became its note).
+1. **Files.** *Output folder*: Open, Choose…, the path box under the row. Saves `output_root`. V4.8 (UX-17): a typed or
+   chosen folder is checked first (`safety.check_output_folder`: a whole path, not a file, somewhere the app may write; it
+   may not exist yet) and normalised; a refused one gets a red note and the old folder stays; an accepted one gets the note
+   "New jobs will use this folder. Files already made stay where they are (nothing is moved), and jobs already running
+   finish in the old folder." *Files created in this output folder* (`created_row`, note `created_count`: "N files made by
+   the app, newest first"): folds out the table from `guard.entries()` (manifest) and Refresh; double-click shows the file
+   in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
+   `open_folder(guard.folder())` (the guard makes the root if needed).
+2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
+   working: …" in red, which also folds the row out by itself) with **Check again**. Folded out: a row per program with its
+   status label (`self.status[name]`, `self.deno`), path box (`tool_paths`; empty = the app's programs folder, then PATH),
+   Browse… and V7.3's **Install** (`install_buttons`, shown when it is missing and this computer has a download for it,
+   "Cancel" while its group installs; ffmpeg and ffprobe share one install), and *Setup* with **Run setup again**
+   (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs` (`app/setup/runner.Installs`) is
+   shared with the setup window; after an install ends, the path boxes are re-read and the programs checked again. Where
+   nothing can be downloaded (Intel Mac, Linux) the deno hint is `system.DENO_INSTALL` (`brew install deno` on a Mac).
+   Checks run in the background (see section 5): `check_programs()` bumps a check number, starts a thread running
+   `program_report()`, which emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
+3. **Downloads.** *Use sign-in from browser* (V3.2): None, then `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave;
+   Safari on a Mac only); saves `cookies_browser` (only the browser's yt-dlp name); the note says yt-dlp reads that
+   browser's sign-in only while downloading. *Downloads at once* (`parallel_downloads`, 1–8).
+4. **App.** *Updates* (V7.45): `self.updates` (`app/update/runner.Updates`) and `self.updates_box`
+   (`app/update/panel.UpdatesBox`, a `SettingRow`): version and status as notes, Check for updates; release notes and
+   Update / Cancel, progress, Restart now, Open the releases page under the row. The source version shows only "updated
+   with git". `show_updates()` scrolls to it (the bottom bar's note). *Files at once* (`parallel_files`, 0 = Automatic).
+   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Animations* (V5.2,
+   `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
+   *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
+   says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
+   **Set up** runs `fileassoc.set_up_windows` / `set_up_mac` as a Job; on Windows it then opens the Default apps page
+   (`default_apps_link`). The note says what to do next (Open with → … → Always / Get Info → Change All…), or the state on
+   Windows (set up, or set up for another folder: press Set up again), or the plain reason it failed. **Remove** (Windows
+   only) runs `remove_windows`. A failed job also emits `finished(None)`: `_open_with_set_up` ignores `None`, or the "Set
+   up" text would replace the error.
+5. **Advanced** (folded, `tests_row`): *Test* (combo from `selftest.SUITES`), *Include online tests* (a switch), result
+   line, **Run tests**. Runs `selftest.run` as a Job (tool `'settings'`). After a failure a **Details…** button
    (`show_test_details`, V4.1) shows the failed tests and pytest's short reasons from the job's log lines.
-8. **Files created in this output folder** (was "Files created by the app"; it lists the current folder's manifest): table from `guard.entries()` (manifest), double-click
-   shows the file in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created).
-   The Output folder's **Open** button uses `open_folder(guard.folder())` (the guard makes the root if needed).
 
 ### `app/selftest.py`
 - `SUITES`: label → test folders (`All tools`, `Download`, `Library & Tags`, `Convert`,
@@ -543,6 +554,17 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `confirm` / `info` / `error` message boxes,
 `style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
+v.8.1.0: **`Switch(text, checked, parent, tip)`**, an on/off switch (`QAbstractButton`, checkable) painted with
+`QPainter`: 38 × 20 track, 12 px thumb that slides in 150 ms through `motion.tween(self, 'thumb', …)` (jumps while hidden
+or with motion off), hover brightens it, a 2 px text-coloured ring with keyboard focus (`tab_focus`), optional text to its
+right that is also its accessible name; `thumb_position()` for tests.
+v.8.1.0 (redesign step 4): **`SettingRow(title, note, *controls, buddy=, sub=)`**: title, dim notes (`add_note`; an
+existing label keeps its role), controls on the right (`add`), full-width widgets under it (`add_below`); `sub=True`
+indents it inside a fold-out. **`FoldRow`**: a row whose `body` (rows in `body_layout`) opens by height over 200 ms
+(`motion.tween(self, 'reveal', …)`) when the row is clicked anywhere or its › (`FoldButton`) is pressed; closed at the
+start. **`SettingGroup(title)`**: heading + one frame (`QFrame#SettingGroup`); `line_up()` sets each shown row's `place`
+property (first/mid/last/only: the thin line above and the rounded hover corners). Not `pos`: that is Qt's own position
+property and silently ignores a text value.
 V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
@@ -588,3 +610,15 @@ pixels", "that file is not an image"); the buttons say which cover they belong t
 
 ### `core/theme.py`
 See section 11.
+
+### `core/style.py` (v.8.1.0, redesign step 1)
+`AppStyle(QProxyStyle)` on top of Fusion, set once in `app/main.py`; the style sheet sits on top of it. It paints
+`PE_IndicatorCheckBox` and `PE_IndicatorItemViewItemCheck` (`paint_check`: an 18 px outlined box that fills with the
+main colour, `draw_mark` for the check mark, a short line for "some"). A `QCheckBox` animates: its state is kept in the
+dynamic properties `check_target` / `check_shown`, and a change starts `motion.tween(box, 'check', …, 100 ms)`; the first
+drawing, a hidden box or motion off jump to the end. The style sheet's `::indicator` rules give only the size, so Qt
+leaves the drawing to this style (a colour there would take it back). `polish` marks each `QComboBox` and adds one
+shared `_Opener` filter; at the list's first opening (mouse press or key) `round_popup` sets `ComboItems` (draws a check
+beside the current item), makes Qt's popup window frameless, without the system shadow and see-through (so the style
+sheet's 8 px corners are really round) and adds `_FitWidth` (widens the list to its longest item). Kept out on
+purpose: `pixelMetric` (Python there cost ~25 ms at start-up: Qt asks thousands of times). Tests: `tests/test_controls.py`.

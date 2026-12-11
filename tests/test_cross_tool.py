@@ -1,9 +1,13 @@
 """Playback from every page and accurate handoffs between tools (UX-18 of the V3.85 UI audit)."""
+from pathlib import Path
+
 import pytest
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox
 
 from app.window import MainWindow
-from core import safety
+from core import safety, shown_version
+from tools.player.logic import PlayerTrack
 
 pytestmark = pytest.mark.gui
 
@@ -19,30 +23,39 @@ def window(qtbot, monkeypatch):
     return win
 
 
-def test_the_song_playing_can_be_paused_from_any_page(qtbot, window, monkeypatch):
-    player, bar = window.tool_widgets['player'], window.bottom_bar
-    pressed = []
-    monkeypatch.setattr(player, 'toggle_play', lambda: pressed.append(True))
-    bar.play_pause.disconnect()
-    bar.play_pause.connect(player.toggle_play)
+def test_sidebar_follows_the_page_and_playback(qtbot, window):
+    player, panel = window.tool_widgets['player'], window.player_panel
     window.show_tool('library')
-    assert bar.playing.isHidden()                         # nothing plays: nothing shown
-    player.now_playing.emit('Song title', True)
-    assert not bar.playing.isHidden() and bar.playing_label.full == 'Song title'
-    assert bar.playing_button.text() == 'Pause' and bar.playing_button.accessibleName() == 'Pause Song title'
-    bar.playing_button.click()
-    assert pressed == [True]
-    player.now_playing.emit('Song title', False)
-    assert bar.playing_button.text() == 'Play'
-    window.show_tool('player')                            # the Player has its own controls
-    assert bar.playing.isHidden()
-    window.show_tool('converter')
-    assert not bar.playing.isHidden()
-    bar.open_player_button.click()
-    assert window.stack.currentWidget() is player
-    player.now_playing.emit('', False)
-    window.show_tool('library')
-    assert bar.playing.isHidden()
+    assert panel.isHidden()
+    track = PlayerTrack(Path('song.flac'), 'A long title ' * 20, 'Artist', length=120)
+    player.queue.add([track])
+    player.queue.select(0)
+    player._show_now_playing(track)
+    assert panel.isHidden()  # a stopped queue still has a current song
+    player._state_changed('playing')
+    assert panel.isVisible() and panel.play_button.accessibleName() == 'Pause'
+    assert panel.title_label.full_text() == track.title.strip()
+    assert panel.artist_label.full_text() == track.artist
+    player._state_changed('paused')
+    assert panel.play_button.accessibleName() == 'Play'
+    for page in ('settings', 'converter', 'downloader', 'analyzer', 'library'):
+        window.show_tool(page)
+        assert panel.isVisible()
+    version = next(label for label in window.tabs.buttons[-1].findChildren(QLabel)
+                   if label.property('role') == 'version')
+    assert version.isVisible() and version.text() == shown_version()
+    for target in (panel.cover, panel.title_label):
+        qtbot.waitUntil(lambda: panel.open_button.height() >= panel.cover.height())
+        point = target.mapTo(panel.open_button, target.rect().center())
+        assert panel.childAt(panel.open_button.mapTo(panel, point)) is panel.open_button
+        qtbot.mouseClick(panel.open_button, Qt.MouseButton.LeftButton, pos=point)
+        assert window.stack.currentWidget() is player and panel.isHidden()
+        window.show_tool('library')
+    player._state_changed('stopped')
+    assert panel.isHidden()
+    player._state_changed('playing')
+    player.clear_list()
+    assert panel.isHidden()
 
 
 def wait_library(qtbot, library):
