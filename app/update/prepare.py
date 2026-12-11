@@ -72,21 +72,52 @@ def cannot_write(copy: Copy) -> str | None:
 
 # ---------- where releases come from ----------
 
+RETRY_WAITS_S = (2, 5)              # a dropped or timed-out connection is tried again after these waits (V7.7)
+
+
 class GitHub:
     """The real source: GitHub's API for the list, GitHub's release downloads for the zips (https only, certificates
-    checked, size limit: ``app.setup.install.Web``)."""
+    checked, size limit: ``app.setup.install.Web``). A connection that fails (no answer, timed out, dropped, cut off,
+    a server error) is tried twice more before the update gives up: such drops are usually brief (V7.7)."""
 
-    def __init__(self):
+    def __init__(self, log=lambda text: None, waits=RETRY_WAITS_S):
         from app.setup.install import Web       # loaded only now: it brings the internet code along
         self.web = Web()
+        self.log = log
+        self.waits = tuple(waits)
 
     def listing(self) -> str:
-        return self.web.text(releases.RELEASES_API)
+        return self._again(lambda: self.web.text(releases.RELEASES_API))
 
     def save(self, url: str, path: Path, progress, cancel) -> str:
         if not url.startswith(releases.DOWNLOADS) or urlparse(url).scheme != 'https':
             raise UpdateFailed(texts.NOT_GITHUB.format(url=url))
-        return self.web.save(url, path, progress, cancel)
+
+        def attempt():
+            path.unlink(missing_ok=True)        # what a failed try left behind
+            return self.web.save(url, path, progress, cancel)
+        return self._again(attempt, cancel)
+
+    def _again(self, attempt, cancel=None):
+        from app.setup.install import SetupFailed
+        import urllib.error
+        for tries, wait in enumerate((*self.waits, None), start=1):
+            try:
+                return attempt()
+            except SetupFailed as error:
+                cause = error.__cause__
+                refused = isinstance(cause, urllib.error.HTTPError) and cause.code < 500   # e.g. 404: trying again won't help
+                if not error.unreachable or refused:
+                    raise
+                if wait is None:
+                    self.log(texts.LOG_GAVE_UP.format(reason=error.reason, tries=tries))
+                    raise
+                self.log(texts.LOG_RETRY.format(reason=error.reason, seconds=wait))
+                until = time.monotonic() + wait
+                while time.monotonic() < until:
+                    if cancel is not None:
+                        cancel.check()
+                    time.sleep(0.1)
 
 
 class Folder:
@@ -119,7 +150,7 @@ def source(log=lambda text: None):
     if folder:
         log(texts.LOG_TEST_SOURCE.format(folder=folder))
         return Folder(folder)
-    return GitHub()
+    return GitHub(log)
 
 
 def check(web, current: str, log=lambda text: None) -> releases.Release | None:

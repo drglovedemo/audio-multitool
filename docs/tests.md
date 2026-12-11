@@ -5,6 +5,9 @@
 
 ## 12. Tests
 
+- V7.7 update retries and plain connection messages (branch `codex/update-retries`): 3 new tests in
+  `tests/test_update.py` (tried again and logged, a 404 not tried again, plain reasons); `test_update.py` +
+  `test_setup.py` locally: 86 passed, 7 skipped.
 - V7.55 mini player (branch `codex/miniplayer`). New `tools/player/tests/test_mini.py` (10): built only when first
   opened (and `tools.player.mini` not loaded with the window: `test_the_page_costs_nothing_at_startup`), opens and
   closes with the same window kept, a parentless always-on-top tool window, no keyboard ring at opening, stays while
