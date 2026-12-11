@@ -748,7 +748,12 @@ def test_real_install_from_the_mirror(empty_path):
         return ask
     web.pin, web.text = refusing(real_pin), refusing(real_text)
     lines = []
-    install.install('ffmpeg', web=web, log=lines.append)
+    try:
+        install.install('ffmpeg', web=web, log=lines.append)
+    except install.SetupFailed as error:
+        if error.unreachable:                   # gyan.dev turns GitHub's machines away ("503"): nothing to test there
+            pytest.skip(f'the backup site turned this computer away: {error.reason}')
+        raise
     print('\n'.join(lines))
     assert programs.missing(['ffmpeg', 'ffprobe']) == [] and proc.version('ffmpeg')
     assert any('could not be reached' in line for line in lines)
