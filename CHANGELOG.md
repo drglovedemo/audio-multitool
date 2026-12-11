@@ -9,6 +9,32 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## V7.45 — 11 December 2026
+
+**The packaged app updates itself.**
+
+- Settings has a new **Updates** group: it shows your version and has **Check for updates**. When a newer version has
+  been published, it says so, shows what is new, and offers **Update**.
+- **Update** downloads the new version from the app's GitHub releases page, checks it against the checksum GitHub
+  lists for it, unpacks it next to the app and starts it once in the background to make sure it works. Progress shows
+  in the group and under Activity; **Cancel** stops it and leaves nothing behind. Then the app asks **Restart to finish
+  the update?** **Restart now** closes the app, swaps in the new version and opens it; **Later** keeps a
+  **Restart now** button in Settings → Updates.
+- If anything goes wrong while swapping (for example a virus scanner holds a file), the old version is put back and
+  opened again, and the next start says what happened. Your settings, installed programs, music and output folder are
+  never touched.
+- A few seconds after start-up, at most once a day, the app quietly asks GitHub whether there is a newer version. If
+  there is, a small note in the bottom bar says **Update available: …** (click it to go to Settings → Updates).
+  Without internet nothing is shown (only a line in Activity → Log).
+- If the app sits in a folder it cannot change (for example Program Files), it says so and offers **Open the releases
+  page** to download the new version by hand.
+- The source version (run from the project folder) is still updated with git; its Updates group only says so.
+- Versions before 7.45 have no Update button: update them by hand once (README, "Packaged app").
+- Start-up is as fast as before (window up, your PC: packaged 0.71–0.73 s, 7.35 0.69–0.72 s; source 0.87–0.94 s for
+  both).
+
+---
+
 ## V7.35 — 11 December 2026
 
 - On Windows, Install now downloads ffmpeg from Gyan's GitHub page first: the same file as on gyan.dev (same

@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.3 (11 December 2026: first-time setup installs missing programs into the app's own folder).
+Last updated: V7.45 (11 December 2026: the packaged app updates itself from GitHub releases).
 
 ---
 
@@ -33,7 +33,7 @@ Last updated: V7.3 (11 December 2026: first-time setup installs missing programs
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Output folder, programs (paths, Install, Run setup again), sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Output folder, programs (paths, Install, Run setup again), updates (packaged app), sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
@@ -106,9 +106,14 @@ audio-multitool/
 │   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
-│   └── setup/               Installs missing programs (V7.3): texts.py (every text, for a later translation),
-│                            sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
-│                            signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
+│   ├── setup/               Installs missing programs (V7.3): texts.py (every text, for a later translation),
+│   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
+│   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
+│   └── update/              Self-update of the packaged app (V7.45): texts.py (every text), releases.py (GitHub's
+│                            release list, versions, once a day; no Qt), prepare.py (can it be replaced, download,
+│                            checksum, unpack, test start; no Qt), swap.py (helper script that swaps the app after it
+│                            closes, its report; no Qt), runner.py (checks, update job, restart), panel.py (Settings →
+│                            Updates, restart question)
 │
 ├── core/                    Shared by every tool; tools import only from here
 │   ├── __init__.py          __version__ (shown in the window title)
@@ -144,7 +149,8 @@ audio-multitool/
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
-                             program setup (test_setup.py: fake downloads; real ones with --online)
+                             program setup (test_setup.py: fake downloads; real ones with --online), self-update
+                             (test_update.py: fake releases; the helper script really runs on a fake app folder)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -187,13 +193,18 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), build `MainWindow` (tools found by `registry`, Settings last), show it.
   After the window is up: check programs (200 ms), open the setup window if a program is missing (250 ms; not for a
-  hidden start), sweep temp folders (1.5 s), warm up the Player's sound thread.
+  hidden start), sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a
+  just-finished update at once, then the quiet once-a-day check 5 s later on a thread.
   Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
   `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
   Whole start ~0.36 s on the Mac. Step-by-step and timings: `docs/app-and-core.md`.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
+- **Self-update (V7.45, packaged app only):** Settings → Updates → Check (GitHub's release list) → Update (a Job:
+  download next to the app, SHA-256 from GitHub, unpack, test start of the new copy) → "Restart to finish?" → the app
+  starts a helper script and quits; the helper swaps the folders, starts the new copy, waits for its confirmation and
+  deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
 
@@ -225,6 +236,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Packaged app | Wherever the owner puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
+| Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
 | Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |
@@ -251,7 +263,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V7.3, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+- Latest full local run (V7.45, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
@@ -296,7 +308,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 One codebase. Differences live in `core/system.py` or behind `os.name`: start-up (AppUserModelID vs Mac app name and
 Homebrew PATH), "Open with" (registry vs document types), cancel (`taskkill /T` vs process groups), settings folder,
 fonts and icons, key names (Ctrl vs ⌘), sign-in browsers (+ Safari on Mac), the packaged app (folder + .exe vs .app),
-setup downloads (`app/setup/sources.py`; Mac: Apple silicon only, ffmpeg signature checked). Homebrew's ffmpeg has no `libvorbis`
+setup downloads (`app/setup/sources.py`; Mac: Apple silicon only, ffmpeg signature checked), the update helper
+(PowerShell vs `/bin/sh`; Mac zip unpacked with `ditto`). Homebrew's ffmpeg has no `libvorbis`
 (the Ogg Vorbis preset hides itself). Full table and Mac notes: `docs/platforms.md`. Don't break Windows when changing it.
 
 ---
@@ -320,4 +333,4 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
 | [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
 | [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
-| [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), Mac signing, the lock and Python version |
+| [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), self-update (3.2), Mac signing, the lock and Python version |

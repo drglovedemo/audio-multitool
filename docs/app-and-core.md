@@ -170,6 +170,9 @@ Group boxes, top to bottom:
    `system.DENO_INSTALL` (`brew install deno` on a Mac). "Check again". Checks run in the background (see section 5):
    `check_programs()` bumps a check number, starts a thread running `program_report()`, which
    emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
+2b. **Updates** (V7.45): `self.updates` (`app/update/runner.Updates`) and `self.updates_box` (`app/update/panel.UpdatesBox`):
+   version, status line, Check for updates; release notes, Update / Cancel, progress bar, Restart now, Open the releases
+   page. The source version shows only "updated with git". `show_updates()` scrolls to it (the bottom bar's note).
 3. **Sign-in for downloads** (V3.2): *Use sign-in from browser* combo: None, then
    `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave; Safari on a Mac only). Saves
    `cookies_browser` (only the browser's yt-dlp name). One dim sentence says yt-dlp reads that
@@ -294,6 +297,27 @@ Group boxes, top to bottom:
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
   purpose and publisher; status; thin progress bar; Install / Cancel / Try again), Install all (2+ groups missing),
   "All programs are ready.", Continue. `refresh()` looks everything up again; `show_progress()` only updates running rows.
+
+### `app/update/` (V7.45): self-update of the packaged app
+- `texts.py`: every text (group, bottom-bar notes, restart question, reasons, helper results `RESULTS`, log lines).
+- `releases.py` (no Qt): `RELEASES_API` (list, pre-releases included), `version_key`/`newer` (hundredths), `this_system()`
+  ('windows', 'mac' on Apple silicon, else None), `asset_name`, `Release`, `parse`/`newest` (drafts, odd tags, missing
+  zip or `digest` skipped), `due(last, now)` (once a day; a check "in the future" counts as due).
+- `prepare.py` (no Qt): `this_copy()` (the folder holding the .exe, or the .app; None for source), `cannot_write`,
+  `GitHub` (list + downloads from the app's release addresses only, through `app.setup.install.Web`), `Folder` (testing:
+  `AUDIO_MULTITOOL_UPDATE_SOURCE`), `check`, `prepare` (temporary `.Audio Multitool-update-…` next to the app, SHA-256,
+  `unpack_zip` / `unpack_mac` + `check_signature`, `start_check` with `child_env`), `sweep`, `remove_tree`.
+- `swap.py` (no Qt): `Plan`, `WINDOWS_SCRIPT` (PowerShell) / `MAC_SCRIPT` (`/bin/sh`) filled by `script_text`,
+  `start_helper` (writes `update-running.json`, the script, starts it detached), `confirm_started(version)` (the new
+  copy's marker), `take_result()` (reads and deletes `update-result.txt`), `busy()`.
+- `runner.py`: `Updates` (QObject): `startup` (confirm + result, then `quiet_check` after 5 s), `check_now`,
+  `start_update` (Job, tool "Updates"), `cancel`, `restart_now` → `restart_wanted`, `finish`/`abort_finish`; state
+  `idle/checking/current/available/failed/running/ready`; `note` for the bottom bar. Settings keys `update_checked`,
+  `update_found`.
+- `panel.py`: `UpdatesBox`, `ask_restart` (a QMessageBox opened with `open()`: it does not wait).
+- `MainWindow`: `show_update_note` (BottomBar `show_note`/`note_clicked`), `show_updates`, `ask_restart_for_update`,
+  `restart_for_update` (start the helper, close like Quit; if the close is refused, stop the helper). Flow and helper
+  steps: `docs/packaging.md` section 3.2.
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
 No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
