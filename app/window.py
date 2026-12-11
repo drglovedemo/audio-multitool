@@ -398,6 +398,8 @@ class MainWindow(QMainWindow):
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
         add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button)
+        if titlebar.IS_WINDOWS:
+            add_shortcut(self, 'F11', self.title_bar.toggle_fullscreen).setAutoRepeat(False)
         self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
 
     # ----- status bar or pop-up messages (redesign step 4) -----
