@@ -14,7 +14,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from . import settings
+from . import programs, settings
 from .errors import Cancelled, ProcessFailed, ToolMissing
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
@@ -42,7 +42,9 @@ def _which(name: str) -> str | None:
 
 
 def exe(name: str) -> str:
-    """Full path of an external program: the path set in Settings, else PATH."""
+    """Full path of an external program: the path set in Settings, else the app's own programs folder
+    (``core.programs``, V7.3), else PATH. A path set in Settings that does not exist is an error, not skipped: the
+    owner chose that copy on purpose."""
     configured = (settings.current().get('tool_paths') or {}).get(name) or ''
     if configured:
         if Path(configured).is_file():
@@ -51,9 +53,12 @@ def exe(name: str) -> str:
         if found:
             return found
         raise ToolMissing(f'{name}: the path set in Settings does not exist: {configured}')
+    own = programs.installed(name)
+    if own is not None:
+        return str(own)
     found = _which(name)
     if not found:
-        raise ToolMissing(f'{name} was not found on PATH. Install it, or set its full path in Settings.')
+        raise ToolMissing(f'{name} was not found. Install it in Settings → Programs, or set its full path there.')
     return found
 
 
@@ -114,6 +119,11 @@ def _env():
     env = dict(os.environ)
     env['PYTHONUTF8'] = '1'
     env['PYTHONIOENCODING'] = 'utf-8'
+    # Programs the app started find the app's own programs first, in the same order as exe(): yt-dlp looks for deno
+    # (and an ffmpeg it is not given) on PATH.
+    own = programs.folder()
+    if own.is_dir():
+        env['PATH'] = os.pathsep.join(filter(None, (str(own), env.get('PATH', ''))))
     return env
 
 

@@ -1,0 +1,83 @@
+"""Every text of the program setup (V7.3): the setup window, the Install buttons in Settings → Programs, the
+installer's messages and log lines. Kept in one place so a translation (Spanish, Mexico) can be added later without
+touching the code; English only for now. Words in braces are filled in by the code.
+"""
+
+# ----- the setup window -----
+WINDOW_TITLE = 'Set up programs'
+INTRO = ('Audio Multitool uses these free programs. Install downloads one from its publisher into the app\'s own '
+         'folder; nothing else on this computer changes.')
+UNIT_NAMES = {'ffmpeg': 'ffmpeg and ffprobe', 'yt-dlp': 'yt-dlp', 'deno': 'deno'}
+PURPOSE = {'ffmpeg': 'Converts, plays and analyses audio',
+           'yt-dlp': 'Downloads from YouTube, SoundCloud and other sites',
+           'deno': 'Helps yt-dlp with YouTube'}
+FROM = '{purpose} · from {publisher}'
+STATUS_FOUND = '✓ Found'
+STATUS_INSTALLED = '✓ Installed'
+STATUS_MISSING = 'Not found'
+STATUS_MISSING_MANUAL = 'Not found. {manual}'
+STATUS_WAITING = 'Starting…'
+STATUS_CANCELLED = 'Cancelled'
+ALL_READY = 'All programs are ready.'
+BUTTON_INSTALL = 'Install'
+BUTTON_TRY_AGAIN = 'Try again'
+BUTTON_CANCEL = 'Cancel'
+BUTTON_INSTALL_ALL = 'Install all'
+BUTTON_CONTINUE = 'Continue'
+CONTINUE_TIP = 'Close this window. Installs that are running carry on; Activity shows them.'
+INSTALL_NAME = 'Install {unit}'                    # screen-reader names of the buttons
+CANCEL_NAME = 'Cancel installing {unit}'
+
+# ----- installing on a system the app has no downloads for (Intel Mac, Linux) -----
+MANUAL_MAC = 'Install it in Terminal with Homebrew: brew install {package}'
+MANUAL_OTHER = 'Install it with this computer\'s package manager.'
+
+# ----- progress (shown in the window, Settings and Activity) -----
+JOB_TITLE = 'Install {unit}'
+STATUS_DOWNLOADING = 'Downloading… {done} of {total} MB'
+STATUS_DOWNLOADING_SIZE_UNKNOWN = 'Downloading… {done} MB'
+STATUS_CHECKING = 'Checking the download…'
+STATUS_TESTING = 'Testing {program}…'
+STATUS_PLACING = 'Installing…'
+
+# ----- Settings → Programs -----
+RUN_SETUP_AGAIN = 'Run setup again'
+RUN_SETUP_AGAIN_TIP = 'Show which programs are found and install the missing ones.'
+INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
+DENO_FOUND = '✓ deno found (helps yt-dlp with YouTube)'
+DENO_MISSING_INSTALL = '✗ deno not found: YouTube downloads may fail. Press Install.'
+DENO_MISSING_MANUAL = '✗ deno not found: YouTube downloads may fail. Install it with: {command}'
+BAR_MISSING = 'Missing: {names}. Install them in Settings → Programs.'
+
+# ----- why an install failed (nothing is left behind in any of these cases) -----
+NOT_HERE = 'Audio Multitool cannot install {unit} on this computer. {manual}'
+NO_CONNECTION = 'Could not reach {host} ({reason}). Check the internet connection and try again.'
+NOT_SECURE = ('The connection to {host} could not be checked as secure, so nothing was downloaded. Check that the '
+              'computer\'s date and time are right, then try again.')
+HTTP_ERROR = ('{host} answered with an error ({code}). Try again later; if it keeps happening, the publisher may have '
+              'moved the file and a newer Audio Multitool is needed.')
+MOVED = ('The download address of {unit} now leads to another site ({host}), so nothing was downloaded. A newer '
+         'Audio Multitool may be needed.')
+NOT_HTTPS = 'The download from {host} was sent to an address that is not secure (not https), so it was stopped.'
+TOO_BIG = 'The download of {unit} is much larger than expected, so it was stopped.'
+CUT_OFF = 'The download of {unit} stopped before the end. Try again.'
+NO_CHECKSUM = '{publisher} did not publish a checksum for {file}, so it was not installed.'
+BAD_CHECKSUM = ('The download of {unit} does not match the checksum {publisher} published, so it was not installed '
+                '(it may have been damaged on the way). Try again.')
+BAD_ARCHIVE = 'The download of {unit} is not the expected archive ({problem}), so it was not installed.'
+ARCHIVE_DAMAGED = 'it is damaged'
+ARCHIVE_MISSING = '{file} is not in it'
+ARCHIVE_TWICE = '{file} is in it more than once'
+BAD_SIGNATURE = '{program} is not signed by its publisher, so it was not installed.'
+DOES_NOT_RUN = '{program} was downloaded but does not start on this computer, so it was not installed: {output}'
+ALREADY_THERE = '{program} is already in the app\'s programs folder ({folder}); it was left as it is.'
+
+# ----- Activity → Log -----
+LOG_SOURCE = 'Downloading {file} from {url}'
+LOG_CHECKSUM_OK = '{file}: checksum matches ({sha256})'
+LOG_SIGNATURE_OK = '{program}: signed by the publisher (team {team})'
+LOG_RUNS = '{program} starts: {version}'
+LOG_PLACED = 'Installed {program} in {folder}'
+LOG_NOTHING_TO_DO = 'Nothing to install: {unit} is already found.'
+LOG_CLEARED_PATH = ('Cleared the {program} path in Settings ({path}), which no longer exists: the app\'s own copy is '
+                    'used now.')

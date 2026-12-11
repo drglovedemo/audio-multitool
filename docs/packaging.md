@@ -1,4 +1,4 @@
-# Packaged app, locked versions and the Python version (V7.15)
+# Packaged app, first-time setup, locked versions and the Python version (V7.15, V7.3)
 
 How the app is built into a program that runs without Python, why it is done this way, and how the exact package
 versions are kept. Owner-facing download and start steps are in README.md ("Packaged app").
@@ -43,19 +43,78 @@ the same lazy imports (numpy, scipy only when used) stay lazy inside the build.
 Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads: Windows 107 MB, Mac 70 MB.
 GitHub (first build): window up in 0.88 s (Windows) and 0.97 s (macOS), off-screen.
 
-## 3. External programs: not bundled
+## 3. External programs: not bundled, installed on first start (V7.3)
 
-ffmpeg/ffprobe, yt-dlp and deno stay separate programs, found on PATH or set in Settings → Programs, exactly as in the
-source version (`core/proc.exe`). Reasons for not bundling ffmpeg:
+ffmpeg/ffprobe, yt-dlp and deno stay separate programs (`core/proc.exe` finds them: a path set in Settings → Programs,
+then the app's own programs folder, then PATH). Since V7.3 the app installs missing ones itself (section 3.1). Reasons for
+not bundling ffmpeg:
 - **Licence:** the usual ffmpeg builds (gyan.dev, BtbN, Homebrew's) are GPL; handing them out inside the app means
   shipping their licence and offering their source code. LGPL-only builds avoid part of that but leave out GPL
   parts (such as the x264/x265 video encoders) that the owner's current ffmpeg has.
 - **Size:** +150–250 MB per system (two programs on Windows; on the Mac Homebrew's ffmpeg uses ~40 shared libraries).
 - **Updates:** a bundled ffmpeg is only updated with a new build of the app; winget/Homebrew keep it current today.
-- Both computers already have all three programs; Settings shows a clear message with the install command if one is
-  missing. **Update yt-dlp** keeps working because yt-dlp is still its own program.
+- **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one: `yt-dlp -U`
+  replaces the standalone program in place).
 On a Mac, an app opened from Finder gets no Homebrew PATH; `system.add_program_dirs` already adds `/opt/homebrew/bin`
 and friends, the same as for the source version's `.app`.
+
+### 3.1 First-time setup (`app/setup/`, V7.3)
+
+**What the owner decided (10 December 2026):** the setup window opens at start-up *whenever* a needed program (ffmpeg +
+ffprobe, yt-dlp, deno) is missing, not only the first time; nothing missing = no window. Settings → Programs has an
+Install button per missing program and Run setup again. Programs are installed per user into `programs` next to
+settings.json (no admin rights, no winget/Homebrew), not into the app's zip. English only; every text is in
+`app/setup/texts.py` so a Spanish (Mexico) translation can be added later.
+
+**How it works:** `MainWindow.offer_setup` runs 250 ms after the window is shown (never for a hidden tray start or the
+packaged check) and opens `SetupWindow` if `core.programs.missing()` lists anything. Installs are background jobs
+(`app/setup/runner.py`, tool "Setup" in Activity), one per group. `app/setup/install.py` (no Qt): pin the "latest"
+address to the exact version (first redirect, same site, https), read that version's published SHA-256, download into a
+hidden `.setup-…` folder inside `programs` (certificates checked with `system.ssl_context`, at most 400 MB), compare,
+take only the needed program out of the zip under the app's own name, `chmod 755` (Mac), check the publisher's signature
+(Mac ffmpeg), start it with its version option, then move it in (`os.rename` on Windows, `os.link` on a Mac: both refuse
+to replace a file). A failure or Cancel deletes the temporary folder and anything this install already moved in.
+After an install, a Settings path that no longer exists is cleared (and logged), so the new copy is used. Programs the
+app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp finds an app-installed deno.
+
+**Sources (checked 10–11 December 2026):**
+
+| Program | Windows | Mac (Apple silicon) | Checked with |
+|---|---|---|---|
+| yt-dlp | GitHub release `yt-dlp.exe` (~24 MB) | GitHub release `yt-dlp_macos` (~37 MB) | `SHA2-256SUMS` of that release |
+| deno | GitHub release `deno-x86_64-pc-windows-msvc.zip` (~44 MB) | `deno-aarch64-apple-darwin.zip` (~40 MB) | `<file>.sha256sum` (Windows: PowerShell "Hash :" format) |
+| ffmpeg + ffprobe | gyan.dev `ffmpeg-release-essentials.zip` (~119 MB, linked from ffmpeg.org) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; Mac also the code signature, team `KU3N25YGLU` |
+
+**Mac ffmpeg research:** ffmpeg.org's only Mac link, evermeet.cx, has Intel builds only and its author says he does not
+plan Apple silicon ones (Intel programs need Rosetta, which a new Mac does not have and which needs an admin to install).
+Homebrew needs admin rights and the command line. Martin Riedl's build server publishes Apple silicon release builds
+(ffmpeg 9.1) with a SHA-256 per file and documented "latest" addresses for scripts; its programs are signed with his
+Apple Developer ID ("Developer ID Application: Martin Riedl (KU3N25YGLU)", checked in the downloaded ffprobe), and it
+has LAME, Opus and libvorbis (Homebrew's ffmpeg lacks libvorbis). It is one person's server and not linked from
+ffmpeg.org, so the installer checks more there than on Windows: the checksum and a valid signature from that team
+(`codesign --verify --strict` and `codesign -d`), so a changed file on his server is refused even with a matching
+checksum. Intel Macs and Linux get no downloads: the window shows the Homebrew/package-manager command instead.
+Downloaded by Python, the programs get no quarantine mark (Mac) or "downloaded from the internet" mark (Windows), so
+Gatekeeper and SmartScreen do not ask; a virus scanner still sees them when they first start.
+
+**Licences:** the app does not hand out these programs; each install downloads them from their publisher onto the
+user's computer, as a browser download would (GPL builds of ffmpeg included). Nothing is added to the app's zip.
+
+**Trying it as a new user on Windows** (the owner's PC has all three programs on PATH, so normally no window opens):
+quit the app (tray → Quit); in PowerShell run
+`Rename-Item "$env:APPDATA\Audio Multitool" "Audio Multitool (real)"`, then
+`$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"` and start the app from that same window
+(`& "$env:LOCALAPPDATA\Programs\Audio Multitool\Audio Multitool.exe"`, or `.\.venv\Scripts\pythonw.exe run.pyw`
+in the project folder). Afterwards quit it, then
+`Rename-Item "$env:APPDATA\Audio Multitool" "Audio Multitool (setup test)"` and
+`Rename-Item "$env:APPDATA\Audio Multitool (real)" "Audio Multitool"`; move the test folder to the Recycle Bin by hand.
+On the owner's Mac Homebrew's programs are always found (`add_program_dirs`), so there the window only shows with
+Run setup again; GitHub's "Setup downloads" workflow installs all three on a real Apple silicon Mac instead.
+
+**Tests:** `tests/test_setup.py` (fake downloads: lookup order, checksum formats, wrong checksum, cancel, a program
+that does not start, no overwrite, zip problems, http refused, the window and Settings buttons); `--online` runs real
+installs. `.github/workflows/setup-online.yml` ("Setup downloads") runs those on Windows and macOS when the setup code
+changes. `app/startcheck.py` also builds the setup window and counts the trusted certificates inside each packaged build.
 
 ## 4. What is different inside a packaged copy
 
@@ -124,3 +183,5 @@ positives); none was seen with Windows Defender on the owner's PC (a local build
   sound output, Homebrew programs found from Finder). Only GitHub's macOS machine built and started it.
 - Start with Windows from the packaged program at a real sign-in; "Open with" a selection of songs in Explorer.
 - Antivirus and SmartScreen reactions to the GitHub-built Windows program.
+- The setup window on a really fresh PC or Mac (no programs anywhere), and a virus scanner's reaction to programs the
+  app downloaded. Real installs run on the owner's PC and on GitHub's machines (online tests), not on a friend's.

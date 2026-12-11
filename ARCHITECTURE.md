@@ -4,8 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: V7.2 (10 December 2026: packaged app for Windows and Mac built by GitHub; locked package versions;
-one Python version, 3.15; hand-over connection crash fixed).
+Last updated: V7.3 (11 December 2026: first-time setup installs missing programs into the app's own folder).
 
 ---
 
@@ -34,14 +33,16 @@ one Python version, 3.15; hand-over connection crash fixed).
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Output folder, program paths, sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Output folder, programs (paths, Install, Run setup again), sign-in for downloads, speed, animations, "Open with", created files, *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
 
-**External programs** (PATH or Settings): `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at
-each start, ~1 s cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only
-checks it exists). None of them is bundled in the packaged app (`docs/packaging.md` section 3). **Python packages**
+**External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
+cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
+exists). Found in this order (`core/proc.exe`): a path set in Settings, the app's own `programs` folder (section 10),
+PATH. None is bundled; when one is missing the **setup window** (`app/setup/`, V7.3) installs it from its publisher into
+that folder (`docs/packaging.md` section 3.1). **Python packages**
 (`requirements.txt` says what and why; `requirements-lock.txt` pins the exact tested versions and is what gets installed):
 PySide6, mutagen, numpy (imported lazily), scipy (Player EQ only, never at start-up); tests: pytest, pytest-qt.
 **One Python version** for both computers and GitHub: `.python-version` (3.15). Each system uses its own project `.venv`.
@@ -86,7 +87,8 @@ audio-multitool/
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
 ├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
-│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days)
+│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
+│                            setup-online.yml: real program installs on both when the setup code changes
 ├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window
@@ -103,7 +105,10 @@ audio-multitool/
 │   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
 │   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
-│   └── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
+│   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
+│   └── setup/               Installs missing programs (V7.3): texts.py (every text, for a later translation),
+│                            sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
+│                            signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
 │
 ├── core/                    Shared by every tool; tools import only from here
 │   ├── __init__.py          __version__ (shown in the window title)
@@ -112,6 +117,7 @@ audio-multitool/
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
+│   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
@@ -137,7 +143,8 @@ audio-multitool/
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
-                             and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest
+                             and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
+                             program setup (test_setup.py: fake downloads; real ones with --online)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
@@ -152,7 +159,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 1. **Source files are never changed.** Loaded files are only read; edits go to a copy in the output folder.
 2. **Every media, artwork and report write goes through `core.safety.OutputGuard`**, inside the output folder
-   (`OutputGuard.check` raises `UnsafePath`). Settings, history and launchers use their own locations (section 10).
+   (`OutputGuard.check` raises `UnsafePath`). Settings, history, launchers and installed programs use their own
+   locations (section 10).
    yt-dlp writes downloads itself, but only into folders the guard gave it (`-P home:`/`-P temp:`, `--no-overwrites`).
 3. **Nothing is overwritten.** A taken name becomes `name (1).ext` (`finalize`). Only a file the app itself created (in
    the manifest, SHA-256 unchanged) may be replaced (`replace_own`).
@@ -178,7 +186,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), build `MainWindow` (tools found by `registry`, Settings last), show it.
-  After the window is up: check programs (200 ms), sweep temp folders (1.5 s), warm up the Player's sound thread.
+  After the window is up: check programs (200 ms), open the setup window if a program is missing (250 ms; not for a
+  hidden start), sweep temp folders (1.5 s), warm up the Player's sound thread.
   Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
   `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
   Whole start ~0.36 s on the Mac. Step-by-step and timings: `docs/app-and-core.md`.
@@ -210,6 +219,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
 | Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
+| Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp, deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
@@ -241,7 +251,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V7.15, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+- Latest full local run (V7.3, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
@@ -283,7 +293,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 One codebase. Differences live in `core/system.py` or behind `os.name`: start-up (AppUserModelID vs Mac app name and
 Homebrew PATH), "Open with" (registry vs document types), cancel (`taskkill /T` vs process groups), settings folder,
-fonts and icons, key names (Ctrl vs ⌘), sign-in browsers (+ Safari on Mac), the packaged app (folder + .exe vs .app). Homebrew's ffmpeg has no `libvorbis`
+fonts and icons, key names (Ctrl vs ⌘), sign-in browsers (+ Safari on Mac), the packaged app (folder + .exe vs .app),
+setup downloads (`app/setup/sources.py`; Mac: Apple silicon only, ffmpeg signature checked). Homebrew's ffmpeg has no `libvorbis`
 (the Ogg Vorbis preset hides itself). Full table and Mac notes: `docs/platforms.md`. Don't break Windows when changing it.
 
 ---
@@ -307,4 +318,4 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
 | [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
 | [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
-| [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, Mac signing, the lock and Python version |
+| [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), Mac signing, the lock and Python version |
