@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
                                QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton, QTreeView,
                                QWidget)
@@ -91,16 +91,81 @@ def keeps_key(widget, key) -> bool:
     return False
 
 
+class DoubleClickFilter:
+    """Drops a mouse press or release that Windows/Qt delivers twice for one click (v.8.4.1). On some computers every
+    click reached the window as two presses about 2 ms apart (and two releases), so a folder row opened and shut again
+    at once. A real click always goes press, release, so a press while the button is still down, or a release while it
+    is up, that follows the previous one within ``WINDOW`` seconds is an echo. Only that short time counts, so a
+    release that was lost never blocks the next click."""
+
+    WINDOW = 0.05
+
+    def __init__(self):
+        self._down: set = set()
+        self._last: dict = {}                       # (press or release, button) -> when it was last let through
+
+    def is_echo(self, pressed: bool, button, now: float) -> bool:
+        key = (pressed, button)
+        recent = now - self._last.get(key, -1.0) < self.WINDOW
+        if pressed and button in self._down and recent:
+            return True
+        if not pressed and button not in self._down and recent:
+            return True
+        self._last[key] = now
+        (self._down.add if pressed else self._down.discard)(button)
+        return False
+
+
 class _KeyGuard(QObject):
-    """One filter on the whole application (it costs about 0.3 microseconds per event) that does two things.
+    """One filter on the whole application (it costs about 0.3 microseconds per event) that does three things.
     1. Qt offers a key to the window's shortcuts *before* the focused control sees it; here the control is asked first
        (``keeps_key``) by answering the "shortcut override" question for it.
     2. A mouse press ends "keyboard mode" (Qt sets ``WA_KeyboardFocusChange`` when Tab moves the focus, but never
        clears it when the mouse is used instead of moving the focus), so a button that is still focused from earlier
-       does not keep Space once the person is back on the mouse."""
+       does not keep Space once the person is back on the mouse.
+    3. A click that reaches the window twice is let through once (``DoubleClickFilter``)."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.clicks = DoubleClickFilter()
+        self._last_press = None                     # (when, where, button) of the last press let through
+        self._echo_seen = -100.0                    # when an echo was last dropped (this computer sends them)
+        self._made = None
+
+    def _clicks(self, window, event, kind) -> bool:
+        """True when this mouse event must not go on as it is. The echo of a click is dropped (``DoubleClickFilter``).
+        Qt cannot see that two clicks make a double-click when the echoes carry times from two different clocks, so on
+        a computer where echoes were seen, a press near the last one within the system's double-click time is sent on
+        as a double-click press instead (without this, double-clicking a song in the Player did nothing)."""
+        now = time.monotonic()
+        if kind == QEvent.Type.MouseButtonDblClick:
+            self._last_press = None
+            return False
+        pressed = kind == QEvent.Type.MouseButtonPress
+        if self.clicks.is_echo(pressed, event.button(), now):
+            self._echo_seen = now
+            return True
+        if not pressed:
+            return False
+        where, last = event.globalPosition().toPoint(), self._last_press
+        self._last_press = (now, where, event.button())
+        if (last is not None and last[2] == event.button() and now - last[0] < QApplication.doubleClickInterval() / 1000
+                and (where - last[1]).manhattanLength() <= QApplication.startDragDistance()
+                and now - self._echo_seen < 10.0):
+            self._last_press = None
+            from PySide6.QtGui import QGuiApplication, QMouseEvent
+            self._made = QMouseEvent(QEvent.Type.MouseButtonDblClick, event.position(), event.scenePosition(),
+                                     event.globalPosition(), event.button(), event.buttons(), event.modifiers())
+            QGuiApplication.sendEvent(window, self._made)
+            return True
+        return False
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
+                    QEvent.Type.MouseButtonDblClick) and isinstance(obj, QWindow):
+            if self._clicks(obj, event, kind):
+                return True                         # an echo, or a press turned into a double-click
         if kind == QEvent.Type.ShortcutOverride:
             if (isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier
                     and keeps_key(obj, event.key())):
