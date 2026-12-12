@@ -116,3 +116,16 @@ ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'frecuencia de muestreo', 'channels': 'canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
+
+# ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
+JOB_STATES = {'Queued': 'En cola', 'Running': 'En curso', 'Done': 'Listo', 'Failed': 'Falló',
+              'Cancelled': 'Cancelado'}
+JOB_CANCELLING = 'Cancelando…'
+JOB_FAILED = 'Falló'
+PLAY_MISSING = 'No se encontró {names} (se movió o se borró).'
+PLAY_MISSING_MORE = 'No se encontró {names} ni otros (se movieron o se borraron).'
+PLAY_NOTHING = 'No hay nada que reproducir.'
+PLAY_SENT = Plural('Se envió {count} canción al Reproductor para reproducirla.',
+                   'Se enviaron {count} canciones al Reproductor para reproducirlas.')
+PLAY_ADDED = Plural('Se agregó {count} canción a la lista del Reproductor.',
+                    'Se agregaron {count} canciones a la lista del Reproductor.')

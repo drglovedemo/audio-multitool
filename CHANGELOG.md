@@ -23,7 +23,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - In Spanish so far: the setup window, the whole Settings page (with Updates and Run tests), file error messages
   (disk full, file in use…), "program not found" messages, the sidebar's page names and the window buttons. Buttons
   that come from the system (Yes, No, Close, the right-click menu in text boxes) follow too. The tool pages, Activity
-  and the tray menu are still in English and will follow one by one.
+  and the tray menu follow in the lines below.
 - "This is the newest version (checked …)" in Settings → Updates no longer shows a zero before a one-digit day.
 - Every button now fades its colours when you point at it, like the main buttons already did: the small ▾ next to
   Player in the sidebar, the on/off switches, and the arrows that appear when Activity's tabs don't fit. The "Keep
@@ -62,6 +62,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   limiter question, the notes about bands, the screen-reader names), the mini player, the sidebar's now-playing panel
   and its recent-folders menu, and every message about a song or the sound output that cannot be played. The
   tooltips of the tools in the sidebar are in Spanish for every tool now.
+- Activity is in Spanish too: the Trabajos / Registro tabs, each job's state (En curso, Listo, Falló, Cancelado), its
+  progress and Cancel buttons, Cancelar todo / Quitar terminados, the bottom bar ("Actividad · 2 en curso", "Listo"),
+  the pop-up messages, the question when you close the window with jobs running, the tray menu (Mostrar Audio
+  Multitool, Salir), the "Sent … to the Player" notes after Play / Add to queue and the app's "Unexpected error" note.
+  That finishes the Spanish translation of every page. Still in English on purpose: the messages of the output-folder
+  protection (OutputGuard), the lines written to the technical log, and the lines inside the Library export report.
 
 ## v.8.3.0 — 11 December 2026
 

@@ -164,4 +164,47 @@ LOG_TESTS_RUNNING = 'Running tests: {suite}'
 LOG_TESTS_RUNNING_ONLINE = 'Running tests: {suite} (with online tests)'
 LOG_TESTS_FINISHED = 'Tests finished: {summary}'
 
+# ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+ACTIVITY = 'Activity'
+ACTIVITY_TIP = 'Show every job and the technical log.'
+ACTIVITY_RUNNING = 'Activity · {count} running'
+ACTIVITY_SHOWN = ', shown'                          # said after the button's name by a screen reader
+ACTIVITY_HIDDEN = ', hidden'
+TAB_JOBS = 'Jobs'
+TAB_LOG = 'Log'
+JOBS_COLUMNS = ('Job', 'Status', 'Progress')       # (the last column holds the Cancel buttons: no title)
+JOBS_NAME = 'Jobs'
+LOG_NAME = 'Technical log'
+JOB_TOOLS = {'Download': 'Download', 'Library': 'Library & Tags', 'Convert': 'Convert', 'BPM & Key': 'BPM & Key',
+             'Player': 'Player'}                    # the tool a job belongs to, as its tooltip names it
+JOB_TOOLTIP = '{tool}: {title}'
+JOB_PROGRESS_NAME = 'Progress of {title}'
+JOB_CANCEL = 'Cancel'
+JOB_CANCEL_NAME = 'Cancel job: {title}'
+JOB_CANCEL_TIP = 'Cancel: {title}'
+JOB_STATUS = '{state} · {message}'
+JOB_RUNNING_LINE = '{title} · {message}'
+JOB_FAILED_LINE = '{title} failed: {message}'
+JOB_DETAILS_TITLE = 'Job details'
+JOB_OPEN_SETTINGS = 'Open Settings'
+CANCEL_ALL = 'Cancel all'
+CANCEL_ALL_NAME = 'Cancel all running jobs'
+CLEAR_FINISHED = 'Clear finished'
+CLEAR_FINISHED_NAME = 'Clear finished jobs from the list'
+
+# ----- the window's own messages, the close question and the tray menu -----
+TOOL_LOAD_FAILED = 'The “{name}” tool could not be loaded. The other tools still work.'
+NAV_MORE = 'More'                                   # the ▾ next to a sidebar entry that has no menu name of its own
+NAV_MORE_NAME = '{title}: {what}'
+READY = 'Ready'
+FILES_NO_TOOL = 'That tool is not available, so the files were not added.'
+FILES_NOT_ADDED = 'The files could not be added (the technical log under Activity says why).'
+PLAYER_UNAVAILABLE_SONG = 'The Player is not available, so the song cannot be played.'
+PLAYER_UNAVAILABLE_SONGS = 'The Player is not available, so the songs cannot be played.'
+CLOSE_QUESTION = Plural('{count} job is still running. Cancel it and close?',
+                        '{count} jobs are still running. Cancel them and close?')
+UNEXPECTED_ERROR = 'Unexpected error: {error} (details under Activity → Log)'
+TRAY_SHOW = 'Show Audio Multitool'
+TRAY_QUIT = 'Quit'
+
 language.register(__name__)

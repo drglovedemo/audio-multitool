@@ -47,3 +47,5 @@ rules in both files aligned.
   nothing; the local test run is the check per session. **Nothing of it is merged into `main` until every session is
   done**; then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them (never merge a
   red run). This replaces "merges as usual once GitHub's tests pass" for each session.
+  Sessions 3 to 6 were all finished on 12 December 2026: this branch gets its one normal push; once it is merged
+  (GitHub green), this rule and the release hold above are over.

@@ -165,3 +165,46 @@ TESTS_COULD_NOT_RUN = ('Las pruebas no pudieron ejecutarse (código de salida {c
 LOG_TESTS_RUNNING = 'Ejecutando pruebas: {suite}'
 LOG_TESTS_RUNNING_ONLINE = 'Ejecutando pruebas: {suite} (con pruebas en línea)'
 LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'
+
+# ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+ACTIVITY = 'Actividad'
+ACTIVITY_TIP = 'Muestra todos los trabajos y el registro técnico.'
+ACTIVITY_RUNNING = 'Actividad · {count} en curso'
+ACTIVITY_SHOWN = ', mostrada'
+ACTIVITY_HIDDEN = ', oculta'
+TAB_JOBS = 'Trabajos'
+TAB_LOG = 'Registro'
+JOBS_COLUMNS = ('Trabajo', 'Estado', 'Progreso')
+JOBS_NAME = 'Trabajos'
+LOG_NAME = 'Registro técnico'
+JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca y etiquetas', 'Convert': 'Convertir',
+             'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor'}
+JOB_TOOLTIP = '{tool}: {title}'
+JOB_PROGRESS_NAME = 'Progreso de {title}'
+JOB_CANCEL = 'Cancelar'
+JOB_CANCEL_NAME = 'Cancelar el trabajo: {title}'
+JOB_CANCEL_TIP = 'Cancelar: {title}'
+JOB_STATUS = '{state} · {message}'
+JOB_RUNNING_LINE = '{title} · {message}'
+JOB_FAILED_LINE = '{title} falló: {message}'
+JOB_DETAILS_TITLE = 'Detalles del trabajo'
+JOB_OPEN_SETTINGS = 'Abrir Configuración'
+CANCEL_ALL = 'Cancelar todo'
+CANCEL_ALL_NAME = 'Cancelar todos los trabajos en curso'
+CLEAR_FINISHED = 'Quitar terminados'
+CLEAR_FINISHED_NAME = 'Quitar de la lista los trabajos terminados'
+
+# ----- the window's own messages, the close question and the tray menu -----
+TOOL_LOAD_FAILED = 'No se pudo cargar la herramienta “{name}”. Las demás herramientas siguen funcionando.'
+NAV_MORE = 'Más'
+NAV_MORE_NAME = '{title}: {what}'
+READY = 'Listo'
+FILES_NO_TOOL = 'Esa herramienta no está disponible, así que no se agregaron los archivos.'
+FILES_NOT_ADDED = 'No se pudieron agregar los archivos (el registro técnico en Actividad dice por qué).'
+PLAYER_UNAVAILABLE_SONG = 'El Reproductor no está disponible, así que no se puede reproducir la canción.'
+PLAYER_UNAVAILABLE_SONGS = 'El Reproductor no está disponible, así que no se pueden reproducir las canciones.'
+CLOSE_QUESTION = Plural('Todavía hay {count} trabajo en curso. ¿Cancelarlo y cerrar?',
+                        'Todavía hay {count} trabajos en curso. ¿Cancelarlos y cerrar?')
+UNEXPECTED_ERROR = 'Error inesperado: {error} (detalles en Actividad → Registro)'
+TRAY_SHOW = 'Mostrar Audio Multitool'
+TRAY_QUIT = 'Salir'

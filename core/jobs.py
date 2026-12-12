@@ -13,6 +13,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
+from . import texts
 from .errors import Cancelled, MultitoolError, file_problem
 from .proc import CancelToken
 
@@ -70,7 +71,7 @@ class Job(QObject):
     def cancel(self):
         if self.active:
             self.token.cancel()
-            self.message = 'Cancelling…'
+            self.message = texts.JOB_CANCELLING
             self.changed.emit()
 
     def start(self):
@@ -86,7 +87,7 @@ class Job(QObject):
                 self.progress = 100.0
         except Cancelled:
             self.state = CANCELLED
-            self.message = 'Cancelled'
+            self.message = texts.CANCELLED
         except MultitoolError as error:
             self._fail(error)
         except Exception as error:
@@ -108,7 +109,7 @@ class Job(QObject):
         self.state = FAILED
         self.problem = error
         self.error = str(error)
-        self.message = str(error).splitlines()[0] if str(error) else 'Failed'
+        self.message = str(error).splitlines()[0] if str(error) else texts.JOB_FAILED
         self.log(str(error))
 
 

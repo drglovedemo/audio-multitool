@@ -36,6 +36,10 @@ SAME_IN_SPANISH = {
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
     'tools.player.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
     'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same
+    'app.texts.JOB_TOOLTIP',                # only the names, joined
+    'app.texts.JOB_STATUS',
+    'app.texts.JOB_RUNNING_LINE',
+    'app.texts.NAV_MORE_NAME',
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
     'tools.analyzer.texts.CSV_HEADER[1]',
