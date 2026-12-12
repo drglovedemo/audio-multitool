@@ -44,7 +44,7 @@ def test_sidebar_follows_the_page_and_playback(qtbot, window):
     version = next(label for label in window.tabs.buttons[-1].findChildren(QLabel)
                    if label.property('role') == 'version')
     settings_button = window.tabs.buttons[-1]                # beside the name, or in its tooltip when there is
-    assert version.text() == shown_version() and (version.isVisible() or settings_button.toolTip() == shown_version())
+    assert version.text() == shown_version() and (version.isVisible() or shown_version() in settings_button.toolTip())
     #                                                        # no room (the tests' font is very wide)
     for target in (panel.cover, panel.title_label):
         qtbot.waitUntil(lambda: panel.open_button.height() >= panel.cover.height())

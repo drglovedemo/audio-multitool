@@ -354,3 +354,11 @@ def test_the_version_on_the_settings_button_never_touches_its_name(qtbot):
     button.setText('  S')
     fit.fit()
     assert not version.isHidden() and button.toolTip() == ''
+    button.setToolTip('Shortcut: Ctrl+6')                       # the button's own tooltip is kept either way
+    button.setText('  ' + 'Configuración' * 3)
+    fit.fit()
+    fit.fit()
+    assert button.toolTip() == 'Shortcut: Ctrl+6\nv.8.4.0'
+    button.setText('  S')
+    fit.fit()
+    assert button.toolTip() == 'Shortcut: Ctrl+6'

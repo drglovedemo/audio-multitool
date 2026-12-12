@@ -5,6 +5,23 @@
 
 ## 12. Tests
 
+- v.8.4.0, Spanish (Mexico) translation started and the owner's button rule (`codex/spanish-language`). New
+  `tests/test_language.py` (33): every English text has a Spanish one with the same `{fields}`, none empty or left in
+  English (names on an allow-list), no Spanish-only names, switching and back, a missing text falls back to English and
+  is noted once, plurals, the computer's language list, the saved language used at the next start (sidebar, Settings
+  groups), Qt's own words in Spanish, the language step first on a first start (even with every program found) and with
+  Run setup again, the computer's language picked, a hidden start asking once shown, Settings → Language saving and
+  offering Restart now, Restart now starting a new copy (and doing nothing when the window stays open), the setup window
+  in Spanish with no cut-off buttons, the Settings button's version stepping aside. `tests/test_layout.py`'s 960×600
+  page checks now run in English and Spanish. `tests/test_controls.py`: every button kind has hover steps, only joined
+  buttons and the Windows window buttons lose their corners, every button in the window fades its hover look, the Switch
+  fades. Full Windows run: 1269 passed, 18 skipped. Checked by eye on Windows (real fonts, 960×600): the setup window's
+  two steps and Settings in both languages, the other-language case with Restart now; the sidebar's "Configuración"
+  touched the version number, now fixed. The test platform has no real fonts, so the sidebar names are not measured
+  automatically. `launch.start_new_copy` was tried for real on Windows (a detached pythonw copy started in Spanish
+  and loaded every part); not tried: clicking Restart now in the real window, the Mac by hand, hover fades by eye.
+  Start-up (Windows, `build_time` of the window, 8 runs each): about 5 ms more than `main` (~600 ms, ~1%), inside the
+  run-to-run spread; the computer's language is only looked up before a language is saved (~1.3 ms).
 - v.8.3.2, Windows window animations, fullscreen and frame outline. The focused run passed all 132 tests. New tests
   cover F11 from normal and maximized windows and interrupting the fullscreen fade with motion off. Native Windows
   checks at 100% and 150% scaling covered the maximize, minimize and restore commands, screen coverage, the saved
