@@ -58,7 +58,7 @@ class ToolError(QWidget):
         super().__init__()
         page(self)
         layout = QVBoxLayout(self)
-        layout.addWidget(label(f'The “{name}” tool could not be loaded. The other tools still work.', 'error', True))
+        layout.addWidget(label(texts.TOOL_LOAD_FAILED.format(name=name), 'error', True))
         text = QPlainTextEdit(details)
         text.setReadOnly(True)
         layout.addWidget(text, 1)
@@ -150,8 +150,8 @@ class Navigator(QObject):
         tab_focus(arrow)
         arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16)))
         arrow.setIconSize(QSize(16, 16))
-        arrow.setToolTip(menu_label or 'More')
-        arrow.setAccessibleName(f'{title}: {(menu_label or "more").lower()}')
+        arrow.setToolTip(menu_label or texts.NAV_MORE)
+        arrow.setAccessibleName(texts.NAV_MORE_NAME.format(title=title, what=(menu_label or texts.NAV_MORE).lower()))
         arrow.clicked.connect(lambda _=False: self.show_menu(index))
         inside.addStretch()
         inside.addWidget(arrow)
@@ -474,12 +474,12 @@ class MainWindow(QMainWindow):
         handler = getattr(widget, 'accept_files', None)
         if handler is None:
             self.sink.write(f'No tool “{target}” to receive {len(paths)} item(s).')
-            return 'That tool is not available, so the files were not added.'
+            return texts.FILES_NO_TOOL
         try:
             return handler(paths) or None
         except Exception:
             self.sink.write(traceback.format_exc())
-            return 'The files could not be added (the technical log under Activity says why).'
+            return texts.FILES_NOT_ADDED
 
     def _connect_player(self):
         """A Player that loaded can offer a sidebar panel and a floating mini player."""
@@ -517,7 +517,7 @@ class MainWindow(QMainWindow):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
         handler = getattr(self.tool_widgets.get('player'), 'play_files', None)
         if handler is None:
-            self.bottom_bar.show_message('The Player is not available, so the song cannot be played.', error=True)
+            self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONG, error=True)
             return
         try:
             handler(paths, now)
@@ -540,7 +540,7 @@ class MainWindow(QMainWindow):
             player.open_files(audio, more)
             self.show_tool('player')
         elif audio:
-            self.bottom_bar.show_message('The Player is not available, so the songs cannot be played.', error=True)
+            self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONGS, error=True)
         if other:
             refusal = self.bus.send('library', other, show=not audio)
             if refusal:
@@ -670,7 +670,7 @@ class MainWindow(QMainWindow):
         if missing:
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
         else:
-            self.bottom_bar.show_message('Ready', announce=False)
+            self.bottom_bar.show_message(texts.READY, announce=False)
 
     # ----- self-update (V7.45) -----
     def show_update_note(self):
@@ -808,7 +808,7 @@ class MainWindow(QMainWindow):
                 return
         active = [job for job in self.jobs.active() if job.ask_before_close]
         if active and not confirm(self, 'Audio Multitool',
-                                  f'{len(active)} job(s) are still running. Cancel them and close?'):
+                                  texts.CLOSE_QUESTION.format(count=len(active))):
             event.ignore()
             return
         self.jobs.cancel_all()
@@ -827,5 +827,5 @@ def install_excepthook(window: MainWindow):
     """Unexpected errors in the window are logged instead of closing the app."""
     def hook(kind, value, tb):
         window.sink.write(''.join(traceback.format_exception(kind, value, tb)))
-        window.bottom_bar.show_message(f'Unexpected error: {value} (details under Activity → Log)', error=True)
+        window.bottom_bar.show_message(texts.UNEXPECTED_ERROR.format(error=value), error=True)
     sys.excepthook = hook

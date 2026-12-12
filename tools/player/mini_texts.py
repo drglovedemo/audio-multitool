@@ -1,4 +1,6 @@
-"""Every text of the mini player (V7.55), in one place so they can be translated later. No Qt."""
+"""Every text of the mini player (V7.55), and the few words the Player's page shares with it (Play, Pause, Previous
+song…). English; the Spanish (Mexico) texts are in ``mini_texts_es_mx.py`` (``core.language``, v.8.4.0). No Qt."""
+from core import language
 
 WINDOW_TITLE = 'Mini player'             # not shown (no title bar, V7.65): screen readers and the system
 OPEN = 'Mini player'                     # the button next to Big view in the Player
@@ -20,3 +22,5 @@ FULL_WINDOW = 'Show the full window'
 CLOSE = 'Close the mini player'
 SHORTCUT = 'Shortcut: {keys}'            # second line of a tooltip
 TRAY = 'Mini player'                     # the tray icon's menu
+
+language.register(__name__)

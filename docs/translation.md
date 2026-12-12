@@ -54,10 +54,12 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Library & Tags (page, columns, statuses, editor, cover box, Save, Export for Apple Music / Spotify window and preview, messages `logic.py` raises, sidebar tooltip) | `tools/library/texts.py` |
 | File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message), the Details window (`core/details.py`), the cover picker (`core/album_form.py`), "Reset columns" (`core/columns.py`), the notes after files are added or refused (`core/bus.py` `busy_note`, `intake_note`) | `core/texts.py` |
 
-**Still English** (later sessions, section 6): Convert, BPM & Key and the Player with their popups, the Activity panel, the bottom bar's own
-messages ("Ready", "Unexpected error…"), the tray menu, the window's close question, the tool descriptions in the
-sidebar tooltips. Some Settings texts already use the Spanish names those will get (Actividad → Registro, Salir in
-the tray menu): keep them when translating those parts.
+| Convert (`tools/converter/texts.py`), BPM & Key (`tools/analyzer/texts.py`), Player (`tools/player/texts.py`, `mini_texts.py`) | each tool's own `texts.py` |
+| Media and encode messages (`core/media.py`, `core/encode.py`), job states and the Play / Add to queue note (`core/bus.py`) | `core/texts.py` |
+| Activity (job list, log tab), the bottom bar and pop-up message, the window's own messages, the close question, the tray menu | `app/texts.py` |
+
+**Still English on purpose:** OutputGuard's messages (`core/safety.py`: it protects the owner's files, so it is only touched
+with the owner's OK), the lines written to the log, the Library export report file, and the sound engine's log lines.
 
 **Shown as it comes (never translated):** output of external programs (ffmpeg, yt-dlp, pytest's summary line), system
 error texts inside a message (`{reason}`, `{error}`), and the output-folder problem from `core/safety.py`
@@ -125,9 +127,12 @@ names; … for "more follows"; Settings paths with → ("Configuración → Prog
 ## 6. Remaining sessions (one tool each)
 
 **Release hold (owner's decision, 11 December 2026):** v.8.4.0 is not released until every session below is done.
-Each session adds its lines to the v.8.4.0 CHANGELOG entry, keeps the version at 8.4.0, merges as usual once GitHub's
-tests pass, and does **not** release or offer "Release now". The last session (Activity, messages and tray) ends by
+Each session adds its lines to the v.8.4.0 CHANGELOG entry, keeps the version at 8.4.0, and does **not** release or offer "Release now". The last session (Activity, messages and tray) ends by
 offering the release.
+
+**One branch, no GitHub run until the end (owner, 12 December 2026):** sessions 3 to 6 all go on `codex/translation`,
+each pushed with `[skip ci]`; the local full test run is the check. Nothing merges into `main` until all four are done;
+then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them.
 
 Handoff prompt for each session (change the tool, its files and the number):
 
@@ -146,7 +151,7 @@ Task (session N of 6): translate <TOOL> (<FILES>) to Spanish (Mexico), following
   in both languages (the in_language fixture from tests/test_layout.py).
 - Follow the button rule in ARCHITECTURE.md section 11 for anything you touch.
 - Run the full suite; start the app in Spanish and check every state of the page at 960×600 by eye for cut-off text.
-Done = tests pass locally and on GitHub (Windows + macOS), merged per CLAUDE.md. Version stays 8.4.0: add lines to
+Done = tests pass locally; commit on `codex/translation` with `[skip ci]` (no merge until all sessions are done). Version stays 8.4.0: add lines to
 the v.8.4.0 CHANGELOG entry. Do NOT release and do not offer "Release now" (release hold) unless this is the last
 session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md lists the new files.
 ```
@@ -170,10 +175,28 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    Spanish does not widen the page past 960 px; Spanish labels were shortened where English fit and Spanish did not
    (see `FIELD_LABELS`, `CLEAR_META`, `REVERT`). Found, not fixed (session 1's shell): in Spanish the sidebar entry
    "Biblioteca y etiquetas" is cut off at the sidebar's width.
-3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page).
-4. **BPM & Key** (`tools/analyzer`).
+3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page): **done** (v.8.4.0). Notes for the next
+   tools: a choice that is saved or compared by its English name (preset "Advanced", rate control, "Preserve") keeps
+   that name as combo-box item data and only the shown words are texts (`PRESET_NAMES`, `MODE_NAMES`, `PRESERVE`);
+   `Columns(..., keys=COLUMN_KEYS)` as in Library; the messages of `core/encode.py` and `core/media.py` are
+   `ENCODE_*` / `MEDIA_*` in `core/texts.py` (so BPM & Key and the Player get them in Spanish too). A Spanish label
+   was shortened ("Muestreo (Hz)") so the format strip stays on one line at 1100 px; the page was checked by eye at
+   960×600 with files loaded, MP3 and Advanced.
+4. **BPM & Key** (`tools/analyzer`): **done** (v.8.4.0). Notes for the next tools: the BPM range combo box keeps the saved
+   name as item data (`RANGE_NAMES` only changes the shown words); a key stays "A minor" in `Result.key` and
+   `logic.shown_key` / `texts.KEY_MODES` translate it where it is shown, copied or saved; Copy and the CSV file follow
+   the language (`CSV_HEADER`), unlike Library's export report.
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
-   messages).
+   messages): **done** (v.8.4.0). `texts.py` holds everything but the mini player's words and the few the page shares
+   with it (`mini_texts.py`, now a registered texts module with `mini_texts_es_mx.py`). Equalizer presets keep their
+   English name as combo-box item data (`PRESET_NAMES` only changes what is shown), the repeat modes are keyed by
+   `logic.REPEAT_*`, a song's own error still starts with “name” in both languages (the page tells it from the sound
+   output's by that), and `ui.py`'s two class attributes the window reads (`sidebar_menu_label`, `mini_player_text`)
+   are properties so they follow the language. The sound engine's log lines stay English. Checked by eye at 960×600
+   with the equalizer open and in the big view. Not translated: `core/bus.py` `play_note` (session 6).
 6. **Activity, messages and tray** (`app/activity.py`, the bottom bar and pop-up messages, `app/window.py`'s remaining
    messages and close question, `app/tray.py`, `core/jobs.py` states, `core/safety.py` messages only with the owner's OK
-   since it is OutputGuard).
+   since it is OutputGuard): **done** (v.8.4.0), except `core/safety.py`, which was not touched (OutputGuard: it needs
+   the owner's OK first). A job's state stays English in the code (`core.jobs.DONE`…; `core.texts.JOB_STATES` gives the
+   shown words, used by Activity and the Details window), and the tool a job belongs to is translated for its
+   tooltip (`app.texts.JOB_TOOLS`). Play / Add to queue notes (`core.bus.play_note`) are Spanish for every tool.

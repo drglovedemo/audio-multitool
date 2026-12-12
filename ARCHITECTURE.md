@@ -40,9 +40,10 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 
 **Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
 source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
-built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons, the Download and Library & Tags
-tools; the other tool pages, Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
-the remaining sessions: `docs/translation.md`.
+built. Every page is translated: setup window, Settings, updates, `core` messages, sidebar, window buttons, the five tools,
+Activity, the bottom bar, the window's messages and the tray menu. Not translated on purpose: OutputGuard's messages (`core/safety.py`),
+log lines and anything for development (stays English). Approach, how-to, glossary and the history of the sessions:
+`docs/translation.md`.
 
 **External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
 cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
@@ -131,7 +132,7 @@ audio-multitool/
 │   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
 │   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
 │   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
-│   │                        notes after adding files (bus) (+ texts_es_mx.py)
+│   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
@@ -163,12 +164,13 @@ audio-multitool/
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
-│   ├── converter/
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
+│   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
-                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player,
+                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
 │                            and decoder
 │

@@ -1,0 +1,151 @@
+"""Spanish (Mexico) texts of the Convert tool: the same names and {fields} as ``texts.py`` (glossary and style:
+docs/translation.md section 5)."""
+from core.language import Plural
+
+TOOL_NAME = 'Convertir'
+
+# ----- the sidebar tooltip -----
+DESCRIPTION = ('Convierte audio (o el audio de un video) a MP3, AAC, FLAC, WAV, ALAC, Ogg, Opus, AIFF, WavPack o '
+               'cualquier formato que ofrezca FFmpeg.')
+
+# ----- the top row -----
+ADD_FILES = 'Agregar archivos…'
+ADD_FOLDER = 'Agregar carpeta…'
+REMOVE = 'Quitar'
+REMOVE_TIP = 'Quita de la lista los archivos seleccionados.'
+CLEAR = 'Vaciar'
+CLEAR_TIP = 'Vacía la lista. No se borra nada.'
+CAPABILITIES = 'Capacidades'
+CAPABILITIES_TIP = 'Todos los codificadores de audio y contenedores que ofrece tu FFmpeg.'
+
+# ----- the list -----
+COLUMNS = ('Archivo de origen', 'Flujo de audio', 'Estado / salida')
+LIST_NAME = 'Archivos por convertir'
+EMPTY_HINT = 'Agrega archivos de audio o video para convertir, o suéltalos en esta ventana.'
+ADD_FILES_TITLE = 'Agregar archivos de audio o video'
+MEDIA_FILTER = 'Archivos multimedia ({extensions});;Todos los archivos (*.*)'
+ADD_FOLDER_TITLE = 'Agregar los archivos de audio de esta carpeta (y sus subcarpetas)'
+STREAM_PROMPT = 'Este archivo tiene varios flujos de audio. Convertir:'
+STREAM_NAME = 'Flujo de audio por convertir'
+STREAM_MORE = '  (+{count} más)'
+
+# ----- the format strip -----
+FORMAT_NAME = 'Formato de salida'
+FIELD_PRESET = 'Convertir a'
+FIELD_MODE = 'Control de tasa'
+FIELD_BITRATE = 'Tasa de bits (kbps)'
+FIELD_BITS = 'Profundidad de bits PCM'
+FIELD_RATE = 'Muestreo (Hz)'
+FIELD_CHANNELS = 'Canales'
+ADVANCED_HEADING = 'Opciones avanzadas'
+FIELD_ENCODER = 'Codificador de audio'
+FIELD_CONTAINER = 'Contenedor'
+FIELD_EXTENSION = 'Extensión'
+PRESET_TIP = ('Elige un formato común, o Avanzado para usar cualquier codificador y contenedor que ofrezca FFmpeg.\n'
+              'Una conversión de prueba de un cuarto de segundo revisa la configuración antes del archivo completo.\n'
+              'La frecuencia de muestreo y los canales se conservan cuando el formato lo permite; los cambios se '
+              'avisan.')
+PRESERVE = 'Conservar'
+PRESET_NAMES = {'Advanced': 'Avanzado'}
+MODE_NAMES = {'Encoder default': 'Predeterminado del codificador', 'Bitrate (kbps)': 'Tasa de bits (kbps)',
+              'Quality': 'Calidad'}
+AMOUNT_QUALITY = 'Calidad'
+AMOUNT_QUALITY_RANGE = 'Calidad ({low} a {high}, {better} es mejor)'
+BETTER_LOWER = 'menor'
+BETTER_HIGHER = 'mayor'
+NOTE_QUALITY_RANGE = 'Rango de calidad de {encoder}: de {low} a {high} ({better}).'
+NOTE_LOWER_BETTER = 'menor es mejor'
+NOTE_HIGHER_BETTER = 'mayor es mejor'
+NOTE_BITRATE = 'Tasa de bits en kbps, por ejemplo 128, 192, 256 o 320.'
+
+# ----- problems with a setting (``logic.build_settings``) -----
+UNKNOWN_PRESET = 'Preajuste desconocido: “{name}”.'
+UNKNOWN_MODE = 'Control de tasa desconocido: “{name}”.'
+CHOOSE_ENCODER = 'Elige un codificador y un contenedor.'
+TYPE_EXTENSION = 'Escribe la extensión del archivo, por ejemplo mp3.'
+LABEL_RATE = 'La frecuencia de muestreo'
+LABEL_CHANNELS = 'Los canales'
+LABEL_BITRATE = 'La tasa de bits'
+LABEL_QUALITY = 'La calidad'
+MUST_BE_NUMBER = '{label} debe ser un número (o Conservar), no “{text}”.'
+TYPE_BITRATE = 'Escribe una tasa de bits en kbps, por ejemplo 192.'
+TYPE_QUALITY = 'Escribe un valor de calidad.'
+CHECK_SETTING = 'Revisa el ajuste marcado debajo de “Convertir a”.'
+CHECK_SETTINGS_TITLE = 'Revisa la configuración'
+
+# ----- the buttons under the list -----
+STATUS_CHECKING = 'Revisando FFmpeg…'
+RECHECK = 'Revisar FFmpeg otra vez'
+RECHECK_TIP = 'Busca FFmpeg otra vez, por ejemplo después de poner su ruta en Configuración.'
+OPEN_FOLDER = 'Abrir carpeta'
+OPEN_FOLDER_TIP = 'Abre la carpeta de los archivos convertidos de esta lista, o la carpeta “Converted”.'
+PLAY = 'Reproducir'
+PLAY_TIP = ('Reproduce los archivos convertidos en el Reproductor: los seleccionados, o todos (clic derecho para '
+            'Agregar a la cola).')
+SEND_TIP = ('Abre los archivos convertidos en Biblioteca y etiquetas: los de las filas seleccionadas, o todos. Solo '
+            'se envían los archivos que se ven en la lista.')
+SEND_SELECTED = 'Enviar selección a Biblioteca'
+SEND_ALL = 'Enviar todo a Biblioteca'
+COUNT_SUFFIX = ' ({count})'
+CANCEL = 'Cancelar'
+CONVERT = 'Convertir'
+CONVERT_COUNT = Plural('Convertir {count} archivo', 'Convertir {count} archivos')
+CONVERT_TIP = ('Convierte los archivos seleccionados en la carpeta “Converted”. Sin selección, todos los archivos '
+               'que aún no se han convertido con esta configuración.')
+PLAY_MENU = 'Reproducir'
+ADD_TO_QUEUE = 'Agregar a la cola'
+
+# ----- FFmpeg -----
+JOB_CHECK = 'Revisar los codificadores de FFmpeg'
+FFMPEG_NOT_CHECKED = ('No se pudo revisar FFmpeg. Pon su ruta en Configuración y presiona Revisar FFmpeg otra vez.')
+CAPABILITIES_TITLE = 'Capacidades de FFmpeg instalado'
+CAPABILITIES_AGAIN_TIP = 'Úsalo después de cambiar las rutas de los programas en Configuración.'
+CAPS_ENCODERS = 'Codificadores de audio'
+CAPS_CONTAINERS = 'Contenedores de archivo (no todos aceptan todos los códecs)'
+CAPS_DECODERS = 'Decodificadores instalados'
+
+# ----- adding files -----
+JOB_INSPECT = 'Revisar {count} elemento(s)'
+INSPECTED = 'Revisados {done} de {total}'
+ADDED_FILES = 'Se agregaron {count} archivo(s)'
+IN_LIST = ' {count} en la lista.'
+SKIPPED_TITLE = 'Archivos omitidos'
+NO_AUDIO = '{name} no tiene flujo de audio.'
+SKIP_NOT_FOUND = '{name} (no encontrado)'
+
+# ----- the row statuses (every variant of one status starts with the same word) -----
+STATUS_READY = 'Preparado'
+STATUS_WAITING = 'En espera'
+STATUS_CONVERTING = 'Convirtiendo'
+STATUS_CONVERTING_PERCENT = 'Convirtiendo {percent}%'
+STATUS_CONVERTING_UNKNOWN = 'Convirtiendo…'
+STATUS_DONE = 'Listo'
+STATUS_DONE_AS = 'Listo → {name}'
+STATUS_DONE_NOTES = 'Listo → {name}  ({notes})'
+STATUS_WARNING = 'Listo, con una advertencia'
+STATUS_WARNING_AS = 'Listo, con una advertencia → {name}: {warnings}'
+STATUS_WARNING_NOTES = 'Listo, con una advertencia → {name}: {warnings}  ({notes})'
+STATUS_FAILED = 'Falló'
+STATUS_FAILED_WITH = 'Falló: {error}'
+STATUS_CANCELLED = 'Cancelado'
+STATUS_NOT_CONVERTED = 'No se convirtió (cancelado)'
+
+# ----- the Details window -----
+DETAILS_TITLE = 'Detalles de la conversión'
+DETAILS_SAVED_AS = 'Guardado como: {path}'
+DETAILS_NOTES = 'Notas:'
+
+# ----- converting -----
+NOTHING_TO_PLAY = 'Aún no hay nada convertido para reproducir. Primero convierte los archivos.'
+ALL_CONVERTED = ('Todos los archivos de la lista ya están convertidos con esta configuración. Selecciona archivos '
+                 'para convertirlos otra vez.')
+JOB_PROGRESS = '{number} de {total}: {name}'
+JOB_DONE = 'Convertidos {done} de {total}'
+JOB_CONVERT = 'Convertir {count} archivo(s) a {extension}'
+CONVERTING_FILES = 'Convirtiendo {count} archivo(s)…'
+CONVERTED_INTO = 'Se convirtieron {count} archivo(s) en “{folder}”.'
+CONVERTED_FAILED = ' {count} fallaron (clic derecho en una fila → Detalles…).'
+STOPPED_CANCELLED = 'Cancelado'
+STOPPED_WITH = 'Detenido: {reason}'
+STOPPED_FAILED = 'el trabajo falló'
+STOPPED_SUMMARY = '{reason}: {saved} guardados, {failed} fallaron, {not_done} sin convertir.'

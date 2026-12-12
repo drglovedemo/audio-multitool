@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QStyle, QToolTip, QW
 
 from core import icons, theme
 from core.widgets import button
-from . import logic, mini_texts as T
+from . import logic, mini_texts as T, texts
 from .nowplaying import CoverView, LinesLabel
 
 SKIP_SECONDS = 5
@@ -41,7 +41,8 @@ class SeekSlider(QSlider):
         self.setRange(0, 0)
 
     def _describe(self, *_):
-        text = (f'{logic.time_text(self.value() / 1000)} of {logic.time_text(self.maximum() / 1000)}'
+        text = (texts.POSITION_OF.format(played=logic.time_text(self.value() / 1000),
+                                         length=logic.time_text(self.maximum() / 1000))
                 if self.maximum() > 0 else '')
         if text != self._spoken:                    # changes once a second, not with every little movement
             self._spoken = text

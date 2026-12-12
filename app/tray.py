@@ -7,6 +7,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from core.theme import app_icon
 
+from . import texts
+
 SETTING = 'close_to_tray'           # settings.json: True = the close button hides the window to the tray
 
 
@@ -23,12 +25,12 @@ class Tray:
         self.icon = QSystemTrayIcon(app_icon(), window)
         self.icon.setToolTip('Audio Multitool')
         self.menu = QMenu(window)
-        self.menu.addAction('Show Audio Multitool', window.bring_forward)
+        self.menu.addAction(texts.TRAY_SHOW, window.bring_forward)
         entry = getattr(window, 'mini_player_entry', lambda: None)()
         if entry is not None:                               # the mini player (V7.55), when the Player loaded
             self.menu.addAction(*entry)
         self.menu.addSeparator()
-        self.menu.addAction('Quit', window.quit_app)
+        self.menu.addAction(texts.TRAY_QUIT, window.quit_app)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._activated)
         self.icon.show()

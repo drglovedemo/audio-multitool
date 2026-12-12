@@ -9,7 +9,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.analyzer import logic, ui
+from tools.analyzer import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
@@ -71,7 +71,7 @@ def test_range_sorting_copy_and_csv(qtbot, tab, songs):
 
     tab.copy_results()
     lines = QApplication.clipboard().text().splitlines()
-    assert lines[0].split('\t') == logic.HEADER and lines[1].split('\t')[:4] == ['a.wav', '64', 'A minor', '8A']
+    assert lines[0].split('\t') == list(texts.CSV_HEADER) and lines[1].split('\t')[:4] == ['a.wav', '64', 'A minor', '8A']
 
     tab.save_csv()
     wait(qtbot, tab)

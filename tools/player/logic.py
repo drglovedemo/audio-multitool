@@ -15,6 +15,7 @@ from pathlib import Path
 from core import media, parallel, settings, tags
 from core.errors import MultitoolError
 
+from . import texts
 from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MIN_BANDS, MIN_FREQ
 
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
@@ -158,7 +159,7 @@ def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:
             outcome.folder = folder_of.get(path)
             tracks.append(outcome)
         elif isinstance(outcome, MultitoolError):
-            notes.append(f'{path.name} (cannot be played: {str(outcome).splitlines()[0][:120]})')
+            notes.append(texts.NOTE_CANNOT_PLAY.format(name=path.name, reason=str(outcome).splitlines()[0][:120]))
     return tracks, notes
 
 
