@@ -67,7 +67,7 @@ class ToolError(QWidget):
 class VersionFit(QObject):
     """The version on the Settings button never touches the button's name (v.8.4.0: "Configuración" is longer than
     "Settings", and a Mac's font is wider). With room it sits as before; short of room it moves closer to the button's
-    edge; still short, it hides there and the button's tooltip shows it (it is also in the window title and in
+    edge; still short, it hides there and the button's tooltip adds it (it is also in the window title and in
     Settings → Updates). Measured with the open page's semi-bold, the button's border, padding and icon (theme.QSS)."""
     MARGINS = (12, 6)               # px from the button's right edge: as before, then closer
     GAP = 6                         # px at least between the name and the version
@@ -92,7 +92,9 @@ class VersionFit(QObject):
         margin = next((m for m in self.MARGINS if name_end + self.GAP <= self.button.width() - m - width), None)
         self.version.setVisible(margin is not None)
         self.box.setContentsMargins(0, 0, margin if margin is not None else self.MARGINS[0], 0)
-        self.button.setToolTip('' if margin is not None else self.version.text())
+        # the button's own tooltip (its shortcut) stays; only the version's line comes and goes
+        lines = [line for line in self.button.toolTip().split('\n') if line and line != self.version.text()]
+        self.button.setToolTip('\n'.join(lines + ([] if margin is not None else [self.version.text()])))
 
 
 class Navigator(QObject):
