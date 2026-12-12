@@ -1,0 +1,300 @@
+"""Every owner-facing text of the Library & Tags tool (v.8.4.0): the page (``ui.py``), the Export for Apple Music /
+Spotify window (``export_ui.py``), the messages ``logic.py`` raises or shows, and the sidebar tooltip. English; the
+Spanish (Mexico) texts are in ``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code;
+``Plural`` texts pick their form from ``count``. The command line (``cli.py``) stays English.
+
+Tables are keyed so the code never compares a shown text: ``FIELD_LABELS`` / ``COLUMN_EXTRA`` by column key, the
+Explicit flag's two values by ``EXPLICIT_NAMES``. The track statuses are texts too (``STATUS_FAILED`` starts every
+"failed" variant, so ``startswith`` works in both languages). Genre names are tag values written into the files, so
+they are not translated (``logic.GENRES``), and neither are the lines of the export report file.
+"""
+from core import language
+from core.language import Plural
+
+TOOL_NAME = 'Library & Tags'            # as the busy note names it (the sidebar's own name is in app/texts.py)
+
+# ----- the sidebar tooltip -----
+DESCRIPTION = ('Edit tags and cover art (saved as copies), number and reorder tracks, '
+               'and export for Apple Music or Spotify.')
+
+# ----- table: column headers and the editor's field names (by key) -----
+FIELD_LABELS = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
+                'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
+                'explicit': 'Explicit'}
+COLUMN_EXTRA = {'file': 'File', 'cover': 'Cover', 'format': 'Format', 'status': 'Status'}
+EXPLICIT_NAMES = {'Explicit': 'Explicit', 'Clean': 'Clean'}        # the flag's two values, as shown
+NONE_TEXT = '(none)'
+MIXED_TEXT = 'Multiple values — unchanged'      # shown (not as a value) where the selected tracks differ
+NOT_APPLICABLE = 'n/a'                          # Explicit of a format that cannot hold it
+NOT_APPLICABLE_WMA = 'n/a (WMA)'
+TRACKS_NAME = 'Tracks'
+
+# ----- track statuses (the Status column) and cover labels -----
+STATUS_SAVED = 'Saved'
+STATUS_SAVED_TAGGED = 'Saved to Tagged'
+STATUS_FAILED = 'Failed'
+STATUS_UNSAVED = 'Unsaved'                      # short: the Status column is narrow
+COVER_REMOVED = 'Removed'
+COVER_NEW = 'New'
+COVER_YES = 'Yes'
+COVER_YES_COUNT = 'Yes ({count})'
+
+# ----- counts (top right, and a folder's row) -----
+TRACKS_COUNT = Plural('{count} track', '{count} tracks')
+SELECTED_COUNT = Plural('{count} selected', '{count} selected')
+UNSAVED_COUNT = Plural('{count} unsaved', '{count} unsaved')
+FAILED_COUNT = Plural('{count} failed', '{count} failed')
+IN_THE_LIST = Plural('{count} in the list.', '{count} in the list.')
+
+# ----- toolbar -----
+ADD_FILES = 'Add files…'
+ADD_FOLDER = 'Add folder…'
+ADD_FOLDER_TIP = 'Adds every audio file in the folder and its subfolders.'
+REMOVE = 'Remove'
+REMOVE_TIP = 'Take the selected files off the list (Delete key). Nothing is deleted.'
+CLEAR = 'Clear'
+CLEAR_TIP = 'Empty the list. Nothing is deleted.'
+SORT_BY_ALBUM = 'Sort by album'
+SORT_BY_ALBUM_TIP = ('Album artist, album, disc, then track number (or the number at the start '
+                     'of the filename).')
+REORDER = 'Reorder'
+REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers '
+               'follow: each album is numbered 1, 2, 3… in the order shown.')
+COLUMNS_BUTTON = 'Columns…'
+COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
+EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
+
+# ----- the editor -----
+EDITING = Plural('Editing {count} song', 'Editing {count} songs')
+SELECT_SONGS = 'Select songs to edit'
+NOT_SAVED_YET = '· {count} not saved yet'
+CHANGES_KEPT = '· changes are kept until you save'
+NUMBER_TRACKS = 'Number tracks'
+NUMBER_TRACKS_TIP = 'The selected rows, top to bottom, become track 1, 2, 3…'
+REVERT = 'Revert selected edits'
+REVERT_TIP = ('Forget every unsaved edit on the selected tracks: all fields, the cover and '
+              'Clear all metadata. Files already saved are not changed.')
+CLEAR_META = 'Clear all metadata…'
+GENRE_PRESETS_NAME = 'Genre presets'
+GENRE_PRESETS_TIP = 'Presets…: pick a common genre.'
+EXPLICIT_TIP = ('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
+                'store the iTunes advisory tag. WMA cannot hold it.')
+EDITED_TIP = 'Edited, not saved yet'
+EDITED_NAME = ', edited, not saved'             # screen readers, after the field's name
+MULTIPLE_NAME = ', multiple values'
+KEEP_INDIVIDUAL = 'Keep individual values'
+KEEP_INDIVIDUAL_TIP = 'Keep individual values: put back each track’s own value for this field.'
+
+# ----- the cover beside the editor -----
+COVER = 'Cover'
+NO_TRACK_SELECTED = 'No track selected'
+SET_COVER = 'Set…'
+SET_COVER_TIP = 'Choose a JPEG or PNG for the selected tracks.'
+REMOVE_COVER = 'Remove'
+REMOVE_COVER_TIP = 'Remove the cover from the selected tracks.'
+READING_COVER = 'Reading the cover…'
+COVER_REMOVED_CAPTION = 'Cover will be removed'
+COVER_NEW_CAPTION = 'New cover (unsaved)'
+COVER_EMBEDDED_CAPTION = 'Embedded cover'
+NO_COVER = 'No cover'
+PREVIEW_UNAVAILABLE = 'Preview unavailable'     # the caption
+PREVIEW_UNAVAILABLE_BOX = 'Preview\nunavailable'   # inside the picture's frame, on two lines
+FIRST_TRACK = 'First selected track: {caption}'
+
+# ----- the bottom row -----
+PLAY = 'Play'
+PLAY_TIP = ('Play the selected songs in the Player (right-click for Add to queue). '
+            'Plays the file as it is saved on disk, without unsaved edits.')
+SEND_TO_CONVERT = 'Send to Convert'
+SEND_TO_CONVERT_TIP = 'Open the selected files (or all) in Convert.'
+EXPORT_FOR = 'Export for'
+EXPORT_FOR_TIP = 'Export the selected files (or all) for Apple Music or Spotify.'
+EXPORT_APPLE_TIP = ('Saves your changes, then asks for a folder name, cover and Explicit.\n'
+                    'AAC 256 kbps .m4a (AAC files are copied without re-encoding) into a new folder in “Apple Export”. '
+                    'Uses the selected files (or all).')
+EXPORT_SPOTIFY_TIP = ('Saves your changes, then asks for a folder name, cover and Explicit.\n'
+                      'MP3 320 kbps (MP3 files are copied without re-encoding), ID3v2.3 tags and one square JPEG '
+                      'cover, into a new folder in “Spotify Export”.\nUses the selected files (or all).')
+CANCEL = 'Cancel'
+SAVE_SELECTED = 'Save selected'
+SAVE_ALL = 'Save all changes'
+SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
+
+# ----- the list's right-click menu -----
+MENU_PLAY = 'Play'
+MENU_QUEUE = 'Add to queue'
+MENU_REVEAL = 'Show in {manager}'
+MENU_REMOVE = 'Remove from list'
+
+# ----- adding files -----
+ADD_AUDIO_FILES = 'Add audio files'
+ADD_FOLDER_TITLE = 'Add every audio file in this folder (and subfolders)'
+AUDIO_FILES = 'Audio files'
+ALL_FILES = 'All files'
+JOB_READ = Plural('Read {count} item(s)', 'Read {count} item(s)')       # the job's title (Activity)
+READING_OF = 'Reading {number} of {total}'
+READ_DONE = Plural('Read {count} file(s)', 'Read {count} file(s)')
+READ_DONE_SKIPPED = Plural('Read {count} file(s), skipped {skipped}', 'Read {count} file(s), skipped {skipped}')
+READING_TAGS = 'Reading tags…'
+ADD_CANCELLED = 'Adding files was cancelled. Nothing was added.'
+ADD_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
+UNKNOWN_PROBLEM = 'unknown problem'
+SKIPPED_TITLE = 'Skipped files'
+SKIPPED_BODY = Plural('Skipped {count} file(s):\n\n{listing}', 'Skipped {count} file(s):\n\n{listing}')
+SKIPPED_MORE = '\n…and {count} more'
+SKIP_NOT_FOUND = '{name} (not found)'
+SKIP_UNSUPPORTED = '{name} (unsupported type)'
+SKIP_REASON = '{name} ({reason})'
+
+# ----- removing, clearing, ordering -----
+REMOVE_TITLE = 'Remove from list'
+REMOVE_CONFIRM = Plural('{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.',
+                        '{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.')
+CLEAR_TITLE = 'Clear list'
+CLEAR_CONFIRM = ('Discard unsaved tag and cover changes and clear the list? '
+                 'Files on disk are not deleted.')
+CLEARED = 'Cleared the list. No files were deleted.'
+REORDER_ON = ('Reorder mode: drag the selected rows, or press {key}+Up/Down. '
+              'Tracks move inside their folder. Track numbers follow.')
+REORDER_OFF = 'Reorder mode off.'
+CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the tracks '
+               'that were added one by one).')
+
+# ----- editing -----
+NUMBERED = 'Numbered {count} track(s). Save to write them.'
+CLEAR_META_TITLE = 'Clear all metadata'
+CLEAR_META_CONFIRM = ('Clear ALL metadata from {count} selected track(s)?\n\nTitles, artists, '
+                      'Explicit flags, artwork and every other tag are removed. The audio is kept.\n\n'
+                      'Nothing happens until you click Save, and your originals are never changed.')
+CLEAR_META_QUEUED = 'Metadata removal queued for {count} track(s). Click Save to apply.'
+CHOOSE_COVER_ART = 'Choose cover art'
+COVER_FILTER = 'Images (*.jpg *.jpeg *.png)'
+COVER_ART_TITLE = 'Cover art'
+COVER_QUEUED = 'Cover queued for {count} track(s). Save (or export) to use it.'
+
+# ----- saving -----
+NOTHING_TO_SAVE = 'Nothing to save.'
+JOB_SAVE = 'Save {count} file(s)'
+SAVE_PROGRESS = 'Saved {done} of {total}: {name}'
+SAVE_DONE = 'Saved {count}'
+SAVE_DONE_FAILED = 'Saved {count}, {failed} failed'
+SAVING = 'Saving {count} file(s)…'
+SAVE_STOPPED = 'Saving was cancelled or failed after {count} file(s); files not yet saved keep their edits.'
+SAVE_RESULT = ('Saved {done} of {total} file(s) to “{folder}” (or updated the '
+               'app’s own files). {failed} failed.')
+EXPORT_SAVE_FAILED_TITLE = 'Some changes were not saved'
+EXPORT_SAVE_FAILED = ('These files could not be saved, so they will not be exported:\n\n{errors}\n\n'
+                      'Export the other files?')
+SAVE_ERRORS_TITLE = 'Save errors'
+SAVE_ERRORS = 'These files were NOT saved:\n\n{errors}'
+
+# ----- exporting (the page's side of it) -----
+ADD_FILES_FIRST = 'Add some files first.'
+EXPORT_CANCELLED_EDITS = Plural('{target} export cancelled. Nothing was saved; your {count} unsaved edit(s) are '
+                                'still here.', '{target} export cancelled. Nothing was saved; your {count} unsaved '
+                                'edit(s) are still here.')
+EXPORT_CANCELLED = '{target} export cancelled. Nothing was saved.'
+EXPORT_STOPPED = '{target} export stopped: none of the ticked files could be saved.'
+EXPORT_JOB = '{target} export: {name} ({count})'
+EXPORT_PROGRESS = '{number} of {total}: {name}'
+EXPORT_DONE = 'Exported {count}'
+EXPORT_DONE_FAILED = 'Exported {count}, {failed} failed'
+EXPORTING = 'Exporting {count} file(s) for {target} into “{name}”…'
+EXPORT_CANCELLED_EARLY = '{target} export cancelled before any file was finished.'
+EXPORT_FAILED = '{target} export failed: {reason}'
+EXPORT_CANCELLED_RESULT = ('{target} export cancelled: {done} exported into “{where}”, {failed} failed, '
+                           '{left} not exported. Report: {report}')
+EXPORT_RESULT = '{target}: exported {done} into “{where}”, failed {failed}. Report: {report}'
+BOX_TITLE = '{target} export'
+BOX_TITLE_CANCELLED = '{target} export cancelled'
+BOX_CANCELLED = 'Cancelled. {done} file(s) were finished and kept in “{where}”; {left} were not exported.'
+BOX_DONE = 'Exported {done} file(s) to “{where}”.'
+BOX_FAILED = '{count} failed:'
+BOX_SPOTIFY_EXPLICIT = 'The Explicit tag was written, but Spotify won’t show an E badge for local files.'
+OPEN_EXPORT_FOLDER = 'Open export folder'
+OPEN_REPORT = 'Open report'
+
+# ----- Play, Send to Convert, closing -----
+SELECT_TO_PLAY = 'Select the songs to play first.'
+PLAY_UNSAVED = Plural('It plays the saved file; {count} unsaved edit not included.',
+                      'It plays the saved file; {count} unsaved edits not included.')
+UNSAVED_EDITS_TITLE = 'Unsaved edits'
+UNSAVED_FOR_CONVERT = Plural('{count} of the tracks to convert have unsaved edits. Convert works from the files on '
+                             'disk, so those edits are only included if they are saved first.',
+                             '{count} of the tracks to convert have unsaved edits. Convert works from the files on '
+                             'disk, so those edits are only included if they are saved first.')
+SAVE_AND_SEND = 'Save edits and send'
+SEND_SAVED = 'Send saved files'
+SENT_TO_CONVERT = Plural('Sent {total} file(s) to Convert as they are on disk; {count} unsaved edit not included.',
+                         'Sent {total} file(s) to Convert as they are on disk; {count} unsaved edits not included.')
+UNSAVED_CHANGES_TITLE = 'Unsaved changes'
+CLOSE_CONFIRM = Plural('{count} file(s) in Library & Tags have unsaved changes. Close anyway?',
+                       '{count} file(s) in Library & Tags have unsaved changes. Close anyway?')
+
+# ----- the Export for Apple Music / Spotify window -----
+EXPORT_WINDOW_TITLE = 'Export for {target}'
+NAME_HEADING = 'Album or folder name'
+NAME_PLACEHOLDER = 'Name of the new folder for this export'
+TRACKS_HEADING = 'Tracks'
+TRACKS_SELECTED = Plural('{count} of {total} track(s) selected', '{count} of {total} track(s) selected')
+SELECT_ALL = 'Select all'
+SELECT_ALL_NAME = 'Select all tracks to export'
+SELECT_NONE = 'Select none'
+SELECT_NONE_NAME = 'Select no tracks to export'
+TRACKS_TO_EXPORT_NAME = 'Tracks to export'
+TRACKS_TO_EXPORT_TIP = 'Ticked tracks are exported, in this order (change the order in the list behind).'
+COVER_OPTIONAL = 'Cover (optional)'
+MARK_EXPLICIT = 'Mark as Explicit'
+CHECKING_FILES = 'Checking the files…'
+PREVIEW_NAME = 'What the export will do'
+FORMAT_LINE = 'Format: {format}'
+EXPORT_BUTTON = 'Export for {target}'
+SAVE_AND_EXPORT = 'Save edits and export'
+SAVED_IN = 'Saved in a new folder: {path}'
+SAVED_IN_EXISTS = '  (“{name}” already exists, so a new folder is made next to it)'
+EVERY_EXPORT = 'Every export gets its own new folder in {parent}'
+NO_ALBUM_TAG = '{count} song(s) have no Album tag: they get this name as their album.'
+TICKED_UNSAVED = ('{count} ticked track(s) have unsaved edits. They are saved (into “{folder}”, '
+                  'or the app’s own copy) when you export; unticked tracks are not saved. Cancel saves '
+                  'nothing.')
+FORMATS = {
+    'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
+    'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
+}
+COVER_NOTES = {
+    'apple': 'Embedded in every exported song. Without one, each song keeps its own cover.',
+    'spotify': 'Embedded in every exported song, cropped to a centred square of at most 1000 px. '
+               'Without one, each song keeps its own cover.',
+}
+EXPLICIT_TIPS = {
+    'apple': 'Unticked: each song keeps its own Explicit setting. Apple Music shows the E badge.',
+    'spotify': 'Unticked: each song keeps its own Explicit setting. The tag is written for other players, but '
+               'Spotify never shows an E badge for local files.',
+}
+
+# ----- the export preview (before anything is written) -----
+PREVIEW_ALL_COPIED = Plural('All {count} are already {kind}: they are copied as they are and keep their current '
+                            'quality ({bitrate} kbps is not applied).',
+                            'All {count} are already {kind}: they are copied as they are and keep their current '
+                            'quality ({bitrate} kbps is not applied).')
+PREVIEW_SOME_COPIED = Plural('{copied} of {total} are already {kind}: they are copied as they are and keep their '
+                             'current quality. The other {count} becomes {kind} {bitrate} kbps.',
+                             '{copied} of {total} are already {kind}: they are copied as they are and keep their '
+                             'current quality. The other {count} become {kind} {bitrate} kbps.')   # count = the others
+PREVIEW_NOT_CARRIED = 'Not carried over (no place for them in the export): {listed}.'
+PREVIEW_SONGS = Plural('{name} ({count} song)', '{name} ({count} songs)')
+
+# ----- messages logic.py raises (shown in the status line, the results box or Details) -----
+NO_LONGER_EXISTS = '{name} no longer exists.'
+COVER_CHECK_FAILED = '{name}: cover art check failed ({found} picture(s), expected {expected}).'
+AUDIO_CHANGED = '{name}: the audio changed while writing tags, so nothing was saved.'
+COVER_UNREADABLE = 'The cover image could not be read.'
+NO_AUDIO_STREAM = '{name}: no audio stream found.'
+WRONG_CODEC = '{name}: output is {found}, not {expected}.'
+LENGTH_CHANGED = ('{name}: decoded length changed ({before:.3f} s → '
+                  '{after:.3f} s), so the export was discarded.')
+WRONG_COVER_COUNT = '{name}: expected {expected} cover, found {found}.'
+NOT_ID3V23 = '{name}: tags were not written as ID3v2.3.'
+NAME_THE_FOLDER = 'Give the export folder a name.'
+
+language.register(__name__)

@@ -14,6 +14,7 @@ from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QMenu, QPlainTextEdit, QTableWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
+from . import texts
 from .widgets import add_shortcut, button, keep_until_closed, label
 
 KEYS = 'Ctrl+I'          # ⌘I on a Mac (as Finder's Get Info), Ctrl+I on Windows: Details of the row that has the focus
@@ -40,13 +41,13 @@ class DetailsDialog(QDialog):
         self.body = QPlainTextEdit(details)
         self.body.setReadOnly(True)
         self.body.setTextInteractionFlags(SELECTABLE)
-        self.body.setAccessibleName('Details')
+        self.body.setAccessibleName(texts.DETAILS)
         self.body.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
         self.body.setVisible(bool(details))
         layout.addWidget(self.body, 1)
 
         row = QHBoxLayout()
-        self.copy_button = button('Copy details', self.copy, None, 'Copy everything shown here, to paste it elsewhere.')
+        self.copy_button = button(texts.COPY_DETAILS, self.copy, None, texts.COPY_DETAILS_TIP)
         row.addWidget(self.copy_button)
         row.addStretch()
         self.action_button = None
@@ -54,7 +55,7 @@ class DetailsDialog(QDialog):
             text, run = action
             self.action_button = button(text, lambda: (self.accept(), run()), 'primary')
             row.addWidget(self.action_button)
-        close = button('Close', self.reject)
+        close = button(texts.CLOSE, self.reject)
         close.setDefault(action is None)
         row.addWidget(close)
         layout.addLayout(row)
@@ -67,8 +68,8 @@ class DetailsDialog(QDialog):
 
     def copy(self):
         QGuiApplication.clipboard().setText(self.text())
-        self.copy_button.setText('Copied')
-        self.copy_button.setAccessibleName('Details copied')
+        self.copy_button.setText(texts.COPIED)
+        self.copy_button.setAccessibleName(texts.COPIED_NAME)
 
 
 def show_details(parent: QWidget | None, title: str, summary: str, details: str = '',
@@ -89,7 +90,7 @@ def add_details_key(view: QWidget, slot):
 
 def add_details_action(menu: QMenu, slot) -> QAction:
     """The "Details…" entry of a right-click menu, showing its key."""
-    action = QAction('Details…', menu)
+    action = QAction(texts.DETAILS_MENU, menu)
     action.setShortcut(QKeySequence(KEYS))
     action.triggered.connect(slot)
     menu.addAction(action)
@@ -104,7 +105,7 @@ def job_text(job) -> tuple[str, str]:
     parts = [message] if message and message != job.state else []
     lines = job.lines()
     if lines:
-        parts.append('What this job wrote to the log:\n' + '\n'.join(lines))
+        parts.append(texts.JOB_LOG_HEADING + '\n' + '\n'.join(lines))
     return summary, '\n\n'.join(parts)
 
 

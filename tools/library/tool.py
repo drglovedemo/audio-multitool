@@ -1,10 +1,11 @@
 from core.toolkit import ToolSpec
 
+from . import texts
+
 TOOL = ToolSpec(
     id='library',
     title='Library & Tags',
     order=20,
     widget='tools.library.ui:LibraryTab',
-    description='Edit tags and cover art (saved as copies), number and reorder tracks, '
-                'and export for Apple Music or Spotify.',
+    description=texts.DESCRIPTION,        # in the language in use: tool.py is read after the language is chosen
 )

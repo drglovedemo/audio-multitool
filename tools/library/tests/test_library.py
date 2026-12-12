@@ -14,7 +14,7 @@ from conftest import FORMATS, ffmpeg, snapshot
 from core import media, safety, tags
 from core.errors import TagError
 from core.proc import CancelToken
-from tools.library import logic
+from tools.library import logic, texts
 
 ALL = list(FORMATS)
 
@@ -177,9 +177,9 @@ def test_remove_cover_only(sources, guard):
     t = track(sources / 'tone.flac')
     logic.set_cover([t], (sources / 'red.jpg').read_bytes())
     logic.apply_saved(t, logic.save_track(t, guard))
-    assert logic.cover_label(t) == 'Yes'
+    assert logic.cover_label(t) == texts.COVER_YES
     logic.remove_cover([t])
-    assert logic.cover_label(t) == 'Removed' and logic.preview_cover(t)[0] is None
+    assert logic.cover_label(t) == texts.COVER_REMOVED and logic.preview_cover(t)[0] is None
     saved = logic.save_track(t, guard)
     assert saved.cover_count == 0 and saved.fields['title'] == 'Fixture Title'
 

@@ -41,6 +41,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - The app icon on a Mac was drawn too big: the dark square filled the whole icon, while macOS leaves an empty
   margin round every icon. It now has the usual margin in the Dock and in the app's icon file (Windows is unchanged).
   Remake the Mac app (`python -m app.shortcut`) to get the new icon file.
+- Library & Tags is in Spanish too: the toolbar, the table's columns and statuses, the editor, the cover box, the Save
+  and Export buttons, every message and question, the Export for Apple Music / Spotify window (with its preview of
+  what will happen) and the tool's tooltip. The Details window (right-click → Details…) and the cover picker used by
+  Download as album and the exports are in Spanish as well, and so are the short notes after adding files ("Added 3
+  files…", "…is busy"), which Convert and BPM & Key use too. The lines written inside the export report file, the
+  genre names (they are written into your files' tags) and the "Sent … to the Player" note stay in English for now.
+- In Spanish the editor's cover caption wraps instead of making the page wider than a small window, and a few labels
+  are short on purpose ("Artista álbum", "Deshacer", "Borrar metadatos…") so Library & Tags fits a 960 px window
+  without sideways scrolling. Which columns you hid is still remembered when you change language.
 
 ## v.8.3.0 — 11 December 2026
 
