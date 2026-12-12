@@ -199,6 +199,15 @@ TOOL_LOAD_FAILED = 'No se pudo cargar la herramienta “{name}”. Las demás he
 NAV_MORE = 'Más'
 NAV_MORE_NAME = '{title}: {what}'
 READY = 'Listo'
+# Problemas con el archivo de ajustes (core.settings.Settings.problem), se muestran una vez después de iniciar
+SETTINGS_DAMAGED = ('Tu archivo de ajustes estaba dañado, así que Audio Multitool inició con los ajustes estándar. '
+                    'El archivo anterior se guardó como «{name}» en la misma carpeta.')
+SETTINGS_DAMAGED_NOT_KEPT = ('Tu archivo de ajustes estaba dañado y no se pudo apartar, así que Audio Multitool inició '
+                             'con los ajustes estándar y esta vez no guardará cambios. Cierra la app y revisa el '
+                             'archivo «{name}».')
+SETTINGS_UNREADABLE = ('Tu archivo de ajustes no se pudo leer en este momento (quizá otro programa lo está usando), '
+                       'así que Audio Multitool inició con los ajustes estándar y esta vez no guardará cambios. '
+                       'Cierra la app y ábrela de nuevo.')
 FILES_NO_TOOL = 'Esa herramienta no está disponible, así que no se agregaron los archivos.'
 FILES_NOT_ADDED = 'No se pudieron agregar los archivos (el registro técnico en Actividad dice por qué).'
 PLAYER_UNAVAILABLE_SONG = 'El Reproductor no está disponible, así que no se puede reproducir la canción.'

@@ -106,7 +106,9 @@ Downloaded by Python, the programs get no quarantine mark (Mac) or "downloaded f
 Gatekeeper and SmartScreen do not ask; a virus scanner still sees them when they first start.
 
 **Licences:** the app does not hand out these programs; each install downloads them from their publisher onto the
-user's computer, as a browser download would (GPL builds of ffmpeg included). Nothing is added to the app's zip.
+user's computer, as a browser download would (GPL builds of ffmpeg included). Nothing of them is added to the app's zip.
+What the zip does carry: `LICENSE` (GPL-3.0) and `THIRD-PARTY-NOTICES.md` (the libraries inside and their licences), added by
+`recipe.licence_datas()` in `packager/audio_multitool.spec`.
 
 **Trying it as a new user on Windows** (the owner's PC has all three programs on PATH, so normally no window opens):
 quit the app (tray → Quit); in PowerShell run

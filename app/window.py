@@ -368,6 +368,7 @@ class MainWindow(QMainWindow):
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
+        QTimer.singleShot(400, self.report_settings_problem)      # after the "Ready" of check_programs
         self.settings_page.installs.changed.connect(self.check_programs)
         self.settings_page.restart_wanted.connect(self.restart_app)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
@@ -671,6 +672,23 @@ class MainWindow(QMainWindow):
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
         else:
             self.bottom_bar.show_message(texts.READY, announce=False)
+
+    def report_settings_problem(self):
+        """Once after start-up: say plainly if settings.json was damaged or unreadable (core.settings.load), in the
+        bottom bar (or the corner pop-up) and in the Activity log, which keeps it."""
+        problem = self.settings.problem
+        if not problem:
+            return
+        kind, kept, detail = problem
+        if kind == 'damaged' and kept is not None:
+            text = texts.SETTINGS_DAMAGED.format(name=kept.name)
+        elif kind == 'damaged':
+            text = texts.SETTINGS_DAMAGED_NOT_KEPT.format(name=self.settings.path.name)
+        else:
+            text = texts.SETTINGS_UNREADABLE
+        self.settings.problem = None
+        self.bottom_bar.show_message(text, error=True)
+        self.sink.write(f'{text} ({detail})')
 
     # ----- self-update (V7.45) -----
     def show_update_note(self):

@@ -10,7 +10,7 @@ from packager import recipe  # noqa: E402
 
 IS_MAC = sys.platform == 'darwin'
 
-a = Analysis([str(ROOT / 'run.pyw')], pathex=[str(ROOT)], hiddenimports=recipe.app_modules(),
+a = Analysis([str(ROOT / 'run.pyw')], pathex=[str(ROOT)], hiddenimports=recipe.app_modules(), datas=recipe.licence_datas(),
              excludes=recipe.EXCLUDES, noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=recipe.NAME, console=False, upx=False,

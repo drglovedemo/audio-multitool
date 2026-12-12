@@ -181,3 +181,16 @@ def test_the_start_check_finds_every_part_of_the_app(qtbot):
 def test_the_source_version_passes_the_start_check():
     data, seconds = check.run_once(check.command(None))
     assert check.problems(data) == [] and 0 < seconds < check.TIMEOUT_S
+
+
+def test_the_licence_files_exist_and_go_into_the_packaged_app():
+    """GPL: the licence text travels with every copy. LICENSE is GPL-3.0 (mutagen is GPL-2.0-or-later, which fits)."""
+    from packager import recipe
+    for name in recipe.LICENCE_FILES:
+        assert (recipe.ROOT / name).is_file(), name
+    text = (recipe.ROOT / 'LICENSE').read_text(encoding='utf-8')
+    assert 'GNU GENERAL PUBLIC LICENSE' in text and 'Version 3, 29 June 2007' in text
+    datas = recipe.licence_datas()
+    assert [Path(source).name for source, _folder in datas] == list(recipe.LICENCE_FILES)
+    assert 'GPL-3.0' in (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
+    assert 'datas=recipe.licence_datas()' in (recipe.ROOT / 'packager' / 'audio_multitool.spec').read_text('utf-8')
