@@ -14,8 +14,13 @@ from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.downloader import logic, ui
+from tools.downloader import logic, texts, ui
 from tools.downloader.album_ui import AlbumDialog
+
+
+def locked() -> str:
+    """The plain message for a locked browser sign-in database, in the language in use."""
+    return texts.COOKIE_ERRORS['locked'].format(setting=texts.BROWSER_SETTING)
 
 THIS_FILE = Path(__file__)          # a file that exists, standing in for a downloaded song
 
@@ -30,10 +35,10 @@ def test_run_summary_never_makes_failures_look_like_success():
     assert logic.run_summary(0, 0, 0) == 'Nothing was saved.'
 
 
-def test_sign_in_problems_are_recognised_by_the_setting_they_name():
-    assert logic.is_sign_in_problem(logic.COOKIE_LOCKED)
-    assert all(logic.is_sign_in_problem(message) for _a, _b, message in logic.COOKIE_ERRORS)
-    assert not logic.is_sign_in_problem('Private video')
+def test_sign_in_problems_are_recognised_by_the_setting_they_name(in_language):
+    messages = [logic.cookie_error(f'{first} {second}') for first, second, _key in logic.COOKIE_ERRORS]
+    assert len(messages) == 6 and all(logic.is_sign_in_problem(message) for message in messages)
+    assert not logic.is_sign_in_problem(texts.ERRORS['private'])
 
 
 @pytest.fixture
@@ -56,7 +61,7 @@ def run(qtbot, tab, urls):
 def test_a_mixed_run_counts_downloads_failures_and_skips(qtbot, tab, monkeypatch):
     outcomes = {
         'https://site/a': logic.Result('https://site/a', files=[THIS_FILE, THIS_FILE]),
-        'https://site/b': logic.Result('https://site/b', errors=['Private video', logic.COOKIE_LOCKED]),
+        'https://site/b': logic.Result('https://site/b', errors=['Private video', locked()]),
         'https://site/c': logic.Result('https://site/c', skipped=3),
     }
     monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: outcomes[request.url])
@@ -89,7 +94,7 @@ def test_a_long_sign_in_error_is_readable_in_details_and_sign_in_data_stays_hidd
     run(qtbot, tab, ['https://site/song'])
     dialog = tab.show_row_details(tab.url_rows[0])
     text = dialog.text()
-    assert logic.COOKIE_LOCKED in text                    # the whole message, no hovering or wider column needed
+    assert locked() in text                    # the whole message, no hovering or wider column needed
     assert 'https://site/song' in text
     assert dialog.action_button.text() == 'Open Settings'
     shown = []
@@ -121,13 +126,13 @@ def test_details_key_opens_the_current_row(qtbot, tab, monkeypatch):
 def test_album_links_that_cannot_be_read_are_explained_inside_the_album_window(qtbot, tab):
     def failing(urls, **kw):
         kw['log']('yt-dlp said: HTTP Error 403')
-        raise MultitoolError(f'The links could not be read. {logic.COOKIE_LOCKED}')
+        raise MultitoolError(f'The links could not be read. {locked()}')
 
     dialog = AlbumDialog(tab, tab.ctx, ['https://site/set'], lister=failing)
     qtbot.addWidget(dialog)
     qtbot.waitUntil(lambda: dialog.details_button.isVisibleTo(dialog), timeout=10000)
     assert dialog.status.text() == 'The links could not be read.' and 'Activity' not in dialog.status.text()
-    assert logic.COOKIE_LOCKED in dialog.problems.text()
+    assert locked() in dialog.problems.text()
     shown = dialog.show_problem_details()
     assert shown.parent() is dialog                       # on top of the album window, not behind it
     assert 'HTTP Error 403' in shown.text() and shown.action_button.text() == 'Open Settings'
@@ -201,3 +206,15 @@ def test_clear_list_is_greyed_out_while_downloading_and_a_busy_library_is_report
     tab.ctx.bus.receiver = lambda target, paths: 'Library & Tags is busy. No files were added; try again when it finishes.'
     tab.send_to_library()
     assert tab.summary.text().startswith('Library & Tags is busy') and tab.summary.property('role') == 'error'
+
+
+def test_the_summary_statuses_and_errors_follow_the_language(in_language):
+    """English and Spanish: the same facts, in the language in use (the row statuses are the words the code compares)."""
+    summary = logic.run_summary(8, 3, 2)
+    assert summary == ('8 downloaded, 2 failed, 3 skipped (downloaded before).' if in_language == 'en'
+                       else '8 descargadas, 2 fallidas, 3 omitidas (ya descargadas antes).')
+    assert logic.Item().status == texts.STATUS_WAITING
+    assert logic.friendly_error('ERROR: [youtube] x: Private video') == texts.ERRORS['private']
+    assert texts.STATUS_SKIPPED_HISTORY.startswith(texts.STATUS_SKIPPED)
+    assert texts.STATUS_DONE_SET_COVER.startswith(texts.STATUS_DONE) and texts.STATUS_SAME_COVER_AS.startswith(texts.STATUS_SAME_COVER)
+    assert logic.run_summary(1, 0, 1) == texts.SUMMARY_DOWNLOADED.format(count=1) + ', ' + texts.SUMMARY_FAILED.format(count=1) + '.'

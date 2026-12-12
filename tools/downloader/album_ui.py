@@ -11,7 +11,8 @@ from core.details import job_text, show_details
 from core.toolkit import Context
 from core.widgets import button, label, set_role
 
-from . import logic
+from . import logic, texts
+
 
 class _Relay(QObject):
     progress = Signal(int, int)       # links read, links in total
@@ -36,46 +37,46 @@ class AlbumDialog(QDialog):
         self.audio_rule = audio_rule
         self.listings: list[logic.Listing] = []
         self._name_edited = False
-        self.setWindowTitle('Download as album')
+        self.setWindowTitle(texts.ALBUM_TITLE)
         self.resize(720, 640)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
 
-        name_label = label('Album name', 'section')
+        name_label = label(texts.ALBUM_NAME, 'section')
         layout.addWidget(name_label)
         self.name = QLineEdit()
         name_label.setBuddy(self.name)
-        self.name.setAccessibleName('Album name')
-        self.name.setPlaceholderText('Album name (also the name of its folder)')
+        self.name.setAccessibleName(texts.ALBUM_NAME)
+        self.name.setPlaceholderText(texts.ALBUM_NAME_PLACEHOLDER)
         self.name.textEdited.connect(self._name_changed)
         layout.addWidget(self.name)
         self.where = label('', 'dim', wrap=True)
         layout.addWidget(self.where)
 
         heading = QHBoxLayout()
-        tracks_label = label('Tracks', 'section')
+        tracks_label = label(texts.TRACKS, 'section')
         heading.addWidget(tracks_label)
-        self.status = label(f'Reading {len(self.urls)} link(s)…', 'dim')
+        self.status = label(texts.READING_LINKS.format(count=len(self.urls)), 'dim')
         heading.addWidget(self.status, 1)
-        self.all_button = button('Select all', lambda: self._check_all(True), 'ghost')
-        self.none_button = button('Select none', lambda: self._check_all(False), 'ghost')
-        self.up_button = button('Move up', lambda: self._move(-1), 'ghost', 'Move the selected track up.')
-        self.down_button = button('Move down', lambda: self._move(1), 'ghost', 'Move the selected track down.')
-        for widget, words in ((self.all_button, 'Select all tracks for the album'),
-                              (self.none_button, 'Select no tracks for the album'),
-                              (self.up_button, 'Move the selected track up'),
-                              (self.down_button, 'Move the selected track down')):
+        self.all_button = button(texts.SELECT_ALL, lambda: self._check_all(True), 'ghost')
+        self.none_button = button(texts.SELECT_NONE, lambda: self._check_all(False), 'ghost')
+        self.up_button = button(texts.MOVE_UP, lambda: self._move(-1), 'ghost', texts.MOVE_UP_TIP)
+        self.down_button = button(texts.MOVE_DOWN, lambda: self._move(1), 'ghost', texts.MOVE_DOWN_TIP)
+        for widget, words in ((self.all_button, texts.SELECT_ALL_NAME),
+                              (self.none_button, texts.SELECT_NONE_NAME),
+                              (self.up_button, texts.MOVE_UP_NAME),
+                              (self.down_button, texts.MOVE_DOWN_NAME)):
             widget.setAccessibleName(words)
             heading.addWidget(widget)
         layout.addLayout(heading)
         self.tracks = QListWidget()
         tracks_label.setBuddy(self.tracks)
-        self.tracks.setAccessibleName('Tracks to include in the album')
+        self.tracks.setAccessibleName(texts.TRACKS_NAME)
         self.tracks.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.tracks.setDefaultDropAction(Qt.DropAction.MoveAction)
-        self.tracks.setToolTip('Ticked tracks go into the album, in this order (drag to reorder).')
+        self.tracks.setToolTip(texts.TRACKS_TIP)
         self.tracks.setStyleSheet('QListWidget::item { padding: 4px 8px; }')
         self.tracks.itemChanged.connect(lambda _item: self._update())
         self.tracks.model().rowsMoved.connect(lambda *_: self._update())
@@ -85,47 +86,45 @@ class AlbumDialog(QDialog):
         self.problems.setVisible(False)
         problems.addWidget(self.problems, 1)
         # The whole problem, on top of this window (Activity is behind it while it is open).
-        self.details_button = button('Details…', self.show_problem_details, 'ghost',
-                                     'Every problem in full, as text you can copy.')
-        self.details_button.setAccessibleName('Details of the problems reading the links')
+        self.details_button = button(texts.PROBLEMS_DETAILS, self.show_problem_details, 'ghost',
+                                     texts.PROBLEMS_DETAILS_TIP)
+        self.details_button.setAccessibleName(texts.PROBLEMS_DETAILS_NAME)
         self.details_button.setVisible(False)
         problems.addWidget(self.details_button, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(problems)
         self.problem_lines: list[str] = []
 
-        self.cover_picker = CoverPicker('Album cover (optional)', 'Embedded in every song of the album. Without '
-                                        'one, each song keeps its own artwork from the site.')
+        self.cover_picker = CoverPicker(texts.COVER_TITLE, texts.COVER_TIP)
         self.remove_cover_button = self.cover_picker.remove_button
         layout.addWidget(self.cover_picker)
 
         bottom = QHBoxLayout()
-        rule = logic.AUDIO_RULES.get(audio_rule, ('',))[0]
-        bottom.addWidget(label(f'Audio format: {rule}', 'dim'))
+        bottom.addWidget(label(texts.AUDIO_FORMAT_LINE.format(rule=logic.rule_name(audio_rule)), 'dim'))
         bottom.addStretch()
-        bottom.addWidget(button('Cancel', self.reject, 'ghost'))
-        self.ok_button = button('Download album', self.accept, 'primary')
+        bottom.addWidget(button(texts.CANCEL, self.reject, 'ghost'))
+        self.ok_button = button(texts.DOWNLOAD_ALBUM, self.accept, 'primary')
         self.ok_button.setDefault(True)
         bottom.addWidget(self.ok_button)
         layout.addLayout(bottom)
         self._update()
 
         relay = self.relay = _Relay()
-        relay.progress.connect(lambda done, total: self.status.setText(f'Reading links… {done} of {total}'))
+        relay.progress.connect(lambda done, total: self.status.setText(texts.READING_PROGRESS.format(done=done, total=total)))
 
         def work(job):
-            job.report(None, f'Reading {len(self.urls)} link(s) for an album')
+            job.report(None, texts.READING_JOB.format(count=len(self.urls)))
             return lister(self.urls, playlist=playlist, log=job.log, cancel=job.token,
                           report=lambda done, total: relay.progress.emit(done, total))
 
-        self.job = ctx.jobs.submit('Read album links', 'Download', work, on_done=self._listed)
+        self.job = ctx.jobs.submit(texts.READING_JOB_NAME, 'Download', work, on_done=self._listed)
 
     # ----- reading the links -----
     def _listed(self, listings):
         if listings is None:
             if self.job.state != 'Cancelled':
-                self.status.setText('The links could not be read.')
+                self.status.setText(texts.LINKS_NOT_READ)
                 set_role(self.status, 'error')
-                self.problems.setText(self.job.error or self.job.message or 'Reading the links failed.')
+                self.problems.setText(self.job.error or self.job.message or texts.READING_FAILED)
                 self.problems.setVisible(True)
                 self.details_button.setVisible(True)
             return
@@ -144,8 +143,8 @@ class AlbumDialog(QDialog):
         errors = [f'{listing.url}: {error}' for listing in listings for error in listing.errors]
         if errors:
             self.problem_lines = errors
-            more = f'\n… and {len(errors) - 6} more (see Details).' if len(errors) > 6 else ''
-            self.problems.setText(f'{len(errors)} problem(s) reading the links:\n' + '\n'.join(errors[:6]) + more)
+            more = '\n' + texts.PROBLEMS_MORE.format(count=len(errors) - 6) if len(errors) > 6 else ''
+            self.problems.setText(texts.PROBLEMS_READING.format(count=len(errors)) + '\n' + '\n'.join(errors[:6]) + more)
             self.problems.setVisible(True)
             self.details_button.setVisible(True)
         if not self._name_edited and not self.name.text().strip():
@@ -156,12 +155,12 @@ class AlbumDialog(QDialog):
         """Every problem reading the links, in full, with what the reading job wrote to the log."""
         summary, log = job_text(self.job)
         if self.problem_lines:
-            summary = f'{len(self.problem_lines)} problem(s) reading the links'
+            summary = texts.PROBLEMS_SUMMARY.format(count=len(self.problem_lines))
             log = '\n'.join(self.problem_lines) + ('\n\n' + log if log else '')
         action = None
         if logic.is_sign_in_problem(log):
-            action = ('Open Settings', self._open_settings)
-        return show_details(self, 'Album links: details', summary, log, action)
+            action = (texts.OPEN_SETTINGS, self._open_settings)
+        return show_details(self, texts.PROBLEMS_WINDOW, summary, log, action)
 
     def _open_settings(self):
         """Close this window (nothing is downloaded) and show Settings, where the sign-in browser is chosen."""
@@ -226,17 +225,17 @@ class AlbumDialog(QDialog):
         total = self.tracks.count()
         name = self.name.text().strip()
         if self.listings:
-            self.status.setText(f'{chosen} of {total} track(s) selected')
+            self.status.setText(texts.TRACKS_SELECTED.format(count=chosen, total=total))
             set_role(self.status, 'dim')
         if name:
             folder = safety.safe_filename(name, 'Untitled')
             path = self.ctx.guard().root / safety.ALBUMS / folder
-            text = f'Saved in {path}'
+            text = texts.SAVED_IN.format(path=path)
             if path.is_dir():
-                text += '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
+                text += texts.ALBUM_FOLDER_EXISTS
             self.where.setText(text)
         else:
-            self.where.setText(f'Each album gets its own folder in {self.ctx.guard().root / safety.ALBUMS}')
+            self.where.setText(texts.EACH_ALBUM_FOLDER.format(path=self.ctx.guard().root / safety.ALBUMS))
         self.ok_button.setEnabled(bool(self.listings) and chosen > 0 and bool(name))
         for widget in (self.all_button, self.none_button, self.up_button, self.down_button):
             widget.setEnabled(total > 0)

@@ -10,20 +10,12 @@ from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
 from app import titlebar
 from app.window import MainWindow
-from core import language, motion, settings, theme
+from core import motion, settings, theme
 from core.columns import Columns
 from core.flow import FlowRow
 
 pytestmark = pytest.mark.gui
 PAGES = ('downloader', 'library', 'converter', 'analyzer', 'player', 'settings')
-
-
-@pytest.fixture(params=list(language.LANGUAGES))
-def in_language(request):
-    """The window built in English and in Spanish (v.8.4.0: Spanish text runs ~30% longer; both must fit)."""
-    language.use(request.param)
-    yield request.param
-    language.use(language.ENGLISH)
 
 
 @pytest.fixture
