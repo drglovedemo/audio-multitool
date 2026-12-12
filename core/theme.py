@@ -371,13 +371,18 @@ _BARS = ((32, 76, 52), (50, 92, 36), (68, 80, 48), (86, 70, 58))     # x, bottom
 _BARS_SMALL = ((34, 80, 48), (60, 96, 32), (86, 78, 50))
 
 
-def _draw_icon(size: int) -> QImage:
-    """App icon: dark rounded square, amber level bars, a light dot (three thicker bars, no dot, at 24 px and below)."""
+MAC_ICON_MARGIN = 0.1   # macOS draws icons about 80 % of the canvas, with empty space round them; without it the logo looks too big
+
+
+def _draw_icon(size: int, margin: float = 0.0) -> QImage:
+    """App icon: dark rounded square, amber level bars, a light dot (three thicker bars, no dot, at 24 px and below).
+    `margin` leaves that share of the canvas empty on every side (the Mac Dock and .icns need it)."""
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
     p = QPainter(image)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(size / 128.0, size / 128.0)
+    p.translate(size * margin, size * margin)
+    p.scale(size * (1 - 2 * margin) / 128.0, size * (1 - 2 * margin) / 128.0)
     small = size <= SMALL_ICON
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QBrush(QColor(P['raised'])))
@@ -404,8 +409,9 @@ def _draw_icon(size: int) -> QImage:
 def app_icon() -> QIcon:
     """Drawn once, then reused (it is asked for several times while the window starts)."""
     icon = QIcon()
+    margin = MAC_ICON_MARGIN if system.IS_MAC else 0.0
     for size in (16, 24, 32, 48, 64, 128, 256):
-        icon.addPixmap(QPixmap.fromImage(_draw_icon(size)))
+        icon.addPixmap(QPixmap.fromImage(_draw_icon(size, margin)))
     return icon
 
 
@@ -458,7 +464,7 @@ def save_icns(path) -> bool:
         for size in (16, 32, 128, 256, 512):
             for scale in (1, 2):
                 name = f'icon_{size}x{size}{"@2x" if scale == 2 else ""}.png'
-                if not _draw_icon(size * scale).save(str(iconset / name), 'PNG'):
+                if not _draw_icon(size * scale, MAC_ICON_MARGIN).save(str(iconset / name), 'PNG'):
                     return False
         result = subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(path)], capture_output=True)
         return result.returncode == 0

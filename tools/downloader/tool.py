@@ -1,9 +1,11 @@
 from core.toolkit import ToolSpec
 
+from . import texts
+
 TOOL = ToolSpec(
     id='downloader',
     title='Download',
     order=10,
     widget='tools.downloader.ui:DownloaderTab',
-    description='Download audio (or video) from YouTube, SoundCloud, Bandcamp and 1,000+ other sites.',
+    description=texts.DESCRIPTION,        # in the language in use: tool.py is read after the language is chosen
 )

@@ -19,14 +19,22 @@ from core.flow import FlowRow
 from core.widgets import (CellProgress, EmptyHint, FoldButton, MenuButton, Segmented, SplitButton, button,
                           fade_new_rows, label, open_folder, page, set_role, show_file, style_table)
 
-from . import logic
+from . import logic, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 
-COLUMNS = ['Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File', '']
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
-# Row statuses that are a final result; any other status after Cancel becomes "Cancelled".
-FINISHED = ('Done', 'Downloaded', 'Skipped', 'Failed', 'Same cover', 'Cancelled')
+
+
+def column_names() -> list[str]:
+    """The table's headers in the language in use; the last column (the Play buttons) has none."""
+    return [*texts.COLUMNS, '']
+
+
+def finished_statuses() -> tuple[str, ...]:
+    """The starts of the row statuses that are a final result; any other status after Cancel becomes "Cancelled"."""
+    return (texts.STATUS_DONE, texts.STATUS_DOWNLOADED, texts.STATUS_SKIPPED, texts.STATUS_FAILED,
+            texts.STATUS_SAME_COVER, texts.STATUS_CANCELLED)
 
 
 class _Relay(QObject):
@@ -42,7 +50,7 @@ class LinkBox(QPlainTextEdit):
 
     def __init__(self, paste):
         super().__init__()
-        self.paste_button = button('Paste', paste, None, 'Paste links from the clipboard.')
+        self.paste_button = button(texts.PASTE, paste, None, texts.PASTE_TIP)
         self.paste_button.setParent(self)
         self.setViewportMargins(0, 0, self.paste_button.sizeHint().width() + 2 * self.GAP, 0)
         # a scroll bar appearing (many links) moves the viewport: Paste moves with it
@@ -89,8 +97,8 @@ class DownloaderTab(QWidget):
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
         self.urls = LinkBox(self.paste)
-        self.urls.setAccessibleName('Links to download')
-        self.urls.setPlaceholderText('YouTube, SoundCloud, Bandcamp… one link per line')
+        self.urls.setAccessibleName(texts.LINKS_NAME)
+        self.urls.setPlaceholderText(texts.LINKS_PLACEHOLDER)
         self.urls.setFixedHeight(92)
         self.paste_button = self.urls.paste_button
         layout.addWidget(self.urls)
@@ -98,32 +106,28 @@ class DownloaderTab(QWidget):
         # One row (redesign step 5): what to download and More options on the left, Download with its ▾ menu on the
         # right; in a narrow window they wrap onto another line instead of cutting words off (UX-11).
         options = FlowRow(spacing=10)
-        self.mode_switch = Segmented([('audio', 'Audio'), ('video', 'Video')], opts['mode'])
+        self.mode_switch = Segmented([('audio', texts.MODE_AUDIO), ('video', texts.MODE_VIDEO)], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
         options.addWidget(self.mode_switch)
         self.rule = QComboBox()
-        self.rule.setAccessibleName('Audio format')
-        for key, (text, _) in logic.AUDIO_RULES.items():
-            self.rule.addItem(text, key)
+        self.rule.setAccessibleName(texts.FORMAT_NAME)
+        for key in logic.AUDIO_RULES:
+            self.rule.addItem(logic.rule_name(key), key)
         self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
-        self.rule.setToolTip('Audio format')
+        self.rule.setToolTip(texts.FORMAT_NAME)
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
         options.addWidget(self.rule)
-        self.more_button = FoldButton('More options', self.toggle_more,
-                                      'Playlist links, SoundCloud artwork and Update yt-dlp (run it first when '
-                                      'downloads suddenly start failing).')
+        self.more_button = FoldButton(texts.MORE_OPTIONS, self.toggle_more, texts.MORE_OPTIONS_TIP)
         options.addWidget(self.more_button)
         options.add_stretch()
-        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         options.addWidget(self.cancel_button)
-        self.download = SplitButton('Download', self.start, 'Other ways to download')
+        self.download = SplitButton(texts.DOWNLOAD, self.start, texts.DOWNLOAD_MENU_NAME)
         self.start_button = self.download.main
         self.download_arrow = self.download.arrow
         self.album_action = self.download_arrow.add_action(
-            'Download as album', self.start_album,
-            'Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered and tagged '
-            'as one album, with an optional cover. Always audio.')
+            texts.ALBUM_ACTION, self.start_album, texts.ALBUM_ACTION_TIP)
         options.addWidget(self.download)
         layout.addLayout(options)
 
@@ -133,24 +137,20 @@ class DownloaderTab(QWidget):
         more = FlowRow(self.more_panel, spacing=10)
         more.setContentsMargins(12, 10, 12, 10)
         self.playlist = QComboBox()
-        self.playlist.setAccessibleName('Playlist links')
-        for text, key in (('Playlist links: ask', logic.PLAYLIST_ASK), ('Playlist links: just the video',
-                                                                          logic.PLAYLIST_VIDEO),
-                          ('Playlist links: whole playlist', logic.PLAYLIST_ALL)):
-            self.playlist.addItem(text, key)
+        self.playlist.setAccessibleName(texts.PLAYLIST_NAME)
+        for key in (logic.PLAYLIST_ASK, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL):
+            self.playlist.addItem(texts.PLAYLIST_CHOICES[key], key)
         self.playlist.setCurrentIndex(max(0, self.playlist.findData(opts['playlist'])))
-        self.playlist.setToolTip('What to do with a video link that is also part of a playlist (…&list=…).')
+        self.playlist.setToolTip(texts.PLAYLIST_TIP)
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
         more.addWidget(self.playlist)
-        self.artwork_button = button('Get SoundCloud artwork…', self.show_artwork, None,
-                                     'Saves only the full-size cover art (no audio) into the “Artwork” folder.')
+        self.artwork_button = button(texts.ARTWORK_BUTTON, self.show_artwork, None, texts.ARTWORK_BUTTON_TIP)
         more.addWidget(self.artwork_button)
         divider = QFrame()
         divider.setProperty('role', 'divider')
         divider.setFixedSize(1, 24)
         more.addWidget(divider)
-        self.update_button = button('Update yt-dlp', self.update_ytdlp, 'ghost',
-                                    'Run this first when downloads suddenly start failing.')
+        self.update_button = button(texts.UPDATE_YTDLP, self.update_ytdlp, 'ghost', texts.UPDATE_YTDLP_TIP)
         more.addWidget(self.update_button)
         layout.addWidget(self.more_panel)
         self._more_open = bool(opts['more_open'])
@@ -158,9 +158,9 @@ class DownloaderTab(QWidget):
         self.more_button.set_open(self._more_open)
         self._artwork: ArtworkDialog | None = None
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setAccessibleName('Downloads')
-        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table = QTableWidget(0, len(texts.COLUMNS) + 1)
+        self.table.setAccessibleName(texts.LIST_NAME)
+        self.table.setHorizontalHeaderLabels(column_names())
         style_table(self.table)
         fade_new_rows(self.table)               # new downloads fade in, their progress bars too (v.8.2.0)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -174,37 +174,27 @@ class DownloaderTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, 'Downloads will show up here.')
+        EmptyHint(self.table, texts.LIST_EMPTY)
         layout.addWidget(self.table, 1)
 
         # Under the list: Open folder ▾, Send to Library, the "again" buttons when there is something to retry or skip
         # (they wrap onto another line when too wide), and Clear list on the right.
         bottom = FlowRow()
-        self.folder_button = MenuButton('Open folder', None, 'Open the folder of a download.', up=True)
-        self.folder_button.add_action('Output folder', self.open_results_folder,
-                                      'Open the folder of the newest download in this list, or the “Downloads” (or '
-                                      '“Videos”) folder.')
-        self.folder_button.add_action('Albums folder', self.open_albums,
-                                      'Open the “Albums” folder, where Download as album saves its albums.')
+        self.folder_button = MenuButton(texts.OPEN_FOLDER, None, texts.OPEN_FOLDER_TIP, up=True)
+        self.folder_button.add_action(texts.OUTPUT_FOLDER, self.open_results_folder, texts.OUTPUT_FOLDER_TIP)
+        self.folder_button.add_action(texts.ALBUMS_FOLDER, self.open_albums, texts.ALBUMS_FOLDER_TIP)
         bottom.addWidget(self.folder_button)
-        self.send_button = button('Send to Library', self.send_to_library, None,
-                                  'Open the downloaded files in Library & Tags: those of the selected rows, or of every '
-                                  'row in the list. Only files shown in the list are sent.')
+        self.send_button = button(texts.SEND_TO_LIBRARY, self.send_to_library, None, texts.SEND_TO_LIBRARY_TIP)
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
-        self.retry_button = button('Retry failed', self.retry_failed, None,
-                                   'Try the songs that failed again, as they were first asked for (audio or video, '
-                                   'format, whole playlist or one video). Songs that worked are not downloaded twice.')
+        self.retry_button = button(texts.RETRY_FAILED, self.retry_failed, None, texts.RETRY_FAILED_TIP)
         self.retry_button.setVisible(False)
         bottom.addWidget(self.retry_button)
-        self.force_button = button('Download skipped again', self.force_download, None,
-                                   'Download the songs that were skipped because they were downloaded before. If the '
-                                   'old file is still there, the new one is saved next to it as “name (1)”; nothing '
-                                   'is replaced.')
+        self.force_button = button(texts.FORCE, self.force_download, None, texts.FORCE_TIP)
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
         bottom.add_stretch()
-        self.clear_button = button('Clear list', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
+        self.clear_button = button(texts.CLEAR_LIST, self.clear_list, 'ghost', texts.CLEAR_LIST_TIP)
         bottom.addWidget(self.clear_button)
         layout.addLayout(bottom)
         self.summary = label('', 'dim', wrap=True)              # its own line: a long summary never squeezes buttons
@@ -226,7 +216,7 @@ class DownloaderTab(QWidget):
             current = self.urls.toPlainText().strip()
             self.urls.setPlainText((current + '\n' if current else '') + '\n'.join(urls))
         else:
-            self._say('The clipboard has no links.')
+            self._say(texts.CLIPBOARD_EMPTY)
 
     def accept_files(self, paths) -> str | None:
         """Links go into the link box (never refused); files dropped here go to Library & Tags, which may be busy:
@@ -254,13 +244,12 @@ class DownloaderTab(QWidget):
         if choice != logic.PLAYLIST_ASK:
             return choice
         box = QMessageBox(self)
-        box.setWindowTitle('Video inside a playlist')
-        box.setText(f'This link points to one video and to the playlist it belongs to:\n\n{url}\n\n'
-                    'Download just this video, or the whole playlist?')
-        just = box.addButton('Just this video', QMessageBox.ButtonRole.AcceptRole)
-        whole = box.addButton('Whole playlist', QMessageBox.ButtonRole.AcceptRole)
+        box.setWindowTitle(texts.PLAYLIST_ASK_TITLE)
+        box.setText(texts.PLAYLIST_ASK_TEXT.format(url=url))
+        just = box.addButton(texts.PLAYLIST_JUST_VIDEO, QMessageBox.ButtonRole.AcceptRole)
+        whole = box.addButton(texts.PLAYLIST_WHOLE, QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
-        remember = QCheckBox('Remember my choice')
+        remember = QCheckBox(texts.PLAYLIST_REMEMBER)
         box.setCheckBox(remember)
         box.exec()
         clicked = box.clickedButton()
@@ -276,7 +265,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self._say('Paste at least one link (starting with http).')
+            self._say(texts.PASTE_FIRST)
             return
         requests = []
         mode = self.mode_switch.value()
@@ -288,46 +277,46 @@ class DownloaderTab(QWidget):
             requests.append(logic.Request(url, mode, self.rule.currentData(), playlist))
         self.urls.clear()
         self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
-                  f'Download {len(urls)} link(s)', 'Downloading…')
+                  texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING)
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):
         """Download a whole link again, exactly as first asked for, whatever the controls say now. Nothing is skipped:
         not by the download history, and a song whose file is still there gets a new copy ("name (1)")."""
-        self._again([index], lambda i: logic.again(self.requests[i]), 'Download again', 'Downloading again…')
+        self._again([index], lambda i: logic.again(self.requests[i]), texts.AGAIN_DOWNLOAD, texts.AGAIN_DOWNLOAD_MSG)
 
     def retry_failed(self):
         """Every link with failed songs, as first asked for; the songs that worked are left out."""
         self._again(sorted(self.failed_links), lambda i: logic.retry(self.requests[i], self.results[i]),
-                    'Retry failed', 'Trying the failed songs again…')
+                    texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG)
 
     def force_download(self):
         """Every link with skipped songs, as first asked for, downloading them anyway (new copies if still there);
         the songs that worked are left out."""
         self._again(sorted(self.skipped_links), lambda i: logic.retry(self.requests[i], self.results[i]),
-                    'Download skipped again', 'Downloading the skipped songs…')
+                    texts.FORCE, texts.AGAIN_FORCE_MSG)
 
     def _again(self, indexes: list[int], make, title: str, message: str):
         indexes = [i for i in indexes if i in self.requests]
         if not indexes:
             return
         if self.job is not None and self.job.active:
-            self._say('Wait for the current downloads to finish first.')
+            self._say(texts.WAIT_FOR_DOWNLOADS)
             return
         requests = [make(i) for i in indexes]
         for index in indexes:                               # they are being fetched now
             self.skipped_links.discard(index)
             self.failed_links.discard(index)
         self._run([r.url for r in requests], requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
-                  f'{title}: {len(requests)} link(s)', message)
+                  texts.JOB_AGAIN.format(title=title, count=len(requests)), message)
 
     def _update_force_button(self, busy: bool):
         """Retry failed / Download skipped again: shown only when there is something to do, with how many songs;
         greyed out while downloads are running."""
         failed = sum(len(self.results[i].errors) for i in self.failed_links if i in self.results)
         skipped = sum(self.results[i].skipped for i in self.skipped_links if i in self.results)
-        self.retry_button.setText(f'Retry failed ({failed})' if failed else 'Retry failed')
-        self.force_button.setText(f'Download skipped again ({skipped})' if skipped else 'Download skipped again')
+        self.retry_button.setText(texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED)
+        self.force_button.setText(texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE)
         self.retry_button.setVisible(bool(self.failed_links))
         self.force_button.setVisible(bool(self.skipped_links))
         self.retry_button.setEnabled(not busy)
@@ -341,7 +330,7 @@ class DownloaderTab(QWidget):
         index = next((i for i, r in self.url_rows.items() if r == row), None)
         if index is None or self.batch_kinds[index] != 'download':
             if self._playable(row):                     # a song under a playlist, or an album row
-                for text, now in (('Play', True), ('Add to queue', False)):
+                for text, now in ((texts.MENU_PLAY, True), (texts.MENU_ADD_TO_QUEUE, False)):
                     action = QAction(text, menu)
                     action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                     menu.addAction(action)
@@ -351,23 +340,23 @@ class DownloaderTab(QWidget):
             return
         url = self.batch_urls[index]
         if self._playable(row):
-            for text, now in (('Play', True), ('Add to queue', False)):
+            for text, now in ((texts.MENU_PLAY, True), (texts.MENU_ADD_TO_QUEUE, False)):
                 action = QAction(text, menu)
                 action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                 menu.addAction(action)
             menu.addSeparator()
         busy = self.job is not None and self.job.active
         if index in self.failed_links:
-            retry = QAction('Retry failed songs', menu)
+            retry = QAction(texts.MENU_RETRY_FAILED, menu)
             retry.triggered.connect(lambda: self._again([index], lambda i: logic.retry(self.requests[i], self.results[i]),
-                                                        'Retry failed', 'Trying the failed songs again…'))
+                                                        texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG))
             retry.setEnabled(not busy)
             menu.addAction(retry)
-        again = QAction('Download again (even if downloaded before)', menu)
+        again = QAction(texts.MENU_DOWNLOAD_AGAIN, menu)
         again.triggered.connect(lambda: self.download_again(index))
         again.setEnabled(not busy and index in self.requests)
         menu.addAction(again)
-        copy = QAction('Copy link', menu)
+        copy = QAction(texts.MENU_COPY_LINK, menu)
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
         menu.addAction(copy)
         add_details_action(menu, lambda: self.show_row_details(row))
@@ -384,15 +373,15 @@ class DownloaderTab(QWidget):
         index = next((i for i, r in self.url_rows.items() if r == row), None)
         lines = [table_row_text(self.table, row)]
         if index is not None and self.batch_urls[index] != title:
-            lines.append(f'Link: {self.batch_urls[index]}')
+            lines.append(texts.DETAILS_LINK.format(url=self.batch_urls[index]))
         file = self.table.item(row, 5).data(Qt.ItemDataRole.UserRole)
         if file:
-            lines.append(f'Saved as: {file}')
+            lines.append(texts.DETAILS_SAVED_AS.format(file=file))
         details = '\n'.join(lines)
         action = None
         if logic.is_sign_in_problem(details):
-            action = ('Open Settings', lambda: self.ctx.bus.show_tool.emit('settings'))
-        return show_details(self, 'Download details', f'{title}: {status.text() if status else ""}', details, action)
+            action = (texts.OPEN_SETTINGS, lambda: self.ctx.bus.show_tool.emit('settings'))
+        return show_details(self, texts.DETAILS_TITLE, f'{title}: {status.text() if status else ""}', details, action)
 
     # ----- playing -----
     def _playable(self, row: int) -> list[str]:
@@ -420,15 +409,15 @@ class DownloaderTab(QWidget):
             self.table.removeCellWidget(row, PLAY_COLUMN)
             return
         if self.table.cellWidget(row, PLAY_COLUMN) is None:
-            play = button('Play', lambda _=False, row_item=self.table.item(row, 0): self.play_row(
-                self.table.row(row_item), True), 'ghost', 'Play in the Player (right-click for Add to queue).')
-            play.setAccessibleName('Play ' + self.table.item(row, 0).text().strip(' ↳'))
+            play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
+                self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP)
+            play.setAccessibleName(texts.PLAY_BUTTON_NAME.format(title=self.table.item(row, 0).text().strip(' ↳')))
             self.table.setCellWidget(row, PLAY_COLUMN, play)
 
     def play_row(self, row: int, now: bool = True):
         paths = self._playable(row)
         if not paths:
-            self._say('That song is not on disk (moved or deleted), so it cannot be played.')
+            self._say(texts.NOT_ON_DISK)
             return
         self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
@@ -438,7 +427,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self._say('Paste the album’s links first: a set, a playlist or single tracks.')
+            self._say(texts.PASTE_ALBUM_FIRST)
             return
         dialog = AlbumDialog(self, self.ctx, urls, playlist=self.playlist.currentData(),
                              audio_rule=self.rule.currentData())
@@ -447,8 +436,8 @@ class DownloaderTab(QWidget):
         album = dialog.album()
         self.urls.clear()
         self._run([album.name], [album], lambda album, guard, **kw: logic.download_album(album, guard, **kw),
-                  f'Album “{album.name}” ({len(album.tracks)} tracks)', f'Downloading the album “{album.name}”…',
-                  kind='album')
+                  texts.JOB_ALBUM.format(name=album.name, count=len(album.tracks)),
+                  texts.MSG_ALBUM.format(name=album.name), kind='album')
 
     def start_artwork(self) -> bool:
         """Get the artwork of the links in the artwork window; True when it started (the window then closes)."""
@@ -456,18 +445,18 @@ class DownloaderTab(QWidget):
             return False
         urls = logic.parse_urls(self.art_urls.text())
         if not urls:
-            self._say('Paste a SoundCloud link first.')
+            self._say(texts.PASTE_SOUNDCLOUD_FIRST)
             return False
         other = [u for u in urls if not logic.is_soundcloud(u)]
         urls = [u for u in urls if logic.is_soundcloud(u)]
         if not urls:
-            self._say('Artwork only works with SoundCloud links.')
+            self._say(texts.ARTWORK_ONLY_SOUNDCLOUD)
             return False
         self.art_urls.clear()
         if other:
             self.ctx.log(f'Skipped {len(other)} non-SoundCloud link(s) for artwork.')
         self._run(urls, urls, lambda url, guard, **kw: logic.artwork(url, guard, **kw),
-                  f'Artwork for {len(urls)} link(s)', 'Getting artwork…', kind='artwork')
+                  texts.JOB_ARTWORK.format(count=len(urls)), texts.MSG_ARTWORK, kind='artwork')
         return True
 
     # ----- More options and the artwork window (redesign step 5) -----
@@ -540,7 +529,7 @@ class DownloaderTab(QWidget):
         self.run_links, self.run_kind, self.run_done = range(base, base + len(urls)), kind, set()
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
         for offset, url in enumerate(urls):
-            self.url_rows[base + offset] = self._add_row(url, 'Waiting', bold=True)
+            self.url_rows[base + offset] = self._add_row(url, texts.STATUS_WAITING, bold=True)
         guard = self.ctx.guard()
         relay = self.relay
         workers = parallel.download_workers()
@@ -553,7 +542,7 @@ class DownloaderTab(QWidget):
             def one(number, request):
                 job.token.check()
                 index = base + number
-                job.report(message=f'{number + 1} of {total}: {urls[number]}')
+                job.report(message=texts.JOB_PROGRESS.format(number=number + 1, total=total, url=urls[number]))
 
                 def on_update(item, index=index, number=number):
                     relay.item.emit(index, id(item), dataclasses.replace(item))
@@ -569,7 +558,7 @@ class DownloaderTab(QWidget):
                 meter.set(number, 100)
                 relay.url_done.emit(index, result)
                 finished.append(number)
-                job.report(message=f'{len(finished)} of {total} link(s) finished')
+                job.report(message=texts.JOB_LINKS_FINISHED.format(finished=len(finished), count=total))
                 return result
 
             # Several links at once (each is its own yt-dlp); results still arrive per link.
@@ -606,7 +595,7 @@ class DownloaderTab(QWidget):
         if state == 'Failed' and self.job.error:
             text += f' {self.job.error.splitlines()[0]}'
         if counts['failed'] or state == 'Failed':
-            text += ' Right-click a row → Details… to see why.'
+            text += texts.RIGHT_CLICK_FOR_DETAILS
         self._say(text, error=bool(counts['failed'] or state == 'Failed') and not counts['saved'])
 
     def _mark_cancelled(self):
@@ -617,14 +606,15 @@ class DownloaderTab(QWidget):
             if status is None:
                 continue
             if row in link_rows:
-                unfinished = status.text() in ('Waiting', 'Working…')
+                unfinished = status.text() in (texts.STATUS_WAITING, texts.STATUS_WORKING)
             else:
                 text = status.data(Qt.ItemDataRole.UserRole) or status.text()
-                unfinished = not text.startswith(FINISHED) and not status.text().startswith('Failed')
+                unfinished = (not text.startswith(finished_statuses())
+                              and not status.text().startswith(texts.STATUS_FAILED))
             if unfinished:
-                status.setText('Cancelled')
-                status.setToolTip('Cancelled')
-                status.setData(Qt.ItemDataRole.UserRole, 'Cancelled')
+                status.setText(texts.STATUS_CANCELLED)
+                status.setToolTip(texts.STATUS_CANCELLED)
+                status.setData(Qt.ItemDataRole.UserRole, texts.STATUS_CANCELLED)
                 bar = self.table.cellWidget(row, 2)
                 if bar is not None and bar.maximum() == 0:
                     bar.setRange(0, 100)            # stop the "busy" animation
@@ -650,11 +640,11 @@ class DownloaderTab(QWidget):
 
     def _on_item(self, index: int, key, item: logic.Item):
         url_row = self.url_rows.get(index)
-        if url_row is not None and self.table.item(url_row, 1).text() == 'Waiting':
-            self.table.item(url_row, 1).setText('Working…')
+        if url_row is not None and self.table.item(url_row, 1).text() == texts.STATUS_WAITING:
+            self.table.item(url_row, 1).setText(texts.STATUS_WORKING)
         row = self.rows.get((index, key))
         if row is None:
-            title = item.title or item.id or 'Item'
+            title = item.title or item.id or texts.ROW_TITLE_DEFAULT
             if item.playlist_index and item.n_entries:
                 title = f'{item.playlist_index}/{item.n_entries}  {title}'
             row = self._add_row(title, item.status, indent=True)
@@ -691,7 +681,7 @@ class DownloaderTab(QWidget):
                 continue
             bar = self.table.cellWidget(row, 2)
             status = self.table.item(row, 1).data(Qt.ItemDataRole.UserRole) or ''
-            finished = status.startswith(('Done', 'Skipped', 'Failed'))
+            finished = status.startswith((texts.STATUS_DONE, texts.STATUS_SKIPPED, texts.STATUS_FAILED))
             values.append(100 if finished else (bar.value() if bar.maximum() == 100 else 0))
         total = max(n_entries or 0, len(values)) or 1
         header_bar = self.table.cellWidget(url_row, 2)
@@ -712,16 +702,17 @@ class DownloaderTab(QWidget):
             self.run_counts['skipped'] += result.skipped
             self.run_counts['failed'] += len(result.errors)
         self._update_send_button()
-        parts = [f'{len(files)} artwork saved' if artwork else f'{len(files)} downloaded']
+        parts = [(texts.RESULT_ARTWORK_SAVED if artwork else texts.RESULT_DOWNLOADED).format(count=len(files))]
         self.results[index] = result
         if result.already:
-            parts.append(f'{result.already} done in the earlier run')
+            parts.append(texts.RESULT_EARLIER_RUN.format(count=result.already))
         if result.skipped:
-            parts.append(f'{result.skipped} duplicate' if artwork else f'{result.skipped} downloaded before')
+            parts.append((texts.RESULT_DUPLICATE if artwork else texts.RESULT_DOWNLOADED_BEFORE)
+                         .format(count=result.skipped))
             if result.kind == 'download':
                 self.skipped_links.add(index)
         if result.errors:
-            parts.append(f'{len(result.errors)} failed')
+            parts.append(texts.RESULT_FAILED.format(count=len(result.errors)))
             if result.kind == 'download' and index in self.requests:
                 self.failed_links.add(index)
         if row is not None:
@@ -732,7 +723,7 @@ class DownloaderTab(QWidget):
             bar.setRange(0, 100)
             bar.setValue(100)
             if len(result.items) <= 1 and result.errors and not files:
-                status.setText(f'Failed: {result.errors[0]}')
+                status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
             if result.kind == 'album' and files:
                 folder = files[0].parent
                 cell = self.table.item(row, 5)
@@ -764,7 +755,7 @@ class DownloaderTab(QWidget):
 
     def clear_list(self):
         if self.job is not None and self.job.active:      # the button is greyed out meanwhile; this is for safety
-            self._say('Wait for the downloads to finish (or cancel them) before clearing the list.')
+            self._say(texts.WAIT_BEFORE_CLEARING)
             return
         self.table.setRowCount(0)
         self.rows.clear()
@@ -814,7 +805,7 @@ class DownloaderTab(QWidget):
     def _update_send_button(self):
         paths, selection = self.result_paths()
         count = f' ({len(paths)})' if paths else ''
-        self.send_button.setText(f'Send selected to Library{count}' if selection else f'Send all to Library{count}')
+        self.send_button.setText((texts.SEND_SELECTED if selection else texts.SEND_ALL).format(count=count))
         self.send_button.setEnabled(bool(paths))
 
     def send_to_library(self):
@@ -826,14 +817,14 @@ class DownloaderTab(QWidget):
 
     def update_ytdlp(self):
         def work(job):
-            job.report(None, 'Updating yt-dlp…')
+            job.report(None, texts.UPDATING_YTDLP)
             return logic.update_ytdlp(log=job.log, cancel=job.token)
 
         def done(message):
             if message:
-                self._say(f'yt-dlp: {message}')
+                self._say(texts.YTDLP_SAYS.format(message=message))
 
-        self.ctx.jobs.submit('Update yt-dlp', 'Download', work, on_done=done,
+        self.ctx.jobs.submit(texts.JOB_UPDATE_YTDLP, 'Download', work, on_done=done,
                              on_failed=lambda error: self._say(error, error=True))
 
     def can_close(self) -> bool:

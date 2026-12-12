@@ -10,7 +10,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.downloader import logic, ui
+from tools.downloader import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
@@ -25,7 +25,7 @@ def make_tab(qtbot, settings):
 
 
 @pytest.fixture
-def tab(qtbot, isolated_settings):
+def tab(qtbot, isolated_settings, in_language):          # every test runs in English and in Spanish
     return make_tab(qtbot, isolated_settings)
 
 
@@ -57,7 +57,7 @@ def test_one_row_holds_the_choices_more_options_and_download(qtbot, tab):
 
 def test_the_download_arrow_menu_holds_download_as_album(tab):
     menu = tab.download_arrow.menu
-    assert [a.text() for a in menu.actions()] == ['Download as album']
+    assert [a.text() for a in menu.actions()] == [texts.ALBUM_ACTION]
     assert 'Albums' in menu.actions()[0].toolTip()
     tab.download_arrow.click()
     assert menu.isVisible()
@@ -67,7 +67,7 @@ def test_the_download_arrow_menu_holds_download_as_album(tab):
     assert shown.top() >= arrow.bottom() and abs(shown.right() - min(arrow.right(), screen.right())) <= 2
     menu.close()
     tab.album_action.trigger()                                    # it is Download as album (no links yet: it says so)
-    assert 'Paste the album' in tab.summary.text()
+    assert tab.summary.text() == texts.PASTE_ALBUM_FIRST
 
 
 def test_more_options_folds_out_and_is_remembered(qtbot, tab, isolated_settings):
@@ -91,7 +91,7 @@ def test_get_soundcloud_artwork_opens_a_small_window(qtbot, tab, monkeypatch):
     tab.artwork_button.click()
     dialog = tab._artwork
     qtbot.waitUntil(dialog.isVisible, timeout=2000)
-    assert dialog.windowTitle() == 'SoundCloud artwork' and tab.art_urls is dialog.urls
+    assert dialog.windowTitle() == texts.ARTWORK_WINDOW and tab.art_urls is dialog.urls
     dialog.urls.setText('https://youtu.be/x')                     # not SoundCloud: the window says why and stays
     dialog.get_button.click()
     assert dialog.isVisible() and 'SoundCloud' in dialog.note.text() and not dialog.note.isHidden()
@@ -109,16 +109,16 @@ def test_get_soundcloud_artwork_opens_a_small_window(qtbot, tab, monkeypatch):
     opened = []
     monkeypatch.setattr(ui, 'open_folder', lambda path, parent=None: opened.append(path))
     tab.show_artwork()
-    next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Open folder').click()
+    next(b for b in dialog.findChildren(QPushButton) if b.text() == texts.ARTWORK_OPEN_FOLDER).click()
     assert opened == [current_guard().root / safety.ARTWORK]
     dialog.close()
 
 
 def test_one_open_folder_menu_under_the_list_and_clear_list_on_the_right(tab, monkeypatch):
     menu = tab.folder_button.menu
-    assert tab.folder_button.text() == 'Open folder'
-    assert [a.text() for a in menu.actions()] == ['Output folder', 'Albums folder']
-    assert sum(1 for b in tab.findChildren(QPushButton) if b.text().startswith('Open')) == 1
+    assert tab.folder_button.text() == texts.OPEN_FOLDER
+    assert [a.text() for a in menu.actions()] == [texts.OUTPUT_FOLDER, texts.ALBUMS_FOLDER]
+    assert sum(1 for b in tab.findChildren(QPushButton) if b.text().startswith(texts.OPEN_FOLDER.split()[0])) == 1
     tab.folder_button.click()
     assert menu.isVisible()
     assert menu.mapToGlobal(QPoint()).y() + menu.height() <= tab.folder_button.mapToGlobal(QPoint()).y()  # opens up
@@ -150,7 +150,7 @@ def test_a_new_download_row_fades_in_with_its_progress_bar(qtbot, tab, monkeypat
     monkeypatch.setenv(motion.ENV, 'on')
     monkeypatch.setattr(widgets, 'ROW_FADE_QUIET', 0.0)
     [fade] = tab.table.findChildren(QObject, 'RowFadeIn')
-    row = tab._add_row('https://example.com/song', 'Waiting', bold=True)
+    row = tab._add_row('https://example.com/song', texts.STATUS_WAITING, bold=True)
     assert motion.running(fade, 'rows') is not None and fade.opacity(row) == 0.0
     assert tab.table.viewport().children()[-1] is fade._veil      # above the row's progress bar
     motion.running(fade, 'rows').setCurrentTime(widgets.ROW_FADE_MS)
