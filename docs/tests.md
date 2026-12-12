@@ -5,6 +5,11 @@
 
 ## 12. Tests
 
+- v.8.4.0 release (11-12 December 2026): the translation finished (Convert, BPM & Key, Player, Activity, bottom bar,
+  window messages, tray). Full local Windows run before the merge: no failures. GitHub on the merged `main` (run
+  48983555650): Windows and macOS both green. Checked by eye at 960×600 in Spanish: Convert, BPM & Key, the Player with
+  the equalizer and in the big view, the Activity drawer and bottom bar; not by eye: the mini player, the sidebar dock,
+  the tray menu, the Mac. `core/safety.py` (OutputGuard) messages were left in English on purpose.
 - v.8.4.0, Spanish (Mexico) translation started and the owner's button rule (`codex/spanish-language`). New
   `tests/test_language.py` (33): every English text has a Spanish one with the same `{fields}`, none empty or left in
   English (names on an allow-list), no Spanish-only names, switching and back, a missing text falls back to English and
