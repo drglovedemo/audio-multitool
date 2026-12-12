@@ -12,10 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.4.1 — 12 December 2026
+
+- Fixed: on some computers every click reached the window twice, so a folder row in the Player (and in the other
+  lists) opened and shut again at once and could only be opened by clicking many times. A click that arrives twice is
+  now counted once.
+- Double-clicking a song or a folder row still works on those computers (the repeated clicks confused the
+  double-click timing, so the double-click is now rebuilt).
+
 ## v.8.4.0 — 11 December 2026
 
-- Fixed: on some computers every click reached the window twice, so a folder row in the Player (and in the other lists) opened and shut again
-  at once and could only be opened by clicking many times. A click that arrives twice is now counted once.
 - Audio Multitool now speaks Spanish (Mexico). The first time it starts, a small window asks for the language:
   English or Español (México), each written in its own language. Your computer's language is picked to begin with.
   The rest of setup then shows in the language you chose. Started hidden in the tray? It asks the first time you open

@@ -1,4 +1,4 @@
-"""A click that reaches the window twice (two presses ~2 ms apart) is let through once (v.8.4.0 fix)."""
+"""A click that reaches the window twice (two presses ~2 ms apart) is let through once (v.8.4.1 fix)."""
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent, QWindow
 
