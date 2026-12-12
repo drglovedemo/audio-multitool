@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.4.1 (12 December 2026; audit fixes: layout, look-and-feel and recipes moved to `docs/`).
+Last updated: v.8.4.2 (12 December 2026; damaged settings kept aside, GPL-3.0-or-later licence, layout/look-and-feel/recipes moved to `docs/`).
 
 ---
 
@@ -98,7 +98,7 @@ audio-multitool/
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs)
-├── README.md, CHANGELOG.md, ARCHITECTURE.md, CLAUDE.md, AGENTS.md
+├── README.md, CHANGELOG.md, ARCHITECTURE.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
 ├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
 └── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/, cloud-setup-script.sh
 ```
@@ -194,6 +194,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | What | Where |
 |---|---|
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0) |
+| (settings problems) | A damaged `settings.json` is moved to `settings.broken-<date>.json` beside it and the standard settings are used; the window says so once (`Settings.problem`, `MainWindow.report_settings_problem`). A file that cannot be read right now is left alone and not written over during that run |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
 | Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp, deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
@@ -248,9 +249,12 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what the owner will notice).
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
-  without asking; never merge a red run. Doc-only changes merge without waiting for the run. **Exception:** the
-  redesign's steps stay on branch `codex/redesign`, pushed with `[skip ci]` and unmerged, until the owner says the
-  whole redesign is done; then GitHub's tests run once before the merge (`docs/redesign-plan.md`).
+  without asking; never merge a red run. Doc-only changes merge without waiting for the run.
+- **The repository is public on purpose** (owner's decision, 12 December 2026): GitHub gives public projects unlimited
+  Actions testing time, and a private one ran out of minutes after a big day's work. Self-update also reads the releases
+  list without signing in. So: **never commit secrets or personal data** (`.gitignore` covers `.env`, `HANDOFF.md`).
+  Licence: **GPL-3.0-or-later** (`LICENSE`; `THIRD-PARTY-NOTICES.md`; both are shipped inside the packaged app by
+  `packager/recipe.py` `licence_datas()`). mutagen is GPL-2.0-or-later, which is why the app is GPL.
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.

@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.4.2 — 12 December 2026
+
+- If your settings file is ever damaged (for example cut off by a crash or a full disk), Audio Multitool no longer
+  throws it away without a word. It keeps the old file next to the new one as `settings.broken-<date>.json`, starts
+  with the standard settings and tells you once, in the bottom bar and in Activity (in Spanish too). If the file
+  cannot be read at that moment (another program is using it), it is left alone and changes are not saved during that run.
+- The project now has a licence, **GPL-3.0-or-later** (`LICENSE`), with a list of the parts it is built on
+  (`THIRD-PARTY-NOTICES.md`). Both files are also inside the packaged app's folder. The code stays public on purpose.
+
 ## v.8.4.1 — 12 December 2026
 
 - Fixed: on some computers every click reached the window twice, so a folder row in the Player (and in the other
