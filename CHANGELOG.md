@@ -50,6 +50,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - In Spanish the editor's cover caption wraps instead of making the page wider than a small window, and a few labels
   are short on purpose ("Artista álbum", "Deshacer", "Borrar metadatos…") so Library & Tags fits a 960 px window
   without sideways scrolling. Which columns you hid is still remembered when you change language.
+- Convert is in Spanish too: the buttons, the list and its row statuses, the format choices (rate control, sample rate,
+  channels, "Avanzado" options), the hints and problems under them, the Capabilities window's headings, the summary
+  lines and the tool's tooltip. The messages from FFmpeg's engine (cover could not be copied, bit depth changed, output
+  shorter than the original…) and the "not found / no audio stream" notes are in Spanish for every tool that shows
+  them. The format names (MP3, FLAC…) and FFmpeg's own lines stay as they are.
 
 ## v.8.3.0 — 11 December 2026
 

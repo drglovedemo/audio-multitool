@@ -1,0 +1,159 @@
+"""Every owner-facing text of the Convert tool (v.8.4.0): the page (``ui.py``), the messages ``logic.py`` shows, the
+row statuses and the sidebar tooltip. English; the Spanish (Mexico) texts are in ``texts_es_mx.py``
+(``core.language``). Words in braces are filled in by the code; ``Plural`` texts pick their form from ``count``. The
+command line (``cli.py``) stays English.
+
+Some words are only what is *shown*: the preset, rate-control and "Preserve" choices are saved and compared under
+their English names (``logic.ADVANCED``, ``logic.DEFAULT``…), the combo boxes keep that name as item data and show
+``PRESET_NAMES`` / ``MODE_NAMES`` / ``PRESERVE``. The row statuses are texts the code compares: every variant of one
+status starts with the same word (``STATUS_CONVERTING`` starts "Converting 40%", ``STATUS_DONE`` starts every
+"done" variant), so ``startswith`` works in both languages.
+"""
+from core import language
+from core.language import Plural
+
+# ----- the sidebar tooltip and names -----
+DESCRIPTION = ('Convert audio (or the audio of a video) to MP3, AAC, FLAC, WAV, ALAC, Ogg, Opus, AIFF, WavPack or any '
+               'format FFmpeg offers.')
+TOOL_NAME = 'Convert'                   # as the busy note names it (the sidebar's own name is in app/texts.py)
+
+# ----- the top row -----
+ADD_FILES = 'Add files…'
+ADD_FOLDER = 'Add folder…'
+REMOVE = 'Remove'
+REMOVE_TIP = 'Take the selected files off the list.'
+CLEAR = 'Clear'
+CLEAR_TIP = 'Empty the list. Nothing is deleted.'
+CAPABILITIES = 'Capabilities'
+CAPABILITIES_TIP = 'Every audio encoder and container your FFmpeg offers.'
+
+# ----- the list -----
+COLUMNS = ('Source file', 'Audio stream', 'Status / output')
+LIST_NAME = 'Files to convert'
+EMPTY_HINT = 'Add audio or video files to convert — or drop them on this window.'
+ADD_FILES_TITLE = 'Add audio or video files'
+MEDIA_FILTER = 'Media files ({extensions});;All files (*.*)'
+ADD_FOLDER_TITLE = 'Add the audio files in this folder (and subfolders)'
+STREAM_PROMPT = 'This file has several audio streams. Convert:'
+STREAM_NAME = 'Audio stream to convert'
+STREAM_MORE = '  (+{count} more)'
+
+# ----- the format strip -----
+FORMAT_NAME = 'Output format'
+FIELD_PRESET = 'Convert to'
+FIELD_MODE = 'Rate control'
+FIELD_BITRATE = 'Bitrate (kbps)'
+FIELD_BITS = 'PCM bit depth'
+FIELD_RATE = 'Sample rate (Hz)'
+FIELD_CHANNELS = 'Channels'
+ADVANCED_HEADING = 'Advanced options'
+FIELD_ENCODER = 'Audio encoder'
+FIELD_CONTAINER = 'Container'
+FIELD_EXTENSION = 'Extension'
+PRESET_TIP = ('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
+              'A quarter-second test conversion checks the settings before the full file.\n'
+              'Sample rate and channels are kept when the format supports them; changes are reported.')
+PRESERVE = 'Preserve'                   # shown for logic.PRESERVE in the sample rate and channels boxes
+PRESET_NAMES = {'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
+MODE_NAMES = {'Encoder default': 'Encoder default', 'Bitrate (kbps)': 'Bitrate (kbps)', 'Quality': 'Quality'}
+AMOUNT_QUALITY = 'Quality'
+AMOUNT_QUALITY_RANGE = 'Quality ({low} to {high}, {better} is better)'
+BETTER_LOWER = 'lower'
+BETTER_HIGHER = 'higher'
+NOTE_QUALITY_RANGE = 'Quality range for {encoder}: {low} to {high} ({better}).'
+NOTE_LOWER_BETTER = 'lower is better'
+NOTE_HIGHER_BETTER = 'higher is better'
+NOTE_BITRATE = 'Bitrate in kbps, for example 128, 192, 256 or 320.'
+
+# ----- problems with a setting (``logic.build_settings``) -----
+UNKNOWN_PRESET = 'Unknown preset “{name}”.'
+UNKNOWN_MODE = 'Unknown rate control “{name}”.'
+CHOOSE_ENCODER = 'Choose an encoder and a container.'
+TYPE_EXTENSION = 'Type the file extension, for example mp3.'
+LABEL_RATE = 'Sample rate'
+LABEL_CHANNELS = 'Channels'
+LABEL_BITRATE = 'Bitrate'
+LABEL_QUALITY = 'Quality'
+MUST_BE_NUMBER = '{label} must be a number (or Preserve), not “{text}”.'
+TYPE_BITRATE = 'Type a bitrate in kbps, for example 192.'
+TYPE_QUALITY = 'Type a quality value.'
+CHECK_SETTING = 'Check the setting marked under “Convert to”.'
+CHECK_SETTINGS_TITLE = 'Check the settings'
+
+# ----- the buttons under the list -----
+STATUS_CHECKING = 'Checking FFmpeg…'
+RECHECK = 'Check FFmpeg again'
+RECHECK_TIP = 'Look for FFmpeg again, for example after setting its path in Settings.'
+OPEN_FOLDER = 'Open folder'
+OPEN_FOLDER_TIP = 'Open the folder of the converted files in this list, or the “Converted” folder.'
+PLAY = 'Play'
+PLAY_TIP = ('Play the converted files in the Player: the selected ones, or all of them (right-click for Add to '
+            'queue).')
+SEND_TIP = ('Open the converted files in Library & Tags: those of the selected rows, or all of them. Only files '
+            'shown in the list are sent.')
+SEND_SELECTED = 'Send selected to Library'
+SEND_ALL = 'Send all to Library'
+COUNT_SUFFIX = ' ({count})'     # after Send…: how many files
+CANCEL = 'Cancel'
+CONVERT = 'Convert'
+CONVERT_COUNT = Plural('Convert {count} file', 'Convert {count} files')
+CONVERT_TIP = ('Converts the selected files into the “Converted” folder. With nothing selected, every file not yet '
+               'converted with these settings.')
+PLAY_MENU = 'Play'
+ADD_TO_QUEUE = 'Add to queue'
+
+# ----- FFmpeg -----
+JOB_CHECK = 'Check FFmpeg encoders'
+FFMPEG_NOT_CHECKED = 'FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.'
+CAPABILITIES_TITLE = 'Installed FFmpeg capabilities'
+CAPABILITIES_AGAIN_TIP = 'Use after changing the program paths in Settings.'
+CAPS_ENCODERS = 'Audio encoders'
+CAPS_CONTAINERS = 'File containers (not every one accepts every codec)'
+CAPS_DECODERS = 'Installed decoders'
+
+# ----- adding files -----
+JOB_INSPECT = 'Inspect {count} item(s)'
+INSPECTED = 'Inspected {done} of {total}'
+ADDED_FILES = 'Added {count} file(s)'
+IN_LIST = ' {count} in the list.'
+SKIPPED_TITLE = 'Skipped files'
+NO_AUDIO = '{name} has no audio stream.'
+SKIP_NOT_FOUND = '{name} (not found)'
+
+# ----- the row statuses (see the note at the top) -----
+STATUS_READY = 'Ready'
+STATUS_WAITING = 'Waiting'
+STATUS_CONVERTING = 'Converting'
+STATUS_CONVERTING_PERCENT = 'Converting {percent}%'
+STATUS_CONVERTING_UNKNOWN = 'Converting…'
+STATUS_DONE = 'Done'
+STATUS_DONE_AS = 'Done → {name}'
+STATUS_DONE_NOTES = 'Done → {name}  ({notes})'
+STATUS_WARNING = 'Done, with a warning'
+STATUS_WARNING_AS = 'Done, with a warning → {name}: {warnings}'
+STATUS_WARNING_NOTES = 'Done, with a warning → {name}: {warnings}  ({notes})'
+STATUS_FAILED = 'Failed'
+STATUS_FAILED_WITH = 'Failed: {error}'
+STATUS_CANCELLED = 'Cancelled'
+STATUS_NOT_CONVERTED = 'Not converted (cancelled)'
+
+# ----- the Details window -----
+DETAILS_TITLE = 'Convert details'
+DETAILS_SAVED_AS = 'Saved as: {path}'
+DETAILS_NOTES = 'Notes:'
+
+# ----- converting -----
+NOTHING_TO_PLAY = 'Nothing converted yet to play. Convert the files first.'
+ALL_CONVERTED = 'Every file in the list is already converted with these settings. Select files to convert them again.'
+JOB_PROGRESS = '{number} of {total}: {name}'
+JOB_DONE = 'Converted {done} of {total}'
+JOB_CONVERT = 'Convert {count} file(s) to {extension}'
+CONVERTING_FILES = 'Converting {count} file(s)…'
+CONVERTED_INTO = 'Converted {count} file(s) into “{folder}”.'
+CONVERTED_FAILED = ' {count} failed (right-click a row → Details…).'
+STOPPED_CANCELLED = 'Cancelled'
+STOPPED_WITH = 'Stopped: {reason}'
+STOPPED_FAILED = 'the job failed'
+STOPPED_SUMMARY = '{reason}: {saved} saved, {failed} failed, {not_done} not converted.'
+
+language.register(__name__)

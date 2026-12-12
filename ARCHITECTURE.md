@@ -131,7 +131,7 @@ audio-multitool/
 │   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
 │   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
 │   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
-│   │                        notes after adding files (bus) (+ texts_es_mx.py)
+│   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
@@ -163,7 +163,7 @@ audio-multitool/
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
-│   ├── converter/
+│   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),

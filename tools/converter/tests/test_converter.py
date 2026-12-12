@@ -5,7 +5,7 @@ from conftest import ffmpeg, snapshot
 from core import media, safety
 from core.errors import Cancelled, ConversionError
 from core.proc import CancelToken
-from tools.converter import logic
+from tools.converter import logic, texts
 
 
 @pytest.fixture(scope='module')
@@ -206,7 +206,7 @@ def test_damaged_source_is_kept_with_a_warning(engine, tmp_path, guard):
     outputs = logic.convert_many(items, logic.build_settings(logic.Choice(preset='MP3')), guard, engine=engine,
                                  on_status=lambda i, text: statuses.__setitem__(i, text))
     assert all(p is not None and p.is_file() for p in outputs)          # the file is kept
-    assert statuses[0].startswith(logic.WARNING_STATUS)
+    assert statuses[0].startswith(texts.STATUS_WARNING)
     assert 'shorter than the original; the source file may be damaged.' in statuses[0]
     assert statuses[1].startswith('Done → whole.mp3') and 'shorter' not in statuses[1]
 

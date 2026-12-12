@@ -173,7 +173,13 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    Spanish does not widen the page past 960 px; Spanish labels were shortened where English fit and Spanish did not
    (see `FIELD_LABELS`, `CLEAR_META`, `REVERT`). Found, not fixed (session 1's shell): in Spanish the sidebar entry
    "Biblioteca y etiquetas" is cut off at the sidebar's width.
-3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page).
+3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page): **done** (v.8.4.0). Notes for the next
+   tools: a choice that is saved or compared by its English name (preset "Advanced", rate control, "Preserve") keeps
+   that name as combo-box item data and only the shown words are texts (`PRESET_NAMES`, `MODE_NAMES`, `PRESERVE`);
+   `Columns(..., keys=COLUMN_KEYS)` as in Library; the messages of `core/encode.py` and `core/media.py` are
+   `ENCODE_*` / `MEDIA_*` in `core/texts.py` (so BPM & Key and the Player get them in Spanish too). A Spanish label
+   was shortened ("Muestreo (Hz)") so the format strip stays on one line at 1100 px; the page was checked by eye at
+   960×600 with files loaded, MP3 and Advanced.
 4. **BPM & Key** (`tools/analyzer`).
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
    messages).

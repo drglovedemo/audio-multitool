@@ -11,13 +11,13 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
 from core.widgets import PROGRESS_ROLE, ProgressCellDelegate
-from tools.converter import ui
+from tools.converter import texts, ui
 
 pytestmark = pytest.mark.gui
 
 
 @pytest.fixture
-def tab(qtbot, isolated_settings, monkeypatch):
+def tab(in_language, qtbot, isolated_settings, monkeypatch):      # every test runs in English and in Spanish
     monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
     widget = ui.ConverterTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(widget)
@@ -39,7 +39,7 @@ def place(widget, tab) -> QRect:
 
 
 def test_capabilities_is_quiet_on_the_right_of_the_toolbar(tab):
-    [capabilities] = [b for b in tab.findChildren(ui.QWidget) if getattr(b, 'text', lambda: '')() == 'Capabilities']
+    [capabilities] = [b for b in tab.findChildren(ui.QWidget) if getattr(b, 'text', lambda: '')() == texts.CAPABILITIES]
     assert capabilities.property('role') == 'ghost'
     assert tab.width() - place(capabilities, tab).right() < 60
     assert place(capabilities, tab).left() - place(tab.clear_button, tab).right() > 100
@@ -49,36 +49,36 @@ def test_the_output_choices_are_one_labelled_strip(tab):
     assert isinstance(tab.form, QFrame) and tab.form.property('role') == 'panel'
     assert not tab.findChildren(QGroupBox)                      # no titled box around a box
     _holder, name, control = tab.fields['preset']
-    assert name.text() == 'Convert to' and name.property('role') == 'strong' and name.buddy() is control
+    assert name.text() == texts.FIELD_PRESET and name.property('role') == 'strong' and name.buddy() is control
     assert tab.fields['rate'][1].property('role') == 'dim' and tab.fields['channels'][1].property('role') == 'dim'
     first = place(name, tab)
     for key in ('rate', 'channels'):
         assert abs(place(tab.fields[key][1], tab).center().y() - first.center().y()) <= 2   # one line
-    assert tab.form.accessibleName() == 'Output format'
+    assert tab.form.accessibleName() == texts.FORMAT_NAME
 
 
 def test_the_main_button_names_how_many_files_it_converts(loaded):
     tab = loaded
-    assert tab.start_button.text() == 'Convert 3 files'
+    assert tab.start_button.text() == texts.CONVERT_COUNT.format(count=3)
     tab.table.songs()[1].setSelected(True)
-    assert tab.start_button.text() == 'Convert 1 file'
+    assert tab.start_button.text() == texts.CONVERT_COUNT.format(count=1)
     tab.table.clearSelection()
     item = tab.items[0]                                          # already made with these settings: not counted
     item.output = tab.items[0].path
     item.made_with = ui.logic.build_settings(tab.choice())
     tab._update_start_text()
-    assert tab.start_button.text() == 'Convert 2 files'
+    assert tab.start_button.text() == texts.CONVERT_COUNT.format(count=2)
     tab.clear_list()
-    assert tab.start_button.text() == 'Convert'
+    assert tab.start_button.text() == texts.CONVERT
 
 
 def test_each_row_shows_its_own_thin_progress_bar(qtbot, loaded):
     tab = loaded
     assert isinstance(tab.table.itemDelegateForColumn(ui.STATUS), ProgressCellDelegate)
-    tab._row_status(0, 'Waiting')
-    tab._row_status(1, 'Converting 40%')
-    tab._row_status(2, 'Converting 70%')
-    tab._row_status(2, 'Converting…')                           # ffmpeg can't say: keeps the last value
+    tab._row_status(0, texts.STATUS_WAITING)
+    tab._row_status(1, texts.STATUS_CONVERTING_PERCENT.format(percent=40))
+    tab._row_status(2, texts.STATUS_CONVERTING_PERCENT.format(percent=70))
+    tab._row_status(2, texts.STATUS_CONVERTING_UNKNOWN)                           # ffmpeg can't say: keeps the last value
     songs = tab.table.songs()
     assert [s.data(ui.STATUS, PROGRESS_ROLE) for s in songs] == [0, 40.0, 70.0]
     qtbot.wait(20)
@@ -90,8 +90,8 @@ def test_each_row_shows_its_own_thin_progress_bar(qtbot, loaded):
     colours = {QColor(image.pixel(round(x * ratio), round(y * ratio))).name()
                for x in range(cell.left(), cell.right()) for y in range(cell.top(), cell.bottom())}
     assert QColor(theme.PRIMARY).name() in colours                # the filled part (beside the text, or under it)
-    tab._row_status(1, 'Done → tone.flac')
-    tab._row_status(0, 'Failed: no audio')
+    tab._row_status(1, texts.STATUS_DONE_AS.format(name='tone.flac'))
+    tab._row_status(0, texts.STATUS_FAILED_WITH.format(error='no audio'))
     assert songs[1].data(ui.STATUS, PROGRESS_ROLE) is None and songs[0].data(ui.STATUS, PROGRESS_ROLE) is None
 
 
