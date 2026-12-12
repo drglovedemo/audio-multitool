@@ -125,9 +125,12 @@ names; … for "more follows"; Settings paths with → ("Configuración → Prog
 ## 6. Remaining sessions (one tool each)
 
 **Release hold (owner's decision, 11 December 2026):** v.8.4.0 is not released until every session below is done.
-Each session adds its lines to the v.8.4.0 CHANGELOG entry, keeps the version at 8.4.0, merges as usual once GitHub's
-tests pass, and does **not** release or offer "Release now". The last session (Activity, messages and tray) ends by
+Each session adds its lines to the v.8.4.0 CHANGELOG entry, keeps the version at 8.4.0, and does **not** release or offer "Release now". The last session (Activity, messages and tray) ends by
 offering the release.
+
+**One branch, no GitHub run until the end (owner, 12 December 2026):** sessions 3 to 6 all go on `codex/translation`,
+each pushed with `[skip ci]`; the local full test run is the check. Nothing merges into `main` until all four are done;
+then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them.
 
 Handoff prompt for each session (change the tool, its files and the number):
 
@@ -146,7 +149,7 @@ Task (session N of 6): translate <TOOL> (<FILES>) to Spanish (Mexico), following
   in both languages (the in_language fixture from tests/test_layout.py).
 - Follow the button rule in ARCHITECTURE.md section 11 for anything you touch.
 - Run the full suite; start the app in Spanish and check every state of the page at 960×600 by eye for cut-off text.
-Done = tests pass locally and on GitHub (Windows + macOS), merged per CLAUDE.md. Version stays 8.4.0: add lines to
+Done = tests pass locally; commit on `codex/translation` with `[skip ci]` (no merge until all sessions are done). Version stays 8.4.0: add lines to
 the v.8.4.0 CHANGELOG entry. Do NOT release and do not offer "Release now" (release hold) unless this is the last
 session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md lists the new files.
 ```
