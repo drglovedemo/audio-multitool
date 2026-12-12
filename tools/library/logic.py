@@ -21,6 +21,8 @@ from core.errors import Cancelled, ConversionError, MultitoolError, TagError
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
 
+from . import texts
+
 KEEP_TEXT = '<keep>'      # shown when selected tracks have different values; leaves each one's value alone
 GENRES = ['Hip-Hop/Rap', 'EDM', 'Rock', 'Pop', 'R&B/Soul', 'Alternative', 'Electronic', 'Dance', 'House',
           'Techno', 'Reggaeton', 'Latin', 'Jazz', 'Blues', 'Country', 'Metal', 'Punk', 'Reggae', 'Classical',
@@ -86,7 +88,7 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
         elif path.is_file():
             candidates = [path]
         else:
-            skipped.append(f'{path.name} (not found)')
+            skipped.append(texts.SKIP_NOT_FOUND.format(name=path.name))
             continue
         for file in candidates:
             resolved = file.resolve()
@@ -96,7 +98,7 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
             seen.add(key)
             if file.suffix.lower() not in tags.SUPPORTED_EXTENSIONS:
                 if folder is None:
-                    skipped.append(f'{file.name} (unsupported type)')
+                    skipped.append(texts.SKIP_UNSUPPORTED.format(name=file.name))
                 continue
             files.append(resolved)
             if folder_of is not None and folder is not None:
@@ -225,25 +227,25 @@ def remove_cover(tracks: list[Track]):
 
 def cover_label(track: Track) -> str:
     if track.cover is None:
-        return 'Removed'
+        return texts.COVER_REMOVED
     if track.cover is not KEEP:
-        return 'New'
+        return texts.COVER_NEW
     if track.cover_count:
-        return 'Yes' if track.cover_count == 1 else f'Yes ({track.cover_count})'
+        return texts.COVER_YES if track.cover_count == 1 else texts.COVER_YES_COUNT.format(count=track.cover_count)
     return ''
 
 
 def preview_cover(track: Track) -> tuple[bytes | None, str]:
     """(image bytes or None, caption) for the cover preview."""
     if track.cover is None:
-        return None, 'Cover will be removed'
+        return None, texts.COVER_REMOVED_CAPTION
     if track.cover is not KEEP:
-        return track.cover, 'New cover (unsaved)'
+        return track.cover, texts.COVER_NEW_CAPTION
     try:
         found = tags.read_cover(track.path)
     except MultitoolError:
-        return None, 'Preview unavailable'
-    return (found[0], 'Embedded cover') if found else (None, 'No cover')
+        return None, texts.PREVIEW_UNAVAILABLE
+    return (found[0], texts.COVER_EMBEDDED_CAPTION) if found else (None, texts.NO_COVER)
 
 
 # ---------- saving ----------
@@ -265,7 +267,7 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: 
     else:
         expected = 1
     if after.cover_count != expected:
-        raise TagError(f'{label}: cover art check failed ({after.cover_count} picture(s), expected {expected}).')
+        raise TagError(texts.COVER_CHECK_FAILED.format(name=label, found=after.cover_count, expected=expected))
 
 
 def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext,
@@ -275,7 +277,7 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
     A file the app made but that changed since (another program edited it) counts as "anything else"."""
     source = track.path.resolve()
     if not source.is_file():
-        raise TagError(f'{source.name} no longer exists.')
+        raise TagError(texts.NO_LONGER_EXISTS.format(name=source.name))
     own = guard.is_own(source)
     if own and not guard.unchanged_since_recorded(source, cancel):
         log(f'{source.name} was changed by another program after the app made it, so it is not replaced: '
@@ -293,7 +295,7 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
             raise TagError(f'{source.name}: ' + '; '.join(problems))
         _check_cover(after, track.cover, before.cover_count, track.clear_all, source.name)
         if media.audio_fingerprint(temp, cancel) != audio_before:
-            raise TagError(f'{source.name}: the audio changed while writing tags, so nothing was saved.')
+            raise TagError(texts.AUDIO_CHANGED.format(name=source.name))
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
         if own:
@@ -340,7 +342,7 @@ def apply_saved(track: Track, saved: Saved):
     track.format = saved.format
     track.cover = KEEP
     track.clear_all = False
-    track.status = 'Saved' if saved.in_place else 'Saved to Tagged'
+    track.status = texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED
 
 
 # ---------- exports ----------
@@ -404,19 +406,17 @@ def export_preview(target: ExportTarget, facts: list[ExportFacts]) -> str:
     if copied:
         kind = target.codec.upper()
         if copied == len(facts):
-            lines.append(f'All {copied} are already {kind}: they are copied as they are and keep their current '
-                         f'quality ({target.bitrate} kbps is not applied).')
+            lines.append(texts.PREVIEW_ALL_COPIED.format(count=copied, kind=kind, bitrate=target.bitrate))
         else:
-            lines.append(f'{copied} of {len(facts)} are already {kind}: they are copied as they are and keep their '
-                         f'current quality. The other {len(facts) - copied} '
-                         f'become{"s" if len(facts) - copied == 1 else ""} {kind} {target.bitrate} kbps.')
+            lines.append(texts.PREVIEW_SOME_COPIED.format(count=len(facts) - copied, copied=copied, total=len(facts),
+                                                          kind=kind, bitrate=target.bitrate))
     counts: dict[str, int] = {}
     for f in facts:
         for name in f.left_out:
             counts[name] = counts.get(name, 0) + 1
     if counts:
-        listed = ', '.join(f'{name} ({n} song{"" if n == 1 else "s"})' for name, n in sorted(counts.items()))
-        lines.append(f'Not carried over (no place for them in the export): {listed}.')
+        listed = ', '.join(texts.PREVIEW_SONGS.format(count=n, name=name) for name, n in sorted(counts.items()))
+        lines.append(texts.PREVIEW_NOT_CARRIED.format(listed=listed))
     return '\n'.join(lines)
 
 
@@ -445,7 +445,7 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
     info = media.probe(source, cancel=cancel)
     picture = next((s for s in info.get('streams', []) if s.get('codec_type') == 'video'), None)
     if picture is None:
-        raise ConversionError('The cover image could not be read.')
+        raise ConversionError(texts.COVER_UNREADABLE)
     width, height = int(picture.get('width') or 0), int(picture.get('height') or 0)
     filters = []
     if square and width != height:
@@ -478,7 +478,7 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
     info = media.probe(source, cancel=cancel)
     streams = media.audio_streams(info)
     if not streams:
-        raise ConversionError(f'{source.name}: no audio stream found.')
+        raise ConversionError(texts.NO_AUDIO_STREAM.format(name=source.name))
     stream = streams[0]
     codec = stream.get('codec_name') or ''
     rate = int(stream.get('sample_rate') or 0)
@@ -545,19 +545,21 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
         # Checks: right codec, full length, requested tags, exactly the expected cover.
         checked = media.first_audio(media.probe(output, cancel=cancel))
         if checked.get('codec_name') != target.codec:
-            raise ConversionError(f'{source.name}: output is {checked.get("codec_name")}, not {target.codec}.')
+            raise ConversionError(texts.WRONG_CODEC.format(name=source.name, found=checked.get('codec_name'),
+                                                       expected=target.codec))
         seconds_before = media.decoded_samples(source, cancel) / (rate or 1)
         seconds_after = media.decoded_samples(output, cancel) / (int(checked.get('sample_rate') or 0) or 1)
         if abs(seconds_before - seconds_after) > LENGTH_TOLERANCE:
-            raise ConversionError(f'{source.name}: decoded length changed ({seconds_before:.3f} s → '
-                                  f'{seconds_after:.3f} s), so the export was discarded.')
+            raise ConversionError(texts.LENGTH_CHANGED.format(name=source.name, before=seconds_before,
+                                                              after=seconds_after))
         problems = tags.same_fields(tags.expected_fields({}, fields, True, True), after.fields)
         if problems:
             raise TagError(f'{source.name}: ' + '; '.join(problems))
         if after.cover_count != (1 if cover is not None else 0):
-            raise TagError(f'{source.name}: expected {1 if cover is not None else 0} cover, found {after.cover_count}.')
+            raise TagError(texts.WRONG_COVER_COUNT.format(name=source.name, expected=1 if cover is not None else 0,
+                                                      found=after.cover_count))
         if target is SPOTIFY and after.id3_version != 3:
-            raise TagError(f'{source.name}: tags were not written as ID3v2.3.')
+            raise TagError(texts.NOT_ID3V23.format(name=source.name))
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
         with publish():
@@ -627,7 +629,7 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
     proc.exe('ffmpeg')
     proc.exe('ffprobe')
     if folder_name is not None and not folder_name.strip():
-        raise MultitoolError('Give the export folder a name.')
+        raise MultitoolError(texts.NAME_THE_FOLDER)
     if cover is not None:
         tracks = [dataclasses.replace(t, cover=bytes(cover)) for t in tracks]
     total = len(tracks)

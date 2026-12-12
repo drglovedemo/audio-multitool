@@ -51,9 +51,10 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Updates (Settings → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
 | Sidebar page names (and each page's heading), the title bar's window buttons, Restart now | `app/texts.py` |
 | Download tool (page, Download as album and SoundCloud artwork windows, row statuses, summary line, yt-dlp problem explanations, sidebar tooltip) | `tools/downloader/texts.py` |
-| File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message) | `core/texts.py` |
+| Library & Tags (page, columns, statuses, editor, cover box, Save, Export for Apple Music / Spotify window and preview, messages `logic.py` raises, sidebar tooltip) | `tools/library/texts.py` |
+| File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message), the Details window (`core/details.py`), the cover picker (`core/album_form.py`), "Reset columns" (`core/columns.py`), the notes after files are added or refused (`core/bus.py` `busy_note`, `intake_note`) | `core/texts.py` |
 
-**Still English** (later sessions, section 6): every other tool page and its popups, the Activity panel, the bottom bar's own
+**Still English** (later sessions, section 6): Convert, BPM & Key and the Player with their popups, the Activity panel, the bottom bar's own
 messages ("Ready", "Unexpected error…"), the tray menu, the window's close question, the tool descriptions in the
 sidebar tooltips. Some Settings texts already use the Spanish names those will get (Actividad → Registro, Salir in
 the tray menu): keep them when translating those parts.
@@ -157,7 +158,18 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    `default_factory`; a table the code looked up by English text (yt-dlp problems) is keyed instead (`logic.ERRORS` →
    `texts.ERRORS[key]`); `in_language` is now a fixture in the root `conftest.py`.
 2. **Library & Tags** (`tools/library`: ui.py, export_ui.py, logic.py; the shared Details window `core/details.py` and
-   album form `core/album_form.py` if not done before).
+   album form `core/album_form.py`): **done** (v.8.4.0). Notes for the next tools: a table the code looks up by shown
+   text gets keys (`FIELD_LABELS` / `COLUMN_EXTRA` by column key; the Explicit combo box keeps each item's tag value as
+   item data, only the shown words change); `Columns(..., keys=[...])` remembers hidden columns by a language-free key
+   (the English names, so old settings keep working), so a page whose column names are texts passes `keys`;
+   `core/bus.py` `busy_note` / `intake_note` now come from `core/texts.py` (pass the tool's name in the language in use,
+   e.g. `texts.TOOL_NAME`; `what='song'` picks "canción"); `core/texts.py` has the Details and cover-picker words
+   already. Not translated on purpose: the lines of the export report file and the notes in it (a document, like the
+   logs), genre names (tag values), `core/tags.py` check messages, and `play_note` (session 6). The CLI shows the
+   English texts because it never calls `language.use`. A caption that can be long (the cover caption) wraps, so
+   Spanish does not widen the page past 960 px; Spanish labels were shortened where English fit and Spanish did not
+   (see `FIELD_LABELS`, `CLEAR_META`, `REVERT`). Found, not fixed (session 1's shell): in Spanish the sidebar entry
+   "Biblioteca y etiquetas" is cut off at the sidebar's width.
 3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page).
 4. **BPM & Key** (`tools/analyzer`).
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic

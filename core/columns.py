@@ -12,7 +12,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QHeaderView, QMenu
 
-from . import settings
+from . import settings, texts
 from .widgets import header_width
 
 MIN_IDENTITY = 140          # px: Title / File / Source columns never start narrower than this
@@ -24,12 +24,14 @@ class Columns:
     secondary columns; ``identity``: the columns that share the spare width at the start (at least MIN_IDENTITY each);
     ``hidden``: columns hidden until the person shows them; ``key``: (settings section, entry) remembering hidden
     columns, or None. ``fixed``: columns that must keep their width (a column of buttons). ``min_identity``: the
-    narrowest the identifying columns start (a page with many of them, Library & Tags, uses less)."""
+    narrowest the identifying columns start (a page with many of them, Library & Tags, uses less). ``keys``: what is
+    remembered for each column (default: its name); a page whose names change with the language gives fixed ones."""
 
     def __init__(self, view, names: list[str], *, widths: dict[int, int] | None = None, identity=(), hidden=(),
                  key: tuple[str, str] | None = None, fixed=(), locked=(0,), fill: int | None = None,
-                 min_identity: int = MIN_IDENTITY):
+                 min_identity: int = MIN_IDENTITY, keys: list[str] | None = None):
         self.view, self.names, self.key = view, list(names), key
+        self.keys = list(keys) if keys is not None else self.names
         self.min_identity = min_identity
         self.widths, self.identity, self.default_hidden = dict(widths or {}), tuple(identity), set(hidden)
         self.locked = set(locked)                  # never hidden (the column that names the row)
@@ -66,7 +68,7 @@ class Columns:
         saved = settings.current().section(section).get(entry)
         if not isinstance(saved, list):
             return set(self.default_hidden)
-        return {self.names.index(name) for name in saved if name in self.names} - self.locked
+        return {self.keys.index(name) for name in saved if name in self.keys} - self.locked
 
     def set_shown(self, column: int, shown: bool):
         self.view.setColumnHidden(column, not shown)
@@ -88,7 +90,7 @@ class Columns:
         if self.key is not None:
             section, entry = self.key
             settings.current().update_section(section, **{entry: [
-                self.names[c] for c in range(len(self.names)) if self.view.isColumnHidden(c)]})
+                self.keys[c] for c in range(len(self.names)) if self.view.isColumnHidden(c)]})
 
     def menu(self) -> QMenu:
         """Show/hide each column (the one naming the row always stays), and Reset columns."""
@@ -102,7 +104,7 @@ class Columns:
             action.toggled.connect(lambda on, c=column: self.set_shown(c, on))
             menu.addAction(action)
         menu.addSeparator()
-        reset = QAction('Reset columns', menu)
+        reset = QAction(texts.RESET_COLUMNS, menu)
         reset.triggered.connect(self.reset)
         menu.addAction(reset)
         return menu

@@ -5,6 +5,8 @@ import os
 
 from PySide6.QtCore import QObject, Signal
 
+from . import texts
+
 
 class Bus(QObject):
     files = Signal(str, list)      # (target tool id, [paths]): files a tool has taken (for observers and tests)
@@ -44,27 +46,32 @@ class Bus(QObject):
         return missing
 
 
+def _noun(what: str, count: int) -> str:
+    """'file' / 'files' / 'song' / 'songs' (the words callers pass) in the language in use."""
+    return (texts.NOUN_SONG if what.startswith('song') else texts.NOUN_FILE).format(count=count)
+
+
 def busy_note(tool: str, what: str = 'files') -> str:
     """What a busy tool answers when files are handed or dropped to it. Nothing is queued for later."""
-    return f'{tool} is busy. No {what} were added; try again when it finishes.'
+    return texts.BUSY.format(tool=tool, what=_noun(what, 2))
 
 
 def intake_note(added: int, already: int, skipped: int, *, what: str = 'file') -> str:
     """The line after adding files, telling apart: some added, all already in the list, none usable, nothing found.
     ``already``: files that were in the list before; ``skipped``: files that are not media or could not be read."""
     if added:
-        text = f'Added {added} {what}{"" if added == 1 else "s"}.'
+        text = texts.ADDED.format(count=added, what=_noun(what, added))
         if already:
-            text += f' {already} already in the list.'
+            text += ' ' + texts.ALREADY_IN_LIST.format(count=already)
         if skipped:
-            text += f' Skipped {skipped} that could not be used.'
+            text += ' ' + texts.SKIPPED_UNUSABLE.format(count=skipped)
         return text
     if already and not skipped:
-        return f'{"That" if already == 1 else "Those"} {what}{"" if already == 1 else "s"} {"is" if already == 1 else "are"} already in the list.'
+        return (texts.ALL_ALREADY_SONG if what.startswith('song') else texts.ALL_ALREADY_FILE).format(count=already)
     if skipped:
-        return (f'Nothing was added: {skipped} {what}{"" if skipped == 1 else "s"} could not be used (not audio or video, '
-                'or unreadable).' + (f' {already} already in the list.' if already else ''))
-    return 'Nothing was added: no audio or video files were found there.'
+        return (texts.NOTHING_USABLE.format(count=skipped, what=_noun(what, skipped))
+                + (' ' + texts.ALREADY_IN_LIST.format(count=already) if already else ''))
+    return texts.NOTHING_FOUND
 
 
 def play_note(paths, missing, *, now: bool = True) -> str:

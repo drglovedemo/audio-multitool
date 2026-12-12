@@ -1,8 +1,11 @@
 """Owner-facing texts of the shared ``core`` parts (v.8.4.0): file problems (``core.errors``), programs that cannot be
-found or started (``core.proc``) and the few words of the shared widgets (``core.widgets``). English; the Spanish
-(Mexico) texts are in ``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code.
+found or started (``core.proc``), the few words of the shared widgets (``core.widgets``), the Details window
+(``core.details``), the cover picker (``core.album_form``), the column menu (``core.columns``) and the notes after files
+are added or refused (``core.bus``). English; the Spanish (Mexico) texts are in ``texts_es_mx.py``
+(``core.language``). Words in braces are filled in by the code; ``Plural`` texts pick their form from ``count``.
 """
 from . import language
+from .language import Plural
 
 # ----- core.errors: expected file problems (FileProblem); {name} is the file it happened to -----
 CANCELLED = 'Cancelled'
@@ -37,5 +40,52 @@ FOLDER_GONE_TOO = 'The folder it was in is gone too: {folder}'
 OPEN_CONTAINING_FOLDER = 'Open containing folder'
 EXPLORER = 'Explorer'                               # the file manager's name: Windows (and Linux)
 FINDER = 'Finder'                                   # on a Mac
+
+# ----- core.details: the Details window -----
+DETAILS = 'Details'                                 # the text box's screen-reader name
+COPY_DETAILS = 'Copy details'
+COPY_DETAILS_TIP = 'Copy everything shown here, to paste it elsewhere.'
+COPIED = 'Copied'
+COPIED_NAME = 'Details copied'
+CLOSE = 'Close'
+DETAILS_MENU = 'Details…'                           # right-click menu entry
+JOB_LOG_HEADING = 'What this job wrote to the log:'
+
+# ----- core.album_form: the cover picker (Download as album, Export for Apple Music / Spotify) -----
+NO_COVER = 'No cover'
+CHOOSE_COVER = 'Choose cover…'
+REMOVE_COVER = 'Remove'
+NO_COVER_NAME = '{title}: no cover chosen'
+CHOOSE_COVER_NAME = 'Choose a cover image: {title}'
+REMOVE_COVER_NAME = 'Remove the chosen cover: {title}'
+CHOOSE_COVER_TITLE = 'Choose the cover'
+IMAGES_FILTER = 'Images (*.jpg *.jpeg *.png *.webp *.bmp *.gif);;All files (*.*)'
+COVER_UNREADABLE = 'Couldn’t read “{name}” ({reason}).'
+COVER_NOT_AN_IMAGE_NAMED = '“{name}” is not an image this app can use.'
+COVER_NOT_AN_IMAGE = 'That file is not an image this app can use.'
+COVER_CHOSEN_NAME = '{title}: cover chosen, {width} by {height} pixels'
+COVER_CROPPED_NAME = ', cropped to a square'
+COVER_PREVIOUS_KEPT = 'The previous cover is still selected.'
+COVER_NONE_SELECTED = 'No cover is selected.'
+COVER_CROPPED = 'Cropped to the centred square ({side} × {side} of {width} × {height})'
+COVER_CROPPED_THEN = ', then made {limit} × {limit}.'
+COVER_CROPPED_END = '.'
+COVER_MADE = 'Made {limit} × {limit} (it is {width} × {height}).'
+
+# ----- core.columns: the menu of a table's columns -----
+RESET_COLUMNS = 'Reset columns'
+
+# ----- core.bus: what a tool says after files are handed or dropped to it -----
+NOUN_FILE = Plural('file', 'files')                 # {what} of the notes below
+NOUN_SONG = Plural('song', 'songs')
+BUSY = '{tool} is busy. No {what} were added; try again when it finishes.'
+ADDED = Plural('Added {count} {what}.', 'Added {count} {what}.')
+ALREADY_IN_LIST = Plural('{count} already in the list.', '{count} already in the list.')
+SKIPPED_UNUSABLE = Plural('Skipped {count} that could not be used.', 'Skipped {count} that could not be used.')
+ALL_ALREADY_FILE = Plural('That file is already in the list.', 'Those files are already in the list.')
+ALL_ALREADY_SONG = Plural('That song is already in the list.', 'Those songs are already in the list.')
+NOTHING_USABLE = Plural('Nothing was added: {count} {what} could not be used (not audio or video, or unreadable).',
+                        'Nothing was added: {count} {what} could not be used (not audio or video, or unreadable).')
+NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
 language.register(__name__)

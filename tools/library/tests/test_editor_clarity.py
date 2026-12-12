@@ -11,7 +11,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.library import logic, ui
+from tools.library import logic, texts, ui
 from tools.library.export_ui import ExportDialog
 
 pytestmark = pytest.mark.gui
@@ -106,7 +106,7 @@ def test_a_mixed_field_is_empty_says_so_and_changes_nothing_until_typed_in(qtbot
     assert first.current['title'] == first.original['title']
     assert tab.field_labels['artist'].text() == 'Artist •' and 'edited, not saved' in box.accessibleName()
     assert not tab.keep_actions['artist'].isHidden()           # shown in the box (the page itself is off-screen)
-    assert tab.model.text(first, 'status') == 'Unsaved'
+    assert tab.model.text(first, 'status') == texts.STATUS_UNSAVED
 
     tab.keep_actions['artist'].click()                # Keep individual values: each track gets its own back
     assert [t.current['artist'] for t in (first, second)] == ['Someone Else', 'Fixture Artist']
@@ -137,7 +137,7 @@ def test_a_late_cover_from_the_previous_selection_is_never_shown(qtbot, tab, sou
 
     monkeypatch.setattr(logic, 'preview_cover', slow_for_mp3)
     select(tab, [first])
-    assert tab.cover_caption.text() == 'Reading the cover…'      # the window did not wait for the file
+    assert tab.cover_caption.text() == texts.READING_COVER      # the window did not wait for the file
     select(tab, [second])
     qtbot.waitUntil(lambda: tab.cover_caption.text() == 'FLAC cover', timeout=5000)
     release.set()
