@@ -40,9 +40,10 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 
 **Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
 source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
-built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons, the Download and Library & Tags
-tools; the other tool pages, Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
-the remaining sessions: `docs/translation.md`.
+built. Every page is translated: setup window, Settings, updates, `core` messages, sidebar, window buttons, the five tools,
+Activity, the bottom bar, the window's messages and the tray menu. Not translated on purpose: OutputGuard's messages (`core/safety.py`),
+log lines and anything for development (stays English). Approach, how-to, glossary and the history of the sessions:
+`docs/translation.md`.
 
 **External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
 cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it

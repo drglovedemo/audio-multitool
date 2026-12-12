@@ -118,4 +118,15 @@ ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what t
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
+# ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
+JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',
+              'Cancelled': 'Cancelled'}             # a job's state is kept in English; these are the shown words
+JOB_CANCELLING = 'Cancelling…'
+JOB_FAILED = 'Failed'
+PLAY_MISSING = '{names} could not be found (moved or deleted).'
+PLAY_MISSING_MORE = '{names} and more could not be found (moved or deleted).'
+PLAY_NOTHING = 'Nothing to play.'
+PLAY_SENT = Plural('Sent {count} song to the Player to play.', 'Sent {count} songs to the Player to play.')
+PLAY_ADDED = Plural('Added {count} song to the Player’s list.', 'Added {count} songs to the Player’s list.')
+
 language.register(__name__)
