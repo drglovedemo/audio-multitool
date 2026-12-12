@@ -122,6 +122,34 @@ names; … for "more follows"; Settings paths with → ("Configuración → Prog
 
 ## 6. Remaining sessions (one tool each)
 
+**Release hold (owner's decision, 11 December 2026):** v.8.4.0 is not released until every session below is done.
+Each session adds its lines to the v.8.4.0 CHANGELOG entry, keeps the version at 8.4.0, merges as usual once GitHub's
+tests pass, and does **not** release or offer "Release now". The last session (Activity, messages and tray) ends by
+offering the release.
+
+Handoff prompt for each session (change the tool, its files and the number):
+
+```
+HANDOFF: do this task yourself; do not hand it off again.
+
+Effort: high · Model: Sonnet. Project: Audio Multitool (this folder). Read ARCHITECTURE.md first, then
+docs/translation.md (approach, how-to in section 4, glossary in section 5, release hold in section 6).
+
+Task (session N of 6): translate <TOOL> (<FILES>) to Spanish (Mexico), following docs/translation.md section 4.
+- tools/<tool>/texts.py (English constants moved from the files above, the MultitoolError/FileProblem messages its
+  logic.py raises, and its sidebar tooltip description), ending with language.register(__name__); texts_es_mx.py
+  beside it with the same names and {fields}; Plural for counts. cli.py and --help stay English; comments, names and
+  debug logs stay English.
+- Add 'tools.<tool>.texts' to TEXT_MODULES in tests/test_language.py; make the tool's tests/test_page_layout.py run
+  in both languages (the in_language fixture from tests/test_layout.py).
+- Follow the button rule in ARCHITECTURE.md section 11 for anything you touch.
+- Run the full suite; start the app in Spanish and check every state of the page at 960×600 by eye for cut-off text.
+Done = tests pass locally and on GitHub (Windows + macOS), merged per CLAUDE.md. Version stays 8.4.0: add lines to
+the v.8.4.0 CHANGELOG entry. Do NOT release and do not offer "Release now" (release hold) unless this is the last
+session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md lists the new files.
+```
+
+
 1. **Download** (`tools/downloader`: ui.py, album_ui.py, artwork_ui.py, logic.py messages, tool description).
 2. **Library & Tags** (`tools/library`: ui.py, export_ui.py, logic.py; the shared Details window `core/details.py` and
    album form `core/album_form.py` if not done before).
