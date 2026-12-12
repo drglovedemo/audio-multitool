@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, Q
 
 from core import icons, motion, system, theme
 
+from . import texts
+
 IS_WINDOWS, IS_MAC = system.IS_WINDOWS, system.IS_MAC
 ACTIVE = IS_WINDOWS or IS_MAC       # the app draws its own top strip
 HEIGHT = 40                         # px: the strip, and the window buttons' height
@@ -40,9 +42,9 @@ class TitleBar(QWidget):
         layout.addStretch()
         self.buttons: dict[str, QPushButton] = {}
         if IS_WINDOWS:
-            for key, text, slot in (('minimize', 'Minimize', self.minimize),
-                                    ('maximize', 'Maximize', self.toggle_maximized),
-                                    ('close', 'Close', close)):
+            for key, text, slot in (('minimize', texts.MINIMIZE, self.minimize),
+                                    ('maximize', texts.MAXIMIZE, self.toggle_maximized),
+                                    ('close', texts.CLOSE, close)):
                 widget = QPushButton()
                 widget.setProperty('role', 'caption_close' if key == 'close' else 'caption')
                 widget.setFixedSize(BUTTON_WIDTH, HEIGHT)
@@ -59,7 +61,7 @@ class TitleBar(QWidget):
         self.setHidden(not ACTIVE or self.window_.isFullScreen())
         if 'maximize' in self.buttons:
             maximized = self.window_.isMaximized()
-            self._label('restore' if maximized else 'maximize', 'Restore' if maximized else 'Maximize')
+            self._label('restore' if maximized else 'maximize', texts.RESTORE if maximized else texts.MAXIMIZE)
 
     def minimize(self):
         self._window_command(SC_MINIMIZE, self.window_.showMinimized)

@@ -438,14 +438,16 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
     placed: list[Path] = []
     try:
         try:
-            ready = _fetch_all(web, downloads, unit, recipe.publisher, wanted, work / 'first', report, cancel, log)
+            ready = _fetch_all(web, downloads, unit, sources.shown(recipe.publisher), wanted, work / 'first', report,
+                               cancel, log)
         except SetupFailed as error:
             mirror = [d for d in recipe.mirror if any(program in wanted for program, _ in d.files)]
             if not (error.unreachable and mirror):
                 raise
-            log(texts.LOG_MIRROR.format(publisher=recipe.publisher, reason=error.reason,
-                                        mirror=recipe.mirror_publisher))
-            ready = _fetch_all(web, mirror, unit, recipe.mirror_publisher, wanted, work / 'mirror', report, cancel, log)
+            log(texts.LOG_MIRROR.format(publisher=sources.shown(recipe.publisher), reason=error.reason,
+                                        mirror=sources.shown(recipe.mirror_publisher)))
+            ready = _fetch_all(web, mirror, unit, sources.shown(recipe.mirror_publisher), wanted, work / 'mirror',
+                               report, cancel, log)
         for program, path in ready.items():
             report(92, texts.STATUS_TESTING.format(program=program))
             log(texts.LOG_RUNS.format(program=program, version=check_runs(path, program, cancel)))

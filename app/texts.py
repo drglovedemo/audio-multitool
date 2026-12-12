@@ -1,0 +1,167 @@
+"""Owner-facing texts of the window shell (v.8.4.0): the sidebar's page names, the title bar's buttons, restarting for a
+new language, and the Settings page (with Settings → Advanced → Run tests, ``app/selftest.py``). English; the Spanish
+(Mexico) texts are in ``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code. The setup
+window and the updates have their own: ``app/setup/texts.py``, ``app/update/texts.py``.
+"""
+from core import language
+from core.language import Plural
+
+# ----- the sidebar (and each page's heading): tool id → name; a tool not listed keeps its own title -----
+TOOL_NAMES = {'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key',
+              'player': 'Player'}
+SETTINGS = 'Settings'
+
+# ----- the title bar's window buttons (Windows): tooltip and spoken name -----
+MINIMIZE = 'Minimize'
+MAXIMIZE = 'Maximize'
+RESTORE = 'Restore'
+CLOSE = 'Close'
+
+# ----- restarting for a new language (Settings → App → Language, the setup window's language step) -----
+BUTTON_RESTART = 'Restart now'
+RESTART_TIP = 'Close Audio Multitool and open it again.'
+RESTART_FAILED = 'Audio Multitool could not open again by itself ({reason}). Open it again yourself.'
+
+# ===== the Settings page =====
+GROUP_FILES = 'Files'
+GROUP_PROGRAMS = 'Programs'
+GROUP_DOWNLOADS = 'Downloads'
+GROUP_APP = 'App'
+GROUP_ADVANCED = 'Advanced'
+
+# ----- Files -----
+OUTPUT_FOLDER = 'Output folder'
+OUTPUT_FOLDER_NOTE = 'Everything the app makes goes into this folder. Your originals are never changed.'
+BUTTON_OPEN = 'Open'
+OPEN_NAME = 'Open the output folder'
+BUTTON_CHOOSE = 'Choose…'
+CHOOSE_NAME = 'Choose the output folder'             # also the folder window's title
+OUTPUT_PROBLEM = '{problem} The output folder is still {folder}.'
+OUTPUT_CHANGED = ('New jobs will use this folder. Files already made stay where they are (nothing is moved), and jobs '
+                  'already running finish in the old folder.')
+LOG_OUTPUT_SET = 'Output folder set to {folder}'
+CREATED = 'Files created in this output folder'
+CREATED_COLUMNS = ('Time', 'Kind', 'File (inside the output folder)', 'From')
+CREATED_TIP = 'Double-click a file to show it in {manager}.'
+CREATED_EMPTY = 'Nothing yet. Files you download, save, convert or export will be listed here.'
+CREATED_NONE = 'None yet'
+CREATED_COUNT = Plural('{count} file made by the app, newest first', '{count} files made by the app, newest first')
+BUTTON_REFRESH = 'Refresh'
+REFRESH_NAME = 'Refresh the list of created files'
+
+# ----- Programs -----
+PROGRAMS = 'ffmpeg, ffprobe, yt-dlp and deno'
+BUTTON_CHECK_AGAIN = 'Check again'
+CHECK_AGAIN_NAME = 'Check the programs again'
+PATH_NAME = '{name} program path'
+PATH_PLACEHOLDER = 'Found automatically'
+PATH_TIP = 'Leave empty to use the installed copy. Only set a path to use a different one.'
+BUTTON_BROWSE = 'Browse…'
+BROWSE_NAME = 'Browse for {name}'
+LOCATE = 'Locate {name}'                             # the file window's title
+FILTER_PROGRAMS = 'Programs (*.exe)'
+FILTER_ALL = 'All files (*)'
+SETUP = 'Setup'
+CHECKING = 'Checking…'
+CHECKING_NAME = '{name}: checking'
+FOUND_NAME = '{name}: found, {text}'
+PROBLEM_NAME = '{name}: problem: {text}'
+DENO_FOUND_NAME = 'deno: found'
+DENO_MISSING_NAME = 'deno: not found. {text}'
+PROGRAMS_MISSING = 'Missing or not working: {names}'
+PROGRAMS_ALL_FOUND = 'All four found'
+
+# ----- Downloads -----
+SIGN_IN = 'Use sign-in from browser'
+SIGN_IN_NOTE = ('The app lets yt-dlp read this browser’s sign-in only while it downloads, and stores nothing but the '
+                'browser’s name.')
+SIGN_IN_TIP = ('For sites that only work when you are signed in, for example age-restricted YouTube videos. Sign in to '
+               'the site in that browser first.')
+SIGN_IN_NONE = 'None'
+DOWNLOADS_AT_ONCE = 'Downloads at once'
+DOWNLOADS_AT_ONCE_NOTE = 'Lower it if a site starts refusing downloads.'
+DOWNLOADS_AT_ONCE_TIP = 'How many links are downloaded at the same time (each one in order).'
+
+# ----- App -----
+LANGUAGE = 'Language'
+LANGUAGE_NOTE = 'A new language shows after Audio Multitool restarts.'
+LANGUAGE_RESTART = 'Restart Audio Multitool to use {language}.'
+FILES_AT_ONCE = 'Files at once'
+FILES_AT_ONCE_NOTE = 'How many files are tagged, exported, converted or read at the same time.'
+FILES_AT_ONCE_TIP = 'Automatic uses half of this computer’s processor threads (2 to 8).'
+AUTOMATIC = 'Automatic ({count})'
+STATUS_BAR = 'Status bar'
+STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
+                   'corner; Activity opens with {keys}')
+ANIMATIONS = 'Animations'
+ANIMATIONS_NAME = 'Use animations'
+ANIMATIONS_NOTE = ('Short, quiet movements when something appears or moves, for example Activity opening. Off: '
+                   'everything changes at once.')
+REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
+TRAY = 'Close button keeps the app running in the tray'
+TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
+             'it; choose Quit in its menu to close the app.')
+NO_TRAY = 'This computer shows no tray area, so the app cannot hide there.'
+START_WITH_WINDOWS = 'Start with Windows'
+START_WITH_WINDOWS_NOTE = ('Starts hidden in the tray when you sign in to Windows, so the first song you open plays at '
+                           'once.')
+START_READ_FAILED = 'Could not read the Windows start-up list: {error}'
+START_MOVED = ('Start with Windows was set up for another copy of the app or Python. Turn it off and on again to use '
+               'this one.')
+START_CHANGE_FAILED = 'Could not change the Windows start-up list: {error}'
+OPEN_WITH = 'Open audio files with Audio Multitool'
+BUTTON_REMOVE = 'Remove'
+REMOVE_TIP = 'Take Audio Multitool off "Open with" again. Other apps are not changed.'
+REMOVE_NAME = 'Remove Audio Multitool from Open with'
+BUTTON_SET_UP = 'Set up'
+SET_UP_TIP = 'Add Audio Multitool to "Open with" for audio files (not videos).'
+SET_UP_NAME = 'Set up opening audio files with Audio Multitool'
+OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
+                           'choose it; nothing changes until you do.')
+OPEN_WITH_WINDOWS_DONE = ('Set up. To use it: right-click an audio file → Open with → Choose another app → '
+                          'Audio Multitool → Always. Set up again if you move this folder.')
+OPEN_WITH_MOVED = 'Set up for another folder or Python. Press Set up again.'
+OPEN_WITH_MAC_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Nothing changes until you '
+                       'choose it.')
+OPEN_WITH_MAC_DONE = ('Set up. To use it: select an audio file in Finder, press ⌘I, choose Audio Multitool under '
+                      '"Open with", then Change All…. Set up again if you move this folder.')
+OPEN_WITH_SETTING_UP = 'Setting up…'
+OPEN_WITH_JOB = 'Set up opening audio files'
+OPEN_WITH_FAILED = 'That did not work: {error}'
+OPEN_WITH_REMOVED = 'Removed. Audio Multitool is no longer offered in "Open with". Other apps were not changed.'
+
+# ----- Advanced → Run tests (and app/selftest.py) -----
+RUN_TESTS = 'Run tests'
+RUN_TESTS_NOTE = ('Run the app’s automatic tests to check that the tools work on this computer. They use test sounds in '
+                  'a temporary folder: your settings, music and output folder are never touched.')
+TEST = 'Test'
+TEST_NOTE = ('Which tool to test. "App and shared parts" covers the window, tags, safety and encoding used by every '
+             'tool.')
+TEST_NAME = 'Which tests to run'
+SUITES = {'All tools': 'All tools', 'Download': 'Download', 'Library & Tags': 'Library & Tags', 'Convert': 'Convert',
+          'BPM & Key': 'BPM & Key', 'Player': 'Player', 'App and shared parts': 'App and shared parts'}
+ONLINE = 'Include online tests'
+ONLINE_NOTE = 'Also download a short clip from the internet to test the Download tool.'
+BUTTON_DETAILS = 'Details…'
+DETAILS_TIP = 'Which tests failed and why, as text you can copy.'
+DETAILS_NAME = 'Details of the test results'
+TESTING = 'Testing {suite}… Progress is shown in the bottom bar and under Activity.'
+TEST_JOB = 'Test: {suite}'
+TESTS_PASSED = '✓ All tests passed: {summary}'
+TESTS_CANCELLED = 'Tests cancelled.'
+TEST_RESULTS = 'Test results'
+TESTS_PACKAGED = ('The automatic tests run in the source version of the app (run.pyw with the project’s .venv). This '
+                  'packaged copy was checked automatically when it was built.')
+TESTS_NOT_INSTALLED = 'The test tools are not installed. Install them with:\npython -m pip install pytest pytest-qt'
+UNKNOWN_SUITE = 'Unknown test set: {suite}'
+TESTS_STARTING = 'Starting…'
+TESTS_PASSED_COUNT = Plural('{count} passed', '{count} passed')
+TESTS_FAILED_COUNT = Plural('{count} failed', '{count} failed')
+TESTS_FINISHED_IN = 'finished in {seconds}s'
+TESTS_NONE = 'No tests were found.'
+TESTS_COULD_NOT_RUN = 'The tests could not run (exit code {code}). Details are under Activity → Log.'
+LOG_TESTS_RUNNING = 'Running tests: {suite}'
+LOG_TESTS_RUNNING_ONLINE = 'Running tests: {suite} (with online tests)'
+LOG_TESTS_FINISHED = 'Tests finished: {summary}'
+
+language.register(__name__)

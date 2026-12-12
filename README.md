@@ -7,6 +7,11 @@ One app (Windows and Mac) for downloading, tagging, converting and playing audio
 For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists changes;
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code and maintenance rules.
 
+**Language:** English or Español (México). The first time the app starts, a small window asks which one you want
+(your computer's language is picked to begin with). Change it later in **Settings → App → Language**; the new language
+shows after a restart (**Restart now** does it). Translated so far: the setup window, Settings, updates, file error
+messages, the sidebar and the window buttons; the tool pages are still in English and follow one by one.
+
 ## Tools
 
 | Tool | What it does |
@@ -78,14 +83,15 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 GitHub builds a ready-to-run copy for Windows and for Macs with Apple silicon (M1 or newer) from every change. It needs
 no Python and no `.venv`. It uses the same settings, download history and output folder as the source version.
 
-**First start on a new computer:** the app needs three free programs, **ffmpeg** (with ffprobe), **yt-dlp** and
-**Deno**. If any is missing, a **Set up programs** window opens a moment after the app starts. Press **Install all** (or
+**First start on a new computer:** a setup window opens a moment after the app starts and first asks for the language
+(English or Español (México)); press **Continue**. The app needs three free programs, **ffmpeg** (with ffprobe),
+**yt-dlp** and **Deno**: the window lists them next. If any is missing, press **Install all** (or
 **Install** on one row) and wait until each row says **✓ Installed**, then **Continue**. Each program is downloaded from
 its publisher, checked, and kept in the app's own folder (`%APPDATA%\Audio Multitool\programs` on Windows,
 `~/Library/Application Support/Audio Multitool/programs` on a Mac); no admin password is needed and nothing else on the
 computer changes. Downloads are about 190 MB on Windows and 135 MB on a Mac. Programs that are already installed (for
-example with winget or Homebrew) are used as they are, so on a computer that has all three, no window appears. Later:
-Settings → Programs → **Install** or **Run setup again**.
+example with winget or Homebrew) are used as they are. Later starts open the window only when a program is missing.
+Later: Settings → Programs → **Install** or **Run setup again** (it starts with the language again).
 
 **Download:** https://github.com/drglovedemo/audio-multitool/releases → the top release → under **Assets**, click
 `Audio-Multitool-<version>-windows.zip` or `Audio-Multitool-<version>-mac.zip` (no GitHub account needed). Every

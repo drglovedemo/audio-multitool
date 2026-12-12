@@ -1,0 +1,167 @@
+"""Spanish (Mexico) texts of ``app/texts.py``: same names, same {fields}. Informal "tú"; glossary in
+docs/translation.md.
+"""
+from core.language import Plural
+
+# ----- the sidebar -----
+TOOL_NAMES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
+              'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
+SETTINGS = 'Configuración'
+
+# ----- the title bar -----
+MINIMIZE = 'Minimizar'
+MAXIMIZE = 'Maximizar'
+RESTORE = 'Restaurar'
+CLOSE = 'Cerrar'
+
+# ----- restarting -----
+BUTTON_RESTART = 'Reiniciar ahora'
+RESTART_TIP = 'Cierra Audio Multitool y lo vuelve a abrir.'
+RESTART_FAILED = 'Audio Multitool no pudo volver a abrirse solo ({reason}). Ábrelo tú de nuevo.'
+
+# ===== the Settings page =====
+GROUP_FILES = 'Archivos'
+GROUP_PROGRAMS = 'Programas'
+GROUP_DOWNLOADS = 'Descargas'
+GROUP_APP = 'Aplicación'
+GROUP_ADVANCED = 'Avanzado'
+
+# ----- Files -----
+OUTPUT_FOLDER = 'Carpeta de salida'
+OUTPUT_FOLDER_NOTE = 'Todo lo que crea la app va a esta carpeta. Tus originales nunca se cambian.'
+BUTTON_OPEN = 'Abrir'
+OPEN_NAME = 'Abrir la carpeta de salida'
+BUTTON_CHOOSE = 'Elegir…'
+CHOOSE_NAME = 'Elegir la carpeta de salida'
+OUTPUT_PROBLEM = '{problem} La carpeta de salida sigue siendo {folder}.'
+OUTPUT_CHANGED = ('Los trabajos nuevos usarán esta carpeta. Los archivos ya creados se quedan donde están (no se mueve '
+                  'nada), y los trabajos en curso terminan en la carpeta anterior.')
+LOG_OUTPUT_SET = 'Carpeta de salida cambiada a {folder}'
+CREATED = 'Archivos creados en esta carpeta de salida'
+CREATED_COLUMNS = ('Fecha y hora', 'Tipo', 'Archivo (dentro de la carpeta de salida)', 'Origen')
+CREATED_TIP = 'Haz doble clic en un archivo para mostrarlo en {manager}.'
+CREATED_EMPTY = 'Nada todavía. Aquí aparecerán los archivos que descargues, guardes, conviertas o exportes.'
+CREATED_NONE = 'Ninguno todavía'
+CREATED_COUNT = Plural('{count} archivo creado por la app, el más nuevo primero',
+                       '{count} archivos creados por la app, los más nuevos primero')
+BUTTON_REFRESH = 'Recargar'
+REFRESH_NAME = 'Recargar la lista de archivos creados'
+
+# ----- Programs -----
+PROGRAMS = 'ffmpeg, ffprobe, yt-dlp y deno'
+BUTTON_CHECK_AGAIN = 'Revisar de nuevo'
+CHECK_AGAIN_NAME = 'Revisar los programas de nuevo'
+PATH_NAME = 'Ruta del programa {name}'
+PATH_PLACEHOLDER = 'Se encuentra solo'
+PATH_TIP = 'Déjalo vacío para usar la copia instalada. Pon una ruta solo para usar otra copia.'
+BUTTON_BROWSE = 'Buscar…'
+BROWSE_NAME = 'Buscar {name}'
+LOCATE = 'Ubicar {name}'
+FILTER_PROGRAMS = 'Programas (*.exe)'
+FILTER_ALL = 'Todos los archivos (*)'
+SETUP = 'Configuración inicial'
+CHECKING = 'Revisando…'
+CHECKING_NAME = '{name}: revisando'
+FOUND_NAME = '{name}: encontrado, {text}'
+PROBLEM_NAME = '{name}: problema: {text}'
+DENO_FOUND_NAME = 'deno: encontrado'
+DENO_MISSING_NAME = 'deno: no encontrado. {text}'
+PROGRAMS_MISSING = 'Faltan o no funcionan: {names}'
+PROGRAMS_ALL_FOUND = 'Se encontraron los cuatro'
+
+# ----- Downloads -----
+SIGN_IN = 'Usar la sesión del navegador'
+SIGN_IN_NOTE = ('La app deja que yt-dlp lea la sesión de este navegador solo mientras descarga, y no guarda nada más que '
+                'el nombre del navegador.')
+SIGN_IN_TIP = ('Para sitios que solo funcionan con la sesión iniciada, por ejemplo videos de YouTube con restricción de '
+               'edad. Primero inicia sesión en el sitio con ese navegador.')
+SIGN_IN_NONE = 'Ninguno'
+DOWNLOADS_AT_ONCE = 'Descargas a la vez'
+DOWNLOADS_AT_ONCE_NOTE = 'Bájale si un sitio empieza a rechazar las descargas.'
+DOWNLOADS_AT_ONCE_TIP = 'Cuántos enlaces se descargan al mismo tiempo (cada uno en orden).'
+
+# ----- App -----
+LANGUAGE = 'Idioma'
+LANGUAGE_NOTE = 'Un idioma nuevo se ve después de reiniciar Audio Multitool.'
+LANGUAGE_RESTART = 'Reinicia Audio Multitool para usar {language}.'
+FILES_AT_ONCE = 'Archivos a la vez'
+FILES_AT_ONCE_NOTE = 'Cuántos archivos se etiquetan, exportan, convierten o leen al mismo tiempo.'
+FILES_AT_ONCE_TIP = 'Automático usa la mitad de los hilos del procesador de esta computadora (de 2 a 8).'
+AUTOMATIC = 'Automático ({count})'
+STATUS_BAR = 'Barra de estado'
+STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apagada, los mensajes aparecen un momento en '
+                   'la esquina; Actividad se abre con {keys}')
+ANIMATIONS = 'Animaciones'
+ANIMATIONS_NAME = 'Usar animaciones'
+ANIMATIONS_NOTE = ('Movimientos cortos y suaves cuando algo aparece o se mueve, por ejemplo al abrir Actividad. '
+                   'Apagadas: todo cambia de golpe.')
+REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
+TRAY = 'El botón Cerrar deja la app abierta en la bandeja'
+TRAY_NOTE = ('La ventana se oculta en vez de cerrarse, así que las canciones que abras después suenan de inmediato. Haz '
+             'clic en el ícono de la bandeja para mostrarla; elige Salir en su menú para cerrar la app.')
+NO_TRAY = 'Esta computadora no muestra una bandeja, así que la app no puede ocultarse ahí.'
+START_WITH_WINDOWS = 'Iniciar con Windows'
+START_WITH_WINDOWS_NOTE = ('Se abre oculta en la bandeja cuando inicias sesión en Windows, así que la primera canción '
+                           'que abras suena de inmediato.')
+START_READ_FAILED = 'No se pudo leer la lista de inicio de Windows: {error}'
+START_MOVED = ('Iniciar con Windows se configuró para otra copia de la app o de Python. Apágalo y vuelve a encenderlo '
+               'para usar esta.')
+START_CHANGE_FAILED = 'No se pudo cambiar la lista de inicio de Windows: {error}'
+OPEN_WITH = 'Abrir archivos de audio con Audio Multitool'
+BUTTON_REMOVE = 'Quitar'
+REMOVE_TIP = 'Quita Audio Multitool de "Abrir con". Las otras apps no cambian.'
+REMOVE_NAME = 'Quitar Audio Multitool de Abrir con'
+BUTTON_SET_UP = 'Configurar'
+SET_UP_TIP = 'Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos).'
+SET_UP_NAME = 'Configurar que los archivos de audio se abran con Audio Multitool'
+OPEN_WITH_WINDOWS_ABOUT = ('Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos). Luego Windows te '
+                           'deja elegirla; nada cambia hasta que lo hagas.')
+OPEN_WITH_WINDOWS_DONE = ('Listo. Para usarlo: haz clic derecho en un archivo de audio → Abrir con → Elegir otra '
+                          'aplicación → Audio Multitool → Siempre. Vuelve a configurarlo si mueves esta carpeta.')
+OPEN_WITH_MOVED = 'Está configurado para otra carpeta u otro Python. Presiona Configurar de nuevo.'
+OPEN_WITH_MAC_ABOUT = ('Agrega Audio Multitool a "Abrir con" para archivos de audio (no videos). Nada cambia hasta que '
+                       'la elijas.')
+OPEN_WITH_MAC_DONE = ('Listo. Para usarlo: selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool '
+                      'en "Abrir con" y luego Cambiar todo…. Vuelve a configurarlo si mueves esta carpeta.')
+OPEN_WITH_SETTING_UP = 'Configurando…'
+OPEN_WITH_JOB = 'Configurar la apertura de archivos de audio'
+OPEN_WITH_FAILED = 'No funcionó: {error}'
+OPEN_WITH_REMOVED = 'Listo. Audio Multitool ya no aparece en "Abrir con". Las otras apps no cambiaron.'
+
+# ----- Advanced → Run tests -----
+RUN_TESTS = 'Ejecutar pruebas'
+RUN_TESTS_NOTE = ('Ejecuta las pruebas automáticas de la app para revisar que las herramientas funcionan en esta '
+                  'computadora. Usan sonidos de prueba en una carpeta temporal: tu configuración, tu música y tu '
+                  'carpeta de salida nunca se tocan.')
+TEST = 'Prueba'
+TEST_NOTE = ('Qué herramienta probar. "App y partes compartidas" cubre la ventana, las etiquetas, la seguridad y la '
+             'codificación que usan todas las herramientas.')
+TEST_NAME = 'Qué pruebas ejecutar'
+SUITES = {'All tools': 'Todas las herramientas', 'Download': 'Descargar', 'Library & Tags': 'Biblioteca y etiquetas',
+          'Convert': 'Convertir', 'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor',
+          'App and shared parts': 'App y partes compartidas'}
+ONLINE = 'Incluir pruebas en línea'
+ONLINE_NOTE = 'También descarga un clip corto de internet para probar la herramienta Descargar.'
+BUTTON_DETAILS = 'Detalles…'
+DETAILS_TIP = 'Qué pruebas fallaron y por qué, como texto que puedes copiar.'
+DETAILS_NAME = 'Detalles de los resultados de las pruebas'
+TESTING = 'Probando {suite}… El avance se ve en la barra de abajo y en Actividad.'
+TEST_JOB = 'Prueba: {suite}'
+TESTS_PASSED = '✓ Todas las pruebas pasaron: {summary}'
+TESTS_CANCELLED = 'Pruebas canceladas.'
+TEST_RESULTS = 'Resultados de las pruebas'
+TESTS_PACKAGED = ('Las pruebas automáticas se ejecutan en la versión de código fuente de la app (run.pyw con el .venv '
+                  'del proyecto). Esta copia empaquetada se revisó automáticamente al crearla.')
+TESTS_NOT_INSTALLED = ('Las herramientas de prueba no están instaladas. Instálalas con:\n'
+                       'python -m pip install pytest pytest-qt')
+UNKNOWN_SUITE = 'Conjunto de pruebas desconocido: {suite}'
+TESTS_STARTING = 'Iniciando…'
+TESTS_PASSED_COUNT = Plural('{count} correcta', '{count} correctas')
+TESTS_FAILED_COUNT = Plural('{count} falló', '{count} fallaron')
+TESTS_FINISHED_IN = 'terminó en {seconds} s'
+TESTS_NONE = 'No se encontraron pruebas.'
+TESTS_COULD_NOT_RUN = ('Las pruebas no pudieron ejecutarse (código de salida {code}). Los detalles están en Actividad → '
+                       'Registro.')
+LOG_TESTS_RUNNING = 'Ejecutando pruebas: {suite}'
+LOG_TESTS_RUNNING_ONLINE = 'Ejecutando pruebas: {suite} (con pruebas en línea)'
+LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'

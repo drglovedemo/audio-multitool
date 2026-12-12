@@ -22,8 +22,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QAbstractSpinBox, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton,
-                               QProxyStyle, QStyle, QStyledItemDelegate)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu,
+                               QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QTabBar, QToolButton)
 
 from . import motion, theme
 
@@ -152,13 +152,23 @@ class AppStyle(QProxyStyle):
             round_menu(target)
         elif isinstance(target, QLabel) and target.inherits('QTipLabel'):    # Qt's tooltip window: new for each tooltip
             round_tip(target)
-        if isinstance(target, HOVER_FADES) and not target.property('hover_fade') and not _embedded(target):
+        if _fades(target) and not target.property('hover_fade') and not _embedded(target):
             target.setProperty('hover_fade', True)
             target.installEventFilter(_hover_fade())
         return result
 
 
 HOVER_FADES = (QPushButton, QLineEdit, QComboBox, QAbstractSpinBox)     # what fades its hover look (theme.hover_steps)
+TOOL_BUTTON_KINDS = ('navmenu', 'fieldbutton')     # the app's own tool buttons (a property each; v.8.4.0)
+
+
+def _fades(widget) -> bool:
+    """Does this widget fade its hover look? Every push button and box; a tool button only when it is one of the app's
+    own kinds or a tab bar's arrows (v.8.4.0: every button, owner's rule)."""
+    if isinstance(widget, QToolButton):
+        return (any(widget.property(kind) for kind in TOOL_BUTTON_KINDS)
+                or isinstance(widget.parentWidget(), QTabBar))
+    return isinstance(widget, HOVER_FADES)
 
 
 def _embedded(widget) -> bool:
@@ -223,7 +233,7 @@ class _HoverFade(QObject):
     @staticmethod
     def _own_look(widget) -> bool:
         """Does this widget show a look of its own now, which must not be covered by a hover step?"""
-        if isinstance(widget, QPushButton):
+        if isinstance(widget, QAbstractButton):
             return widget.isChecked() or widget.isDown()
         if isinstance(widget, QComboBox) and widget.view().isVisible():
             return True                                 # its list is open: the amber outline

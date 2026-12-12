@@ -3,7 +3,7 @@ Switch, painted check boxes and the rounded drop-down lists (core/theme.py, core
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QLineEdit, QListWidget, QListWidgetItem, QSpinBox,
@@ -325,7 +325,9 @@ def test_menus_and_lists_are_rounded_and_light_up_the_item_under_the_mouse(qtbot
 
 def test_every_button_kind_has_two_in_between_hover_looks():
     for selector in ('QPushButton', 'QPushButton[role="primary"]', 'QPushButton[role="ghost"]',
-                     'QPushButton[role="danger"]', 'QPushButton[role="segment"]', 'QPushButton[nav="true"]'):
+                     'QPushButton[role="icon"]', 'QPushButton[role="danger"]', 'QPushButton[role="segment"]',
+                     'QPushButton[nav="true"]', 'QPushButton[role="caption"]', 'QPushButton[role="caption_close"]',
+                     'QToolButton[navmenu="true"]'):
         for step in (1, 2):
             assert f'{selector}[hin="{step}"]:hover, {selector}[hout="{step}"]' in theme.QSS
 
@@ -403,3 +405,64 @@ def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_sty
     monkeypatch.setenv(motion.ENV, 'off')                           # no motion: no steps
     fade.eventFilter(combo, QEvent(QEvent.Type.Enter))
     assert combo.property('hin') is None and motion.running(combo, 'hover') is None
+
+
+# ----- the owner's button rule (11 December 2026, docs/design.md): rounded corners and a hover fade on every button -----
+
+def test_buttons_keep_rounded_corners_except_where_they_join():
+    """Buttons are round (6 px) unless a rule takes it away; only these may: where two buttons join (segments, the split
+    button) and the Windows window buttons, which stay square like Windows' own."""
+    import re
+    allowed = {'QPushButton[role="segment"]', 'QPushButton[role="caption"], QPushButton[role="caption_close"]',
+               'QPushButton[split="main"]', 'QPushButton[split="arrow"]'}
+    rules = re.findall(r'([^{}]*)\{([^{}]*)\}', re.sub(r'/\*.*?\*/', '', theme.QSS, flags=re.S))
+    square = {' '.join(selector.split()) for selector, body in rules
+              if re.search(r'radius:\s*0', body) and re.search(r'QPushButton|QToolButton', selector)}
+    assert square <= allowed, square - allowed
+    base = next(body for selector, body in rules if selector.strip() == 'QPushButton')
+    assert 'border-radius: 6px' in base
+    assert 'border-radius: 6px' in next(body for selector, body in rules
+                                        if selector.strip() == 'QToolButton[navmenu="true"]')
+
+
+def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monkeypatch):
+    from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QToolButton
+    from app.window import MainWindow
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.show()
+    qtbot.waitExposed(win)
+    buttons = win.findChildren(QAbstractButton)
+    for button in buttons:
+        button.ensurePolished()
+    missing = [f'{type(b).__name__} {b.text() or b.accessibleName()!r}' for b in buttons
+               if isinstance(b, (QPushButton, QToolButton)) and not b.property('hover_fade')]
+    assert missing == []
+    assert any(isinstance(b, QToolButton) for b in buttons)            # the sidebar's ▾ is among them
+    kinds = {b.metaObject().className() for b in buttons
+             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, QCheckBox))}
+    assert kinds <= {'QTableCornerButton'}, kinds        # a new kind of button needs its own fade (Qt's table corner is
+                                                         # the headers' empty corner, not a button anyone sees)
+
+
+def test_a_switch_fades_its_hover_colours(qtbot, app_style, monkeypatch):
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QEnterEvent
+    monkeypatch.setenv(motion.ENV, 'on')
+    switch = widgets.Switch('Equalizer')
+    qtbot.addWidget(switch)
+    switch.show()
+    qtbot.waitExposed(switch)
+    point = QPointF(5, 5)
+    switch.enterEvent(QEnterEvent(point, point, point))
+    animation = motion.running(switch, 'hover')
+    assert animation.duration() == motion.HOVER == 100 and switch.hover_amount() < 1.0
+    animation.setCurrentTime(animation.duration())
+    assert switch.hover_amount() == 1.0
+    switch.leaveEvent(QEvent(QEvent.Type.Leave))
+    motion.running(switch, 'hover').setCurrentTime(100)
+    assert switch.hover_amount() == 0.0
+    monkeypatch.setenv(motion.ENV, 'off')                              # without motion it jumps
+    switch.enterEvent(QEnterEvent(point, point, point))
+    assert switch.hover_amount() == 1.0 and motion.running(switch, 'hover') is None

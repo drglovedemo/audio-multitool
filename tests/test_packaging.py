@@ -158,7 +158,7 @@ def test_run_tests_is_off_in_a_packaged_copy(qtbot, packaged, monkeypatch):
     qtbot.addWidget(window)
     page = window.findChild(SettingsPage)
     assert not page.test_button.isEnabled() and not page.test_suite.isEnabled()
-    assert page.test_result.text() == selftest.UNAVAILABLE_PACKAGED
+    assert page.test_result.text() == selftest.texts.TESTS_PACKAGED
     with pytest.raises(MultitoolError):
         selftest.run(None, 'All tools')
 

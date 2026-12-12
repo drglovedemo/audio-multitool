@@ -1,7 +1,8 @@
 """Every text of the app's self-update (V7.45): Settings → Updates, the bottom-bar note, the restart question, the
-reasons an update stopped, and the log lines. Kept in one place so a translation (Spanish, Mexico) can be added later
-without touching the code; English only for now. Words in braces are filled in by the code.
+reasons an update stopped, and the log lines. English; the Spanish (Mexico) texts are in ``texts_es_mx.py``
+(``core.language``, v.8.4.0). Words in braces are filled in by the code.
 """
+from core import language
 
 # ----- Settings → Updates -----
 GROUP_TITLE = 'Updates'
@@ -32,7 +33,9 @@ STATUS_FAILED = 'The update stopped and nothing was changed: {reason}'
 STATUS_READY = 'Version {version} is downloaded and tested. Restart Audio Multitool to finish the update.'
 STATUS_UPDATED = 'Updated from version {old} to {new}.'
 STATUS_NOT_FINISHED = 'The update to version {new} did not finish: {reason}'
-WHEN_FORMAT = '%d %B, %H:%M'                          # e.g. "11 December, 14:02" (strftime)
+WHEN = '{day} {month}, {time}'                       # e.g. "11 December, 14:02"
+MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+          'November', 'December')
 
 # ----- the update job (Activity and the Updates group) -----
 JOB_TITLE = 'Update to version {version}'
@@ -114,3 +117,5 @@ LOG_HELPER = 'Started the finishing step ({script}); it replaces {folder} once A
 LOG_RESULT = 'Update from {old} to {new}: {message}'
 LOG_HELPER_LINE = '  {line}'
 LOG_SWEPT = 'Updates: deleted {folder}, left behind by an earlier update.'
+
+language.register(__name__)

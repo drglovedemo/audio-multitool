@@ -36,6 +36,24 @@ def wake_ffmpeg():
     threading.Thread(target=run, name='wake-ffmpeg', daemon=True).start()
 
 
+def use_language(app):
+    """Choose the language before any widget is built (v.8.4.0): the one the owner chose, else the computer's own (the
+    setup window then asks). Qt's own words (Yes, No, Close, a text box's right-click menu) come from the translations
+    that ship with PySide6; without them those stay English. Returns Qt's translator, if one was installed."""
+    from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
+
+    from core import language, settings
+    language.use(language.saved(settings.current()) or language.from_system(QLocale.system().uiLanguages()))
+    if language.current() == language.ENGLISH:
+        return None
+    translator = QTranslator(app)
+    if not translator.load('qtbase_' + language.current().split('-')[0],
+                           QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        return None
+    app.installTranslator(translator)
+    return translator
+
+
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
@@ -67,6 +85,7 @@ def main(argv=None) -> int:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
     app.installEventFilter(incoming)            # the Mac's "open these files" events (Finder, Open with)
+    use_language(app)
 
     from PySide6.QtCore import QTimer
 
@@ -81,6 +100,7 @@ def main(argv=None) -> int:
     app.setStyleSheet(QSS)
     startlog.note('style set')
     window = MainWindow()
+    window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
     startlog.note('window built')
     install_excepthook(window)
     # The Player's sound engine gets ready in the background (V6.05): at once when songs were opened with the app (it
@@ -92,6 +112,8 @@ def main(argv=None) -> int:
     shown = not (hidden and window.start_hidden())     # no tray on this desktop: show the window after all
     if shown:
         window.show()
+    else:
+        window.ask_language_when_shown()        # no language chosen yet: asked once the window is first shown
     QTimer.singleShot(0, lambda: startlog.note('window shown'))
     QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
@@ -105,8 +127,9 @@ def main(argv=None) -> int:
         QTimer.singleShot(0, lambda: startcheck.finish(window, check))
     else:
         if shown:
-            # A needed program is missing (a first start, or one was removed): the setup window opens once the window
-            # is up, so start-up stays fast. Not for a start hidden in the tray: Settings → Programs offers the same.
+            # No language chosen yet (a first start; v.8.4.0) or a needed program is missing (one was removed): the
+            # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
+            # Settings → Programs offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, window.offer_setup)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).

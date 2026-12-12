@@ -12,8 +12,25 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.3.2 — 11 December 2026
+## v.8.4.0 — 11 December 2026
 
+- Audio Multitool now speaks Spanish (Mexico). The first time it starts, a small window asks for the language:
+  English or Español (México), each written in its own language. Your computer's language is picked to begin with.
+  The rest of setup then shows in the language you chose. Started hidden in the tray? It asks the first time you open
+  the window.
+- Change the language any time in Settings → App → Language. The new language shows after a restart; Restart now
+  closes the app and opens it again for you. Settings → Programs → Run setup again also starts with the language.
+- In Spanish so far: the setup window, the whole Settings page (with Updates and Run tests), file error messages
+  (disk full, file in use…), "program not found" messages, the sidebar's page names and the window buttons. Buttons
+  that come from the system (Yes, No, Close, the right-click menu in text boxes) follow too. The tool pages, Activity
+  and the tray menu are still in English and will follow one by one.
+- "This is the newest version (checked …)" in Settings → Updates no longer shows a zero before a one-digit day.
+- Every button now fades its colours when you point at it, like the main buttons already did: the small ▾ next to
+  Player in the sidebar, the on/off switches, and the arrows that appear when Activity's tabs don't fit. The "Keep
+  individual values" button inside Library & Tags' text boxes is now a proper rounded button that lights up under
+  the mouse (before, it never changed).
+- Choices shown side by side (like English | Español (México)) leave room for the chosen one's bolder text, so a
+  long word is never cut off.
 - Removed the bright outline around the main window on Windows 11. The window keeps its rounded corners and resizing.
 - The Windows title bar uses the system's animations when you minimize, maximize, or restore the window.
 - Press F11 on Windows for fullscreen. The page fades into place when you enter or leave, and the window returns to

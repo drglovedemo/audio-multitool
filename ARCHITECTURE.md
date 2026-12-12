@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.3.2 (11 December 2026, Windows window animations and fullscreen).
+Last updated: v.8.4.0 (11 December 2026, English and Spanish (Mexico): language step, Settings → Language).
 
 ---
 
@@ -33,10 +33,16 @@ Last updated: v.8.3.2 (11 December 2026, Windows window animations and fullscree
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
+
+**Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
+source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
+built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons; the tool pages,
+Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
+the remaining sessions: `docs/translation.md`.
 
 **External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
 cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
@@ -92,7 +98,8 @@ audio-multitool/
 ├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window
-│   ├── main.py              main(): hand-over, QApplication, theme, MainWindow, event loop
+│   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
+│   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
@@ -105,13 +112,15 @@ audio-multitool/
 │   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
 │   ├── tray.py              Tray icon (Show / Mini player / Quit) while "close to tray" is on or after a hidden start
 │   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
-│   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen)
+│   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen);
+│   │                        start_new_copy (Restart now after a new language)
 │   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
 │   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
-│   ├── setup/               Installs missing programs (V7.3): texts.py (every text, for a later translation),
+│   ├── setup/               Language step + installs missing programs (V7.3): texts.py (every text; Spanish in
+│   │                        texts_es_mx.py),
 │   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
 │   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
-│   └── update/              Self-update of the packaged app (V7.45): texts.py (every text), releases.py (GitHub's
+│   └── update/              Self-update of the packaged app (V7.45): texts.py (every text; + texts_es_mx.py), releases.py (GitHub's
 │                            release list, versions, once a day; no Qt), prepare.py (can it be replaced, download,
 │                            checksum, unpack, test start; no Qt), swap.py (helper script that swaps the app after it
 │                            closes, its report; no Qt), runner.py (checks, update job, restart), panel.py (Settings →
@@ -120,6 +129,8 @@ audio-multitool/
 ├── core/                    Shared by every tool; tools import only from here
 │   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
 │   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
+│   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
+│   ├── texts.py             core's owner-facing texts: errors, proc, widgets (+ texts_es_mx.py)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
@@ -166,6 +177,8 @@ audio-multitool/
                              palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
                              the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
                              Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
+                             languages (test_language.py: every text in both, fallback, language step, Restart now;
+                             test_layout.py's 960×600 page checks run in English and Spanish);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
                              Library, Convert, BPM & Key)
 ```
@@ -208,9 +221,11 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 ## 5. Main flows
 
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
-  `QApplication`, claim the single copy (`single`), build `MainWindow` (tools found by `registry`, Settings last), show it.
-  After the window is up: check programs (200 ms), open the setup window if a program is missing (250 ms; not for a
-  hidden start), sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a
+  `QApplication`, claim the single copy (`single`), choose the language (`use_language`: saved, else the computer's),
+  build `MainWindow` (tools found by `registry`, Settings last), show it.
+  After the window is up: check programs (200 ms), open the setup window if no language was chosen yet (language step
+  first) or a program is missing (250 ms; a hidden start asks for the language once the window is first shown),
+  sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a
   just-finished update at once, then the quiet once-a-day check 5 s later on a thread.
   Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
   `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
@@ -239,6 +254,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
   from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
   window state on exit. The page fades through `core.motion`.
+- **Language (v.8.4.0):** setup's language step or Settings → App → Language saves `language`; widgets keep their
+  texts, so a change needs a restart: **Restart now** (`MainWindow.restart_app`) closes as Quit does, stops the
+  single-copy socket, starts a new copy (`launch.start_new_copy`) and quits. Details: `docs/translation.md`.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
   (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
   `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
@@ -262,7 +280,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data |
+| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0) |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
 | Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp, deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
@@ -295,6 +313,9 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
   `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
   button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
+- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
+  disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
+  gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
   thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
@@ -362,6 +383,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   `widgets.page(self)`), optional `cli.py` + `__main__.py`, `tests/`. Add a sidebar glyph in `theme.ICONS` and a drawing
   in `core/icons.py`; write only through `ctx.guard()`; slow work with `ctx.jobs.submit`; add the tests folder to
   `selftest.SUITES`; update this file, README and CHANGELOG.
+- **Add or translate owner-facing text:** a constant in the area's `texts.py` and its Spanish in `texts_es_mx.py`
+  (same name and `{fields}`); never a bare string in the code. Translating a whole tool: `docs/translation.md`.
 - **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
   `settings.current().section/update_section('<tool>')`.
 - **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
@@ -404,5 +427,6 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
 | [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
 | [docs/redesign-plan.md](docs/redesign-plan.md) | Redesign steps 1-7 (palette, controls, sidebar now-playing panel, Settings, Download, icon), research, handoff prompt; mock-up in `docs/mockups/` |
+| [docs/translation.md](docs/translation.md) | English/Spanish (Mexico): approach, how the language is chosen, what is translated, how-to for one more tool, glossary, remaining sessions |
 | [docs/refresh-plan.md](docs/refresh-plan.md) | Plan (V7.7): no rebuild; switch to semver via a bridge release, faster releases, redesign of the look |
 | [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), self-update (3.2), Mac signing, the lock and Python version |

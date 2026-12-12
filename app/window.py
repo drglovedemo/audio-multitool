@@ -7,20 +7,20 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QGuiApplication, QIcon
+from PySide6.QtGui import QAccessible, QFont, QFontMetrics, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, media, motion, programs, safety, settings, startlog, theme
+from core import icons, language, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
-from core.widgets import add_shortcut, confirm, glyph_icon, label, page, tab_focus
+from core.widgets import add_shortcut, confirm, error as error_box, glyph_icon, label, page, tab_focus
 
-from . import registry, titlebar, tray
+from . import launch, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
@@ -29,6 +29,7 @@ from .update import texts as update_texts
 
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
+SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
 
 
 def default_size() -> tuple[int, int]:
@@ -61,6 +62,39 @@ class ToolError(QWidget):
         text = QPlainTextEdit(details)
         text.setReadOnly(True)
         layout.addWidget(text, 1)
+
+
+class VersionFit(QObject):
+    """The version on the Settings button never touches the button's name (v.8.4.0: "Configuración" is longer than
+    "Settings", and a Mac's font is wider). With room it sits as before; short of room it moves closer to the button's
+    edge; still short, it hides there and the button's tooltip adds it (it is also in the window title and in
+    Settings → Updates). Measured with the open page's semi-bold, the button's border, padding and icon (theme.QSS)."""
+    MARGINS = (12, 6)               # px from the button's right edge: as before, then closer
+    GAP = 6                         # px at least between the name and the version
+    TEXT_START = 3 + 9 + 4          # the button's left border and padding, and the gap after its icon
+
+    def __init__(self, button: QPushButton, version: QLabel, box: QHBoxLayout):
+        super().__init__(button)
+        self.button, self.version, self.box = button, version, box
+        button.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.FontChange, QEvent.Type.StyleChange):
+            self.fit()
+        return False
+
+    def fit(self):
+        font = QFont(self.button.font())
+        font.setWeight(QFont.Weight.DemiBold)
+        name_end = (self.TEXT_START + self.button.iconSize().width()
+                    + QFontMetrics(font).horizontalAdvance(self.button.text()))
+        width = self.version.sizeHint().width()
+        margin = next((m for m in self.MARGINS if name_end + self.GAP <= self.button.width() - m - width), None)
+        self.version.setVisible(margin is not None)
+        self.box.setContentsMargins(0, 0, margin if margin is not None else self.MARGINS[0], 0)
+        # the button's own tooltip (its shortcut) stays; only the version's line comes and goes
+        lines = [line for line in self.button.toolTip().split('\n') if line and line != self.version.text()]
+        self.button.setToolTip('\n'.join(lines + ([] if margin is not None else [self.version.text()])))
 
 
 class Navigator(QObject):
@@ -237,6 +271,8 @@ class MainWindow(QMainWindow):
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}
         self._warmed_up = False             # warm_up() done (V6.05)
+        self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
+        self._language_when_shown = False   # a hidden start: ask for the language once the window shows (v.8.4.0)
 
         central = QWidget()
         page(central)
@@ -316,7 +352,7 @@ class MainWindow(QMainWindow):
         self.load_tools()
         self.settings_page = SettingsPage(self.ctx)
         startlog.note('Settings page')
-        settings_index = self.tabs.addTab(self.settings_page, 'Settings', 'settings', bottom=True)
+        settings_index = self.tabs.addTab(self.settings_page, texts.SETTINGS, 'settings', bottom=True)
         settings_button = self.tabs.buttons[settings_index]
         version = label(core.shown_version(), 'version')
         version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -324,6 +360,7 @@ class MainWindow(QMainWindow):
         version_box.setContentsMargins(0, 0, 12, 0)
         version_box.addStretch()
         version_box.addWidget(version)
+        self.version_fit = VersionFit(settings_button, version, version_box)
         self.tabs.setCurrentIndex(0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
@@ -332,6 +369,7 @@ class MainWindow(QMainWindow):
         self.bus.play.connect(self.route_play)
         QTimer.singleShot(200, self.check_programs)
         self.settings_page.installs.changed.connect(self.check_programs)
+        self.settings_page.restart_wanted.connect(self.restart_app)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
         self.update_question = None
         updates = self.settings_page.updates
@@ -370,7 +408,8 @@ class MainWindow(QMainWindow):
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
             startlog.note(f'{spec.title} page')
-            index = self.tabs.addTab(widget, spec.title, spec.id, menu=self._sidebar_menu_of(widget),
+            name = texts.TOOL_NAMES.get(spec.id, spec.title)     # in the language in use (v.8.4.0)
+            index = self.tabs.addTab(widget, name, spec.id, menu=self._sidebar_menu_of(widget),
                                      menu_label=getattr(widget, 'sidebar_menu_label', ''))
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
@@ -673,11 +712,46 @@ class MainWindow(QMainWindow):
         QApplication.instance().quit()
 
     def offer_setup(self):
-        """Open the setup window when a needed program is missing (V7.3). ``app.main`` calls this a moment after the
-        window is shown (never for a start hidden in the tray, or in the tests); nothing missing = no window."""
+        """Open the setup window when no language was chosen yet (v.8.4.0: it starts with the language step) or a needed
+        program is missing (V7.3). ``app.main`` calls this a moment after the window is shown (never for a start hidden
+        in the tray, or in the tests); nothing to ask = no window."""
+        if language.saved(self.settings) is None:
+            return self.settings_page.open_setup(language_step=True)
         if programs.missing():
-            return self.settings_page.open_setup()
+            return self.settings_page.open_setup(language_step=False)
         return None
+
+    def ask_language_when_shown(self):
+        """A start hidden in the tray (v.8.4.0) never waits for an answer: it uses the computer's language, and the
+        setup window's language step opens once the window is first shown, if no language was chosen meanwhile."""
+        self._language_when_shown = True
+
+    def showEvent(self, event):     # noqa: N802 (Qt's name)
+        super().showEvent(event)
+        if self._language_when_shown:
+            self._language_when_shown = False
+            QTimer.singleShot(SETUP_AFTER_SHOW_MS, self._offer_language)
+
+    def _offer_language(self):
+        if language.saved(self.settings) is None and self.isVisible():
+            return self.settings_page.open_setup(language_step=True)
+        return None
+
+    def restart_app(self):
+        """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
+        jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
+        after all, nothing happens."""
+        self.quit_app()
+        if self.isVisible():
+            return False
+        if self.listener is not None:
+            self.listener.stop_listening()          # else the new copy would hand its start back to this one
+        try:
+            launch.start_new_copy()
+        except OSError as problem:
+            error_box(None, 'Audio Multitool', texts.RESTART_FAILED.format(reason=problem))
+        self._quit_application()
+        return True
 
     def sweep_temp_folders(self):
         """Delete temp folders a crash or force-quit left in the output folder, in the background
