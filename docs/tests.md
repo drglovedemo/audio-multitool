@@ -389,7 +389,7 @@
   on purpose: a test failed every time.
 - **GitHub Actions** (`.github/workflows/tests.yml`): on pushes, pull requests or a manual run,
   `python -m pytest -q` on `windows-latest` and
-  `macos-latest`, Python 3.14, ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
+  `macos-latest`, Python 3.15 (from `.python-version`), ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.
 - A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
   or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).

@@ -1,0 +1,57 @@
+# Look and feel (chosen direction)
+
+Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file short. Research and measurements: `design.md`.
+
+- **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
+  meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
+  `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
+  only for the main button, playing state, switches that are on, progress and the sidebar's marker; selected rows and
+  the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
+- One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
+  Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
+  control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
+  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
+  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open). Settings-style pages use
+  `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
+  `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
+  button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
+- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
+  disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
+  gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
+- Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
+- **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
+  thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
+  `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,
+  as macOS expects) in the Dock and the `.icns`. Reason: one simple metaphor (a level meter, like the amber glow), flat
+  layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
+- Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
+- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
+  fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
+  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`). Since v.8.2.0:
+  text, drop-down and number boxes fade their hover outline the same way; new rows of the four list pages fade in
+  (`widgets.fade_new_rows`: a short-lived layer in the list's colour over each new row, so every page's own delegates
+  stay as they are; at most 60 rows, never just after start-up); the Player's playing song has three amber level marks
+  that move while it plays (`tools/player/levels.py`, timer only while playing and the list shows). Menu items' own
+  highlight does not fade (the style sheet draws it). Tooltips are see-through windows with 6 px corners (`round_tip`).
+- List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
+  `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
+  ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
+- **Redesign (all 7 steps built):** `docs/redesign-plan.md` (steps 1-7 built in v.8.1.0: palette and controls; the Player's
+  header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
+  and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
+  Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
+  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon: step 7, the last: complete);
+  target look in `docs/mockups/redesign.html`.
+- Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
+  the owner's projects: `~/.claude/design-notes.md`.
+
+## Main window frame (moved from ARCHITECTURE.md section 5)
+
+- **Main window title bar (v.8.3.0):** `app/titlebar.py` extends the page into the title area on Windows and macOS.
+  Windows keeps its native frame. The app draws its caption buttons and returns native hit-test results for the top
+  resize edge and the drag areas. Windows 11 suppresses the frame outline through DWM. The native size adjustment
+  runs only with the Windows Qt plugin. macOS keeps its system buttons and uses the top strip and sidebar name for
+  dragging and double-click zoom. Linux uses its system bar.
+- **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
+  from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
+  window state on exit. The page fades through `core.motion`.

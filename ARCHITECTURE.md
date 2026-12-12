@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.4.0 (11 December 2026, English and Spanish (Mexico): language step, Settings → Language).
+Last updated: v.8.4.1 (12 December 2026; audit fixes: layout, look-and-feel and recipes moved to `docs/`).
 
 ---
 
@@ -76,119 +76,33 @@ root. Full setup steps are in README.md. `run.pyw` only adds the project folder 
 
 ---
 
-## 3. Folder layout (every file)
+## 3. Folder layout
+
+Every file with its purpose: [docs/layout.md](docs/layout.md). The short map:
 
 ```
 audio-multitool/
-├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
-├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
-├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
-│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
-├── README.md                Owner-facing overview and setup (Windows and Mac)
-├── CHANGELOG.md             Update log, newest first; version-number rules at the top
-├── ARCHITECTURE.md          This file
-├── CLAUDE.md / AGENTS.md    AI instructions: Claude (project rules only) / Codex (owner's general rules + same project rules)
-├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
+├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
+├── app/                     The window: main.py, window.py, titlebar.py, registry.py (finds tools), activity.py,
+│   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy),
+│   │                        tray.py, autostart.py, fileassoc.py, launch.py, startcheck.py, shortcut.py, texts*.py
+│   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
+│   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
+├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), proc,
+│                            programs, jobs, media, encode, tags, bus, toolkit, theme/style/widgets/motion, language, texts*
+├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
+│                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
+│                            texts*.py, tests/. The Player has more files (stream, output, eq, mini, dock...)
+├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
+├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
+├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
-├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
-│                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/)
-├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
-├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
-│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
-│                            setup-online.yml: real program installs on both when the setup code changes
-├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
-│
-├── app/                     The window
-│   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
-│   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
-│   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
-│   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
-│   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
-│   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
-│   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
-│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
-│   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
-│   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
-│   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
-│   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
-│   ├── tray.py              Tray icon (Show / Mini player / Quit) while "close to tray" is on or after a hidden start
-│   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
-│   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen);
-│   │                        start_new_copy (Restart now after a new language)
-│   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
-│   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
-│   ├── setup/               Language step + installs missing programs (V7.3): texts.py (every text; Spanish in
-│   │                        texts_es_mx.py),
-│   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
-│   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
-│   └── update/              Self-update of the packaged app (V7.45): texts.py (every text; + texts_es_mx.py), releases.py (GitHub's
-│                            release list, versions, once a day; no Qt), prepare.py (can it be replaced, download,
-│                            checksum, unpack, test start; no Qt), swap.py (helper script that swaps the app after it
-│                            closes, its report; no Qt), runner.py (checks, update job, restart), panel.py (Settings →
-│                            Updates, restart question)
-│
-├── core/                    Shared by every tool; tools import only from here
-│   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
-│   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
-│   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
-│   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
-│   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
-│   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
-│   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
-│   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
-│   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
-│   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
-│   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
-│   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
-│   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
-│   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
-│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
-│   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
-│   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
-│   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
-│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists,
-│   │                        menus and tooltips, their opening animation, the hover fade of buttons and of text,
-│   │                        drop-down and number boxes)
-│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
-│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
-│   │                        rows fade in); wrapping button rows
-│   │                        (add_stretch: right-hand part); resizable/hideable columns
-│   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
-│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
-│   │                        (page change), popup_in (menus and drop-down lists opening)
-│   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
-│
-├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
-│   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
-│   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
-│   │                        texts_es_mx.py; the export report file's lines stay English)
-│   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
-│   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
-│                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
-│                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
-                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
-                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
-│                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
-│                            and decoder
-│
-└── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
-                             parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
-                             and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
-                             program setup (test_setup.py: fake downloads; real ones with --online), self-update
-                             (test_update.py: fake releases; the helper script really runs on a fake app folder),
-                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
-                             the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
-                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
-                             languages (test_language.py: every text in both, fallback, language step, Restart now;
-                             test_layout.py's 960×600 page checks run in English and Spanish);
-                             each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
-                             Library, Convert, BPM & Key)
+├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs)
+├── README.md, CHANGELOG.md, ARCHITECTURE.md, CLAUDE.md, AGENTS.md
+├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
+└── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/, cloud-setup-script.sh
 ```
 
-Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
 **The split inside every tool:** `logic.py` does the work with **no Qt**, so it can be tested and used from `cli.py`;
 `ui.py` builds the page and runs the work in background jobs. Keep that separation.
 
@@ -251,14 +165,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
   hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
   bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
-- **Main window title bar (v.8.3.0):** `app/titlebar.py` extends the page into the title area on Windows and macOS.
-  Windows keeps its native frame. The app draws its caption buttons and returns native hit-test results for the top
-  resize edge and the drag areas. Windows 11 suppresses the frame outline through DWM. The native size adjustment
-  runs only with the Windows Qt plugin. macOS keeps its system buttons and uses the top strip and sidebar name for
-  dragging and double-click zoom. Linux uses its system bar.
-- **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
-  from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
-  window state on exit. The page fades through `core.motion`.
+- **Main window frame (v.8.3.0, v.8.3.2):** the page extends into the title area (`app/titlebar.py`); Windows draws its own
+  caption buttons, F11 is fullscreen. Details: `docs/look-and-feel.md`.
 - **Language (v.8.4.0):** setup's language step or Settings → App → Language saves `language`; widgets keep their
   texts, so a change needs a restart: **Restart now** (`MainWindow.restart_app`) closes as Quit does, stops the
   single-copy socket, starts a new copy (`launch.start_new_copy`) and quits. Details: `docs/translation.md`.
@@ -306,53 +214,23 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 ## 11. Look and feel (chosen direction)
 
 - **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
-  meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
-  `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
-  only for the main button, playing state, switches that are on, progress and the sidebar's marker; selected rows and
-  the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
+  meter's glow on studio hardware; all shades come from five colours at `PALETTE` in `core/theme.py`. Amber only for the
+  main button, playing state, switches that are on, progress and the sidebar's marker. No gradients, glow, glass or shadows.
 - One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
-  Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
-  control height (32 px), control radius 6 px. `core/style.py` (`AppStyle`, set in `app/main.py`) paints what a style
-  sheet can't: check boxes with a check mark and rounded drop-down lists. On/off settings get `widgets.Switch`;
-  fold-outs open from a quiet `widgets.FoldButton` ("Adjust bands ›", the › turns while open). Settings-style pages use
-  `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
-  `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
-  button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
+  Three button kinds: main (`primary`), normal, quiet (`ghost`, `icon`). One control height (32 px), radius 6 px.
+  `core/style.py` (`AppStyle`) paints what a style sheet can't. Settings-style pages use `SettingGroup` of `SettingRow`s.
 - **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
-  disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
-  gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
-- Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
-- **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
-  thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
-  `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,
-  as macOS expects) in the Dock and the `.icns`. Reason: one simple metaphor (a level meter, like the amber glow), flat
-  layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
-- Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
-- Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages
-  fade in and rise 6 px, the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
-  their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`). Since v.8.2.0:
-  text, drop-down and number boxes fade their hover outline the same way; new rows of the four list pages fade in
-  (`widgets.fade_new_rows`: a short-lived layer in the list's colour over each new row, so every page's own delegates
-  stay as they are; at most 60 rows, never just after start-up); the Player's playing song has three amber level marks
-  that move while it plays (`tools/player/levels.py`, timer only while playing and the list shows). Menu items' own
-  highlight does not fade (the style sheet draws it). Tooltips are see-through windows with 6 px corners (`round_tip`).
-- List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
-  `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
-  ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
-- **Redesign (all 7 steps built):** `docs/redesign-plan.md` (steps 1-7 built in v.8.1.0: palette and controls; the Player's
-  header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
-  and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
-  Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
-  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon: step 7, the last: complete);
-  target look in `docs/mockups/redesign.html`.
-- Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
-  the owner's projects: `~/.claude/design-notes.md`.
+  disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).
+- Text contrast 4.5:1 or better. Dense, table-first pages; no hero, intro or filler text. Native fonts, simple line
+  icons, no emoji. Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
+- Full detail (icon, motion rules, list-page toolbar, redesign steps): [docs/look-and-feel.md](docs/look-and-feel.md);
+  research and measured contrasts: `docs/design.md`; target look: `docs/mockups/redesign.html`.
 
 ---
 
 ## 12. Tests
 
-- `python -m pytest -q` (about a minute); Settings → Advanced → Run tests runs the same suites with plain-language
+- `python -m pytest -q` (about 3 minutes on Windows); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
 - Latest full local run (V7.55, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
@@ -384,21 +262,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 14. Recipes
 
-- **Add a tool:** `tools/<name>/` with `__init__.py`, `tool.py` (`TOOL = ToolSpec(id=, title=, order=, widget=
-  'tools.<name>.ui:<Class>', description=)`), `logic.py` (no Qt), `ui.py` (a `QWidget` taking `ctx`; call
-  `widgets.page(self)`), optional `cli.py` + `__main__.py`, `tests/`. Add a sidebar glyph in `theme.ICONS` and a drawing
-  in `core/icons.py`; write only through `ctx.guard()`; slow work with `ctx.jobs.submit`; add the tests folder to
-  `selftest.SUITES`; update this file, README and CHANGELOG.
-- **Add or translate owner-facing text:** a constant in the area's `texts.py` and its Spanish in `texts_es_mx.py`
-  (same name and `{fields}`); never a bare string in the code. Translating a whole tool: `docs/translation.md`.
-- **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
-  `settings.current().section/update_section('<tool>')`.
-- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
-  and a cell in `LibraryTab.editor_cells` +
-  tests in `tests/test_tags.py`.
-- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
-  `tests/test_controls.py`) and update the measured values in `docs/design.md`.
-- **Measure speed:** `perf/bench.py` and `perf/open_timing/` (see `docs/performance-audit.md`).
+How to add a tool, owner-facing text, a setting or a tag field, change the colours or measure speed: [docs/recipes.md](docs/recipes.md).
+Short version: new text always goes in the area's `texts.py` and `texts_es_mx.py`; files are written only through `ctx.guard()`.
 
 ---
 
@@ -426,6 +291,9 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 |---|---|
 | [docs/app-and-core.md](docs/app-and-core.md) | 5 start-up step by step and timings, 6 every `app/` file, 7 every `core/` file |
 | [docs/tools.md](docs/tools.md) | 8 each tool in detail (8.1 Download … 8.5 Player and EQ) |
+| [docs/recipes.md](docs/recipes.md) | 14 recipes: add a tool, text, setting, tag field; change colours |
+| [docs/layout.md](docs/layout.md) | 3 every file and folder with its purpose |
+| [docs/look-and-feel.md](docs/look-and-feel.md) | 11 full look-and-feel notes: colours, buttons, icon, motion, main window frame |
 | [docs/design.md](docs/design.md) | 11 theme, style roles, design research, Player/EQ direction, motion |
 | [docs/tests.md](docs/tests.md) | 12 every recorded test run, what was and wasn't checked |
 | [docs/platforms.md](docs/platforms.md) | 15 full Windows/macOS table and Mac notes |

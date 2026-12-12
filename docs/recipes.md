@@ -1,0 +1,19 @@
+# Recipes (how to add a tool, text, setting...)
+
+Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file short.
+
+- **Add a tool:** `tools/<name>/` with `__init__.py`, `tool.py` (`TOOL = ToolSpec(id=, title=, order=, widget=
+  'tools.<name>.ui:<Class>', description=)`), `logic.py` (no Qt), `ui.py` (a `QWidget` taking `ctx`; call
+  `widgets.page(self)`), optional `cli.py` + `__main__.py`, `tests/`. Add a sidebar glyph in `theme.ICONS` and a drawing
+  in `core/icons.py`; write only through `ctx.guard()`; slow work with `ctx.jobs.submit`; add the tests folder to
+  `selftest.SUITES`; update this file, README and CHANGELOG.
+- **Add or translate owner-facing text:** a constant in the area's `texts.py` and its Spanish in `texts_es_mx.py`
+  (same name and `{fields}`); never a bare string in the code. Translating a whole tool: `docs/translation.md`.
+- **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
+  `settings.current().section/update_section('<tool>')`.
+- **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
+  and a cell in `LibraryTab.editor_cells` +
+  tests in `tests/test_tags.py`.
+- **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
+  `tests/test_controls.py`) and update the measured values in `docs/design.md`.
+- **Measure speed:** `perf/bench.py` and `perf/open_timing/` (see `docs/performance-audit.md`).

@@ -18,7 +18,7 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   history; phase 7 extras only on the owner's request.
 - **Design:** follow ARCHITECTURE.md section 11 (details in `docs/design.md`).
 - **Line endings LF.** Python's `write_text` on Windows writes CRLF: write bytes instead.
-- **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q` (about a minute).
+- **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q` (about 3 minutes on Windows).
   Known results and limitations: `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
 - **Windows/Mac differences** live in `core/system.py` (ARCHITECTURE.md section 15, `docs/platforms.md`); don't break
   Windows when changing them.
@@ -26,10 +26,6 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   asking only once **GitHub's Windows and macOS tests pass** on the branch; never merge a red run, and list what the
   tests don't cover. Doc-only changes skip the local test run and merge without waiting for GitHub (owner's
   instructions, 7 December 2026).
-- **Redesign (owner's instructions, 11 December 2026):** every step of `docs/redesign-plan.md` goes on the one branch
-  `codex/redesign` (each step adds its commits there and is pushed with `[skip ci]` in the commit message, so GitHub runs
-  nothing; the local full test run is the check per step). **Nothing of it is merged into `main` until the owner says the
-  whole redesign is done**; then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them.
 - **Releases (owner's instructions, 11 December 2026, changed the same day):** merging into `main` makes **no** release.
   Release only when the owner says "release", with `python packager/release.py <build-run-id>` using `main`'s newest
   green Build apps run (steps and rules: `docs/packaging.md`, "Releases"; read it before releasing). Between releases
@@ -37,14 +33,5 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   CHANGELOG entry, later ones add lines to that entry (and raise the number only for a bigger step). When `main` holds
   an unreleased version at the end of a turn, offer "Release now" as the next step. Wait for CI with one background
   `gh run watch`; small changes: only the affected tests + a look. Doc-only changes never need a release.
-- **Release hold for the translation (owner's decision, 11 December 2026):** no release, and no "Release now" offer,
-  until every translation session in `docs/translation.md` section 6 is done (all pages in Spanish). Until then each
-  session adds its lines to the unreleased v.8.4.0 CHANGELOG entry and keeps the version at 8.4.0.
-- **Translation branch (owner's instructions, 12 December 2026; sessions 1 and 2 are already green, merged and unreleased):**
-  the remaining translation sessions (3 to 6 in `docs/translation.md` section 6) all go on the one branch
-  `codex/translation`; each session adds its commits there, pushed with `[skip ci]` in the commit message, so GitHub runs
-  nothing; the local test run is the check per session. **Nothing of it is merged into `main` until every session is
-  done**; then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them (never merge a
-  red run). This replaces "merges as usual once GitHub's tests pass" for each session.
-  Sessions 3 to 6 were all finished on 12 December 2026: this branch gets its one normal push; once it is merged
-  (GitHub green), this rule and the release hold above are over.
+- **Finished one-off orders (removed 12 December 2026):** the redesign branch, the translation branch and the translation
+  release hold are all done, merged and released (v.8.4.0, v.8.4.1). Work now follows the normal Git and Releases rules above.
