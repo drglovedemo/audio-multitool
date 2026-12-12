@@ -45,3 +45,46 @@ def test_the_application_filter_swallows_the_second_press(qapp):
     assert guard.eventFilter(window, mouse(press)) is True
     assert guard.eventFilter(window, mouse(release)) is False
     assert guard.eventFilter(window, mouse(release)) is True
+
+
+def _click_with_echoes(window, pos, qtbot):
+    """One click as the affected computers deliver it: two presses 2 ms apart, then two releases."""
+    from PySide6.QtGui import QGuiApplication
+
+    def send(kind, at):
+        buttons = LEFT if kind == QEvent.Type.MouseButtonPress else Qt.MouseButton.NoButton
+        QGuiApplication.sendEvent(window, QMouseEvent(kind, at, at, at, LEFT, buttons, Qt.KeyboardModifier.NoModifier))
+    press, release = QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease
+    send(press, pos)
+    qtbot.wait(2)
+    send(press, pos + QPointF(-2, 2))
+    qtbot.wait(40)
+    send(release, pos + QPointF(-2, 2))
+    qtbot.wait(2)
+    send(release, pos)
+
+
+def test_a_double_click_still_works_when_every_click_arrives_twice(qtbot, monkeypatch):
+    from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
+    monkeypatch.setattr(widgets, '_guard', None)
+    tree = QTreeWidget()
+    for name in ('one', 'two'):
+        QTreeWidgetItem(tree, [name])
+    qtbot.addWidget(tree)
+    tree.resize(300, 200)
+    tree.show()
+    qtbot.waitExposed(tree)
+    widgets._key_guard()
+    doubled, expanded = [], []
+    tree.itemDoubleClicked.connect(lambda item, _c: doubled.append(item.text(0)))
+    window = tree.window().windowHandle()
+    where = tree.viewport().mapTo(tree.window(), tree.visualItemRect(tree.topLevelItem(1)).center())
+    where = QPointF(where)
+    _click_with_echoes(window, where, qtbot)
+    assert doubled == []                         # one click is only a click
+    qtbot.wait(120)
+    _click_with_echoes(window, where, qtbot)
+    assert doubled == ['two']                    # two clicks close together: one double-click, not two
+    qtbot.wait(700)
+    _click_with_echoes(window, where, qtbot)
+    assert doubled == ['two']                    # a click much later starts over

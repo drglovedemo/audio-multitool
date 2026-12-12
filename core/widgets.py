@@ -128,12 +128,44 @@ class _KeyGuard(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.clicks = DoubleClickFilter()
+        self._last_press = None                     # (when, where, button) of the last press let through
+        self._echo_seen = -100.0                    # when an echo was last dropped (this computer sends them)
+        self._made = None
+
+    def _clicks(self, window, event, kind) -> bool:
+        """True when this mouse event must not go on as it is. The echo of a click is dropped (``DoubleClickFilter``).
+        Qt cannot see that two clicks make a double-click when the echoes carry times from two different clocks, so on
+        a computer where echoes were seen, a press near the last one within the system's double-click time is sent on
+        as a double-click press instead (without this, double-clicking a song in the Player did nothing)."""
+        now = time.monotonic()
+        if kind == QEvent.Type.MouseButtonDblClick:
+            self._last_press = None
+            return False
+        pressed = kind == QEvent.Type.MouseButtonPress
+        if self.clicks.is_echo(pressed, event.button(), now):
+            self._echo_seen = now
+            return True
+        if not pressed:
+            return False
+        where, last = event.globalPosition().toPoint(), self._last_press
+        self._last_press = (now, where, event.button())
+        if (last is not None and last[2] == event.button() and now - last[0] < QApplication.doubleClickInterval() / 1000
+                and (where - last[1]).manhattanLength() <= QApplication.startDragDistance()
+                and now - self._echo_seen < 10.0):
+            self._last_press = None
+            from PySide6.QtGui import QGuiApplication, QMouseEvent
+            self._made = QMouseEvent(QEvent.Type.MouseButtonDblClick, event.position(), event.scenePosition(),
+                                     event.globalPosition(), event.button(), event.buttons(), event.modifiers())
+            QGuiApplication.sendEvent(window, self._made)
+            return True
+        return False
 
     def eventFilter(self, obj, event):
         kind = event.type()
-        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease) and isinstance(obj, QWindow):
-            if self.clicks.is_echo(kind == QEvent.Type.MouseButtonPress, event.button(), time.monotonic()):
-                return True                         # the second copy of a click: the window never sees it
+        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
+                    QEvent.Type.MouseButtonDblClick) and isinstance(obj, QWindow):
+            if self._clicks(obj, event, kind):
+                return True                         # an echo, or a press turned into a double-click
         if kind == QEvent.Type.ShortcutOverride:
             if (isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier
                     and keeps_key(obj, event.key())):
