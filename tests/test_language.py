@@ -17,7 +17,7 @@ from core.language import Plural
 
 # Every texts module translated so far (docs/translation.md lists the ones still to come).
 TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts',
-                'tools.downloader.texts']
+                'tools.downloader.texts', 'tools.library.texts']
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
@@ -30,6 +30,8 @@ SAME_IN_SPANISH = {
     'tools.downloader.texts.MODE_AUDIO',    # Audio and Video are the same words in Spanish
     'tools.downloader.texts.MODE_VIDEO',
     'tools.downloader.texts.YTDLP_SAYS',    # only the program's name and its own line
+    'tools.library.texts.SKIP_REASON',      # only the name and the system's reason, in brackets
+    'core.texts.COVER_CROPPED_END',         # only the full stop
 }
 
 

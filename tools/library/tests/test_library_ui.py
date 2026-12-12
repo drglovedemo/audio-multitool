@@ -11,7 +11,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.library import logic, ui
+from tools.library import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
@@ -56,7 +56,7 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     # Make two tracks differ, then select all: the artist box is empty and says "Multiple values — unchanged".
     tab.model.tracks[0].current['artist'] = 'Someone Else'
     select_rows(tab, [0, 1, 2])
-    assert tab.boxes['artist'].text() == '' and tab.boxes['artist'].placeholderText() == ui.MIXED_TEXT
+    assert tab.boxes['artist'].text() == '' and tab.boxes['artist'].placeholderText() == texts.MIXED_TEXT
     assert tab.boxes['album'].text() == 'Fixture Album'
     # Typing a title applies it to every selected track.
     tab.boxes['title'].selectAll()
@@ -110,7 +110,7 @@ def test_cover_and_clear_metadata_queue_until_save(qtbot, tab, sources, monkeypa
     select_rows(tab, [0])
     logic.set_cover(tab.selected(), (sources / 'red.jpg').read_bytes())
     tab.update_cover(tab.selected())
-    assert tab.cover_caption.text() == 'New cover (unsaved)' and not tab.cover_preview.pixmap().isNull()
+    assert tab.cover_caption.text() == texts.COVER_NEW_CAPTION and not tab.cover_preview.pixmap().isNull()
     monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
     tab.clear_metadata()
     track = tab.model.tracks[0]
@@ -201,7 +201,7 @@ def test_closing_the_export_window_saves_and_exports_nothing(qtbot, tab, sources
     for folder in (safety.APPLE, safety.TAGGED):
         made = current_guard().root / folder
         assert not made.exists() or not any(made.iterdir())
-    assert tab.status.text() == 'Apple Music export cancelled. Nothing was saved; your 1 unsaved edit(s) are still here.'
+    assert tab.status.text() == texts.EXPORT_CANCELLED_EDITS.format(target='Apple Music', count=1)
 
 
 def test_unticked_tracks_are_not_saved_by_an_export(qtbot, tab, sources, fake_dialog):
@@ -314,8 +314,8 @@ def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monke
     mp3, flac, m4a = tab.model.tracks
     tagged = current_guard().root / safety.TAGGED
     assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
-    assert flac.status == 'Failed' and flac.changed and flac.path.parent == sources
-    assert 'Saved 2 of 3' in tab.status.text()
+    assert flac.status == texts.STATUS_FAILED and flac.changed and flac.path.parent == sources
+    assert texts.SAVE_RESULT.format(done=2, total=3, folder=safety.TAGGED, failed=1) == tab.status.text()
 
 
 def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, sources):
@@ -323,12 +323,12 @@ def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, source
     got = []
     tab.ctx.bus.play.connect(lambda paths, now: got.append((paths, now)))
     tab.play_selected()
-    assert got == [] and 'Select the songs' in tab.status.text()
+    assert got == [] and tab.status.text() == texts.SELECT_TO_PLAY
     select_rows(tab, [0])
     tab.model.tracks[0].current['title'] = 'Changed but not saved'
     tab.play_selected(True)
     assert got == [([str(sources / 'tone.mp3')], True)]
-    assert '1 unsaved edit not included' in tab.status.text()
+    assert texts.PLAY_UNSAVED.format(count=1) in tab.status.text()
     tab.play_selected(False)
     assert got[-1] == ([str(sources / 'tone.mp3')], False)
     remove_when_free(sources / 'tone.mp3')

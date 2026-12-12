@@ -12,18 +12,18 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
 from core.widgets import MenuButton
-from tools.library import logic, ui
+from tools.library import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
 
 @pytest.fixture
-def tab(qtbot, isolated_settings, monkeypatch):
+def tab(in_language, qtbot, isolated_settings, monkeypatch):      # every test runs in English and in Spanish
     monkeypatch.setattr(QMessageBox, 'exec', lambda self: 0)
     monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
     widget = ui.LibraryTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(widget)
-    widget.resize(1200, 800)
+    widget.resize(1440, 900)           # the usual window: Spanish needs more room than English
     widget.show()
     qtbot.waitExposed(widget)
     return widget
@@ -69,14 +69,15 @@ def test_the_tag_tools_sit_on_the_editors_header_line(loaded):
     for widget in (tab.number_button, tab.revert_button, tab.clear_meta_button):
         assert widget.parent() is tab.editor and abs(place(widget, tab).center().y() - heading.center().y()) <= 2
     assert place(tab.number_button, tab).left() > place(tab.editor_hint, tab).right()
-    assert tab.editor_heading.text() == 'Select songs to edit'
+    assert tab.editor_heading.text() == texts.SELECT_SONGS
     select(tab, [0, 1])
-    assert tab.editor_heading.text() == 'Editing 2 songs'
-    assert tab.editor_hint.text() == '· changes are kept until you save'
+    assert tab.editor_heading.text() == texts.EDITING.format(count=2)
+    assert tab.editor_hint.text() == texts.CHANGES_KEPT
     edit_title(tab, 'New')
-    assert tab.editor_hint.text() == '· 2 not saved yet'
+    assert tab.editor_hint.text() == texts.NOT_SAVED_YET.format(count=2)
     select(tab, [2])
-    assert tab.editor_heading.text() == 'Editing 1 song' and tab.editor_hint.text() == '· 2 not saved yet'
+    assert tab.editor_heading.text() == texts.EDITING.format(count=1)
+    assert tab.editor_hint.text() == texts.NOT_SAVED_YET.format(count=2)
 
 
 def test_save_buttons_wake_up_only_when_there_is_something_to_save(loaded):
@@ -118,7 +119,7 @@ def test_one_export_for_menu_beside_play_and_send(loaded, monkeypatch):
     tab = loaded
     chosen = []
     monkeypatch.setattr(tab, 'export', chosen.append)
-    assert isinstance(tab.export_button, MenuButton) and tab.export_button.text() == 'Export for'
+    assert isinstance(tab.export_button, MenuButton) and tab.export_button.text() == texts.EXPORT_FOR
     assert [a.text() for a in tab.export_button.menu.actions()] == ['Apple Music', 'Spotify']
     tab.apple_action.trigger()
     tab.spotify_action.trigger()

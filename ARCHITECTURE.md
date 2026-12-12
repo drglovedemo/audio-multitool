@@ -40,8 +40,8 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 
 **Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
 source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
-built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons, the Download tool; the
-other tool pages, Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
+built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons, the Download and Library & Tags
+tools; the other tool pages, Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
 the remaining sessions: `docs/translation.md`.
 
 **External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
@@ -130,7 +130,8 @@ audio-multitool/
 │   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
 │   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
 │   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
-│   ├── texts.py             core's owner-facing texts: errors, proc, widgets (+ texts_es_mx.py)
+│   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
+│   │                        notes after adding files (bus) (+ texts_es_mx.py)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
@@ -160,7 +161,8 @@ audio-multitool/
 │   │                        __main__.py (not the Player), tests/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── library/             + export_ui.py (Apple/Spotify export popup)
+│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
+│   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,

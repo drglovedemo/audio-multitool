@@ -1,6 +1,7 @@
 """Spanish (Mexico) texts of ``core/texts.py``: same names, same {fields}. Informal "tú"; glossary in
 docs/translation.md.
 """
+from core.language import Plural
 
 # ----- core.errors -----
 CANCELLED = 'Cancelado'
@@ -36,3 +37,51 @@ FOLDER_GONE_TOO = 'La carpeta donde estaba tampoco existe ya: {folder}'
 OPEN_CONTAINING_FOLDER = 'Abrir la carpeta'
 EXPLORER = 'el Explorador de archivos'
 FINDER = 'Finder'
+
+# ----- core.details -----
+DETAILS = 'Detalles'
+COPY_DETAILS = 'Copiar detalles'
+COPY_DETAILS_TIP = 'Copia todo lo que se muestra aquí, para pegarlo en otro lugar.'
+COPIED = 'Copiado'
+COPIED_NAME = 'Detalles copiados'
+CLOSE = 'Cerrar'
+DETAILS_MENU = 'Detalles…'
+JOB_LOG_HEADING = 'Lo que este trabajo escribió en el registro:'
+
+# ----- core.album_form -----
+NO_COVER = 'Sin portada'
+CHOOSE_COVER = 'Elegir portada…'
+REMOVE_COVER = 'Quitar'
+NO_COVER_NAME = '{title}: no hay portada elegida'
+CHOOSE_COVER_NAME = 'Elegir una imagen de portada: {title}'
+REMOVE_COVER_NAME = 'Quitar la portada elegida: {title}'
+CHOOSE_COVER_TITLE = 'Elegir la portada'
+IMAGES_FILTER = 'Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.gif);;Todos los archivos (*.*)'
+COVER_UNREADABLE = 'No se pudo leer “{name}” ({reason}).'
+COVER_NOT_AN_IMAGE_NAMED = '“{name}” no es una imagen que esta app pueda usar.'
+COVER_NOT_AN_IMAGE = 'Ese archivo no es una imagen que esta app pueda usar.'
+COVER_CHOSEN_NAME = '{title}: portada elegida, {width} por {height} píxeles'
+COVER_CROPPED_NAME = ', recortada en cuadrado'
+COVER_PREVIOUS_KEPT = 'Sigue seleccionada la portada anterior.'
+COVER_NONE_SELECTED = 'No hay ninguna portada seleccionada.'
+COVER_CROPPED = 'Recortada al cuadrado central ({side} × {side} de {width} × {height})'
+COVER_CROPPED_THEN = ', y luego reducida a {limit} × {limit}.'
+COVER_CROPPED_END = '.'
+COVER_MADE = 'Reducida a {limit} × {limit} (mide {width} × {height}).'
+
+# ----- core.columns -----
+RESET_COLUMNS = 'Restablecer columnas'
+
+# ----- core.bus -----
+NOUN_FILE = Plural('archivo', 'archivos')
+NOUN_SONG = Plural('canción', 'canciones')
+BUSY = 'Ahora mismo {tool} está en uso. No se agregaron {what}; inténtalo de nuevo cuando termine.'
+ADDED = Plural('Se agregó {count} {what}.', 'Se agregaron {count} {what}.')
+ALREADY_IN_LIST = Plural('{count} ya estaba en la lista.', '{count} ya estaban en la lista.')
+SKIPPED_UNUSABLE = Plural('Se omitió {count} que no se pudo usar.', 'Se omitieron {count} que no se pudieron usar.')
+ALL_ALREADY_FILE = Plural('Ese archivo ya está en la lista.', 'Esos archivos ya están en la lista.')
+ALL_ALREADY_SONG = Plural('Esa canción ya está en la lista.', 'Esas canciones ya están en la lista.')
+NOTHING_USABLE = Plural('No se agregó nada: no se pudo usar {count} {what} (no es audio ni video, o no se puede '
+                        'leer).', 'No se agregó nada: no se pudieron usar {count} {what} (no son audio ni video, o '
+                        'no se pueden leer).')
+NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni de video.'
