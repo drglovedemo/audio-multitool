@@ -89,13 +89,17 @@ def fake_run_registry(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
-    """Every test gets its own settings file and output folder."""
-    from core import settings
+    """Every test gets its own settings file and output folder, with English chosen as the language (as after the
+    first start; tests of the language step clear it) and in use."""
+    from core import language, settings
     monkeypatch.setenv('AUDIO_MULTITOOL_CONFIG', str(tmp_path / 'settings' / 'settings.json'))
     settings.reset()
     settings.current().set('output_root', str(tmp_path / 'Output'))
+    settings.current().set(language.SETTING, language.ENGLISH)
     yield settings.current()
     settings.reset()
+    if language.current() != language.ENGLISH:
+        language.use(language.ENGLISH)
 
 
 def ffmpeg(*args):

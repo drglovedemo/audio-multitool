@@ -467,7 +467,7 @@ def test_settings_set_up_on_a_mac_makes_and_registers_the_app(qtbot, settings_pa
     done = []
     monkeypatch.setattr(module.fileassoc, 'set_up_mac', lambda: done.append(True))
     settings_page.open_with_setup.click()
-    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == module.OPEN_WITH_MAC_DONE, timeout=5000)
+    qtbot.waitUntil(lambda: settings_page.open_with_note.text() == module.texts.OPEN_WITH_MAC_DONE, timeout=5000)
     assert done == [True] and 'Change All' in settings_page.open_with_note.text()
 
 

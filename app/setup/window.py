@@ -2,16 +2,22 @@
 Install all and Continue. It opens a moment after the main window whenever a needed program is missing
 (``MainWindow.offer_setup``), and from Settings → Programs → Run setup again. It does not wait for an answer: the
 app stays usable, and installs keep running in Activity when it is closed. Texts: ``app.setup.texts``.
+
+v.8.4.0: its first step is the language (on the first start, even when every program is found, and with Run setup
+again): two choices, each written in its own language, the computer's language picked to begin with. The choice is
+saved and the rest of setup shows in it at once. The main window keeps the language it was built in until a restart:
+when they differ, the programs step says so and offers Restart now.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
-from core import programs
+from core import language, programs
 from core.jobs import CANCELLED, DONE, FAILED, Job
-from core.widgets import button, label, set_role
+from core.widgets import Segmented, button, label, set_role
 
+from .. import texts as app_texts
 from . import runner, sources, texts
 
 
@@ -26,7 +32,7 @@ class _Row:
         column.setSpacing(3)
         self.name = label(texts.UNIT_NAMES[unit])
         column.addWidget(self.name)
-        detail = (texts.FROM.format(purpose=texts.PURPOSE[unit], publisher=recipe.publisher) if recipe
+        detail = (texts.FROM.format(purpose=texts.PURPOSE[unit], publisher=sources.shown(recipe.publisher)) if recipe
                   else texts.PURPOSE[unit])
         self.detail = label(detail, 'dim', wrap=True)
         column.addWidget(self.detail)
@@ -35,7 +41,7 @@ class _Row:
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
         self.bar.setTextVisible(False)
-        self.bar.setAccessibleName(f'{texts.UNIT_NAMES[unit]} progress')
+        self.bar.setAccessibleName(texts.PROGRESS_NAME.format(unit=texts.UNIT_NAMES[unit]))
         column.addWidget(self.bar)
         self.bar.setVisible(False)
         grid.addLayout(column, row, 0)
@@ -66,37 +72,139 @@ class _Row:
 
 
 class SetupWindow(QDialog):
-    def __init__(self, installs: runner.Installs, parent: QWidget | None = None):
+    language_chosen = Signal(str)       # the language step saved this language (v.8.4.0)
+    restart_wanted = Signal()           # Restart now: the main window restarts the app in the new language
+
+    def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None):
         super().__init__(parent)
         self.installs = installs
-        self.setWindowTitle(texts.WINDOW_TITLE)
+        # The language the main window was built in: a different choice needs a restart to show everywhere.
+        self.built_language = built_language or language.current()
         self.setMinimumWidth(560)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(20)
-        layout.addWidget(label(texts.INTRO, 'dim', wrap=True))
+        self.language_step: QWidget | None = None
+        self.programs_step: QWidget | None = None
+        self._programs_language = None
+        self._sized = False
+        self.show_programs()
+        installs.changed.connect(self.refresh)
+        installs.progress.connect(self.show_progress)
+
+    # ----- the steps -----
+    def begin(self, language_step: bool = True):
+        """Start with the language (the first start, Run setup again) or with the programs (a program is missing)."""
+        if language_step:
+            self.show_language()
+        else:
+            self.show_programs()
+
+    def show_language(self):
+        if self.language_step is not None:
+            self._drop(self.language_step)
+        self.language_step = step = QWidget()
+        column = QVBoxLayout(step)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(20)
+        column.addWidget(label(texts.LANGUAGE_INTRO, 'dim', wrap=True))
+        chosen = language.saved(self.installs.ctx.settings) or language.current()
+        self.language_choice = Segmented(list(language.LANGUAGES.items()), chosen)
+        self.language_choice.setAccessibleName(texts.LANGUAGE_TITLE)
+        choice_row = QHBoxLayout()
+        choice_row.addWidget(self.language_choice)
+        choice_row.addStretch()
+        column.addLayout(choice_row)
+        column.addStretch()
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        self.language_continue = button(texts.BUTTON_CONTINUE, self.choose_language, 'primary')
+        buttons.addWidget(self.language_continue)
+        column.addLayout(buttons)
+        self.layout().addWidget(step)
+        if self.programs_step is not None:
+            self.programs_step.setVisible(False)
+            self._defaults_off()
+        self.language_continue.setDefault(True)
+        self.setWindowTitle(texts.LANGUAGE_TITLE)
+        self._resize_to_step()
+
+    def choose_language(self):
+        """Save the chosen language, use it from here on (the rest of setup, new messages) and go on to the programs."""
+        code = self.language_choice.value()
+        self.installs.ctx.settings.set(language.SETTING, code)
+        if code != language.current():
+            language.use(code)
+        self.language_chosen.emit(code)
+        self.show_programs()
+
+    def show_programs(self):
+        """The programs step, made again when the language changed since it was made (its texts are in the old one)."""
+        if self.programs_step is None or self._programs_language != language.current():
+            if self.programs_step is not None:
+                self._drop(self.programs_step)
+            self._build_programs()
+        if self.language_step is not None:
+            self._drop(self.language_step)
+            self.language_step = None
+        self.programs_step.setVisible(True)
+        self.setWindowTitle(texts.WINDOW_TITLE)
+        changed = language.current() != self.built_language
+        self.restart_note.setText(app_texts.LANGUAGE_RESTART.format(language=language.LANGUAGES[language.current()]))
+        for widget in (self.restart_note, self.restart_button):
+            widget.setVisible(changed)
+        self.refresh()
+        self._resize_to_step()
+
+    def _build_programs(self):
+        self._programs_language = language.current()
+        self.programs_step = step = QWidget()
+        column = QVBoxLayout(step)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(20)
+        restart = QHBoxLayout()                 # a new language: the rest of the app shows it after a restart
+        self.restart_note = label('', 'warning', wrap=True)
+        restart.addWidget(self.restart_note, 1)
+        self.restart_button = button(app_texts.BUTTON_RESTART, self.restart_wanted.emit, None, app_texts.RESTART_TIP)
+        restart.addWidget(self.restart_button, 0, Qt.AlignmentFlag.AlignTop)
+        column.addLayout(restart)
+        column.addWidget(label(texts.INTRO, 'dim', wrap=True))
         grid = QGridLayout()
         grid.setHorizontalSpacing(24)
         grid.setVerticalSpacing(18)
         grid.setColumnStretch(0, 1)
         self.rows = {unit: _Row(unit, grid, index, self) for index, unit in enumerate(sources.UNITS)}
-        layout.addLayout(grid)
+        column.addLayout(grid)
         self.summary = label(texts.ALL_READY, 'ok')
-        layout.addWidget(self.summary)
-        self.summary.setVisible(False)
-        layout.addStretch()
+        column.addWidget(self.summary)
+        column.addStretch()
         buttons = QHBoxLayout()
         buttons.addStretch()
         self.install_all = button(texts.BUTTON_INSTALL_ALL, self.start_all, 'primary')
         buttons.addWidget(self.install_all)
         self.done_button = button(texts.BUTTON_CONTINUE, self.close, None, texts.CONTINUE_TIP)
         buttons.addWidget(self.done_button)
-        layout.addLayout(buttons)
-        self._sized = False
-        installs.changed.connect(self.refresh)
-        installs.progress.connect(self.show_progress)
-        self.refresh()
+        column.addLayout(buttons)
+        self.layout().addWidget(step)
+        # Hidden only once they are in the window (a widget shown without a parent becomes a window: docs/lessons.md)
+        for widget in (self.summary, self.restart_note, self.restart_button):
+            widget.setVisible(False)
 
+    def _drop(self, step: QWidget):
+        step.setVisible(False)
+        self.layout().removeWidget(step)
+        step.deleteLater()
+
+    def _defaults_off(self):
+        for widget in (self.install_all, self.done_button):
+            widget.setDefault(False)
+
+    def _resize_to_step(self):
+        if self.isVisible():
+            self.fit(exactly=True)
+        else:
+            self._sized = False             # showEvent fits it
+
+    # ----- size -----
     def fit(self, exactly: bool = False):
         """As tall as the texts need at the current width (Qt would size wrapped texts for a narrower window and
         spread the rest between the rows). Only grows afterwards, so a size the user chose is kept."""
@@ -111,6 +219,7 @@ class SetupWindow(QDialog):
         self.fit(exactly=not self._sized)
         self._sized = True
 
+    # ----- installing -----
     def press(self, unit: str):
         if self.installs.running(unit):
             self.installs.cancel(unit)
@@ -157,8 +266,9 @@ class SetupWindow(QDialog):
         self.install_all.setVisible(len(waiting) >= 2)
         self.summary.setVisible(everything_found)
         set_role(self.done_button, None if waiting else 'primary')
-        (self.install_all if len(waiting) >= 2 else self.done_button).setDefault(True)
-        if self._sized:
+        if self.language_step is None:              # on the language step its Continue is the default
+            (self.install_all if len(waiting) >= 2 else self.done_button).setDefault(True)
+        if self._sized and self.programs_step.isVisible():
             self.fit()
 
     def show_progress(self):

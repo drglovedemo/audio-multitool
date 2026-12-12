@@ -23,8 +23,8 @@ from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.tags import LABELS
 from core.toolkit import Context
-from core.widgets import (EmptyHint, MenuButton, RowDelegate, add_shortcut, button, confirm, fade_new_rows, label, page,
-                          set_role, show_file, style_table)
+from core.widgets import (EmptyHint, MenuButton, RowDelegate, add_box_button, add_shortcut, button, confirm,
+                          fade_new_rows, label, page, set_role, show_file, style_table)
 
 from . import logic
 from .export_ui import ExportChoice, ExportDialog
@@ -604,7 +604,7 @@ class LibraryTab(QWidget):
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(8)
         self.field_labels: dict[str, QLabel] = {}
-        self.keep_actions: dict[str, QAction] = {}
+        self.keep_actions: dict[str, QWidget] = {}     # each field's Keep individual values button
         for key in FIELD_ORDER:
             self.boxes[key] = self._field_box(key)
         numbers = QWidget()                     # Track, Disc and Year share one cell: three short numbers
@@ -953,11 +953,10 @@ class LibraryTab(QWidget):
         box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
         # Shown on a field whose selected tracks had different values, once it was typed in: puts each track's own
         # value back.
-        keep = box.addAction(QIcon(icons.line_icon('undo', theme.TEXT, 16)), QLineEdit.ActionPosition.TrailingPosition)
-        keep.setToolTip('Keep individual values: put back each track’s own value for this field.')
-        keep.setText('Keep individual values')
-        keep.triggered.connect(lambda _=False, key=key: self.keep_individual(key))
-        keep.setVisible(False)
+        # A real button inside the box (v.8.4.0): Qt's own in-box action had no hover look (owner's button rule).
+        keep = add_box_button(box, QIcon(icons.line_icon('undo', theme.TEXT, 16)), 'Keep individual values',
+                              'Keep individual values: put back each track’s own value for this field.',
+                              lambda key=key: self.keep_individual(key))
         self.keep_actions[key] = keep
         return box
 

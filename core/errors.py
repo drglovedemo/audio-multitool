@@ -5,6 +5,8 @@ import errno
 import os
 from pathlib import PurePath
 
+from . import texts
+
 
 class MultitoolError(Exception):
     """Base class: anything the app can explain to the user."""
@@ -13,8 +15,8 @@ class MultitoolError(Exception):
 class Cancelled(MultitoolError):
     """The user cancelled the job."""
 
-    def __init__(self, message='Cancelled'):
-        super().__init__(message)
+    def __init__(self, message=None):
+        super().__init__(texts.CANCELLED if message is None else message)
 
 
 class ToolMissing(MultitoolError):
@@ -45,14 +47,9 @@ class FileProblem(MultitoolError):
     """An expected problem with a file or drive (disk full, access denied, file in use…)."""
 
 
-# Plain-language text per kind of problem; {name} is the file it happened to.
-_DISK_FULL = 'The drive is full, so “{name}” could not be written. Free up some space and try again.'
-_ACCESS = ('The app was not allowed to open “{name}”. Check that the file or folder is not protected, '
-           'or choose another output folder in Settings.')
-_IN_USE = '“{name}” is open in another program. Close it there and try again.'
-_TOO_LONG = ('The name or folder path of “{name}” is too long. Use a shorter file name or an output folder '
-             'closer to the top of the drive.')
-_READ_ONLY = 'The drive is read-only, so “{name}” could not be written. Choose another output folder in Settings.'
+# Which text (in ``core.texts``, so it follows the language in use) per kind of problem; {name} is the file it
+# happened to.
+_DISK_FULL, _ACCESS, _IN_USE, _TOO_LONG, _READ_ONLY = 'DISK_FULL', 'ACCESS', 'IN_USE', 'TOO_LONG', 'READ_ONLY'
 
 # Windows error codes (OSError.winerror). Checked first: Windows also sets an errno, but a less exact one
 # (a file in use shows up as "permission denied").
@@ -68,21 +65,21 @@ _ERRNO = {code: text for name, text in (('ENOSPC', _DISK_FULL), ('EDQUOT', _DISK
 def _file_name(error: OSError) -> str:
     raw = error.filename if error.filename is not None else error.filename2
     if raw is None or isinstance(raw, int):
-        return 'a file'
+        return texts.A_FILE
     path = PurePath(os.fsdecode(raw))
     # A file inside the app's own temporary folder has a meaningless name: name the folder it is in.
     for parent in path.parents:
         if parent.name.startswith('.multitool-'):
-            return f'a temporary file in {parent.parent.name or parent.parent}'
+            return texts.A_TEMPORARY_FILE.format(folder=parent.parent.name or parent.parent)
     return path.name or str(path)
 
 
 def file_problem(error: OSError) -> FileProblem | None:
     """The plain-language FileProblem for an expected disk or permission error, else None (a bug)."""
-    text = _WINDOWS.get(getattr(error, 'winerror', None)) or _ERRNO.get(error.errno)
-    if text is None:
+    kind = _WINDOWS.get(getattr(error, 'winerror', None)) or _ERRNO.get(error.errno)
+    if kind is None:
         return None
-    problem = FileProblem(text.format(name=_file_name(error)))
+    problem = FileProblem(getattr(texts, kind).format(name=_file_name(error)))
     problem.__cause__ = error
     return problem
 

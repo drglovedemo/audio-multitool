@@ -46,12 +46,12 @@ def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
         assert isinstance(switch, Switch) and switch.accessibleName()
     # each row: a title, a note in dim text, the control on the right; a thin line between rows (not the first)
     app_rows = page.groups['App'].rows
-    assert [row.title.text() for row in app_rows][:3] == ['Updates', 'Files at once', 'Status bar']
+    assert [row.title.text() for row in app_rows][:4] == ['Language', 'Updates', 'Files at once', 'Status bar']
     shown = [row for row in app_rows if not row.isHidden()]
     assert shown[0].property('place') == 'first' and shown[-1].property('place') == 'last'
     assert {row.property('place') for row in shown[1:-1]} == {'mid'}
-    assert page.parallel_files.parentWidget() is app_rows[1]
-    assert app_rows[2].note_labels[0].property('role') == 'dim'
+    assert page.language.parentWidget() is app_rows[0] and page.parallel_files.parentWidget() is app_rows[2]
+    assert app_rows[3].note_labels[0].property('role') == 'dim'
     window.show_tool('settings')
     column = page.groups['Files'].parentWidget()
     assert column.maximumWidth() == 860
@@ -114,7 +114,7 @@ def test_status_bar_is_on_by_default_and_messages_stay_in_it(qtbot, window):
     assert window.bottom_bar.isVisible()
     window.bottom_bar.show_message('Saved 2 songs')
     assert window.bottom_bar.currentMessage() == 'Saved 2 songs' and window.popup.isHidden()
-    assert shortcut_text(ACTIVITY_KEYS) in page.groups['App'].rows[2].note_labels[0].text()
+    assert shortcut_text(ACTIVITY_KEYS) in page.groups['App'].rows[3].note_labels[0].text()
 
 
 def test_status_bar_off_hides_the_bar_and_messages_pop_up_for_four_seconds(qtbot, window):

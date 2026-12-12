@@ -14,7 +14,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from . import programs, settings
+from . import programs, settings, texts
 from .errors import Cancelled, ProcessFailed, ToolMissing
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
@@ -52,13 +52,13 @@ def exe(name: str) -> str:
         found = _which(configured)
         if found:
             return found
-        raise ToolMissing(f'{name}: the path set in Settings does not exist: {configured}')
+        raise ToolMissing(texts.PATH_GONE.format(name=name, path=configured))
     own = programs.installed(name)
     if own is not None:
         return str(own)
     found = _which(name)
     if not found:
-        raise ToolMissing(f'{name} was not found. Install it in Settings → Programs, or set its full path there.')
+        raise ToolMissing(texts.NOT_FOUND.format(name=name))
     return found
 
 
@@ -137,7 +137,7 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
     except OSError as error:
-        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
     if cancel:
         cancel.attach(process)
     try:
@@ -145,7 +145,7 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
     except subprocess.TimeoutExpired:
         kill_tree(process)
         process.communicate()
-        raise ProcessFailed(f'{Path(args[0]).stem} took longer than {timeout} s and was stopped.')
+        raise ProcessFailed(texts.TOO_SLOW.format(program=Path(args[0]).stem, seconds=timeout))
     finally:
         if cancel:
             cancel.detach(process)
@@ -154,8 +154,8 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
     if cancel:
         cancel.check()
     if check and result.returncode:
-        raise ProcessFailed(f'{Path(args[0]).stem} failed (exit code {result.returncode}): '
-                            f'{_tail(result.stderr or (result.stdout if text else ""))}')
+        raise ProcessFailed(texts.FAILED.format(program=Path(args[0]).stem, code=result.returncode,
+                                                output=_tail(result.stderr or (result.stdout if text else ''))))
     return result
 
 
@@ -172,7 +172,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
                                    stderr=subprocess.PIPE, env=_env(), cwd=cwd, **_POPEN_EXTRA,
                                    text=True, encoding='utf-8', errors='replace', bufsize=1)
     except OSError as error:
-        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
     if cancel:
         cancel.attach(process)
 
@@ -218,7 +218,7 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
     except OSError as error:
-        raise ToolMissing(f'Cannot start {args[0]}: {error}') from error
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
     if cancel:
         cancel.attach(process)
 

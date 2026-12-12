@@ -10,12 +10,20 @@ from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QWidget
 
 from app import titlebar
 from app.window import MainWindow
-from core import motion, settings, theme
+from core import language, motion, settings, theme
 from core.columns import Columns
 from core.flow import FlowRow
 
 pytestmark = pytest.mark.gui
 PAGES = ('downloader', 'library', 'converter', 'analyzer', 'player', 'settings')
+
+
+@pytest.fixture(params=list(language.LANGUAGES))
+def in_language(request):
+    """The window built in English and in Spanish (v.8.4.0: Spanish text runs ~30% longer; both must fit)."""
+    language.use(request.param)
+    yield request.param
+    language.use(language.ENGLISH)
 
 
 @pytest.fixture
@@ -94,7 +102,7 @@ def test_fullscreen_fade_finishes_if_turned_off_midway(qtbot, window, monkeypatc
 
 
 @pytest.mark.parametrize('tool', PAGES)
-def test_every_button_is_whole_at_960_by_600(qtbot, window, tool):
+def test_every_button_is_whole_at_960_by_600(qtbot, in_language, window, tool):
     window.show_tool(tool)
     if tool == 'player':
         window.tool_widgets['player'].eq_panel.toggle_button.click()
@@ -117,7 +125,7 @@ def too_wide(win) -> str:
 
 # Windows text is already the wider kind, so the 30% wider check only means something on a Mac.
 @pytest.mark.parametrize('scale', [1.0] + ([1.3] if not hasattr(__import__('os'), 'startfile') else []))
-def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, monkeypatch, scale):
+def test_every_page_fits_a_960_wide_window_even_with_wider_text(qtbot, qapp, monkeypatch, in_language, scale):
     """Windows draws the same text wider than a Mac (GitHub's Windows check caught Convert and BPM & Key making the
     window wider than 960 px). With text 30% wider, the window still shrinks to 960 and no button is cut off."""
     old = qapp.styleSheet()

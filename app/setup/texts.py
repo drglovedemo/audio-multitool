@@ -1,7 +1,12 @@
-"""Every text of the program setup (V7.3): the setup window, the Install buttons in Settings → Programs, the
-installer's messages and log lines. Kept in one place so a translation (Spanish, Mexico) can be added later without
-touching the code; English only for now. Words in braces are filled in by the code.
+"""Every text of the program setup (V7.3): the setup window (with its language step, v.8.4.0), the Install buttons in
+Settings → Programs, the installer's messages and log lines. English; the Spanish (Mexico) texts are in
+``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code.
 """
+from core import language
+
+# ----- the setup window's first step: the language (v.8.4.0); the choices are written in their own language -----
+LANGUAGE_TITLE = 'Language'
+LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it later in Settings → App.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Set up programs'
@@ -12,6 +17,9 @@ PURPOSE = {'ffmpeg': 'Converts, plays and analyses audio',
            'yt-dlp': 'Downloads from YouTube, SoundCloud and other sites',
            'deno': 'Helps yt-dlp with YouTube'}
 FROM = '{purpose} · from {publisher}'
+# Publishers as shown (a recipe's publisher in app/setup/sources.py → its words here); a web address is shown as it is.
+PUBLISHERS = {"Gyan's GitHub releases": "Gyan's GitHub releases", 'yt-dlp on GitHub': 'yt-dlp on GitHub',
+              'Deno on GitHub': 'Deno on GitHub'}
 STATUS_FOUND = '✓ Found'
 STATUS_INSTALLED = '✓ Installed'
 STATUS_MISSING = 'Not found'
@@ -27,6 +35,7 @@ BUTTON_CONTINUE = 'Continue'
 CONTINUE_TIP = 'Close this window. Installs that are running carry on; Activity shows them.'
 INSTALL_NAME = 'Install {unit}'                    # screen-reader names of the buttons
 CANCEL_NAME = 'Cancel installing {unit}'
+PROGRESS_NAME = '{unit} progress'
 
 # ----- installing on a system the app has no downloads for (Intel Mac, Linux) -----
 MANUAL_MAC = 'Install it in Terminal with Homebrew: brew install {package}'
@@ -42,7 +51,7 @@ STATUS_PLACING = 'Installing…'
 
 # ----- Settings → Programs -----
 RUN_SETUP_AGAIN = 'Run setup again'
-RUN_SETUP_AGAIN_TIP = 'Show which programs are found and install the missing ones.'
+RUN_SETUP_AGAIN_TIP = 'Choose the language, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
 DENO_FOUND = '✓ deno found (helps yt-dlp with YouTube)'
 DENO_MISSING_INSTALL = '✗ deno not found: YouTube downloads may fail. Press Install.'
@@ -92,3 +101,5 @@ LOG_MIRROR = '{publisher} could not be reached ({reason}); downloading the same 
 LOG_NOTHING_TO_DO = 'Nothing to install: {unit} is already found.'
 LOG_CLEARED_PATH = ('Cleared the {program} path in Settings ({path}), which no longer exists: the app\'s own copy is '
                     'used now.')
+
+language.register(__name__)

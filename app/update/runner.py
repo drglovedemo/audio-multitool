@@ -157,7 +157,9 @@ class Updates(QObject):
             self.ctx.settings.set(FOUND_KEY, None)
             self.release = None
             self.state = CURRENT
-            when = time.strftime(texts.WHEN_FORMAT)
+            now = time.localtime()
+            when = texts.WHEN.format(day=now.tm_mday, month=texts.MONTHS[now.tm_mon - 1],
+                                     time=time.strftime('%H:%M', now))
             self.message, self.message_role = texts.STATUS_NEWEST.format(when=when), 'dim'
             if self.note and self.note_role != 'error':
                 self._set_note('')

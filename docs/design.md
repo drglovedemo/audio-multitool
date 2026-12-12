@@ -23,6 +23,14 @@
   and spin boxes their own padding), radius 6 px, open lists 8 px. Check boxes and rounded drop-down lists are painted by
   `core/style.py`; on/off settings use `widgets.Switch`. Segmented controls: the chosen one darker with a light outline,
   not amber. Tab bars and the sidebar's focus ring use the text colour (amber is not a focus colour).
+- **Every button (owner's rule, 11 December 2026):** rounded corners (6 px; square only where two buttons join, the
+  segments and the split button, and on the Windows window buttons, which look like Windows' own), a hover look that
+  fades over 100 ms (`theme.hover_steps` + `style._HoverFade`; the Switch fades its own colours), and pressed, focus
+  and disabled looks. A new kind of button gets its hover steps, focus rule and fade in the same change;
+  `tests/test_controls.py` walks every button in the window and fails on one without the fade, and checks that only the
+  joined and window buttons lose their corners. v.8.4.0 gave the fade to the sidebar's ▾, the Switch and a tab bar's
+  arrows, and replaced the Library's in-box "Keep individual values" icon, which Qt draws with no hover look, with
+  `widgets.add_box_button` (a real round button inside the text box).
 - **Settings page (v.8.1.0, redesign step 4):** one column of at most 860 px; groups with a short heading (`heading`
   role) over one frame (`surface`, 1 px `line`, radius 8); rows 16 px in, 10 px top and bottom, a 1 px `line` between
   them; fold-outs on the page's own shade (`background`) with their rows 32 px in; a fold row's hover is `raised`. The
