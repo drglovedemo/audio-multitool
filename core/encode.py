@@ -13,7 +13,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import media, proc
+from . import media, proc, texts
 from .errors import Cancelled, ConversionError, ProcessFailed
 from .safety import OutputGuard
 
@@ -95,7 +95,7 @@ def run_ffmpeg(args, *, duration=None, progress=None, log=None, cancel=None):
     code = proc.stream(args, on_stdout=on_stdout, on_stderr=on_stderr, cancel=cancel)
     if code:
         detail = '\n'.join(line for line in errors if line.strip())[-2000:]
-        raise ProcessFailed(f'FFmpeg failed (exit code {code}). {detail}'.strip())
+        raise ProcessFailed(texts.ENCODE_FFMPEG_FAILED.format(code=code, detail=detail).strip())
 
 
 class Engine:
@@ -136,19 +136,20 @@ class Engine:
 
     def validate(self, s: EncodeSettings):
         if s.encoder not in self.encoders or s.muxer not in self.muxers:
-            raise ConversionError('That encoder or container is not available in this FFmpeg build.')
+            raise ConversionError(texts.ENCODE_NOT_AVAILABLE)
         if not re.fullmatch(r'[A-Za-z0-9]{1,16}', s.extension):
-            raise ConversionError('The extension must be 1–16 letters or digits, without a dot.')
+            raise ConversionError(texts.ENCODE_BAD_EXTENSION)
         if (s.rate is not None and s.rate <= 0) or (s.channels is not None and not 1 <= s.channels <= 64):
-            raise ConversionError('Sample rate must be positive; channels must be between 1 and 64.')
+            raise ConversionError(texts.ENCODE_BAD_RATE)
         if s.bitrate is not None and s.bitrate <= 0:
-            raise ConversionError('Bitrate must be positive.')
+            raise ConversionError(texts.ENCODE_BAD_BITRATE)
         if s.bitrate is not None and s.encoder not in BITRATE:
-            raise ConversionError('This encoder has no bitrate control in this app; use "Encoder default".')
+            raise ConversionError(texts.ENCODE_NO_BITRATE)
         if s.quality is not None:
             limits = QUALITY.get(s.encoder)
             if not limits or not limits[0] <= s.quality <= limits[1]:
-                raise ConversionError(f'Quality range for {s.encoder}: {limits or "not available"}')
+                raise ConversionError(texts.ENCODE_QUALITY_RANGE.format(
+                    encoder=s.encoder, limits=limits or texts.ENCODE_NOT_AVAILABLE_LIMITS))
 
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
@@ -164,13 +165,13 @@ class Engine:
         data = media.probe(source, cancel=cancel)
         audio = media.audio_streams(data)
         if not audio:
-            raise ConversionError('No audio stream found in this file.')
+            raise ConversionError(texts.MEDIA_NO_AUDIO)
         if stream_index is None:
             stream = audio[0]
         else:
             stream = next((a for a in audio if a['index'] == stream_index), None)
             if stream is None:
-                raise ConversionError('The selected audio stream no longer exists.')
+                raise ConversionError(texts.ENCODE_STREAM_GONE)
         self.validate(s)
 
         codec_args = ['-c:a', s.encoder]
@@ -180,7 +181,7 @@ class Engine:
         rate = s.rate or int(stream.get('sample_rate') or 0) or None
         if rates and rate not in rates:
             if s.rate:
-                raise ConversionError(f'{s.encoder} supports these sample rates: {rates}; requested {s.rate}.')
+                raise ConversionError(texts.ENCODE_RATES.format(encoder=s.encoder, rates=rates, requested=s.rate))
             rate = min(rates, key=lambda n: abs(n - rate)) if rate else (48000 if 48000 in rates else rates[0])
         if rate:
             codec_args += ['-ar', str(rate)]
@@ -201,9 +202,9 @@ class Engine:
         if covers and s.muxer in COVER_MUXERS:
             art = ['-map', f'0:{covers[0]["index"]}', '-c:v', 'copy', '-disposition:v:0', 'attached_pic']
         elif covers:
-            notice('Cover art is not supported for this container; the audio will still convert.')
+            notice(texts.ENCODE_NO_COVER)
         if is_lossless(s.encoder) and not is_lossless(stream.get('codec_name')):
-            notice('Lossy → lossless keeps the current quality; it cannot restore detail that was already lost.')
+            notice(texts.ENCODE_LOSSY_TO_LOSSLESS)
 
         def command(path, preview=False, cover_args=()):
             return (base + list(cover_args) + codec_args + (['-t', '0.25'] if preview else [])
@@ -216,24 +217,26 @@ class Engine:
                 run_ffmpeg(command(trial, True, art), log=log, cancel=cancel)
             except ProcessFailed as error:
                 if not art:
-                    raise ConversionError(f'FFmpeg rejected this codec/container or these settings. {error}') from error
-                notice('Cover art could not be copied; converting the audio only.')
+                    raise ConversionError(texts.ENCODE_REJECTED.format(error=error)) from error
+                notice(texts.ENCODE_COVER_FAILED)
                 trial.unlink(missing_ok=True)
                 art = []
                 try:
                     run_ffmpeg(command(trial, True), log=log, cancel=cancel)
                 except ProcessFailed as error2:
-                    raise ConversionError(f'FFmpeg rejected this codec/container or these settings. {error2}') from error2
+                    raise ConversionError(texts.ENCODE_REJECTED.format(error=error2)) from error2
             checked = media.first_audio(media.probe(trial, cancel=cancel))
             for key, requested in (('sample_rate', s.rate), ('channels', s.channels)):
                 if requested and int(checked.get(key) or 0) != requested:
-                    raise ConversionError(f'The encoder cannot deliver {key}={requested}; it produced {checked.get(key)}.')
+                    raise ConversionError(texts.ENCODE_CANNOT_DELIVER.format(
+                        key=texts.ENCODE_KEYS.get(key, key), requested=requested, produced=checked.get(key)))
                 if checked.get(key) and str(checked[key]) != str(stream.get(key)):
-                    notice(f'{key}: {stream.get(key)} → {checked[key]}')
+                    notice(texts.ENCODE_CHANGED.format(key=texts.ENCODE_KEYS.get(key, key), before=stream.get(key),
+                                                      after=checked[key]))
             # Only a real bit-depth change is worth a note; "s16 → fltp" is just how a lossy encoder works.
             depth_before, depth_after = bit_depth(stream), bit_depth(checked)
             if depth_before and depth_after and depth_before != depth_after:
-                notice(f'Bit depth: {depth_before} → {depth_after} bit')
+                notice(texts.ENCODE_BIT_DEPTH.format(before=depth_before, after=depth_after))
 
             partial = tmp / ('converted.' + s.extension)
             try:
@@ -248,8 +251,7 @@ class Engine:
             if stated:
                 made = media.decoded_samples(partial, cancel) / (int(result.get('sample_rate') or 0) or 1)
                 if stated - made > SHORTER_TOLERANCE:
-                    warning(f'Output is {stated - made:.1f} s shorter than the original; '
-                            'the source file may be damaged.')
+                    warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
             with publish():
                 output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
                                         source=source, kind='convert', cancel=cancel)
