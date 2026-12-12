@@ -15,7 +15,7 @@ from pathlib import Path
 from core import proc
 from core.errors import MultitoolError
 
-from . import launch
+from . import launch, texts
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -46,18 +46,14 @@ class Outcome:
     failures: list[str]      # 'file::test' of every failed or broken test
 
 
-UNAVAILABLE_PACKAGED = ('The automatic tests run in the source version of the app (run.pyw with the project’s .venv). '
-                        'This packaged copy was checked automatically when it was built.')
-
-
 def unavailable() -> str:
     """Why Run tests cannot work in this copy of the app, or '' when it can."""
-    return UNAVAILABLE_PACKAGED if launch.packaged() else ''
+    return texts.TESTS_PACKAGED if launch.packaged() else ''
 
 
 def command(suite: str, online: bool = False) -> list[str]:
     if suite not in SUITES:
-        raise MultitoolError(f'Unknown test set: {suite}')
+        raise MultitoolError(texts.UNKNOWN_SUITE.format(suite=suite))
     args = [python(), '-m', 'pytest', *SUITES[suite], '-v', '--tb=short', '--color=no', '-p', 'no:cacheprovider']
     if online:
         args.append('--online')
@@ -92,14 +88,14 @@ def run(job, suite: str, online: bool = False) -> Outcome:
     try:
         import pytest  # noqa: F401   (only to give a clear message if it is missing)
     except ImportError:
-        raise MultitoolError('The test tools are not installed. Install them with:\n'
-                             'python -m pip install pytest pytest-qt') from None
+        raise MultitoolError(texts.TESTS_NOT_INSTALLED) from None
     failures: list[str] = []
     summary = ''
     counts = {'passed': 0, 'failed': 0, 'done': 0, 'total': 0}
     started = time.monotonic()
-    job.log(f'Running tests: {suite}{" (with online tests)" if online else ""}')
-    job.report(None, 'Starting…')
+    shown = texts.SUITES.get(suite, suite)
+    job.log((texts.LOG_TESTS_RUNNING_ONLINE if online else texts.LOG_TESTS_RUNNING).format(suite=shown))
+    job.report(None, texts.TESTS_STARTING)
 
     def on_line(line: str):
         nonlocal summary
@@ -118,9 +114,9 @@ def run(job, suite: str, online: bool = False) -> Outcome:
                 job.log(f'✗ {outcome}: {test}')
             elif outcome in ('PASSED', 'XFAIL', 'XPASS'):
                 counts['passed'] += 1
-            text = f'{counts["passed"]} passed'
+            text = texts.TESTS_PASSED_COUNT.format(count=counts['passed'])
             if counts['failed']:
-                text += f', {counts["failed"]} failed'
+                text += ', ' + texts.TESTS_FAILED_COUNT.format(count=counts['failed'])
             job.report(percent, f'{text} · {test.split("::")[-1]}')
             return
         found = parse_summary(line)
@@ -131,12 +127,12 @@ def run(job, suite: str, online: bool = False) -> Outcome:
 
     code = proc.stream(command(suite, online), on_stdout=on_line, on_stderr=job.log, cancel=job.token,
                        cwd=ROOT)
-    summary = summary or f'finished in {time.monotonic() - started:.0f}s'
-    job.log(f'Tests finished: {summary}')
+    summary = summary or texts.TESTS_FINISHED_IN.format(seconds=f'{time.monotonic() - started:.0f}')
+    job.log(texts.LOG_TESTS_FINISHED.format(summary=summary))
     if code == 5:
-        raise MultitoolError('No tests were found.')
+        raise MultitoolError(texts.TESTS_NONE)
     if code not in (0, 1):
-        raise MultitoolError(f'The tests could not run (exit code {code}). Details are under Activity → Log.')
+        raise MultitoolError(texts.TESTS_COULD_NOT_RUN.format(code=code))
     if code == 1 or failures:
         names = '\n'.join(failures[:10]) + ('\n…' if len(failures) > 10 else '')
         raise MultitoolError(f'{summary}\n{names}')

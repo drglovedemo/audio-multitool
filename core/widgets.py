@@ -9,9 +9,10 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
-                               QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QTreeView, QWidget)
+                               QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton, QTreeView,
+                               QWidget)
 
-from . import system
+from . import system, texts
 
 
 def label(text: str = '', role: str | None = None, wrap: bool = False) -> QLabel:
@@ -60,7 +61,7 @@ def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = No
         _key_guard()                        # a plain key (Space, Left…) must not take over a control that uses it
     if shown_on is not None:
         tip = shown_on.toolTip()
-        text = f'Shortcut: {shortcut_text(keys)}'
+        text = texts.SHORTCUT.format(keys=shortcut_text(keys))
         shown_on.setToolTip(f'{tip}\n{text}' if tip else text)
     return shortcut
 
@@ -170,11 +171,16 @@ def _file_manager(path: Path, select: bool):
 
 def missing_text(path: Path, folder: bool = False) -> str:
     """What to say about a file or folder that is not there any more, and whether its own folder still is."""
-    what = f'The folder “{path.name}”' if folder else f'“{path.name}”'
-    text = f'{what} was moved or deleted, so it cannot be shown in {system.FILE_MANAGER}.'
+    what = (texts.MISSING_FOLDER if folder else texts.MISSING_FILE).format(name=path.name)
+    text = texts.MISSING.format(what=what, manager=file_manager_name())
     if path.parent.is_dir():
-        return f'{text}\n\nThe folder it was in is still there: {path.parent}'
-    return f'{text}\n\nThe folder it was in is gone too: {path.parent}'
+        return f'{text}\n\n{texts.FOLDER_STILL_THERE.format(folder=path.parent)}'
+    return f'{text}\n\n{texts.FOLDER_GONE_TOO.format(folder=path.parent)}'
+
+
+def file_manager_name() -> str:
+    """Explorer or Finder, in the language in use (``system.FILE_MANAGER`` is the English name)."""
+    return texts.FINDER if system.IS_MAC else texts.EXPLORER
 
 
 _kept: set = set()     # windows opened without a parent: Python would delete them as soon as the call returns
@@ -192,13 +198,13 @@ def keep_until_closed(window: QWidget) -> QWidget:
 def _say_missing(parent, path: Path, folder: bool) -> QMessageBox:
     """A plain message (it does not wait: the window keeps working), with "Open containing folder" only when that
     folder still exists."""
-    box = QMessageBox(QMessageBox.Icon.Information, 'Not found', missing_text(path, folder),
+    box = QMessageBox(QMessageBox.Icon.Information, texts.NOT_FOUND_TITLE, missing_text(path, folder),
                       QMessageBox.StandardButton.Close, parent)
     box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                 | Qt.TextInteractionFlag.TextSelectableByKeyboard)
     if path.parent.is_dir():
-        containing = box.addButton('Open containing folder', QMessageBox.ButtonRole.AcceptRole)
+        containing = box.addButton(texts.OPEN_CONTAINING_FOLDER, QMessageBox.ButtonRole.AcceptRole)
         box.setDefaultButton(containing)
 
         def clicked(which):
@@ -562,6 +568,53 @@ def fade_new_rows(view) -> RowFadeIn:
     return fade if isinstance(fade, RowFadeIn) else RowFadeIn(view)
 
 
+def add_box_button(box, icon, name: str, tip: str, slot) -> QToolButton:
+    """A small button inside a text box, on its right (v.8.4.0). Qt's own buttons inside a text box (``addAction``)
+    draw themselves with no hover look; this one is round and fades its hover look like every button (owner's rule).
+    Hidden at first; while it shows, the text stops short of it."""
+    from PySide6.QtWidgets import QHBoxLayout
+    button = _BoxButton(box)
+    button.setProperty('fieldbutton', True)
+    button.setIcon(icon)
+    button.setIconSize(QSize(16, 16))
+    button.setToolTip(tip)
+    button.setAccessibleName(name)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # like Qt's own: the keyboard keeps typing in the box
+    button.clicked.connect(lambda _=False: slot())
+    inside = box.layout() or QHBoxLayout(box)
+    inside.setContentsMargins(0, 0, 4, 0)
+    inside.addStretch()
+    inside.addWidget(button)
+    button.setVisible(False)
+    return button
+
+
+class _BoxButton(QToolButton):
+    """``add_box_button``'s button: while it shows, its text box's text stops short of it."""
+
+    def setVisible(self, visible: bool):     # noqa: N802 (Qt's name)
+        super().setVisible(visible)
+        box = self.parentWidget()
+        if box is not None:
+            margins = box.textMargins()
+            box.setTextMargins(margins.left(), margins.top(), self.sizeHint().width() + 4 if visible else 0,
+                               margins.bottom())
+
+
+class _Segment(QPushButton):
+    """One part of a ``Segmented``. The chosen part's text is semi-bold (theme.QSS), which Qt does not count when it
+    sizes the button: the room for the bolder text is added here, so a long word (Español (México)) is never cut."""
+
+    def sizeHint(self):     # noqa: N802 (Qt's name)
+        from PySide6.QtGui import QFont, QFontMetrics
+        hint = super().sizeHint()
+        bold = QFont(self.font())
+        bold.setWeight(QFont.Weight.DemiBold)
+        extra = QFontMetrics(bold).horizontalAdvance(self.text()) - self.fontMetrics().horizontalAdvance(self.text())
+        return QSize(hint.width() + max(0, extra), hint.height())
+
+
 class Segmented(QWidget):
     """Two or more joined toggle buttons, exactly one checked (like Audio | Video)."""
 
@@ -574,7 +627,7 @@ class Segmented(QWidget):
         self.group = QButtonGroup(self)
         self.buttons: dict[str, QPushButton] = {}
         for number, (key, text) in enumerate(options):
-            item = QPushButton(text)
+            item = _Segment(text)
             item.setCheckable(True)
             item.setProperty('role', 'segment')
             item.setProperty('pos', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
@@ -668,6 +721,7 @@ class Switch(QAbstractButton):
     def __init__(self, text: str = '', checked: bool = False, parent: QWidget | None = None, tip: str = ''):
         super().__init__(parent)
         self._position = 1.0 if checked else 0.0       # 0 = off (left), 1 = on (right); between while sliding
+        self._hover = 0.0                               # 0 = resting colours, 1 = hover colours; between while fading
         self.setCheckable(True)
         self.setText(text)
         self.setChecked(checked)
@@ -712,6 +766,26 @@ class Switch(QAbstractButton):
         self._position = value
         self.update()
 
+    def hover_amount(self) -> float:
+        return self._hover
+
+    def enterEvent(self, event):     # noqa: N802 (Qt's name)
+        super().enterEvent(event)
+        self._fade_hover(1.0)
+
+    def leaveEvent(self, event):     # noqa: N802 (Qt's name)
+        super().leaveEvent(event)
+        self._fade_hover(0.0)
+
+    def _fade_hover(self, target: float):
+        """The hover colours fade in and out over 100 ms like every button's (v.8.4.0); they jump without motion."""
+        from . import motion
+
+        def step(value):
+            self._hover = value
+            self.update()
+        motion.tween(self, 'hover', self._hover, target, step, duration=motion.HOVER)
+
     def track_rect(self):
         from PySide6.QtCore import QRectF
         return QRectF(self.MARGIN, (self.height() - self.TRACK_H) / 2, self.TRACK_W, self.TRACK_H)
@@ -722,14 +796,14 @@ class Switch(QAbstractButton):
         from . import theme
         p = theme.PALETTE
         amount = self._position
-        hover = self.underMouse() and self.isEnabled()
         if not self.isEnabled():
             track, edge, thumb, words = (theme.mix(p['surface'], p['faint'], amount * 0.6), p['faint'],
                                          p['faint'] if amount < 0.5 else p['surface'], p['faint'])
         else:
-            rest = p['text'] if hover else p['muted']
-            track = theme.mix(p['raised'], p['primary_hover'] if hover else p['primary'], amount)
-            edge = theme.mix(rest, p['primary_hover'] if hover else p['primary'], amount)
+            rest = theme.mix(p['muted'], p['text'], self._hover)           # brighter while the mouse is on it
+            on = theme.mix(p['primary'], p['primary_hover'], self._hover)
+            track = theme.mix(p['raised'], on, amount)
+            edge = theme.mix(rest, on, amount)
             thumb = theme.mix(rest, p['on_primary'], amount)
             words = p['text']
         painter = QPainter(self)
@@ -790,7 +864,7 @@ class FoldButton(QPushButton):
     def set_open(self, open_: bool):
         from . import motion
         self._open = bool(open_)
-        self.setAccessibleDescription('Open' if self._open else 'Closed')
+        self.setAccessibleDescription(texts.OPEN if self._open else texts.CLOSED)
         target = 90.0 if self._open else 0.0
         if not self.isVisible():
             motion.stop(self, 'chevron')
@@ -853,7 +927,7 @@ class MenuButton(QPushButton):
         if tip:
             self.setToolTip(tip)
         self.setAccessibleName(text or tip)
-        self.setAccessibleDescription('Opens a menu')
+        self.setAccessibleDescription(texts.OPENS_MENU)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
         colour = theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted']
@@ -980,7 +1054,7 @@ class FoldRow(SettingRow):
             words.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)   # a click folds, not selects
         self.chevron = FoldButton('', self.toggle)
         self.chevron.setAccessibleName(title)
-        self.chevron.setAccessibleDescription('Closed')
+        self.chevron.setAccessibleDescription(texts.CLOSED)
         self.add(self.chevron)
         self.body = QFrame()
         self.body.setObjectName('FoldBody')

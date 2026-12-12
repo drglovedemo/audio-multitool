@@ -1,0 +1,134 @@
+# Translation: English and Spanish (Mexico)
+
+Started in v.8.4.0 (11 December 2026, owner's request). Only text the owner sees in the app changes language;
+everything for development stays English (code, comments, docstrings, names, settings keys, file names, debug logs and
+tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`, and the command-line tools).
+
+## 1. The approach
+
+- **Plain Python, no new package or build step.** Each area keeps its owner-facing texts in a `texts.py` module as
+  English constants (`WINDOW_TITLE = 'Set up programs'`), the pattern `app/setup/texts.py` and `app/update/texts.py`
+  already used. English is the source and the fallback.
+- **Spanish beside it:** `texts_es_mx.py` in the same folder, with the same constant names and the same `{fields}`.
+- **`core/language.py`** (no Qt, cheap at start-up) switches them: every `texts.py` ends with
+  `language.register(__name__)`; while Spanish is in use, `register` and `language.use` copy the Spanish constants over
+  the English ones. The code keeps reading `texts.WINDOW_TITLE` and gets the language in use. The Spanish module is only
+  imported when Spanish is used, so an English start loads nothing more.
+- **Missing Spanish** keeps the English text and prints one line on stderr (`Language es-MX: no translation for …`),
+  never an error. A table of texts (a dict such as `UNIT_NAMES`) falls back entry by entry.
+- **Plurals:** `Plural('{count} file …', '{count} files …')`; `.format(count=n, …)` picks the form. English and Spanish
+  both use the singular for exactly 1 and the plural for everything else (0 too).
+- **Dates:** month names are texts too (`app/update/texts.py` `MONTHS`, `WHEN`); never `strftime('%B')`, which always
+  gives English.
+- **Qt's own words** (Yes, No, Close, Cancel on standard buttons; a text box's right-click menu) come from the
+  `qtbase_es.qm` that ships with PySide6, loaded in `app/main.py` `use_language`. If a build lacks it, they stay English.
+- **Why not Qt's `.ts`/`.qm` system for our texts:** it needs Qt Linguist and a compile step (`lrelease`) for every
+  change, `tr()` calls in every widget, and the `.qm` files packaged; the existing `texts.py` modules would have to be
+  rewritten. The plain modules need none of that, are checked by ordinary tests and stay readable in a diff.
+
+## 2. How the language is chosen
+
+- Setting `language` in settings.json: `'en'`, `'es-MX'`, or `null` until the owner chooses (`core.language.SETTING`).
+- **Start-up** (`app/main.py` `use_language`, before any widget is built): the saved language, else the computer's own
+  (`QLocale.system().uiLanguages()`; any Spanish counts as Spanish (Mexico), anything else English).
+- **First start** (no saved language): the setup window opens a moment after the main window with the **language step**
+  first, even when every program is found. Two choices, each written in its own language, the computer's language
+  picked to begin with. Continue saves it and shows the rest of setup in that language at once.
+- **Start hidden in the tray** (`--background`): never waits. It uses the computer's language; the language step opens
+  once the window is first shown (`MainWindow.ask_language_when_shown`), unless a language was chosen meanwhile.
+- **Settings → App → Language** (drop-down list) and **Settings → Programs → Run setup again** (language step first).
+- Widgets keep the texts they were built with, so a **change needs a restart**: Settings and the setup window then say
+  so and offer **Restart now** (`MainWindow.restart_app`: closes as Quit does, stops the single-copy socket, starts a
+  new copy with `app/launch.py` `start_new_copy`, quits). After the setup window's language step switched the language,
+  new messages already come in the new language while the older parts of the window keep theirs until that restart.
+
+## 3. What is translated (v.8.4.0)
+
+| Area | Texts module |
+|---|---|
+| Setup window (language step, programs, installer messages and log lines) | `app/setup/texts.py` |
+| Settings page (every group, row, note, button, tooltip, screen-reader name; Run tests and its messages, `app/selftest.py`) | `app/texts.py` |
+| Updates (Settings → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
+| Sidebar page names (and each page's heading), the title bar's window buttons, Restart now | `app/texts.py` |
+| File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message) | `core/texts.py` |
+
+**Still English** (later sessions, section 6): every tool page and its popups, the Activity panel, the bottom bar's own
+messages ("Ready", "Unexpected error…"), the tray menu, the window's close question, the tool descriptions in the
+sidebar tooltips. Some Settings texts already use the Spanish names those will get (Actividad → Registro, Salir in
+the tray menu): keep them when translating those parts.
+
+**Shown as it comes (never translated):** output of external programs (ffmpeg, yt-dlp, pytest's summary line), system
+error texts inside a message (`{reason}`, `{error}`), and the output-folder problem from `core/safety.py`
+(OutputGuard: not touched by this work; its sentence stays English inside the Spanish note).
+
+## 4. Translating one more tool (how-to)
+
+1. Make `tools/<tool>/texts.py`: a docstring like `app/setup/texts.py`'s, `from core import language`, then every
+   owner-facing text of the tool's `ui.py`, `*_ui.py` and the `MultitoolError`/`FileProblem` messages its `logic.py`
+   raises, as UPPERCASE constants (English, unchanged wording). Words that change go in `{fields}`; counts use
+   `Plural`. End with `language.register(__name__)`.
+2. Replace each text in the code with `texts.NAME` or `texts.NAME.format(...)`. Read the constant **when the text is
+   used** (in a method), never into another module-level constant, a default argument or `from .texts import NAME`:
+   those would keep English.
+3. `cli.py` and `--help` stay English: they never call `language.use`, so the same constants give English there.
+4. Make `tools/<tool>/texts_es_mx.py` with the same names (glossary in section 5, informal "tú").
+5. Add `'tools.<tool>.texts'` to `TEXT_MODULES` in `tests/test_language.py` (same names and fields, nothing empty,
+   nothing left in English unless it is a name in `SAME_IN_SPANISH`). The 960×600 tests in `tests/test_layout.py`
+   already run every page in both languages; the tool's own `tests/test_page_layout.py` may need the same
+   `in_language` parameter.
+6. Tests that compare a text compare with `texts.NAME` (English in tests: `conftest.py` chooses English).
+7. Start the app in Spanish (Settings → App → Language → Español (México) → Restart now), look at every state of the
+   page at 960×600 for cut-off text, then switch back.
+8. CHANGELOG line; ARCHITECTURE.md section 3 lists the new files.
+
+## 5. Glossary (Mexican Spanish, informal "tú", short plain words)
+
+**Never translated:** Audio Multitool, ffmpeg, ffprobe, yt-dlp, deno, Homebrew, Apple Music, Spotify, YouTube,
+SoundCloud, GitHub, Camelot, BPM, file extensions (.mp3, .flac…), key names (Ctrl, ⌘, Shift, F11).
+
+| English | Spanish (Mexico) |
+|---|---|
+| computer | computadora (never ordenador) |
+| file / folder / output folder | archivo / carpeta / carpeta de salida |
+| download (verb / noun) | descargar / descarga |
+| song / album / artist / cover | canción / álbum / artista / portada |
+| tags / tag (verb) | etiquetas / etiquetar |
+| Settings | Configuración |
+| Player / mini player | Reproductor / minirreproductor |
+| equalizer / preset / band / limiter | ecualizador / preajuste / banda / limitador |
+| key (music) | tonalidad |
+| Download · Library & Tags · Convert · BPM & Key · Player | Descargar · Biblioteca y etiquetas · Convertir · BPM y tonalidad · Reproductor |
+| Files · Programs · Downloads · App · Advanced (Settings groups) | Archivos · Programas · Descargas · Aplicación · Avanzado |
+| Activity / Log | Actividad / Registro |
+| job | trabajo |
+| tray / Quit (tray menu) | bandeja / Salir |
+| status bar | barra de estado |
+| install / update / restart | instalar / actualizar, actualización / reiniciar |
+| Restart now | Reiniciar ahora |
+| Continue / Cancel / Try again / Later | Continuar / Cancelar / Reintentar / Más tarde |
+| Open / Choose… / Browse… / Remove / Refresh | Abrir / Elegir… / Buscar… / Quitar / Recargar |
+| check (look at) / checking… | revisar / revisando… |
+| found / not found | encontrado / no encontrado |
+| checksum | suma de verificación |
+| sign-in (browser) | sesión (iniciar sesión) |
+| link / video | enlace / video |
+| queue | cola |
+| Send to / Play / Pause / Shuffle / Repeat / Volume | Enviar a / Reproducir / Pausa / Aleatorio / Repetir / Volumen |
+| Open with (Windows, Mac menus) | Abrir con; Windows: Elegir otra aplicación, Siempre; Mac: Cambiar todo… |
+| Explorer / Finder | el Explorador de archivos / Finder |
+
+Style: button and menu names in the sentence exactly as they appear ("Presiona Instalar"); curly quotes “ ” around file
+names; … for "more follows"; Settings paths with → ("Configuración → Programas").
+
+## 6. Remaining sessions (one tool each)
+
+1. **Download** (`tools/downloader`: ui.py, album_ui.py, artwork_ui.py, logic.py messages, tool description).
+2. **Library & Tags** (`tools/library`: ui.py, export_ui.py, logic.py; the shared Details window `core/details.py` and
+   album form `core/album_form.py` if not done before).
+3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page).
+4. **BPM & Key** (`tools/analyzer`).
+5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
+   messages).
+6. **Activity, messages and tray** (`app/activity.py`, the bottom bar and pop-up messages, `app/window.py`'s remaining
+   messages and close question, `app/tray.py`, `core/jobs.py` states, `core/safety.py` messages only with the owner's OK
+   since it is OutputGuard).

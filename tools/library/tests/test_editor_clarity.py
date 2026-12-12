@@ -105,12 +105,12 @@ def test_a_mixed_field_is_empty_says_so_and_changes_nothing_until_typed_in(qtbot
     assert [t.current['artist'] for t in (first, second)] == ['Both', 'Both']
     assert first.current['title'] == first.original['title']
     assert tab.field_labels['artist'].text() == 'Artist •' and 'edited, not saved' in box.accessibleName()
-    assert tab.keep_actions['artist'].isVisible()
+    assert not tab.keep_actions['artist'].isHidden()           # shown in the box (the page itself is off-screen)
     assert tab.model.text(first, 'status') == 'Unsaved'
 
-    tab.keep_actions['artist'].trigger()                # Keep individual values: each track gets its own back
+    tab.keep_actions['artist'].click()                # Keep individual values: each track gets its own back
     assert [t.current['artist'] for t in (first, second)] == ['Someone Else', 'Fixture Artist']
-    assert tab.field_labels['artist'].text() == 'Artist' and not tab.keep_actions['artist'].isVisible()
+    assert tab.field_labels['artist'].text() == 'Artist' and tab.keep_actions['artist'].isHidden()
 
     box.selectAll()
     qtbot.keyClicks(box, 'x')

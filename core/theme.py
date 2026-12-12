@@ -109,6 +109,9 @@ def hover_steps(p: dict) -> str:
                                      'border-color': (None, None)}),
         ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
         ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
+        ('QToolButton[navmenu="true"]', {'background': (None, p['hover'])}),       # the sidebar's ▾ (v.8.4.0)
+        ('QToolButton[fieldbutton="true"]', {'background': (None, p['hover'])}),   # a button inside a text box
+        ('QTabBar QToolButton', {'background': (p['raised'], p['hover']), 'border-color': (p['border'], p['muted'])}),
         # text boxes, drop-down boxes and number boxes: only their outline brightens (v.8.2.0). These rules come
         # before the boxes' own :focus and :disabled rules, which win over the "hout" steps (and the fade skips a
         # box that has the keyboard focus, whose amber outline must win at once)
@@ -161,6 +164,14 @@ QFrame#NavMarker {{ background: {p['nav_active']}; border: none; border-left: 3p
     border-radius: 7px; border-top-left-radius: 2px; border-bottom-left-radius: 2px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
+/* every button is round with a fading hover look (owner's rule, v.8.4.0): a small button inside a text box
+   (widgets.add_box_button), and the arrows Qt adds to a tab bar too narrow for its tabs */
+QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 2px; }}
+QToolButton[fieldbutton="true"]:hover {{ background: {p['hover']}; }}
+QToolButton[fieldbutton="true"]:pressed {{ background: {p['border']}; }}
+QTabBar QToolButton {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px; }}
+QTabBar QToolButton:hover {{ background: {p['hover']}; border-color: {p['muted']}; }}
+QTabBar QToolButton:pressed {{ background: {p['border']}; }}
 
 /* cards */
 QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};

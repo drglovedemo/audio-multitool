@@ -107,6 +107,11 @@ def recipe(unit: str) -> Recipe | None:
     return _recipes().get(unit)
 
 
+def shown(publisher: str) -> str:
+    """A publisher as the owner reads it, in the language in use (v.8.4.0); a web address stays as it is."""
+    return texts.PUBLISHERS.get(publisher, publisher)
+
+
 def unit_of(program: str) -> str:
     """The install group a program belongs to ('ffprobe' → 'ffmpeg')."""
     return next(unit for unit, names in UNITS.items() if program in names)
