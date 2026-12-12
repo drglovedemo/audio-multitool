@@ -39,10 +39,6 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   the mouse (before, it never changed).
 - Choices shown side by side (like English | Español (México)) leave room for the chosen one's bolder text, so a
   long word is never cut off.
-- Removed the bright outline around the main window on Windows 11. The window keeps its rounded corners and resizing.
-- The Windows title bar uses the system's animations when you minimize, maximize, or restore the window.
-- Press F11 on Windows for fullscreen. The page fades into place when you enter or leave, and the window returns to
-  its previous size when you leave. The fade follows Settings → Animations and the system's reduced-motion setting.
 - The Download page is in Spanish too: its buttons, menus, the list's columns and row statuses, the summary line,
   the playlist question, the Download as album window, the SoundCloud artwork window, the plain explanations of
   download problems (private video, sign-in from the browser…) and the tool's tooltip in the sidebar.
@@ -76,6 +72,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   Multitool, Salir), the "Sent … to the Player" notes after Play / Add to queue and the app's "Unexpected error" note.
   That finishes the Spanish translation of every page. Still in English on purpose: the messages of the output-folder
   protection (OutputGuard), the lines written to the technical log, and the lines inside the Library export report.
+
+## v.8.3.2 — 11 December 2026
+
+- Removed the bright outline around the main window on Windows 11. The window keeps its rounded corners and resizing.
+- The Windows title bar uses the system's animations when you minimize, maximize, or restore the window.
+- Press F11 on Windows for fullscreen. The page fades into place when you enter or leave, and the window returns to
+  its previous size when you leave. The fade follows Settings → Animations and the system's reduced-motion setting.
+
+(There was no 8.3.1; the number was skipped. These lines were shown under v.8.4.0 for a while by mistake.)
 
 ## v.8.3.0 — 11 December 2026
 

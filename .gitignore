@@ -41,3 +41,9 @@ settings.json
 # Packaged app (packager/build.py)
 build/
 dist/
+
+# Local-only files: secrets, handoff notes, the owner's cloud rules script
+.env
+.env.*
+HANDOFF.md
+cloud-setup-script.sh
