@@ -185,7 +185,13 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    `logic.shown_key` / `texts.KEY_MODES` translate it where it is shown, copied or saved; Copy and the CSV file follow
    the language (`CSV_HEADER`), unlike Library's export report.
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
-   messages).
+   messages): **done** (v.8.4.0). `texts.py` holds everything but the mini player's words and the few the page shares
+   with it (`mini_texts.py`, now a registered texts module with `mini_texts_es_mx.py`). Equalizer presets keep their
+   English name as combo-box item data (`PRESET_NAMES` only changes what is shown), the repeat modes are keyed by
+   `logic.REPEAT_*`, a song's own error still starts with “name” in both languages (the page tells it from the sound
+   output's by that), and `ui.py`'s two class attributes the window reads (`sidebar_menu_label`, `mini_player_text`)
+   are properties so they follow the language. The sound engine's log lines stay English. Checked by eye at 960×600
+   with the equalizer open and in the big view. Not translated: `core/bus.py` `play_note` (session 6).
 6. **Activity, messages and tray** (`app/activity.py`, the bottom bar and pop-up messages, `app/window.py`'s remaining
    messages and close question, `app/tray.py`, `core/jobs.py` states, `core/safety.py` messages only with the owner's OK
    since it is OutputGuard).

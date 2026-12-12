@@ -15,7 +15,7 @@ from core.errors import MediaError
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.player import logic, output, ui
+from tools.player import logic, output, texts, ui
 from tools.player.eq_ui import BandSlider
 
 pytestmark = pytest.mark.gui
@@ -197,8 +197,8 @@ def test_no_sound_output_is_a_plain_message_and_does_not_skip_songs(qtbot, make_
     fill(tab, 'a.mp3', 'b.mp3')
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
-    tab._error(output.NO_OUTPUT)
-    assert tab.status.text() == output.NO_OUTPUT
+    tab._error(texts.NO_OUTPUT)
+    assert tab.status.text() == texts.NO_OUTPUT
     assert playing_title(tab) == 'a' and not tab._failed
 
 
@@ -456,7 +456,7 @@ def test_space_still_plays_when_a_button_only_has_the_focus_from_the_mouse_or_th
     by_mouse(tab.add_files_button)
     qtbot.keyClick(tab.add_files_button, Qt.Key.Key_Space)
     assert opened == []
-    assert tab.status.text() == ui.NO_SONGS                 # the Space shortcut ran
+    assert tab.status.text() == texts.NO_SONGS                 # the Space shortcut ran
 
 
 def test_left_and_right_belong_to_the_volume_slider_while_it_has_the_focus(qtbot, tab):
@@ -468,7 +468,7 @@ def test_left_and_right_belong_to_the_volume_slider_while_it_has_the_focus(qtbot
     assert tab.volume_slider.value() == 49
     assert tab.skipped == []
     qtbot.keyClick(tab.volume_slider, Qt.Key.Key_Space)    # Space is not a slider key: it still plays and pauses
-    assert tab.status.text() == ui.NO_SONGS
+    assert tab.status.text() == texts.NO_SONGS
 
 
 def test_left_and_right_belong_to_an_equalizer_band_while_it_has_the_focus(qtbot, tab):

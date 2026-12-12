@@ -13,29 +13,31 @@ from pathlib import Path
 from core import proc
 from core.errors import Cancelled, MediaError, MultitoolError
 
+from . import texts
+
 CHANNELS = 2
 FRAME_BYTES = 4 * CHANNELS          # one float32 sample per channel
 BUFFER_SECONDS = 1.0                # decoded sound kept ready ahead of the output
 
 # What ffmpeg says (with -loglevel error) → what the owner reads after the song's name
-PROBLEMS = (
-    ('No such file or directory', 'could not be found (moved or deleted).'),
-    ('Permission denied', 'could not be opened: the app is not allowed to read it.'),
-    ('Invalid data found', 'could not be played: it is damaged or is not a sound file.'),
-    ('matches no streams', 'could not be played: it has no sound in it.'),
-    ('does not contain any stream', 'could not be played: it has no sound in it.'),
-    ('Input/output error', 'stopped: the file could not be read any more (was its drive disconnected?).'),
+PROBLEMS = (                          # (what ffmpeg says, the key of the words in texts.STREAM_PROBLEMS)
+    ('No such file or directory', 'missing'),
+    ('Permission denied', 'permission'),
+    ('Invalid data found', 'invalid'),
+    ('matches no streams', 'silent'),
+    ('does not contain any stream', 'silent'),
+    ('Input/output error', 'io'),
 )
 
 
 def explain(name: str, lines: list[str]) -> MediaError:
     """A plain message for a song ffmpeg could not decode, from ffmpeg's error lines."""
     text = '\n'.join(lines)
-    for needle, words in PROBLEMS:
+    for needle, key in PROBLEMS:
         if needle in text:
-            return MediaError(f'“{name}” {words}')
+            return MediaError(texts.STREAM_NAMED.format(name=name, words=texts.STREAM_PROBLEMS[key]))
     detail = '\n'.join(lines[-3:]).strip()
-    return MediaError(f'“{name}” could not be played.' + (f' ffmpeg said: {detail}' if detail else ''))
+    return MediaError(texts.STREAM_UNPLAYABLE.format(name=name) + (texts.STREAM_SAID.format(detail=detail) if detail else ''))
 
 
 def ffmpeg_command(ffmpeg: str, path, rate: int, start: float = 0.0) -> list[str]:
@@ -94,7 +96,7 @@ class Decoder:
         except MultitoolError as error:
             self.error = error
         except OSError as error:
-            self.error = MediaError(f'“{self.path.name}” could not be played: {error}')
+            self.error = MediaError(texts.STREAM_FAILED.format(name=self.path.name, error=error))
         finally:
             with self._lock:
                 self._done = True

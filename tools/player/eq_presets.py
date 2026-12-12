@@ -12,6 +12,8 @@ from __future__ import annotations
 import math
 import re
 
+from . import texts
+
 BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)   # Hz: the standard ten
 MAX_GAIN = 12.0                 # dB, up and down
 MIN_BANDS, MAX_BANDS = 3, 20
@@ -29,7 +31,6 @@ PRESETS = {
 }
 CUSTOM = 'Custom'               # what the preset menu says when the sliders match no preset
 
-FREQUENCY_HELP = 'Type a frequency from 20 Hz to 20 kHz, such as 62, 1.5k or 1500.'
 
 
 def interpolate(freqs, gains, at) -> list[float]:
@@ -77,12 +78,13 @@ def parse_frequency(text: str) -> int:
     match = re.fullmatch(r'(\d+(?:\.\d*)?|\.\d+)(khz|k|hz)?', cleaned)
     if not match:
         shown = str(text).strip()
-        raise ValueError(f'“{shown}” is not a frequency. {FREQUENCY_HELP}' if shown else FREQUENCY_HELP)
+        raise ValueError(texts.NOT_A_FREQUENCY.format(shown=shown, help=texts.FREQUENCY_HELP) if shown
+                         else texts.FREQUENCY_HELP)
     value = float(match.group(1)) * (1000 if match.group(2) in ('k', 'khz') else 1)
     hz = int(round(value))
     if not MIN_FREQ <= hz <= MAX_FREQ:
-        raise ValueError(f'{frequency_name(hz) if hz > 0 else "0 Hz"} is outside what the equalizer can use. '
-                         f'{FREQUENCY_HELP}')
+        raise ValueError(texts.OUTSIDE_RANGE.format(name=frequency_name(hz) if hz > 0 else '0 Hz',
+                                                    help=texts.FREQUENCY_HELP))
     return hz
 
 

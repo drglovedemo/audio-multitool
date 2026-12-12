@@ -18,7 +18,7 @@ from core.language import Plural
 # Every texts module translated so far (docs/translation.md lists the ones still to come).
 TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts',
                 'tools.downloader.texts', 'tools.library.texts', 'tools.converter.texts',
-                'tools.analyzer.texts']
+                'tools.analyzer.texts', 'tools.player.texts', 'tools.player.mini_texts']
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
@@ -34,6 +34,8 @@ SAME_IN_SPANISH = {
     'tools.library.texts.SKIP_REASON',      # only the name and the system's reason, in brackets
     'core.texts.COVER_CROPPED_END',         # only the full stop
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
+    'tools.player.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
+    'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
     'tools.analyzer.texts.CSV_HEADER[1]',
