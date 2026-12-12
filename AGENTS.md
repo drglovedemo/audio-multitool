@@ -37,3 +37,6 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   CHANGELOG entry, later ones add lines to that entry (and raise the number only for a bigger step). When `main` holds
   an unreleased version at the end of a turn, offer "Release now" as the next step. Wait for CI with one background
   `gh run watch`; small changes: only the affected tests + a look. Doc-only changes never need a release.
+- **Release hold for the translation (owner's decision, 11 December 2026):** no release, and no "Release now" offer,
+  until every translation session in `docs/translation.md` section 6 is done (all pages in Spanish). Until then each
+  session adds its lines to the unreleased v.8.4.0 CHANGELOG entry and keeps the version at 8.4.0.
