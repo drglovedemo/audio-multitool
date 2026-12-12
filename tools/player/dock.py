@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabe
 
 from core import motion
 from core.widgets import button
+from . import texts
 from .compact import CompactPlayer
 
 
@@ -24,9 +25,9 @@ class SidebarPanel(CompactPlayer):
         rows.setContentsMargins(4, 12, 4, 0)
         rows.setSpacing(6)
 
-        self.open_button = button('', lambda: tab.ctx.bus.show_tool.emit('player'), 'ghost', 'Go to the Player.')
+        self.open_button = button('', lambda: tab.ctx.bus.show_tool.emit('player'), 'ghost', texts.DOCK_OPEN_TIP)
         self.open_button.setObjectName('OpenPlayingSong')
-        self.open_button.setAccessibleName('Open Player')
+        self.open_button.setAccessibleName(texts.DOCK_OPEN_NAME)
         info = QHBoxLayout(self.open_button)
         info.setContentsMargins(2, 2, 2, 2)
         info.setSpacing(10)

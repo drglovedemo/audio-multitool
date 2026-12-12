@@ -58,6 +58,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - BPM & Key is in Spanish too ("BPM y tonalidad"): the toolbar and BPM range, the list's columns, every note about how
   sure a result is, the messages, the Details window and the tool's tooltip. Keys read "A menor" / "C mayor" in
   Spanish, and the copied list and the CSV file use the Spanish column names and notes (the file name stays English).
+- The Player is in Spanish too ("Reproductor"): the page, the equalizer (its presets read Plano, Más graves, Voz…, the
+  limiter question, the notes about bands, the screen-reader names), the mini player, the sidebar's now-playing panel
+  and its recent-folders menu, and every message about a song or the sound output that cannot be played. The
+  tooltips of the tools in the sidebar are in Spanish for every tool now.
 
 ## v.8.3.0 — 11 December 2026
 
