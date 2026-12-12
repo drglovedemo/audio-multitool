@@ -5,6 +5,7 @@
 
 ## 12. Tests
 
+- v.8.4.2 (12 December 2026): a damaged settings file is kept aside and reported (`codex/settings-recovery-licence`, `core/settings.py`, `tests/test_settings_recovery.py`, 14 new tests) and the GPL-3.0 licence files go into the packaged app (`tests/test_packaging.py`, 1 new test). Windows, local: **1336 passed, 18 skipped** in 151 s. Each recovery test was checked by breaking the code on purpose (saving over a held file, not moving the file aside): tests failed every time. Not tried: a real build with the licence files inside (GitHub's Build apps run checks it), the note's look in the real window (checked in tests only), the Mac.
 - v.8.4.1 release (12 December 2026): a click that reaches the window twice is counted once and double-clicks are rebuilt on those computers (`codex/double-click-guard`, `core/widgets.py`). GitHub: Windows 1321 passed, 18 skipped; macOS 1323 passed, 21 skipped. Found on the owner's PC with a trace (two presses per click, different clocks); not reproducible headless, so the real mouse is checked by the owner only.
 - v.8.4.0 release (11-12 December 2026): the translation finished (Convert, BPM & Key, Player, Activity, bottom bar,
   window messages, tray). Full local Windows run before the merge: no failures. GitHub on the merged `main` (run

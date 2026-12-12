@@ -253,3 +253,9 @@ On a Mac:
 The ordinary run skips online tests; add `--online` without `-m online` to run everything, including real downloads. Tests need ffmpeg, ffprobe and yt-dlp on PATH, even if you set their paths in the app. They use temporary settings and test sounds, leaving your music and real settings alone. Allow roughly a minute on the Mac; timing varies by computer.
 
 GitHub also runs the offline tests on Windows and macOS for every push and pull request (the repository's **Actions** tab shows the result). Current results and known problems are recorded in [docs/tests.md](docs/tests.md).
+
+## Licence
+
+Audio Multitool is free software under the **GNU General Public License, version 3 or later** (`LICENSE`). The
+code is public on purpose (GitHub gives public projects unlimited automatic testing time). The parts it is built on and
+their licences are in `THIRD-PARTY-NOTICES.md`; the packaged app carries both files.

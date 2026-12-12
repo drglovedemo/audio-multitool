@@ -9,6 +9,7 @@ audio-multitool/
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
 ├── README.md                Owner-facing overview and setup (Windows and Mac)
+├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
 ├── CLAUDE.md / AGENTS.md    AI instructions: Claude (project rules only) / Codex (owner's general rules + same project rules)

@@ -5,7 +5,7 @@ no Qt imports (errors, settings, proc, safety, media, encode, tags) can also be
 used from the command line and from tests without a window.
 """
 
-__version__ = "8.4.1"   # semver from 8.0.0 (MAJOR.MINOR.PATCH); see CHANGELOG.md for how the number goes up
+__version__ = "8.4.2"   # semver from 8.0.0 (MAJOR.MINOR.PATCH); see CHANGELOG.md for how the number goes up
 
 
 def shown_version(version: str = __version__) -> str:

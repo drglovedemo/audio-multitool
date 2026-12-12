@@ -20,6 +20,15 @@ PACKAGES = ('app', 'core', 'tools')
 EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 'perf', 'conftest']
 
 
+# Licence texts shipped inside the app (GPL: the licence travels with every copy); checked by tests/test_packaging.py.
+LICENCE_FILES = ('LICENSE', 'THIRD-PARTY-NOTICES.md')
+
+
+def licence_datas() -> list[tuple[str, str]]:
+    """PyInstaller ``datas`` entries: (file, folder inside the app)."""
+    return [(str(ROOT / name), '.') for name in LICENCE_FILES]
+
+
 def version() -> str:
     """``core.__version__``, read from the file (nothing of the app is imported)."""
     text = (ROOT / 'core' / '__init__.py').read_text(encoding='utf-8')

@@ -36,3 +36,5 @@ rules in both files aligned.
   `gh run watch`; small changes: only the affected tests + a look. Doc-only changes never need a release.
 - **Finished one-off orders (removed 12 December 2026):** the redesign branch, the translation branch and the translation
   release hold are all done, merged and released (v.8.4.0, v.8.4.1). Work now follows the normal Git and Releases rules above.
+- **The repository is public on purpose** (owner's decision, 12 December 2026; GitHub's testing time is unlimited for public
+  projects). Never commit secrets or personal data. Licence GPL-3.0-or-later (`LICENSE`, `THIRD-PARTY-NOTICES.md`).
