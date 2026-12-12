@@ -164,7 +164,7 @@ audio-multitool/
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),

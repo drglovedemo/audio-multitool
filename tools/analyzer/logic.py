@@ -17,6 +17,8 @@ from core import media, parallel, proc, safety, settings
 from core.errors import MediaError, MultitoolError, explain
 from core.safety import OutputGuard
 
+from . import texts
+
 MAX_SECONDS = 600        # longer files (DJ mixes, podcasts): only the first 10 minutes are analyzed
 MIN_SECONDS = 4.0
 SILENT_RMS = 1e-4
@@ -45,6 +47,12 @@ def options() -> dict:
 
 def save_options(**values):
     settings.current().update_section('analyzer', **values)
+
+
+def shown_key(key: str) -> str:
+    """A key as the page shows it: "A minor" → "A menor" in Spanish (the key itself is kept in English)."""
+    note, _, mode = key.partition(' ')
+    return f'{note} {texts.KEY_MODES.get(mode, mode)}' if mode else key
 
 
 def key_name(tonic: int, minor: bool) -> str:
@@ -97,22 +105,22 @@ class Result:
         """Plain-language remarks about how sure the result is."""
         notes = []
         if self.bpm is None:
-            notes.append('No steady beat found')
+            notes.append(texts.NOTE_NO_BEAT)
         elif self.bpm_alternative is not None:
-            notes.append(f'Could also be {bpm_text(self.bpm_alternative)} BPM')
+            notes.append(texts.NOTE_ALSO_BPM.format(bpm=bpm_text(self.bpm_alternative)))
         elif self.beat_strength < SURE_BEAT:
-            notes.append('Weak beat: BPM may be off')
+            notes.append(texts.NOTE_WEAK_BEAT)
         if not self.key:
-            notes.append('No clear key')
+            notes.append(texts.NOTE_NO_KEY)
         elif not self.key_sure:
-            notes.append(f'Key unsure, could also be {self.key_alternative}' if self.key_alternative
-                         else 'Key unsure')
+            notes.append(texts.NOTE_KEY_UNSURE_ALSO.format(key=shown_key(self.key_alternative))
+                         if self.key_alternative else texts.NOTE_KEY_UNSURE)
         if self.partial:
-            notes.append(f'Only the first {MAX_SECONDS // 60} minutes were analyzed')
+            notes.append(texts.NOTE_PARTIAL.format(minutes=MAX_SECONDS // 60))
         return notes
 
     def status(self) -> str:
-        return ' · '.join(self.notes()) or 'Done'
+        return ' · '.join(self.notes()) or texts.RESULT_DONE
 
 
 def _dsp():
@@ -120,8 +128,7 @@ def _dsp():
     try:
         return importlib.import_module(f'{__package__}.dsp')
     except ImportError as error:
-        raise MultitoolError('BPM & Key needs the numpy package, which is not installed. Open a terminal in the '
-                             'app folder and run:  python -m pip install -r requirements.txt') from error
+        raise MultitoolError(texts.NUMPY_MISSING) from error
 
 
 def check_ready():
@@ -135,15 +142,15 @@ def decode(path: Path, *, cancel=None):
     import numpy as np
     path = Path(path)
     if not path.is_file():
-        raise MediaError(f'Not found: {path}')
+        raise MediaError(texts.NOT_FOUND.format(path=path))
     args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0',
             '-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(dsp.RATE), '-f', 'f32le', '-']
     result = proc.run(args, cancel=cancel, check=False, text=False)
     if result.returncode:
         detail = result.stderr.strip().splitlines()[-1:] or ['']
         if 'matches no streams' in result.stderr or 'does not contain any stream' in result.stderr:
-            raise MediaError('This file has no audio.')
-        raise MediaError(f'FFmpeg could not read this file. {detail[0]}'.strip())
+            raise MediaError(texts.NO_AUDIO)
+        raise MediaError(texts.FFMPEG_CANT_READ.format(detail=detail[0]).strip())
     return np.frombuffer(result.stdout, np.float32)
 
 
@@ -177,9 +184,9 @@ def analyze_samples(path: Path, samples) -> Result:
     import numpy as np
     seconds = len(samples) / dsp.RATE
     if seconds < MIN_SECONDS:
-        raise MediaError(f'Too short: BPM & Key needs at least {MIN_SECONDS:.0f} seconds of audio.')
+        raise MediaError(texts.TOO_SHORT.format(seconds=MIN_SECONDS))
     if float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) < SILENT_RMS:
-        raise MediaError('This file is silent.')
+        raise MediaError(texts.SILENT)
     tempo = dsp.estimate_tempo(samples)
     key = dsp.estimate_key(samples)
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
@@ -222,37 +229,34 @@ def analyze_many(paths: list[Path], *, cancel=None,
 
 # ---------------------------------------------------------------- sharing results
 
-HEADER = ['File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder']
-
-
 def scope_note(ready: int, failed: int, unfinished: int) -> str:
     """What Copy results and Save as CSV include, said before they are used (UX-16): only songs with a result go in,
     so a partial list is never mistaken for the whole batch. '' when every song in the list has a result."""
     left = []
     if failed:
-        left.append(f'{failed} that could not be analyzed')
+        left.append(texts.SCOPE_FAILED.format(count=failed))
     if unfinished:
-        left.append(f'{unfinished} not analyzed yet')
+        left.append(texts.SCOPE_UNFINISHED.format(count=unfinished))
     if not left:
         return ''
-    return (f'Copy and CSV include the {ready} song{"" if ready == 1 else "s"} with a result; '
-            f'{" and ".join(left)} {"is" if failed + unfinished == 1 else "are"} left out.')
+    return texts.SCOPE_NOTE.format(songs=texts.SONGS.format(count=ready), left=texts.SCOPE_AND.join(left),
+                                   verb=texts.SCOPE_IS if failed + unfinished == 1 else texts.SCOPE_ARE)
 
 
 def rows(results: list[Result]) -> list[list[str]]:
-    return [[r.path.name, r.bpm_text(), r.key, r.camelot, '; '.join(r.notes()), str(r.path.parent)]
+    return [[r.path.name, r.bpm_text(), shown_key(r.key), r.camelot, '; '.join(r.notes()), str(r.path.parent)]
             for r in results]
 
 
 def as_text(results: list[Result]) -> str:
     """Tab-separated, with a header line: pastes straight into Excel, Numbers or Google Sheets."""
-    return '\n'.join('\t'.join(row) for row in [HEADER, *rows(results)]) + '\n'
+    return '\n'.join('\t'.join(row) for row in [texts.CSV_HEADER, *rows(results)]) + '\n'
 
 
 def save_csv(results: list[Result], guard: OutputGuard) -> Path:
     """Write the results as a new CSV file in Reports (never replaces a file)."""
     buffer = io.StringIO()
-    csv.writer(buffer, lineterminator='\r\n').writerows([HEADER, *rows(results)])
+    csv.writer(buffer, lineterminator='\r\n').writerows([texts.CSV_HEADER, *rows(results)])
     stamp = datetime.now()
     with guard.workspace(safety.REPORTS) as workspace:
         temp = workspace / 'results.csv'

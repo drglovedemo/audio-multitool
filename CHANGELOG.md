@@ -55,6 +55,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   lines and the tool's tooltip. The messages from FFmpeg's engine (cover could not be copied, bit depth changed, output
   shorter than the original…) and the "not found / no audio stream" notes are in Spanish for every tool that shows
   them. The format names (MP3, FLAC…) and FFmpeg's own lines stay as they are.
+- BPM & Key is in Spanish too ("BPM y tonalidad"): the toolbar and BPM range, the list's columns, every note about how
+  sure a result is, the messages, the Details window and the tool's tooltip. Keys read "A menor" / "C mayor" in
+  Spanish, and the copied list and the CSV file use the Spanish column names and notes (the file name stays English).
 
 ## v.8.3.0 — 11 December 2026
 

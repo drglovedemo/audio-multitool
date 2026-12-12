@@ -8,7 +8,7 @@ from conftest import ffmpeg, snapshot
 from core import safety
 from core.errors import Cancelled, MediaError, MultitoolError
 from core.proc import CancelToken
-from tools.analyzer import cli, logic
+from tools.analyzer import cli, logic, texts
 
 
 @pytest.fixture
@@ -113,7 +113,7 @@ def test_csv_and_copy(library, guard):
     assert lines[1].startswith('a minor 128.wav,128,A minor,8A,')
     assert guard.is_own(first)
     text = logic.as_text(results).splitlines()
-    assert text[0].split('\t') == logic.HEADER and text[2].split('\t')[:4] == ['e major 110.mp3', '110', 'E major', '12B']
+    assert text[0].split('\t') == list(texts.CSV_HEADER) and text[2].split('\t')[:4] == ['e major 110.mp3', '110', 'E major', '12B']
 
 
 def test_command_line(library, capsys, guard):
