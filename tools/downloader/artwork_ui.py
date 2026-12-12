@@ -6,6 +6,8 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QLineEdit, QVBoxLayout
 
 from core.widgets import button, label
 
+from . import texts
+
 
 class ArtworkDialog(QDialog):
     """``start()`` starts the artwork job and returns True (the window then closes); when it returns False the page's
@@ -14,27 +16,26 @@ class ArtworkDialog(QDialog):
     def __init__(self, parent, start, open_artwork_folder, reason):
         super().__init__(parent)
         self._start, self._reason = start, reason
-        self.setWindowTitle('SoundCloud artwork')
+        self.setWindowTitle(texts.ARTWORK_WINDOW)
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
         self.urls = QLineEdit()
-        self.urls.setAccessibleName('SoundCloud artwork link')
-        self.urls.setPlaceholderText('Track, set or profile link')
+        self.urls.setAccessibleName(texts.ARTWORK_LINK_NAME)
+        self.urls.setPlaceholderText(texts.ARTWORK_LINK_PLACEHOLDER)
         layout.addWidget(self.urls)
-        layout.addWidget(label('Saves only the full-size cover art (no audio) into the “Artwork” folder. For a set, '
-                               'every track’s artwork is saved; identical covers are saved once.', 'dim', wrap=True))
+        layout.addWidget(label(texts.ARTWORK_NOTE, 'dim', wrap=True))
         self.note = label('', 'error', wrap=True)
         self.note.setVisible(False)
         layout.addWidget(self.note)
         row = QHBoxLayout()
         row.setSpacing(10)
-        folder = button('Open folder', open_artwork_folder, 'ghost', 'Open the “Artwork” folder.')
+        folder = button(texts.ARTWORK_OPEN_FOLDER, open_artwork_folder, 'ghost', texts.ARTWORK_OPEN_FOLDER_TIP)
         folder.setAutoDefault(False)
         row.addWidget(folder)
         row.addStretch()
-        self.get_button = button('Get artwork', self.get, 'primary')
+        self.get_button = button(texts.ARTWORK_GET, self.get, 'primary')
         self.get_button.setDefault(True)                # Enter in the link box presses it
         row.addWidget(self.get_button)
         layout.addLayout(row)

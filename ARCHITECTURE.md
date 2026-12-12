@@ -40,8 +40,8 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 
 **Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
 source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
-built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons; the tool pages,
-Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
+built. Translated so far: setup window, Settings, updates, `core` messages, sidebar, window buttons, the Download tool; the
+other tool pages, Activity and the tray follow one per session. Everything for development stays English. Approach, how-to, glossary and
 the remaining sessions: `docs/translation.md`.
 
 **External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
@@ -158,7 +158,8 @@ audio-multitool/
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window)
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
+│   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup)
 │   ├── converter/
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only)
@@ -319,7 +320,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
 - **App icon (v.8.1.0):** amber level bars and a light dot on a dark rounded square, from palette shades only; three
   thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
-  `.ico` (`save_ico`) and `.icns` (`save_icns`). Reason: one simple metaphor (a level meter, like the amber glow), flat
+  `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,
+  as macOS expects) in the Dock and the `.icns`. Reason: one simple metaphor (a level meter, like the amber glow), flat
   layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Since step 6: pages

@@ -6,7 +6,7 @@ import pytest
 from conftest import snapshot
 from core import media
 from core.errors import Cancelled
-from tools.downloader import logic
+from tools.downloader import logic, texts
 
 ZOO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
 
@@ -579,7 +579,7 @@ def scripted_ytdlp(lines, code=0):
 def test_success_without_any_recognised_output_is_explained(guard, monkeypatch, lines, unreadable):
     monkeypatch.setattr(logic.proc, 'stream', scripted_ytdlp(lines))
     result = logic.download(logic.Request(ZOO), guard)
-    assert (logic.UNREADABLE in result.errors) == unreadable
+    assert (texts.UNREADABLE in result.errors) == unreadable
     if unreadable:
         assert result.errors == ['yt-dlp finished but the app could not understand its output. Try Update yt-dlp.']
 

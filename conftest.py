@@ -78,6 +78,15 @@ class FakeRegistry:
         self.values.pop((key, name), None)
 
 
+@pytest.fixture(params=['en', 'es-MX'])
+def in_language(request):
+    """The window built in English and in Spanish (v.8.4.0: Spanish text runs ~30% longer; both must fit)."""
+    from core import language
+    language.use(request.param)
+    yield request.param
+    language.use(language.ENGLISH)
+
+
 @pytest.fixture(autouse=True)
 def fake_run_registry(monkeypatch):
     """Start with Windows uses a fake registry in every test."""
