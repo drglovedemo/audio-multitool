@@ -1,0 +1,119 @@
+# Folder layout (every file)
+
+Moved out of ARCHITECTURE.md section 3 on 12 December 2026 to keep that file short.
+
+```
+audio-multitool/
+├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
+├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
+├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
+│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
+├── README.md                Owner-facing overview and setup (Windows and Mac)
+├── CHANGELOG.md             Update log, newest first; version-number rules at the top
+├── ARCHITECTURE.md          This file
+├── CLAUDE.md / AGENTS.md    AI instructions: Claude (project rules only) / Codex (owner's general rules + same project rules)
+├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
+├── docs/                    Long material, read only when relevant (map in section 17)
+├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
+│                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
+│                            sitecustomize.py: notes timings inside the app's own process)
+├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
+├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
+│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
+│                            setup-online.yml: real program installs on both when the setup code changes
+├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
+│
+├── app/                     The window
+│   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
+│   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
+│   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
+│   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
+│   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
+│   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
+│   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
+│   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
+│   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
+│   ├── fileassoc.py         "Open with" for audio files: Windows HKCU registry values; Mac document types + lsregister
+│   ├── tray.py              Tray icon (Show / Mini player / Quit) while "close to tray" is on or after a hidden start
+│   ├── autostart.py         Start with Windows: HKCU Run value starting run.pyw --background (or the packaged exe)
+│   ├── launch.py            What starts this copy: .venv pythonw + run.pyw, or the packaged program (sys.frozen);
+│   │                        start_new_copy (Restart now after a new language)
+│   ├── startcheck.py        Only with AUDIO_MULTITOOL_CHECK: report what loaded once the window is up, then quit
+│   ├── shortcut.py          Windows .lnk + .ico, or Mac .app + .icns
+│   ├── setup/               Language step + installs missing programs (V7.3): texts.py (every text; Spanish in
+│   │                        texts_es_mx.py),
+│   │                        sources.py (publishers' addresses; no Qt), install.py (download, checksum, unpack,
+│   │                        signature, test start, move in; no Qt), runner.py (install jobs), window.py (setup window)
+│   └── update/              Self-update of the packaged app (V7.45): texts.py (every text; + texts_es_mx.py), releases.py (GitHub's
+│                            release list, versions, once a day; no Qt), where.py (where this copy of the app is: what an
+│                            update replaces and what starts it; small, no Qt), prepare.py (can it be replaced, download,
+│                            checksum, unpack, test start; no Qt), swap.py (helper script that swaps the app after it
+│                            closes, its report; no Qt), runner.py (checks, update job, restart), panel.py (Settings →
+│                            Updates, restart question)
+│
+├── core/                    Shared by every tool; tools import only from here
+│   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
+│   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
+│   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
+│   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
+│   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
+│   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
+│   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
+│   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
+│   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
+│   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
+│   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
+│   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
+│   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
+│   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
+│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
+│   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
+│   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
+│   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
+│   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists,
+│   │                        menus and tooltips, their opening animation, the hover fade of buttons and of text,
+│   │                        drop-down and number boxes)
+│   ├── widgets.py, flow.py, columns.py  UI helpers (incl. Switch, FoldButton, MenuButton, SplitButton,
+│   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
+│   │                        rows fade in); wrapping button rows
+│   │                        (add_stretch: right-hand part); resizable/hideable columns
+│   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
+│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
+│   │                        (page change), popup_in (menus and drop-down lists opening)
+│   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
+│
+├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
+│   │                        __main__.py (not the Player), tests/
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
+│   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
+│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
+│   │                        texts_es_mx.py; the export report file's lines stay English)
+│   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
+│   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
+│                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
+│                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
+                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
+│                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
+│                            and decoder
+│
+└── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
+                             parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
+                             and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
+                             program setup (test_setup.py: fake downloads; real ones with --online), self-update
+                             (test_update.py: fake releases; the helper script really runs on a fake app folder),
+                             palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
+                             the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
+                             Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J);
+                             languages (test_language.py: every text in both, fallback, language step, Restart now;
+                             test_layout.py's 960×600 page checks run in English and Spanish);
+                             each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
+                             Library, Convert, BPM & Key)
+```
+
+Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.
+**The split inside every tool:** `logic.py` does the work with **no Qt**, so it can be tested and used from `cli.py`;
+`ui.py` builds the page and runs the work in background jobs. Keep that separation.
