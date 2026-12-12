@@ -10,7 +10,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.converter import logic, ui
+from tools.converter import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
@@ -145,7 +145,7 @@ def test_a_warning_status_is_shown_in_the_readable_warning_colour_not_the_dark_e
     tab.load([sources / 'tone.wav'])
     wait(qtbot, tab)
     song = tab.table.songs()[0]
-    tab._row_status(0, f'{logic.WARNING_STATUS} → tone.mp3: output is shorter than the original')
+    tab._row_status(0, f'{texts.STATUS_WARNING} → tone.mp3: output is shorter than the original')
     assert song.foreground(2).color().name() == theme.WARNING
     assert song.foreground(2).color().name() != theme.CHANGED     # CHANGED is a background tint (1.5:1 on the table)
     tab._row_status(0, 'Failed: x')

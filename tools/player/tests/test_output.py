@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from conftest import make_tone
-from tools.player import eq_presets, output, stream
+from tools.player import eq_presets, output, stream, texts
 from tools.player.output import Feeder
 
 STEP = 0.005
@@ -258,8 +258,8 @@ def test_no_sound_output_is_a_plain_message(fakes):
     feeder, backend, clock, events, _ = make(fakes, default=None)
     feeder.post('play', 'song.mp3')
     feeder.tick()
-    assert kinds(events, 'error') == [output.NO_OUTPUT]
-    assert output.NO_OUTPUT.startswith('No sound output found')
+    assert kinds(events, 'error') == [texts.NO_OUTPUT]
+    assert texts.NO_OUTPUT.startswith('No sound output found')
     assert feeder.state == output.STOPPED and fakes.FakeDecoder.made == []
 
 
@@ -308,7 +308,7 @@ def test_an_output_that_keeps_failing_pauses_with_a_message_and_play_carries_on(
     run(feeder, clock, 0.1)
     assert len(backend.opened) == 1 + output.MAX_RECOVERIES
     [message] = kinds(events, 'error')
-    assert message == output.NOT_RESPONDING.format(name='Speakers')
+    assert message == texts.NOT_RESPONDING.format(name='Speakers')
     assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
     assert feeder._sink is None and feeder._decoder is None         # nothing open, nothing decoding
     backend.sinks['fail'] = ''                           # it works again
@@ -603,7 +603,7 @@ def test_an_output_unplugged_with_nothing_to_replace_it_pauses_and_keeps_the_pla
     backend.default, backend.gone = None, {fakes.SPEAKERS.id}
     feeder.post('devices_changed')
     feeder.tick()
-    assert kinds(events, 'error') == [output.DISCONNECTED.format(name='Speakers')]
+    assert kinds(events, 'error') == [texts.DISCONNECTED.format(name='Speakers')]
     assert feeder.state == output.PAUSED and backend.opened[0][2].closed
     assert feeder._decoder is None and fakes.FakeDecoder.made[0].stopped          # ffmpeg ended too
     held = feeder.position
@@ -629,7 +629,7 @@ def test_play_while_there_is_still_no_output_stays_paused_with_a_message(fakes, 
     feeder.tick()
     feeder.post('resume')
     feeder.tick()
-    assert kinds(events, 'error')[-1] == output.NO_OUTPUT
+    assert kinds(events, 'error')[-1] == texts.NO_OUTPUT
     assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
 
 
@@ -701,7 +701,7 @@ def test_an_output_that_keeps_getting_stuck_pauses_with_a_message(fakes):
     backend.sink.stuck = True
     run(feeder, clock, (output.MAX_RECOVERIES + 1) * (output.STALL_SECONDS + 0.05) + 0.1)
     assert len(backend.opened) == 1 + output.MAX_RECOVERIES
-    assert kinds(events, 'error') == [output.NOT_RESPONDING.format(name='Speakers')]
+    assert kinds(events, 'error') == [texts.NOT_RESPONDING.format(name='Speakers')]
     assert feeder.state == output.PAUSED and feeder.position == pytest.approx(1.0, abs=0.01)
 
 

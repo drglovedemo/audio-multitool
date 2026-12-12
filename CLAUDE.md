@@ -41,3 +41,11 @@ rules in both files aligned.
 - **Release hold for the translation (owner's decision, 11 December 2026):** no release, and no "Release now" offer,
   until every translation session in `docs/translation.md` section 6 is done (all pages in Spanish). Until then each
   session adds its lines to the unreleased v.8.4.0 CHANGELOG entry and keeps the version at 8.4.0.
+- **Translation branch (owner's instructions, 12 December 2026; sessions 1 and 2 are already green, merged and unreleased):**
+  the remaining translation sessions (3 to 6 in `docs/translation.md` section 6) all go on the one branch
+  `codex/translation`; each session adds its commits there, pushed with `[skip ci]` in the commit message, so GitHub runs
+  nothing; the local test run is the check per session. **Nothing of it is merged into `main` until every session is
+  done**; then one normal push runs GitHub's Windows and macOS tests once, and the merge waits for them (never merge a
+  red run). This replaces "merges as usual once GitHub's tests pass" for each session.
+  Sessions 3 to 6 were all finished on 12 December 2026: this branch gets its one normal push; once it is merged
+  (GitHub green), this rule and the release hold above are over.

@@ -1,0 +1,132 @@
+"""Spanish (Mexico) texts of the Player: the same names and {fields} as ``texts.py`` (glossary and style:
+docs/translation.md section 5)."""
+from core.language import Plural
+
+# ----- the sidebar tooltip and the ▾ menu -----
+DESCRIPTION = 'Reproduce canciones y videos (solo el sonido) desde una lista. Nunca cambia tus archivos.'
+SIDEBAR_RECENT = 'Carpetas recientes'
+SIDEBAR_NONE = 'Aún no hay carpetas agregadas'
+SIDEBAR_NONE_TIP = 'Las carpetas que agregues en el Reproductor aparecen aquí.'
+DOCK_OPEN_TIP = 'Ir al Reproductor.'
+DOCK_OPEN_NAME = 'Abrir el Reproductor'
+
+# ----- the top row and the list -----
+ADD_FILES = 'Agregar archivos…'
+ADD_FOLDER = 'Agregar carpeta…'
+REMOVE = 'Quitar'
+REMOVE_TIP = 'Quita de la lista las canciones seleccionadas.'
+CLEAR = 'Vaciar'
+CLEAR_TIP = 'Vacía la lista y detiene la reproducción. No se borra nada.'
+COLUMNS = ('Título', 'Artista', 'Álbum', 'Duración')
+LIST_NAME = 'Canciones por reproducir'
+EMPTY_HINT = 'Agrega canciones para reproducirlas, o suéltalas en esta ventana.'
+NO_SONGS = 'Primero agrega canciones a la lista.'
+ADD_SONGS_TITLE = 'Agregar canciones'
+MEDIA_FILTER = 'Archivos de audio y video ({extensions});;Todos los archivos (*.*)'
+ADD_FOLDER_TITLE = 'Agregar las canciones de esta carpeta (y sus subcarpetas)'
+
+# ----- what is playing -----
+ARTIST_AND_ALBUM = 'Artista y álbum'
+ALBUM = 'Álbum'
+EDIT_TAGS = 'Editar etiquetas'
+EDIT_TAGS_TIP = 'Abre esta canción en Biblioteca y etiquetas para cambiar sus etiquetas o su portada.'
+BIG_VIEW = 'Vista grande'
+LIST_VIEW = 'Vista de lista'
+BIG_VIEW_TIP = 'Muestra la portada en grande y oculta la lista de canciones y el ecualizador.'
+LIST_VIEW_TIP = 'Vuelve a mostrar la lista de canciones y el ecualizador.'
+VOLUME_TIP = 'Volumen del Reproductor. El volumen de tu computadora sigue aplicando.'
+POSITION_OF = '{played} de {length}'
+SHUFFLE = 'Aleatorio'
+REPEAT = 'Repetir'
+SHUFFLE_TIPS = {True: 'Aleatorio: activado', False: 'Aleatorio: desactivado'}
+SHUFFLE_NAMES = {True: 'Aleatorio, activado', False: 'Aleatorio, desactivado'}
+REPEAT_TIPS = {'off': 'Repetir: desactivado', 'all': 'Repetir: toda la lista', 'one': 'Repetir: esta canción'}
+REPEAT_NAMES = {'off': 'Repetir, desactivado', 'all': 'Repetir, toda la lista', 'one': 'Repetir, esta canción'}
+
+# ----- the status line -----
+READING = 'Leyendo canciones…'
+JOB_ADD = 'Agregar {count} elemento(s) al Reproductor'
+ADDED = Plural('Se agregó {count} canción.', 'Se agregaron {count} canciones.')
+ADDED_MORE = Plural('Se agregó {count} canción más.', 'Se agregaron {count} canciones más.')
+NOT_ADDED = ' No se agregó: {notes}'
+NOTHING_FOUND = 'No se encontró nada para reproducir. {notes}'
+LAST_SONG = 'Esa era la última canción.'
+CONNECTING = 'Conectando'
+CONNECTING_OUTPUT = 'Conectando con la salida de sonido…'
+CONNECTING_TO = 'Conectando con “{name}”…'
+FILE_GONE = '“{name}” ya no está ahí.'
+FOLDER_GONE = 'La carpeta “{name}” ya no está ahí, así que se quitó de la lista.'
+NOTE_CANNOT_PLAY = '{name} (no se puede reproducir: {reason})'
+
+# ----- why a song or the sound output failed (the song's own errors start with “name”) -----
+STREAM_PROBLEMS = {
+    'missing': 'no se encontró (se movió o se borró).',
+    'permission': 'no se pudo abrir: la app no tiene permiso para leerlo.',
+    'invalid': 'no se pudo reproducir: está dañado o no es un archivo de sonido.',
+    'silent': 'no se pudo reproducir: no tiene sonido.',
+    'io': 'se detuvo: ya no se pudo leer el archivo (¿se desconectó su unidad?).',
+}
+STREAM_NAMED = '“{name}” {words}'
+STREAM_UNPLAYABLE = '“{name}” no se pudo reproducir.'
+STREAM_SAID = ' ffmpeg dijo: {detail}'
+STREAM_FAILED = '“{name}” no se pudo reproducir: {error}'
+NO_SCIPY = ('El ecualizador no pudo iniciar porque el paquete “scipy” no está instalado. Vuelve a instalar los '
+            'requisitos de la app (mira el README), o apaga el ecualizador.')
+NO_OUTPUT = ('No se encontró ninguna salida de sonido. Conecta bocinas o audífonos, o elige una salida de sonido en '
+             'la configuración de sonido de tu computadora, y vuelve a presionar Reproducir.')
+DISCONNECTED = ('La salida de sonido “{name}” se desconectó y no se encontró otra. La reproducción está en pausa: '
+                'conecta bocinas o audífonos y presiona Reproducir.')
+NOT_RESPONDING = ('La salida de sonido “{name}” dejó de funcionar. La reproducción está en pausa: presiona '
+                  'Reproducir para intentarlo otra vez, o elige otra salida en la configuración de sonido de tu '
+                  'computadora.')
+EMPTY = '“{name}” no se pudo reproducir: no tiene sonido.'
+OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Elige otra salida en la configuración de '
+                         'sonido de tu computadora y vuelve a presionar Reproducir.')
+
+# ----- the equalizer -----
+EQ_NAME = 'Ecualizador'
+EQ_TIP = 'Enciende o apaga el ecualizador. Los controles deslizantes conservan su lugar.'
+PRESET_NAME = 'Preajuste del ecualizador'
+PRESET_TIP = ('Ajustes listos de los controles deslizantes. Si mueves uno a mano, esto cambia a Personalizado.')
+PRESET_NAMES = {'Flat': 'Plano', 'Bass boost': 'Más graves', 'Bass cut': 'Menos graves', 'Vocal': 'Voz',
+                'Treble boost': 'Más agudos', 'Loudness': 'Sonoridad', 'Custom': 'Personalizado'}
+ADJUST = 'Ajustar bandas'
+ADJUST_TIP = 'Muestra u oculta los controles deslizantes. El ecualizador funciona de las dos formas.'
+LIMITER = 'Limitador'
+LIMITER_TIP = ('Evita que las partes fuertes pasen del máximo, donde sonarían muy distorsionadas. Solo funciona '
+               'mientras el ecualizador está encendido.')
+LIMITER_NOTE = 'Limitador apagado: las partes fuertes pueden distorsionarse'
+LIMITER_QUESTION = '¿Apagar el limitador?'
+LIMITER_WARNING = ('Sin el limitador, las partes fuertes pueden pasar del máximo y sonar muy distorsionadas. Hazlo '
+                   'solo si tu música tiene margen de sobra.')
+LIMITER_TURN_OFF = 'Apagar el limitador'
+LIMITER_KEEP = 'Dejarlo encendido'
+RESET = 'Restablecer'
+RESET_TIP = 'Regresa todos los controles deslizantes a 0 dB.'
+ADD_BAND = 'Agregar banda'
+ADD_TIP = 'Agrega una banda a 0 dB, en una frecuencia libre. Escribe otra frecuencia en su casilla si quieres.'
+ADD_FULL = '{count} bandas es lo máximo que puede tener el ecualizador.'
+REMOVE_BAND = 'Quitar banda'
+REMOVE_BAND_NAMED = 'Quitar {name}'
+REMOVE_BAND_NAME = 'Quitar la banda de {name}'
+REMOVE_BAND_TIP = 'Quita la banda en la que hiciste clic o escribiste por última vez.'
+REMOVE_PICK = ('Primero haz clic en el control deslizante o en la casilla de frecuencia de una banda, y luego '
+               'presiona esto para quitarla.')
+REMOVE_FEW = 'El ecualizador necesita al menos {count} bandas.'
+STANDARD_BANDS = 'Bandas estándar'
+STANDARD_TIP = ('Regresa a las diez bandas estándar (de 31 Hz a 16 kHz). Los controles deslizantes conservan más o '
+                'menos la misma forma.')
+STANDARD_ALREADY = 'Las bandas ya son las diez estándar.'
+FREQUENCY_HELP = 'Escribe una frecuencia de 20 Hz a 20 kHz, como 62, 1.5k o 1500.'
+FREQUENCY_BOX_TIP = '{help} Presiona Enter para usarla.'
+FREQUENCY_NAME = 'Frecuencia de la banda de {name}'
+NOT_A_FREQUENCY = '“{shown}” no es una frecuencia. {help}'
+OUTSIDE_RANGE = '{name} está fuera de lo que puede usar el ecualizador. {help}'
+BAND_TAKEN = 'Otra banda ya usa {name}. Elige una frecuencia distinta.'
+GAIN_ZERO = '0 dB'
+GAIN_PLUS = 'más {db} dB'
+GAIN_MINUS = 'menos {db} dB'
+RATE_NOTE = Plural('La banda de {listed} es demasiado alta para esta salida de sonido ({rate}) y está apagada.',
+                   'Las bandas de {listed} son demasiado altas para esta salida de sonido ({rate}) y están '
+                   'apagadas.')
+AND = ' y '

@@ -13,13 +13,15 @@ from core.encode import BITRATE, PRESETS, QUALITY, EncodeSettings, Engine
 from core.errors import Cancelled, ConversionError, MultitoolError, explain
 from core.safety import OutputGuard
 
+from . import texts
+
 ADVANCED = 'Advanced'
-WARNING_STATUS = 'Done, with a warning'     # a row status starting with this is shown in the warning colour
+PRESERVE = 'Preserve'                       # the saved name of "keep the file's value" (texts.PRESERVE is its shown name)
 DEFAULT = 'Encoder default'
 BITRATE_MODE = 'Bitrate (kbps)'
 QUALITY_MODE = 'Quality'
-RATES = ['Preserve', '8000', '16000', '22050', '24000', '32000', '44100', '48000', '88200', '96000', '192000']
-CHANNELS = ['Preserve', '1', '2', '6', '8']
+RATES = [PRESERVE, '8000', '16000', '22050', '24000', '32000', '44100', '48000', '88200', '96000', '192000']
+CHANNELS = [PRESERVE, '1', '2', '6', '8']
 BITS = ['16', '24', '32']
 PCM_PRESETS = {'WAV / PCM': 'le', 'AIFF / PCM': 'be'}
 MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS   # picked up when a folder is added
@@ -93,23 +95,24 @@ class FieldProblem(ConversionError):
 
 def _number(text: str, label: str, kind=int, field: str = ''):
     text = (text or '').strip()
-    if not text or text == 'Preserve':
+    if not text or text in (PRESERVE, texts.PRESERVE):
         return None
     try:
         value = kind(text)
     except ValueError:
-        raise FieldProblem(f'{label} must be a number (or Preserve), not “{text}”.', field) from None
+        raise FieldProblem(texts.MUST_BE_NUMBER.format(label=label, text=text), field) from None
     return value
 
 
 def amount_label(encoder: str, mode: str) -> str:
     """What the rate-control number means, instead of "Value": "Bitrate (kbps)" or the encoder's quality range."""
     if mode == BITRATE_MODE:
-        return 'Bitrate (kbps)'
+        return texts.FIELD_BITRATE
     if mode == QUALITY_MODE and encoder in QUALITY:
         low, high = QUALITY[encoder]
-        return f'Quality ({low} to {high}, {"lower" if encoder == "libmp3lame" else "higher"} is better)'
-    return 'Quality'
+        return texts.AMOUNT_QUALITY_RANGE.format(
+            low=low, high=high, better=texts.BETTER_LOWER if encoder == 'libmp3lame' else texts.BETTER_HIGHER)
+    return texts.AMOUNT_QUALITY
 
 
 def build_settings(choice: Choice) -> EncodeSettings:
@@ -119,24 +122,24 @@ def build_settings(choice: Choice) -> EncodeSettings:
     elif choice.preset in PRESETS:
         encoder, muxer, extension = preset_format(choice.preset, choice.bits)
     else:
-        raise ConversionError(f'Unknown preset “{choice.preset}”.')
+        raise ConversionError(texts.UNKNOWN_PRESET.format(name=choice.preset))
     if not encoder or not muxer:
-        raise FieldProblem('Choose an encoder and a container.', 'encoder' if not encoder else 'muxer')
+        raise FieldProblem(texts.CHOOSE_ENCODER, 'encoder' if not encoder else 'muxer')
     if not extension:
-        raise FieldProblem('Type the file extension, for example mp3.', 'extension')
-    rate = _number(choice.rate, 'Sample rate', field='rate')
-    channels = _number(choice.channels, 'Channels', field='channels')
+        raise FieldProblem(texts.TYPE_EXTENSION, 'extension')
+    rate = _number(choice.rate, texts.LABEL_RATE, field='rate')
+    channels = _number(choice.channels, texts.LABEL_CHANNELS, field='channels')
     bitrate = quality = None
     if choice.mode == BITRATE_MODE:
-        bitrate = _number(choice.amount, 'Bitrate', field='amount')
+        bitrate = _number(choice.amount, texts.LABEL_BITRATE, field='amount')
         if bitrate is None:
-            raise FieldProblem('Type a bitrate in kbps, for example 192.', 'amount')
+            raise FieldProblem(texts.TYPE_BITRATE, 'amount')
     elif choice.mode == QUALITY_MODE:
-        quality = _number(choice.amount, 'Quality', float, field='amount')
+        quality = _number(choice.amount, texts.LABEL_QUALITY, float, field='amount')
         if quality is None:
-            raise FieldProblem('Type a quality value.', 'amount')
+            raise FieldProblem(texts.TYPE_QUALITY, 'amount')
     elif choice.mode != DEFAULT:
-        raise ConversionError(f'Unknown rate control “{choice.mode}”.')
+        raise ConversionError(texts.UNKNOWN_MODE.format(name=choice.mode))
     return EncodeSettings(encoder, muxer, extension, rate=rate, channels=channels, bitrate=bitrate, quality=quality)
 
 
@@ -146,10 +149,10 @@ def note_for(choice: Choice) -> str:
         preset_format(choice.preset, choice.bits)[0] if choice.preset in PRESETS else '')
     if choice.mode == QUALITY_MODE and encoder in QUALITY:
         low, high = QUALITY[encoder]
-        better = 'lower is better' if encoder in ('libmp3lame',) else 'higher is better'
-        return f'Quality range for {encoder}: {low} to {high} ({better}).'
+        better = texts.NOTE_LOWER_BETTER if encoder in ('libmp3lame',) else texts.NOTE_HIGHER_BETTER
+        return texts.NOTE_QUALITY_RANGE.format(encoder=encoder, low=low, high=high, better=better)
     if choice.mode == BITRATE_MODE:
-        return 'Bitrate in kbps, for example 128, 192, 256 or 320.'
+        return texts.NOTE_BITRATE
     return ''
 
 
@@ -161,7 +164,7 @@ class Item:
     streams: list[dict] = field(default_factory=list)
     stream_index: int | None = None
     duration: float | None = None
-    status: str = 'Ready'
+    status: str = field(default_factory=lambda: texts.STATUS_READY)
     output: Path | None = None
     notices: list[str] = field(default_factory=list)
     made_with: object = None        # the EncodeSettings ``output`` was made with (Convert again skips it)
@@ -182,7 +185,7 @@ def inspect(path) -> Item:
     info = media.probe(path)
     streams = media.audio_streams(info)
     if not streams:
-        raise ConversionError(f'{path.name} has no audio stream.')
+        raise ConversionError(texts.NO_AUDIO.format(name=path.name))
     return Item(path, streams, streams[0]['index'], media.duration(info))
 
 
@@ -236,13 +239,13 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
     def convert_one(number, item):
         if cancel is not None:
             cancel.check()
-        on_status(number, 'Converting 0%')
+        on_status(number, texts.STATUS_CONVERTING_PERCENT.format(percent=0))
 
         def step(percent):
             if percent is None:
-                on_status(number, 'Converting…')
+                on_status(number, texts.STATUS_CONVERTING_UNKNOWN)
             else:
-                on_status(number, f'Converting {percent:.0f}%')
+                on_status(number, texts.STATUS_CONVERTING_PERCENT.format(percent=f'{percent:.0f}'))
                 meter.set(number, percent)
 
         notices, warnings = [], []
@@ -251,13 +254,13 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
                                     progress=step, notice=notices.append, warning=warnings.append, log=log,
                                     cancel=cancel, publish=lambda: order.turn(number))
         except Cancelled:
-            on_status(number, 'Cancelled')
+            on_status(number, texts.STATUS_CANCELLED)
             raise
         except (MultitoolError, OSError) as error:
             problem = explain(error)        # disk full, access denied… become a message for this file
             if problem is None:
                 raise
-            on_status(number, 'Failed: ' + str(problem).splitlines()[0])
+            on_status(number, texts.STATUS_FAILED_WITH.format(error=str(problem).splitlines()[0]))
             log(f'{item.path.name}: {problem}')
             if problem is error:
                 raise
@@ -265,10 +268,11 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
         for notice in warnings + notices:
             log(f'{item.path.name}: {notice}')
         if warnings:
-            on_status(number, f'{WARNING_STATUS} → {output.name}: ' + ' '.join(warnings)
-                      + (f'  ({"; ".join(notices)})' if notices else ''))
+            on_status(number, (texts.STATUS_WARNING_NOTES if notices else texts.STATUS_WARNING_AS).format(
+                name=output.name, warnings=' '.join(warnings), notes='; '.join(notices)))
         else:
-            on_status(number, 'Done → ' + output.name + (f'  ({"; ".join(notices)})' if notices else ''))
+            on_status(number, (texts.STATUS_DONE_NOTES if notices else texts.STATUS_DONE_AS).format(
+                name=output.name, notes='; '.join(notices)))
         on_output(number, output)
         return output
 
@@ -279,7 +283,7 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
 
 
 def capabilities_text(engine: Engine) -> str:
-    return ('Audio encoders\n' + '\n'.join(f'  {k}: {v}' for k, v in sorted(engine.encoders.items()))
-            + '\n\nFile containers (not every one accepts every codec)\n'
+    return (texts.CAPS_ENCODERS + '\n' + '\n'.join(f'  {k}: {v}' for k, v in sorted(engine.encoders.items()))
+            + '\n\n' + texts.CAPS_CONTAINERS + '\n'
             + '\n'.join(f'  {k}: {v}' for k, v in sorted(engine.muxers.items()))
-            + '\n\nInstalled decoders\n' + engine.decoders)
+            + '\n\n' + texts.CAPS_DECODERS + '\n' + engine.decoders)

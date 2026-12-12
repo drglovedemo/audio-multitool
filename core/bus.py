@@ -79,10 +79,8 @@ def play_note(paths, missing, *, now: bool = True) -> str:
     could not be (moved or deleted)."""
     count = len(paths) - len(missing)
     names = ', '.join(os.path.basename(str(p).rstrip('/\\')) for p in missing[:3])
-    lost = (f'{names}{" and more" if len(missing) > 3 else ""} could not be found '
-            f'(moved or deleted).') if missing else ''
+    lost = (texts.PLAY_MISSING_MORE if len(missing) > 3 else texts.PLAY_MISSING).format(names=names) if missing else ''
     if count <= 0:
-        return lost or 'Nothing to play.'
-    what = f'{count} song{"" if count == 1 else "s"}'
-    sent = f'Sent {what} to the Player to play.' if now else f'Added {what} to the Player’s list.'
+        return lost or texts.PLAY_NOTHING
+    sent = (texts.PLAY_SENT if now else texts.PLAY_ADDED).format(count=count)
     return f'{sent} {lost}'.strip()

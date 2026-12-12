@@ -23,7 +23,8 @@ from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
 
 from . import logic
-from . import mini_texts
+from . import mini_texts, texts
+from . import mini_texts as T
 from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, icon
@@ -31,12 +32,11 @@ from .eq_ui import EqPanel
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .nowplaying import CoverView, LinesLabel
 
-COLUMNS = ['Title', 'Artist', 'Album', 'Length']
-TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMNS))      # the play mark is the icon in the Title cell
+COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
+TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
-NO_SONGS = 'Add songs to the list first.'
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
 
@@ -56,7 +56,10 @@ class _Relay(QObject):
 
 
 class PlayerTab(QWidget):
-    sidebar_menu_label = 'Recent folders'       # the ▾ next to the Player in the sidebar (see sidebar_menu)
+    @property
+    def sidebar_menu_label(self) -> str:
+        return texts.SIDEBAR_RECENT             # the ▾ next to the Player in the sidebar (see sidebar_menu)
+
     # (song title, playing?) for listeners that only need the playback summary.
     now_playing = Signal(str, bool)
     # The mini player (V7.55, mini.py) follows these: what is shown changed (song, cover, Play/Pause, buttons), and
@@ -64,7 +67,10 @@ class PlayerTab(QWidget):
     shown = Signal()
     position_shown = Signal(float)
     full_window_wanted = Signal()
-    mini_player_text = mini_texts.TRAY          # the tray menu's entry (the window asks; no import of the Player)
+    @property
+    def mini_player_text(self) -> str:
+        return mini_texts.TRAY                  # the tray menu's entry (the window asks; no import of the Player)
+
     MINI_KEYS = MINI_KEYS
 
     def __init__(self, ctx: Context):
@@ -112,14 +118,14 @@ class PlayerTab(QWidget):
         top = QHBoxLayout(self.add_row)
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
-        self.add_files_button = button('Add files…', self.add_files)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button('Add folder…', self.add_folder)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder)
         top.addWidget(self.add_folder_button)
-        self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected songs off the list.')
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
         top.addWidget(self.remove_button)
-        self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list and stop. Nothing is deleted.')
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
         top.addWidget(self.clear_button)
         top.addStretch()
         layout.addWidget(self.add_row)
@@ -136,9 +142,9 @@ class PlayerTab(QWidget):
         words.setSpacing(2)
         # one line each, ending in "…" when too long (a long name used to push the page wider than the window)
         # the title starts at the top, level with Edit tags / Big view / Mini player (redesign step 2)
-        self.title_label = LinesLabel('title', 1, 'Song playing', Qt.AlignmentFlag.AlignLeft)
+        self.title_label = LinesLabel('title', 1, T.SONG, Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.title_label)
-        self.detail_label = LinesLabel('dim', 1, 'Artist and album', Qt.AlignmentFlag.AlignLeft)
+        self.detail_label = LinesLabel('dim', 1, texts.ARTIST_AND_ALBUM, Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.detail_label)
         words.addStretch()
         now.addWidget(self.now_words, 1)
@@ -147,14 +153,13 @@ class PlayerTab(QWidget):
         acts.setSpacing(4)
         now.addLayout(acts)
         now.setAlignment(acts, Qt.AlignmentFlag.AlignTop)
-        self.edit_button = button('Edit tags', self.edit_tags, 'ghost',
-                                  'Open this song in Library & Tags to change its tags or cover.')
+        self.edit_button = button(texts.EDIT_TAGS, self.edit_tags, 'ghost', texts.EDIT_TAGS_TIP)
         acts.addWidget(self.edit_button)
-        self.view_button = button('Big view', self.toggle_big_view, 'ghost')
+        self.view_button = button(texts.BIG_VIEW, self.toggle_big_view, 'ghost')
         add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
         acts.addWidget(self.view_button)
         self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
-                                  f'{mini_texts.OPEN_TIP}\nShortcut: {shortcut_text(MINI_KEYS)}')
+                                  mini_texts.OPEN_TIP + '\n' + mini_texts.SHORTCUT.format(keys=shortcut_text(MINI_KEYS)))
         self.mini_button.setAccessibleName(mini_texts.OPEN)
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player)
         acts.addWidget(self.mini_button)
@@ -168,9 +173,9 @@ class PlayerTab(QWidget):
         self.big_cover = CoverView()
         big.addWidget(self.big_cover, 1)
         big.addSpacing(8)
-        self.big_title = LinesLabel('big_title', 2, 'Song playing')
-        self.big_artist = LinesLabel('big', 2, 'Artist')
-        self.big_album = LinesLabel('big_dim', 2, 'Album')
+        self.big_title = LinesLabel('big_title', 2, T.SONG)
+        self.big_artist = LinesLabel('big', 2, T.ARTIST)
+        self.big_album = LinesLabel('big_dim', 2, texts.ALBUM)
         for widget in (self.big_title, self.big_artist, self.big_album):
             big.addWidget(widget)
         self.big_panel.setVisible(False)
@@ -180,14 +185,14 @@ class PlayerTab(QWidget):
         # transport
         transport = QHBoxLayout()
         transport.setSpacing(4)
-        self.shuffle_button = self._icon_button('shuffle', 'Shuffle', self.toggle_shuffle)
-        self.previous_button = self._icon_button('previous', 'Previous song', self.previous)
+        self.shuffle_button = self._icon_button('shuffle', texts.SHUFFLE, self.toggle_shuffle)
+        self.previous_button = self._icon_button('previous', T.PREVIOUS, self.previous)
         self.play_button = button('', self.toggle_play, 'primary')
         self.play_button.setFixedWidth(56)
         self.play_button.setIconSize(QSize(20, 20))
-        self.play_button.setAccessibleName('Play')
-        self.next_button = self._icon_button('next', 'Next song', self.next)
-        self.repeat_button = self._icon_button('repeat', 'Repeat', self.cycle_repeat)
+        self.play_button.setAccessibleName(T.PLAY)
+        self.next_button = self._icon_button('next', T.NEXT, self.next)
+        self.repeat_button = self._icon_button('repeat', texts.REPEAT, self.cycle_repeat)
         # the buttons sit in the middle of the page, under the cover and title (v.8.2.0): the room on their left and
         # the volume part on their right get equal shares (stretch 1 each), so the volume no longer pushes them left
         transport.addWidget(QWidget(), 1)
@@ -203,8 +208,8 @@ class PlayerTab(QWidget):
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setFixedWidth(110)
-        self.volume_slider.setAccessibleName('Volume')
-        self.volume_slider.setToolTip('Volume of the Player. Your computer\'s own volume still applies.')
+        self.volume_slider.setAccessibleName(T.VOLUME)
+        self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
         volume.addWidget(self.volume_icon)
@@ -217,14 +222,14 @@ class PlayerTab(QWidget):
         self.elapsed_label = label('0:00', 'dim')
         self.elapsed_label.setMinimumWidth(52)
         self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.elapsed_label.setAccessibleName('Time played')
+        self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
         self.seek_slider = SeekSlider()
-        self.seek_slider.setAccessibleName('Position in the song')
+        self.seek_slider.setAccessibleName(T.POSITION)
         self.seek_slider.sliderMoved.connect(lambda ms: self.elapsed_label.setText(logic.time_text(ms / 1000)))
         self.seek_slider.sought.connect(lambda ms: self.seek(ms / 1000))
         self.total_label = label('', 'dim')
         self.total_label.setMinimumWidth(52)
-        self.total_label.setAccessibleName('Length of the song')
+        self.total_label.setAccessibleName(T.LENGTH)
         seek.addWidget(self.elapsed_label)
         seek.addWidget(self.seek_slider, 1)
         seek.addWidget(self.total_label)
@@ -238,9 +243,9 @@ class PlayerTab(QWidget):
         layout.addWidget(self.eq_panel)
 
         # the list
-        self.table = FolderTree(COLUMNS, 'Songs to play')
-        self.columns = Columns(self.table, COLUMNS, widths={ARTIST: 200, LENGTH: 80}, identity=(TITLE,), fill=ALBUM,
-                               key=('player', 'hidden_columns'))
+        self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 200, LENGTH: 80}, identity=(TITLE,), fill=ALBUM,
+                               key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
         self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))
         self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
@@ -250,7 +255,7 @@ class PlayerTab(QWidget):
             add_shortcut(self.table, keys, self._play_current).setContext(Qt.ShortcutContext.WidgetShortcut)
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
-        EmptyHint(self.table, 'Add songs to play them — or drop them on this window.')
+        EmptyHint(self.table, texts.EMPTY_HINT)
         layout.addWidget(self.table, 1)
 
         self.status = label('', 'dim')
@@ -285,14 +290,14 @@ class PlayerTab(QWidget):
         self.load(paths)
 
     def add_files(self):
-        files, _ = QFileDialog.getOpenFileNames(
-            self, 'Add songs', '',
-            'Audio and video files (' + ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS)) + ');;All files (*.*)')
+        extensions = ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS))
+        files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_SONGS_TITLE, '',
+                                                texts.MEDIA_FILTER.format(extensions=extensions))
         if files:
             self.load(files)
 
     def add_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, 'Add the songs in this folder (and subfolders)')
+        folder = QFileDialog.getExistingDirectory(self, texts.ADD_FOLDER_TITLE)
         if folder:
             self.load([folder])
 
@@ -320,7 +325,7 @@ class PlayerTab(QWidget):
     def load(self, paths, play_now: bool = False, opened: str | None = None):
         """Read the songs in the background, then put them in the list (at the end, or, with
         ``play_now``, right after the playing song, and start the first of them)."""
-        self._say('Reading songs…')
+        self._say(texts.READING)
 
         def finished(found):
             if opened and not self._open_requests:  # the window closed during the read
@@ -339,7 +344,7 @@ class PlayerTab(QWidget):
                 if self._open_requests:
                     self._read_next_open()
 
-        self.ctx.jobs.submit(f'Add {len(paths)} item(s) to the Player', 'Player',
+        self.ctx.jobs.submit(texts.JOB_ADD.format(count=len(paths)), 'Player',
                              lambda job: logic.load_many(paths, job.token),
                              on_done=finished, on_failed=failed, ask_before_close=False)
 
@@ -352,7 +357,7 @@ class PlayerTab(QWidget):
             self._opened.extend(tracks)
             play_now = False
             self._refill()
-            self._say(f'Added {len(tracks)} more song{"" if len(tracks) == 1 else "s"}.')
+            self._say(texts.ADDED_MORE.format(count=len(tracks)))
             return
         if opened == 'first':
             self._opened = list(tracks)
@@ -365,10 +370,10 @@ class PlayerTab(QWidget):
         if play_now and tracks:
             self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
         if tracks:
-            self._say(f'Added {len(tracks)} song{"" if len(tracks) == 1 else "s"}.'
-                      + (f' Not added: {"; ".join(notes[:3])}' if notes else ''), error=bool(notes))
+            self._say(texts.ADDED.format(count=len(tracks))
+                      + (texts.NOT_ADDED.format(notes='; '.join(notes[:3])) if notes else ''), error=bool(notes))
         else:
-            self._say('Nothing to play was found. ' + '; '.join(notes[:3]), error=True)
+            self._say(texts.NOTHING_FOUND.format(notes='; '.join(notes[:3])), error=True)
         logic.remember_folders(track.folder for track in tracks if track.folder is not None)
 
     # ----- the list -----
@@ -432,7 +437,7 @@ class PlayerTab(QWidget):
         song.setIcon(TITLE, still_icon() if playing else QIcon())     # LevelDelegate makes the marks move
         song.setData(TITLE, LEVEL_ROLE, True if playing else None)
         why = self._failed.get(id(track))
-        for column in range(len(COLUMNS)):
+        for column in range(len(COLUMN_KEYS)):
             font = song.font(column)
             font.setBold(playing)
             song.setFont(column, font)
@@ -564,7 +569,7 @@ class PlayerTab(QWidget):
 
     def toggle_play(self):
         if not len(self.queue):
-            self._say(NO_SONGS)
+            self._say(texts.NO_SONGS)
             return
         if self.state == 'playing':
             self.audio.pause()
@@ -583,7 +588,7 @@ class PlayerTab(QWidget):
             return
         self._failures = 0
         if self.queue.next() is None:
-            self._say('That was the last song.')
+            self._say(texts.LAST_SONG)
             return
         self._start()
 
@@ -621,15 +626,15 @@ class PlayerTab(QWidget):
         self.levels.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
-            if self.status.text().startswith('Connecting'):
+            if self.status.text().startswith(texts.CONNECTING):
                 self._say('')
         elif state == 'connecting':
-            self._say('Connecting to the sound output…')
+            self._say(texts.CONNECTING_OUTPUT)
         self._update_buttons()
 
     def _device_changed(self, name: str):
         if self.state == 'connecting':
-            self._say(f'Connecting to “{name}”…')
+            self._say(texts.CONNECTING_TO.format(name=name))
 
     def _position_changed(self, seconds: float):
         if not self.seek_slider.isSliderDown():
@@ -673,13 +678,13 @@ class PlayerTab(QWidget):
                 for view in (self.cover, self.big_cover):
                     view.set_image(None, animate=track is not None)
             # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
-        self.big_title.set_full_text(track.title if track is not None else 'Nothing playing')
+        self.big_title.set_full_text(track.title if track is not None else T.NOTHING)
         self.big_artist.set_full_text(track.artist if track is not None else '')
         self.big_album.set_full_text(track.album if track is not None else '')
         self.big_artist.setVisible(bool(self.big_artist.full_text()))
         self.big_album.setVisible(bool(self.big_album.full_text()))
         if track is None:
-            self.title_label.set_full_text('Nothing playing')
+            self.title_label.set_full_text(T.NOTHING)
             self.detail_label.set_full_text('')
             self.total_label.setText('')
             self.seek_slider.setRange(0, 0)
@@ -722,8 +727,8 @@ class PlayerTab(QWidget):
     def _update_buttons(self):
         playing = self.state in ('playing', 'connecting')
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary']))
-        self.play_button.setAccessibleName('Pause' if playing else 'Play')
-        self.play_button.setToolTip(('Pause' if playing else 'Play') + '\nShortcut: Space')
+        self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
+        self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys='Space'))
         has_songs = bool(len(self.queue))
         for widget in (self.play_button, self.previous_button, self.next_button, self.remove_button,
                        self.clear_button):
@@ -734,18 +739,15 @@ class PlayerTab(QWidget):
         self._style_toggle(self.shuffle_button, self.queue.shuffle)
         self._style_toggle(self.repeat_button, self.queue.repeat != logic.REPEAT_OFF,
                            'repeat_one' if self.queue.repeat == logic.REPEAT_ONE else 'repeat')
-        self.shuffle_button.setToolTip('Shuffle: ' + ('on' if self.queue.shuffle else 'off'))
-        self.repeat_button.setToolTip({logic.REPEAT_OFF: 'Repeat: off', logic.REPEAT_ALL: 'Repeat: the whole list',
-                                       logic.REPEAT_ONE: 'Repeat: this song'}[self.queue.repeat])
-        self.shuffle_button.setAccessibleName('Shuffle, ' + ('on' if self.queue.shuffle else 'off'))
+        self.shuffle_button.setToolTip(texts.SHUFFLE_TIPS[bool(self.queue.shuffle)])
+        self.repeat_button.setToolTip(texts.REPEAT_TIPS[self.queue.repeat])
+        self.shuffle_button.setAccessibleName(texts.SHUFFLE_NAMES[bool(self.queue.shuffle)])
         current = self.queue.current
         shown = (current.title, playing) if current is not None and self.state != 'stopped' else ('', False)
         if shown != getattr(self, '_announced_playing', None):
             self._announced_playing = shown
             self.now_playing.emit(*shown)
-        self.repeat_button.setAccessibleName(
-            {logic.REPEAT_OFF: 'Repeat, off', logic.REPEAT_ALL: 'Repeat, whole list',
-             logic.REPEAT_ONE: 'Repeat, this song'}[self.queue.repeat])
+        self.repeat_button.setAccessibleName(texts.REPEAT_NAMES[self.queue.repeat])
         self.shown.emit()
 
     def _style_toggle(self, widget, on, name=None):
@@ -770,12 +772,11 @@ class PlayerTab(QWidget):
         if animate:                                 # what just appeared fades in (V5.2); the rest is already there
             for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.table)):
                 motion.fade_in(widget, duration=motion.NORMAL)
-        text = 'List view' if big else 'Big view'
-        tip = ('Show the song list and the equalizer again.' if big else
-               'Show the cover large and hide the song list and the equalizer.')
+        text = texts.LIST_VIEW if big else texts.BIG_VIEW
+        tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
         self.view_button.setText(text)
         self.view_button.setAccessibleName(text)
-        self.view_button.setToolTip(f'{tip}\nShortcut: {shortcut_text(BIG_VIEW_KEYS)}')
+        self.view_button.setToolTip(tip + '\n' + T.SHORTCUT.format(keys=shortcut_text(BIG_VIEW_KEYS)))
         self._update_buttons()
 
     # ----- the mini player (V7.55) -----
@@ -832,7 +833,7 @@ class PlayerTab(QWidget):
         if track is None:
             return
         if not Path(track.path).is_file():
-            self._say(f'“{track.path.name}” is not there any more.', error=True)
+            self._say(texts.FILE_GONE.format(name=track.path.name), error=True)
             return
         refusal = self.ctx.bus.send('library', [track.path])
         if refusal:
@@ -847,7 +848,7 @@ class PlayerTab(QWidget):
         """What the ▾ next to the Player in the sidebar lists: (text, tooltip, what to do); nothing to do = greyed."""
         folders = logic.recent_folders()
         if not folders:
-            return [('No folders added yet', 'Folders you add in the Player show up here.', None)]
+            return [(texts.SIDEBAR_NONE, texts.SIDEBAR_NONE_TIP, None)]
         return [(folder_title(folder), str(folder), lambda folder=folder: self.open_recent_folder(folder))
                 for folder in folders]
 
@@ -856,8 +857,7 @@ class PlayerTab(QWidget):
         folder = Path(folder)
         if not folder.is_dir():
             logic.forget_folder(folder)
-            self._say(f'The folder “{folder_title(folder)}” is not there any more, so it was taken off the list.',
-                      error=True)
+            self._say(texts.FOLDER_GONE.format(name=folder_title(folder)), error=True)
             return
         self.load([folder])
 

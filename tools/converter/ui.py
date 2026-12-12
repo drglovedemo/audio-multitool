@@ -18,9 +18,9 @@ from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, EmptyHint, ProgressCellDelegate, add_shortcut, button, fade_new_rows, label,
                           open_folder, page, set_role, show_file)
 
-from . import logic
+from . import logic, texts
 
-COLUMNS = ['Source file', 'Audio stream', 'Status / output']
+COLUMN_KEYS = ['Source file', 'Audio stream', 'Status / output']      # remembered under these, whatever the language
 STATUS = 2
 
 
@@ -48,39 +48,38 @@ class ConverterTab(QWidget):
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
         top = FlowRow()                     # wraps on a narrow window (wider Windows text, UX-11)
-        self.add_files_button = button('Add files…', self.add_files)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files)
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button('Add folder…', self.add_folder)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder)
         top.addWidget(self.add_folder_button)
-        self.remove_button = button('Remove', self.remove_selected, 'ghost', 'Take the selected files off the list.')
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
         top.addWidget(self.remove_button)
-        self.clear_button = button('Clear', self.clear_list, 'ghost', 'Empty the list. Nothing is deleted.')
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
         top.addWidget(self.clear_button)
         top.add_stretch()                   # the page's own tool, quiet on the right (redesign step 6)
-        top.addWidget(button('Capabilities', self.show_capabilities, 'ghost',
-                             'Every audio encoder and container your FFmpeg offers.'))
+        top.addWidget(button(texts.CAPABILITIES, self.show_capabilities, 'ghost', texts.CAPABILITIES_TIP))
         layout.addLayout(top)
 
-        self.table = FolderTree(COLUMNS, 'Files to convert')
+        self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
         self.table.setItemDelegateForColumn(STATUS, ProgressCellDelegate(self.table))     # each row's own thin bar
         fade_new_rows(self.table)                                                         # added files fade in
-        self.columns = Columns(self.table, COLUMNS, widths={1: 260, STATUS: 240}, identity=(0,),
-                               key=('converter', 'hidden_columns'))      # Status: room for its text and bar
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={1: 260, STATUS: 240}, identity=(0,),
+                               key=('converter', 'hidden_columns'), keys=COLUMN_KEYS)      # Status: room for its text and bar
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, 'Add audio or video files to convert — or drop them on this window.')
+        EmptyHint(self.table, texts.EMPTY_HINT)
         layout.addWidget(self.table, 1)
 
         self.stream_row = QWidget()
         stream_row = QHBoxLayout(self.stream_row)
         stream_row.setContentsMargins(0, 0, 0, 0)
-        stream_row.addWidget(label('This file has several audio streams. Convert:'))
+        stream_row.addWidget(label(texts.STREAM_PROMPT))
         self.stream_box = QComboBox()
-        self.stream_box.setAccessibleName('Audio stream to convert')
+        self.stream_box.setAccessibleName(texts.STREAM_NAME)
         self.stream_box.setMinimumWidth(420)
         self.stream_box.activated.connect(self._stream_chosen)
         stream_row.addWidget(self.stream_box)
@@ -96,7 +95,7 @@ class ConverterTab(QWidget):
         # with dim names), not a titled box around a box.
         box = QFrame()
         box.setProperty('role', 'panel')
-        box.setAccessibleName('Output format')
+        box.setAccessibleName(texts.FORMAT_NAME)
         self.form = box
         form = QVBoxLayout(box)
         form.setContentsMargins(12, 10, 12, 10)
@@ -113,12 +112,12 @@ class ConverterTab(QWidget):
         self.extension.setMaximumWidth(100)
         self.rate = QComboBox()
         self.rate.setEditable(True)
-        self.rate.addItems(logic.RATES)
-        self.rate.setCurrentText(opts['rate'])
+        self.rate.addItems([self._shown(value) for value in logic.RATES])
+        self.rate.setCurrentText(self._shown(opts['rate']))
         self.channels = QComboBox()
         self.channels.setEditable(True)
-        self.channels.addItems(logic.CHANNELS)
-        self.channels.setCurrentText(opts['channels'])
+        self.channels.addItems([self._shown(value) for value in logic.CHANNELS])
+        self.channels.setCurrentText(self._shown(opts['channels']))
         for combo in (self.rate, self.channels):
             combo.setMinimumWidth(120)          # room for “Preserve”
         self.bits = QComboBox()
@@ -143,29 +142,26 @@ class ConverterTab(QWidget):
             return holder
 
         basic = FlowRow(spacing=16)
-        for key, text, control in (('preset', 'Convert to', self.preset), ('mode', 'Rate control', self.mode),
-                                   ('amount', 'Bitrate (kbps)', self.amount), ('bits', 'PCM bit depth', self.bits),
-                                   ('rate', 'Sample rate (Hz)', self.rate), ('channels', 'Channels', self.channels)):
+        for key, text, control in (('preset', texts.FIELD_PRESET, self.preset), ('mode', texts.FIELD_MODE, self.mode),
+                                   ('amount', texts.FIELD_BITRATE, self.amount), ('bits', texts.FIELD_BITS, self.bits),
+                                   ('rate', texts.FIELD_RATE, self.rate), ('channels', texts.FIELD_CHANNELS, self.channels)):
             basic.addWidget(pair(key, text, control))
         form.addLayout(basic)
         self.advanced = QWidget()
         advanced = QVBoxLayout(self.advanced)
         advanced.setContentsMargins(0, 4, 0, 0)
         advanced.setSpacing(6)
-        advanced.addWidget(label('Advanced options', 'section'))
+        advanced.addWidget(label(texts.ADVANCED_HEADING, 'section'))
         advanced_row = FlowRow(spacing=16)
-        for key, text, control in (('encoder', 'Audio encoder', self.encoder), ('muxer', 'Container', self.muxer),
-                                   ('extension', 'Extension', self.extension)):
+        for key, text, control in (('encoder', texts.FIELD_ENCODER, self.encoder), ('muxer', texts.FIELD_CONTAINER, self.muxer),
+                                   ('extension', texts.FIELD_EXTENSION, self.extension)):
             advanced_row.addWidget(pair(key, text, control))
         advanced.addLayout(advanced_row)
         form.addWidget(self.advanced)
         self.note = label('', 'dim', wrap=True)
         self.note.setVisible(False)
         form.addWidget(self.note)
-        self.preset.setToolTip('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
-                               'A quarter-second test conversion checks the settings before the full file.\n'
-                               'Sample rate and channels are kept when the format supports them; changes are '
-                               'reported.')
+        self.preset.setToolTip(texts.PRESET_TIP)
         layout.addWidget(box)
         self.preset.activated.connect(self._preset_changed)
         self.encoder.activated.connect(self._encoder_changed)
@@ -178,30 +174,22 @@ class ConverterTab(QWidget):
         self._saved_choice = opts
 
         actions = FlowRow(align='right')    # wraps on a narrow window; the status line sits under it
-        self.status = label('Checking FFmpeg…', 'dim')
+        self.status = label(texts.STATUS_CHECKING, 'dim')
         self.status.setWordWrap(True)
-        self.recheck_button = button('Check FFmpeg again', lambda: self.discover(refresh=True), None,
-                                     'Look for FFmpeg again, for example after setting its path in Settings.')
+        self.recheck_button = button(texts.RECHECK, lambda: self.discover(refresh=True), None, texts.RECHECK_TIP)
         self.recheck_button.setVisible(False)
         actions.addWidget(self.recheck_button)
-        actions.addWidget(button('Open folder', self.open_results_folder, 'ghost',
-                                 'Open the folder of the converted files in this list, or the “Converted” folder.'))
-        self.play_button = button('Play', lambda: self.play_outputs(True), 'ghost',
-                                  'Play the converted files in the Player: the selected ones, or all of them '
-                                  '(right-click for Add to queue).')
+        actions.addWidget(button(texts.OPEN_FOLDER, self.open_results_folder, 'ghost', texts.OPEN_FOLDER_TIP))
+        self.play_button = button(texts.PLAY, lambda: self.play_outputs(True), 'ghost', texts.PLAY_TIP)
         self.play_button.setEnabled(False)
         actions.addWidget(self.play_button)
-        self.send_button = button('Send to Library', self.send_to_library, 'ghost',
-                                  'Open the converted files in Library & Tags: those of the selected rows, or all of '
-                                  'them. Only files shown in the list are sent.')
+        self.send_button = button(texts.SEND_ALL, self.send_to_library, 'ghost', texts.SEND_TIP)
         self.send_button.setEnabled(False)
         actions.addWidget(self.send_button)
-        self.cancel_button = button('Cancel', self.cancel, 'danger')
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
         self.cancel_button.setVisible(False)
         actions.addWidget(self.cancel_button)
-        self.start_button = button('Convert', self.start, 'primary',
-                                   'Converts the selected files into the “Converted” folder. With nothing selected, '
-                                   'every file not yet converted with these settings.')
+        self.start_button = button(texts.CONVERT, self.start, 'primary', texts.CONVERT_TIP)
         actions.addWidget(self.start_button)
         layout.addLayout(actions)
         layout.addWidget(self.status)
@@ -213,8 +201,8 @@ class ConverterTab(QWidget):
     def discover(self, refresh=False):
         if self._busy:
             return
-        self._say('Checking FFmpeg…')
-        self.job = self.ctx.jobs.submit('Check FFmpeg encoders', 'Convert',
+        self._say(texts.STATUS_CHECKING)
+        self.job = self.ctx.jobs.submit(texts.JOB_CHECK, 'Convert',
                                         lambda job: logic.get_engine(refresh), on_done=self._discovered,
                                         ask_before_close=False)
         self._set_busy(True)
@@ -223,8 +211,7 @@ class ConverterTab(QWidget):
         self._set_busy(False)
         if engine is None:
             self.engine = None
-            self._say('FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.',
-                      error=True)
+            self._say(texts.FFMPEG_NOT_CHECKED, error=True)
             self._set_enabled()
             return
         self.engine = engine
@@ -234,9 +221,10 @@ class ConverterTab(QWidget):
         self.muxer.clear()
         self.muxer.addItems(sorted(engine.muxers))
         self.preset.clear()
-        self.preset.addItems(list(engine.presets()) + [logic.ADVANCED])
+        for name in list(engine.presets()) + [logic.ADVANCED]:
+            self.preset.addItem(texts.PRESET_NAMES.get(name, name), name)      # shown name; the English one is the key
         opts = self._saved_choice
-        self.preset.setCurrentText(opts['preset'] if self.preset.findText(opts['preset']) >= 0 else 'FLAC')
+        self._select(self.preset, opts['preset'] if self.preset.findData(opts['preset']) >= 0 else 'FLAC')
         self.encoder.setCurrentText(opts['encoder'])
         self.muxer.setCurrentText(opts['muxer'])
         self._filling = False
@@ -248,26 +236,43 @@ class ConverterTab(QWidget):
             self.discover(refresh=True)
             return
         dialog = QDialog(self)
-        dialog.setWindowTitle('Installed FFmpeg capabilities')
+        dialog.setWindowTitle(texts.CAPABILITIES_TITLE)
         dialog.resize(900, 700)
         text = QPlainTextEdit(logic.capabilities_text(self.engine))
         text.setReadOnly(True)
         box = QVBoxLayout(dialog)
         box.addWidget(text)
-        again = button('Check FFmpeg again', lambda: (dialog.accept(), self.discover(refresh=True)), None,
-                       'Use after changing the program paths in Settings.')
+        again = button(texts.RECHECK, lambda: (dialog.accept(), self.discover(refresh=True)), None,
+                       texts.CAPABILITIES_AGAIN_TIP)
         box.addWidget(again, 0, Qt.AlignmentFlag.AlignRight)
         dialog.exec()
 
     # ----- form -----
+    @staticmethod
+    def _shown(value: str) -> str:
+        """A saved or built-in choice as the boxes show it (only "Preserve" has another name in Spanish)."""
+        return texts.PRESERVE if value == logic.PRESERVE else value
+
+    @staticmethod
+    def _kept(text: str) -> str:
+        """What the person typed or picked as the code knows it: "Preserve" (either language) → ``logic.PRESERVE``."""
+        return logic.PRESERVE if text.strip().casefold() in (logic.PRESERVE.casefold(), texts.PRESERVE.casefold()) else text
+
+    @staticmethod
+    def _select(combo: QComboBox, key: str):
+        """Pick the item whose key (the English name kept as item data) is ``key``."""
+        index = combo.findData(key)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
     def choice(self) -> logic.Choice:
-        return logic.Choice(preset=self.preset.currentText(), encoder=self.encoder.currentText(),
+        return logic.Choice(preset=self.preset.currentData() or '', encoder=self.encoder.currentText(),
                             muxer=self.muxer.currentText(), extension=self.extension.text(),
-                            rate=self.rate.currentText(), channels=self.channels.currentText(),
-                            bits=self.bits.currentText(), mode=self.mode.currentText(), amount=self.amount.text())
+                            rate=self._kept(self.rate.currentText()), channels=self._kept(self.channels.currentText()),
+                            bits=self.bits.currentText(), mode=self.mode.currentData() or '', amount=self.amount.text())
 
     def _apply_preset(self, keep_mode=False):
-        preset = self.preset.currentText()
+        preset = self.preset.currentData() or ''
         self._filling = True
         if preset != logic.ADVANCED and preset:
             encoder, muxer, extension = logic.preset_format(preset, self.bits.currentText())
@@ -279,13 +284,14 @@ class ConverterTab(QWidget):
         self._form_changed()
 
     def _fill_modes(self, keep=False):
-        wanted = self.mode.currentText() if keep or not self.mode.count() else logic.DEFAULT
+        wanted = (self.mode.currentData() or '') if keep or not self.mode.count() else logic.DEFAULT
         if keep and not self.mode.count():
             wanted = self._saved_choice['mode']
         modes = logic.modes_for(self.encoder.currentText())
         self.mode.clear()
-        self.mode.addItems(modes)
-        self.mode.setCurrentText(wanted if wanted in modes else logic.DEFAULT)
+        for mode in modes:
+            self.mode.addItem(texts.MODE_NAMES.get(mode, mode), mode)
+        self._select(self.mode, wanted if wanted in modes else logic.DEFAULT)
 
     def _preset_changed(self, *_):
         self._apply_preset()
@@ -299,9 +305,9 @@ class ConverterTab(QWidget):
     def _form_changed(self, *_):
         if self._filling:
             return
-        if self.preset.currentText() in logic.PCM_PRESETS:
+        if self.preset.currentData() in logic.PCM_PRESETS:
             self._filling = True
-            self.encoder.setCurrentText(logic.preset_format(self.preset.currentText(), self.bits.currentText())[0])
+            self.encoder.setCurrentText(logic.preset_format(self.preset.currentData(), self.bits.currentText())[0])
             self._filling = False
         choice = self.choice()
         note = logic.note_for(choice)
@@ -314,21 +320,21 @@ class ConverterTab(QWidget):
 
     def _set_enabled(self):
         ready = self.engine is not None and not self._busy
-        advanced = self.preset.currentText() == logic.ADVANCED
-        pcm = self.preset.currentText() in logic.PCM_PRESETS
+        advanced = self.preset.currentData() == logic.ADVANCED
+        pcm = self.preset.currentData() in logic.PCM_PRESETS
         self.form.setEnabled(ready)
         for widget in (self.encoder, self.muxer, self.extension):
             widget.setEnabled(advanced)
         self.bits.setEnabled(pcm)
         self.mode.setEnabled(self.mode.count() > 1)
-        self.amount.setEnabled(self.mode.currentText() != logic.DEFAULT)
+        self.amount.setEnabled(self.mode.currentData() != logic.DEFAULT)
         # Only what applies is shown (UX-15): MP3 shows rate control (and the number when it is not the default),
         # FLAC and WAV do not; PCM bit depth only for WAV/AIFF; the encoder fields only for Advanced.
         self.advanced.setVisible(advanced)
         self.fields['bits'][0].setVisible(pcm)
         self.fields['mode'][0].setVisible(self.mode.count() > 1)
-        self.fields['amount'][0].setVisible(self.mode.count() > 1 and self.mode.currentText() != logic.DEFAULT)
-        self.fields['amount'][1].setText(logic.amount_label(self.encoder.currentText(), self.mode.currentText()))
+        self.fields['amount'][0].setVisible(self.mode.count() > 1 and self.mode.currentData() != logic.DEFAULT)
+        self.fields['amount'][1].setText(logic.amount_label(self.encoder.currentText(), self.mode.currentData() or ''))
         self.amount.setAccessibleName(self.fields['amount'][1].text())
         self.recheck_button.setVisible(self.engine is None and not self._busy)
         self.start_button.setEnabled(ready and bool(self.items))
@@ -354,7 +360,7 @@ class ConverterTab(QWidget):
     def _update_start_text(self):
         """The main button says what it will do: "Convert 3 files" (redesign step 6)."""
         count = len(self._to_convert()) if self.items else 0
-        self.start_button.setText(f'Convert {count} file{"" if count == 1 else "s"}' if count else 'Convert')
+        self.start_button.setText(texts.CONVERT_COUNT.format(count=count) if count else texts.CONVERT)
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -370,26 +376,26 @@ class ConverterTab(QWidget):
 
     def add_files(self):
         if self._busy:                              # Ctrl+O while busy: say so instead of opening the picker
-            self._say(busy_note('Convert'))
+            self._say(busy_note(texts.TOOL_NAME))
             return
-        files, _ = QFileDialog.getOpenFileNames(self, 'Add audio or video files', '',
-                                                'Media files (' + ' '.join('*' + e for e in sorted(logic.MEDIA_EXTENSIONS))
-                                                + ');;All files (*.*)')
+        extensions = ' '.join('*' + e for e in sorted(logic.MEDIA_EXTENSIONS))
+        files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_FILES_TITLE, '',
+                                                texts.MEDIA_FILTER.format(extensions=extensions))
         if files:
             self.load(files)
 
     def add_folder(self):
         if self._busy:
-            self._say(busy_note('Convert'))
+            self._say(busy_note(texts.TOOL_NAME))
             return
-        folder = QFileDialog.getExistingDirectory(self, 'Add the audio files in this folder (and subfolders)')
+        folder = QFileDialog.getExistingDirectory(self, texts.ADD_FOLDER_TITLE)
         if folder:
             self.load([folder])
 
     def load(self, paths) -> str | None:
         """Add files and folders (inspected in the background). Returns None, or why nothing is added (busy)."""
         if self._busy:
-            note = busy_note('Convert')
+            note = busy_note(texts.TOOL_NAME)
             self._say(note)
             return note
         known = {str(i.path).casefold() for i in self.items}
@@ -400,11 +406,12 @@ class ConverterTab(QWidget):
             fresh = [f for f in files if str(f).casefold() not in known]
             items, failed = logic.inspect_many(
                 fresh, cancel=job.token,
-                report=lambda done, total: job.report(done / max(1, total) * 100, f'Inspected {done} of {total}'))
-            job.report(100, f'Added {len(items)} file(s)')
+                report=lambda done, total: job.report(done / max(1, total) * 100,
+                                                      texts.INSPECTED.format(done=done, total=total)))
+            job.report(100, texts.ADDED_FILES.format(count=len(items)))
             return group_by_folder(folder_of, items, lambda item: item.path), skipped + failed, len(files) - len(fresh)
 
-        self.job = self.ctx.jobs.submit(f'Inspect {len(paths)} item(s)', 'Convert', work,
+        self.job = self.ctx.jobs.submit(texts.JOB_INSPECT.format(count=len(paths)), 'Convert', work,
                                         on_done=self._loaded)
         self._set_busy(True)
         return None
@@ -423,18 +430,18 @@ class ConverterTab(QWidget):
             group = self.table.group_for(folder) if folder else None
             for item in found:
                 self.items.append(item)
-                song = self.table.add_song([item.path.name, self._stream_text(item), 'Ready'], item, group)
+                song = self.table.add_song([item.path.name, self._stream_text(item), texts.STATUS_READY], item, group)
                 song.setToolTip(0, str(item.path))
         self._set_enabled()
-        self._say(intake_note(added, already, len(skipped)) + f' {len(self.items)} in the list.',
+        self._say(intake_note(added, already, len(skipped)) + texts.IN_LIST.format(count=len(self.items)),
                   error=not added and bool(skipped))
         if skipped:
-            QMessageBox.information(self, 'Skipped files', '\n'.join(skipped[:40]))
+            QMessageBox.information(self, texts.SKIPPED_TITLE, '\n'.join(skipped[:40]))
 
     @staticmethod
     def _stream_text(item):
         stream = next((s for s in item.streams if s['index'] == item.stream_index), item.streams[0])
-        extra = f'  (+{len(item.streams) - 1} more)' if len(item.streams) > 1 else ''
+        extra = texts.STREAM_MORE.format(count=len(item.streams) - 1) if len(item.streams) > 1 else ''
         return logic.describe(stream) + extra
 
     def _selected_rows(self) -> list[int]:
@@ -493,8 +500,8 @@ class ConverterTab(QWidget):
 
     def _update_result_buttons(self):
         paths, selection = self.result_paths()
-        count = f' ({len(paths)})' if paths else ''
-        self.send_button.setText(f'Send selected to Library{count}' if selection else f'Send all to Library{count}')
+        count = texts.COUNT_SUFFIX.format(count=len(paths)) if paths else ''
+        self.send_button.setText((texts.SEND_SELECTED if selection else texts.SEND_ALL) + count)
         self.send_button.setEnabled(bool(paths))
         self.play_button.setEnabled(bool(paths))
 
@@ -505,10 +512,10 @@ class ConverterTab(QWidget):
         shown = hit.songs() if isinstance(hit, GroupItem) else [hit]
         menu = QMenu(self)
         if any(song.payload.output for song in shown):      # only a finished song can be played
-            play = QAction('Play', menu)
+            play = QAction(texts.PLAY_MENU, menu)
             play.triggered.connect(lambda: self.play_outputs(True))
             menu.addAction(play)
-            queue = QAction('Add to queue', menu)
+            queue = QAction(texts.ADD_TO_QUEUE, menu)
             queue.triggered.connect(lambda: self.play_outputs(False))
             menu.addAction(queue)
         if not isinstance(hit, GroupItem):
@@ -523,18 +530,18 @@ class ConverterTab(QWidget):
         if song is None or isinstance(song, GroupItem):
             return None
         item = song.payload
-        lines = [tree_item_text(song, COLUMNS)]
+        lines = [tree_item_text(song, texts.COLUMNS)]
         if item.output:
-            lines.append(f'Saved as: {item.output}')
+            lines.append(texts.DETAILS_SAVED_AS.format(path=item.output))
         if item.notices:
-            lines.append('Notes:\n' + '\n'.join(item.notices))
-        return show_details(self, 'Convert details', f'{item.path.name}: {song.text(2)}', '\n\n'.join(lines))
+            lines.append(texts.DETAILS_NOTES + '\n' + '\n'.join(item.notices))
+        return show_details(self, texts.DETAILS_TITLE, f'{item.path.name}: {song.text(2)}', '\n\n'.join(lines))
 
     def play_outputs(self, now: bool = True):
         """Play (or only queue) the converted files of the selected rows, or all converted files in the list."""
         paths, _selection = self.result_paths(existing=False)       # the Bus names the ones moved or deleted
         if not paths:
-            self._say('Nothing converted yet to play. Convert the files first.')
+            self._say(texts.NOTHING_TO_PLAY)
             return
         self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
@@ -557,15 +564,14 @@ class ConverterTab(QWidget):
             control = self.fields.get(error.field, (None, None, None))[2]
             if control is not None and control.isVisible():
                 control.setFocus(Qt.FocusReason.OtherFocusReason)
-            self._say('Check the setting marked under “Convert to”.', error=True)
+            self._say(texts.CHECK_SETTING, error=True)
             return
         except MultitoolError as error:
-            QMessageBox.warning(self, 'Check the settings', str(error))
+            QMessageBox.warning(self, texts.CHECK_SETTINGS_TITLE, str(error))
             return
         rows = self._to_convert(settings)   # nothing selected: every file not yet converted with exactly these settings
         if not rows:
-            self._say('Every file in the list is already converted with these settings. Select files to convert '
-                      'them again.')
+            self._say(texts.ALL_CONVERTED)
             return
         items = [self.items[r] for r in rows]
         guard = self.ctx.guard()
@@ -575,33 +581,34 @@ class ConverterTab(QWidget):
         def work(job):
             def status(index, text):
                 relay.status.emit(rows[index], text)
-                if text.startswith(('Converting', 'Done')):
-                    job.report(message=f'{index + 1} of {len(items)}: {items[index].path.name}')
+                if text.startswith((texts.STATUS_CONVERTING, texts.STATUS_DONE)):
+                    job.report(message=texts.JOB_PROGRESS.format(number=index + 1, total=len(items),
+                                                                 name=items[index].path.name))
             outputs = logic.convert_many(items, settings, guard, engine=engine, cancel=job.token, on_status=status,
                                          on_output=lambda index, path: relay.output.emit((items[index], settings), path),
                                          progress=lambda p: job.report(p), log=job.log)
             done = sum(1 for o in outputs if o)
-            job.report(100, f'Converted {done} of {len(items)}')
+            job.report(100, texts.JOB_DONE.format(done=done, total=len(items)))
             return list(zip(rows, outputs))
 
         for row in rows:
-            self._song(row).setText(2, 'Waiting')
+            self._song(row).setText(2, texts.STATUS_WAITING)
             self._song(row).setForeground(2, QColor(theme.TEXT))
             self._song(row).setData(STATUS, PROGRESS_ROLE, 0)
         self.running = items
-        self.job = self.ctx.jobs.submit(f'Convert {len(items)} file(s) to {settings.extension.upper()}', 'Convert',
+        self.job = self.ctx.jobs.submit(texts.JOB_CONVERT.format(count=len(items), extension=settings.extension.upper()), 'Convert',
                                         work, on_done=self._converted)
         self._set_busy(True)
-        self._say(f'Converting {len(items)} file(s)…')
+        self._say(texts.CONVERTING_FILES.format(count=len(items)))
 
     @staticmethod
     def _progress(text: str, before):
         """A row's bar from its status: 0 while waiting, the percent while converting (kept while ffmpeg cannot say),
         none once the file is done, failed or cancelled."""
-        if text == 'Waiting':
+        if text == texts.STATUS_WAITING:
             return 0
-        if text.startswith('Converting'):
-            number = text.removeprefix('Converting').strip().rstrip('%')
+        if text.startswith(texts.STATUS_CONVERTING):
+            number = text.removeprefix(texts.STATUS_CONVERTING).strip().rstrip('%')
             return float(number) if number.replace('.', '', 1).isdigit() else (before or 0)
         return None
 
@@ -622,9 +629,9 @@ class ConverterTab(QWidget):
             song.setText(2, text)
             song.setToolTip(2, text)
             song.setData(STATUS, PROGRESS_ROLE, self._progress(text, song.data(STATUS, PROGRESS_ROLE)))
-            if text.startswith('Failed'):
+            if text.startswith(texts.STATUS_FAILED):
                 song.setForeground(2, QColor(theme.ERROR))
-            elif text.startswith(logic.WARNING_STATUS):
+            elif text.startswith(texts.STATUS_WARNING):
                 song.setForeground(2, QColor(theme.WARNING))
 
     def _converted(self, result):
@@ -635,8 +642,8 @@ class ConverterTab(QWidget):
         made = sum(1 for _row, output in result if output)
         failed = len(result) - made
         self._update_result_buttons()
-        self._say(f'Converted {made} file(s) into “{safety.CONVERTED}”.'
-                  + (f' {failed} failed (right-click a row → Details…).' if failed else ''), error=bool(failed and not made))
+        self._say(texts.CONVERTED_INTO.format(count=made, folder=safety.CONVERTED)
+                  + (texts.CONVERTED_FAILED.format(count=failed) if failed else ''), error=bool(failed and not made))
 
     def _stopped(self):
         """After Cancel (or a failure of the whole job): say how each file of the run ended. Files that were
@@ -645,20 +652,22 @@ class ConverterTab(QWidget):
         for item in getattr(self, 'running', []):
             song = self.table.song_for(item)
             text = song.text(2) if song is not None else ''
-            if text.startswith(('Done', logic.WARNING_STATUS)):
+            if text.startswith((texts.STATUS_DONE, texts.STATUS_WARNING)):
                 saved += 1
-            elif text.startswith('Failed'):
+            elif text.startswith(texts.STATUS_FAILED):
                 failed += 1
             else:
                 not_done += 1
                 if song is not None:
-                    song.setText(2, 'Not converted (cancelled)' if text == 'Waiting' else 'Cancelled')
+                    song.setText(2, texts.STATUS_NOT_CONVERTED if text == texts.STATUS_WAITING else texts.STATUS_CANCELLED)
                     song.setToolTip(2, song.text(2))
                     song.setData(STATUS, PROGRESS_ROLE, None)
         self._update_result_buttons()
         cancelled = self.job is not None and self.job.state == 'Cancelled'
-        reason = 'Cancelled' if cancelled else f'Stopped: {(self.job.error if self.job else "") or "the job failed"}'
-        self._say(f'{reason}: {saved} saved, {failed} failed, {not_done} not converted.', error=not cancelled)
+        reason = texts.STOPPED_CANCELLED if cancelled else texts.STOPPED_WITH.format(
+            reason=(self.job.error if self.job else '') or texts.STOPPED_FAILED)
+        self._say(texts.STOPPED_SUMMARY.format(reason=reason, saved=saved, failed=failed, not_done=not_done),
+                  error=not cancelled)
 
     def cancel(self):
         if self.job is not None:

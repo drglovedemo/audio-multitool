@@ -1,0 +1,110 @@
+"""Spanish (Mexico) texts of the BPM & Key tool: the same names and {fields} as ``texts.py`` (glossary and style:
+docs/translation.md section 5)."""
+from core.language import Plural
+
+TOOL_NAME = 'BPM y tonalidad'
+
+# ----- the sidebar tooltip -----
+DESCRIPTION = ('Encuentra el tempo (BPM) y la tonalidad de las canciones, con códigos Camelot para mezclar como DJ. '
+               'Funciona sin internet.')
+
+# ----- the top row -----
+ADD_FILES = 'Agregar archivos…'
+ADD_FOLDER = 'Agregar carpeta…'
+REMOVE = 'Quitar'
+REMOVE_TIP = 'Quita de la lista las canciones seleccionadas.'
+CLEAR = 'Vaciar'
+CLEAR_TIP = 'Vacía la lista. No se borra nada.'
+RANGE_LABEL = 'Rango de BPM'
+RANGE_NAMES = {'Automatic': 'Automático'}
+RANGE_TIP = ('Automático muestra cada canción a la velocidad con la que más probablemente se siente.\n'
+             'Un rango divide a la mitad o duplica cada BPM para que quepa (85 o 170 se vuelve 85 en 70–140),\n'
+             'como el ajuste de rango de BPM de los programas para DJ.')
+
+# ----- the list -----
+COLUMNS = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas')
+LIST_NAME = 'Resultados de BPM y tonalidad'
+CAMELOT_TIP = ('Código de tonalidad para DJ. Las canciones con el mismo código, a un paso (8A–9A) o con el mismo '
+               'número (8A–8B) se mezclan bien.')
+EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas en esta ventana.'
+STATUS_WAITING = 'En espera'
+STATUS_NOT_DONE = 'Sin analizar'
+KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
+
+# ----- the buttons under the list -----
+PLAY = 'Reproducir'
+PLAY_TIP = 'Reproduce las canciones seleccionadas en el Reproductor (clic derecho para Agregar a la cola).'
+OPEN_FOLDER = 'Abrir carpeta'
+OPEN_FOLDER_TIP = 'Abre la carpeta de la última lista guardada, o la carpeta “Reports”.'
+COPY = 'Copiar resultados'
+COPY_COUNT = 'Copiar resultados ({count})'
+COPY_TIP = 'Copia la lista (en su orden actual) para pegarla en Excel, Numbers o un documento.'
+SAVE = 'Guardar como CSV'
+SAVE_COUNT = 'Guardar como CSV ({count})'
+SAVE_TIP = 'Guarda la lista como un archivo de hoja de cálculo en la carpeta “Reports”.'
+CANCEL = 'Cancelar'
+ANALYZE = 'Analizar'
+ANALYZE_SELECTED = Plural('Analizar {count} canción seleccionada', 'Analizar {count} canciones seleccionadas')
+ANALYZE_COUNT = Plural('Analizar {count} canción', 'Analizar {count} canciones')
+ANALYZE_TIP = ('Analiza las canciones seleccionadas, o todas las que aún no tienen resultado.\n'
+               'Las canciones que agregas se analizan automáticamente.')
+PLAY_MENU = 'Reproducir'
+ADD_TO_QUEUE = 'Agregar a la cola'
+
+# ----- the note above the buttons (what Copy and CSV leave out) -----
+SONGS = Plural('{count} canción', '{count} canciones')
+SCOPE_FAILED = Plural('{count} que no se pudo analizar', '{count} que no se pudieron analizar')
+SCOPE_UNFINISHED = '{count} sin analizar'
+SCOPE_AND = ' y '
+SCOPE_NOTE = 'Copiar y CSV incluyen {songs} con resultado; {left} {verb} fuera.'
+SCOPE_IS = 'queda'
+SCOPE_ARE = 'quedan'
+
+# ----- adding files -----
+ADD_FILES_TITLE = 'Agregar canciones'
+AUDIO_FILTER = 'Archivos de audio y video ({extensions});;Todos los archivos (*.*)'
+ADD_FOLDER_TITLE = 'Agregar las canciones de esta carpeta (y sus subcarpetas)'
+JOB_FIND = 'Buscar canciones en {count} elemento(s)'
+SKIPPED_TITLE = 'Omitidos'
+
+# ----- analyzing -----
+ALL_HAVE_RESULT = 'Todas las canciones ya tienen resultado. Selecciona canciones para analizarlas otra vez.'
+JOB_PROGRESS = '{done} de {total}: {name}'
+JOB_ANALYZE = 'Buscar el BPM y la tonalidad de {count} canción(es)'
+ANALYZING = 'Analizando {count} canción(es)…'
+STOPPED = 'El análisis se detuvo. Presiona Analizar para terminar las canciones que faltan.'
+ANALYZED = 'Se analizaron {count} canción(es).'
+ANALYZED_FAILED = ' {count} no se pudieron leer; mira Notas.'
+
+# ----- the Details window and the results -----
+DETAILS_TITLE = 'Detalles de BPM y tonalidad'
+DETAILS_SUMMARY = '{name}: {state}'
+DETAILS_FAILED = 'no se pudo analizar'
+DETAILS_DONE = 'analizada'
+SELECT_FIRST = 'Primero selecciona las canciones que quieres reproducir.'
+COPIED = 'Se copiaron {count} resultado(s)'
+COPIED_LEFT = ' (quedaron fuera {left} sin resultado)'
+COPIED_END = '. Pégalos en una hoja de cálculo o un documento.'
+JOB_SAVE = 'Guardar la lista de BPM y tonalidad'
+SAVED = 'Se guardaron {count} resultado(s) en “{name}” dentro de {folder}.'
+SAVED_LEFT = ' Quedaron fuera {left} sin resultado.'
+CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')
+
+# ----- notes about how sure a result is (``logic.Result.notes``) -----
+NOTE_NO_BEAT = 'No se encontró un ritmo constante'
+NOTE_ALSO_BPM = 'También podría ser {bpm} BPM'
+NOTE_WEAK_BEAT = 'Ritmo débil: el BPM puede estar mal'
+NOTE_NO_KEY = 'Sin tonalidad clara'
+NOTE_KEY_UNSURE_ALSO = 'Tonalidad dudosa, también podría ser {key}'
+NOTE_KEY_UNSURE = 'Tonalidad dudosa'
+NOTE_PARTIAL = 'Solo se analizaron los primeros {minutes} minutos'
+RESULT_DONE = 'Listo'
+
+# ----- problems with a file -----
+NUMPY_MISSING = ('BPM y tonalidad necesita el paquete numpy, que no está instalado. Abre una terminal en la carpeta '
+                 'de la aplicación y ejecuta:  python -m pip install -r requirements.txt')
+NOT_FOUND = 'No encontrado: {path}'
+NO_AUDIO = 'Este archivo no tiene audio.'
+FFMPEG_CANT_READ = 'FFmpeg no pudo leer este archivo. {detail}'
+TOO_SHORT = 'Muy corto: BPM y tonalidad necesita al menos {seconds:.0f} segundos de audio.'
+SILENT = 'Este archivo está en silencio.'

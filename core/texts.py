@@ -88,4 +88,45 @@ NOTHING_USABLE = Plural('Nothing was added: {count} {what} could not be used (no
                         'Nothing was added: {count} {what} could not be used (not audio or video, or unreadable).')
 NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
+# ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
+MEDIA_NOT_FOUND = '{name} (not found)'
+MEDIA_NOT_A_FILE = 'Not a file: {path}'
+MEDIA_FFPROBE_FAILED = 'ffprobe could not read {name}: {reason}'
+MEDIA_FFPROBE_UNREADABLE = 'ffprobe returned unreadable data for {name}'
+MEDIA_NO_AUDIO = 'No audio stream found in this file.'
+MEDIA_NO_PACKETS_READ = 'Could not read audio packets of {name}: {reason}'
+MEDIA_NO_PACKETS = 'No audio packets in {name}'
+MEDIA_NO_DECODE = 'Could not decode {name}: {reason}'
+MEDIA_NO_DECODED = 'No decoded audio in {name}'
+ENCODE_FFMPEG_FAILED = 'FFmpeg failed (exit code {code}). {detail}'
+ENCODE_NOT_AVAILABLE = 'That encoder or container is not available in this FFmpeg build.'
+ENCODE_BAD_EXTENSION = 'The extension must be 1–16 letters or digits, without a dot.'
+ENCODE_BAD_RATE = 'Sample rate must be positive; channels must be between 1 and 64.'
+ENCODE_BAD_BITRATE = 'Bitrate must be positive.'
+ENCODE_NO_BITRATE = 'This encoder has no bitrate control in this app; use "Encoder default".'
+ENCODE_QUALITY_RANGE = 'Quality range for {encoder}: {limits}'
+ENCODE_NOT_AVAILABLE_LIMITS = 'not available'
+ENCODE_STREAM_GONE = 'The selected audio stream no longer exists.'
+ENCODE_RATES = '{encoder} supports these sample rates: {rates}; requested {requested}.'
+ENCODE_NO_COVER = 'Cover art is not supported for this container; the audio will still convert.'
+ENCODE_LOSSY_TO_LOSSLESS = 'Lossy → lossless keeps the current quality; it cannot restore detail that was already lost.'
+ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {error}'
+ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
+ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key}={requested}; it produced {produced}.'
+ENCODE_CHANGED = '{key}: {before} → {after}'
+ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note
+ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
+ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
+
+# ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
+JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',
+              'Cancelled': 'Cancelled'}             # a job's state is kept in English; these are the shown words
+JOB_CANCELLING = 'Cancelling…'
+JOB_FAILED = 'Failed'
+PLAY_MISSING = '{names} could not be found (moved or deleted).'
+PLAY_MISSING_MORE = '{names} and more could not be found (moved or deleted).'
+PLAY_NOTHING = 'Nothing to play.'
+PLAY_SENT = Plural('Sent {count} song to the Player to play.', 'Sent {count} songs to the Player to play.')
+PLAY_ADDED = Plural('Added {count} song to the Player’s list.', 'Added {count} songs to the Player’s list.')
+
 language.register(__name__)

@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import proc
+from . import proc, texts
 from .errors import MediaError
 
 # Extensions picked up when a folder is added (single files are always offered to FFmpeg).
@@ -32,7 +32,7 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
         elif path.is_file():
             found = [path]
         else:
-            skipped.append(f'{path.name} (not found)')
+            skipped.append(texts.MEDIA_NOT_FOUND.format(name=path.name))
             continue
         for file in found:
             resolved = file.resolve()
@@ -48,18 +48,18 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
 def probe(path, *, chapters: bool = False, cancel=None) -> dict:
     path = Path(path)
     if not path.is_file():
-        raise MediaError(f'Not a file: {path}')
+        raise MediaError(texts.MEDIA_NOT_A_FILE.format(path=path))
     args = [proc.exe('ffprobe'), '-v', 'error', '-protocol_whitelist', 'file,pipe',
             '-show_format', '-show_streams']
     if chapters:
         args.append('-show_chapters')
     result = proc.run(args + ['-of', 'json', str(path)], cancel=cancel, check=False)
     if result.returncode:
-        raise MediaError(f'ffprobe could not read {path.name}: {result.stderr.strip()[-400:]}')
+        raise MediaError(texts.MEDIA_FFPROBE_FAILED.format(name=path.name, reason=result.stderr.strip()[-400:]))
     try:
         return json.loads(result.stdout or '{}')
     except ValueError as error:
-        raise MediaError(f'ffprobe returned unreadable data for {path.name}') from error
+        raise MediaError(texts.MEDIA_FFPROBE_UNREADABLE.format(name=path.name)) from error
 
 
 def audio_streams(info: dict) -> list[dict]:
@@ -69,7 +69,7 @@ def audio_streams(info: dict) -> list[dict]:
 def first_audio(info: dict) -> dict:
     streams = audio_streams(info)
     if not streams:
-        raise MediaError('No audio stream found in this file.')
+        raise MediaError(texts.MEDIA_NO_AUDIO)
     return streams[0]
 
 
@@ -123,11 +123,11 @@ def packet_fingerprint(path, cancel=None) -> str:
                        '-show_entries', 'packet=data_hash,duration', '-show_data_hash', 'sha256',
                        '-of', 'csv=p=0', str(path)], cancel=cancel, check=False)
     if result.returncode:
-        raise MediaError(f'Could not read audio packets of {Path(path).name}: {result.stderr.strip()[-300:]}')
+        raise MediaError(texts.MEDIA_NO_PACKETS_READ.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
     # Keep only duration + data hash: ffprobe appends side data (e.g. Ogg tag updates) after them.
     lines = [','.join(line.split(',')[:2]) for line in result.stdout.splitlines() if line.strip()]
     if not lines:
-        raise MediaError(f'No audio packets in {Path(path).name}')
+        raise MediaError(texts.MEDIA_NO_PACKETS.format(name=Path(path).name))
     return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
 
 
@@ -137,7 +137,7 @@ def decoded_samples(path, cancel=None) -> int:
                        '-show_entries', 'frame=nb_samples', '-of', 'csv=p=0', str(path)],
                       cancel=cancel, check=False)
     if result.returncode:
-        raise MediaError(f'Could not decode {Path(path).name}: {result.stderr.strip()[-300:]}')
+        raise MediaError(texts.MEDIA_NO_DECODE.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
     total = 0
     for line in result.stdout.splitlines():
         # Only the first value: ffprobe appends side data, e.g. "1024,AVReplayGain" for files with ReplayGain.
@@ -145,7 +145,7 @@ def decoded_samples(path, cancel=None) -> int:
         if line.isdigit():
             total += int(line)
     if total <= 0:
-        raise MediaError(f'No decoded audio in {Path(path).name}')
+        raise MediaError(texts.MEDIA_NO_DECODED.format(name=Path(path).name))
     return total
 
 

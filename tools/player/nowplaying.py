@@ -15,14 +15,17 @@ from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 from core import motion, theme
 
+from . import mini_texts
+
 COVER_MIN = 120                 # px: the smallest the big cover gets (a 960×600 window leaves room for about 230)
 
 
 class CoverView(QWidget):
     """The cover, as large as the widget's room allows (a square at the bottom centre of it)."""
 
-    def __init__(self, name: str = 'Cover of the song playing'):
+    def __init__(self, name: str | None = None):
         super().__init__()
+        name = mini_texts.COVER if name is None else name
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(COVER_MIN, COVER_MIN)
         self.setAccessibleName(name)

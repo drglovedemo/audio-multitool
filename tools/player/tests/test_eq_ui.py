@@ -8,7 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from core import settings
-from tools.player import ui, eq_presets, eq_ui, logic
+from tools.player import ui, eq_presets, eq_ui, logic, texts
 
 from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
 
@@ -251,12 +251,12 @@ def test_add_band_adds_one_at_0_db_at_a_free_frequency_up_to_twenty(open_panel):
     for _ in range(10):                          # up to twenty (bounded: a broken button must fail, not hang)
         panel.add_button.click()
     assert len(panel.freqs()) == 20 == len(set(panel.freqs()))
-    assert not panel.add_button.isEnabled() and panel.add_button.toolTip() == eq_ui.ADD_FULL   # greyed, plain reason
+    assert not panel.add_button.isEnabled() and panel.add_button.toolTip() == texts.ADD_FULL.format(count=eq_presets.MAX_BANDS)   # greyed, plain reason
 
 
 def test_remove_band_removes_the_band_last_touched_down_to_three(qtbot, open_panel):
     panel = open_panel
-    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == eq_ui.REMOVE_PICK
+    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == texts.REMOVE_PICK
     QTest.mouseClick(panel.sliders[1], Qt.MouseButton.LeftButton, pos=panel.sliders[1].rect().center())
     assert panel.remove_button.text() == 'Remove 62 Hz' and panel.remove_button.isEnabled()
     panel.heard.clear()
@@ -268,7 +268,7 @@ def test_remove_band_removes_the_band_last_touched_down_to_three(qtbot, open_pan
         panel.remove_button.click()
     assert len(panel.freqs()) == 3
     QTest.mouseClick(panel.sliders[0], Qt.MouseButton.LeftButton, pos=panel.sliders[0].rect().center())
-    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == eq_ui.REMOVE_FEW
+    assert not panel.remove_button.isEnabled() and panel.remove_button.toolTip() == texts.REMOVE_FEW.format(count=eq_presets.MIN_BANDS)
 
 
 def test_a_typed_frequency_moves_the_band_and_the_box_keeps_the_focus(qtbot, open_panel):
@@ -311,7 +311,7 @@ def test_presets_follow_the_curve_on_other_bands_and_standard_bands_come_back(qt
     assert panel.freqs() == list(eq_presets.BANDS)
     assert panel.gains() == [round(g) for g in eq_presets.interpolate(*custom, eq_presets.BANDS)]   # the same shape
     assert panel.gains()[:3] == [0, 4, 0]                                # 45 Hz at +6: 62 Hz gets +4
-    assert not panel.standard_button.isEnabled() and panel.standard_button.toolTip() == eq_ui.STANDARD_ALREADY
+    assert not panel.standard_button.isEnabled() and panel.standard_button.toolTip() == texts.STANDARD_ALREADY
     choose(panel, 'Vocal')
     assert panel.gains() == list(eq_presets.PRESETS['Vocal'])              # the ten bands: exactly as before
 

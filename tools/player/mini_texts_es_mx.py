@@ -1,0 +1,22 @@
+"""Spanish (Mexico) texts of the mini player (and the words the Player's page shares with it): the same names and
+{fields} as ``mini_texts.py``."""
+WINDOW_TITLE = 'Minirreproductor'
+OPEN = 'Minirreproductor'
+OPEN_TIP = ('Una ventana pequeña con la canción y sus controles que se queda encima de las demás, también mientras '
+            'esta ventana está minimizada o en la bandeja.')
+NOTHING = 'No se está reproduciendo nada'
+COVER = 'Portada de la canción en reproducción'
+SONG = 'Canción en reproducción'
+ARTIST = 'Artista'
+PLAY = 'Reproducir'
+PAUSE = 'Pausa'
+PREVIOUS = 'Canción anterior'
+NEXT = 'Canción siguiente'
+VOLUME = 'Volumen'
+POSITION = 'Posición en la canción'
+TIME_PLAYED = 'Tiempo reproducido'
+LENGTH = 'Duración de la canción'
+FULL_WINDOW = 'Mostrar la ventana completa'
+CLOSE = 'Cerrar el minirreproductor'
+SHORTCUT = 'Atajo: {keys}'
+TRAY = 'Minirreproductor'

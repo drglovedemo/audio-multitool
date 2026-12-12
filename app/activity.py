@@ -8,9 +8,17 @@ from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHea
 
 from core import jobs as jobs_module
 from core import motion, theme
+from core import texts as core_texts
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.widgets import add_shortcut, button, label, set_role, tab_focus
+
+from . import texts
+
+def _state(state: str) -> str:
+    """A job's state as shown (it is kept in English: ``core.jobs.DONE`` and the others)."""
+    return core_texts.JOB_STATES.get(state, state)
+
 
 ACTIVITY_KEYS = 'Ctrl+J'        # opens and closes Activity anywhere in the window (Cmd+J on a Mac; redesign step 4)
 
@@ -27,9 +35,9 @@ class ActivityPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.tree = QTreeWidget()
-        self.tree.setAccessibleName('Jobs')
+        self.tree.setAccessibleName(texts.JOBS_NAME)
         self.tree.setRootIsDecorated(False)
-        self.tree.setHeaderLabels(['Job', 'Status', 'Progress', ''])
+        self.tree.setHeaderLabels([*texts.JOBS_COLUMNS, ''])
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
         header = self.tree.header()
@@ -51,23 +59,23 @@ class ActivityPanel(QWidget):
         manager.added.connect(self.add)
 
     def add(self, job: jobs_module.Job):
-        item = QTreeWidgetItem([job.title, job.state, '', ''])
-        item.setToolTip(0, f'{job.tool}: {job.title}')
+        item = QTreeWidgetItem([job.title, _state(job.state), '', ''])
+        item.setToolTip(0, texts.JOB_TOOLTIP.format(tool=texts.JOB_TOOLS.get(job.tool, job.tool), title=job.title))
         self.tree.insertTopLevelItem(0, item)
         bar = QProgressBar()
         bar.setRange(0, 100)
         bar.setTextVisible(False)
         bar.setProperty('role', 'thin')
-        bar.setAccessibleName(f'Progress of {job.title}')
+        bar.setAccessibleName(texts.JOB_PROGRESS_NAME.format(title=job.title))
         holder = QWidget()
         box = QHBoxLayout(holder)
         box.setContentsMargins(4, 0, 12, 0)
         box.addWidget(bar)
         self.tree.setItemWidget(item, 2, holder)
-        cancel = QPushButton('Cancel')
+        cancel = QPushButton(texts.JOB_CANCEL)
         cancel.setProperty('role', 'ghost')
-        cancel.setAccessibleName(f'Cancel job: {job.title}')
-        cancel.setToolTip(f'Cancel: {job.title}')
+        cancel.setAccessibleName(texts.JOB_CANCEL_NAME.format(title=job.title))
+        cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
         cancel.clicked.connect(job.cancel)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
@@ -85,7 +93,8 @@ class ActivityPanel(QWidget):
         item = self.items.get(job)
         if item is None:
             return
-        status = job.state if not job.message else f'{job.state} · {job.message}'
+        state = _state(job.state)
+        status = state if not job.message else texts.JOB_STATUS.format(state=state, message=job.message)
         try:
             item.setText(1, status)
         except RuntimeError:        # the window was closed while the job was still finishing
@@ -122,8 +131,8 @@ class ActivityPanel(QWidget):
         summary, details = job_text(job)
         action = None
         if isinstance(job.problem, ToolMissing) and self.open_settings is not None:
-            action = ('Open Settings', self.open_settings)
-        return show_details(self, 'Job details', summary, details, action)
+            action = (texts.JOB_OPEN_SETTINGS, self.open_settings)
+        return show_details(self, texts.JOB_DETAILS_TITLE, summary, details, action)
 
     def _context_menu(self, point):
         item = self.tree.itemAt(point)
@@ -145,7 +154,7 @@ class LogView(QPlainTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName('Log')
-        self.setAccessibleName('Technical log')
+        self.setAccessibleName(texts.LOG_NAME)
         self.setReadOnly(True)
         self.setMaximumBlockCount(5000)
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
@@ -169,17 +178,17 @@ class ActivityDrawer(QFrame):
         layout.setContentsMargins(20, 8, 20, 8)
         self.panel = ActivityPanel(manager, open_settings=open_settings)
         self.tabs = tabs = QTabWidget()
-        tabs.setAccessibleName('Activity')
+        tabs.setAccessibleName(texts.ACTIVITY)
         tabs.setDocumentMode(True)
-        tabs.addTab(self.panel, 'Jobs')
-        tabs.addTab(log_view, 'Log')
+        tabs.addTab(self.panel, texts.TAB_JOBS)
+        tabs.addTab(log_view, texts.TAB_LOG)
         corner = QWidget()
         corner_box = QHBoxLayout(corner)
         corner_box.setContentsMargins(0, 0, 0, 4)
-        cancel_all = button('Cancel all', manager.cancel_all, 'ghost')
-        cancel_all.setAccessibleName('Cancel all running jobs')
-        clear = button('Clear finished', self.panel.clear_finished, 'ghost')
-        clear.setAccessibleName('Clear finished jobs from the list')
+        cancel_all = button(texts.CANCEL_ALL, manager.cancel_all, 'ghost')
+        cancel_all.setAccessibleName(texts.CANCEL_ALL_NAME)
+        clear = button(texts.CLEAR_FINISHED, self.panel.clear_finished, 'ghost')
+        clear.setAccessibleName(texts.CLEAR_FINISHED_NAME)
         corner_box.addWidget(cancel_all)
         corner_box.addWidget(clear)
         tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
@@ -241,7 +250,7 @@ class BottomBar(QFrame):
         self.note.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.note)
         self.note.setVisible(False)                     # only once it is in the bar (docs/lessons.md)
-        self.button = button('Activity', self.toggle.emit, 'ghost', 'Show every job and the technical log.')
+        self.button = button(texts.ACTIVITY, self.toggle.emit, 'ghost', texts.ACTIVITY_TIP)
         layout.addWidget(self.button)
         manager.added.connect(self._watch)
 
@@ -278,11 +287,12 @@ class BottomBar(QFrame):
     def _show_button(self, opened: bool):
         """The button's words, and what a screen reader says instead of the ▾ sign."""
         self.button.setText(self._button_text() + ('  ▾' if opened else ''))
-        self.button.setAccessibleName(self._button_text().replace(' · ', ', ') + (', shown' if opened else ', hidden'))
+        self.button.setAccessibleName(self._button_text().replace(' · ', ', ')
+                                      + (texts.ACTIVITY_SHOWN if opened else texts.ACTIVITY_HIDDEN))
 
     def _button_text(self) -> str:
         running = len(self.manager.active())
-        return f'Activity · {running} running' if running else 'Activity'
+        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
@@ -290,7 +300,7 @@ class BottomBar(QFrame):
         if active:
             self._clear_dot()
             job = active[-1]
-            text = job.title + (f' · {job.message}' if job.message else '')
+            text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
             set_role(self.text, 'dim')
             self.bar.setVisible(True)
@@ -305,11 +315,11 @@ class BottomBar(QFrame):
             if last is self._message_after:
                 last = None
             if last is not None and last.state == jobs_module.FAILED:
-                self.text.setText(f'{last.title} failed: {last.message}')
+                self.text.setText(texts.JOB_FAILED_LINE.format(title=last.title, message=last.message))
                 set_role(self.text, 'error')
                 self._announce(('job', id(last)))
             elif last is not None and last.state == jobs_module.DONE and last.message:
-                self.text.setText(f'{last.title} · {last.message}')
+                self.text.setText(texts.JOB_RUNNING_LINE.format(title=last.title, message=last.message))
                 set_role(self.text, 'dim')
                 self._announce(('job', id(last)))
             else:
@@ -378,7 +388,7 @@ class MessagePopup(QFrame):
         self.text.setMaximumWidth(self.MAX_TEXT)
         self.text.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         layout.addWidget(self.text, 1)
-        self.button = button('Activity', self.activity.emit, 'ghost', 'Show every job and the technical log.')
+        self.button = button(texts.ACTIVITY, self.activity.emit, 'ghost', texts.ACTIVITY_TIP)
         layout.addWidget(self.button)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)

@@ -31,7 +31,7 @@ from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 from core import startlog
 from core.errors import MultitoolError
 
-from . import stream
+from . import stream, texts
 from .eq_presets import BANDS, PRESETS
 
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
@@ -43,17 +43,8 @@ MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER o
 RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count as "working again"
 RATES = (48000, 44100)          # tried when an output refuses its own sample rate
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
-NO_SCIPY = ('The equalizer could not start because the “scipy” package is not installed. Install the '
-            'app\'s requirements again (see the README), or switch the equalizer off.')
 
 FLOAT, INT16 = 'float', 'int16'
-NO_OUTPUT = ('No sound output found. Connect speakers or headphones, or choose a sound output in '
-             'your computer\'s sound settings, then press Play again.')
-DISCONNECTED = ('The sound output “{name}” was disconnected and no other one was found. Playback is paused: '
-                'connect speakers or headphones, then press Play.')
-NOT_RESPONDING = ('The sound output “{name}” stopped working. Playback is paused: press Play to try again, or '
-                  'choose another output in your computer\'s sound settings.')
-EMPTY = '“{name}” could not be played: it has no sound in it.'
 
 # Player states, as sent in 'state' events
 STOPPED, CONNECTING, PLAYING, PAUSED = 'stopped', 'connecting', 'playing', 'paused'
@@ -279,7 +270,7 @@ class Feeder:
             return
         if new is None:
             if not self.backend.has_output(self._device):
-                self._hold(DISCONNECTED.format(name=self._device.name))
+                self._hold(texts.DISCONNECTED.format(name=self._device.name))
             return                      # ours is still there: keep using it
         self._log(f'Sound output changed to {new.name}; moving playback there.')
         self._recoveries = 0
@@ -311,7 +302,7 @@ class Feeder:
         self._recoveries += 1
         if self._recoveries > MAX_RECOVERIES:
             self._log(f'{reason} It was reopened {MAX_RECOVERIES} times without success.')
-            self._hold(NOT_RESPONDING.format(name=self._device.name))
+            self._hold(texts.NOT_RESPONDING.format(name=self._device.name))
             return
         self._log(f'{reason} Reopening it ({self._recoveries} of {MAX_RECOVERIES}).')
         self._reopen()
@@ -344,7 +335,7 @@ class Feeder:
         device = self.backend.default_output()
         if device is None:
             self._close_sink()
-            raise NoSoundOutput(NO_OUTPUT)
+            raise NoSoundOutput(texts.NO_OUTPUT)
         if self._sink is not None and device.id == self._device.id:
             return
         self._close_sink()
@@ -360,8 +351,7 @@ class Feeder:
             except MultitoolError as error:
                 self._log(f'{device.name} refused {describe(fmt)}: {error}')
         if sink is None:
-            raise NoSoundOutput(f'The sound output “{device.name}” could not be opened. Choose another '
-                                f'output in your computer\'s sound settings, then press Play again.')
+            raise NoSoundOutput(texts.OUTPUT_COULD_NOT_OPEN.format(name=device.name))
         sink.set_volume(self._volume)
         self._sink, self._device, self._format = sink, device, fmt
         startlog.note('sound output open')
@@ -434,7 +424,7 @@ class Feeder:
                 self._fail(str(decoder.error))
                 return
             if self._start == 0 and self._read == 0:
-                self._fail(EMPTY.format(name=Path(str(self._path)).name))
+                self._fail(texts.EMPTY.format(name=Path(str(self._path)).name))
                 return
             self._set_position(self.position, force=True)
             self._stop_decoder()
@@ -449,7 +439,7 @@ class Feeder:
         try:
             eq = _load_eq()
         except ImportError:
-            raise MultitoolError(NO_SCIPY) from None
+            raise MultitoolError(texts.NO_SCIPY) from None
         return eq.Equalizer(self._format.rate, stream.CHANNELS, gains, freqs=self._eq_freqs, limiter=limiter)
 
     def _equalize(self, data: bytes) -> bytes:
