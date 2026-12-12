@@ -180,7 +180,10 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    `ENCODE_*` / `MEDIA_*` in `core/texts.py` (so BPM & Key and the Player get them in Spanish too). A Spanish label
    was shortened ("Muestreo (Hz)") so the format strip stays on one line at 1100 px; the page was checked by eye at
    960×600 with files loaded, MP3 and Advanced.
-4. **BPM & Key** (`tools/analyzer`).
+4. **BPM & Key** (`tools/analyzer`): **done** (v.8.4.0). Notes for the next tools: the BPM range combo box keeps the saved
+   name as item data (`RANGE_NAMES` only changes the shown words); a key stays "A minor" in `Result.key` and
+   `logic.shown_key` / `texts.KEY_MODES` translate it where it is shown, copied or saved; Copy and the CSV file follow
+   the language (`CSV_HEADER`), unlike Library's export report.
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
    messages).
 6. **Activity, messages and tray** (`app/activity.py`, the bottom bar and pop-up messages, `app/window.py`'s remaining

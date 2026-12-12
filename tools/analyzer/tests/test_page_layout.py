@@ -13,13 +13,13 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
 from core.widgets import TagDelegate
-from tools.analyzer import logic, ui
+from tools.analyzer import logic, texts, ui
 
 pytestmark = pytest.mark.gui
 
 
 @pytest.fixture
-def tab(qtbot, isolated_settings, monkeypatch):
+def tab(in_language, qtbot, isolated_settings, monkeypatch):      # every test runs in English and in Spanish
     monkeypatch.setattr(QMessageBox, 'information', lambda *a, **k: None)
     monkeypatch.setattr(ui.AnalyzerTab, 'analyze', lambda self, ids: None)       # rows only; results are made up
     widget = ui.AnalyzerTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
@@ -56,17 +56,17 @@ def test_bpm_range_sits_on_the_right_of_the_toolbar(tab):
 
 def test_results_show_tags_and_unsure_tempos_in_the_warning_colour(qtbot, listed):
     tab = listed
-    assert tab.start_button.text() == 'Analyze 4 songs'
+    assert tab.start_button.text() == texts.ANALYZE_COUNT.format(count=4)
     assert not tab.copy_button.isEnabled() and not tab.save_button.isEnabled()      # dimmed: nothing to copy yet
     entries = list(tab.entries.values())
     tab._show_result(entries[0].id, result(entries[0].path, 128, '8A'))
     tab._show_result(entries[1].id, result(entries[1].path, 150, '12A', alternative=75))
     assert tab.copy_button.isEnabled() and tab.save_button.isEnabled()
-    assert tab.start_button.text() == 'Analyze 2 songs'
+    assert tab.start_button.text() == texts.ANALYZE_COUNT.format(count=2)
     sure, unsure = (next(s for s in tab.table.songs() if s.payload is e) for e in entries[:2])
     assert sure.foreground(ui.BPM).color() == QColor(theme.TEXT)
     assert unsure.foreground(ui.BPM).color() == QColor(theme.WARNING)
-    assert unsure.foreground(ui.NOTES).color() == QColor(theme.WARNING) and 'Could also be 75' in unsure.text(ui.NOTES)
+    assert unsure.foreground(ui.NOTES).color() == QColor(theme.WARNING) and texts.NOTE_ALSO_BPM.format(bpm=75) in unsure.text(ui.NOTES)
     assert isinstance(tab.table.itemDelegateForColumn(ui.CAMELOT), TagDelegate)
     qtbot.wait(20)
     image = tab.table.viewport().grab().toImage()
@@ -79,7 +79,7 @@ def test_results_show_tags_and_unsure_tempos_in_the_warning_colour(qtbot, listed
     assert any(abs(c.red() - edge.red()) + abs(c.green() - edge.green()) + abs(c.blue() - edge.blue()) < 20
                for c in outline)                                  # the tag's outline
     tab.table.songs()[2].setSelected(True)
-    assert tab.start_button.text() == 'Analyze 1 selected song'
+    assert tab.start_button.text() == texts.ANALYZE_SELECTED.format(count=1)
     assert tab.table.headerItem().text(ui.CAMELOT) == 'Camelot'
     assert sure.text(ui.CAMELOT) == '8A' and sure.textAlignment(ui.CAMELOT) in (0, int(Qt.AlignmentFlag.AlignLeft))
 
