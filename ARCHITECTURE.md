@@ -252,7 +252,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   without asking; never merge a red run. Doc-only changes merge without waiting for the run.
 - **The repository is public on purpose** (owner's decision, 12 December 2026): GitHub gives public projects unlimited
   Actions testing time, and a private one ran out of minutes after a big day's work. Self-update also reads the releases
-  list without signing in. So: **never commit secrets or personal data** (`.gitignore` covers `.env`, `HANDOFF.md`).
+  list without signing in. So: **never commit secrets or personal data** (`.gitignore` covers `.env`, `HANDOFF.md`;
+  no email, user names or home paths in files or commit messages; commits use the GitHub no-reply address).
   Licence: **GPL-3.0-or-later** (`LICENSE`; `THIRD-PARTY-NOTICES.md`; both are shipped inside the packaged app by
   `packager/recipe.py` `licence_datas()`). mutagen is GPL-2.0-or-later, which is why the app is GPL.
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest

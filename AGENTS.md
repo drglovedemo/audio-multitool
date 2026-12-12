@@ -37,3 +37,8 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   release hold are all done, merged and released (v.8.4.0, v.8.4.1). Work now follows the normal Git and Releases rules above.
 - **The repository is public on purpose** (owner's decision, 12 December 2026; GitHub's testing time is unlimited for public
   projects). Never commit secrets or personal data. Licence GPL-3.0-or-later (`LICENSE`, `THIRD-PARTY-NOTICES.md`).
+- **Privacy (owner's decision, 12 December 2026, after cleaning personal data out of the history):** never write the
+  owner's email address, Windows or Mac user name, full home paths (write `%USERPROFILE%\…` or `~/…` instead), computer
+  or Wi-Fi names, real IP addresses, tokens or keys into tracked files, commit messages, tags or release notes. Commits
+  use the GitHub no-reply address `225033606+drglovedemo@users.noreply.github.com` (set in this repo's git config):
+  check `git config user.email` shows it before the first commit of a session.
