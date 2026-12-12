@@ -50,9 +50,10 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Settings page (every group, row, note, button, tooltip, screen-reader name; Run tests and its messages, `app/selftest.py`) | `app/texts.py` |
 | Updates (Settings → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
 | Sidebar page names (and each page's heading), the title bar's window buttons, Restart now | `app/texts.py` |
+| Download tool (page, Download as album and SoundCloud artwork windows, row statuses, summary line, yt-dlp problem explanations, sidebar tooltip) | `tools/downloader/texts.py` |
 | File problems (`core/errors.py`), "program not found / cannot start / failed" (`core/proc.py`), the shared widgets' few words (`core/widgets.py`: fold-out states, "Shortcut:", the file-not-found message) | `core/texts.py` |
 
-**Still English** (later sessions, section 6): every tool page and its popups, the Activity panel, the bottom bar's own
+**Still English** (later sessions, section 6): every other tool page and its popups, the Activity panel, the bottom bar's own
 messages ("Ready", "Unexpected error…"), the tray menu, the window's close question, the tool descriptions in the
 sidebar tooltips. Some Settings texts already use the Spanish names those will get (Actividad → Registro, Salir in
 the tray menu): keep them when translating those parts.
@@ -150,7 +151,11 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
 ```
 
 
-1. **Download** (`tools/downloader`: ui.py, album_ui.py, artwork_ui.py, logic.py messages, tool description).
+1. **Download** (`tools/downloader`: ui.py, album_ui.py, artwork_ui.py, logic.py messages, tool description): **done**
+   (v.8.4.0). Notes for the next tools: the row statuses are texts the code compares (every variant starts with one
+   word, e.g. `STATUS_DONE`, so `startswith` works in both languages); `Item.status` defaults come from a
+   `default_factory`; a table the code looked up by English text (yt-dlp problems) is keyed instead (`logic.ERRORS` →
+   `texts.ERRORS[key]`); `in_language` is now a fixture in the root `conftest.py`.
 2. **Library & Tags** (`tools/library`: ui.py, export_ui.py, logic.py; the shared Details window `core/details.py` and
    album form `core/album_form.py` if not done before).
 3. **Convert** (`tools/converter`; `core/encode.py` messages shown on the page).

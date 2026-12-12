@@ -16,7 +16,8 @@ from core import language, programs
 from core.language import Plural
 
 # Every texts module translated so far (docs/translation.md lists the ones still to come).
-TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts']
+TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts',
+                'tools.downloader.texts']
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
@@ -26,6 +27,9 @@ SAME_IN_SPANISH = {
     "app.setup.texts.UNIT_NAMES['deno']",
     'app.setup.texts.REASON_HTTP',          # "error 404" is Spanish too
     'app.update.texts.LOG_HELPER_LINE',     # only the helper's own line, indented
+    'tools.downloader.texts.MODE_AUDIO',    # Audio and Video are the same words in Spanish
+    'tools.downloader.texts.MODE_VIDEO',
+    'tools.downloader.texts.YTDLP_SAYS',    # only the program's name and its own line
 }
 
 

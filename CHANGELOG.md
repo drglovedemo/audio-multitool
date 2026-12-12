@@ -35,6 +35,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - The Windows title bar uses the system's animations when you minimize, maximize, or restore the window.
 - Press F11 on Windows for fullscreen. The page fades into place when you enter or leave, and the window returns to
   its previous size when you leave. The fade follows Settings → Animations and the system's reduced-motion setting.
+- The Download page is in Spanish too: its buttons, menus, the list's columns and row statuses, the summary line,
+  the playlist question, the Download as album window, the SoundCloud artwork window, the plain explanations of
+  download problems (private video, sign-in from the browser…) and the tool's tooltip in the sidebar.
+- The app icon on a Mac was drawn too big: the dark square filled the whole icon, while macOS leaves an empty
+  margin round every icon. It now has the usual margin in the Dock and in the app's icon file (Windows is unchanged).
+  Remake the Mac app (`python -m app.shortcut`) to get the new icon file.
 
 ## v.8.3.0 — 11 December 2026
 
