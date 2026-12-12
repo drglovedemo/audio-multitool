@@ -197,6 +197,15 @@ TOOL_LOAD_FAILED = 'The “{name}” tool could not be loaded. The other tools s
 NAV_MORE = 'More'                                   # the ▾ next to a sidebar entry that has no menu name of its own
 NAV_MORE_NAME = '{title}: {what}'
 READY = 'Ready'
+# Settings file problems (core.settings.Settings.problem), shown once after start-up
+SETTINGS_DAMAGED = ('Your settings file was damaged, so Audio Multitool started with the standard settings. '
+                    'The old file was kept as “{name}” in the same folder.')
+SETTINGS_DAMAGED_NOT_KEPT = ('Your settings file was damaged and could not be set aside, so Audio Multitool started '
+                             'with the standard settings and will not save changes this time. Close the app and '
+                             'check the file “{name}”.')
+SETTINGS_UNREADABLE = ('Your settings file could not be read right now (another program may be using it), so '
+                       'Audio Multitool started with the standard settings and will not save changes this time. '
+                       'Close the app and open it again.')
 FILES_NO_TOOL = 'That tool is not available, so the files were not added.'
 FILES_NOT_ADDED = 'The files could not be added (the technical log under Activity says why).'
 PLAYER_UNAVAILABLE_SONG = 'The Player is not available, so the song cannot be played.'

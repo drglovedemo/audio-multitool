@@ -10,6 +10,7 @@ import copy
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 from . import system
@@ -63,19 +64,57 @@ class Settings:
         self._lock = threading.RLock()
         self._data = copy.deepcopy(DEFAULTS)
         self._listeners = []
+        self.problem: tuple[str, Path | None, str] | None = None   # set by load(), see there
+        self._hold_saves = False
         self.load()
 
     def load(self):
+        """Read settings.json. A file that is damaged (not valid settings) is moved aside as
+        ``settings.broken-<date>.json`` and the standard settings are used, so the next save does not destroy it;
+        ``problem`` then says what happened (the window shows it once). A file that cannot be read right now (in use,
+        no permission) is left as it is and is not written over during this run."""
         with self._lock:
+            self.problem = None
+            self._hold_saves = False
             try:
-                saved = json.loads(self.path.read_text('utf-8'))
-                if isinstance(saved, dict):
-                    self._data = _merge(DEFAULTS, saved)
-            except (OSError, ValueError):
+                raw = self.path.read_bytes()
+            except FileNotFoundError:           # first start: nothing saved yet
+                return
+            except OSError as error:
                 self._data = copy.deepcopy(DEFAULTS)
+                self._hold_saves = True
+                self.problem = ('unreadable', None, str(error))
+                return
+            try:
+                saved = json.loads(raw.decode('utf-8'))
+                if not isinstance(saved, dict):
+                    raise ValueError('settings.json does not hold a list of settings')
+            except ValueError as error:         # includes bad text encoding
+                self._data = copy.deepcopy(DEFAULTS)
+                self.problem = ('damaged', self._move_aside(), str(error))
+                return
+            self._data = _merge(DEFAULTS, saved)
+
+    def _move_aside(self) -> Path | None:
+        """Keep a damaged settings file under a new name next to it; None if even that failed."""
+        stamp = time.strftime('%Y%m%d-%H%M%S')
+        for number in range(100):
+            suffix = '' if number == 0 else f'-{number + 1}'
+            target = self.path.with_name(f'{self.path.stem}.broken-{stamp}{suffix}{self.path.suffix}')
+            if target.exists():
+                continue
+            try:
+                os.replace(self.path, target)
+                return target
+            except OSError:
+                break
+        self._hold_saves = True             # could not keep a copy: do not write over the damaged file
+        return None
 
     def save(self):
         with self._lock:
+            if self._hold_saves:            # the saved file could not be read or kept: leave it alone
+                return
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_suffix('.tmp')
             temp.write_text(json.dumps(self._data, indent=2, ensure_ascii=False), 'utf-8')
