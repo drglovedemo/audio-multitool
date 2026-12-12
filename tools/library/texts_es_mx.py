@@ -1,0 +1,306 @@
+"""Spanish (Mexico) texts of the Library & Tags tool: the same names and {fields} as ``texts.py`` (glossary and style:
+docs/translation.md section 5)."""
+from core.language import Plural
+
+TOOL_NAME = 'Biblioteca y etiquetas'
+
+# ----- the sidebar tooltip -----
+DESCRIPTION = ('Edita etiquetas y portadas (se guardan como copias), numera y reordena canciones, '
+               'y exporta para Apple Music o Spotify.')
+
+# ----- table: column headers and the editor's field names (by key) -----
+FIELD_LABELS = {'title': 'Título', 'artist': 'Artista', 'album': 'Álbum', 'album_artist': 'Artista álbum',
+                'track': 'Pista', 'disc': 'Disco', 'date': 'Año', 'genre': 'Género', 'comment': 'Comentario',
+                'explicit': 'Explícito'}
+COLUMN_EXTRA = {'file': 'Archivo', 'cover': 'Portada', 'format': 'Formato', 'status': 'Estado'}
+EXPLICIT_NAMES = {'Explicit': 'Explícito', 'Clean': 'Limpio'}
+NONE_TEXT = '(ninguno)'
+MIXED_TEXT = 'Varios valores — sin cambios'
+NOT_APPLICABLE = 'n/d'
+NOT_APPLICABLE_WMA = 'n/d (WMA)'
+TRACKS_NAME = 'Canciones'
+
+# ----- track statuses and cover labels -----
+STATUS_SAVED = 'Guardado'
+STATUS_SAVED_TAGGED = 'Guardado en Tagged'
+STATUS_FAILED = 'Falló'
+STATUS_UNSAVED = 'Sin guardar'
+COVER_REMOVED = 'Quitada'
+COVER_NEW = 'Nueva'
+COVER_YES = 'Sí'
+COVER_YES_COUNT = 'Sí ({count})'
+
+# ----- counts -----
+TRACKS_COUNT = Plural('{count} canción', '{count} canciones')
+SELECTED_COUNT = Plural('{count} elegida', '{count} elegidas')
+UNSAVED_COUNT = Plural('{count} sin guardar', '{count} sin guardar')
+FAILED_COUNT = Plural('{count} fallida', '{count} fallidas')
+IN_THE_LIST = Plural('{count} en la lista.', '{count} en la lista.')
+
+# ----- toolbar -----
+ADD_FILES = 'Agregar archivos…'
+ADD_FOLDER = 'Agregar carpeta…'
+ADD_FOLDER_TIP = 'Agrega todos los archivos de audio de la carpeta y de sus subcarpetas.'
+REMOVE = 'Quitar'
+REMOVE_TIP = 'Quita de la lista los archivos seleccionados (tecla Supr). No se borra nada.'
+CLEAR = 'Vaciar'
+CLEAR_TIP = 'Vacía la lista. No se borra nada.'
+SORT_BY_ALBUM = 'Ordenar por álbum'
+SORT_BY_ALBUM_TIP = ('Artista del álbum, álbum, disco y luego número de pista (o el número al inicio del nombre '
+                     'del archivo).')
+REORDER = 'Reordenar'
+REORDER_TIP = ('Arrastra las filas (o presiona {key}+Arriba/Abajo) para cambiar el orden. Los números de pista lo '
+               'siguen: cada álbum se numera 1, 2, 3… en el orden mostrado.')
+COLUMNS_BUTTON = 'Columnas…'
+COLUMNS_TIP = ('Muestra u oculta columnas (también: clic derecho en los títulos de las columnas). Todos los '
+               'campos siguen en el editor de abajo.')
+EMPTY_HINT = 'Agrega archivos o una carpeta — o suéltalos en cualquier parte de esta ventana.'
+
+# ----- the editor -----
+EDITING = Plural('Editando {count} canción', 'Editando {count} canciones')
+SELECT_SONGS = 'Selecciona canciones para editar'
+NOT_SAVED_YET = '· {count} sin guardar'
+CHANGES_KEPT = '· los cambios se conservan hasta que guardes'
+NUMBER_TRACKS = 'Numerar pistas'
+NUMBER_TRACKS_TIP = 'Las filas seleccionadas, de arriba abajo, se numeran como pista 1, 2, 3…'
+REVERT = 'Deshacer'
+REVERT_TIP = ('Descarta todas las ediciones sin guardar de las canciones seleccionadas: todos los campos, la '
+              'portada y Borrar metadatos. Los archivos ya guardados no cambian.')
+CLEAR_META = 'Borrar metadatos…'
+GENRE_PRESETS_NAME = 'Géneros comunes'
+GENRE_PRESETS_TIP = 'Géneros…: elige un género común.'
+EXPLICIT_TIP = ('Marca Explícito / Limpio. M4A guarda la marca de Apple; MP3, FLAC, Ogg, WAV y AIFF guardan la '
+                'etiqueta de advertencia de iTunes. WMA no puede guardarla.')
+EDITED_TIP = 'Editado, sin guardar todavía'
+EDITED_NAME = ', editado, sin guardar'
+MULTIPLE_NAME = ', varios valores'
+KEEP_INDIVIDUAL = 'Conservar valores individuales'
+KEEP_INDIVIDUAL_TIP = 'Conservar valores individuales: devuelve a cada canción su propio valor en este campo.'
+
+# ----- the cover beside the editor -----
+COVER = 'Portada'
+NO_TRACK_SELECTED = 'Ninguna canción seleccionada'
+SET_COVER = 'Elegir…'
+SET_COVER_TIP = 'Elige un JPEG o PNG para las canciones seleccionadas.'
+REMOVE_COVER = 'Quitar'
+REMOVE_COVER_TIP = 'Quita la portada de las canciones seleccionadas.'
+READING_COVER = 'Leyendo la portada…'
+COVER_REMOVED_CAPTION = 'Se quitará la portada'
+COVER_NEW_CAPTION = 'Portada nueva (sin guardar)'
+COVER_EMBEDDED_CAPTION = 'Portada incrustada'
+NO_COVER = 'Sin portada'
+PREVIEW_UNAVAILABLE = 'Vista previa no disponible'
+PREVIEW_UNAVAILABLE_BOX = 'Vista previa\nno disponible'
+FIRST_TRACK = 'Primera canción seleccionada: {caption}'
+
+# ----- the bottom row -----
+PLAY = 'Reproducir'
+PLAY_TIP = ('Reproduce las canciones seleccionadas en el Reproductor (clic derecho para Agregar a la cola). '
+            'Reproduce el archivo como está guardado en el disco, sin las ediciones sin guardar.')
+SEND_TO_CONVERT = 'Enviar a Convertir'
+SEND_TO_CONVERT_TIP = 'Abre los archivos seleccionados (o todos) en Convertir.'
+EXPORT_FOR = 'Exportar para'
+EXPORT_FOR_TIP = 'Exporta los archivos seleccionados (o todos) para Apple Music o Spotify.'
+EXPORT_APPLE_TIP = ('Guarda tus cambios y luego pide un nombre de carpeta, una portada y Explícito.\n'
+                    'Crea .m4a AAC de 256 kbps (los archivos AAC se copian sin recodificar) en una carpeta nueva '
+                    'dentro de “Apple Export”. Usa los archivos seleccionados (o todos).')
+EXPORT_SPOTIFY_TIP = ('Guarda tus cambios y luego pide un nombre de carpeta, una portada y Explícito.\n'
+                      'Crea MP3 de 320 kbps (los archivos MP3 se copian sin recodificar), con etiquetas ID3v2.3 y '
+                      'una portada JPEG cuadrada, en una carpeta nueva dentro de “Spotify Export”.\n'
+                      'Usa los archivos seleccionados (o todos).')
+CANCEL = 'Cancelar'
+SAVE_SELECTED = 'Guardar selección'
+SAVE_ALL = 'Guardar todos los cambios'
+SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
+
+# ----- the list's right-click menu -----
+MENU_PLAY = 'Reproducir'
+MENU_QUEUE = 'Agregar a la cola'
+MENU_REVEAL = 'Mostrar en {manager}'
+MENU_REMOVE = 'Quitar de la lista'
+
+# ----- adding files -----
+ADD_AUDIO_FILES = 'Agregar archivos de audio'
+ADD_FOLDER_TITLE = 'Agregar todos los archivos de audio de esta carpeta (y sus subcarpetas)'
+AUDIO_FILES = 'Archivos de audio'
+ALL_FILES = 'Todos los archivos'
+JOB_READ = Plural('Leer {count} elemento', 'Leer {count} elementos')
+READING_OF = 'Leyendo {number} de {total}'
+READ_DONE = Plural('Se leyó {count} archivo', 'Se leyeron {count} archivos')
+READ_DONE_SKIPPED = Plural('Se leyó {count} archivo, se omitieron {skipped}',
+                           'Se leyeron {count} archivos, se omitieron {skipped}')
+READING_TAGS = 'Leyendo etiquetas…'
+ADD_CANCELLED = 'Se canceló la carga de archivos. No se agregó nada.'
+ADD_FAILED = 'Falló la carga de archivos: {reason} (Actividad → Detalles… tiene más).'
+UNKNOWN_PROBLEM = 'problema desconocido'
+SKIPPED_TITLE = 'Archivos omitidos'
+SKIPPED_BODY = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
+SKIPPED_MORE = '\n…y {count} más'
+SKIP_NOT_FOUND = '{name} (no se encontró)'
+SKIP_UNSUPPORTED = '{name} (tipo no compatible)'
+SKIP_REASON = '{name} ({reason})'
+
+# ----- removing, clearing, ordering -----
+REMOVE_TITLE = 'Quitar de la lista'
+REMOVE_CONFIRM = Plural('{count} de estas tiene cambios sin guardar. ¿Quitarla de todos modos? No se borran '
+                        'archivos del disco.',
+                        '{count} de estas tienen cambios sin guardar. ¿Quitarlas de todos modos? No se borran '
+                        'archivos del disco.')
+CLEAR_TITLE = 'Vaciar la lista'
+CLEAR_CONFIRM = ('¿Descartar los cambios sin guardar de etiquetas y portadas, y vaciar la lista? '
+                 'No se borran archivos del disco.')
+CLEARED = 'Se vació la lista. No se borró ningún archivo.'
+REORDER_ON = ('Modo reordenar: arrastra las filas seleccionadas, o presiona {key}+Arriba/Abajo. '
+              'Las canciones se mueven dentro de su carpeta. Los números de pista las siguen.')
+REORDER_OFF = 'Modo reordenar desactivado.'
+CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (o entre las que se agregaron '
+               'una por una).')
+
+# ----- editing -----
+NUMBERED = 'Se numeraron {count} canción(es). Guarda para escribir los números.'
+CLEAR_META_TITLE = 'Borrar metadatos'
+CLEAR_META_CONFIRM = ('¿Borrar TODOS los metadatos de {count} canción(es) seleccionada(s)?\n\nSe quitan los '
+                      'títulos, los artistas, las marcas de Explícito, las portadas y todas las demás etiquetas. '
+                      'El audio se conserva.\n\nNo pasa nada hasta que hagas clic en Guardar, y tus originales '
+                      'nunca se modifican.')
+CLEAR_META_QUEUED = 'Borrado de metadatos pendiente para {count} canción(es). Haz clic en Guardar para aplicarlo.'
+CHOOSE_COVER_ART = 'Elegir portada'
+COVER_FILTER = 'Imágenes (*.jpg *.jpeg *.png)'
+COVER_ART_TITLE = 'Portada'
+COVER_QUEUED = 'Portada pendiente para {count} canción(es). Guarda (o exporta) para usarla.'
+
+# ----- saving -----
+NOTHING_TO_SAVE = 'No hay nada que guardar.'
+JOB_SAVE = 'Guardar {count} archivo(s)'
+SAVE_PROGRESS = 'Guardados {done} de {total}: {name}'
+SAVE_DONE = 'Guardados {count}'
+SAVE_DONE_FAILED = 'Guardados {count}, {failed} fallidos'
+SAVING = 'Guardando {count} archivo(s)…'
+SAVE_STOPPED = ('Se canceló el guardado o falló después de {count} archivo(s); los archivos que aún no se '
+                'guardaron conservan sus ediciones.')
+SAVE_RESULT = ('Se guardaron {done} de {total} archivo(s) en “{folder}” (o se actualizaron los archivos '
+               'propios de la app). {failed} fallaron.')
+EXPORT_SAVE_FAILED_TITLE = 'Algunos cambios no se guardaron'
+EXPORT_SAVE_FAILED = ('Estos archivos no se pudieron guardar, así que no se exportarán:\n\n{errors}\n\n'
+                      '¿Exportar los demás archivos?')
+SAVE_ERRORS_TITLE = 'Errores al guardar'
+SAVE_ERRORS = 'Estos archivos NO se guardaron:\n\n{errors}'
+
+# ----- exporting (the page's side of it) -----
+ADD_FILES_FIRST = 'Primero agrega algunos archivos.'
+EXPORT_CANCELLED_EDITS = Plural('Se canceló la exportación para {target}. No se guardó nada; tu {count} edición '
+                                'sin guardar sigue aquí.',
+                                'Se canceló la exportación para {target}. No se guardó nada; tus {count} ediciones '
+                                'sin guardar siguen aquí.')
+EXPORT_CANCELLED = 'Se canceló la exportación para {target}. No se guardó nada.'
+EXPORT_STOPPED = 'Se detuvo la exportación para {target}: ninguno de los archivos marcados se pudo guardar.'
+EXPORT_JOB = 'Exportación para {target}: {name} ({count})'
+EXPORT_PROGRESS = '{number} de {total}: {name}'
+EXPORT_DONE = 'Exportados {count}'
+EXPORT_DONE_FAILED = 'Exportados {count}, {failed} fallidos'
+EXPORTING = 'Exportando {count} archivo(s) para {target} a “{name}”…'
+EXPORT_CANCELLED_EARLY = 'Se canceló la exportación para {target} antes de terminar algún archivo.'
+EXPORT_FAILED = 'Falló la exportación para {target}: {reason}'
+EXPORT_CANCELLED_RESULT = ('Se canceló la exportación para {target}: {done} exportados a “{where}”, {failed} '
+                           'fallidos, {left} sin exportar. Informe: {report}')
+EXPORT_RESULT = '{target}: {done} exportados a “{where}”, {failed} fallidos. Informe: {report}'
+BOX_TITLE = 'Exportación para {target}'
+BOX_TITLE_CANCELLED = 'Exportación para {target} cancelada'
+BOX_CANCELLED = 'Cancelada. {done} archivo(s) se terminaron y se conservan en “{where}”; {left} no se exportaron.'
+BOX_DONE = 'Se exportaron {done} archivo(s) a “{where}”.'
+BOX_FAILED = '{count} fallaron:'
+BOX_SPOTIFY_EXPLICIT = ('Se escribió la etiqueta Explícito, pero Spotify no muestra la insignia E en archivos '
+                        'locales.')
+OPEN_EXPORT_FOLDER = 'Abrir carpeta de la exportación'
+OPEN_REPORT = 'Abrir informe'
+
+# ----- Play, Send to Convert, closing -----
+SELECT_TO_PLAY = 'Primero selecciona las canciones que quieres reproducir.'
+PLAY_UNSAVED = Plural('Se reproduce el archivo guardado; no incluye {count} edición sin guardar.',
+                      'Se reproduce el archivo guardado; no incluye {count} ediciones sin guardar.')
+UNSAVED_EDITS_TITLE = 'Ediciones sin guardar'
+UNSAVED_FOR_CONVERT = Plural('{count} de las canciones por convertir tiene ediciones sin guardar. Convertir '
+                             'trabaja con los archivos del disco, así que esas ediciones solo se incluyen si se '
+                             'guardan antes.',
+                             '{count} de las canciones por convertir tienen ediciones sin guardar. Convertir '
+                             'trabaja con los archivos del disco, así que esas ediciones solo se incluyen si se '
+                             'guardan antes.')
+SAVE_AND_SEND = 'Guardar ediciones y enviar'
+SEND_SAVED = 'Enviar archivos guardados'
+SENT_TO_CONVERT = Plural('Se enviaron {total} archivo(s) a Convertir tal como están en el disco; no incluye '
+                         '{count} edición sin guardar.',
+                         'Se enviaron {total} archivo(s) a Convertir tal como están en el disco; no incluye '
+                         '{count} ediciones sin guardar.')
+UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
+CLOSE_CONFIRM = Plural('{count} archivo(s) de Biblioteca y etiquetas tiene cambios sin guardar. ¿Cerrar de todos '
+                       'modos?',
+                       '{count} archivo(s) de Biblioteca y etiquetas tienen cambios sin guardar. ¿Cerrar de todos '
+                       'modos?')
+
+# ----- the Export for Apple Music / Spotify window -----
+EXPORT_WINDOW_TITLE = 'Exportar para {target}'
+NAME_HEADING = 'Nombre del álbum o de la carpeta'
+NAME_PLACEHOLDER = 'Nombre de la carpeta nueva para esta exportación'
+TRACKS_HEADING = 'Canciones'
+TRACKS_SELECTED = Plural('{count} de {total} canción seleccionada', '{count} de {total} canciones seleccionadas')
+SELECT_ALL = 'Marcar todas'
+SELECT_ALL_NAME = 'Marcar todas las canciones para exportar'
+SELECT_NONE = 'Desmarcar todas'
+SELECT_NONE_NAME = 'Desmarcar todas las canciones para exportar'
+TRACKS_TO_EXPORT_NAME = 'Canciones para exportar'
+TRACKS_TO_EXPORT_TIP = ('Se exportan las canciones marcadas, en este orden (cambia el orden en la lista de '
+                        'atrás).')
+COVER_OPTIONAL = 'Portada (opcional)'
+MARK_EXPLICIT = 'Marcar como explícito'
+CHECKING_FILES = 'Revisando los archivos…'
+PREVIEW_NAME = 'Qué hará la exportación'
+FORMAT_LINE = 'Formato: {format}'
+EXPORT_BUTTON = 'Exportar para {target}'
+SAVE_AND_EXPORT = 'Guardar ediciones y exportar'
+SAVED_IN = 'Se guardará en una carpeta nueva: {path}'
+SAVED_IN_EXISTS = '  (“{name}” ya existe, así que se crea una carpeta nueva junto a ella)'
+EVERY_EXPORT = 'Cada exportación tiene su propia carpeta nueva en {parent}'
+NO_ALBUM_TAG = '{count} canción(es) no tienen etiqueta de álbum: reciben este nombre como álbum.'
+TICKED_UNSAVED = ('{count} canción(es) marcada(s) tienen ediciones sin guardar. Se guardan (en “{folder}”, o en '
+                  'la copia propia de la app) al exportar; las canciones sin marcar no se guardan. Cancelar no '
+                  'guarda nada.')
+FORMATS = {
+    'apple': 'AAC de 256 kbps .m4a (los archivos AAC se copian sin recodificar)',
+    'spotify': 'MP3 de 320 kbps, etiquetas ID3v2.3, una portada cuadrada (los archivos MP3 se copian sin '
+               'recodificar)',
+}
+COVER_NOTES = {
+    'apple': 'Se incrusta en cada canción exportada. Sin portada, cada canción conserva la suya.',
+    'spotify': 'Se incrusta en cada canción exportada, recortada a un cuadrado central de máximo 1000 px. '
+               'Sin portada, cada canción conserva la suya.',
+}
+EXPLICIT_TIPS = {
+    'apple': 'Sin marcar: cada canción conserva su propio ajuste de Explícito. Apple Music muestra la insignia E.',
+    'spotify': 'Sin marcar: cada canción conserva su propio ajuste de Explícito. La etiqueta se escribe para otros '
+               'reproductores, pero Spotify nunca muestra la insignia E en archivos locales.',
+}
+
+# ----- the export preview -----
+PREVIEW_ALL_COPIED = Plural('Todo ya es {kind} ({count}): se copia tal cual y conserva su calidad actual (los '
+                            '{bitrate} kbps no se aplican).',
+                            'Todo ya es {kind} ({count}): se copia tal cual y conserva su calidad actual (los '
+                            '{bitrate} kbps no se aplican).')
+PREVIEW_SOME_COPIED = Plural('{copied} de {total} ya son {kind}: se copian tal cual y conservan su calidad '
+                             'actual. El resto ({count}) pasa a {kind} de {bitrate} kbps.',
+                             '{copied} de {total} ya son {kind}: se copian tal cual y conservan su calidad '
+                             'actual. El resto ({count}) pasa a {kind} de {bitrate} kbps.')
+PREVIEW_NOT_CARRIED = 'No se conservan (no tienen lugar en la exportación): {listed}.'
+PREVIEW_SONGS = Plural('{name} ({count} canción)', '{name} ({count} canciones)')
+
+# ----- messages logic.py raises -----
+NO_LONGER_EXISTS = '{name} ya no existe.'
+COVER_CHECK_FAILED = '{name}: falló la revisión de la portada ({found} imagen(es), se esperaba {expected}).'
+AUDIO_CHANGED = '{name}: el audio cambió al escribir las etiquetas, así que no se guardó nada.'
+COVER_UNREADABLE = 'No se pudo leer la imagen de la portada.'
+NO_AUDIO_STREAM = '{name}: no se encontró ninguna pista de audio.'
+WRONG_CODEC = '{name}: la salida es {found}, no {expected}.'
+LENGTH_CHANGED = ('{name}: la duración decodificada cambió ({before:.3f} s → '
+                  '{after:.3f} s), así que se descartó la exportación.')
+WRONG_COVER_COUNT = '{name}: se esperaba {expected} portada(s), pero hay {found}.'
+NOT_ID3V23 = '{name}: las etiquetas no se escribieron como ID3v2.3.'
+NAME_THE_FOLDER = 'Ponle un nombre a la carpeta de la exportación.'

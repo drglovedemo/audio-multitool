@@ -7,11 +7,11 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QFileDialog, QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
+from . import texts
 from .widgets import button, label
 
 COVER_SIZE = 120
 SQUARE_MAX = 1000     # px: the largest square cover a Spotify export writes (library.logic.COVER_MAX)
-IMAGE_FILTER = 'Images (*.jpg *.jpeg *.png *.webp *.bmp *.gif);;All files (*.*)'
 
 
 class CoverPicker(QFrame):
@@ -31,8 +31,8 @@ class CoverPicker(QFrame):
         row = QHBoxLayout(self)
         row.setContentsMargins(12, 10, 12, 10)
         row.setSpacing(14)
-        self.preview = QLabel('No cover')
-        self.preview.setAccessibleName(f'{title}: no cover chosen')
+        self.preview = QLabel(texts.NO_COVER)
+        self.preview.setAccessibleName(texts.NO_COVER_NAME.format(title=title))
         self.title = title
         self.preview.setFixedSize(COVER_SIZE, COVER_SIZE)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -42,11 +42,11 @@ class CoverPicker(QFrame):
         self.note = label(note, 'dim', wrap=True)
         side.addWidget(self.note)
         buttons = QHBoxLayout()
-        choose = button('Choose cover…', self.choose_cover)
-        choose.setAccessibleName(f'Choose a cover image: {title}')
+        choose = button(texts.CHOOSE_COVER, self.choose_cover)
+        choose.setAccessibleName(texts.CHOOSE_COVER_NAME.format(title=title))
         buttons.addWidget(choose)
-        self.remove_button = button('Remove', self.remove_cover, 'ghost')
-        self.remove_button.setAccessibleName(f'Remove the chosen cover: {title}')
+        self.remove_button = button(texts.REMOVE_COVER, self.remove_cover, 'ghost')
+        self.remove_button.setAccessibleName(texts.REMOVE_COVER_NAME.format(title=title))
         self.remove_button.setEnabled(False)
         buttons.addWidget(self.remove_button)
         buttons.addStretch()
@@ -59,22 +59,22 @@ class CoverPicker(QFrame):
         row.addLayout(side, 1)
 
     def choose_cover(self):
-        path, _ = QFileDialog.getOpenFileName(self, 'Choose the cover', '', IMAGE_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, texts.CHOOSE_COVER_TITLE, '', texts.IMAGES_FILTER)
         if not path:
             return
         try:
             data = Path(path).read_bytes()
         except OSError as error:
-            self._refuse(f'Couldn’t read “{Path(path).name}” ({error.strerror or error}).')
+            self._refuse(texts.COVER_UNREADABLE.format(name=Path(path).name, reason=error.strerror or error))
             return
         self.set_cover(data, Path(path).name)
 
-    def set_cover(self, data: bytes, name: str = 'that file') -> bool:
+    def set_cover(self, data: bytes, name: str | None = None) -> bool:
         """Show and keep an image. Returns False, keeping (and still showing) the previous cover, if it isn't one."""
         pixmap = QPixmap()
         if not pixmap.loadFromData(data):
-            self._refuse(f'“{name}” is not an image this app can use.' if name != 'that file'
-                         else 'That file is not an image this app can use.')
+            self._refuse(texts.COVER_NOT_AN_IMAGE_NAMED.format(name=name) if name is not None
+                         else texts.COVER_NOT_AN_IMAGE)
             return False
         self.cover = bytes(data)
         self._show(pixmap)
@@ -88,20 +88,21 @@ class CoverPicker(QFrame):
         side = min(width, height)
         if self.square and width != height:
             shown = pixmap.copy((width - side) // 2, (height - side) // 2, side, side)
-            crop = (f'Cropped to the centred square ({side} × {side} of {width} × {height})'
-                    + (f', then made {SQUARE_MAX} × {SQUARE_MAX}.' if side > SQUARE_MAX else '.'))
+            crop = (texts.COVER_CROPPED.format(side=side, width=width, height=height)
+                    + (texts.COVER_CROPPED_THEN.format(limit=SQUARE_MAX) if side > SQUARE_MAX
+                       else texts.COVER_CROPPED_END))
         elif self.square and side > SQUARE_MAX:
-            crop = f'Made {SQUARE_MAX} × {SQUARE_MAX} (it is {width} × {height}).'
+            crop = texts.COVER_MADE.format(limit=SQUARE_MAX, width=width, height=height)
         self.preview.setPixmap(shown.scaled(COVER_SIZE, COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
                                             Qt.TransformationMode.SmoothTransformation))
         self.preview.setToolTip(f'{width}×{height}')
-        self.preview.setAccessibleName(f'{self.title}: cover chosen, {width} by {height} pixels'
-                                       + (', cropped to a square' if crop else ''))
+        self.preview.setAccessibleName(texts.COVER_CHOSEN_NAME.format(title=self.title, width=width, height=height)
+                                       + (texts.COVER_CROPPED_NAME if crop else ''))
         self._say(crop, 'dim')
 
     def _refuse(self, why: str):
         """A choice that cannot be used: say so, and keep showing what is still chosen."""
-        still = 'The previous cover is still selected.' if self.cover is not None else 'No cover is selected.'
+        still = texts.COVER_PREVIOUS_KEPT if self.cover is not None else texts.COVER_NONE_SELECTED
         self._say(f'{why} {still}', 'error')
         self.preview.setAccessibleName(f'{self.title}: {why} {still}')
 
@@ -115,9 +116,9 @@ class CoverPicker(QFrame):
     def remove_cover(self):
         self.cover = None
         self.preview.clear()
-        self.preview.setText('No cover')
+        self.preview.setText(texts.NO_COVER)
         self.preview.setToolTip('')
-        self.preview.setAccessibleName(f'{self.title}: no cover chosen')
+        self.preview.setAccessibleName(texts.NO_COVER_NAME.format(title=self.title))
         self._say('', 'dim')
         self.remove_button.setEnabled(False)
         self.changed.emit()
