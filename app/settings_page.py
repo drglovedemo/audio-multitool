@@ -10,16 +10,16 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import motion, parallel, proc, programs, safety, system
+from core import language, motion, parallel, proc, programs, safety, system
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import STATUS_BAR
-from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, label, open_folder, page,
-                          set_role, shortcut_text, show_file, style_table)
+from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
+                          open_folder, page, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, selftest, tray
+from . import autostart, fileassoc, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
@@ -30,19 +30,7 @@ from .update.runner import Updates
 COLUMN_WIDTH = 860         # px: the page's one column (redesign step 4)
 PATH_WIDTH = 220           # px: a program's path box
 TABLE_HEIGHT = 220         # px: the list of created files when folded out
-STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
-                   'corner; Activity opens with {keys}')
-
-# What the "Open audio files with Audio Multitool" group says (V5.1).
-OPEN_WITH_WINDOWS_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Windows then lets you '
-                           'choose it; nothing changes until you do.')
-OPEN_WITH_WINDOWS_DONE = ('Set up. To use it: right-click an audio file → Open with → Choose another app → '
-                          'Audio Multitool → Always. Set up again if you move this folder.')
-OPEN_WITH_MOVED = 'Set up for another folder or Python. Press Set up again.'
-OPEN_WITH_MAC_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not videos). Nothing changes until you '
-                       'choose it.')
-OPEN_WITH_MAC_DONE = ('Set up. To use it: select an audio file in Finder, press ⌘I, choose Audio Multitool under '
-                      '"Open with", then Change All…. Set up again if you move this folder.')
+# Every text of the page is in app/texts.py (v.8.4.0: English and Spanish).
 
 
 def program_report() -> dict[str, tuple[bool, str]]:
@@ -65,11 +53,13 @@ def program_report() -> dict[str, tuple[bool, str]]:
 
 class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
+    restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
 
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
         self.ctx = ctx
+        self.built_language = language.current()    # the language this page (and the window) was built in
         self._check_number = 0
         self._checked_once = False
         self.programs_checked.connect(self.show_programs)
@@ -99,40 +89,40 @@ class SettingsPage(QWidget):
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(24)
-        self.groups: dict[str, SettingGroup] = {}
+        self.groups: dict[str, SettingGroup] = {}       # by an English key (the shown title follows the language)
 
-        def group(title: str) -> SettingGroup:
+        def group(key: str, title: str) -> SettingGroup:
             made = SettingGroup(title)
-            self.groups[title] = made
+            self.groups[key] = made
             layout.addWidget(made)
             return made
 
         # ===== Files =====
-        files = group('Files')
+        files = group('Files', texts.GROUP_FILES)
         self.output = QLineEdit(ctx.settings.get('output_root'))
-        self.output.setAccessibleName('Output folder')
+        self.output.setAccessibleName(texts.OUTPUT_FOLDER)
         self.output.editingFinished.connect(self.save_output)
-        open_button = button('Open', lambda: open_folder(self.ctx.guard().folder(), self), 'ghost')
-        open_button.setAccessibleName('Open the output folder')
-        choose = button('Choose…', self.pick_output)
-        choose.setAccessibleName('Choose the output folder')
-        row = files.add(SettingRow('Output folder', 'Everything the app makes goes into this folder. Your originals '
-                                   'are never changed.', open_button, choose, buddy=self.output))
+        open_button = button(texts.BUTTON_OPEN, lambda: open_folder(self.ctx.guard().folder(), self), 'ghost')
+        open_button.setAccessibleName(texts.OPEN_NAME)
+        choose = button(texts.BUTTON_CHOOSE, self.pick_output)
+        choose.setAccessibleName(texts.CHOOSE_NAME)
+        row = files.add(SettingRow(texts.OUTPUT_FOLDER, texts.OUTPUT_FOLDER_NOTE, open_button, choose,
+                                   buddy=self.output))
         row.add_below(self.output)
         # What a change means, or why a typed folder cannot be used (UX-17)
         self.output_note = row.add_below(label('', 'dim', True))
         self.output_note.setVisible(False)
         # Files created by the app (folded: the list fills when the page is first shown)
         self.created_count = label('', 'dim', True)
-        self.created_row = files.add(FoldRow('Files created in this output folder', self.created_count))
+        self.created_row = files.add(FoldRow(texts.CREATED, self.created_count))
         self.table = QTableWidget(0, 4)
-        self.table.setAccessibleName('Files created in this output folder')
-        self.table.setHorizontalHeaderLabels(['Time', 'Kind', 'File (inside the output folder)', 'From'])
+        self.table.setAccessibleName(texts.CREATED)
+        self.table.setHorizontalHeaderLabels(list(texts.CREATED_COLUMNS))
         style_table(self.table)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setToolTip(f'Double-click a file to show it in {system.FILE_MANAGER}.')
+        self.table.setToolTip(texts.CREATED_TIP.format(manager=file_manager_name()))
         self.table.setMinimumHeight(TABLE_HEIGHT)
-        EmptyHint(self.table, 'Nothing yet. Files you download, save, convert or export will be listed here.')
+        EmptyHint(self.table, texts.CREATED_EMPTY)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
@@ -143,19 +133,18 @@ class SettingsPage(QWidget):
         inner.addWidget(self.table)
         bar = QHBoxLayout()
         bar.addStretch()
-        refresh = button('Refresh', self.refresh, 'ghost')
-        refresh.setAccessibleName('Refresh the list of created files')
+        refresh = button(texts.BUTTON_REFRESH, self.refresh, 'ghost')
+        refresh.setAccessibleName(texts.REFRESH_NAME)
         bar.addWidget(refresh)
         inner.addLayout(bar)
         self.created_row.body_layout.addWidget(holder)
 
         # ===== Programs: one summary row folding out to each program =====
-        programs_group = group('Programs')
+        programs_group = group('Programs', texts.GROUP_PROGRAMS)
         self.programs_summary = label('', 'dim', True)
-        check = button('Check again', self.check_programs, 'ghost')
-        check.setAccessibleName('Check the programs again')
-        self.programs_row = programs_group.add(FoldRow('ffmpeg, ffprobe, yt-dlp and deno',
-                                                       self.programs_summary, check))
+        check = button(texts.BUTTON_CHECK_AGAIN, self.check_programs, 'ghost')
+        check.setAccessibleName(texts.CHECK_AGAIN_NAME)
+        self.programs_row = programs_group.add(FoldRow(texts.PROGRAMS, self.programs_summary, check))
         self.paths: dict[str, QLineEdit] = {}
         self.status: dict[str, object] = {}
         self.program_rows: dict[str, SettingRow] = {}
@@ -168,18 +157,18 @@ class SettingsPage(QWidget):
             recipe = setup_sources.recipe(unit)
             if recipe is not None:
                 install.setToolTip(setup_texts.INSTALL_TIP.format(unit=setup_texts.UNIT_NAMES[unit],
-                                                                  publisher=recipe.publisher))
+                                                                  publisher=setup_sources.shown(recipe.publisher)))
             self.install_buttons[name] = install
         for name in proc.TOOLS:
             edit = QLineEdit(configured.get(name, ''))
-            edit.setAccessibleName(f'{name} program path')
-            edit.setPlaceholderText('Found automatically')
-            edit.setToolTip('Leave empty to use the installed copy. Only set a path to use a different one.')
+            edit.setAccessibleName(texts.PATH_NAME.format(name=name))
+            edit.setPlaceholderText(texts.PATH_PLACEHOLDER)
+            edit.setToolTip(texts.PATH_TIP)
             edit.setFixedWidth(PATH_WIDTH)
             edit.editingFinished.connect(self.save_paths)
             self.paths[name] = edit
-            browse = button('Browse…', lambda _=False, n=name: self.pick_exe(n), 'ghost')
-            browse.setAccessibleName(f'Browse for {name}')
+            browse = button(texts.BUTTON_BROWSE, lambda _=False, n=name: self.pick_exe(n), 'ghost')
+            browse.setAccessibleName(texts.BROWSE_NAME.format(name=name))
             status = label('', 'dim', True)
             self.status[name] = status
             self.program_rows[name] = SettingRow(name, status, edit, browse, self.install_buttons[name], buddy=edit,
@@ -189,76 +178,87 @@ class SettingsPage(QWidget):
         self.program_rows['deno'] = SettingRow('deno', self.deno, self.install_buttons['deno'], sub=True)
         self.programs_row.body_layout.addWidget(self.program_rows['deno'])
         setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
-        self.programs_row.body_layout.addWidget(SettingRow('Setup', setup_texts.RUN_SETUP_AGAIN_TIP, setup, sub=True))
+        self.programs_row.body_layout.addWidget(SettingRow(texts.SETUP, setup_texts.RUN_SETUP_AGAIN_TIP, setup,
+                                                           sub=True))
         for install in self.install_buttons.values():
             install.setVisible(False)                     # only once they are in the page (docs/lessons.md)
 
         # ===== Downloads =====
-        downloads = group('Downloads')
+        downloads = group('Downloads', texts.GROUP_DOWNLOADS)
         self.cookies_browser = QComboBox()
-        self.cookies_browser.addItem('None', '')
+        self.cookies_browser.addItem(texts.SIGN_IN_NONE, '')
         for name, shown in system.COOKIE_BROWSERS:
             self.cookies_browser.addItem(shown, name)
         self.cookies_browser.setCurrentIndex(max(0, self.cookies_browser.findData(ctx.settings.get('cookies_browser'))))
-        self.cookies_browser.setToolTip('For sites that only work when you are signed in, for example '
-                                        'age-restricted YouTube videos. Sign in to the site in that browser first.')
-        self.cookies_browser.setAccessibleName('Use sign-in from browser')
+        self.cookies_browser.setToolTip(texts.SIGN_IN_TIP)
+        self.cookies_browser.setAccessibleName(texts.SIGN_IN)
         self.cookies_browser.currentIndexChanged.connect(
             lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
-        downloads.add(SettingRow('Use sign-in from browser', 'The app lets yt-dlp read this browser’s sign-in only '
-                                 'while it downloads, and stores nothing but the browser’s name.',
-                                 self.cookies_browser, buddy=self.cookies_browser))
+        downloads.add(SettingRow(texts.SIGN_IN, texts.SIGN_IN_NOTE, self.cookies_browser, buddy=self.cookies_browser))
         self.parallel_downloads = QSpinBox()
         self.parallel_downloads.setRange(1, 8)
-        self.parallel_downloads.setAccessibleName('Downloads at once')
+        self.parallel_downloads.setAccessibleName(texts.DOWNLOADS_AT_ONCE)
         self.parallel_downloads.setValue(parallel.download_workers())
-        self.parallel_downloads.setToolTip('How many links are downloaded at the same time (each one in order).')
+        self.parallel_downloads.setToolTip(texts.DOWNLOADS_AT_ONCE_TIP)
         self.parallel_downloads.valueChanged.connect(
             lambda value: self.ctx.settings.set('parallel_downloads', value))
-        downloads.add(SettingRow('Downloads at once', 'Lower it if a site starts refusing downloads.',
-                                 self.parallel_downloads, buddy=self.parallel_downloads))
+        downloads.add(SettingRow(texts.DOWNLOADS_AT_ONCE, texts.DOWNLOADS_AT_ONCE_NOTE, self.parallel_downloads,
+                                 buddy=self.parallel_downloads))
 
         # ===== App =====
-        app_group = group('App')
+        app_group = group('App', texts.GROUP_APP)
+        # Language (v.8.4.0): the choice is saved at once and used from the next start; Restart now offers that
+        self.language = QComboBox()
+        for code, name in language.LANGUAGES.items():       # each name in its own language
+            self.language.addItem(name, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(language.current())))
+        self.language.setAccessibleName(texts.LANGUAGE)
+        self.language.currentIndexChanged.connect(lambda: self.set_language(self.language.currentData()))
+        self.language_row = app_group.add(SettingRow(texts.LANGUAGE, texts.LANGUAGE_NOTE, self.language,
+                                                     buddy=self.language))
+        self.language_restart = button(texts.BUTTON_RESTART, self.restart_wanted.emit, 'primary', texts.RESTART_TIP)
+        self.language_restart_line = QWidget()
+        restart_line = QHBoxLayout(self.language_restart_line)
+        restart_line.setContentsMargins(0, 0, 0, 0)
+        restart_line.addWidget(self.language_restart)
+        restart_line.addStretch()
+        self.language_row.add_below(self.language_restart_line)
+        for widget in (self.language_restart, self.language_restart_line):
+            widget.setVisible(False)                         # only once they are in the page (docs/lessons.md)
         # Updates (V7.45): the packaged app updates itself; the source version is updated with git
         self.updates = Updates(ctx, self)
         self.updates_box = app_group.add(UpdatesBox(self.updates))
         self.parallel_files = QSpinBox()
         self.parallel_files.setRange(0, parallel.MAX_WORKERS)
-        self.parallel_files.setSpecialValueText(f'Automatic ({parallel.auto_files()})')
-        self.parallel_files.setAccessibleName('Files at once')
+        self.parallel_files.setSpecialValueText(texts.AUTOMATIC.format(count=parallel.auto_files()))
+        self.parallel_files.setAccessibleName(texts.FILES_AT_ONCE)
         self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
-        self.parallel_files.setToolTip('Automatic uses half of this computer’s processor threads (2 to 8).')
+        self.parallel_files.setToolTip(texts.FILES_AT_ONCE_TIP)
         self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
-        app_group.add(SettingRow('Files at once', 'How many files are tagged, exported, converted or read at the '
-                                 'same time.', self.parallel_files, buddy=self.parallel_files))
+        app_group.add(SettingRow(texts.FILES_AT_ONCE, texts.FILES_AT_ONCE_NOTE, self.parallel_files,
+                                 buddy=self.parallel_files))
         # Status bar (redesign step 4): off hides the bottom bar; messages then pop up in the corner (app/window.py)
         self.status_bar = Switch(checked=ctx.settings.get(STATUS_BAR) is not False)
-        self.status_bar.setAccessibleName('Status bar')
+        self.status_bar.setAccessibleName(texts.STATUS_BAR)
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
-        app_group.add(SettingRow('Status bar', STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
+        app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
                                  self.status_bar))
         # Animations (V5.2)
         self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
-        self.animations.setAccessibleName('Use animations')
+        self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
         self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
-        row = app_group.add(SettingRow('Animations', 'Short, quiet movements when something appears or moves, for '
-                                       'example Activity opening. Off: everything changes at once.', self.animations))
-        self.reduced_motion = row.add_note(label('Your computer asks for less motion, so nothing moves.', 'dim', True))
+        row = app_group.add(SettingRow(texts.ANIMATIONS, texts.ANIMATIONS_NOTE, self.animations))
+        self.reduced_motion = row.add_note(label(texts.REDUCED_MOTION, 'dim', True))
         self.reduced_motion.setVisible(motion.system_reduces_motion())
         # Start and close (V7.05)
         self.close_to_tray = Switch(checked=bool(ctx.settings.get(tray.SETTING)))
-        self.close_to_tray.setAccessibleName('Close button keeps the app running in the tray')
+        self.close_to_tray.setAccessibleName(texts.TRAY)
         self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
         self.close_to_tray.setEnabled(tray.available())
-        tray_row = app_group.add(SettingRow('Close button keeps the app running in the tray', 'The window hides '
-                                            'instead of closing, so songs you open later play at once. Click the tray '
-                                            'icon to show it; choose Quit in its menu to close the app.',
-                                            self.close_to_tray))
+        tray_row = app_group.add(SettingRow(texts.TRAY, texts.TRAY_NOTE, self.close_to_tray))
         self.start_with_windows = Switch()
-        self.start_with_windows.setAccessibleName('Start with Windows')
-        start_row = app_group.add(SettingRow('Start with Windows', 'Starts hidden in the tray when you sign in to '
-                                             'Windows, so the first song you open plays at once.',
+        self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
+        start_row = app_group.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
                                              self.start_with_windows))
         self.start_note = (start_row if system.IS_WINDOWS else tray_row).add_note(label('', 'dim', True))
         self._show_start_state()
@@ -269,39 +269,32 @@ class SettingsPage(QWidget):
         self.start_note.setVisible(bool(self.start_note.text()))
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = label('', 'dim', True)
-        self.open_with_remove = button('Remove', self.remove_open_with, 'ghost',
-                                       'Take Audio Multitool off "Open with" again. Other apps are not changed.')
-        self.open_with_remove.setAccessibleName('Remove Audio Multitool from Open with')
-        self.open_with_setup = button('Set up', self.set_up_open_with, None,
-                                      'Add Audio Multitool to "Open with" for audio files (not videos).')
-        self.open_with_setup.setAccessibleName('Set up opening audio files with Audio Multitool')
-        self.open_with_box = app_group.add(SettingRow('Open audio files with Audio Multitool', self.open_with_note,
-                                                      self.open_with_remove, self.open_with_setup))
+        self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
+        self.open_with_remove.setAccessibleName(texts.REMOVE_NAME)
+        self.open_with_setup = button(texts.BUTTON_SET_UP, self.set_up_open_with, None, texts.SET_UP_TIP)
+        self.open_with_setup.setAccessibleName(texts.SET_UP_NAME)
+        self.open_with_box = app_group.add(SettingRow(texts.OPEN_WITH, self.open_with_note, self.open_with_remove,
+                                                      self.open_with_setup))
         self.open_with_remove.setVisible(system.IS_WINDOWS)
         self._show_open_with_state()
         self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
 
         # ===== Advanced (folded): the app's own tests =====
-        advanced = group('Advanced')
-        self.tests_row = advanced.add(FoldRow('Run tests', 'Run the app’s automatic tests to check that the tools '
-                                              'work on this computer. They use test sounds in a temporary folder: your '
-                                              'settings, music and output folder are never touched.'))
+        advanced = group('Advanced', texts.GROUP_ADVANCED)
+        self.tests_row = advanced.add(FoldRow(texts.RUN_TESTS, texts.RUN_TESTS_NOTE))
         self.test_suite = QComboBox()
-        self.test_suite.setAccessibleName('Which tests to run')
-        self.test_suite.addItems(list(selftest.SUITES))
-        self.tests_row.body_layout.addWidget(SettingRow(
-            'Test', 'Which tool to test. "App and shared parts" covers the window, tags, safety and encoding used by '
-            'every tool.', self.test_suite, buddy=self.test_suite, sub=True))
+        self.test_suite.setAccessibleName(texts.TEST_NAME)
+        for suite in selftest.SUITES:                       # shown in the language in use; the item's data is the key
+            self.test_suite.addItem(texts.SUITES.get(suite, suite), suite)
+        self.tests_row.body_layout.addWidget(SettingRow(texts.TEST, texts.TEST_NOTE, self.test_suite,
+                                                        buddy=self.test_suite, sub=True))
         self.test_online = Switch()
-        self.test_online.setAccessibleName('Include online tests')
-        self.tests_row.body_layout.addWidget(SettingRow(
-            'Include online tests', 'Also download a short clip from the internet to test the Download tool.',
-            self.test_online, sub=True))
+        self.test_online.setAccessibleName(texts.ONLINE)
+        self.tests_row.body_layout.addWidget(SettingRow(texts.ONLINE, texts.ONLINE_NOTE, self.test_online, sub=True))
         self.test_result = label('', 'dim', True)
-        self.test_details = button('Details…', self.show_test_details, 'ghost',
-                                   'Which tests failed and why, as text you can copy.')
-        self.test_details.setAccessibleName('Details of the test results')
-        self.test_button = button('Run tests', self.run_tests)
+        self.test_details = button(texts.BUTTON_DETAILS, self.show_test_details, 'ghost', texts.DETAILS_TIP)
+        self.test_details.setAccessibleName(texts.DETAILS_NAME)
+        self.test_button = button(texts.RUN_TESTS, self.run_tests)
         self.tests_row.body_layout.addWidget(SettingRow('', self.test_result, self.test_details, self.test_button,
                                                         sub=True))
         self.test_details.setVisible(False)
@@ -318,7 +311,7 @@ class SettingsPage(QWidget):
 
     # ----- output folder -----
     def pick_output(self):
-        folder = QFileDialog.getExistingDirectory(self, 'Choose the output folder', self.output.text())
+        folder = QFileDialog.getExistingDirectory(self, texts.CHOOSE_NAME, self.output.text())
         if folder:
             self.output.setText(folder)
             self.save_output()
@@ -331,7 +324,8 @@ class SettingsPage(QWidget):
             return
         folder, problem = safety.check_output_folder(text)
         if folder is None:
-            self.output_note.setText(f'{problem} The output folder is still {self.ctx.settings.get("output_root")}.')
+            self.output_note.setText(texts.OUTPUT_PROBLEM.format(problem=problem,
+                                                                 folder=self.ctx.settings.get('output_root')))
             set_role(self.output_note, 'error')
             self.output_note.setVisible(True)
             return
@@ -339,16 +333,16 @@ class SettingsPage(QWidget):
         if str(folder) == self.ctx.settings.get('output_root'):
             return
         self.ctx.settings.set('output_root', str(folder))
-        self.ctx.log(f'Output folder set to {folder}')
-        self.output_note.setText('New jobs will use this folder. Files already made stay where they are (nothing is '
-                                 'moved), and jobs already running finish in the old folder.')
+        self.ctx.log(texts.LOG_OUTPUT_SET.format(folder=folder))
+        self.output_note.setText(texts.OUTPUT_CHANGED)
         set_role(self.output_note, 'dim')
         self.output_note.setVisible(True)
         self.refresh()
 
     # ----- programs -----
     def pick_exe(self, name):
-        path, _ = QFileDialog.getOpenFileName(self, f'Locate {name}', '', 'Programs (*.exe);;All files (*)' if system.IS_WINDOWS else 'All files (*)')
+        kinds = f'{texts.FILTER_PROGRAMS};;{texts.FILTER_ALL}' if system.IS_WINDOWS else texts.FILTER_ALL
+        path, _ = QFileDialog.getOpenFileName(self, texts.LOCATE.format(name=name), '', kinds)
         if path:
             self.paths[name].setText(path)
             self.save_paths()
@@ -365,11 +359,11 @@ class SettingsPage(QWidget):
         self._check_number += 1
         number = self._check_number
         for widget in [*self.status.values(), self.deno]:
-            widget.setText('Checking…')
+            widget.setText(texts.CHECKING)
             set_role(widget, 'dim')
         for name, widget in {**self.status, 'deno': self.deno}.items():
-            widget.setAccessibleName(f'{name}: checking')
-        self.programs_summary.setText('Checking…')
+            widget.setAccessibleName(texts.CHECKING_NAME.format(name=name))
+        self.programs_summary.setText(texts.CHECKING)
         set_role(self.programs_summary, 'dim')
 
         def work():
@@ -387,19 +381,21 @@ class SettingsPage(QWidget):
         for name in proc.TOOLS:
             ok, text = report[name]
             self.status[name].setText(f'✓ {text}' if ok else f'✗ {text}')
-            self.status[name].setAccessibleName(f'{name}: {"found, " if ok else "problem: "}{text}')
+            self.status[name].setAccessibleName((texts.FOUND_NAME if ok else texts.PROBLEM_NAME).format(name=name,
+                                                                                                         text=text))
             set_role(self.status[name], 'ok' if ok else 'error')
         found = report['deno'][0]
         hint = (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
                 setup_texts.DENO_MISSING_MANUAL.format(command=system.DENO_INSTALL))
         self.deno.setText(setup_texts.DENO_FOUND if found else hint)
-        self.deno.setAccessibleName('deno: found' if found else f'deno: not found. {self.deno.text()[2:]}')
+        self.deno.setAccessibleName(texts.DENO_FOUND_NAME if found else
+                                    texts.DENO_MISSING_NAME.format(text=self.deno.text()[2:]))
         set_role(self.deno, 'ok' if found else 'error')
         self.show_install_buttons()
         # The summary row (redesign step 4): "All four found", or what's missing; then it folds out by itself.
         missing = [name for name in proc.TOOLS if not report[name][0]] + ([] if found else ['deno'])
-        self.programs_summary.setText(f'Missing or not working: {", ".join(missing)}' if missing
-                                      else 'All four found')
+        self.programs_summary.setText(texts.PROGRAMS_MISSING.format(names=', '.join(missing)) if missing
+                                      else texts.PROGRAMS_ALL_FOUND)
         set_role(self.programs_summary, 'error' if missing else 'ok')
         if missing:
             self.programs_row.set_open(True)
@@ -436,16 +432,42 @@ class SettingsPage(QWidget):
                 edit.setText(configured.get(name, ''))
             self.check_programs()
 
-    def open_setup(self):
-        """The setup window (Run setup again; at start-up when a program is missing): made once, then shown again."""
+    def open_setup(self, language_step: bool = True):
+        """The setup window (Run setup again; at start-up when a program is missing or no language was chosen yet):
+        made once, then shown again. ``language_step``: start with the language (v.8.4.0), else with the programs."""
         if self.setup_window is None:
             from .setup.window import SetupWindow
-            self.setup_window = SetupWindow(self.installs, self.window())
-        self.setup_window.refresh()
+            self.setup_window = SetupWindow(self.installs, self.window(), self.built_language)
+            self.setup_window.language_chosen.connect(self.language_chosen)
+            self.setup_window.restart_wanted.connect(self.restart_wanted)
+        self.setup_window.begin(language_step)
         self.setup_window.show()
         self.setup_window.raise_()
         self.setup_window.activateWindow()
         return self.setup_window
+
+    # ----- language (v.8.4.0) -----
+    def set_language(self, code: str):
+        """Save the language chosen here; it is used from the next start. Restart now shows while it differs from the
+        language the window was built in."""
+        self.ctx.settings.set(language.SETTING, code)
+        self.show_language_state(code)
+
+    def language_chosen(self, code: str):
+        """The setup window's language step saved a language: show it here too (without saving it again)."""
+        self.language.blockSignals(True)
+        self.language.setCurrentIndex(max(0, self.language.findData(code)))
+        self.language.blockSignals(False)
+        self.show_language_state(code)
+
+    def show_language_state(self, code: str):
+        changed = code != self.built_language
+        note = self.language_row.note_labels[0]
+        note.setText(texts.LANGUAGE_RESTART.format(language=language.LANGUAGES[code]) if changed
+                     else texts.LANGUAGE_NOTE)
+        set_role(note, 'warning' if changed else 'dim')
+        for widget in (self.language_restart, self.language_restart_line):
+            widget.setVisible(changed)
 
     def show_updates(self):
         """Scroll to Settings → Updates (the bottom bar's update note)."""
@@ -459,36 +481,35 @@ class SettingsPage(QWidget):
     def _show_open_with_state(self):
         """Windows: say whether it is set up for this folder. (A Mac has nothing to read back.)"""
         if system.IS_MAC:
-            self._say_open_with(OPEN_WITH_MAC_ABOUT)
+            self._say_open_with(texts.OPEN_WITH_MAC_ABOUT)
         elif system.IS_WINDOWS:
             try:
                 state = fileassoc.windows_state()
             except OSError:
                 state = 'off'
-            self._say_open_with({'off': OPEN_WITH_WINDOWS_ABOUT, 'on': OPEN_WITH_WINDOWS_DONE,
-                                 'moved': OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+            self._say_open_with({'off': texts.OPEN_WITH_WINDOWS_ABOUT, 'on': texts.OPEN_WITH_WINDOWS_DONE,
+                                 'moved': texts.OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
 
     # ----- start and close (V7.05) -----
     def _show_start_state(self):
         if not tray.available():
-            self.start_note.setText('This computer shows no tray area, so the app cannot hide there.')
+            self.start_note.setText(texts.NO_TRAY)
         if not system.IS_WINDOWS:
             return
         try:
             state = autostart.state()
         except OSError as error:
             state = 'off'
-            self.start_note.setText(f'Could not read the Windows start-up list: {error}')
+            self.start_note.setText(texts.START_READ_FAILED.format(error=error))
         self.start_with_windows.setChecked(state != 'off')
         if state == 'moved':
-            self.start_note.setText('Start with Windows was set up for another copy of the app or Python. Turn it '
-                                    'off and on again to use this one.')
+            self.start_note.setText(texts.START_MOVED)
 
     def set_start_with_windows(self, on: bool):
         try:
             autostart.turn_on() if on else autostart.turn_off()
         except OSError as error:
-            self.start_note.setText(f'Could not change the Windows start-up list: {error}')
+            self.start_note.setText(texts.START_CHANGE_FAILED.format(error=error))
             self.start_note.setVisible(True)
             return
         self.start_note.setText('')
@@ -496,9 +517,9 @@ class SettingsPage(QWidget):
 
     def set_up_open_with(self):
         self.open_with_setup.setEnabled(False)
-        self._say_open_with('Setting up…')
+        self._say_open_with(texts.OPEN_WITH_SETTING_UP)
         work = fileassoc.set_up_mac if system.IS_MAC else fileassoc.set_up_windows
-        self.ctx.jobs.submit('Set up opening audio files', 'settings', lambda job: work() or True,
+        self.ctx.jobs.submit(texts.OPEN_WITH_JOB, 'settings', lambda job: work() or True,
                              on_done=self._open_with_set_up, on_failed=self._open_with_failed,
                              ask_before_close=False)
 
@@ -507,32 +528,33 @@ class SettingsPage(QWidget):
         if result is None:                       # it failed (``_open_with_failed`` says why) or was cancelled
             return
         if system.IS_MAC:
-            self._say_open_with(OPEN_WITH_MAC_DONE, 'ok')
+            self._say_open_with(texts.OPEN_WITH_MAC_DONE, 'ok')
             return
-        self._say_open_with(OPEN_WITH_WINDOWS_DONE, 'ok')
+        self._say_open_with(texts.OPEN_WITH_WINDOWS_DONE, 'ok')
         QDesktopServices.openUrl(QUrl(fileassoc.default_apps_link()))
 
     def _open_with_failed(self, error):
         self.open_with_setup.setEnabled(True)
-        self._say_open_with(f'That did not work: {error}', 'error')
+        self._say_open_with(texts.OPEN_WITH_FAILED.format(error=error), 'error')
 
     def remove_open_with(self):
         try:
             fileassoc.remove_windows()
         except OSError as error:
-            self._say_open_with(f'That did not work: {error}', 'error')
+            self._say_open_with(texts.OPEN_WITH_FAILED.format(error=error), 'error')
             return
-        self._say_open_with('Removed. Audio Multitool is no longer offered in "Open with". Other apps were not changed.')
+        self._say_open_with(texts.OPEN_WITH_REMOVED)
 
     # ----- advanced: tests -----
     def run_tests(self):
-        suite, online = self.test_suite.currentText(), self.test_online.isChecked()
+        suite, shown = self.test_suite.currentData(), self.test_suite.currentText()
+        online = self.test_online.isChecked()
         self.test_button.setEnabled(False)
         self.test_details.setVisible(False)
-        self.test_result.setText(f'Testing {suite}… Progress is shown in the bottom bar and under Activity.')
+        self.test_result.setText(texts.TESTING.format(suite=shown))
         set_role(self.test_result, 'dim')
-        job = self.ctx.jobs.submit(f'Test: {suite}', 'settings', lambda job: selftest.run(job, suite, online),
-                                   start=False)
+        job = self.ctx.jobs.submit(texts.TEST_JOB.format(suite=shown), 'settings',
+                                   lambda job: selftest.run(job, suite, online), start=False)
         job.finished.connect(lambda result, job=job: self.tests_finished(job, result))
         job.start()
 
@@ -541,10 +563,10 @@ class SettingsPage(QWidget):
         self.test_job = job
         self.test_details.setVisible(result is None and job.state != CANCELLED)
         if result is not None:
-            self.test_result.setText(f'✓ All tests passed: {result.summary}')
+            self.test_result.setText(texts.TESTS_PASSED.format(summary=result.summary))
             set_role(self.test_result, 'ok')
         elif job.state == CANCELLED:
-            self.test_result.setText('Tests cancelled.')
+            self.test_result.setText(texts.TESTS_CANCELLED)
             set_role(self.test_result, 'dim')
         else:
             self.test_result.setText(f'✗ {job.error}')
@@ -554,7 +576,7 @@ class SettingsPage(QWidget):
         """The failed tests and pytest's short explanation of each, in a window (not only in Activity → Log)."""
         if self.test_job is not None:
             summary, details = job_text(self.test_job)
-            return show_details(self, 'Test results', summary, details)
+            return show_details(self, texts.TEST_RESULTS, summary, details)
         return None
 
     # ----- manifest -----
@@ -562,8 +584,7 @@ class SettingsPage(QWidget):
         guard = self.ctx.guard()
         entries = guard.entries()
         count = len(entries)
-        self.created_count.setText('None yet' if not count else
-                                   f'{count} file{"s" if count != 1 else ""} made by the app, newest first')
+        self.created_count.setText(texts.CREATED_COUNT.format(count=count) if count else texts.CREATED_NONE)
         self.table.setRowCount(len(entries))
         for row, entry in enumerate(entries):
             values = [entry.get('time', '').replace('T', ' '), entry.get('kind', ''), entry.get('path', ''),

@@ -28,6 +28,26 @@ def command_line(program: Path, script: Path | None, *args: str) -> str:
     return ' '.join([f'"{program}"'] + ([f'"{script}"'] if script else []) + list(args))
 
 
+def start_new_copy():
+    """Start another copy of the app the way the owner starts it, on its own (Restart now after a new language,
+    v.8.4.0). The caller then quits; the new copy waits for nothing, so this copy must already have stopped listening
+    for other copies (``single.Incoming.stop_listening``)."""
+    import os
+    import subprocess
+    program_path, script = program()
+    bundle = mac_bundle()
+    args = ['open', '-n', str(bundle)] if bundle else [str(program_path)] + ([str(script)] if script else [])
+    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                   cwd=str(ROOT))
+    if os.name != 'nt':
+        return subprocess.Popen(args, start_new_session=True, **options)
+    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    try:                    # leave a job the app may run in (some launchers end their job's programs when they close)
+        return subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
+    except OSError:
+        return subprocess.Popen(args, creationflags=flags, **options)
+
+
 def mac_bundle() -> Path | None:
     """The packaged Mac app's own ``Audio Multitool.app`` (its program is in ``Contents/MacOS``), else None."""
     if not packaged():

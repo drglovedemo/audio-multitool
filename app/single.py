@@ -123,6 +123,12 @@ class Incoming(QObject):
             server.setParent(self)
             server.newConnection.connect(self._accept)
 
+    def stop_listening(self):
+        """Take no more files or starts from other copies (Restart now, v.8.4.0: the new copy must become the running
+        one instead of handing its start back to this one, which is closing)."""
+        if self.server is not None:
+            self.server.close()
+
     def release(self):
         """Hand on what arrived while held (as one selection, in order) and stop holding."""
         self._held = False

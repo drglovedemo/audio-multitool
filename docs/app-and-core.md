@@ -24,7 +24,10 @@
 2. Import PySide6 and create `QApplication`. **V5.1:** `single.claim(files)` (files = existing paths on the command line): under a
    lock file it tries to hand them to a copy already running (local socket); if that works this copy returns 0 at once (about
    0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`, installed
-   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms). Then set the name, icon (`theme.app_icon()`, drawn
+   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms).
+   **v.8.4.0:** `use_language(app)` puts in the language before any widget is built: the saved `language`, else the
+   computer's (`QLocale.system().uiLanguages()` → `core.language.from_system`); in Spanish it also loads Qt's own
+   `qtbase_es.qm`. English imports nothing more (the `texts_es_mx.py` modules load only in Spanish). Then set the name, icon (`theme.app_icon()`, drawn
    once and cached), the `Fusion` style and the style sheet `theme.QSS`.
 3. `MainWindow()`:
    - Creates the log sink, `settings.current()`, `Bus`, `JobManager`, and the `Context`.
@@ -296,11 +299,13 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   (`https_certificates`; 0 is a problem: the setup could not download).
 
 ### `app/setup/` (V7.3): installing missing programs
-- `texts.py`: every text of the setup (window, Settings buttons, messages, log lines), for a later translation.
+- `texts.py`: every text of the setup (window, Settings buttons, messages, log lines, `PUBLISHERS` as shown); Spanish
+  in `texts_es_mx.py` (v.8.4.0, `docs/translation.md`).
 - `sources.py` (no Qt): `UNITS` (ffmpeg + ffprobe are one group), `Recipe`/`Download` per system (`WINDOWS`,
   `MAC_APPLE_SILICON`; others none; a `Recipe.mirror` is used only when the first site cannot be reached: Windows
   ffmpeg comes from Gyan's GitHub releases first (gyan.dev is the mirror), a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
-  `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `VERSION_CHECK`, `RIEDL_TEAM`.
+  `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `shown(publisher)` (in the language in use),
+  `VERSION_CHECK`, `RIEDL_TEAM`.
 - `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
   `published_sha256(text, file)`; `_release_file` (GitHub API listing); `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
@@ -311,9 +316,14 @@ Every control, attribute name and text of before is kept (tooltips that only exp
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
   purpose and publisher; status; thin progress bar; Install / Cancel / Try again), Install all (2+ groups missing),
   "All programs are ready.", Continue. `refresh()` looks everything up again; `show_progress()` only updates running rows.
+  v.8.4.0: `begin(language_step)`: the **language step** first (two `Segmented` choices, each in its own language, the
+  saved or computer's language picked; Continue saves `language`, `language.use`s it and shows the programs step,
+  made again in that language), or straight to the programs. When the chosen language differs from the main window's
+  (`built_language`), the programs step says so with Restart now (`restart_wanted` → `MainWindow.restart_app`).
 
 ### `app/update/` (V7.45): self-update of the packaged app
-- `texts.py`: every text (group, bottom-bar notes, restart question, reasons, helper results `RESULTS`, log lines).
+- `texts.py`: every text (group, bottom-bar notes, restart question, reasons, helper results `RESULTS`, log lines,
+  `WHEN`/`MONTHS` for "checked 11 December, 14:02"); Spanish in `texts_es_mx.py` (v.8.4.0).
 - `releases.py` (no Qt): `RELEASES_API` (list, pre-releases included), `version_key`/`newer` (hundredths), `this_system()`
   ('windows', 'mac' on Apple silicon, else None), `asset_name`, `Release`, `parse`/`newest` (drafts, odd tags, missing
   zip or `digest` skipped), `due(last, now)` (once a day; a check "in the future" counts as due).
