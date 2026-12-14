@@ -12,7 +12,7 @@ audio-multitool/
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
-├── CLAUDE.md / AGENTS.md    AI instructions: Claude (project rules only) / Codex (owner's general rules + same project rules)
+├── AGENTS.md / CLAUDE.md    AI instructions: AGENTS.md holds all project rules (Codex reads it; CLAUDE.md just imports it for Claude)
 ├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):

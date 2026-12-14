@@ -1,7 +1,8 @@
-# Audio Multitool: notes for AI sessions (Codex)
+# Audio Multitool: notes for AI sessions
 
-The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this project's rules, kept aligned with
-`CLAUDE.md`.
+The owner's general rules apply (`~/.claude/CLAUDE.md` for Claude, `~/.codex/AGENTS.md` for Codex); this file only adds
+project specifics. This is the **single** project rules file: Codex reads it directly and `CLAUDE.md` imports it, so edit
+rules here only.
 
 - **Read `ARCHITECTURE.md` first; read `docs/` only when relevant** (its section 17 says which file holds what).
 - **Care level:** anything touching `OutputGuard` or the owner's files gets the most careful model available and an extra review before it is called done.
@@ -22,10 +23,10 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
   Known results and limitations: `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
 - **Windows/Mac differences** live in `core/system.py` (ARCHITECTURE.md section 15, `docs/platforms.md`); don't break
   Windows when changing them.
-- **Git (intentionally stricter than the user-level rule):** each finished change on its own new `codex/` branch, pushed. Merge into `main` (`--no-ff`) and push without
-  asking only once **GitHub's Windows and macOS tests pass** on the branch; never merge a red run, and list what the
-  tests don't cover. Doc-only changes skip the local test run and merge without waiting for GitHub (owner's
-  instructions, 7 December 2026).
+- **Git (intentionally stricter than the user-level rule):** each finished change on its own new `codex/` branch,
+  pushed. Merge into `main` (`--no-ff`) and push without asking only once **GitHub's Windows and macOS tests pass** on
+  the branch (they also cover the Mac); never merge a red run, and list what the tests don't cover. Doc-only changes
+  skip the local test run and merge without waiting for GitHub (owner's instructions, 7 December 2026).
 - **Releases (owner's instructions, 11 December 2026, changed the same day):** merging into `main` makes **no** release.
   Release only when the owner says "release", with `python packager/release.py <build-run-id>` using `main`'s newest
   green Build apps run (steps and rules: `docs/packaging.md`, "Releases"; read it before releasing). Between releases
