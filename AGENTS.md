@@ -4,7 +4,7 @@ The owner's general rules are in `~/.codex/AGENTS.md`. This file only adds this 
 `CLAUDE.md`.
 
 - **Read `ARCHITECTURE.md` first; read `docs/` only when relevant** (its section 17 says which file holds what).
-- **Effort:** the user-level levels apply; in this project anything touching `OutputGuard` or the owner's files is xhigh.
+- **Care level:** anything touching `OutputGuard` or the owner's files gets the most careful model available and an extra review before it is called done.
 - **Handoff prompts** start with this line: "HANDOFF: do this task yourself; do not hand it off again." A task that
   arrives with that line is never handed off again; if it truly goes beyond you, do what you safely can and say plainly
   what is left.
