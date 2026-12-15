@@ -1,11 +1,13 @@
 """Bottom bar (what is happening now), the Activity drawer (every job, any tool) and the technical log."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor
-from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QMenu, QPlainTextEdit, QProgressBar, QPushButton,
-                               QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QIcon
+from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
+                               QProgressBar, QPushButton, QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
 
+from core import icons
 from core import jobs as jobs_module
 from core import motion, theme
 from core import texts as core_texts
@@ -21,6 +23,13 @@ def _state(state: str) -> str:
 
 
 ACTIVITY_KEYS = 'Ctrl+J'        # opens and closes Activity anywhere in the window (Cmd+J on a Mac; redesign step 4)
+STATE_ICONS = {jobs_module.DONE: ('check', 'ok'), jobs_module.FAILED: ('error', 'danger')}   # a job's state: icon + words
+
+
+def strip_icon(key: str, colour: str = 'vfd_text') -> QIcon:
+    """An icon for a key on the display strip: phosphor (or ``colour``), dim when the key is off."""
+    p = theme.PALETTE
+    return icons.icon(key, p[colour], 16, disabled=p['vfd_dim'])
 
 
 class ActivityPanel(QWidget):
@@ -102,6 +111,8 @@ class ActivityPanel(QWidget):
             return
         item.setToolTip(1, job.error or status)
         item.setForeground(1, QColor(theme.ERROR if job.state == jobs_module.FAILED else theme.DIM))
+        sign = STATE_ICONS.get(job.state)
+        item.setIcon(1, QIcon(icons.line_icon(sign[0], theme.PALETTE[sign[1]], 14)) if sign else QIcon())
         holder = self.tree.itemWidget(item, 2)
         bar = holder.findChild(QProgressBar) if holder else None
         if bar is not None:
@@ -185,9 +196,9 @@ class ActivityDrawer(QFrame):
         corner = QWidget()
         corner_box = QHBoxLayout(corner)
         corner_box.setContentsMargins(0, 0, 0, 4)
-        cancel_all = button(texts.CANCEL_ALL, manager.cancel_all, 'ghost')
+        cancel_all = button(texts.CANCEL_ALL, manager.cancel_all, 'ghost', icon='close')
         cancel_all.setAccessibleName(texts.CANCEL_ALL_NAME)
-        clear = button(texts.CLEAR_FINISHED, self.panel.clear_finished, 'ghost')
+        clear = button(texts.CLEAR_FINISHED, self.panel.clear_finished, 'ghost', icon='clear')
         clear.setAccessibleName(texts.CLEAR_FINISHED_NAME)
         corner_box.addWidget(cancel_all)
         corner_box.addWidget(clear)
@@ -202,9 +213,14 @@ class ActivityDrawer(QFrame):
         (self.tree if shown is self.panel else shown).setFocus(Qt.FocusReason.TabFocusReason)
 
 
+HEIGHT = 28                     # px: the status strip (the style tile's display strip)
+
+
 class BottomBar(QFrame):
     """The running job or latest status message, update note and Activity toggle. ``announced`` gives each new message
-    or finished job once (words and role), so the pop-up can show it while the bar is off (Settings → Status bar)."""
+    or finished job once (words and role), so the pop-up can show it while the bar is off (Settings → Status bar).
+    v.8.5.0: one of the two display strips (dark glass, phosphor dot-matrix words); a problem shows the error sign and
+    its words in the strip's alert colour; Activity has its icon and is lit (outlined) while the drawer is open."""
     toggle = Signal()
     note_clicked = Signal()
     announced = Signal(str, str)
@@ -212,7 +228,7 @@ class BottomBar(QFrame):
     def __init__(self, manager: jobs_module.JobManager, parent=None):
         super().__init__(parent)
         self.setObjectName('BottomBar')
-        self.setFixedHeight(36)
+        self.setFixedHeight(HEIGHT)
         self.manager = manager
         self._message = ''
         self._error = False
@@ -220,8 +236,9 @@ class BottomBar(QFrame):
         self._message_serial = 0            # counts show_message calls, so the same words twice are announced twice
         self._announced = None
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(20, 0, 12, 0)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 0, 6, 0)
+        layout.setSpacing(8)
+        self._opened = False
         self.dot = QFrame()
         self.dot.setObjectName('StatusDot')
         self.dot.setFixedSize(6, 6)
@@ -234,6 +251,11 @@ class BottomBar(QFrame):
         self.dot_timer.setSingleShot(True)
         self.dot_timer.setInterval(4000)
         self.dot_timer.timeout.connect(self._fade_dot)
+        self.sign = QLabel()                    # the error sign before a problem's words
+        self.sign.setPixmap(icons.line_icon('error', theme.PALETTE['vfd_alert'], 14))
+        self.sign.setFixedSize(14, 14)
+        layout.addWidget(self.sign)
+        self.sign.setVisible(False)             # only once it is in the bar (docs/lessons.md)
         self.text = label('', 'dim')
         # The job or message line gives way first when the window is narrow (it never pushes the buttons off).
         self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -245,12 +267,20 @@ class BottomBar(QFrame):
         self.bar.setFixedWidth(180)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
+        self.percent = label('', 'percent')
+        self.percent.setVisible(False)
+        layout.addWidget(self.percent)
         # A short note that stays until it is dealt with, e.g. "Update available: 7.45" (V7.45); hidden when empty.
         self.note = button('', self.note_clicked.emit, 'ghost')
+        self.note.setIcon(strip_icon('install'))
+        self.note.setIconSize(QSize(14, 14))
         self.note.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.note)
         self.note.setVisible(False)                     # only once it is in the bar (docs/lessons.md)
         self.button = button(texts.ACTIVITY, self.toggle.emit, 'ghost', texts.ACTIVITY_TIP)
+        self.button.setIcon(strip_icon('activity'))
+        self.button.setIconSize(QSize(16, 16))
+        self.button.setProperty('open', False)
         layout.addWidget(self.button)
         manager.added.connect(self._watch)
 
@@ -285,8 +315,13 @@ class BottomBar(QFrame):
         self._show_button(opened)
 
     def _show_button(self, opened: bool):
-        """The button's words, and what a screen reader says instead of the ▾ sign."""
-        self.button.setText(self._button_text() + ('  ▾' if opened else ''))
+        """The button's words, lit while Activity is open, and what a screen reader says instead of that look."""
+        self._opened = opened
+        self.button.setText(self._button_text())
+        if self.button.property('open') != opened:
+            self.button.setProperty('open', opened)
+            self.button.style().unpolish(self.button)
+            self.button.style().polish(self.button)
         self.button.setAccessibleName(self._button_text().replace(' · ', ', ')
                                       + (texts.ACTIVITY_SHOWN if opened else texts.ACTIVITY_HIDDEN))
 
@@ -296,7 +331,7 @@ class BottomBar(QFrame):
 
     def refresh(self):
         active = self.manager.active()
-        opened = self.button.text().endswith('▾')
+        opened = self._opened
         if active:
             self._clear_dot()
             job = active[-1]
@@ -309,8 +344,11 @@ class BottomBar(QFrame):
             else:
                 self.bar.setRange(0, 100)
                 self.bar.setValue(int(job.progress))
+            self.percent.setText('' if job.progress is None else f'{int(job.progress)}%')
+            self.percent.setVisible(job.progress is not None)
         else:
             self.bar.setVisible(False)
+            self.percent.setVisible(False)
             last = self._last_finished()
             if last is self._message_after:
                 last = None
@@ -326,6 +364,7 @@ class BottomBar(QFrame):
                 self.text.setText(self._message)
                 set_role(self.text, 'error' if self._error else 'dim')
                 self._announce(('message', self._message_serial))
+        self.sign.setVisible(self.text.property('role') == 'error' and bool(self.text.text()))
         self._show_button(opened)
 
     def _announce(self, key):
@@ -378,17 +417,16 @@ class MessagePopup(QFrame):
         super().__init__(parent)
         self.setObjectName('MessagePopup')
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 4, 4, 4)
+        layout.setContentsMargins(12, 6, 6, 6)
         layout.setSpacing(8)
-        self.dot = QFrame()
-        self.dot.setObjectName('StatusDot')
-        self.dot.setFixedSize(6, 6)
-        layout.addWidget(self.dot)
+        self.sign = QLabel()                    # v.8.5.0: the message's sign (info, or the error sign) instead of a dot
+        self.sign.setFixedSize(16, 16)
+        layout.addWidget(self.sign)
         self.text = label('', None, True)
         self.text.setMaximumWidth(self.MAX_TEXT)
         self.text.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         layout.addWidget(self.text, 1)
-        self.button = button(texts.ACTIVITY, self.activity.emit, 'ghost', texts.ACTIVITY_TIP)
+        self.button = button(texts.ACTIVITY, self.activity.emit, 'ghost', texts.ACTIVITY_TIP, icon='activity')
         layout.addWidget(self.button)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -404,6 +442,11 @@ class MessagePopup(QFrame):
             return
         self.text.setText(text)
         set_role(self.text, 'error' if role == 'error' else None)
+        key, colour = ('error', 'danger') if role == 'error' else ('info', 'muted')
+        self.sign.setPixmap(icons.line_icon(key, theme.PALETTE[colour], 16))
+        self.text.ensurePolished()                  # the style sheet's font decides the width
+        wide = self.text.fontMetrics().horizontalAdvance(text) + 4
+        self.text.setMinimumWidth(min(self.MAX_TEXT, wide))     # one line when it fits, else wrapped at MAX_TEXT
         motion.stop(self, 'fade')
         self.setGraphicsEffect(None)
         appearing = self.isHidden()

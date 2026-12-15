@@ -11,32 +11,39 @@ when they differ, the programs step says so and offers Restart now.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
-from core import language, programs
+from core import fonts, language, programs
 from core.jobs import CANCELLED, DONE, FAILED, Job
-from core.widgets import Segmented, button, label, set_role
+from core.widgets import Segmented, button, label, set_icon, set_role
 
 from .. import texts as app_texts
+from ..parts import StatusLabel, set_problem
 from . import runner, sources, texts
 
 
 class _Row:
     """The widgets of one program group: name, what it is for and where it comes from, its status (a message gets the
-    whole width) and a progress bar under each other; the button on the right."""
+    whole width) and a progress bar under each other; the button on the right. v.8.5.0: one row of a panel like a
+    Settings group (``frame``), tinted like the error block while its programs are missing."""
 
-    def __init__(self, unit: str, grid: QGridLayout, row: int, window: 'SetupWindow'):
+    def __init__(self, unit: str, group: QVBoxLayout, window: 'SetupWindow'):
         self.unit = unit
         recipe = sources.recipe(unit)
+        self.frame = QFrame()
+        self.frame.setObjectName('SetupRow')
+        across = QHBoxLayout(self.frame)
+        across.setContentsMargins(16, 12, 16, 12)
+        across.setSpacing(16)
         column = QVBoxLayout()
         column.setSpacing(3)
-        self.name = label(texts.UNIT_NAMES[unit])
+        self.name = label(texts.UNIT_NAMES[unit], 'strong')
         column.addWidget(self.name)
         detail = (texts.FROM.format(purpose=texts.PURPOSE[unit], publisher=sources.shown(recipe.publisher)) if recipe
                   else texts.PURPOSE[unit])
         self.detail = label(detail, 'dim', wrap=True)
         column.addWidget(self.detail)
-        self.status = label('', None, wrap=True)
+        self.status = StatusLabel(role=None, idle=('busy', 'refresh'))
         column.addWidget(self.status)
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
@@ -44,25 +51,28 @@ class _Row:
         self.bar.setAccessibleName(texts.PROGRESS_NAME.format(unit=texts.UNIT_NAMES[unit]))
         column.addWidget(self.bar)
         self.bar.setVisible(False)
-        grid.addLayout(column, row, 0)
-        self.action = button(texts.BUTTON_INSTALL, lambda _=False: window.press(unit))
-        grid.addWidget(self.action, row, 1, Qt.AlignmentFlag.AlignTop)
+        across.addLayout(column, 1)
+        self.action = button(texts.BUTTON_INSTALL, lambda _=False: window.press(unit), icon='install')
+        across.addWidget(self.action, 0, Qt.AlignmentFlag.AlignTop)
+        group.addWidget(self.frame)
 
     def say(self, text: str, role: str | None, tip: str = ''):
         self.status.setText(text)
         self.status.setToolTip(tip)
         set_role(self.status, role)
+        set_problem(self.frame, role == 'error')
 
     def offer(self, text: str | None):
         """Show the row's button with this text (Install, Try again, Cancel), or hide it (None)."""
         self.action.setVisible(text is not None)
         if text is not None:
             self.action.setText(text)
+            set_icon(self.action, {texts.BUTTON_CANCEL: 'close', texts.BUTTON_TRY_AGAIN: 'refresh'}.get(text, 'install'))
             name = texts.CANCEL_NAME if text == texts.BUTTON_CANCEL else texts.INSTALL_NAME
             self.action.setAccessibleName(name.format(unit=texts.UNIT_NAMES[self.unit]))
 
     def show_job(self, job: Job):
-        self.say(job.message or texts.STATUS_WAITING, None)
+        self.say(job.message or texts.STATUS_WAITING, 'busy')
         if job.progress is None:
             self.bar.setRange(0, 0)              # busy, no percentage
         else:
@@ -77,6 +87,7 @@ class SetupWindow(QDialog):
 
     def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None):
         super().__init__(parent)
+        fonts.load()                    # the app's fonts, also if this window ever opens before the main window
         self.installs = installs
         # The language the main window was built in: a different choice needs a restart to show everywhere.
         self.built_language = built_language or language.current()
@@ -105,7 +116,8 @@ class SetupWindow(QDialog):
         self.language_step = step = QWidget()
         column = QVBoxLayout(step)
         column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(20)
+        column.setSpacing(16)
+        column.addWidget(label(texts.LANGUAGE_TITLE, 'title'))
         column.addWidget(label(texts.LANGUAGE_INTRO, 'dim', wrap=True))
         chosen = language.saved(self.installs.ctx.settings) or language.current()
         self.language_choice = Segmented(list(language.LANGUAGES.items()), chosen)
@@ -160,7 +172,8 @@ class SetupWindow(QDialog):
         self.programs_step = step = QWidget()
         column = QVBoxLayout(step)
         column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(20)
+        column.setSpacing(16)
+        column.addWidget(label(texts.WINDOW_TITLE, 'title'))
         restart = QHBoxLayout()                 # a new language: the rest of the app shows it after a restart
         self.restart_note = label('', 'warning', wrap=True)
         restart.addWidget(self.restart_note, 1)
@@ -168,13 +181,17 @@ class SetupWindow(QDialog):
         restart.addWidget(self.restart_button, 0, Qt.AlignmentFlag.AlignTop)
         column.addLayout(restart)
         column.addWidget(label(texts.INTRO, 'dim', wrap=True))
-        grid = QGridLayout()
-        grid.setHorizontalSpacing(24)
-        grid.setVerticalSpacing(18)
-        grid.setColumnStretch(0, 1)
-        self.rows = {unit: _Row(unit, grid, index, self) for index, unit in enumerate(sources.UNITS)}
-        column.addLayout(grid)
-        self.summary = label(texts.ALL_READY, 'ok')
+        group = QFrame()                        # the program groups as rows of one panel, like a Settings group
+        group.setObjectName('SetupGroup')
+        rows = QVBoxLayout(group)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        self.rows = {unit: _Row(unit, rows, self) for unit in sources.UNITS}
+        shown = list(self.rows.values())
+        for index, row in enumerate(shown):
+            row.frame.setProperty('place', 'first' if index == 0 else 'last' if index == len(shown) - 1 else 'mid')
+        column.addWidget(group)
+        self.summary = StatusLabel(texts.ALL_READY, 'ok')
         column.addWidget(self.summary)
         column.addStretch()
         buttons = QHBoxLayout()

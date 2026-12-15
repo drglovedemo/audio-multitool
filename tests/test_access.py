@@ -7,7 +7,7 @@ The Player's own keys are tested in tools/player/tests/test_ui.py.
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QFileDialog, QPushButton,
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QPushButton,
                                QSlider, QTabBar, QTreeWidget, QTreeWidgetItem)
 
 from app.window import MainWindow
@@ -310,7 +310,7 @@ def test_settings_controls_have_names_and_their_labels_point_at_them(qtbot, wind
     assert page.test_suite.accessibleName() == 'Which tests to run'
     assert page.cookies_browser.accessibleName() == 'Use sign-in from browser'
     assert page.table.accessibleName() == 'Files created in this output folder'
-    buddies = {label.text(): label.buddy() for label in page.findChildren(type(page.deno)) if label.buddy()}
+    buddies = {label.text(): label.buddy() for label in page.findChildren(QLabel) if label.buddy()}
     assert buddies['ffmpeg'] is page.paths['ffmpeg'] and buddies['Files at once'] is page.parallel_files
     assert buddies['Test'] is page.test_suite and buddies['Use sign-in from browser'] is page.cookies_browser
 
@@ -345,9 +345,10 @@ def test_each_activity_job_has_its_own_cancel_and_progress_names(qtbot, window):
 
 def test_the_activity_button_says_whether_the_drawer_is_shown_without_the_arrow_sign(qtbot, window):
     button = window.bottom_bar.button
-    assert button.accessibleName().endswith('hidden') and '▾' not in button.accessibleName()
+    assert button.accessibleName().endswith('hidden') and button.property('open') is False
     window.toggle_drawer()
-    assert button.accessibleName().endswith('shown') and '▾' in button.text()
+    # v.8.5.0: open = the lit (outlined) display key, no ▾ sign in the words
+    assert button.accessibleName().endswith('shown') and button.property('open') is True and '▾' not in button.text()
     window.jobs.submit('Check', 'Convert', lambda job: None, start=False,
                               ask_before_close=False)
     window.bottom_bar.refresh()

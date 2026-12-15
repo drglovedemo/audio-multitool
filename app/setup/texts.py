@@ -20,8 +20,8 @@ FROM = '{purpose} · from {publisher}'
 # Publishers as shown (a recipe's publisher in app/setup/sources.py → its words here); a web address is shown as it is.
 PUBLISHERS = {"Gyan's GitHub releases": "Gyan's GitHub releases", 'yt-dlp on GitHub': 'yt-dlp on GitHub',
               'Deno on GitHub': 'Deno on GitHub'}
-STATUS_FOUND = '✓ Found'
-STATUS_INSTALLED = '✓ Installed'
+STATUS_FOUND = 'Found'
+STATUS_INSTALLED = 'Installed'
 STATUS_MISSING = 'Not found'
 STATUS_MISSING_MANUAL = 'Not found. {manual}'
 STATUS_WAITING = 'Starting…'
@@ -53,9 +53,9 @@ STATUS_PLACING = 'Installing…'
 RUN_SETUP_AGAIN = 'Run setup again'
 RUN_SETUP_AGAIN_TIP = 'Choose the language, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
-DENO_FOUND = '✓ deno found (helps yt-dlp with YouTube)'
-DENO_MISSING_INSTALL = '✗ deno not found: YouTube downloads may fail. Press Install.'
-DENO_MISSING_MANUAL = '✗ deno not found: YouTube downloads may fail. Install it with: {command}'
+DENO_FOUND = 'deno found (helps yt-dlp with YouTube)'
+DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Install.'
+DENO_MISSING_MANUAL = 'deno not found: YouTube downloads may fail. Install it with: {command}'
 BAR_MISSING = 'Missing: {names}. Install them in Settings → Programs.'
 
 # ----- why an install failed (nothing is left behind in any of these cases) -----

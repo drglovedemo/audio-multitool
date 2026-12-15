@@ -76,6 +76,8 @@ PALETTE = {
     'vfd_text': '#78f0cc',
     'vfd_dim': '#4fae92',
     'vfd_track': '#28423a',
+    # the app's own screens (v.8.5.0): a problem on the display strip (always with the error sign; 8:1 on the glass)
+    'vfd_alert': '#ff8f78',
 }
 P = PALETTE
 
@@ -381,6 +383,26 @@ QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:vertical {{ height: 8px; }}
 QSplitter::handle:vertical:hover {{ background: {p['border']}; }}   /* Activity's height can be dragged */
 QMessageBox QLabel {{ min-width: 320px; }}
+
+/* the app's own screens (v.8.5.0; app/parts.py, app/activity.py, app/setup, app/window.py ToolError): a settings or
+   setup row with a problem gets the error block's tint; the error block itself; the details of a tool that failed to
+   load; the display strip's problem words, Activity's "open" key (the tile's lit display key) and percentage */
+QFrame#SettingRow[problem="true"], QFrame#SetupRow[problem="true"] {{ background: {p['danger_tint']}; }}
+QFrame#SetupGroup {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px; }}
+QFrame#SetupRow {{ background: transparent; border: none; }}
+QFrame#SetupRow[place="mid"], QFrame#SetupRow[place="last"] {{ border-top: 1px solid {p['line']}; }}
+QFrame#SetupRow[place="first"] {{ border-top-left-radius: 3px; border-top-right-radius: 3px; }}
+QFrame#SetupRow[place="last"] {{ border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; }}
+QFrame#Problem {{ background: {p['danger_tint']}; border: 1px solid {p['danger']}; border-radius: 4px; }}
+QLabel[role="problem"] {{ font-weight: 500; }}
+QPlainTextEdit#Details {{ font-family: {MONO}; font-size: 9pt; background: {p['field']}; }}
+QFrame#BottomBar QLabel[role="error"] {{ color: {p['vfd_alert']}; }}
+QFrame#BottomBar QLabel[role="percent"] {{ color: {p['vfd_dim']}; }}
+QFrame#BottomBar QPushButton[open="true"] {{ border-color: {p['vfd_dim']}; }}
+QFrame#BottomBar QPushButton[open="true"]:focus {{ border-color: {p['vfd_text']}; }}
+/* a question's sign keeps its own size, and its words wrap where Qt decides (a min-width on them stops the wrapping:
+   long messages were cut off once the sign was a Lucide icon instead of a 320 px wide system one) */
+QMessageBox QLabel#qt_msgboxex_icon_label, QMessageBox QLabel#qt_msgbox_label {{ min-width: 0px; }}
 """
 
 

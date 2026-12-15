@@ -6,8 +6,9 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QProgressBar, QTextBrowser, QWidget
 
 from core import __version__, shown_version
-from core.widgets import SettingRow, button, keep_until_closed, label, set_role
+from core.widgets import SettingRow, button, keep_until_closed, label, set_icon, set_role
 
+from ..parts import StatusLabel, box_icon
 from . import releases, runner, texts
 
 NOTES_HEIGHT = 180          # the release notes scroll beyond this
@@ -25,19 +26,20 @@ class UpdatesBox(SettingRow):
 
     def __init__(self, updates: runner.Updates, parent=None):
         self.version = label(texts.THIS_VERSION.format(version=shown_version()), 'dim', True)
-        self.check_button = button(texts.BUTTON_CHECK, updates.check_now, None, texts.CHECK_TIP)
+        self.check_button = button(texts.BUTTON_CHECK, updates.check_now, None, texts.CHECK_TIP, icon='refresh')
         super().__init__(texts.GROUP_TITLE, self.version, self.check_button)
         if parent is not None:
             self.setParent(parent)
         self.updates = updates
-        self.status = self.add_note(label('', 'dim', True))
+        self.status = self.add_note(StatusLabel())
         self.notes = None               # the release notes, made when there are some to show (start-up stays fast)
         self.actions = QWidget()                # Update / Restart now (one at a time), progress, releases page
         actions = QHBoxLayout(self.actions)
         actions.setContentsMargins(0, 0, 0, 0)
-        self.update_button = button(texts.BUTTON_UPDATE, self.press_update, 'primary', texts.UPDATE_TIP)
+        self.update_button = button(texts.BUTTON_UPDATE, self.press_update, 'primary', texts.UPDATE_TIP, icon='install')
         actions.addWidget(self.update_button)
-        self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP)
+        self.restart_button = button(texts.BUTTON_RESTART, updates.restart_now, 'primary', texts.RESTART_TIP,
+                                     icon='refresh')
         actions.addWidget(self.restart_button)
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
@@ -45,7 +47,8 @@ class UpdatesBox(SettingRow):
         self.bar.setRange(0, 100)
         self.bar.setFixedWidth(180)
         actions.addWidget(self.bar)
-        self.releases_button = button(texts.BUTTON_RELEASES, open_releases_page, 'ghost', texts.RELEASES_TIP)
+        self.releases_button = button(texts.BUTTON_RELEASES, open_releases_page, 'ghost', texts.RELEASES_TIP,
+                                      icon='external')
         actions.addWidget(self.releases_button)
         actions.addStretch()
         self.add_below(self.actions)
@@ -102,6 +105,7 @@ class UpdatesBox(SettingRow):
         can_update = offer and state != runner.READY and not updates.blocked
         self.update_button.setVisible(can_update)
         self.update_button.setText(texts.BUTTON_CANCEL if running else texts.BUTTON_UPDATE)
+        set_icon(self.update_button, 'close' if running else 'install')
         self.update_button.setAccessibleName(texts.CANCEL_NAME if running else
                                              texts.UPDATE_NAME.format(version=release.version if release else ''))
         self.restart_button.setVisible(state == runner.READY)
@@ -125,6 +129,7 @@ def ask_restart(parent, updates: runner.Updates) -> QMessageBox:
     restart = box.addButton(texts.BUTTON_RESTART, QMessageBox.ButtonRole.AcceptRole)
     box.addButton(texts.BUTTON_LATER, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(restart)
+    box_icon(box, 'refresh')
     box.buttonClicked.connect(lambda clicked: updates.restart_now() if clicked is restart else None)
     keep_until_closed(box)
     box.open()

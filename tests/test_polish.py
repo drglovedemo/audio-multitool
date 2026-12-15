@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFileDialog, QScrollArea
+from PySide6.QtWidgets import QFileDialog, QLabel, QScrollArea
 
 from app.window import MINIMUM_SIZE, MainWindow, default_size
 from core import system, theme
@@ -122,7 +122,7 @@ def test_texts_fit_the_system(window):
     else:                                               # elsewhere: the command to type
         assert system.DENO_INSTALL in page.deno.text()
     assert ('brew install deno' in system.DENO_INSTALL) == system.IS_MAC
-    texts = [label.text() for label in page.findChildren(type(page.deno))]
+    texts = [label.text() for label in page.findChildren(QLabel)]
     assert not [t for t in texts if 'few minutes' in t]
 
 

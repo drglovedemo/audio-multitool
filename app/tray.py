@@ -25,7 +25,8 @@ class Tray:
         self.icon = QSystemTrayIcon(app_icon(), window)
         self.icon.setToolTip('Audio Multitool')
         self.menu = QMenu(window)
-        self.menu.addAction(texts.TRAY_SHOW, window.bring_forward)
+        show = self.menu.addAction(texts.TRAY_SHOW, window.bring_forward)
+        self.menu.setDefaultAction(show)        # in bold, like a Windows tray menu's main entry (v.8.5.0; a look only)
         entry = getattr(window, 'mini_player_entry', lambda: None)()
         if entry is not None:                               # the mini player (V7.55), when the Player loaded
             self.menu.addAction(*entry)

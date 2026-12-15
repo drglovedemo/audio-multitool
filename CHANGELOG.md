@@ -32,6 +32,20 @@ A complete new look, "Hi-fi silver" (being rolled out page by page; this entry g
   ("1:12 / 3:05") in dot-matrix letters, a thin green progress line, the keys and the volume. The mini player
   window has the same dark display look.
 - A song without a cover shows a quiet square with a disc icon (the sidebar used a music-note character before).
+- Settings, the setup window and the update screens have the new look. "Found", "Not found" and test results show a
+  small icon next to the words instead of ✓ and ✗; a program that is missing (or an install that failed) is shown on
+  a light red background next to its Install or Try again button. Buttons there have icons (Open, Choose, Browse,
+  Install, Check again, Run tests, Check for updates).
+- The status bar is the slimmer dark display: a problem shows a warning sign and its words in a warm red, a running
+  job shows its percentage, and the Activity button has its icon and is outlined while Activity is open (the ▾ sign is
+  gone). In Activity, finished and failed jobs have a check mark or a warning sign.
+- The message that pops up when the status bar is off has an icon instead of a dot and keeps short messages on one
+  line.
+- The window's own buttons (minimize, maximize, close) are a little lower in height; close turns red with a white
+  cross under the mouse. The questions the window asks (close with running jobs, restart for an update) use the new
+  icons instead of Windows' blue question mark.
+- A tool that cannot start now shows a clear red-outlined box saying so, with the technical details below it in an
+  even-width font; in the sidebar it has a warning sign.
 
 ## v.8.4.2 — 12 December 2026
 

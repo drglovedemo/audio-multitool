@@ -17,8 +17,8 @@ PURPOSE = {'ffmpeg': 'Convierte, reproduce y analiza audio',
 FROM = '{purpose} · de {publisher}'
 PUBLISHERS = {"Gyan's GitHub releases": 'Gyan en GitHub', 'yt-dlp on GitHub': 'yt-dlp en GitHub',
               'Deno on GitHub': 'Deno en GitHub'}
-STATUS_FOUND = '✓ Encontrado'
-STATUS_INSTALLED = '✓ Instalado'
+STATUS_FOUND = 'Encontrado'
+STATUS_INSTALLED = 'Instalado'
 STATUS_MISSING = 'No encontrado'
 STATUS_MISSING_MANUAL = 'No encontrado. {manual}'
 STATUS_WAITING = 'Iniciando…'
@@ -50,9 +50,9 @@ STATUS_PLACING = 'Instalando…'
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
 RUN_SETUP_AGAIN_TIP = 'Elige el idioma, mira qué programas se encontraron e instala los que faltan.'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
-DENO_FOUND = '✓ deno encontrado (ayuda a yt-dlp con YouTube)'
-DENO_MISSING_INSTALL = '✗ deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'
-DENO_MISSING_MANUAL = '✗ deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
+DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
+DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'
+DENO_MISSING_MANUAL = 'deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
 BAR_MISSING = 'Faltan: {names}. Instálalos en Configuración → Programas.'
 
 # ----- why an install failed -----
