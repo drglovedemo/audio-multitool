@@ -12,6 +12,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.5.0 — 15 December 2026
+
+A complete new look, "Hi-fi silver" (being rolled out page by page; this entry grows until the release).
+- The app is now light: cool aluminium greys like 80s hi-fi, with black keys for each page's main button. The status
+  bar at the bottom is a dark display with green dot-matrix letters, like the display of a cassette deck.
+- New fonts made for the app (Schibsted Grotesk; the dot-matrix Doto in the display; Red Hat Mono for times). They
+  come with the app, so Windows and the Mac look the same.
+- New icons everywhere (Lucide), the same on Windows and the Mac (before, the sidebar used a Windows-only icon font).
+- Buttons, text boxes, switches, check boxes, menus, lists and tables have the new look. Disabled buttons are flat and
+  grey instead of a dashed outline. The open page in the sidebar has a small green light. Section titles are no longer
+  in capitals.
+- The app icon is now the display's dark glass with green level bars.
+
 ## v.8.4.2 — 12 December 2026
 
 - If your settings file is ever damaged (for example cut off by a crash or a full disk), Audio Multitool no longer

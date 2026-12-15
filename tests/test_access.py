@@ -75,12 +75,15 @@ def picture(widget):
 
 
 def strongest_pixel(image, background):
-    """The colour in the picture that differs most from the background: the middle of a letter's stroke."""
+    """The colour in the picture that differs most from the background: the middle of a letter's stroke. See-through
+    pixels (a label has no background of its own) are the background, not black."""
     bg = QColor(background)
     best, best_distance = None, -1
     for y in range(image.height()):
         for x in range(image.width()):
-            colour = QColor(image.pixel(x, y))
+            colour = image.pixelColor(x, y)
+            if colour.alpha() < 250:
+                continue
             distance = (abs(colour.red() - bg.red()) + abs(colour.green() - bg.green())
                         + abs(colour.blue() - bg.blue()))
             if distance > best_distance:
@@ -143,7 +146,7 @@ def test_a_button_has_a_visible_ring_with_keyboard_focus_and_does_not_change_siz
     qtbot.waitExposed(box)
     before_size, before_ring = button.sizeHint(), ring_colour(button)
     focused_picture(qtbot, button)
-    assert close(ring_colour(button), P['text']) and not close(before_ring, P['text'])
+    assert close(ring_colour(button), P['teal']) and not close(before_ring, P['teal'])
     assert button.sizeHint() == before_size           # the ring uses space the border and padding already had
 
 
@@ -155,7 +158,7 @@ def test_segmented_buttons_and_sidebar_buttons_show_the_ring_too(qtbot, styled):
     for key in ('a', 'b'):                              # the last one has no left border of its own
         item = switch.buttons[key]
         focused_picture(qtbot, item)
-        assert close(ring_colour(item), P['text']), key
+        assert close(ring_colour(item), P['teal']), key
     sidebar = QPushButton('Convert', switch)
     sidebar.setProperty('nav', True)
     sidebar.setCheckable(True)
@@ -163,7 +166,7 @@ def test_segmented_buttons_and_sidebar_buttons_show_the_ring_too(qtbot, styled):
     sidebar.move(0, 60)
     sidebar.show()
     focused_picture(qtbot, sidebar)
-    assert close(ring_colour(sidebar), P['text'])        # the main colour is only the open page's marker (v.8.1.0)
+    assert close(ring_colour(sidebar), P['teal'])        # one teal focus ring everywhere (v.8.5.0)
 
 
 def test_check_boxes_text_boxes_and_lists_show_where_the_focus_is(qtbot, styled):
@@ -171,14 +174,14 @@ def test_check_boxes_text_boxes_and_lists_show_where_the_focus_is(qtbot, styled)
     qtbot.addWidget(box)
     before = ring_colour(box, 0)
     focused_picture(qtbot, box)
-    assert close(ring_colour(box, 0), P['text']) and not close(before, P['text'])
+    assert close(ring_colour(box, 0), P['teal']) and not close(before, P['teal'])
     tree = QTreeWidget()
     widgets.style_table(tree)
     qtbot.addWidget(tree)
     tree.resize(300, 150)
     before = ring_colour(tree, 0)
     focused_picture(qtbot, tree)
-    assert close(ring_colour(tree, 0), P['primary']) and not close(before, P['primary'])
+    assert close(ring_colour(tree, 0), P['teal']) and not close(before, P['teal'])
 
 
 def test_buttons_take_focus_from_the_tab_key_only(qtbot, window):

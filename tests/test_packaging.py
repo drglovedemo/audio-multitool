@@ -191,6 +191,18 @@ def test_the_licence_files_exist_and_go_into_the_packaged_app():
     text = (recipe.ROOT / 'LICENSE').read_text(encoding='utf-8')
     assert 'GNU GENERAL PUBLIC LICENSE' in text and 'Version 3, 29 June 2007' in text
     datas = recipe.licence_datas()
-    assert [Path(source).name for source, _folder in datas] == list(recipe.LICENCE_FILES)
+    assert [Path(source).name for source, folder in datas if folder == '.'] == list(recipe.LICENCE_FILES)
     assert 'GPL-3.0' in (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
     assert 'datas=recipe.licence_datas()' in (recipe.ROOT / 'packager' / 'audio_multitool.spec').read_text('utf-8')
+
+
+def test_the_fonts_and_their_licences_go_into_the_packaged_app():
+    """v.8.5.0: the app's own fonts (core/fonts.py) ship beside its code, each family with its OFL licence."""
+    from packager import recipe
+    from core import fonts
+    shipped = {Path(source).name for source, folder in recipe.licence_datas() if folder == 'assets/fonts'}
+    assert {path.name for path in fonts.FOLDER.glob('*.ttf')} <= shipped
+    assert {'OFL-schibstedgrotesk.txt', 'OFL-doto.txt', 'OFL-redhatmono.txt'} <= shipped
+    assert fonts.FOLDER == recipe.FONTS
+    notices = (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
+    assert all(name in notices for name in ('Schibsted Grotesk', 'Doto', 'Red Hat Mono', 'Lucide'))

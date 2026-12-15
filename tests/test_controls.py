@@ -19,9 +19,11 @@ P = theme.PALETTE
 
 # ---------- palette: measured contrasts (text 4.5:1, controls and focus 3:1) ----------
 
-def test_the_palette_is_studio_amber():
-    assert (P['background'], P['primary'], P['text']) == ('#131211', '#f2a93b', '#ece7df')
-    assert theme.WARNING == '#e6d36a' and theme.OK == P['ok'] != P['primary']    # warnings are no longer amber
+def test_the_palette_is_hifi_silver():
+    """v.8.5.0 (owner's choice, DESIGN.md): light aluminium, ink-black keys, a teal focus/playing colour."""
+    assert (P['background'], P['primary'], P['text'], P['teal']) == ('#e3e4e0', '#1b1d1e', '#1b1d1e', '#0b6e58')
+    assert theme.WARNING == '#7a4b00' and theme.OK == P['ok'] == P['teal'] != P['primary']
+    assert 'amber' not in theme.QSS.lower()
 
 
 @pytest.mark.parametrize('text, back', [
@@ -73,11 +75,11 @@ def test_buttons_text_boxes_and_drop_downs_share_one_height(qtbot, app_style):
     off.setEnabled(False)
     heights = {control.sizeHint().height() for control in controls + [off]}
     if system.IS_WINDOWS:
-        assert heights == {32}
+        assert heights == {28}
     else:
         # GitHub's Mac draws text off screen much larger than a real Mac (32-38 px seen there, v.8.1.0), so only the
-        # lower limit is checked; on a real Mac's smaller text the minimum heights hold them all at 32 (check by eye).
-        assert min(heights) >= 32
+        # lower limit is checked; on a real Mac's smaller text the minimum heights hold them all at 28 (check by eye).
+        assert min(heights) >= 28
 
 
 def edge_pixels(widget) -> set[str]:
@@ -88,7 +90,7 @@ def edge_pixels(widget) -> set[str]:
     return {QColor(image.pixel(box.left(), y)).name() for y in range(box.top() + 4, box.bottom() - 4)}
 
 
-def test_a_disabled_button_has_a_dashed_outline_and_a_quiet_one_none(qtbot, app_style):
+def test_a_disabled_button_is_flat_and_grey_and_a_quiet_one_has_no_outline(qtbot, app_style):
     page = QWidget()
     widgets.page(page)
     qtbot.addWidget(page)
@@ -101,14 +103,15 @@ def test_a_disabled_button_has_a_dashed_outline_and_a_quiet_one_none(qtbot, app_
     page.show()
     qtbot.waitExposed(page)
     assert edge_pixels(quiet) <= {P['background']}                 # no outline at rest
-    dashed = edge_pixels(off)
-    assert len(dashed) > 1 and P['background'] in dashed           # an outline drawn with gaps
-    assert 'dashed' in theme.QSS.split('QPushButton:disabled')[1].split('}')[0]
+    assert edge_pixels(off) <= {P['background']}                   # disabled and quiet: still no outline
+    assert 'dashed' not in theme.QSS                               # v.8.5.0: never a dashed outline
+    disabled = theme.QSS.split('QPushButton:disabled')[1].split('}')[0]
+    assert P['faint'] in disabled and P['background'] in disabled  # flat ground-coloured fill, grey words
 
 
-def test_hovering_a_normal_button_brightens_its_outline():
+def test_hovering_a_normal_button_lightens_it_and_darkens_its_outline():
     rule = theme.QSS.split('QPushButton:hover {')[1].split('}')[0]
-    assert P['muted'] in rule and P['hover'] in rule
+    assert P['line_strong'] in rule and P['panel_hover'] in rule
 
 
 # ---------- the switch ----------
@@ -184,11 +187,14 @@ def test_a_ticked_check_box_is_filled_and_shows_a_check_mark(qtbot, app_style):
     qtbot.addWidget(box)
     box.show()
     qtbot.waitExposed(box)
-    assert not has(colours_in(box), P['primary'])
+    def middle():                      # a spot inside the box, clear of the mark (the words are ink too)
+        image = box.grab().toImage()
+        return QColor(image.pixel(4 + style.BOX * 3 // 8, image.height() // 2 - style.BOX // 4))
+    assert close(middle(), P['field'], 6)
     box.setChecked(True)
     colours = colours_in(box)
     assert box.property('check_shown') == 1.0                # tests run without animation: no in-between
-    assert has(colours, P['primary']) and has(colours, P['on_primary'])          # the box and its mark
+    assert close(middle(), P['primary'], 6) and has(colours, P['on_primary'])  # the box and its mark
 
 
 def test_a_check_box_fills_in_100_ms_with_motion_on(qtbot, app_style, monkeypatch):
@@ -299,7 +305,7 @@ def test_a_fold_button_is_quiet_and_its_chevron_turns_when_open(qtbot, monkeypat
 
 
 def test_menus_and_lists_are_rounded_and_light_up_the_item_under_the_mouse(qtbot, app_style):
-    """Owner's request with redesign step 6: the open menu has 10 px corners (see-through around them) and the item
+    """Owner's request with redesign step 6: the open menu has round corners (see-through around them) and the item
     under the mouse is clearly lit, in menus and drop-down lists alike."""
     from PySide6.QtCore import QPoint
     from PySide6.QtWidgets import QMenu, QWidget
@@ -318,7 +324,7 @@ def test_menus_and_lists_are_rounded_and_light_up_the_item_under_the_mouse(qtbot
     lit, plain = menu.actionGeometry(menu.actions()[1]), menu.actionGeometry(menu.actions()[0])
     assert close(QColor(image.pixel(lit.center().x() + 30, lit.center().y())), P['menu_hover'], 3)
     assert close(QColor(image.pixel(plain.center().x() + 30, plain.center().y())), P['raised'], 3)
-    assert QColor.fromRgba(image.pixel(1, 1)).alpha() == 0                      # a round corner, not a square one
+    assert QColor.fromRgba(image.pixel(0, 0)).alpha() == 0                      # a round corner, not a square one
     menu.close()
     assert P['menu_hover'] in theme.QSS.split('QComboBox QAbstractItemView::item:hover')[1].split('}')[0]
 
@@ -347,8 +353,8 @@ def test_tooltips_have_really_round_corners(qtbot, app_style):
     assert tip.windowFlags() & Qt.WindowType.NoDropShadowWindowHint
     image = tip.grab().toImage()
     assert QColor.fromRgba(image.pixel(0, 0)).alpha() == 0                  # a round corner, not a square one
-    assert close(QColor(image.pixel(tip.width() // 2, 2)), P['raised'], 3)   # inside: the tooltip's own shade
-    assert 'border-radius: 6px' in theme.QSS.split('QToolTip {')[1].split('}')[0]
+    assert close(QColor(image.pixel(tip.width() // 2, 2)), P['text'], 3)     # inside: the tooltip's own (ink) shade
+    assert 'border-radius: 4px' in theme.QSS.split('QToolTip {')[1].split('}')[0]
     QToolTip.hideText()
 
 
@@ -375,7 +381,7 @@ def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_sty
         return QColor(box.grab().toImage().pixel(box.width() // 2, 0))
 
     def step_colour(step):
-        return theme.mix(P['control_border'], P['muted'], step / 3)
+        return theme.mix(P['control_border'], P['text'], step / 3)
 
     fade = style._hover_fade()
     assert close(outline(edit), P['control_border'], 3)
@@ -387,7 +393,7 @@ def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_sty
     animation.setCurrentTime(60)                                    # past half-way
     assert edit.property('hin') == '2' and close(outline(edit), step_colour(2), 3)
     animation.setCurrentTime(100)
-    assert edit.property('hin') is None and close(outline(edit), P['muted'], 3)     # the style sheet's :hover
+    assert edit.property('hin') is None and close(outline(edit), P['text'], 3)      # the style sheet's :hover
     edit.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
     fade.eventFilter(edit, QEvent(QEvent.Type.Leave))
     assert edit.property('hout') == '2' and close(outline(edit), step_colour(2), 3)
@@ -410,7 +416,7 @@ def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_sty
 # ----- the owner's button rule (11 December 2026, docs/design.md): rounded corners and a hover fade on every button -----
 
 def test_buttons_keep_rounded_corners_except_where_they_join():
-    """Buttons are round (6 px) unless a rule takes it away; only these may: where two buttons join (segments, the split
+    """Buttons are round (4 px, 2 px for small ones, v.8.5.0) unless a rule takes it away; only these may: where two buttons join (segments, the split
     button) and the Windows window buttons, which stay square like Windows' own."""
     import re
     allowed = {'QPushButton[role="segment"]', 'QPushButton[role="caption"], QPushButton[role="caption_close"]',
@@ -420,8 +426,8 @@ def test_buttons_keep_rounded_corners_except_where_they_join():
               if re.search(r'radius:\s*0', body) and re.search(r'QPushButton|QToolButton', selector)}
     assert square <= allowed, square - allowed
     base = next(body for selector, body in rules if selector.strip() == 'QPushButton')
-    assert 'border-radius: 6px' in base
-    assert 'border-radius: 6px' in next(body for selector, body in rules
+    assert 'border-radius: 4px' in base
+    assert 'border-radius: 2px' in next(body for selector, body in rules
                                         if selector.strip() == 'QToolButton[navmenu="true"]')
 
 

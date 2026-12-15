@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.4.2 (12 December 2026; damaged settings kept aside, GPL-3.0-or-later licence, layout/look-and-feel/recipes moved to `docs/`).
+Last updated: v.8.5.0 (15 December 2026; new look "Hi-fi silver": own fonts, Lucide icons, DESIGN.md, design/ tools).
 
 ---
 
@@ -89,16 +89,19 @@ audio-multitool/
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), proc,
-│                            programs, jobs, media, encode, tags, bus, toolkit, theme/style/widgets/motion, language, texts*
+│                            programs, jobs, media, encode, tags, bus, toolkit, theme/style/widgets/motion, fonts,
+│                            icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
 │                            texts*.py, tests/. The Player has more files (stream, output, eq, mini, dock...)
 ├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
+├── assets/fonts/            The app's own fonts (OFL, licences beside them); packaged with the app
+├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py), font/icon generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs)
-├── README.md, CHANGELOG.md, ARCHITECTURE.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
+├── README.md, CHANGELOG.md, ARCHITECTURE.md, DESIGN.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
 ├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
 └── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/, cloud-setup-script.sh
 ```
@@ -214,18 +217,25 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 11. Look and feel (chosen direction)
 
-- **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
-  meter's glow on studio hardware; all shades come from five colours at `PALETTE` in `core/theme.py`. Amber only for the
-  main button, playing state, switches that are on, progress and the sidebar's marker. No gradients, glow, glass or shadows.
-- One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
-  Three button kinds: main (`primary`), normal, quiet (`ghost`, `icon`). One control height (32 px), radius 6 px.
-  `core/style.py` (`AppStyle`) paints what a style sheet can't. Settings-style pages use `SettingGroup` of `SettingRow`s.
+- **"Hi-fi silver" (v.8.5.0, owner's choice, 15 December 2026):** light aluminium greys, ink-black keys for each
+  page's one main button, and ONE dark display language (vacuum-fluorescent display: dark glass, phosphor text,
+  dot-matrix font) used only in the status bar and the Player's sidebar panel. **Read `DESIGN.md` before any UI
+  work**; the approved style tile is `design/style-tile.html`.
+- Every colour is in `PALETTE` (`core/theme.py`); one style sheet (`theme.QSS`); widgets styled by **role
+  properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`). Three button kinds: main
+  (`primary`, black), normal (panel), quiet (`ghost`, `icon`); disabled = flat grey, never dashed. Controls 28 px,
+  radius 4 px (2 px small parts), 1 px lines, 2 px teal focus ring; no shadows, gradients or glow.
+- **Fonts** ship with the app (`assets/fonts`, loaded by `core/fonts.py` before the style sheet): Schibsted Grotesk,
+  Doto (display strips only), Red Hat Mono (times). **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
+  the same on Windows and macOS.
 - **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
   disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).
-- Text contrast 4.5:1 or better. Dense, table-first pages; no hero, intro or filler text. Native fonts, simple line
-  icons, no emoji. Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
-- Full detail (icon, motion rules, list-page toolbar, redesign steps): [docs/look-and-feel.md](docs/look-and-feel.md);
-  research and measured contrasts: `docs/design.md`; target look: `docs/mockups/redesign.html`.
+- Text contrast 4.5:1 or better (`tests/test_access.py`). Dense, table-first pages; no hero, intro or filler text.
+  Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
+- **Hidden screenshots:** `python design/shots_qt.py` saves every page and a controls gallery to `design/shots/`
+  without showing a window (`design/scenes.py`). Generators for the fonts and icons are in `design/` too.
+- Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](docs/look-and-feel.md);
+  research and measured contrasts: `docs/design.md`.
 
 ---
 
