@@ -85,7 +85,8 @@ audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, registry.py (finds tools), activity.py,
 │   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy),
-│   │                        tray.py, autostart.py, fileassoc.py, launch.py, startcheck.py, shortcut.py, texts*.py
+│   │                        tray.py, autostart.py, fileassoc.py, launch.py, startcheck.py, shortcut.py, texts*.py,
+│   │                        parts.py (shared look parts: status lines with icons, error block, questions)
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), proc,
@@ -96,8 +97,9 @@ audio-multitool/
 │                            texts*.py, tests/. The Player has more files (stream, output, eq, mini, dock...)
 ├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
-├── assets/fonts/            The app's own fonts (OFL, licences beside them); packaged with the app
-├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py), font/icon generators (not the app)
+├── assets/fonts/, icons/    The app's own fonts (OFL, licences beside them) and the drop-down arrow images; packaged
+├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py + scenes_<area>.py), font/icon
+│                            generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs)

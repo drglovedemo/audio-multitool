@@ -30,6 +30,8 @@ audio-multitool/
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
+│   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem
+│   │                        rows, the window's questions with icons
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
 │   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
@@ -100,7 +102,8 @@ audio-multitool/
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
                             nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
                             shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
-│                            built when first opened), dock.py (sidebar), compact.py (shared controls); tests/ has a fake sound card
+│                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
+│                            Player's own style rules, from PALETTE); tests/ has a fake sound card
 │                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
