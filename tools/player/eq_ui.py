@@ -4,10 +4,12 @@ builds it when the window opens). The page sends ``changed`` on to the sound eng
 
 Layout (redesign step 2, v.8.1.0): one row with the Equalizer switch, the preset list and a quiet "Adjust bands ›"
 that folds out a framed panel: the bands on the left, then Limiter, Reset, Add band, Remove band and Standard bands
-on the right. Look (Player direction in docs/design.md): a faint line at 0 dB runs across all the sliders; the track
-is filled in the main colour from that line to the handle, so a boost reads as a bar going up and a cut as a bar going
-down. The dB value sits above each slider and the frequency below it. Off dims the sliders but they stay usable. No
-new colours: everything comes from ``theme.PALETTE``.
+on the right. Look (Player direction in docs/design.md; "Hi-fi silver" since v.8.5.0): a faint line at 0 dB runs
+across all the sliders; the track is filled in the black key's colour from that line to the handle, so a boost reads as
+a bar going up and a cut as a bar going down. The handle is a mixing desk's fader cap: a light square-cornered cap
+with an outline and a dark index line, like the app's other sliders' handles, ringed in teal with the keyboard focus.
+The dB value sits above each slider (Red Hat Mono, so the numbers line up) and the frequency below it. Off dims the
+sliders but they stay usable. No new colours: everything comes from ``theme.PALETTE``.
 """
 from __future__ import annotations
 
@@ -30,8 +32,9 @@ SLIDER_MIN = 56
 BAND_MIN_WIDTH = 52                 # room for "12.5k" in the frequency box; 20 bands then scroll sideways in 960 px
 BAND_MAX_WIDTH = 90                 # the columns stop growing here (ten: 900 px), so a wide window does not stretch them
 BANDS_MAX_WIDTH = BAND_MAX_WIDTH * len(BANDS)
-TRACK = 3                           # groove thickness, px
-HANDLE = 6                          # handle radius, px
+TRACK = 4                           # groove thickness, px (the horizontal sliders' too)
+HANDLE = 6                          # px: half the fader cap's height (and the room kept above and below the track)
+CAP_WIDTH = 18                      # px: the fader cap's width
 PAGE_STEP = 3                       # Page Up / Page Down, in dB
 PANEL_MARGIN = 12                   # px inside the fold-out's frame
 PANEL_GAP = 16                      # px between the bands, the divider and the tools
@@ -95,10 +98,10 @@ class BandSlider(QSlider):
 
     # ----- geometry -----
     def _top(self) -> float:
-        return HANDLE + 2
+        return HANDLE + 4                  # room for the focus ring round the cap
 
     def _bottom(self) -> float:
-        return self.height() - HANDLE - 2
+        return self.height() - HANDLE - 4
 
     def _y(self, value: float) -> float:
         span = self.maximum() - self.minimum()
@@ -141,19 +144,24 @@ class BandSlider(QSlider):
         painter.drawLine(QPointF(0, round(zero) + 0.5), QPointF(width, round(zero) + 0.5))      # the 0 dB line
 
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(palette['border' if quiet else 'faint']))
+        painter.setBrush(QColor(palette['line' if quiet else 'key_disabled']))
         painter.drawRoundedRect(QRectF(centre - TRACK / 2, self._top(), TRACK, self._bottom() - self._top()),
                                 TRACK / 2, TRACK / 2)
         if at != zero:
-            painter.setBrush(QColor(palette['faint' if quiet else 'primary']))
+            painter.setBrush(QColor(palette['border' if quiet else 'primary']))
             painter.drawRoundedRect(QRectF(centre - TRACK / 2, min(zero, at), TRACK, abs(zero - at)), TRACK / 2, TRACK / 2)
 
-        painter.setBrush(QColor(palette['muted' if quiet else 'text']))
-        painter.drawEllipse(QPointF(centre, at), HANDLE, HANDLE)
+        # the fader cap: light, outlined, a dark index line across its middle
+        cap = QRectF(centre - CAP_WIDTH / 2 + 0.5, at - HANDLE + 0.5, CAP_WIDTH - 1, 2 * HANDLE - 1)
+        painter.setPen(QPen(QColor(palette['border' if quiet else 'line_strong']), 1))
+        painter.setBrush(QColor(palette['background' if quiet else 'panel']))
+        painter.drawRoundedRect(cap, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
+        painter.setPen(QPen(QColor(palette['faint' if quiet else 'text']), 2))
+        painter.drawLine(QPointF(cap.left() + 4, at), QPointF(cap.right() - 4, at))
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(palette['primary']), 2))
-            painter.drawEllipse(QPointF(centre, at), HANDLE + 3, HANDLE + 3)
+            painter.setPen(QPen(QColor(palette['teal']), 2))
+            painter.drawRoundedRect(cap.adjusted(-2.5, -2.5, 2.5, 2.5), theme.RADIUS, theme.RADIUS)
 
 
 
@@ -168,7 +176,7 @@ class BandColumn(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(2)
-        self.value = label('0', 'dim')
+        self.value = label('0', 'gain_zero')       # Red Hat Mono (look.page_sheet)
         self.value.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.value.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         self.slider = BandSlider()
@@ -365,7 +373,7 @@ class EqPanel(QWidget):
         freq, db = slider.property('band'), slider.value()
         index = self.sliders.index(slider)
         self.value_labels[index].setText(gain_text(db))
-        set_role(self.value_labels[index], 'dim' if db == 0 else None)
+        set_role(self.value_labels[index], 'gain_zero' if db == 0 else 'gain')
         slider.setAccessibleName(f'{frequency_text(freq, True)}, {gain_spoken(db)}')
         slider.setToolTip(f'{frequency_text(freq, True)}: {gain_text(db)} dB')
 

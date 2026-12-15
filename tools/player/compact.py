@@ -1,4 +1,5 @@
-"""Transport, metadata and volume shared by the Player's compact views."""
+"""Transport, metadata and volume shared by the Player's compact views (the sidebar panel and the mini player). Both
+wear the dark display look since v.8.5.0 (``look.display_sheet``): phosphor icons and words on dark glass."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -7,18 +8,20 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QStyle, QToolTip, QW
 
 from core import icons, theme
 from core.widgets import button
-from . import logic, mini_texts as T, texts
+from . import logic, look, mini_texts as T, texts
 from .nowplaying import CoverView, LinesLabel
 
 SKIP_SECONDS = 5
 PAGE_SECONDS = 30
+KEY_WIDTH, KEY_HEIGHT = 32, 28     # px: the display's transport keys (tile: .vkey)
+VOLUME_COMPACT, VOLUME_WIDE = 40, 80    # px: the volume line in the sidebar panel and in the mini player
 
 
-def icon(name: str, colour: str = theme.TEXT, size: int = 20) -> QIcon:
-    """A transport icon drawn in code (core.icons), in one colour; greyed when disabled."""
+def icon(name: str, colour: str = theme.TEXT, size: int = 20, disabled: str | None = None) -> QIcon:
+    """A transport icon (Lucide, core.icons), in one colour; ``disabled`` (default: the palette's grey) when disabled."""
     result = QIcon()
     result.addPixmap(icons.line_icon(name, colour, size), QIcon.Mode.Normal)
-    result.addPixmap(icons.line_icon(name, theme.PALETTE['faint'], size), QIcon.Mode.Disabled)
+    result.addPixmap(icons.line_icon(name, disabled or theme.PALETTE['faint'], size), QIcon.Mode.Disabled)
     return result
 
 
@@ -91,7 +94,9 @@ class CompactPlayer(QWidget):
         super().__init__(None, flags)
         self.tab = tab
         self._cover_key = None
-        self.cover = CoverView(T.COVER)
+        self._length = ''                   # the song's length as text (see _show_time)
+        self.setStyleSheet(look.display_sheet())
+        self.cover = CoverView(T.COVER, look.display_colours())
         self.cover.setFixedSize(cover_size, cover_size)
         self.title_label = LinesLabel('strong', 1, T.SONG, Qt.AlignmentFlag.AlignLeft)
         self.artist_label = LinesLabel('dim', 1, T.ARTIST, Qt.AlignmentFlag.AlignLeft)
@@ -102,7 +107,10 @@ class CompactPlayer(QWidget):
         self.play_button = button('', tab.toggle_play, 'primary')
         self.play_button.setIconSize(QSize(18, 18))
         self.next_button = self._icon_button('next', T.NEXT, tab.next)
+        for widget in (self.previous_button, self.play_button, self.next_button):
+            widget.setFixedHeight(KEY_HEIGHT)
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
+        self.volume_slider.setProperty('role', 'volume')
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setAccessibleName(T.VOLUME)
         self.volume_slider.setToolTip(T.VOLUME)
@@ -114,21 +122,18 @@ class CompactPlayer(QWidget):
         tab.position_shown.connect(self._position)
 
     def control_row(self, *, compact):
+        """Previous, Play/Pause, Next, then the volume on the right (as in the tile's sidebar panel: 32 × 28 keys)."""
         layout = QHBoxLayout()
-        layout.setSpacing(2)
-        self.play_button.setFixedWidth(34 if compact else 44)
+        layout.setSpacing(4 if compact else 6)
         for widget in (self.previous_button, self.play_button, self.next_button):
+            widget.setFixedWidth(KEY_WIDTH)
             layout.addWidget(widget)
-        if compact:
-            self.previous_button.setFixedWidth(28)
-            self.next_button.setFixedWidth(28)
-            layout.addSpacing(4)
-        else:
-            layout.addStretch()
-            self.volume_slider.setFixedWidth(80)
-        speaker = QLabel()
-        speaker.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
-        layout.addWidget(speaker)
+        layout.addStretch()
+        self.volume_slider.setFixedWidth(VOLUME_COMPACT if compact else VOLUME_WIDE)
+        self.speaker = QLabel()
+        self.speaker.setPixmap(icons.line_icon('speaker', theme.PALETTE['vfd_dim'], 14))
+        layout.addWidget(self.speaker)
+        layout.addSpacing(2)
         layout.addWidget(self.volume_slider)
         return layout
 
@@ -137,7 +142,7 @@ class CompactPlayer(QWidget):
         widget = button('', slot, 'icon', text)
         widget.setAccessibleName(text)
         widget.setIconSize(QSize(size, size))
-        widget.setIcon(icon(name, theme.DIM, size))
+        widget.setIcon(icon(name, look.ink(True), size, look.ink_off(True)))
         return widget
 
     def sync(self):
@@ -157,10 +162,17 @@ class CompactPlayer(QWidget):
             widget.setEnabled(bool(len(tab.queue)))
         self.seek_slider.setEnabled(self.seek_slider.maximum() > 0)
         name = T.PAUSE if playing else T.PLAY
-        self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], 18))
+        self.play_button.setIcon(icon('pause' if playing else 'play', look.ink(True), 18, look.ink_off(True)))
         self.play_button.setAccessibleName(name)
         self.play_button.setToolTip(name)
+        self._length = logic.time_text(length) if track else ''
+        if not self.seek_slider.isSliderDown():
+            self._show_time(self.seek_slider.value() / 1000 if track else 0.0)
 
     def _position(self, seconds):
         if not self.seek_slider.isSliderDown():
             self.seek_slider.setValue(int(seconds * 1000))
+            self._show_time(seconds)
+
+    def _show_time(self, seconds):
+        """A view that shows the time as words draws it here (``_length``: the song's length as text, or '')."""

@@ -10,7 +10,8 @@ It is a window of its own, without a parent, so it stays while the main window i
 which ``WA_MacAlwaysShowToolWindow`` turns off. Where it was is remembered (the Player option ``mini_pos``).
 
 V7.65 (owner's request): no title bar, rounded corners. The window is frameless and see-through; ``paintEvent`` draws
-the rounded panel (``surface`` with a ``border`` line). Without a title bar it is moved by dragging any empty spot
+the rounded panel. v.8.5.0 ("Hi-fi silver"): the sidebar panel's floating twin, in the same dark display look (dark
+glass with a thin track-coloured edge, phosphor words and icons, the times in the dot-matrix font; ``look``). Without a title bar it is moved by dragging any empty spot
 (the system's own move, ``QWindow.startSystemMove``; by hand where the system has none) and closed with its own ×.
 """
 from __future__ import annotations
@@ -30,7 +31,7 @@ WIDTH = 380                         # px; the height follows from the contents (
 COVER = 72
 MARGIN = 24                         # px from the screen's corner the first time
 VOLUME_STEP = 5                     # Up / Down
-RADIUS = 10                         # px: the rounded corners (V7.65)
+RADIUS = 8                          # px: the rounded corners (V7.65), as a Windows 11 window's
 
 
 class MiniPlayer(CompactPlayer):
@@ -54,6 +55,7 @@ class MiniPlayer(CompactPlayer):
         title_row.setSpacing(4)
         title_row.addWidget(self.title_label, 1)
         self.close_button = self._icon_button('close', T.CLOSE, self.close, size=14)
+        self.close_button.setProperty('small', True)     # 24 px (look.display_sheet)
         self.close_button.setFixedSize(24, 24)
         title_row.addWidget(self.close_button, 0, Qt.AlignmentFlag.AlignTop)
         right.addLayout(title_row)
@@ -69,13 +71,13 @@ class MiniPlayer(CompactPlayer):
 
         seek = QHBoxLayout()
         seek.setSpacing(8)
-        self.elapsed_label = label('0:00', 'dim')
-        self.elapsed_label.setMinimumWidth(40)
+        self.elapsed_label = label('0:00', 'time_small')
+        self.elapsed_label.setMinimumWidth(48)
         self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
         self.seek_slider.sliderMoved.connect(lambda ms: self.elapsed_label.setText(logic.time_text(ms / 1000)))
-        self.total_label = label('', 'dim')
-        self.total_label.setMinimumWidth(40)
+        self.total_label = label('', 'time_small')
+        self.total_label.setMinimumWidth(48)
         self.total_label.setAccessibleName(T.LENGTH)
         seek.addWidget(self.elapsed_label)
         seek.addWidget(self.seek_slider, 1)
@@ -108,8 +110,8 @@ class MiniPlayer(CompactPlayer):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(theme.PALETTE['border']), 1))
-        painter.setBrush(QColor(theme.PALETTE['surface']))
+        painter.setPen(QPen(QColor(theme.PALETTE['vfd_track']), 1))
+        painter.setBrush(QColor(theme.PALETTE['vfd_glass']))
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), RADIUS, RADIUS)
 
     def mousePressEvent(self, event):

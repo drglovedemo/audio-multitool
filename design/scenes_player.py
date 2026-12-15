@@ -1,0 +1,244 @@
+"""Screenshot scenes of the Player (``design/shots_qt.py`` picks them up). Development only, never imported by the app.
+
+The songs are short tagged MP3 files made with ffmpeg in the run's temp folder (some with a painted cover); their
+lengths are then set to real-looking values. Each state is set straight on the page (queue, state, position): no
+sound is played and no dialog opens. The mini player is built with ``WA_DontShowOnScreen`` so it never appears.
+
+    python design/shots_qt.py --only player-empty,player-playing,player-paused,player-long,player-eq,player-big,player-big-long,dock-playing,dock-paused,dock-long,mini-playing,mini-paused
+"""
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+ALBUM = 'Con Todo El Mundo'
+SONGS = [   # file, title, artist, album, length (s), cover number (None: no cover)
+    ('01 Como Me Quieres.mp3', 'Cómo Me Quieres', 'Khruangbin', ALBUM, 215, 0),
+    ('02 Lady and Man.mp3', 'Lady and Man', 'Khruangbin', ALBUM, 223, 0),
+    ('03 Maria Tambien.mp3', 'Maria También', 'Khruangbin', ALBUM, 185, 0),
+    ('04 Friday Morning.mp3', 'Friday Morning', 'Khruangbin', ALBUM, 247, 0),
+    ('05 Evan Finds the Third Room.mp3', 'Evan Finds the Third Room', 'Khruangbin', ALBUM, 248, 0),
+    ('06 Kerala.mp3', 'Kerala', 'Bonobo', 'Migration', 269, 1),
+    ('07 Break Apart.mp3', 'Break Apart', 'Bonobo', 'Migration', 256, 1),
+    ('08 Ontario.mp3', 'Ontario', 'Bonobo', 'Migration', 361, 1),
+    ('09 Untitled demo.mp3', 'Untitled demo', '', '', 94, None),
+]
+LONG = ('10 Long.mp3', 'Maria También (Live at the Sydney Opera House with the Australian Chamber Orchestra, '
+        'Extended Version)', 'Khruangbin & The Australian Chamber Orchestra featuring Leon Bridges',
+        'Live Recordings from the Southern Hemisphere Tour, Volume II', 412, None)
+
+
+def _ffmpeg(*args):
+    subprocess.run([shutil.which('ffmpeg'), '-hide_banner', '-v', 'error', '-nostdin', '-y', *map(str, args)],
+                   check=True)
+
+
+def _cover(path: Path, number: int):
+    """A plain painted album cover (user content, so its colours are not the app's palette)."""
+    from PySide6.QtCore import QPointF, QRectF, Qt
+    from PySide6.QtGui import QColor, QImage, QPainter
+    image = QImage(500, 500, QImage.Format.Format_RGB32)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if number == 0:
+        image.fill(QColor.fromHsv(28, 120, 225))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor.fromHsv(12, 190, 170))
+        painter.drawEllipse(QPointF(250, 300), 170, 170)
+        painter.setBrush(QColor.fromHsv(45, 60, 245))
+        painter.drawEllipse(QPointF(250, 300), 60, 60)
+    else:
+        image.fill(QColor.fromHsv(200, 90, 70))
+        painter.setPen(Qt.PenStyle.NoPen)
+        for row in range(8):
+            painter.setBrush(QColor.fromHsv(170 + row * 6, 110, 120 + row * 15))
+            painter.drawRect(QRectF(60 + row * 22, 60 + row * 44, 380 - row * 44, 30))
+    painter.end()
+    image.save(str(path))
+
+
+def _make_songs(temp: Path) -> Path:
+    folder = temp / 'Music' / 'Khruangbin & Bonobo'
+    if folder.is_dir():
+        return folder
+    folder.mkdir(parents=True)
+    covers = []
+    for number in (0, 1):
+        covers.append(temp / f'cover{number}.png')
+        _cover(covers[-1], number)
+    for name, title, artist, album, _length, cover in SONGS + [LONG]:
+        target = (temp / 'Single') if name == LONG[0] else folder
+        target.mkdir(exist_ok=True)
+        meta = []
+        for key, value in (('title', title), ('artist', artist), ('album', album)):
+            if value:
+                meta += ['-metadata', f'{key}={value}']
+        inputs = ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=1']
+        if cover is not None:
+            inputs += ['-i', covers[cover], '-map', '0:a', '-map', '1', '-c:v', 'png', '-disposition:v',
+                       'attached_pic']
+        _ffmpeg(*inputs, *meta, '-c:a', 'libmp3lame', '-id3v2_version', '3', target / name)
+    return folder
+
+
+def _tab(window):
+    return window.tool_widgets['player']
+
+
+def _fill(window, temp, long_too=False):
+    """The list: the album folder (and the long-named single), with real-looking lengths."""
+    from tools.player import logic
+    tab = _tab(window)
+    folder = _make_songs(temp)
+    tab.clear_list()
+    paths = [folder] + ([temp / 'Single' / LONG[0]] if long_too else [])
+    tracks, notes = logic.load_many(paths)
+    lengths = {title: length for _n, title, _a, _al, length, _c in SONGS + [LONG]}
+    for track in tracks:
+        track.length = lengths.get(track.title, track.length)
+    tab._loaded((tracks, notes))
+    tab._open_folders.update(t.folder for t in tracks if t.folder)
+    tab._refill()
+    tab._say('')
+    return tab
+
+
+def _play(tab, title, state='playing', at=72.0):
+    """Show this song as playing (or paused) at ``at`` seconds, without any sound."""
+    row = next(i for i, t in enumerate(tab.queue.tracks) if t.title == title)
+    tab.queue.select(row)
+    tab.state = state
+    tab._show_now_playing(tab.queue.current)
+    tab._mark_all()
+    tab.levels.set_playing(state == 'playing')
+    tab._position_changed(at)
+    tab._update_buttons()
+
+
+def _view(tab, big=False, bands=False, eq_on=True, preset=None):
+    from tools.player.eq_presets import preset_gains
+    panel = tab.eq_panel
+    if tab.big_view != big:
+        tab.set_big_view(big)
+    gains = preset_gains(preset, panel.freqs()) if preset else panel.gains()
+    panel.set_state(gains, eq_on)
+    if panel._sliders_shown != bands:
+        panel.toggle_sliders()
+
+
+def _player_page(window):
+    window.show_tool('player')
+
+
+def player_empty(window, temp):
+    tab = _tab(window)
+    tab.clear_list()
+    _view(tab)
+    _player_page(window)
+
+
+def player_playing(window, temp):
+    tab = _fill(window, temp)
+    _view(tab, preset='Bass boost')
+    _play(tab, 'Maria También')
+    _player_page(window)
+
+
+def player_paused(window, temp):
+    tab = _fill(window, temp)
+    _view(tab, eq_on=False)
+    _play(tab, 'Kerala', 'paused', at=151)
+    tab.queue.set_shuffle(True)
+    tab._update_buttons()
+    _player_page(window)
+
+
+def player_long(window, temp):
+    tab = _fill(window, temp, long_too=True)
+    _view(tab)
+    tab.queue.set_shuffle(False)
+    _play(tab, LONG[1], at=251)
+    _player_page(window)
+
+
+def player_eq(window, temp):
+    tab = _fill(window, temp)
+    _view(tab, bands=True, preset='Vocal')
+    _play(tab, 'Maria También')
+    _player_page(window)
+
+
+def player_big(window, temp):
+    tab = _fill(window, temp)
+    _view(tab, big=True)
+    _play(tab, 'Maria También')
+    _player_page(window)
+
+
+def player_big_long(window, temp):
+    tab = _fill(window, temp, long_too=True)
+    _view(tab, big=True)
+    _play(tab, LONG[1], 'paused', at=20)
+    _player_page(window)
+
+
+def _dock(window, temp, title, state, at):
+    tab = _fill(window, temp, long_too=True)
+    _view(tab)
+    window.show_tool('library')
+    _play(tab, title, state, at)
+
+
+def dock_playing(window, temp):
+    _dock(window, temp, 'Maria También', 'playing', 72)
+
+
+def dock_paused(window, temp):
+    _dock(window, temp, 'Kerala', 'paused', 151)
+    return window.player_panel
+
+
+def dock_long(window, temp):
+    _dock(window, temp, LONG[1], 'playing', 251)
+    return window.player_panel
+
+
+def _mini(window, temp, title, state, at):
+    from PySide6.QtCore import Qt
+    from tools.player.mini import MiniPlayer
+    tab = _fill(window, temp, long_too=True)
+    _view(tab)
+    _player_page(window)
+    _play(tab, title, state, at)
+    if tab.mini is None:
+        tab.mini = MiniPlayer(tab)
+        tab.mini.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    tab.mini.sync()
+    tab.mini._position(at)
+    tab.mini.show()
+    return tab.mini
+
+
+def mini_playing(window, temp):
+    return _mini(window, temp, 'Maria También', 'playing', 72)
+
+
+def mini_paused(window, temp):
+    return _mini(window, temp, LONG[1], 'paused', 20)
+
+
+SCENES = {
+    'player-empty': player_empty,
+    'player-playing': player_playing,
+    'player-paused': player_paused,
+    'player-long': player_long,
+    'player-eq': player_eq,
+    'player-big': player_big,
+    'player-big-long': player_big_long,
+    'dock-playing': dock_playing,
+    'dock-paused': dock_paused,
+    'dock-long': dock_long,
+    'mini-playing': mini_playing,
+    'mini-paused': mini_paused,
+}
