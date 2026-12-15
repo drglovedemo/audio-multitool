@@ -119,7 +119,8 @@ def test_an_edited_cell_gets_the_warm_tint_and_the_row_says_unsaved(qtbot, loade
     image = tab.view.viewport().grab().toImage()          # selected, the edited cell keeps its tint
     ratio = image.width() / tab.view.viewport().width()
     cell = tab.view.visualRect(model.index_of(track, title))
-    colour = QColor(image.pixel(round((cell.left() + 4) * ratio), round(cell.center().y() * ratio)))
+    # the cell's top-left corner: tint only, clear of the words (a Mac draws larger text off screen)
+    colour = QColor(image.pixel(round((cell.left() + 2) * ratio), round((cell.top() + 2) * ratio)))
     assert colour.name() == QColor(theme.CHANGED).name()
 
 
