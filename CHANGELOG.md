@@ -24,6 +24,14 @@ A complete new look, "Hi-fi silver" (being rolled out page by page; this entry g
   grey instead of a dashed outline. The open page in the sidebar has a small green light. Section titles are no longer
   in capitals.
 - The app icon is now the display's dark glass with green level bars.
+- Player in the new look: square transport keys with new icons and a black play key; Shuffle and Repeat show a green
+  icon on a pale green square while they are on; times in Red Hat Mono; Edit tags, Big view and Mini player have
+  icons. The playing song's title and its moving level marks are green instead of amber.
+- The equalizer's sliders now have fader caps like a mixing desk, with the dB numbers lined up above them.
+- The Player panel in the sidebar is now a small dark display like the status bar: cover, title, the time
+  ("1:12 / 3:05") in dot-matrix letters, a thin green progress line, the keys and the volume. The mini player
+  window has the same dark display look.
+- A song without a cover shows a quiet square with a disc icon (the sidebar used a music-note character before).
 
 ## v.8.4.2 — 12 December 2026
 

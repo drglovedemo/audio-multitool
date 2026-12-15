@@ -1,16 +1,23 @@
-"""Now playing above Settings while the user works on another page."""
+"""Now playing above Settings while the user works on another page.
+
+One of the app's two dark display strips (v.8.5.0, DESIGN.md; look in ``look.display_sheet``): dark glass, the small
+cover with the title and artist, the time ("1:12 / 3:05") in the dot-matrix font, a thin phosphor progress line (it
+seeks), then Previous / Play-Pause / Next and the volume.
+"""
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QVBoxLayout
 
 from core import motion
 from core.widgets import button
-from . import texts
+from . import logic, mini_texts, texts
 from .compact import CompactPlayer
+
+COVER = 40                      # px (tile: .np-cover)
 
 
 class SidebarPanel(CompactPlayer):
     def __init__(self, tab):
-        super().__init__(tab, cover_size=42)
+        super().__init__(tab, cover_size=COVER)
         self._on_player = False
         self._wanted = False
         self._progress = 0.0
@@ -22,35 +29,45 @@ class SidebarPanel(CompactPlayer):
         body.setObjectName('NowPlayingDock')
         self.outer.addWidget(body)
         rows = QVBoxLayout(body)
-        rows.setContentsMargins(4, 12, 4, 0)
-        rows.setSpacing(6)
+        rows.setContentsMargins(8, 10, 8, 8)
+        rows.setSpacing(0)
 
         self.open_button = button('', lambda: tab.ctx.bus.show_tool.emit('player'), 'ghost', texts.DOCK_OPEN_TIP)
         self.open_button.setObjectName('OpenPlayingSong')
         self.open_button.setAccessibleName(texts.DOCK_OPEN_NAME)
         info = QHBoxLayout(self.open_button)
         info.setContentsMargins(2, 2, 2, 2)
-        info.setSpacing(10)
-        self.cover_note = QLabel('♫', self.cover)
-        self.cover_note.setProperty('role', 'dim')
-        self.cover_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover_note.setGeometry(self.cover.rect())
+        info.setSpacing(8)
         info.addWidget(self.cover)
         words = QVBoxLayout()
         words.setSpacing(0)
+        words.addStretch()
         words.addWidget(self.title_label)
         words.addWidget(self.artist_label)
+        words.addStretch()
         info.addLayout(words, 1)
         for widget in (self.cover, self.title_label, self.artist_label):
             widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.open_button.setMinimumHeight(info.sizeHint().height())
         rows.addWidget(self.open_button)
 
+        rows.addSpacing(6)
+        self.time_label = QLabel()                 # "1:12 / 3:05" in the display's dot-matrix font
+        self.time_label.setProperty('role', 'time')
+        self.time_label.setAccessibleName(mini_texts.TIME_PLAYED)
+        self.time_label.setContentsMargins(2, 0, 0, 0)
+        rows.addWidget(self.time_label)
+        rows.addSpacing(2)
         self.seek_slider.setObjectName('DockSeek')
-        self.seek_slider.setFixedHeight(14)
+        self.seek_slider.setFixedHeight(12)
         rows.addWidget(self.seek_slider)
+        rows.addSpacing(4)
         rows.addLayout(self.control_row(compact=True))
         self.sync()
+
+    def _show_time(self, seconds):
+        played = logic.time_text(seconds) or '0:00'
+        self.time_label.setText(f'{played} / {self._length}' if self._length else played)
 
     def set_on_player_page(self, on_player):
         self._on_player = on_player
@@ -58,7 +75,6 @@ class SidebarPanel(CompactPlayer):
 
     def sync(self):
         super().sync()
-        self.cover_note.setVisible(not self.cover.has_image())
         self._update_visibility()
 
     def _update_visibility(self):

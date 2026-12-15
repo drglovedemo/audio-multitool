@@ -20,9 +20,9 @@ from core import icons, media, motion, startlog, tags, theme
 from core.folders import folder_title, natural_key
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, set_role, shortcut_text
+from core.widgets import EmptyHint, add_shortcut, button, label, page, set_icon, set_role, shortcut_text
 
-from . import logic
+from . import logic, look
 from . import mini_texts, texts
 from . import mini_texts as T
 from core.columns import Columns
@@ -76,6 +76,7 @@ class PlayerTab(QWidget):
     def __init__(self, ctx: Context):
         super().__init__()
         page(self)
+        self.setStyleSheet(look.page_sheet())      # the transport keys, times and EQ numbers ("Hi-fi silver", look.py)
         self.ctx = ctx
         self.queue = logic.Queue()
         self.audio = None                   # AudioOutput, created by warm_up or on the first Play
@@ -118,14 +119,14 @@ class PlayerTab(QWidget):
         top = QHBoxLayout(self.add_row)
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(8)
-        self.add_files_button = button(texts.ADD_FILES, self.add_files)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
         top.addWidget(self.add_folder_button)
-        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
-        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
         top.addStretch()
         layout.addWidget(self.add_row)
@@ -133,7 +134,7 @@ class PlayerTab(QWidget):
         # now playing
         now = QHBoxLayout()
         now.setSpacing(16)
-        self.cover = CoverView()                    # scaled from the full-size picture, cross-fades (V5.2)
+        self.cover = CoverView(blank=look.page_colours())    # scaled from the full-size picture, cross-fades (V5.2)
         self.cover.setFixedSize(COVER_SIZE, COVER_SIZE)
         now.addWidget(self.cover)
         self.now_words = QWidget()                  # the small cover and these words give way to the big view
@@ -153,13 +154,14 @@ class PlayerTab(QWidget):
         acts.setSpacing(4)
         now.addLayout(acts)
         now.setAlignment(acts, Qt.AlignmentFlag.AlignTop)
-        self.edit_button = button(texts.EDIT_TAGS, self.edit_tags, 'ghost', texts.EDIT_TAGS_TIP)
+        self.edit_button = button(texts.EDIT_TAGS, self.edit_tags, 'ghost', texts.EDIT_TAGS_TIP, icon='edit')
         acts.addWidget(self.edit_button)
-        self.view_button = button(texts.BIG_VIEW, self.toggle_big_view, 'ghost')
+        self.view_button = button(texts.BIG_VIEW, self.toggle_big_view, 'ghost', icon='big_view')
         add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
         acts.addWidget(self.view_button)
         self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
-                                  mini_texts.OPEN_TIP + '\n' + mini_texts.SHORTCUT.format(keys=shortcut_text(MINI_KEYS)))
+                                  mini_texts.OPEN_TIP + '\n' + mini_texts.SHORTCUT.format(keys=shortcut_text(MINI_KEYS)),
+                                  icon='mini_player')
         self.mini_button.setAccessibleName(mini_texts.OPEN)
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player)
         acts.addWidget(self.mini_button)
@@ -170,7 +172,7 @@ class PlayerTab(QWidget):
         big = QVBoxLayout(self.big_panel)
         big.setContentsMargins(0, 0, 0, 0)
         big.setSpacing(4)
-        self.big_cover = CoverView()
+        self.big_cover = CoverView(blank=look.page_colours())
         big.addWidget(self.big_cover, 1)
         big.addSpacing(8)
         self.big_title = LinesLabel('big_title', 2, T.SONG)
@@ -184,12 +186,13 @@ class PlayerTab(QWidget):
 
         # transport
         transport = QHBoxLayout()
-        transport.setSpacing(4)
+        transport.setSpacing(6)
         self.shuffle_button = self._icon_button('shuffle', texts.SHUFFLE, self.toggle_shuffle)
         self.previous_button = self._icon_button('previous', T.PREVIOUS, self.previous)
-        self.play_button = button('', self.toggle_play, 'primary')
-        self.play_button.setFixedWidth(56)
-        self.play_button.setIconSize(QSize(20, 20))
+        self.play_button = button('', self.toggle_play, 'primary')     # the black key (tile: .tk.play)
+        self.play_button.setProperty('transport', True)
+        self.play_button.setFixedSize(look.PLAY_WIDTH, look.KEY)
+        self.play_button.setIconSize(QSize(look.ICON, look.ICON))
         self.play_button.setAccessibleName(T.PLAY)
         self.next_button = self._icon_button('next', T.NEXT, self.next)
         self.repeat_button = self._icon_button('repeat', texts.REPEAT, self.cycle_repeat)
@@ -200,11 +203,11 @@ class PlayerTab(QWidget):
                        self.repeat_button):
             transport.addWidget(widget)
         volume = QHBoxLayout()
-        volume.setSpacing(4)
+        volume.setSpacing(8)
         volume.addStretch()
         transport.addLayout(volume, 1)
         self.volume_icon = QLabel()
-        self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 18))
+        self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setFixedWidth(110)
@@ -219,7 +222,7 @@ class PlayerTab(QWidget):
         # seek bar
         seek = QHBoxLayout()
         seek.setSpacing(10)
-        self.elapsed_label = label('0:00', 'dim')
+        self.elapsed_label = label('0:00', 'clock')     # Red Hat Mono, so the numbers line up
         self.elapsed_label.setMinimumWidth(52)
         self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
@@ -227,7 +230,7 @@ class PlayerTab(QWidget):
         self.seek_slider.setAccessibleName(T.POSITION)
         self.seek_slider.sliderMoved.connect(lambda ms: self.elapsed_label.setText(logic.time_text(ms / 1000)))
         self.seek_slider.sought.connect(lambda ms: self.seek(ms / 1000))
-        self.total_label = label('', 'dim')
+        self.total_label = label('', 'clock')
         self.total_label.setMinimumWidth(52)
         self.total_label.setAccessibleName(T.LENGTH)
         seek.addWidget(self.elapsed_label)
@@ -274,11 +277,14 @@ class PlayerTab(QWidget):
 
     # ----- small builders -----
     def _icon_button(self, name, text, slot):
+        """A transport key: a 32 px quiet square with a Lucide icon (tile: .tk)."""
         widget = button('', slot, 'icon', text)
         widget.setAccessibleName(text)
-        widget.setIconSize(QSize(20, 20))
+        widget.setProperty('transport', True)
+        widget.setFixedSize(look.KEY, look.KEY)
+        widget.setIconSize(QSize(look.ICON, look.ICON))
         widget.setProperty('icon_name', name)
-        widget.setIcon(icon(name, theme.DIM))
+        widget.setIcon(icon(name, theme.DIM, look.ICON))
         return widget
 
     def _say(self, text: str, error: bool = False):
@@ -442,6 +448,7 @@ class PlayerTab(QWidget):
             font.setBold(playing)
             song.setFont(column, font)
             song.setForeground(column, QColor(theme.ERROR if why and column == TITLE else
+                                              look.TEAL if playing and column == TITLE else
                                               theme.DIM if column != TITLE and not playing else theme.TEXT))
         song.setToolTip(TITLE, why or str(track.path))
 
@@ -458,7 +465,7 @@ class PlayerTab(QWidget):
             item = item.parent()
         for group in self._folder_rows:
             inside = id(group) in ancestors
-            group.setIcon(0, icon('play', theme.PRIMARY, 14) if inside else folder_icon())
+            group.setIcon(0, icon('play', look.TEAL, 14) if inside else folder_icon())
 
     def _mark_all(self):
         for song in self.table.songs():
@@ -726,7 +733,7 @@ class PlayerTab(QWidget):
 
     def _update_buttons(self):
         playing = self.state in ('playing', 'connecting')
-        self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary']))
+        self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
         self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys='Space'))
         has_songs = bool(len(self.queue))
@@ -751,7 +758,12 @@ class PlayerTab(QWidget):
         self.shown.emit()
 
     def _style_toggle(self, widget, on, name=None):
-        widget.setIcon(icon(name or widget.property('icon_name'), theme.PRIMARY if on else theme.DIM))
+        """Shuffle and repeat: on = a teal icon on the pale phosphor tint (tile: .tk.on), off = a grey icon."""
+        widget.setIcon(icon(name or widget.property('icon_name'), look.TEAL if on else theme.DIM, look.ICON))
+        if bool(widget.property('on')) != bool(on):
+            widget.setProperty('on', bool(on))
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
 
     # ----- the big "now playing" view -----
     def toggle_big_view(self):
@@ -775,6 +787,7 @@ class PlayerTab(QWidget):
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
         self.view_button.setText(text)
+        set_icon(self.view_button, 'list_view' if big else 'big_view')
         self.view_button.setAccessibleName(text)
         self.view_button.setToolTip(tip + '\n' + T.SHORTCUT.format(keys=shortcut_text(BIG_VIEW_KEYS)))
         self._update_buttons()

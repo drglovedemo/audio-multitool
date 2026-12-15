@@ -48,17 +48,17 @@ def playing(qtbot, make_tab, monkeypatch):    # noqa: F811
 
 
 def marks(tab):
-    """The amber pixels in the playing song's icon room, column by column (the bars' heights)."""
+    """The teal pixels in the playing song's icon room, column by column (the bars' heights)."""
     rect = tab.table.visualRect(tab._playing_cell())
     image = tab.table.viewport().grab(rect.adjusted(0, 0, -(rect.width() - 40), 0)).toImage()
-    amber = QColor(theme.PRIMARY)
+    teal = QColor(theme.TEAL)
     columns = []
     for x in range(image.width()):
         count = 0
         for y in range(image.height()):
             colour = QColor(image.pixel(x, y))
-            count += max(abs(colour.red() - amber.red()), abs(colour.green() - amber.green()),
-                         abs(colour.blue() - amber.blue())) < 60
+            count += max(abs(colour.red() - teal.red()), abs(colour.green() - teal.green()),
+                         abs(colour.blue() - teal.blue())) < 60
         columns.append(count)
     return columns
 

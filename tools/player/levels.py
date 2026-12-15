@@ -1,5 +1,5 @@
-"""The playing song's level marks in the Player's list (v.8.2.0, as in the redesign mock-up): three small amber bars
-beside its title that rise and fall while it plays and stand still, where they are, while it is paused.
+"""The playing song's level marks in the Player's list (v.8.2.0, as in the redesign mock-up): three small bars in the
+"playing" teal (v.8.5.0; amber before) beside its title that rise and fall while it plays and stand still, where they are, while it is paused.
 
 - ``heights(seconds)``: the movement (no Qt): each bar goes from 3 to 11 px and back, 0.9 s each way, ease-in-out, each
   0.3 s ahead of the one before (the mock-up's ``lv`` keyframes). At 0 s they stand at 3, 5 and 9 px, a small staircase:
@@ -71,7 +71,7 @@ def still_icon() -> QIcon:
         pixmap.setDevicePixelRatio(scale)
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
-        paint_marks(painter, QRectF(0, 0, ICON, ICON), heights(0.0), theme.PRIMARY)
+        paint_marks(painter, QRectF(0, 0, ICON, ICON), heights(0.0), theme.TEAL)
         painter.end()
         _icons['still'] = QIcon(pixmap)
     return _icons['still']
@@ -168,5 +168,5 @@ class LevelDelegate(RowDelegate):
         style = widget.style() if widget else QApplication.style()
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
         room = QRectF(style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, widget))
-        paint_marks(painter, room, heights(self.clock.seconds), theme.PRIMARY)
+        paint_marks(painter, room, heights(self.clock.seconds), theme.TEAL)
 

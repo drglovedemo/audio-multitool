@@ -1,7 +1,8 @@
 """The big "now playing" view's two parts (V4.9): a cover that fills the room it gets, and text that wraps.
 
 ``CoverView`` draws the cover as the largest square that fits, scaled each time from the full-size picture (never from
-an already shrunk copy, so it stays sharp at any size). Without a cover it draws a quiet square of the same size.
+an already shrunk copy, so it stays sharp at any size). Without a cover it draws a quiet square of the same size with a
+disc icon in its middle (v.8.5.0; on the page in the faceplate grey, on the dark display glass in its dim phosphor).
 
 ``LinesLabel`` shows text on at most ``lines`` lines, wrapping at spaces (or inside a word too long for a line), and ends
 the last line in "…" when the rest does not fit, so long titles are never cut off by the window's edge. The whole text
@@ -13,19 +14,24 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen, QPixmap, QTextLayout, QTextOption
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
 
-from core import motion, theme
+from core import icons, motion, theme
 
 from . import mini_texts
 
 COVER_MIN = 120                 # px: the smallest the big cover gets (a 960×600 window leaves room for about 230)
+SMALL_COVER = 48                # px: up to this size the corners are the small radius (2 px), above it 4 px
 
 
 class CoverView(QWidget):
     """The cover, as large as the widget's room allows (a square at the bottom centre of it)."""
 
-    def __init__(self, name: str | None = None):
+    def __init__(self, name: str | None = None, blank: dict | None = None):
+        """``blank``: the quiet square's colours, {'fill', 'line' (None: no outline), 'mark' (the disc icon)}; the
+        page's faceplate grey when not given."""
         super().__init__()
         name = mini_texts.COVER if name is None else name
+        palette = theme.PALETTE
+        self._blank = blank or {'fill': palette['surface'], 'line': palette['line'], 'mark': palette['muted']}
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(COVER_MIN, COVER_MIN)
         self.setAccessibleName(name)
@@ -85,10 +91,18 @@ class CoverView(QWidget):
         square = self.square()
         picture = self.picture()
         if picture is None or picture.width() != picture.height() or self._before is not None:
-            # no cover (or a cover that is not square): a quiet square in the panel colours, no text
-            painter.setPen(QPen(QColor(theme.PALETTE['line']), 1))
-            painter.setBrush(QColor(theme.PALETTE['surface']))
-            painter.drawRoundedRect(square.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+            # no cover (or a cover that is not square): a quiet square, a disc icon in its middle, no text
+            blank = self._blank
+            radius = theme.RADIUS_SMALL if square.width() <= SMALL_COVER else theme.RADIUS
+            painter.setPen(QPen(QColor(blank['line']), 1) if blank['line'] else Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(blank['fill']))
+            painter.drawRoundedRect(square.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+            if picture is None and self._before is None:
+                side = max(16, min(64, round(square.width() * 0.4)))
+                mark = icons.line_icon('disc', blank['mark'], side)
+                if mark is not None:
+                    painter.drawPixmap(QRectF(square.center().x() - side / 2, square.center().y() - side / 2, side,
+                                              side), mark, QRectF(mark.rect()))
         if self._before is not None:                         # the old cover fading out under the new one
             painter.setOpacity(1.0 - self._fade)
             self._draw(painter, square, self._before)
