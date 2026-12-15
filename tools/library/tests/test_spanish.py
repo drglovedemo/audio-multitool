@@ -35,7 +35,8 @@ def loaded(qtbot, tab, sources):
 def test_hidden_columns_are_remembered_by_their_english_name_in_both_languages(tab):
     year = tab.columns.names.index(texts.FIELD_LABELS['date'])
     tab.columns.set_shown(year, False)
-    assert settings.current().section('library')['hidden_columns'] == ['Year', 'Comment', 'Format']
+    assert settings.current().section('library')['hidden_columns'] == ['Album Artist', 'Disc', 'Year', 'Comment',
+                                                                      'Explicit', 'Cover', 'Format']
     assert tab.view.isColumnHidden(year)
 
 

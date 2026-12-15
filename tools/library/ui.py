@@ -22,8 +22,9 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.toolkit import Context
-from core.widgets import (EmptyHint, MenuButton, RowDelegate, add_box_button, add_shortcut, button, confirm,
-                          fade_new_rows, file_manager_name, label, page, set_role, show_file, style_table)
+from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
+                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, label, page,
+                          set_icon, set_role, show_file, style_table)
 
 from . import logic, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -31,12 +32,13 @@ from .export_ui import ExportChoice, ExportDialog
 # (key, English header, width). The English header is what is remembered for hidden columns; the header shown comes from
 # ``texts`` (``column_name``). Width 0 = shares the free space. Comment (it is in the editor) and Format (the file name's
 # extension says it) start hidden, so every column fits without a sideways scroll at the usual 1440×900 window
-# (redesign step 6); Columns… shows them.
-COLUMNS = [('file', 'File', 150), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
+# (redesign step 6); v.8.5.0 (style tile): Album Artist, Disc, Explicit and Cover too (all four are in the editor), so
+# the file names and titles have room; Columns… shows them.
+COLUMNS = [('file', 'File', 200), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
            ('album_artist', 'Album Artist', 0), ('track', 'Track', 54), ('disc', 'Disc', 48),
            ('date', 'Year', 64), ('genre', 'Genre', 96), ('comment', 'Comment', 90),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
-HIDDEN_COLUMNS = {'comment', 'format'}
+HIDDEN_COLUMNS = {'album_artist', 'disc', 'comment', 'explicit', 'cover', 'format'}
 PAGE_MARGINS = 56           # px: the page's left + right margins (28 + 28)
 MIN_IDENTITY = 110          # px: Title, Artist, Album and Album Artist start at least this wide
 IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
@@ -44,6 +46,11 @@ RIGHT_ALIGNED = {'track', 'disc', 'date'}                           # numbers li
 # The editor's text boxes, in reading order (two to a row; Track, Disc and Year share one row's cell).
 FIELD_ORDER = ('title', 'artist', 'album', 'album_artist', 'track', 'disc', 'date', 'genre', 'comment')
 EDITED_MARK = ' •'                            # after a field's name while it has unsaved edits
+STATUS_COLUMN = next(c for c, (key, _n, _w) in enumerate(COLUMNS) if key == 'status')
+LABEL_WIDTH = 88            # px: the editor's names stand right-aligned in a column this wide (style tile)
+NUMBER_WIDTH = 72           # px: Track, Disc and Year are small boxes (style tile)
+SMALL_FIELDS = ('track', 'disc', 'date')
+COVER_SIZE = 128            # px: the cover picture beside the fields
 
 
 def column_name(key: str) -> str:
@@ -185,8 +192,8 @@ class TrackModel(QAbstractItemModel):
             if key == 'status' and track.status:
                 return track.status
             return self.text(track, key) or None
-        if role == Qt.ItemDataRole.BackgroundRole and track.changed:
-            return QColor(theme.CHANGED)
+        if role == Qt.ItemDataRole.BackgroundRole and self.edited(track, key):
+            return QColor(theme.CHANGED)            # only the cells edited (the Status column says "Unsaved")
         if role == Qt.ItemDataRole.TextAlignmentRole and key in RIGHT_ALIGNED:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if role == Qt.ItemDataRole.ForegroundRole:
@@ -194,8 +201,33 @@ class TrackModel(QAbstractItemModel):
                 return QColor(theme.ERROR)
             if key == 'explicit' and not track.can_explicit:
                 return QColor(theme.DIM)
+            if key == 'file':
+                return QColor(theme.DIM)            # the file name is secondary to the tags (style tile)
+        if role == STATUS_ROLE and key == 'status':
+            return self.status_kind(track)
         if role == Qt.ItemDataRole.UserRole:
             return track.changed
+        return None
+
+    @staticmethod
+    def edited(track: logic.Track, key: str) -> bool:
+        """True when this cell of the track has an unsaved edit (its warm tint)."""
+        if key == 'cover':
+            return track.cover is not logic.KEEP or (track.clear_all and bool(track.cover_count))
+        if key in texts.FIELD_LABELS:
+            before, now = track.original.get(key, ''), track.current.get(key, '')
+            return now != before or (track.clear_all and bool(before))
+        return False
+
+    @staticmethod
+    def status_kind(track: logic.Track) -> str | None:
+        """The Status cell's look (``core.widgets.STATUS_LOOKS``): failed, unsaved, saved or none."""
+        if track.status.startswith(texts.STATUS_FAILED):
+            return 'failed'
+        if track.changed:
+            return 'unsaved'
+        if track.status.startswith(texts.STATUS_SAVED):
+            return 'saved'
         return None
 
     @staticmethod
@@ -437,14 +469,6 @@ class TrackView(QTreeView):
         rect = self.visualRect(model.index_of(last))
         return model.flat_position(last) + 1, rect.bottom()
 
-    EDGE = 3        # px: the accent edge at the left of a row with unsaved edits (redesign step 6)
-
-    def drawRow(self, painter, option, index):          # noqa: N802 (Qt's name)
-        """Rows with unsaved edits: the warm tint (the model's background) and an accent edge at the far left."""
-        super().drawRow(painter, option, index)
-        if index.data(Qt.ItemDataRole.UserRole):
-            painter.fillRect(QRect(0, option.rect.top(), self.EDGE, option.rect.height()), QColor(theme.PRIMARY))
-
     def paintEvent(self, event):
         super().paintEvent(event)
         if self._dragging and self._drop is not None:
@@ -454,19 +478,56 @@ class TrackView(QTreeView):
 
 
 class ChangedRowDelegate(RowDelegate):
-    """Unsaved rows stay amber when selected (a darker amber), as in the old tagger."""
+    """Edited cells keep their warm tint when their row is selected (style tile), and file names lose their middle
+    when too long, so the extension stays readable."""
+
+    def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
+        super().initStyleOption(option, index)
+        model = index.model()
+        if index.column() == 0 and hasattr(model, 'track_at') and model.track_at(index) is not None:
+            option.textElideMode = Qt.TextElideMode.ElideMiddle
+
     def paint(self, painter, option, index):
-        if index.data(Qt.ItemDataRole.UserRole) and option.state & QStyle.StateFlag.State_Selected:
+        if option.state & QStyle.StateFlag.State_Selected and \
+                index.data(Qt.ItemDataRole.BackgroundRole) is not None:
             opt = QStyleOptionViewItem(option)
             self.initStyleOption(opt, index)
             opt.state &= ~QStyle.StateFlag.State_Selected
-            opt.backgroundBrush = QBrush(QColor(theme.CHANGED_SELECT))
-            opt.palette.setColor(QPalette.ColorRole.Text, QColor('white'))
+            opt.backgroundBrush = QBrush(QColor(theme.CHANGED))
+            opt.palette.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))
             widget = option.widget
             (widget.style() if widget else QApplication.style()).drawControl(
                 QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
             return
         super().paint(painter, option, index)
+
+
+class CoverPreview(QLabel):
+    """The cover beside the editor's fields (style tile): the picture on the field shade, or, without one, a flat
+    faceplate square with a disc (its text, "No cover" or "…", is for screen readers: the caption under it says it)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(COVER_SIZE, COVER_SIZE)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def paintEvent(self, event):     # noqa: N802 (Qt's name)
+        from PySide6.QtCore import QPointF, QRectF
+        pixmap = self.pixmap()
+        empty = pixmap is None or pixmap.isNull()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor(theme.BORDER), 1))
+        painter.setBrush(QColor(theme.PANEL if empty else theme.INPUT))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), theme.RADIUS, theme.RADIUS)
+        if not empty:
+            size = pixmap.size() / pixmap.devicePixelRatio()
+            painter.drawPixmap(QPointF((self.width() - size.width()) / 2, (self.height() - size.height()) / 2), pixmap)
+            return
+        disc = icons.line_icon('disc', theme.DIM, 48)
+        if disc is not None:
+            painter.drawPixmap(QPointF((self.width() - 48) / 2, (self.height() - 48) / 2), disc)
+        painter.end()
 
 
 class FieldEdit(QLineEdit):
@@ -496,43 +557,48 @@ class LibraryTab(QWidget):
         self.boxes: dict[str, QLineEdit] = {}
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
-        # they overlap (UX-11); the list keeps room for a few rows.
+        # they overlap (UX-11); the list keeps room for a few rows. The bottom strip (Play… Save all changes) stays put
+        # under the scrolling part, behind a line across the page (style tile, v.8.5.0).
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget()
         self.scroll.setWidget(content)
-        outer.addWidget(self.scroll)
+        outer.addWidget(self.scroll, 1)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
 
-        # ----- top bar (the same on every list page, redesign step 6): Add normal, Remove/Clear quiet, then the page's
-        # own tools quiet on the right. The row wraps onto a second line when narrow; the counts sit at the far right.
+        # ----- top bar (the same on every list page): Add normal, a short line, Remove/Clear quiet, then the page's own
+        # tools quiet on the right, each with its icon. The row wraps onto a second line when narrow; the counts sit
+        # at the far right.
         bar = QHBoxLayout()
         bar.setSpacing(12)
-        top = self.toolbar = FlowRow()
+        top = self.toolbar = FlowRow(spacing=6)
         bar.addLayout(top, 1)
-        self.add_files_button = button(texts.ADD_FILES, self.add_files)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, tip=texts.ADD_FOLDER_TIP)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, tip=texts.ADD_FOLDER_TIP, icon='add_folder')
         top.addWidget(self.add_folder_button)
-        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
+        top.addWidget(divider(vertical=True))
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
-        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
         top.add_stretch()
-        self.sort_button = button(texts.SORT_BY_ALBUM, self.sort_by_album, 'ghost', texts.SORT_BY_ALBUM_TIP)
+        self.sort_button = button(texts.SORT_BY_ALBUM, self.sort_by_album, 'ghost', texts.SORT_BY_ALBUM_TIP, icon='sort')
         top.addWidget(self.sort_button)
         self.reorder_button = button(texts.REORDER, self.toggle_reorder, 'ghost',
-                                     texts.REORDER_TIP.format(key=system.ALT_KEY))
+                                     texts.REORDER_TIP.format(key=system.ALT_KEY), icon='reorder')
         self.reorder_button.setCheckable(True)
         top.addWidget(self.reorder_button)
         self.columns_button = button(texts.COLUMNS_BUTTON, lambda: self.columns.menu().exec(
-            self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost', texts.COLUMNS_TIP)
+            self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost', texts.COLUMNS_TIP,
+            icon='columns')
         top.addWidget(self.columns_button)
         self.counts = label('', 'dim')
         self.counts.setMinimumHeight(self.add_files_button.sizeHint().height())     # level with the buttons
@@ -549,6 +615,7 @@ class LibraryTab(QWidget):
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.view.setItemDelegate(ChangedRowDelegate(self.view))
+        self.view.setItemDelegateForColumn(STATUS_COLUMN, StatusDelegate(self.view))    # icon + word (style tile)
         fade_new_rows(self.view)                # added files fade in (v.8.2.0)
         header = self.view.header()
         header.setSectionsMovable(False)
@@ -570,52 +637,57 @@ class LibraryTab(QWidget):
         self.view.step_requested.connect(self.move_selected_by)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.context_menu)
-        EmptyHint(self.view, texts.EMPTY_HINT)
+        EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
         delete = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.view)
         delete.activated.connect(self.remove_selected)
 
-        # ----- editor (redesign step 6) -----
-        # A header line ("Editing 2 songs · 1 not saved yet" with the tag tools on its right), then the fields in two
-        # columns of name + box with the names lined up, and the cover on the right.
+        # ----- editor (style tile): no box around it, a line above. A header line ("Editing 2 songs · 1 not saved
+        # yet" with the tag tools on its right), then two columns of right-aligned names + boxes (Title, Artist, Album,
+        # Album Artist | Track Disc Year, Genre, Comment, Explicit) and the cover on the right.
         editor = QFrame()
-        editor.setProperty('role', 'card')
+        editor.setObjectName('TagEditor')
         self.editor = editor
-        outer = QVBoxLayout(editor)
-        outer.setContentsMargins(16, 12, 16, 14)
-        outer.setSpacing(10)
+        editor_box = QVBoxLayout(editor)
+        editor_box.setContentsMargins(0, 4, 0, 0)
+        editor_box.setSpacing(12)
 
-        head = self.editor_head = FlowRow()
-        self.editor_heading = label('', 'strong')
+        head = self.editor_head = FlowRow(spacing=4)
+        self.editor_heading = label('', 'section')
         head.addWidget(self.editor_heading)
         self.editor_hint = label('', 'dim')
+        self.editor_hint.setContentsMargins(8, 0, 0, 0)
         head.addWidget(self.editor_hint)
         head.add_stretch()
-        self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP)
-        self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP)
-        self.clear_meta_button = button(texts.CLEAR_META, self.clear_metadata, 'danger')
+        self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
+                                    icon='number')
+        self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='undo')
+        self.clear_meta_button = button(texts.CLEAR_META, self.clear_metadata, 'ghost', icon='erase')
         for widget in (self.number_button, self.revert_button, self.clear_meta_button):
             head.addWidget(widget)
-        outer.addLayout(head)
+        editor_box.addLayout(head)
 
         editor_layout = QHBoxLayout()
-        editor_layout.setSpacing(14)
-        outer.addLayout(editor_layout)
+        editor_layout.setSpacing(24)
+        editor_box.addLayout(editor_layout)
         grid = self.editor_grid = QGridLayout()
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(8)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(6)
         self.field_labels: dict[str, QLabel] = {}
         self.keep_actions: dict[str, QWidget] = {}     # each field's Keep individual values button
         for key in FIELD_ORDER:
             self.boxes[key] = self._field_box(key)
-        numbers = QWidget()                     # Track, Disc and Year share one cell: three short numbers
+        numbers = QWidget()                     # Track, Disc and Year share one cell: three small boxes
         holder = QHBoxLayout(numbers)
         holder.setContentsMargins(0, 0, 0, 0)
-        holder.setSpacing(6)
+        holder.setSpacing(8)
         for key in ('track', 'disc', 'date'):
             if key != 'track':
+                self.field_labels[key].setContentsMargins(4, 0, 0, 0)
                 holder.addWidget(self.field_labels[key])
             self.boxes[key].setMinimumWidth(52 if key == 'date' else 36)      # room for "2026"; "12" in the others
+            self.boxes[key].setMaximumWidth(NUMBER_WIDTH)
             holder.addWidget(self.boxes[key], 1)
+        holder.addStretch(0)
         genre = QWidget()                       # the box and its small list of presets
         holder = QHBoxLayout(genre)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -632,57 +704,71 @@ class LibraryTab(QWidget):
         explicit_name.setBuddy(self.explicit_box)
         self.explicit_box.setToolTip(texts.EXPLICIT_TIP)
         self.explicit_box.activated.connect(self.explicit_chosen)
-        # (name, field) in reading order: Title, Artist / Album, Album Artist / Track Disc Year, Genre / Comment, Explicit
+        explicit = QWidget()                    # a small drop-down, like the number boxes
+        holder = QHBoxLayout(explicit)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(self.explicit_box, 1)
+        self.explicit_box.setMaximumWidth(NUMBER_WIDTH * 2)
+        holder.addStretch(0)
+        # (name, field) two to a row: the even ones make the left column (Title, Artist, Album, Album Artist), the odd
+        # ones the right (Track Disc Year, Genre, Comment, Explicit), so each column reads top to bottom.
         self.editor_cells: list[tuple[QLabel, QWidget]] = [
-            (self.field_labels['title'], self.boxes['title']), (self.field_labels['artist'], self.boxes['artist']),
-            (self.field_labels['album'], self.boxes['album']),
-            (self.field_labels['album_artist'], self.boxes['album_artist']),
-            (self.field_labels['track'], numbers), (self.field_labels['genre'], genre),
-            (self.field_labels['comment'], self.boxes['comment']), (explicit_name, self.explicit_box)]
+            (self.field_labels['title'], self.boxes['title']), (self.field_labels['track'], numbers),
+            (self.field_labels['artist'], self.boxes['artist']), (self.field_labels['genre'], genre),
+            (self.field_labels['album'], self.boxes['album']), (self.field_labels['comment'], self.boxes['comment']),
+            (self.field_labels['album_artist'], self.boxes['album_artist']), (explicit_name, explicit)]
         for number, (name, field) in enumerate(self.editor_cells):
             row, col = divmod(number, 2)
-            grid.addWidget(name, row, col * 2)
-            grid.addWidget(field, row, col * 2 + 1)
+            name.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(name, row, col * 3)
+            grid.addWidget(field, row, col * 3 + 1)
             # The two columns of boxes share the room equally: no box asks for more than its minimum (Track, Disc
             # and Year together would otherwise take most of it and squeeze Artist and Genre on a small window).
             field.setMinimumWidth(max(field.minimumSizeHint().width(), 90))
             field.setSizePolicy(QSizePolicy.Policy.Ignored, field.sizePolicy().verticalPolicy())
+        names = [name for name, _field in self.editor_cells]
+        for col in (0, 3):                       # the names of a column: right-aligned, at least LABEL_WIDTH wide
+            grid.setColumnMinimumWidth(col, max([LABEL_WIDTH] + [n.sizeHint().width() + n.fontMetrics()
+                                                 .horizontalAdvance(EDITED_MARK) for n in names[col // 3::2]]))
+        grid.setColumnMinimumWidth(2, 16)        # the gap between the two columns (24 with the spacing)
         grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(3, 1)
+        grid.setColumnStretch(4, 1)
         fields_box = QVBoxLayout()
         fields_box.addLayout(grid)
         fields_box.addStretch()
         editor_layout.addLayout(fields_box, 1)
 
         cover_box = QVBoxLayout()
-        cover_box.addWidget(label(texts.COVER, 'section'))
-        self.cover_preview = QLabel()
-        self.cover_preview.setFixedSize(112, 112)
-        self.cover_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover_preview.setStyleSheet(f'background: {theme.INPUT}; border: 1px solid {theme.BORDER}; '
-                                         f'border-radius: 8px; color: {theme.DIM};')
-        cover_box.addWidget(self.cover_preview, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # wraps: a long caption must not
-        self.cover_caption.setMaximumWidth(150)                                  # widen the page past the window
-        self.cover_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        cover_box.addWidget(self.cover_caption)
+        cover_box.setSpacing(6)
+        self.cover_preview = CoverPreview()
+        self.cover_preview.setAccessibleName(texts.COVER)
+        cover_box.addWidget(self.cover_preview)
         cover_buttons = QHBoxLayout()
-        self.cover_button = button(texts.SET_COVER, self.set_cover, 'ghost', texts.SET_COVER_TIP)
-        self.remove_cover_button = button(texts.REMOVE_COVER, self.remove_cover, 'ghost', texts.REMOVE_COVER_TIP)
-        cover_buttons.addWidget(self.cover_button)
-        cover_buttons.addWidget(self.remove_cover_button)
+        cover_buttons.setSpacing(4)
+        self.cover_button = button(texts.SET_COVER, self.set_cover, None, texts.SET_COVER_TIP)
+        self.remove_cover_button = button(texts.REMOVE_COVER, self.remove_cover, None, texts.REMOVE_COVER_TIP)
+        for widget in (self.cover_button, self.remove_cover_button):
+            widget.setStyleSheet('QPushButton { padding: 4px 8px; } QPushButton:focus { padding: 3px 7px; }')
+            cover_buttons.addWidget(widget, 1)
         cover_box.addLayout(cover_buttons)
+        self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # wraps: a long caption must not
+        self.cover_caption.setFixedWidth(COVER_SIZE)                             # widen the page past the window
+        cover_box.addWidget(self.cover_caption)
         cover_box.addStretch()
         editor_layout.addLayout(cover_box)
 
         layout.addWidget(self.view, 1)
+        layout.addSpacing(4)
+        layout.addWidget(divider())
         layout.addWidget(editor)
 
-        # ----- bottom: Play, Send to Convert, Export for ▾ on the left; the saves on the right; the status under -----
-        foot = self.foot = FlowRow()
-        self.play_button = button(texts.PLAY, lambda: self.play_selected(True), 'ghost', texts.PLAY_TIP)
+        # ----- bottom strip: Play, Send to Convert, Export for ▾ on the left; the saves on the right; the status under
+        strip, foot_box = footer()
+        foot = self.foot = FlowRow(spacing=6)
+        self.play_button = button(texts.PLAY, lambda: self.play_selected(True), None, texts.PLAY_TIP, icon='play')
         foot.addWidget(self.play_button)
-        self.send_button = button(texts.SEND_TO_CONVERT, self.send_to_convert, 'ghost', texts.SEND_TO_CONVERT_TIP)
+        self.send_button = button(texts.SEND_TO_CONVERT, self.send_to_convert, None, texts.SEND_TO_CONVERT_TIP,
+                                  icon='converter')
         foot.addWidget(self.send_button)
         self.explicit_choice = False        # "Mark as Explicit" in the export window, remembered for the next one
         self.export_button = MenuButton(texts.EXPORT_FOR, tip=texts.EXPORT_FOR_TIP, up=True)
@@ -692,18 +778,21 @@ class LibraryTab(QWidget):
             'Spotify', lambda: self.export(logic.SPOTIFY), texts.EXPORT_SPOTIFY_TIP)
         foot.addWidget(self.export_button)
         foot.add_stretch()
-        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
         foot.addWidget(self.cancel_button)
-        self.save_selected_button = button(texts.SAVE_SELECTED, lambda: self.save(self.selected()), None, texts.SAVE_TIP)
+        self.save_selected_button = button(texts.SAVE_SELECTED, lambda: self.save(self.selected()), None, texts.SAVE_TIP,
+                                           icon='save')
         foot.addWidget(self.save_selected_button)
-        self.save_all_button = button(texts.SAVE_ALL, lambda: self.save(self.model.tracks), 'primary', texts.SAVE_TIP)
+        self.save_all_button = button(texts.SAVE_ALL, lambda: self.save(self.model.tracks), 'primary', texts.SAVE_TIP,
+                                      icon='save_all')
         foot.addWidget(self.save_all_button)
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
         add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
-        layout.addLayout(foot)
+        foot_box.addLayout(foot)
         self.status = label('', 'dim', wrap=True)
-        layout.addWidget(self.status)
+        foot_box.addWidget(self.status)
+        outer.addWidget(strip)
 
         self.update_editor()
 
@@ -763,6 +852,8 @@ class LibraryTab(QWidget):
         self.view.setSortingEnabled(not busy and not self.view.reorder)
         if not busy:
             self.update_editor()
+        else:
+            self.update_counts()                # the Save buttons dim while a job runs
 
     # ----- loading -----
     def accept_files(self, paths) -> str | None:
@@ -962,7 +1053,9 @@ class LibraryTab(QWidget):
                 self.mixed.add(key)
                 value = ''
             box.setText(value)
-            box.setPlaceholderText(texts.MIXED_TEXT if key in self.mixed else '')
+            mixed = key in self.mixed
+            box.setPlaceholderText((texts.MIXED_SHORTEST if key in SMALL_FIELDS else texts.MIXED_SHORT) if mixed else '')
+            box.setToolTip(texts.MIXED_TEXT if mixed else '')
             box.setCursorPosition(0)
             self.keep_actions[key].setVisible(False)
         self.genre_presets.setEnabled(has)

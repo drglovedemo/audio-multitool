@@ -1210,3 +1210,141 @@ class SettingGroup(QWidget):
                          and not child.isHidden()]
                 for index, child in enumerate(inner):
                     _set_property(child, 'place', 'first' if index == 0 else 'mid')
+
+
+# ---------- list pages, "Hi-fi silver" (v.8.5.0): status cells, file names, empty lists, the bottom strip ----------
+
+STATUS_ROLE = Qt.ItemDataRole.UserRole + 21     # a status cell's kind for StatusDelegate (a key of STATUS_LOOKS)
+STATUS_LOOKS = {                                # kind -> (icon, palette colour, semi-bold): never colour alone
+    'unsaved': ('edit', 'warning', False), 'saved': ('check', 'teal', False), 'done': ('check', 'teal', False),
+    'warning': ('error', 'warning', False), 'failed': ('warning', 'danger', True)}
+
+
+def _cell_background(delegate, painter, option, index):
+    """Draw a cell's background and selection only (its words are drawn by the caller)."""
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
+    opt = QStyleOptionViewItem(option)
+    delegate.initStyleOption(opt, index)
+    opt.text = ''
+    opt.icon = QIcon()
+    widget = option.widget
+    (widget.style() if widget else QApplication.style()).drawControl(
+        QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+
+
+class StatusDelegate(ProgressCellDelegate):
+    """A list's status cell, as in the style tile: an icon and its word in the kind's colour (``STATUS_ROLE``:
+    Unsaved = pencil, Saved/Done = check, Failed = triangle), or, while ``PROGRESS_ROLE`` has a value, a progress bar
+    across the cell with the cell's own words ("Converting 40%") readable inside it. Other cells are plain text."""
+
+    BAR_HEIGHT = 18
+    ICON = 14
+
+    def paint(self, painter, option, index):
+        from PySide6.QtCore import QPointF, QRectF
+        from PySide6.QtGui import QColor, QFont, QFontMetrics, QPen
+        from . import icons, theme
+        p = theme.PALETTE
+        progress = index.data(PROGRESS_ROLE)
+        look = STATUS_LOOKS.get(index.data(STATUS_ROLE) or '')
+        if progress is None and look is None:
+            RowDelegate.paint(self, painter, option, index)
+            return
+        _cell_background(self, painter, option, index)
+        text = str(index.data() or '')
+        rect = option.rect.adjusted(8, 0, -8, 0)
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        font = QFont(option.font)
+        if progress is not None:
+            bar = QRectF(rect.left() + 0.5, round(rect.center().y() - self.BAR_HEIGHT / 2) + 0.5,
+                         max(0, rect.width() - 1), self.BAR_HEIGHT)
+            painter.setPen(QPen(QColor(p['border']), 1))
+            painter.setBrush(QColor(p['background']))
+            painter.drawRoundedRect(bar, 2, 2)
+            done = max(0.0, min(100.0, float(progress))) / 100
+            if done:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(p['bar_fill']))
+                painter.drawRoundedRect(QRectF(bar.x() + 1, bar.y() + 1, (bar.width() - 2) * done, bar.height() - 2),
+                                        1, 1)
+            font.setWeight(QFont.Weight.DemiBold)
+            painter.setFont(font)
+            painter.setPen(QColor(p['text']))
+            painter.drawText(bar, Qt.AlignmentFlag.AlignCenter,
+                             QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, int(bar.width()) - 8))
+        else:
+            icon, colour_key, bold = look
+            colour = QColor(p[colour_key])
+            pixmap = icons.line_icon(icon, colour.name(), self.ICON)
+            if pixmap is not None:
+                painter.drawPixmap(QPointF(rect.left(), round(rect.center().y() - self.ICON / 2 + 0.5)), pixmap)
+            font.setWeight(QFont.Weight.DemiBold if bold else QFont.Weight.Medium)
+            painter.setFont(font)
+            painter.setPen(colour)
+            words = rect.adjusted(self.ICON + 5, 0, 0, 0)
+            painter.drawText(words, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                             QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, words.width()))
+        painter.restore()
+
+
+class ElideMiddleDelegate(RowDelegate):
+    """A column of file names: a name too long for its cell loses its middle ("Khruangbin & Leon B…2020].m4a"), so
+    its start and its extension stay readable."""
+
+    def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
+        super().initStyleOption(option, index)
+        option.textElideMode = Qt.TextElideMode.ElideMiddle
+
+
+class EmptyState(EmptyHint):
+    """``EmptyHint`` with a quiet line icon above its words (an empty list in the style tile)."""
+
+    ICON, GAP = 24, 10
+
+    def __init__(self, view, text: str, icon: str):
+        self.icon_key = icon
+        super().__init__(view, text)
+        self.setContentsMargins(0, self.ICON + self.GAP, 0, 0)     # the icon + words stand centred together
+
+    def paintEvent(self, event):     # noqa: N802 (Qt's name)
+        super().paintEvent(event)
+        from PySide6.QtGui import QPainter
+        from . import icons, theme
+        rect = self.contentsRect()
+        flags = int(self.alignment()) | int(Qt.TextFlag.TextWordWrap)
+        words = self.fontMetrics().boundingRect(rect, flags, self.text())
+        pixmap = icons.line_icon(self.icon_key, theme.PALETTE['muted'], self.ICON)
+        if pixmap is not None:
+            painter = QPainter(self)
+            painter.drawPixmap(rect.center().x() - self.ICON // 2 + 1, words.top() - self.GAP - self.ICON, pixmap)
+            painter.end()
+
+
+def divider(vertical: bool = False, length: int = 18) -> QFrame:
+    """A 1 px line: across a page (above an editor or the bottom strip), or upright between two toolbar groups."""
+    line = QFrame()
+    line.setProperty('role', 'divider')
+    if vertical:
+        line.setFixedSize(1, length)
+    else:
+        line.setFixedHeight(1)
+    return line
+
+
+def footer(margin: int = 28):
+    """A list page's bottom strip, as in the style tile: a 1 px line across the page, then (in the returned layout,
+    ``margin`` px from the sides and 12 px from the line) the page's row of buttons and its status line.
+    Returns (strip, layout)."""
+    from PySide6.QtWidgets import QVBoxLayout
+    strip = QWidget()
+    outer = QVBoxLayout(strip)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(0)
+    outer.addWidget(divider())
+    inner = QVBoxLayout()
+    inner.setContentsMargins(margin, 12, margin, 12)
+    inner.setSpacing(8)
+    outer.addLayout(inner)
+    return strip, inner

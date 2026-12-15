@@ -198,7 +198,7 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     year = columns.names.index('Year')
     columns.set_shown(year, False)
     assert tab.view.isColumnHidden(year) and settings.current().section('library')['hidden_columns'] == \
-        ['Year', 'Comment', 'Format']                        # remembered (in column order)
+        ['Album Artist', 'Disc', 'Year', 'Comment', 'Explicit', 'Cover', 'Format']     # remembered (in column order)
     menu = columns.menu()
     [action] = [a for a in menu.actions() if a.text() == 'Year']
     assert not action.isChecked()

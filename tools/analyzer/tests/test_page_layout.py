@@ -51,7 +51,7 @@ def result(path: Path, bpm, code, alternative=None):
 def test_bpm_range_sits_on_the_right_of_the_toolbar(tab):
     box = place(tab.range_box, tab)
     assert tab.width() - box.right() < 60
-    assert box.left() - place(tab.clear_button, tab).right() > 100
+    assert box.left() - place(tab.clear_button, tab).right() > 60      # a gap (v.8.5.0: buttons with icons are wider)
 
 
 def test_results_show_tags_and_unsure_tempos_in_the_warning_colour(qtbot, listed):

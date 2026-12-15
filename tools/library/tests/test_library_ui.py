@@ -56,7 +56,8 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     # Make two tracks differ, then select all: the artist box is empty and says "Multiple values — unchanged".
     tab.model.tracks[0].current['artist'] = 'Someone Else'
     select_rows(tab, [0, 1, 2])
-    assert tab.boxes['artist'].text() == '' and tab.boxes['artist'].placeholderText() == texts.MIXED_TEXT
+    assert tab.boxes['artist'].text() == '' and tab.boxes['artist'].placeholderText() == texts.MIXED_SHORT
+    assert tab.boxes['artist'].toolTip() == texts.MIXED_TEXT
     assert tab.boxes['album'].text() == 'Fixture Album'
     # Typing a title applies it to every selected track.
     tab.boxes['title'].selectAll()
