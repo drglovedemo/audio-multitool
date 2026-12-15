@@ -224,7 +224,8 @@ def test_failed_tests_in_settings_have_a_details_button_instead_of_pointing_at_t
     page = window.settings_page
     job = failed_job(window, MultitoolError('2 tests failed: test_a, test_b'))
     page.tests_finished(job, None)
-    assert '✗ 2 tests failed' in page.test_result.text() and 'Activity' not in page.test_result.text()
+    assert '2 tests failed' in page.test_result.text() and 'Activity' not in page.test_result.text()
+    assert page.test_result.property('role') == 'error' and page.test_result.icon_key() == 'error'   # sign + words
     assert not page.test_details.isHidden()
     dialog = page.show_test_details()
     assert '2 tests failed: test_a, test_b' in dialog.body.toPlainText()

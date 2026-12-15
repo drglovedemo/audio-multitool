@@ -78,7 +78,7 @@ def test_window_loads_tools_and_settings(qtbot):
     qtbot.addWidget(window)
     titles = [window.tabs.tabText(i) for i in range(window.tabs.count())]
     assert titles[-1] == 'Settings'
-    assert not [t for t in titles if t.startswith('⚠')], titles
+    assert not [i for i in range(window.tabs.count()) if isinstance(window.tabs.widget(i), ToolError)], titles
 
 
 def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
@@ -91,9 +91,10 @@ def test_broken_tool_does_not_break_others(qtbot, monkeypatch):
     window = MainWindow()
     qtbot.addWidget(window)
     titles = [window.tabs.tabText(i) for i in range(window.tabs.count())]
-    assert '⚠ broken' in titles and 'Settings' in titles
-    broken = window.tabs.widget(titles.index('⚠ broken'))
+    assert 'broken' in titles and 'Settings' in titles
+    broken = window.tabs.widget(titles.index('broken'))
     assert isinstance(broken, ToolError)
+    assert not window.tabs.buttons[titles.index('broken')].icon().isNull()     # the warning sign beside its name
 
 
 def test_player_load_failure_leaves_sidebar_navigation_working(qtbot, monkeypatch):

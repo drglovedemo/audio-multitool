@@ -18,10 +18,12 @@ from core.errors import MultitoolError
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
-from core.widgets import add_shortcut, confirm, error as error_box, glyph_icon, label, page, tab_focus
+from core import texts as core_texts
+from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
 from . import launch, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
+from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
 from .setup import texts as setup_texts
 from .update import texts as update_texts
@@ -52,15 +54,22 @@ class LogSink(QObject):
 
 
 class ToolError(QWidget):
-    """Shown in place of a tool that failed to load. Other tools keep working."""
+    """Shown in place of a tool that failed to load. Other tools keep working. v.8.5.0: the error block with the
+    technical details under it (monospace, selectable)."""
 
     def __init__(self, name: str, details: str):
         super().__init__()
         page(self)
         layout = QVBoxLayout(self)
-        layout.addWidget(label(texts.TOOL_LOAD_FAILED.format(name=name), 'error', True))
+        layout.setContentsMargins(28, 8, 28, 24)
+        layout.setSpacing(16)
+        layout.addWidget(ProblemBlock(texts.TOOL_LOAD_FAILED.format(name=name)))
+        layout.addWidget(label(core_texts.DETAILS, 'heading'))
         text = QPlainTextEdit(details)
+        text.setObjectName('Details')
+        text.setAccessibleName(core_texts.DETAILS)
         text.setReadOnly(True)
+        text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         layout.addWidget(text, 1)
 
 
@@ -415,7 +424,7 @@ class MainWindow(QMainWindow):
     def load_tools(self):
         for loaded in registry.discover():
             if loaded.spec is None:
-                self.tabs.addTab(ToolError(loaded.name, loaded.error), f'⚠ {loaded.name}')
+                self.tabs.addTab(ToolError(loaded.name, loaded.error), loaded.name, 'warning')
                 self.sink.write(f'Tool {loaded.name} failed to load:\n{loaded.error}')
                 continue
             spec = loaded.spec

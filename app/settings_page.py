@@ -17,10 +17,11 @@ from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import STATUS_BAR
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
-                          open_folder, page, set_role, shortcut_text, show_file, style_table)
+                          open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from . import autostart, fileassoc, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
+from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
@@ -102,15 +103,16 @@ class SettingsPage(QWidget):
         self.output = QLineEdit(ctx.settings.get('output_root'))
         self.output.setAccessibleName(texts.OUTPUT_FOLDER)
         self.output.editingFinished.connect(self.save_output)
-        open_button = button(texts.BUTTON_OPEN, lambda: open_folder(self.ctx.guard().folder(), self), 'ghost')
+        open_button = button(texts.BUTTON_OPEN, lambda: open_folder(self.ctx.guard().folder(), self), 'ghost',
+                             icon='folder_open')
         open_button.setAccessibleName(texts.OPEN_NAME)
-        choose = button(texts.BUTTON_CHOOSE, self.pick_output)
+        choose = button(texts.BUTTON_CHOOSE, self.pick_output, icon='folder')
         choose.setAccessibleName(texts.CHOOSE_NAME)
         row = files.add(SettingRow(texts.OUTPUT_FOLDER, texts.OUTPUT_FOLDER_NOTE, open_button, choose,
                                    buddy=self.output))
         row.add_below(self.output)
         # What a change means, or why a typed folder cannot be used (UX-17)
-        self.output_note = row.add_below(label('', 'dim', True))
+        self.output_note = row.add_below(StatusLabel())
         self.output_note.setVisible(False)
         # Files created by the app (folded: the list fills when the page is first shown)
         self.created_count = label('', 'dim', True)
@@ -133,7 +135,7 @@ class SettingsPage(QWidget):
         inner.addWidget(self.table)
         bar = QHBoxLayout()
         bar.addStretch()
-        refresh = button(texts.BUTTON_REFRESH, self.refresh, 'ghost')
+        refresh = button(texts.BUTTON_REFRESH, self.refresh, 'ghost', icon='refresh')
         refresh.setAccessibleName(texts.REFRESH_NAME)
         bar.addWidget(refresh)
         inner.addLayout(bar)
@@ -141,8 +143,8 @@ class SettingsPage(QWidget):
 
         # ===== Programs: one summary row folding out to each program =====
         programs_group = group('Programs', texts.GROUP_PROGRAMS)
-        self.programs_summary = label('', 'dim', True)
-        check = button(texts.BUTTON_CHECK_AGAIN, self.check_programs, 'ghost')
+        self.programs_summary = StatusLabel(idle=('dim', 'refresh'))
+        check = button(texts.BUTTON_CHECK_AGAIN, self.check_programs, 'ghost', icon='refresh')
         check.setAccessibleName(texts.CHECK_AGAIN_NAME)
         self.programs_row = programs_group.add(FoldRow(texts.PROGRAMS, self.programs_summary, check))
         self.paths: dict[str, QLineEdit] = {}
@@ -153,7 +155,7 @@ class SettingsPage(QWidget):
         self.install_buttons = {}
         for name in programs.NEEDED:
             unit = setup_sources.unit_of(name)
-            install = button(setup_texts.BUTTON_INSTALL, lambda _=False, u=unit: self.press_install(u))
+            install = button(setup_texts.BUTTON_INSTALL, lambda _=False, u=unit: self.press_install(u), icon='install')
             recipe = setup_sources.recipe(unit)
             if recipe is not None:
                 install.setToolTip(setup_texts.INSTALL_TIP.format(unit=setup_texts.UNIT_NAMES[unit],
@@ -167,14 +169,14 @@ class SettingsPage(QWidget):
             edit.setFixedWidth(PATH_WIDTH)
             edit.editingFinished.connect(self.save_paths)
             self.paths[name] = edit
-            browse = button(texts.BUTTON_BROWSE, lambda _=False, n=name: self.pick_exe(n), 'ghost')
+            browse = button(texts.BUTTON_BROWSE, lambda _=False, n=name: self.pick_exe(n), 'ghost', icon='folder')
             browse.setAccessibleName(texts.BROWSE_NAME.format(name=name))
-            status = label('', 'dim', True)
+            status = StatusLabel(idle=('dim', 'refresh'))
             self.status[name] = status
             self.program_rows[name] = SettingRow(name, status, edit, browse, self.install_buttons[name], buddy=edit,
                                                  sub=True)
             self.programs_row.body_layout.addWidget(self.program_rows[name])
-        self.deno = label('', 'dim', True)
+        self.deno = StatusLabel(idle=('dim', 'refresh'))
         self.program_rows['deno'] = SettingRow('deno', self.deno, self.install_buttons['deno'], sub=True)
         self.programs_row.body_layout.addWidget(self.program_rows['deno'])
         setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
@@ -214,7 +216,7 @@ class SettingsPage(QWidget):
         self.language.setCurrentIndex(max(0, self.language.findData(language.current())))
         self.language.setAccessibleName(texts.LANGUAGE)
         self.language.currentIndexChanged.connect(lambda: self.set_language(self.language.currentData()))
-        self.language_row = app_group.add(SettingRow(texts.LANGUAGE, texts.LANGUAGE_NOTE, self.language,
+        self.language_row = app_group.add(SettingRow(texts.LANGUAGE, StatusLabel(texts.LANGUAGE_NOTE), self.language,
                                                      buddy=self.language))
         self.language_restart = button(texts.BUTTON_RESTART, self.restart_wanted.emit, 'primary', texts.RESTART_TIP)
         self.language_restart_line = QWidget()
@@ -260,7 +262,7 @@ class SettingsPage(QWidget):
         self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
         start_row = app_group.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
                                              self.start_with_windows))
-        self.start_note = (start_row if system.IS_WINDOWS else tray_row).add_note(label('', 'dim', True))
+        self.start_note = (start_row if system.IS_WINDOWS else tray_row).add_note(StatusLabel())
         self._show_start_state()
         self.start_with_windows.toggled.connect(self.set_start_with_windows)
         # Only once they are in the page: showing a widget that has no parent yet makes it a window of its own for a
@@ -268,7 +270,7 @@ class SettingsPage(QWidget):
         start_row.setVisible(system.IS_WINDOWS)
         self.start_note.setVisible(bool(self.start_note.text()))
         # Opening audio files from Explorer / Finder (V5.1)
-        self.open_with_note = label('', 'dim', True)
+        self.open_with_note = StatusLabel()
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
         self.open_with_remove.setAccessibleName(texts.REMOVE_NAME)
         self.open_with_setup = button(texts.BUTTON_SET_UP, self.set_up_open_with, None, texts.SET_UP_TIP)
@@ -291,10 +293,10 @@ class SettingsPage(QWidget):
         self.test_online = Switch()
         self.test_online.setAccessibleName(texts.ONLINE)
         self.tests_row.body_layout.addWidget(SettingRow(texts.ONLINE, texts.ONLINE_NOTE, self.test_online, sub=True))
-        self.test_result = label('', 'dim', True)
-        self.test_details = button(texts.BUTTON_DETAILS, self.show_test_details, 'ghost', texts.DETAILS_TIP)
+        self.test_result = StatusLabel()
+        self.test_details = button(texts.BUTTON_DETAILS, self.show_test_details, 'ghost', texts.DETAILS_TIP, icon='info')
         self.test_details.setAccessibleName(texts.DETAILS_NAME)
-        self.test_button = button(texts.RUN_TESTS, self.run_tests)
+        self.test_button = button(texts.RUN_TESTS, self.run_tests, icon='health')
         self.tests_row.body_layout.addWidget(SettingRow('', self.test_result, self.test_details, self.test_button,
                                                         sub=True))
         self.test_details.setVisible(False)
@@ -380,17 +382,19 @@ class SettingsPage(QWidget):
             return
         for name in proc.TOOLS:
             ok, text = report[name]
-            self.status[name].setText(f'✓ {text}' if ok else f'✗ {text}')
+            self.status[name].setText(text)
             self.status[name].setAccessibleName((texts.FOUND_NAME if ok else texts.PROBLEM_NAME).format(name=name,
                                                                                                          text=text))
             set_role(self.status[name], 'ok' if ok else 'error')
+            set_problem(self.program_rows[name], not ok)
         found = report['deno'][0]
         hint = (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
                 setup_texts.DENO_MISSING_MANUAL.format(command=system.DENO_INSTALL))
         self.deno.setText(setup_texts.DENO_FOUND if found else hint)
         self.deno.setAccessibleName(texts.DENO_FOUND_NAME if found else
-                                    texts.DENO_MISSING_NAME.format(text=self.deno.text()[2:]))
+                                    texts.DENO_MISSING_NAME.format(text=self.deno.text()))
         set_role(self.deno, 'ok' if found else 'error')
+        set_problem(self.program_rows['deno'], not found)
         self.show_install_buttons()
         # The summary row (redesign step 4): "All four found", or what's missing; then it folds out by itself.
         missing = [name for name in proc.TOOLS if not report[name][0]] + ([] if found else ['deno'])
@@ -410,6 +414,7 @@ class SettingsPage(QWidget):
             install.setVisible(wanted)
             text = setup_texts.BUTTON_CANCEL if running else setup_texts.BUTTON_INSTALL
             install.setText(text)
+            set_icon(install, 'close' if running else 'install')
             name_text = setup_texts.CANCEL_NAME if running else setup_texts.INSTALL_NAME
             install.setAccessibleName(name_text.format(unit=name))
 
@@ -569,7 +574,7 @@ class SettingsPage(QWidget):
             self.test_result.setText(texts.TESTS_CANCELLED)
             set_role(self.test_result, 'dim')
         else:
-            self.test_result.setText(f'✗ {job.error}')
+            self.test_result.setText(job.error)
             set_role(self.test_result, 'error')
 
     def show_test_details(self):

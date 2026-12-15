@@ -14,11 +14,12 @@ from . import texts
 
 IS_WINDOWS, IS_MAC = system.IS_WINDOWS, system.IS_MAC
 ACTIVE = IS_WINDOWS or IS_MAC       # the app draws its own top strip
-HEIGHT = 40                         # px: the strip, and the window buttons' height
+HEIGHT = 32                         # px: the strip, and the window buttons' height (v.8.5.0: the style tile's 46×32)
 BUTTON_WIDTH = 46                   # px: like Windows' own
-GLYPH = 16                          # px: the buttons' symbols
+GLYPH = 16                          # px: the buttons' symbols (Lucide)
+SQUARE_GLYPH = 14                   # px: maximize and restore (their squares look bigger than a line)
 SIDEBAR_TOP = 44 if IS_MAC else 7 if IS_WINDOWS else 16     # px above the app's name (Mac: below the coloured buttons)
-HEADER_TOP = 4 if ACTIVE else 18    # px above the page title (under the strip)
+HEADER_TOP = 12 if ACTIVE else 18   # px above the page title (with the 32 px strip it stays where it was)
 RESIZE = 5                          # px at the top edge that resize the window (Windows)
 INTERACTIVE = (QAbstractButton, QAbstractSlider, QLineEdit, QComboBox)
 
@@ -51,6 +52,8 @@ class TitleBar(QWidget):
                 widget.setIconSize(QSize(GLYPH, GLYPH))
                 widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)     # the keyboard has Alt+Space and Alt+F4
                 widget.clicked.connect(slot)
+                if key == 'close':
+                    widget.installEventFilter(self)       # its sign turns light on the red under the mouse
                 layout.addWidget(widget)
                 self.buttons[key] = widget
                 self._label(key, text)
@@ -100,9 +103,19 @@ class TitleBar(QWidget):
     def _label(self, key: str, text: str):
         """Symbol, tooltip and spoken name; ``restore`` is the maximize button while the window is maximized."""
         widget = self.buttons.get(key) or self.buttons['maximize']
-        widget.setIcon(icons.line_icon(key, theme.TEXT, GLYPH))
+        size = GLYPH if key in ('minimize', 'close') else SQUARE_GLYPH
+        widget.setIcon(icons.line_icon(key, theme.TEXT, size))
+        widget.setIconSize(QSize(size, size))
         widget.setToolTip(text)
         widget.setAccessibleName(text)
+
+    def eventFilter(self, button, event):     # noqa: N802 (Qt's name)
+        """The close button's sign: dark at rest, light on the red under the mouse (like Windows' own)."""
+        kind = event.type()
+        if kind in (QEvent.Type.Enter, QEvent.Type.Leave):
+            colour = theme.PALETTE['on_primary'] if kind == QEvent.Type.Enter else theme.TEXT
+            button.setIcon(icons.line_icon('close', colour, GLYPH))
+        return False
 
 
 def install(window: QMainWindow, bar: TitleBar, drag_areas=()):
