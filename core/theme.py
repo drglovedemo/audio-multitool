@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from functools import cache
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPen, QPixmap
@@ -94,6 +95,10 @@ FONT = "font-family: 'Schibsted Grotesk'; "
 FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
 MONO = "'Red Hat Mono', Menlo, Consolas, monospace"
 DISPLAY = "'Doto'"          # the dot-matrix font of the display strips only
+
+# The drop-down boxes' arrow: a style sheet can only show an image FILE there, so the Lucide chevron is shipped as two
+# small SVGs (assets/icons, made from core/lucide.py in the muted and disabled colours; packaged with the fonts).
+ICON_FOLDER = (Path(__file__).resolve().parent.parent / 'assets' / 'icons').as_posix()
 
 # Sizes (one scale): control height 28 px, radius 4 px (2 px for small parts), 1 px lines, 2 px focus ring.
 RADIUS, RADIUS_SMALL = 4, 2
@@ -271,6 +276,8 @@ QLineEdit[error="true"] {{ border: 1px solid {p['danger']}; background: {p['dang
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['background']};
     border-color: {p['border']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
+QComboBox::down-arrow {{ image: url("{ICON_FOLDER}/chevron-down.svg"); width: 14px; height: 14px; }}
+QComboBox::down-arrow:disabled {{ image: url("{ICON_FOLDER}/chevron-down-disabled.svg"); }}
 /* the open list of a drop-down: rounded (core.style makes its window see-through so the corners really are round),
    the hover shade on items, and a check mark beside the current item (drawn by core.style.ComboItems) */
 QComboBoxPrivateContainer {{ background: transparent; border: none; }}

@@ -19,7 +19,8 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
 - **Concept:** the cool light aluminium of late-70s/80s hi-fi separates (Technics, Sony ES): crisp, precise, calm
   in daylight; ink-black keys for the main action.
 - **Signature move:** ONE dark vacuum-fluorescent-display language (dark glass, phosphor text, dot-matrix font) used
-  in exactly two places: the status bar and the Player's sidebar panel. Nowhere else.
+  only where the app shows what is live: the status bar, the Player's sidebar panel and its floating twin, the mini
+  player. Nowhere else.
 - **References:** 1) Ableton Live session view (flat mid-grey density) 2) Rekordbox / Mixed In Key (Camelot colours)
   3) mixing desks with colour caps 4) 80s Technics/Sony hi-fi with VFD displays 5) Swinsian / foobar2000 (dense
   library tables). **Picked:** tile B, "Hi-fi silver" (references 4 + 5), owner 15 December 2026: "looks really good".
@@ -34,8 +35,9 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
   `#f1f1ee` (lists, groups, normal buttons, menus), field `#f9f9f7` (text boxes), line `#d3d5d0`, border `#b8bab4`,
   control_border `#6d6f6a`, text `#1b1d1e`, muted `#464a4d`, faint `#5d6165` (disabled words), primary `#1b1d1e`
   (the black key), teal `#0b6e58` (focus ring, open page's light, playing, saved), selection `#cbeadf`, changed
-  `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, display strips: vfd_glass `#0e1714`,
-  vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track `#28423a`.
+  `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, bar_fill `#9fd8c4` (progress with
+  its words inside), display strips: vfd_glass `#0e1714`, vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track
+  `#28423a`, vfd_alert (problems on the status bar, with a warning sign).
 - **Type:** Schibsted Grotesk 400/500/600 (OFL) for everything; Doto 900 (OFL) only in the display strips; Red Hat
   Mono 500 (OFL) for times and numbers that must line up. Scale (Windows pt; ×4/3 on a Mac): title 15 pt (20 px),
   section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.
@@ -60,13 +62,19 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
 Three button kinds (main black key, normal panel, quiet words) in default/hover/pressed/focus/disabled; text box
 (default/hover/focus/error/disabled); drop-down; Switch (square toggle); check box (square, painted); segmented
 choice (checked = black); table (panel, faceplate header, row lines, selection tint, unsaved tint + word, failed =
-icon + word); Camelot/tag chip (2 px, outlined); progress (phosphor-teal fill with the number); display strip
-(status bar, Player panel). New component or colour? Add it to `PALETTE` and here first.
+icon + word, `widgets.StatusDelegate`); file names elided in the middle (`ElideMiddleDelegate`); empty list
+(`EmptyState`: quiet icon + hint); page footer strip (`widgets.footer()`, a line, buttons, the main key right);
+Camelot/tag chip (2 px, outlined); progress (phosphor-teal fill with the words inside); display strip (status bar,
+Player panel, mini player); status line with icon, red error block, problem row (`app/parts.py`). The title strip is
+32 px with 46×32 window buttons. Library's list starts with eight columns (Album Artist, Disc, Explicit and Cover
+hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
 
 ## Screenshot scenes
 `python design/shots_qt.py [--only library,gallery]` saves pictures of every page and the controls gallery to
-`design/shots/` without showing anything on screen (`design/scenes.py` lists the scenes; add one per state).
+`design/shots/` without showing anything on screen. `design/scenes.py` has the base scenes; each area adds its own in
+`design/scenes_<area>.py` (lists, player, app), with real content and every state.
 
 ## Approvals
 - Style tile approved by owner: 15 December 2026 (tile B); "looks AI-made?": not raised by the owner.
-- Polish gate last run: pending (after the page sessions); still placeholder: page layouts other than the shell.
+- All screens built (v.8.5.0, 15 December 2026). Polish gate: see the v.8.5.0 summary; owner-only judgements: mood,
+  "looks AI-made?", the real title bar and tray menu, animation feel, the light-green progress and Camelot chips.

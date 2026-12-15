@@ -25,6 +25,7 @@ LICENCE_FILES = ('LICENSE', 'THIRD-PARTY-NOTICES.md')
 
 
 FONTS = ROOT / 'assets' / 'fonts'           # the app's own fonts and their OFL licences (core/fonts.py, v.8.5.0)
+ICONS_FOLDER = ROOT / 'assets' / 'icons'    # image files the style sheet needs (core/theme.py ICON_FOLDER)
 
 
 def licence_datas() -> list[tuple[str, str]]:
@@ -34,8 +35,9 @@ def licence_datas() -> list[tuple[str, str]]:
 
 
 def font_datas() -> list[tuple[str, str]]:
-    return [(str(path), 'assets/fonts') for path in sorted(FONTS.iterdir())
-            if path.suffix in ('.ttf', '.txt')]
+    """The fonts with their licences, and the drop-down boxes' arrow images (``core.theme.ICON_FOLDER``)."""
+    return [(str(path), 'assets/fonts') for path in sorted(FONTS.iterdir()) if path.suffix in ('.ttf', '.txt')] + \
+           [(str(path), 'assets/icons') for path in sorted(ICONS_FOLDER.glob('*.svg'))]
 
 
 def version() -> str:
