@@ -14,7 +14,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.5.0 — 15 December 2026
 
-A complete new look, "Hi-fi silver" (being rolled out page by page; this entry grows until the release).
+A complete new look, "Hi-fi silver", on every page and window.
 - The app is now light: cool aluminium greys like 80s hi-fi, with black keys for each page's main button. The status
   bar at the bottom is a dark display with green dot-matrix letters, like the display of a cassette deck.
 - New fonts made for the app (Schibsted Grotesk; the dot-matrix Doto in the display; Red Hat Mono for times). They
@@ -24,6 +24,7 @@ A complete new look, "Hi-fi silver" (being rolled out page by page; this entry g
   grey instead of a dashed outline. The open page in the sidebar has a small green light. Section titles are no longer
   in capitals.
 - The app icon is now the display's dark glass with green level bars.
+- Drop-down boxes show a small arrow, so they are easy to tell apart from text boxes.
 - Player in the new look: square transport keys with new icons and a black play key; Shuffle and Repeat show a green
   icon on a pale green square while they are on; times in Red Hat Mono; Edit tags, Big view and Mini player have
   icons. The playing song's title and its moving level marks are green instead of amber.
