@@ -17,16 +17,25 @@ DIST = ROOT / 'dist'                      # the finished app (not in git)
 ICONS = BUILD / 'icons'
 PACKAGES = ('app', 'core', 'tools')
 # Never needed by the app; left out even if a library mentions them.
-EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 'perf', 'conftest']
+EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 'perf', 'design', 'conftest']
 
 
 # Licence texts shipped inside the app (GPL: the licence travels with every copy); checked by tests/test_packaging.py.
 LICENCE_FILES = ('LICENSE', 'THIRD-PARTY-NOTICES.md')
 
 
+FONTS = ROOT / 'assets' / 'fonts'           # the app's own fonts and their OFL licences (core/fonts.py, v.8.5.0)
+
+
 def licence_datas() -> list[tuple[str, str]]:
-    """PyInstaller ``datas`` entries: (file, folder inside the app)."""
-    return [(str(ROOT / name), '.') for name in LICENCE_FILES]
+    """PyInstaller ``datas`` entries: (file, folder inside the app). The licence files, then the fonts with their
+    licences (core/fonts.py finds them at ``assets/fonts`` beside the app's code)."""
+    return [(str(ROOT / name), '.') for name in LICENCE_FILES] + font_datas()
+
+
+def font_datas() -> list[tuple[str, str]]:
+    return [(str(path), 'assets/fonts') for path in sorted(FONTS.iterdir())
+            if path.suffix in ('.ttf', '.txt')]
 
 
 def version() -> str:

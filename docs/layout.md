@@ -72,7 +72,9 @@ audio-multitool/
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
-│   ├── theme.py, icons.py   Palette, style sheet, app icon, .ico/.icns writers; line icons drawn for Mac
+│   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
+│   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)
+│   ├── icons.py, lucide.py  Every icon: Lucide SVGs (lucide.py, generated) drawn in one colour (icons.py)
 │   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists,
 │   │                        menus and tooltips, their opening animation, the hover fade of buttons and of text,
 │   │                        drop-down and number boxes)

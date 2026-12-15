@@ -81,9 +81,10 @@ def test_every_sidebar_icon_is_drawn(qapp):
     assert icons.line_icon('nothing', '#ffffff') is None
 
 
-def test_icon_used_when_icon_font_is_missing(qapp, monkeypatch):
-    monkeypatch.setattr(theme, 'icon_font_family', lambda: None)
+def test_sidebar_icons_are_lucide_on_every_system(qapp):
+    """One icon set everywhere (v.8.5.0): no Windows icon font, so a Mac shows the same icons."""
     assert not widgets.glyph_icon('library', '#888888', '#ffffff').isNull()
+    assert not hasattr(theme, 'icon_font_family') and not hasattr(theme, 'ICON_FONT')
 
 
 @posix_only

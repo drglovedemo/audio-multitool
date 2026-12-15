@@ -25,13 +25,17 @@ def label(text: str = '', role: str | None = None, wrap: bool = False) -> QLabel
 
 
 def heading(text: str) -> QLabel:
-    return label(text.upper(), 'heading')
+    return label(text, 'heading')          # sentence case: no all-caps labels (v.8.5.0)
 
 
-def button(text: str, slot=None, role: str | None = None, tip: str = '') -> QPushButton:
+def button(text: str, slot=None, role: str | None = None, tip: str = '', icon: str | None = None) -> QPushButton:
+    """A button of one of the three kinds (role None = normal, 'primary' = the page's one main button, 'ghost' or
+    'icon' = quiet). ``icon`` is a ``core.icons`` key drawn before the words in the kind's own colour."""
     widget = QPushButton(text)
     if role:
         widget.setProperty('role', role)
+    if icon:
+        set_icon(widget, icon)
     if slot:
         widget.clicked.connect(slot)
     if tip:
@@ -39,6 +43,17 @@ def button(text: str, slot=None, role: str | None = None, tip: str = '') -> QPus
     widget.setCursor(Qt.CursorShape.PointingHandCursor)
     tab_focus(widget)
     return widget
+
+
+def set_icon(widget, key: str, size: int = 16):
+    """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have."""
+    from PySide6.QtCore import QSize
+    from . import icons, theme
+    p = theme.PALETTE
+    role = widget.property('role')
+    colour = p['on_primary'] if role == 'primary' else p['muted'] if role in ('ghost', 'icon') else p['text']
+    widget.setIcon(icons.icon(key, colour, size))
+    widget.setIconSize(QSize(size, size))
 
 
 def tab_focus(widget: QWidget):
@@ -381,7 +396,7 @@ class ProgressCellDelegate(RowDelegate):
 
 
 class TagDelegate(RowDelegate):
-    """Shows a cell's text as a small outlined tag (BPM & Key's Camelot codes, redesign step 6). The text keeps the
+    """Shows a cell's text as a small square chip (BPM & Key's Camelot codes, redesign step 6). The text keeps the
     cell's own colour (dim when unsure); a cell without a value ("—" or empty) stays plain text."""
 
     PLAIN = ('', '—')
@@ -410,9 +425,9 @@ class TagDelegate(RowDelegate):
         colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.TEXT)
         painter.save()
         painter.setRenderHint(painter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(theme.BORDER), 1))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(tag, height / 2, height / 2)
+        painter.setPen(QPen(QColor(theme.PALETTE['line_strong']), 1))
+        painter.setBrush(QColor(theme.PALETTE['field']))
+        painter.drawRoundedRect(tag, 2, 2)
         painter.setPen(colour)
         painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, text)
         painter.restore()
@@ -714,33 +729,14 @@ class Segmented(QWidget):
 
 
 def glyph_icon(key: str, color: str, active: str | None = None, size: int = 18):
-    """A sidebar icon: from the Windows icon font if it is installed, else drawn in code (core.icons)."""
-    from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-    from . import icons, theme
-    family = theme.icon_font_family()
+    """A sidebar icon (Lucide, ``core.icons``): ``color`` normally, ``active`` while its page is open."""
+    from PySide6.QtGui import QIcon
+    from . import icons
     icon = QIcon()
-    if not family or key not in theme.ICONS:
-        normal, checked = icons.line_icon(key, color, size), icons.line_icon(key, active or color, size)
-        if normal:
-            icon.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.Off)
-            icon.addPixmap(checked, QIcon.Mode.Normal, QIcon.State.On)
-        return icon
-
-    def draw(colour):
-        pixmap = QPixmap(size * 2, size * 2)
-        pixmap.setDevicePixelRatio(2)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        font = QFont(family)
-        font.setPixelSize(size - 2)
-        painter.setFont(font)
-        painter.setPen(QColor(colour))
-        painter.drawText(pixmap.rect().adjusted(0, 0, -size, -size), Qt.AlignmentFlag.AlignCenter, theme.ICONS[key])
-        painter.end()
-        return pixmap
-
-    icon.addPixmap(draw(color), QIcon.Mode.Normal, QIcon.State.Off)
-    icon.addPixmap(draw(active or color), QIcon.Mode.Normal, QIcon.State.On)
+    normal, checked = icons.line_icon(key, color, size), icons.line_icon(key, active or color, size)
+    if normal:
+        icon.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.Off)
+        icon.addPixmap(checked, QIcon.Mode.Normal, QIcon.State.On)
     return icon
 
 
@@ -778,7 +774,7 @@ class Switch(QAbstractButton):
     Motion, with the Animations setting off, and while hidden). Optional text to its right, which is also its name for
     screen readers. Space toggles it once it has the keyboard focus (Tab), which shows a ring around the track."""
 
-    TRACK_W, TRACK_H = 38, 20       # px, as in the mock-up
+    TRACK_W, TRACK_H = 34, 18       # px, as in the style tile
     THUMB = 12
     MARGIN = 4                      # room for the focus ring
     GAP = 9                         # between the track and the text
@@ -862,12 +858,12 @@ class Switch(QAbstractButton):
         p = theme.PALETTE
         amount = self._position
         if not self.isEnabled():
-            track, edge, thumb, words = (theme.mix(p['surface'], p['faint'], amount * 0.6), p['faint'],
-                                         p['faint'] if amount < 0.5 else p['surface'], p['faint'])
+            track, edge, thumb, words = (p['background'], p['border'],
+                                         p['border'] if amount < 0.5 else p['faint'], p['faint'])
         else:
-            rest = theme.mix(p['muted'], p['text'], self._hover)           # brighter while the mouse is on it
+            rest = theme.mix(p['line_strong'], p['text'], self._hover)     # darker while the mouse is on it
             on = theme.mix(p['primary'], p['primary_hover'], self._hover)
-            track = theme.mix(p['raised'], on, amount)
+            track = theme.mix(p['field'], on, amount)
             edge = theme.mix(rest, on, amount)
             thumb = theme.mix(rest, p['on_primary'], amount)
             words = p['text']
@@ -875,19 +871,18 @@ class Switch(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = self.track_rect()
         if self.hasFocus():
-            painter.setPen(QPen(QColor(p['text']), 2))
+            painter.setPen(QPen(QColor(p['teal']), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            ring = rect.adjusted(-3, -3, 3, 3)
-            painter.drawRoundedRect(ring, ring.height() / 2, ring.height() / 2)
+            painter.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), 5, 5)
         painter.setPen(QPen(QColor(edge), 1))
         painter.setBrush(QColor(track))
-        body = rect.adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.drawRoundedRect(body, body.height() / 2, body.height() / 2)
+        painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)     # square-ish, like a hi-fi toggle
         inset = (self.TRACK_H - self.THUMB) / 2
         travel = self.TRACK_W - 2 * inset - self.THUMB
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(thumb))
-        painter.drawEllipse(QRectF(rect.left() + inset + travel * amount, rect.top() + inset, self.THUMB, self.THUMB))
+        painter.drawRoundedRect(QRectF(rect.left() + inset + travel * amount, rect.top() + inset, self.THUMB, self.THUMB),
+                                2, 2)
         if self.text():
             painter.setPen(QColor(words))
             left = int(rect.right()) + self.GAP

@@ -1,0 +1,72 @@
+# DESIGN.md: Audio Multitool ("Hi-fi silver", v.8.5.0)
+
+Read this before touching any UI. Values live in one place: `PALETTE` and the scale in `core/theme.py` (the tokens);
+fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choices. The approved style tile:
+`design/style-tile.html` (open it in a browser). Older research and measured contrasts: `docs/design.md`.
+
+## Brief
+- **Mode:** Operate (a working tool: scanability and standard controls lead).
+- **Who and when:** one owner, not a programmer, in long sessions on Windows and a MacBook: downloading music,
+  cleaning tags, converting, prepping songs (BPM, Camelot keys), listening.
+- **Primary action:** per page, one black key bottom right ("Save all changes", "Convert 3 files", "Analyze"),
+  Download's at the top.
+- **Uniquely true here:** a whole "music prep bench" in one window that never changes the original files, and speaks
+  DJ (Camelot codes).
+- **Real content and ranges:** song titles 1-120 characters (with accents, other scripts), file names up to ~200
+  characters (elided in the middle), lists from 0 to thousands of rows, times 0:01-10:00:00, BPM 60-200.
+
+## Direction
+- **Concept:** the cool light aluminium of late-70s/80s hi-fi separates (Technics, Sony ES): crisp, precise, calm
+  in daylight; ink-black keys for the main action.
+- **Signature move:** ONE dark vacuum-fluorescent-display language (dark glass, phosphor text, dot-matrix font) used
+  in exactly two places: the status bar and the Player's sidebar panel. Nowhere else.
+- **References:** 1) Ableton Live session view (flat mid-grey density) 2) Rekordbox / Mixed In Key (Camelot colours)
+  3) mixing desks with colour caps 4) 80s Technics/Sony hi-fi with VFD displays 5) Swinsian / foobar2000 (dense
+  library tables). **Picked:** tile B, "Hi-fi silver" (references 4 + 5), owner 15 December 2026: "looks really good".
+- **Mood and palette reason:** light because the bench is used in daylight for long sessions; aluminium greys keep
+  it calm, black keys make the one action obvious, phosphor marks the "live" parts (status, now playing).
+- **Refuse (project-specific):** the old "dark graphite + amber" look; dashed disabled outlines; amber anything;
+  rounded soft cards; the dot-matrix font outside the two display strips; texture, bevels or brushed-metal images
+  (it is a palette and a feel, not a costume).
+
+## Tokens (values in `core/theme.py`)
+- **Palette roles:** background `#e3e4e0` (ground), surface `#cfd1cc` (faceplate: sidebar, headers), panel
+  `#f1f1ee` (lists, groups, normal buttons, menus), field `#f9f9f7` (text boxes), line `#d3d5d0`, border `#b8bab4`,
+  control_border `#6d6f6a`, text `#1b1d1e`, muted `#464a4d`, faint `#5d6165` (disabled words), primary `#1b1d1e`
+  (the black key), teal `#0b6e58` (focus ring, open page's light, playing, saved), selection `#cbeadf`, changed
+  `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, display strips: vfd_glass `#0e1714`,
+  vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track `#28423a`.
+- **Type:** Schibsted Grotesk 400/500/600 (OFL) for everything; Doto 900 (OFL) only in the display strips; Red Hat
+  Mono 500 (OFL) for times and numbers that must line up. Scale (Windows pt; ×4/3 on a Mac): title 15 pt (20 px),
+  section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.
+- **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
+  menu items); 1 px lines; focus ring 2 px teal. Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
+- **Motion:** unchanged from v.8.1.0 (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with
+  Reduce Motion.
+- **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
+  `widgets.button(..., icon='add_file')`). No emoji, no unicode glyphs as icons.
+
+## Screens and states
+| Screen | Purpose | States to build |
+|---|---|---|
+| Shell (sidebar, title strip, status bar) | move between tools; see what runs | open page, hover, focus, Player panel playing/paused/hidden, status idle/busy/error |
+| Download | links in, files out | empty, links pasted, downloading, failed row, done |
+| Library & Tags | edit tags and covers | empty, rows, selection (1 / several), unsaved, saved, failed, long file name |
+| Convert / BPM & Key | batch work on files | empty, queued, running %, done, failed, missing ffmpeg |
+| Player | listen | nothing playing, playing, paused, big view, mini player, EQ folded/unfolded |
+| Settings, setup, dialogs | set up once | groups, fold-outs, program missing, error text |
+
+## Components
+Three button kinds (main black key, normal panel, quiet words) in default/hover/pressed/focus/disabled; text box
+(default/hover/focus/error/disabled); drop-down; Switch (square toggle); check box (square, painted); segmented
+choice (checked = black); table (panel, faceplate header, row lines, selection tint, unsaved tint + word, failed =
+icon + word); Camelot/tag chip (2 px, outlined); progress (phosphor-teal fill with the number); display strip
+(status bar, Player panel). New component or colour? Add it to `PALETTE` and here first.
+
+## Screenshot scenes
+`python design/shots_qt.py [--only library,gallery]` saves pictures of every page and the controls gallery to
+`design/shots/` without showing anything on screen (`design/scenes.py` lists the scenes; add one per state).
+
+## Approvals
+- Style tile approved by owner: 15 December 2026 (tile B); "looks AI-made?": not raised by the owner.
+- Polish gate last run: pending (after the page sessions); still placeholder: page layouts other than the shell.

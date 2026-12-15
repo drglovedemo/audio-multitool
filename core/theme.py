@@ -1,8 +1,8 @@
-"""Look of the whole app: one palette, one style sheet, the app icon and the sidebar icons.
+"""Look of the whole app: one palette, one style sheet and the app icon ("Hi-fi silver", v.8.5.0).
 
-Every colour in the app comes from PALETTE. To try a new palette, change the five
-colours passed to ``palette_from`` at the bottom of the "Palette" section; all
-surfaces, borders, hover and selection shades are mixed from them.
+Every colour in the app comes from PALETTE; every size of the style sheet from the scale written beside it. The
+design rules and the approved style tile: DESIGN.md and design/style-tile.html. Icons: core/icons.py; fonts:
+core/fonts.py.
 """
 from __future__ import annotations
 
@@ -25,58 +25,76 @@ def mix(a: str, b: str, amount: float) -> str:
                   round(ca.blue() + (cb.blue() - ca.blue()) * amount)).name()
 
 
-def palette_from(text: str, background: str, primary: str, secondary: str, accent: str) -> dict:
-    """Build every shade the app needs from five colours: the text, the background, the one main colour (``primary``:
-    main buttons, playing state, switches that are on, progress, the sidebar's marker), the dim text (``secondary``)
-    and the main colour's hover shade (``accent``). Everything else is mixed from them."""
-    return {
-        'text': text,
-        'background': background,
-        'primary': primary,
-        'secondary': secondary,
-        'accent': accent,
-        'surface': mix(background, text, 0.035),       # sidebar, cards, table headers
-        'raised': mix(background, text, 0.075),        # inputs and buttons
-        'hover': mix(background, text, 0.13),
-        'menu_hover': mix(background, text, 0.2),      # the item under the mouse in menus and drop-down lists
-        'caption_close': '#c42b1c',     # the window's close button under the mouse: the red Windows uses (v.8.3.0)
-        'border': mix(background, text, 0.18),         # outline of normal buttons
-        'line': mix(background, text, 0.06),           # row separators
-        'muted': secondary,                            # secondary text
-        'faint': mix(secondary, background, 0.39),     # disabled text
-        'selection': mix(background, text, 0.10),      # selected rows: a quiet tint, not the main colour
-        'nav_active': mix(background, primary, 0.12),  # the open page in the sidebar: a quiet warm tint
-        'primary_hover': accent,
-        'on_primary': background,
-        'danger': '#ef6b6b',
-        'warning': '#e6d36a',                           # pale yellow for warning TEXT: amber is the main colour now
-        'ok': '#8fcf7a',
-        'control_border': mix(background, text, 0.42),  # outline of text boxes and lists: 3:1 against the page
-        'bar_fill': mix(background, primary, 0.5),      # progress bars that print a number inside the fill
-        'changed': mix(background, primary, 0.10),      # rows with unsaved edits
-        'changed_selected': mix(background, primary, 0.24),
-    }
-
-
-# Palette A, "Studio amber" (owner's choice, 11 December 2026): warm graphite and the amber of a VU meter's glow.
-PALETTE = palette_from(text='#ece7df', background='#131211', primary='#f2a93b', secondary='#a39b90',
-                       accent='#f6bf6b')
+# "Hi-fi silver" (v.8.5.0, owner's choice, 15 December 2026; style tile in design/style-tile.html): the cool light
+# aluminium of late-70s/80s hi-fi separates, ink-black keys, and ONE dark display language (a vacuum-fluorescent
+# display: dark glass, phosphor text, dot-matrix font) used only for the Player's sidebar panel and the status bar.
+# Every colour of the app is here; widgets ask for these names, never for a literal. The older names (surface, raised,
+# primary...) are kept so the tools keep working; their meaning in this palette is written beside each.
+PALETTE = {
+    # ground and layers: shade steps and 1 px lines, never shadows
+    'background': '#e3e4e0',      # the window's ground: pages
+    'surface': '#cfd1cc',         # the faceplate: sidebar, table headers, quiet panels
+    'panel': '#f1f1ee',           # raised parts: lists, setting groups, normal buttons, menus
+    'raised': '#f1f1ee',          # (older name) buttons and pop-ups: the same as panel
+    'field': '#f9f9f7',           # text boxes, drop-down boxes, number boxes
+    'line': '#d3d5d0',            # row lines and dividers
+    'border': '#b8bab4',          # outline of panels and normal buttons
+    'line_strong': '#8f918c',     # the window's own edge
+    'control_border': '#6d6f6a',  # outline of text boxes: 3:1 against every ground
+    # ink
+    'text': '#1b1d1e',
+    'muted': '#464a4d',           # secondary text, quiet buttons' words
+    'secondary': '#464a4d',
+    'faint': '#5d6165',           # disabled words: still 4.5:1, told apart by the flat fill and the lighter outline
+    # the black key: the one main button per page, switches that are on, progress, the volume's filled part
+    'primary': '#1b1d1e',
+    'primary_hover': '#34383b',
+    'primary_pressed': '#000000',
+    'accent': '#34383b',
+    'on_primary': '#f1f1ee',
+    'key_disabled': '#c4c6c1',
+    # interaction shades
+    'hover': '#d5d7d2',           # quiet buttons, sidebar items and menu items under the mouse
+    'pressed': '#c3c5c0',
+    'panel_hover': '#f9f9f7',     # a normal button under the mouse gets lighter
+    'menu_hover': '#d5d7d2',
+    'nav_active': '#f1f1ee',      # the open page in the sidebar: a raised panel with an outline
+    'selection': '#cbeadf',       # selected rows: a pale phosphor tint
+    'changed': '#efe2c2',         # cells and rows with unsaved edits (always with the word "Unsaved" or an icon)
+    'changed_selected': '#dde5c9',
+    'bar_fill': '#9fd8c4',        # progress bars that print a number inside the filled part
+    # meaning: never colour alone (an icon or a word goes with it)
+    'teal': '#0b6e58',            # keyboard focus, the open page's light, playing, saved
+    'ok': '#0b6e58',
+    'danger': '#b3330e',
+    'danger_tint': '#f4e0d7',
+    'warning': '#7a4b00',         # warning WORDS (dark amber): CHANGED is a background tint, never text
+    'caption_close': '#b3330e',   # the window's close button under the mouse
+    # the display strips (vacuum-fluorescent display): dark glass, phosphor words
+    'vfd_glass': '#0e1714',
+    'vfd_hover': '#1a2924',
+    'vfd_text': '#78f0cc',
+    'vfd_dim': '#4fae92',
+    'vfd_track': '#28423a',
+}
 P = PALETTE
 
-# Names used across the tools (kept short on purpose). TEAL is the old name of the main colour (amber since v.8.1.0).
-BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['raised'], P['border']
-TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['primary'], P['primary']
+# Names used across the tools (kept short on purpose). TEAL and PRIMARY were the main colour before; PRIMARY is the
+# black key now and TEAL the focus/playing colour.
+BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['field'], P['border']
+TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['teal'], P['primary']
 CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['danger'], P['ok']
-WARNING = P['warning']      # text colour for warnings. CHANGED is a dark background tint: never use it for text
+WARNING = P['warning']      # text colour for warnings. CHANGED is a background tint: never use it for text
 
-# On a Mac the system font is used (no font-family rule), and text sizes are scaled: Qt counts a
-# point as 1/72 inch on a Mac but 1/96 inch on Windows, so the same "10pt" would look much smaller.
-FONT = '' if system.IS_MAC else "font-family: 'Segoe UI Variable Text', 'Segoe UI'; "
+# The app's own fonts (core/fonts.py, loaded before the style sheet). Sizes are in points; a Mac counts a point as
+# 1/72 inch and Windows as 1/96, so they are scaled there to look the same.
+FONT = "font-family: 'Schibsted Grotesk'; "
 FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
-MONO = 'Menlo, monospace' if system.IS_MAC else "Consolas, 'Cascadia Mono', monospace"
-ICON_FONT = ['Segoe Fluent Icons', 'Segoe MDL2 Assets']   # built into Windows 10/11
-ICONS = {'downloader': '', 'library': '', 'converter': '', 'analyzer': '', 'player': '', 'audiotools': '',
-         'health': '', 'settings': '', 'activity': '', 'warning': ''}
+MONO = "'Red Hat Mono', Menlo, Consolas, monospace"
+DISPLAY = "'Doto'"          # the dot-matrix font of the display strips only
+
+# Sizes (one scale): control height 28 px, radius 4 px (2 px for small parts), 1 px lines, 2 px focus ring.
+RADIUS, RADIUS_SMALL = 4, 2
 
 
 def _blend(a: str | None, b: str | None, amount: float) -> str:
@@ -91,31 +109,30 @@ def _blend(a: str | None, b: str | None, amount: float) -> str:
 
 
 def hover_steps(p: dict) -> str:
-    """The in-between looks of each button kind (redesign step 6) and of text, drop-down and number boxes (v.8.2.0)
-    while their hover colours fade (``core.style`` steps the
-    ``hin`` property 1, 2 as the mouse comes, ``hout`` 2, 1 as it goes). Step k is k/3 of the way from rest to hover.
-    Each kind: (selector, {property: (resting colour, hover colour)}); None = transparent."""
+    """The in-between looks of each button kind and of text, drop-down and number boxes while their hover colours
+    fade (``core.style`` steps the ``hin`` property 1, 2 as the mouse comes, ``hout`` 2, 1 as it goes). Step k is k/3
+    of the way from rest to hover. Each kind: (selector, {property: (resting colour, hover colour)}); None =
+    transparent."""
     kinds = [
-        ('QPushButton', {'background': (p['raised'], p['hover']), 'border-color': (p['border'], p['muted'])}),
+        ('QPushButton', {'background': (p['panel'], p['panel_hover']), 'border-color': (p['border'], p['line_strong'])}),
         ('QPushButton[role="primary"]', {'background': (p['primary'], p['primary_hover']),
                                          'border-color': (p['primary'], p['primary_hover'])}),
-        ('QPushButton[role="ghost"]', {'background': (None, p['hover']), 'border-color': (None, p['border'])}),
-        ('QPushButton[role="icon"]', {'background': (None, p['hover']), 'border-color': (None, p['border'])}),
-        ('QPushButton[role="danger"]', {'background': (p['raised'], mix(p['background'], p['danger'], 0.25)),
+        ('QPushButton[role="ghost"]', {'background': (None, p['hover']), 'border-color': (None, None)}),
+        ('QPushButton[role="icon"]', {'background': (None, p['hover']), 'border-color': (None, None)}),
+        ('QPushButton[role="danger"]', {'background': (p['panel'], p['danger_tint']),
                                         'border-color': (p['border'], p['danger'])}),
-        ('QPushButton[role="segment"]', {'background': (p['raised'], p['hover']), 'color': (p['muted'], p['text']),
+        ('QPushButton[role="segment"]', {'background': (p['panel'], p['panel_hover']), 'color': (p['muted'], p['text']),
                                          'border-color': (p['border'], p['border'])}),
-        ('QPushButton[nav="true"]', {'background': (None, p['raised']), 'color': (p['muted'], p['text']),
+        ('QPushButton[nav="true"]', {'background': (None, p['hover']), 'color': (p['text'], p['text']),
                                      'border-color': (None, None)}),
         ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
         ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
-        ('QToolButton[navmenu="true"]', {'background': (None, p['hover'])}),       # the sidebar's ▾ (v.8.4.0)
-        ('QToolButton[fieldbutton="true"]', {'background': (None, p['hover'])}),   # a button inside a text box
-        ('QTabBar QToolButton', {'background': (p['raised'], p['hover']), 'border-color': (p['border'], p['muted'])}),
-        # text boxes, drop-down boxes and number boxes: only their outline brightens (v.8.2.0). These rules come
-        # before the boxes' own :focus and :disabled rules, which win over the "hout" steps (and the fade skips a
-        # box that has the keyboard focus, whose amber outline must win at once)
-        *((kind, {'border-color': (p['control_border'], p['muted'])})
+        ('QToolButton[navmenu="true"]', {'background': (None, p['pressed'])}),
+        ('QToolButton[fieldbutton="true"]', {'background': (None, p['hover'])}),
+        ('QTabBar QToolButton', {'background': (p['panel'], p['panel_hover']), 'border-color': (p['border'], p['line_strong'])}),
+        # text, drop-down and number boxes: only their outline darkens. These rules come before the boxes' own :focus
+        # and :disabled rules, which win over the "hout" steps (and the fade skips a box that has the keyboard focus)
+        *((kind, {'border-color': (p['control_border'], p['text'])})
           for kind in ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')),
     ]
     rules = []
@@ -131,159 +148,163 @@ def build_qss(p: dict) -> str:
 * {{ {FONT}font-size: 10pt; color: {p['text']}; }}
 QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
-QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't black */
-QToolTip {{ background: {p['raised']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 6px 8px;
-    border-radius: 6px; }}   /* really round: core.style.round_tip makes the tooltip's window see-through */
+QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't see-through */
+QToolTip {{ background: {p['text']}; color: {p['on_primary']}; border: 1px solid {p['text']}; padding: 5px 8px;
+    border-radius: 4px; }}   /* really round: core.style.round_tip makes the tooltip's window see-through */
 
-/* text */
-QLabel[role="title"] {{ font-size: 18pt; font-weight: 600; }}
-QLabel[role="big_title"] {{ font-size: 22pt; font-weight: 600; }}
-QLabel[role="big"] {{ font-size: 14pt; }}
-QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 12pt; }}
-QLabel[role="brand"] {{ font-size: 11.5pt; font-weight: 600; }}
-QLabel[role="section"] {{ color: {p['muted']}; font-size: 9pt; font-weight: 600; }}
+/* text: one scale (title 15 pt = 20 px, section 11 pt, body 10 pt = 13 px, small 9 pt = 12 px) */
+QLabel[role="title"] {{ font-size: 15pt; font-weight: 600; }}
+QLabel[role="big_title"] {{ font-size: 20pt; font-weight: 600; }}
+QLabel[role="big"] {{ font-size: 13pt; font-weight: 500; }}
+QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 11pt; }}
+QLabel[role="brand"] {{ font-size: 10pt; font-weight: 600; }}
+QLabel[role="section"] {{ color: {p['text']}; font-size: 11pt; font-weight: 600; }}
 QLabel[role="strong"] {{ font-weight: 600; }}
-QLabel[role="heading"] {{ color: {p['muted']}; font-weight: 600; }}
+QLabel[role="heading"] {{ color: {p['text']}; font-size: 11pt; font-weight: 600; }}
 QLabel[role="version"] {{ color: {p['muted']}; font-size: 9pt; }}
 QLabel[role="dim"] {{ color: {p['muted']}; }}
 QLabel[role="error"] {{ color: {p['danger']}; }}
 QLabel[role="ok"] {{ color: {p['ok']}; }}
 QLabel[role="warning"] {{ color: {p['warning']}; }}
-QLabel[role="empty"] {{ color: {p['muted']}; font-size: 11pt; }}
+QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 
-/* sidebar */
-QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['line']}; }}
-QPushButton[nav="true"] {{ background: transparent; border: none; border-left: 3px solid transparent;
-    border-radius: 7px; color: {p['muted']}; padding: 9px 12px 9px 9px; text-align: left; font-size: 10.5pt; }}
-QPushButton[nav="true"]:hover {{ background: {p['raised']}; color: {p['text']}; }}
-/* the open page's tint and amber left edge are one marker behind the buttons (QFrame#NavMarker), which slides to the
-   page chosen (redesign step 6); the checked button itself stays clear so the marker shows through */
+/* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker slides behind the
+   buttons) and a small teal light on its right (QFrame#NavLed) */
+QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
+QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: 4px;
+    color: {p['text']}; padding: 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
+QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
     font-weight: 600; }}
-QFrame#NavMarker {{ background: {p['nav_active']}; border: none; border-left: 3px solid {p['primary']};
-    border-radius: 7px; border-top-left-radius: 2px; border-bottom-left-radius: 2px; }}
-QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 3px; }}
-QToolButton[navmenu="true"]:hover {{ background: {p['hover']}; }}
-/* every button is round with a fading hover look (owner's rule, v.8.4.0): a small button inside a text box
-   (widgets.add_box_button), and the arrows Qt adds to a tab bar too narrow for its tabs */
-QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: 6px; padding: 2px; }}
+QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: 4px; }}
+QFrame#NavLed {{ background: {p['teal']}; border: none; border-radius: 1px; }}
+QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 3px; }}
+QToolButton[navmenu="true"]:hover {{ background: {p['pressed']}; }}
+QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 2px; }}
 QToolButton[fieldbutton="true"]:hover {{ background: {p['hover']}; }}
-QToolButton[fieldbutton="true"]:pressed {{ background: {p['border']}; }}
-QTabBar QToolButton {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px; }}
-QTabBar QToolButton:hover {{ background: {p['hover']}; border-color: {p['muted']}; }}
-QTabBar QToolButton:pressed {{ background: {p['border']}; }}
+QToolButton[fieldbutton="true"]:pressed {{ background: {p['pressed']}; }}
+QTabBar QToolButton {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px; }}
+QTabBar QToolButton:hover {{ background: {p['panel_hover']}; border-color: {p['line_strong']}; }}
+QTabBar QToolButton:pressed {{ background: {p['pressed']}; }}
 
-/* cards */
-QFrame[role="card"], QFrame[role="panel"] {{ background: {p['surface']}; border: 1px solid {p['line']};
-    border-radius: 10px; }}
-QFrame[role="divider"] {{ background: {p['line']}; border: none; }}
-/* settings (redesign step 4): one frame per group, a thin line between rows, fold-outs on the page's shade */
-QFrame#SettingGroup {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 8px; }}
+/* panels: one flat raised panel with an outline; never nested, never shadowed */
+QFrame[role="card"], QFrame[role="panel"] {{ background: {p['panel']}; border: 1px solid {p['border']};
+    border-radius: 4px; }}
+QFrame[role="divider"] {{ background: {p['border']}; border: none; }}
+/* settings: one panel per group, a thin line between rows, fold-outs on the page's ground */
+QFrame#SettingGroup {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px; }}
 QFrame#SettingRow {{ background: transparent; border: none; }}
 QFrame#SettingRow[place="mid"], QFrame#SettingRow[place="last"], QFrame#FoldBody {{ border-top: 1px solid {p['line']}; }}
-QFrame#SettingRow[place="first"], QFrame#SettingRow[place="only"] {{ border-top-left-radius: 7px;
-    border-top-right-radius: 7px; }}
-QFrame#SettingRow[place="last"], QFrame#SettingRow[place="only"] {{ border-bottom-left-radius: 7px;
-    border-bottom-right-radius: 7px; }}
-QFrame#SettingRow[fold="true"]:hover {{ background: {p['raised']}; }}
-QFrame#FoldBody {{ background: {p['background']}; border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }}
-QGroupBox {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 10px;
-    margin-top: 26px; padding: 14px 12px 12px 12px; }}
-QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 0px;
-    color: {p['muted']}; font-weight: 600; font-size: 9pt; }}
+QFrame#SettingRow[place="first"], QFrame#SettingRow[place="only"] {{ border-top-left-radius: 3px;
+    border-top-right-radius: 3px; }}
+QFrame#SettingRow[place="last"], QFrame#SettingRow[place="only"] {{ border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px; }}
+QFrame#SettingRow[fold="true"]:hover {{ background: {p['panel_hover']}; }}
+QFrame#FoldBody {{ background: {p['background']}; border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; }}
+QGroupBox {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px;
+    margin-top: 24px; padding: 12px 12px 12px 12px; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 0px; top: 0px;
+    color: {p['text']}; font-weight: 600; font-size: 10pt; }}
 
-/* buttons: three kinds (redesign step 1). Main = role "primary" (filled, one per page). Normal = no role (outlined;
-   on hover the outline brightens to the dim text colour and the fill lightens). Quiet = roles "ghost" and "icon" (no
-   outline until hover). "danger" looks normal and turns red on hover. Disabled: dim text and a dashed outline, so it
-   never looks like a quiet button (disabled icon buttons show it with their dim icon instead). */
-QPushButton {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 6px;
-    padding: 6px 14px; min-height: 18px; }}
-QPushButton:hover {{ background: {p['hover']}; border-color: {p['muted']}; }}
-QPushButton:pressed {{ background: {p['border']}; }}
-QPushButton:checked {{ background: {p['hover']}; border-color: {p['muted']}; }}
+/* buttons: three kinds, 28 px high. Main = role "primary": the black key (one per page). Normal = no role: a raised
+   panel with an outline that gets lighter under the mouse. Quiet = roles "ghost" and "icon": words only, a shade
+   under the mouse. Disabled: a flat ground-coloured fill, a lighter outline and grey words. */
+QPushButton {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px;
+    padding: 4px 12px; min-height: 18px; }}
+QPushButton:hover {{ background: {p['panel_hover']}; border-color: {p['line_strong']}; }}
+QPushButton:pressed {{ background: {p['pressed']}; border-color: {p['line_strong']}; }}
+QPushButton:checked {{ background: {p['pressed']}; border-color: {p['line_strong']}; }}
 QPushButton[role="primary"] {{ background: {p['primary']}; color: {p['on_primary']}; border: 1px solid {p['primary']};
-    font-weight: 600; padding: 6px 18px; }}
+    font-weight: 600; padding: 4px 14px; }}
 QPushButton[role="primary"]:hover {{ background: {p['primary_hover']}; border-color: {p['primary_hover']}; }}
-QPushButton[role="primary"]:pressed {{ background: {p['primary']}; border-color: {p['primary']}; }}
-QPushButton[role="ghost"], QPushButton[role="icon"] {{ background: transparent; border: 1px solid transparent; }}
-QPushButton[role="icon"] {{ padding: 6px 10px; }}
-QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']};
-    border-color: {p['border']}; }}
-QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['border']}; }}
-QPushButton[role="ghost"]:checked {{ background: {p['hover']}; border-color: {p['muted']}; }}
-QPushButton[role="danger"]:hover {{ background: {mix(p['background'], p['danger'], 0.25)};
-    border-color: {p['danger']}; }}
-QPushButton[role="segment"] {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 0px;
-    padding: 6px 16px; color: {p['muted']}; }}
-QPushButton[role="segment"]:hover {{ background: {p['hover']}; color: {p['text']}; }}
-QPushButton[role="segment"][pos="first"] {{ border-top-left-radius: 6px; border-bottom-left-radius: 6px; }}
-QPushButton[role="segment"][pos="last"] {{ border-top-right-radius: 6px; border-bottom-right-radius: 6px;
+QPushButton[role="primary"]:pressed {{ background: {p['primary_pressed']}; border-color: {p['primary_pressed']}; }}
+QPushButton[role="ghost"], QPushButton[role="icon"] {{ background: transparent; border: 1px solid transparent;
+    color: {p['muted']}; }}
+QPushButton[role="icon"] {{ padding: 4px 6px; }}
+QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']}; color: {p['text']}; }}
+QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['pressed']}; }}
+QPushButton[role="ghost"]:checked {{ background: {p['pressed']}; color: {p['text']}; }}
+QPushButton[role="danger"]:hover {{ background: {p['danger_tint']}; border-color: {p['danger']}; color: {p['danger']}; }}
+QPushButton[role="segment"] {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 0px;
+    padding: 4px 14px; color: {p['muted']}; }}
+QPushButton[role="segment"]:hover {{ background: {p['panel_hover']}; color: {p['text']}; }}
+QPushButton[role="segment"][pos="first"] {{ border-top-left-radius: 4px; border-bottom-left-radius: 4px; }}
+QPushButton[role="segment"][pos="last"] {{ border-top-right-radius: 4px; border-bottom-right-radius: 4px;
     border-left: none; }}
-QPushButton[role="segment"]:checked {{ background: {p['background']}; color: {p['text']}; border-color: {p['muted']};
+QPushButton[role="segment"]:checked {{ background: {p['primary']}; color: {p['on_primary']}; border-color: {p['primary']};
     font-weight: 600; }}
-QPushButton:disabled, QPushButton[role="primary"]:disabled, QPushButton[role="ghost"]:disabled,
-QPushButton[role="danger"]:disabled, QPushButton[role="segment"]:disabled {{ color: {p['faint']};
-    background: transparent; border: 1px dashed {p['border']}; }}
-QPushButton[role="icon"]:disabled {{ background: transparent; border-color: transparent; }}
+QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="segment"]:disabled {{
+    color: {p['faint']}; background: {p['background']}; border: 1px solid {p['line']}; }}
+QPushButton[role="primary"]:disabled {{ color: {p['faint']}; background: {p['key_disabled']};
+    border: 1px solid {p['key_disabled']}; }}
+QPushButton[role="ghost"]:disabled, QPushButton[role="icon"]:disabled {{ color: {p['faint']}; background: transparent;
+    border-color: transparent; }}
 /* the window's own minimize / maximize / close buttons (app/titlebar.py, Windows): flat, square, full strip height */
 QPushButton[role="caption"], QPushButton[role="caption_close"] {{ background: transparent; border: none;
     border-radius: 0px; padding: 0px; min-height: 0px; }}
 QPushButton[role="caption"]:hover {{ background: {p['hover']}; }}
-QPushButton[role="caption"]:pressed {{ background: {p['border']}; }}
+QPushButton[role="caption"]:pressed {{ background: {p['pressed']}; }}
 QPushButton[role="caption_close"]:hover {{ background: {p['caption_close']}; }}
-QPushButton[role="caption_close"]:pressed {{ background: {mix(p['caption_close'], p['background'], 0.25)}; }}
-{hover_steps(p)}QSlider::groove:horizontal {{ background: {p['faint']}; height: 4px; border-radius: 2px; }}
+QPushButton[role="caption_close"]:pressed {{ background: {mix(p['caption_close'], p['text'], 0.25)}; }}
+{hover_steps(p)}QSlider::groove:horizontal {{ background: {p['key_disabled']}; height: 4px; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {p['primary']}; height: 4px; border-radius: 2px; }}
-QSlider::handle:horizontal {{ background: {p['text']}; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }}
-QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {p['border']}; }}
-QSlider::handle:horizontal:disabled {{ background: {p['faint']}; }}
-QSlider:focus {{ border: 1px solid {p['primary']}; }}
+QSlider::handle:horizontal {{ background: {p['panel']}; border: 1px solid {p['line_strong']}; width: 8px; height: 14px;
+    margin: -6px 0; border-radius: 2px; }}
+QSlider::handle:horizontal:hover {{ border-color: {p['text']}; }}
+QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {p['line']}; }}
+QSlider::handle:horizontal:disabled {{ background: {p['background']}; border-color: {p['border']}; }}
+QSlider:focus {{ border: 1px solid {p['teal']}; border-radius: 2px; }}
 
-/* inputs: 32 px high like the buttons */
+/* inputs: 28 px high like the buttons, on the lightest shade */
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
-    background: {p['raised']}; border: 1px solid {p['control_border']}; border-radius: 6px; padding: 5px 8px;
-    min-height: 20px; selection-background-color: {p['selection']}; }}
-QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover {{ border-color: {p['muted']}; }}
+    background: {p['field']}; border: 1px solid {p['control_border']}; border-radius: 4px; padding: 3px 8px;
+    min-height: 20px; selection-background-color: {p['selection']}; selection-color: {p['text']}; }}
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover {{ border-color: {p['text']}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus,
-QComboBox:on {{ border-color: {p['primary']}; }}
-QSpinBox, QDoubleSpinBox {{ padding: 4px 8px; min-height: 19px; }}   /* they add their own frame: 32 like the rest */
-QLineEdit[role="band"] {{ padding: 3px 1px; margin: 0px 2px; min-height: 0px; }}
-QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['surface']};
-    border-color: {p['line']}; }}
+QComboBox:on {{ border: 2px solid {p['teal']}; padding: 2px 7px; }}
+QSpinBox, QDoubleSpinBox {{ padding: 2px 8px; min-height: 19px; }}   /* they add their own frame: 28 like the rest */
+QSpinBox:focus, QDoubleSpinBox:focus {{ padding: 1px 7px; }}
+QLineEdit[role="band"], QLineEdit[role="band"]:focus {{ padding: 2px 1px; margin: 0px 2px; min-height: 0px; }}
+QLineEdit[error="true"] {{ border: 1px solid {p['danger']}; background: {p['danger_tint']}; }}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['background']};
+    border-color: {p['border']}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 /* the open list of a drop-down: rounded (core.style makes its window see-through so the corners really are round),
    the hover shade on items, and a check mark beside the current item (drawn by core.style.ComboItems) */
 QComboBoxPrivateContainer {{ background: transparent; border: none; }}
-QComboBox QAbstractItemView {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 10px;
-    padding: 5px; outline: 0; }}
-QComboBox QAbstractItemView::item {{ padding: 6px 10px 6px 28px; border: none; border-radius: 6px;
+QComboBox QAbstractItemView {{ background: {p['panel']}; border: 1px solid {p['line_strong']}; border-radius: 4px;
+    padding: 4px; outline: 0; }}
+QComboBox QAbstractItemView::item {{ padding: 5px 10px 5px 28px; border: none; border-radius: 2px;
     color: {p['text']}; }}
 QComboBox QAbstractItemView::item:hover, QComboBox QAbstractItemView::item:selected {{ background: {p['menu_hover']};
     color: {p['text']}; }}
-/* check boxes: the box and its check mark are painted by core.style. The ::indicator rules give only the size (18 px):
+/* check boxes: the box and its check mark are painted by core.style. The ::indicator rules give only the size:
    with a colour or border here, Qt would draw the box itself. */
-QCheckBox {{ spacing: 8px; border: 1px solid transparent; border-radius: 4px; padding: 1px 3px; }}
-QCheckBox::indicator, QAbstractItemView::indicator {{ width: 18px; height: 18px; }}
+QCheckBox {{ spacing: 8px; border: 1px solid transparent; border-radius: 2px; padding: 1px 3px; }}
+QCheckBox::indicator, QAbstractItemView::indicator {{ width: 16px; height: 16px; }}
 
-/* tables */
-QTableView, QTreeView, QListView {{ background: {p['background']}; border: 1px solid {p['line']}; border-radius: 8px;
+/* tables: a raised panel, row lines, a faceplate header */
+QTableView, QTreeView, QListView {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 4px;
     gridline-color: {p['line']}; selection-background-color: {p['selection']}; selection-color: {p['text']};
-    alternate-background-color: {mix(p['background'], p['text'], 0.018)}; outline: 0; }}
-QHeaderView {{ background: {p['surface']}; border: none; border-top-left-radius: 8px; border-top-right-radius: 8px; }}
-QHeaderView::section {{ background: {p['surface']}; color: {p['muted']}; border: none;
-    border-bottom: 1px solid {p['line']}; padding: 7px 8px; font-weight: 600; font-size: 9pt; }}
+    alternate-background-color: {mix(p['panel'], p['background'], 0.35)}; outline: 0; }}
+QHeaderView {{ background: {p['surface']}; border: none; border-top-left-radius: 3px; border-top-right-radius: 3px; }}
+QHeaderView::section {{ background: {p['surface']}; color: {p['text']}; border: none;
+    border-bottom: 1px solid {p['border']}; border-right: 1px solid {p['line']}; padding: 5px 8px; font-weight: 600;
+    font-size: 9.5pt; }}
+QHeaderView::section:hover {{ background: {p['hover']}; }}
 QTableCornerButton::section {{ background: {p['surface']}; border: none; }}
-QProgressBar {{ background: {p['raised']}; border: none; border-radius: 4px; text-align: center;
-    color: {p['text']}; font-size: 8.5pt; min-height: 14px; max-height: 14px; }}
-QProgressBar::chunk {{ background: {p['bar_fill']}; border-radius: 4px; }}
-QProgressBar[role="thin"] {{ min-height: 4px; max-height: 4px; border-radius: 2px; }}
+QProgressBar {{ background: {p['background']}; border: 1px solid {p['border']}; border-radius: 2px; text-align: center;
+    color: {p['text']}; font-size: 8.5pt; font-weight: 600; min-height: 14px; max-height: 14px; }}
+QProgressBar::chunk {{ background: {p['bar_fill']}; border-radius: 1px; }}
+QProgressBar[role="thin"] {{ min-height: 4px; max-height: 4px; border: none; background: {p['key_disabled']};
+    border-radius: 2px; }}
 QProgressBar[role="thin"]::chunk {{ background: {p['primary']}; border-radius: 2px; }}
 
 /* scrollbars */
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
 QScrollBar::handle {{ background: {p['border']}; border-radius: 3px; }}
-QScrollBar::handle:hover {{ background: {p['muted']}; }}
+QScrollBar::handle:hover {{ background: {p['line_strong']}; }}
 QScrollBar::handle:vertical {{ min-height: 28px; }}
 QScrollBar::handle:horizontal {{ min-width: 28px; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ width: 0; height: 0;
@@ -291,49 +312,68 @@ QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::su
 
 /* small tab bars (activity drawer) */
 QTabWidget::pane {{ border: none; }}
-QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 6px 12px; border: none;
+QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 5px 12px; border: none;
     border-bottom: 2px solid transparent; }}
-QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['text']}; }}
+QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['text']}; font-weight: 600; }}
 QTabBar::tab:hover {{ color: {p['text']}; }}
 
-/* keyboard focus: a 2 px ring. The padding shrinks by 1 px so nothing moves. Buttons only take focus with the
+/* keyboard focus: a 2 px teal ring. The padding shrinks by 1 px so nothing moves. Buttons only take focus with the
    Tab key (core.widgets.tab_focus), so the ring never lingers after a mouse click. */
 QPushButton:focus, QPushButton[role="ghost"]:focus, QPushButton[role="danger"]:focus {{
-    border: 2px solid {p['text']}; padding: 5px 13px; }}
-QPushButton[role="primary"]:focus {{ border: 2px solid {p['text']}; padding: 5px 17px; }}
-QPushButton[role="icon"]:focus {{ border: 2px solid {p['text']}; padding: 5px 9px; }}
-QPushButton[role="segment"]:focus {{ border: 2px solid {p['text']}; padding: 5px 15px; }}
-QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['text']}; padding: 5px 15px 5px 14px; }}
-QPushButton[nav="true"]:focus {{ border: 2px solid {p['text']}; padding: 7px 10px; }}
-QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['text']}; padding: 1px; }}
-QCheckBox:focus {{ border: 1px solid {p['text']}; }}
-/* a split main button (widgets.SplitButton: Download + its ▾ menu): one shape, a thin dark line between the halves */
+    border: 2px solid {p['teal']}; padding: 3px 11px; }}
+QPushButton[role="primary"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
+QPushButton[role="icon"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
+QPushButton[role="segment"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
+QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px 3px 12px; }}
+QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 9px; }}
+QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['teal']}; padding: 1px; }}
+QCheckBox:focus {{ border: 1px solid {p['teal']}; }}
+/* a split main button (widgets.SplitButton: Download + its menu): one key, a thin light line between the halves */
 QPushButton[split="main"] {{ border-top-right-radius: 0px; border-bottom-right-radius: 0px; }}
-QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 6px 7px;
-    border-left: 1px solid {mix(p['primary'], p['on_primary'], 0.35)}; }}
-QPushButton[split="arrow"]:focus {{ border: 2px solid {p['text']}; padding: 5px 6px; }}
-QPushButton[split="arrow"]:disabled {{ border: 1px dashed {p['border']}; border-left: none; }}
-QTableView:focus, QTreeView:focus, QListView:focus {{ border: 1px solid {p['primary']}; }}
-QComboBox QAbstractItemView:focus {{ border: 1px solid {p['border']}; }}   /* an open drop-down list keeps its outline */
+QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 4px 6px;
+    border-left: 1px solid {p['line_strong']}; }}
+QPushButton[split="arrow"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
+QPushButton[split="arrow"]:disabled {{ border: 1px solid {p['key_disabled']}; border-left: 1px solid {p['border']}; }}
+QTableView:focus, QTreeView:focus, QListView:focus {{ border: 1px solid {p['teal']}; }}
+QComboBox QAbstractItemView:focus {{ border: 1px solid {p['line_strong']}; }}   /* an open list keeps its outline */
 QTabBar::tab:selected:focus {{ background: {p['hover']}; }}
 
-/* bottom bar, menus, splitters */
-QFrame#NowPlayingDock {{ border-top: 1px solid {p['line']}; }}
-QFrame#NowPlayingDock QPushButton {{ padding: 0; min-height: 30px; }}
-QFrame#NowPlayingDock QPushButton#OpenPlayingSong {{ min-height: 44px; }}
-QSlider#DockSeek::handle:horizontal {{ background: transparent; }}
-QSlider#DockSeek::groove:horizontal:hover, QSlider#DockSeek::sub-page:horizontal:hover {{ height: 6px; }}
-QSlider#DockSeek::handle:horizontal:hover, QSlider#DockSeek::handle:horizontal:focus {{ background: {p['text']}; }}
-QFrame#StatusDot {{ background: {p['primary']}; border-radius: 3px; }}
-QFrame#BottomBar {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
-QFrame#MessagePopup {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 8px; }}
-QFrame#Drawer {{ background: {p['surface']}; border-top: 1px solid {p['line']}; }}
-QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt;
-    background: {p['background']}; }}
-/* menus (redesign step 6, owner's request): rounded like the drop-down lists, see-through corners (core.style.round_menu),
-   and the item under the mouse (or chosen with the keys) clearly lit up with the hover shade */
-QMenu {{ background: {p['raised']}; border: 1px solid {p['border']}; border-radius: 10px; padding: 5px; }}
-QMenu::item {{ padding: 6px 18px; border: none; border-radius: 6px; color: {p['text']}; background: transparent; }}
+/* the display strips (vacuum-fluorescent display): the status bar and the Player's sidebar panel. Dark glass,
+   phosphor words in the dot-matrix font; the only dark parts of the app. */
+QFrame#BottomBar {{ background: {p['vfd_glass']}; border-top: 1px solid {p['vfd_glass']}; }}
+QFrame#BottomBar QLabel {{ font-family: {DISPLAY}; font-weight: 900; font-size: 12pt; color: {p['vfd_text']}; }}
+QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover, QFrame#BottomBar QPushButton:pressed,
+QFrame#BottomBar QPushButton:focus {{ font-family: {DISPLAY}; font-weight: 900; font-size: 12pt; color: {p['vfd_text']};
+    background: transparent; border: 1px solid transparent; border-radius: 2px; padding: 0px 8px; min-height: 22px; }}
+QFrame#BottomBar QPushButton:hover {{ background: {p['vfd_hover']}; }}
+QFrame#BottomBar QPushButton:focus {{ border-color: {p['vfd_text']}; }}
+QFrame#BottomBar QProgressBar[role="thin"] {{ background: {p['vfd_track']}; }}
+QFrame#BottomBar QProgressBar[role="thin"]::chunk {{ background: {p['vfd_text']}; }}
+QFrame#StatusDot {{ background: {p['vfd_text']}; border-radius: 1px; }}
+QFrame#NowPlayingDock {{ background: {p['vfd_glass']}; border: none; border-radius: 4px; }}
+QFrame#NowPlayingDock QLabel {{ color: {p['vfd_text']}; }}
+QFrame#NowPlayingDock QLabel[role="dim"] {{ color: {p['vfd_dim']}; font-size: 9pt; }}
+QFrame#NowPlayingDock QLabel[role="time"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: 14pt; }}
+QFrame#NowPlayingDock QPushButton {{ padding: 0; min-height: 28px; background: transparent; border: 1px solid transparent;
+    border-radius: 4px; color: {p['vfd_text']}; }}
+QFrame#NowPlayingDock QPushButton:hover {{ background: {p['vfd_hover']}; }}
+QFrame#NowPlayingDock QPushButton:focus {{ border-color: {p['vfd_text']}; }}
+QFrame#NowPlayingDock QPushButton#OpenPlayingSong {{ min-height: 44px; text-align: left; }}
+QSlider#DockSeek::groove:horizontal {{ background: {p['vfd_track']}; height: 2px; border-radius: 0px; }}
+QSlider#DockSeek::sub-page:horizontal {{ background: {p['vfd_text']}; height: 2px; border-radius: 0px; }}
+QSlider#DockSeek::handle:horizontal {{ background: transparent; border: none; width: 8px; margin: -4px 0; }}
+QSlider#DockSeek::groove:horizontal:hover, QSlider#DockSeek::sub-page:horizontal:hover {{ height: 4px; }}
+QSlider#DockSeek::handle:horizontal:hover, QSlider#DockSeek::handle:horizontal:focus {{ background: {p['vfd_text']};
+    border-radius: 2px; }}
+
+/* pop-ups, menus, splitters */
+QFrame#MessagePopup {{ background: {p['panel']}; border: 1px solid {p['line_strong']}; border-radius: 4px; }}
+QFrame#Drawer {{ background: {p['panel']}; border-top: 1px solid {p['border']}; }}
+QPlainTextEdit#Log {{ font-family: {MONO}; font-size: 9pt; background: {p['field']}; }}
+/* menus: rounded like the drop-down lists, see-through corners (core.style.round_menu), the item under the mouse
+   (or chosen with the keys) lit with the hover shade */
+QMenu {{ background: {p['panel']}; border: 1px solid {p['line_strong']}; border-radius: 4px; padding: 4px; }}
+QMenu::item {{ padding: 5px 18px; border: none; border-radius: 2px; color: {p['text']}; background: transparent; }}
 QMenu::item:selected {{ background: {p['menu_hover']}; color: {p['text']}; }}
 QMenu::item:disabled {{ color: {p['faint']}; background: transparent; }}
 QMenu::separator {{ height: 1px; background: {p['line']}; margin: 4px 8px; }}
@@ -356,14 +396,7 @@ QSS = scale_points(build_qss(PALETTE))
 
 # ---------- icons ----------
 
-def icon_font_family() -> str | None:
-    """The first Windows icon font that is installed (None in test runs without system fonts)."""
-    from PySide6.QtGui import QFontDatabase
-    families = set(QFontDatabase.families())
-    return next((name for name in ICON_FONT if name in families), None)
-
-
-# The app icon (the mock-up's, v.8.1.0): amber level bars and a light dot on a dark rounded square. Drawn on a 128-unit
+# The app icon (v.8.5.0): phosphor level bars and a light dot on the display strips' dark glass. Drawn on a 128-unit
 # grid. Up to SMALL_ICON px the dot goes and three thicker bars stay, so it still reads in a taskbar or a tab.
 SMALL_ICON = 24
 RING_ICON = 64          # from this size up, a thin lighter outline round the square (Dock, Start menu)
@@ -375,7 +408,7 @@ MAC_ICON_MARGIN = 0.1   # macOS draws icons about 80 % of the canvas, with empty
 
 
 def _draw_icon(size: int, margin: float = 0.0) -> QImage:
-    """App icon: dark rounded square, amber level bars, a light dot (three thicker bars, no dot, at 24 px and below).
+    """App icon: dark glass square, phosphor level bars, a light dot (three thicker bars, no dot, at 24 px and below).
     `margin` leaves that share of the canvas empty on every side (the Mac Dock and .icns need it)."""
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
@@ -385,20 +418,20 @@ def _draw_icon(size: int, margin: float = 0.0) -> QImage:
     p.scale(size * (1 - 2 * margin) / 128.0, size * (1 - 2 * margin) / 128.0)
     small = size <= SMALL_ICON
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QBrush(QColor(P['raised'])))
+    p.setBrush(QBrush(QColor(P['vfd_glass'])))
     p.drawRoundedRect(QRectF(0, 0, 128, 128), 28, 28)
     if size >= RING_ICON:
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(P['border']), 3))
+        p.setPen(QPen(QColor(P['vfd_track']), 3))
         p.drawRoundedRect(QRectF(1.5, 1.5, 125, 125), 26.5, 26.5)
-    pen = QPen(QColor(P['primary']), 16 if small else 11 if size >= RING_ICON else 13)
+    pen = QPen(QColor(P['vfd_text']), 16 if small else 11 if size >= RING_ICON else 13)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     p.setPen(pen)
     for x, bottom, top in (_BARS_SMALL if small else _BARS):
         p.drawLine(QPointF(x, bottom), QPointF(x, top))
     if not small:
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor(P['text'])))
+        p.setBrush(QBrush(QColor(P['on_primary'])))
         radius = 10 if size >= RING_ICON else 11
         p.drawEllipse(QPointF(97, 40), radius, radius)
     p.end()

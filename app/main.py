@@ -89,6 +89,7 @@ def main(argv=None) -> int:
 
     from PySide6.QtCore import QTimer
 
+    from core import fonts
     from core.style import AppStyle
     from core.theme import QSS, app_icon
     from .window import MainWindow, install_excepthook
@@ -96,6 +97,7 @@ def main(argv=None) -> int:
 
     app.setApplicationName('Audio Multitool')
     app.setWindowIcon(app_icon())
+    fonts.load()                     # the app's own fonts (core/fonts.py), before the style sheet names them
     app.setStyle(AppStyle())         # Fusion with painted check boxes and rounded drop-down lists (core/style.py)
     app.setStyleSheet(QSS)
     startlog.note('style set')

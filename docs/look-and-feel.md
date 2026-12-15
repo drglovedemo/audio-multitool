@@ -1,4 +1,8 @@
-# Look and feel (chosen direction)
+# Look and feel: history and details
+
+**Superseded (v.8.5.0):** the look is now "Hi-fi silver" (`DESIGN.md`). The palette, fonts and icons below are
+the v.8.1.0-8.4.2 "Studio amber" history; the structure rules (button kinds, setting groups, list-page toolbar,
+motion) still apply.
 
 Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file short. Research and measurements: `design.md`.
 

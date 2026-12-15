@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QCo
 
 from . import motion, theme
 
-BOX = 18            # px: the check box, as in the mock-up (its size is set in the style sheet: a Python pixelMetric
+BOX = 16            # px: the check box, as in the style tile (its size is set in the style sheet: a Python pixelMetric
                     # here would be asked thousands of times while the window is built, costing start-up time)
 CHECK_MS = 100      # the box fills and the mark draws in
 MARK = ((0.22, 0.52), (0.42, 0.72), (0.79, 0.29))      # the check mark's three points, as parts of the box
@@ -58,15 +58,15 @@ def paint_check(painter: QPainter, rect: QRectF, amount: float, *, hover=False, 
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     box = QRectF(rect).adjusted(0.75, 0.75, -0.75, -0.75)
     if not enabled:
-        fill = theme.mix(p['surface'], p['faint'], amount)
-        border, mark = p['faint'], p['surface']
+        fill = theme.mix(p['background'], p['border'], amount)
+        border, mark = p['border'], p['faint']
     else:
-        fill = theme.mix(p['raised'], p['primary'], amount)
-        border = theme.mix(p['text'] if hover else p['muted'], p['primary'], amount)
+        fill = theme.mix(p['field'], p['primary'], amount)
+        border = theme.mix(p['text'] if hover else p['control_border'], p['primary'], amount)
         mark = p['on_primary']
-    painter.setPen(QPen(QColor(border), 1.5))
+    painter.setPen(QPen(QColor(border), 1.25))
     painter.setBrush(QColor(fill))
-    painter.drawRoundedRect(box, 4, 4)
+    painter.drawRoundedRect(box, 2, 2)
     inner = box.adjusted(box.width() * 0.08, box.height() * 0.08, -box.width() * 0.08, -box.height() * 0.08)
     if partial:            # "some of them": a short line
         painter.setPen(QPen(QColor(mark), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))

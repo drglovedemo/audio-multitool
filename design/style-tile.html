@@ -1,0 +1,378 @@
+<!-- Approved style tile "Hi-fi silver" (owner, 15 December 2026). A browser mock-up, not the app: the app follows DESIGN.md and core/theme.py. -->
+<!DOCTYPE html>
+<!--
+TOKEN PLAN — B "Hi-fi silver"
+1 Colour: cool aluminium greys, never white — ground #e3e4e0, raised panel #f1f1ee, faceplate #cfd1cc for sidebar/top strip/table header, 1 px line #b8bab4; ink #1b1d1e. Reads as a 70s-80s separates faceplate, not a SaaS white page.
+2 Signature: VFD glass #0e1714 with phosphor #78f0cc (dim #4fae92) in exactly two strips: sidebar now-playing and bottom status bar. No glow.
+3 Actions: the ONE primary is an ink-black deck key; normal = raised panel + line; quiet = text, faceplate fill on hover. Square LED (#0b6e58) marks the current page.
+4 States: selection pale phosphor #cbeadf; unsaved cells warm lamp tint #efe2c2 + pencil; Failed deep red-orange #b3330e + triangle; focus 2 px teal-ink ring.
+5 Type: Schibsted Grotesk only (20/15/13/12, titles 600, tabular numbers); Doto 900 only on the VFD glass; Red Hat Mono 500 only for player times.
+6 Layout: 32 px top strip, 212 px faceplate sidebar, 28 px controls, 26 px rows, 4 px radii, depth by shade + 1 px line, no shadows, no cards.
+Generic-SaaS check: no white, no blue, black primary is balanced by the dark display strips and the darker faceplate column, square switches/LED instead of pills.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio Multitool — style tile B, Hi-fi silver</title>
+<style>
+@font-face{font-family:"Schibsted Grotesk";src:url("../assets/fonts/SchibstedGrotesk-400.ttf") format("truetype");font-weight:400;font-style:normal}
+@font-face{font-family:"Schibsted Grotesk";src:url("../assets/fonts/SchibstedGrotesk-500.ttf") format("truetype");font-weight:500;font-style:normal}
+@font-face{font-family:"Schibsted Grotesk";src:url("../assets/fonts/SchibstedGrotesk-600.ttf") format("truetype");font-weight:600;font-style:normal}
+
+@font-face{font-family:"Doto";src:url("../assets/fonts/Doto-900.ttf") format("truetype");font-weight:900;font-style:normal}
+@font-face{font-family:"Red Hat Mono";src:url("../assets/fonts/RedHatMono-500.ttf") format("truetype");font-weight:500;font-style:normal}
+:root{
+  /* colour */
+  --color-desktop:#8a8c88;
+  --color-ground:#e3e4e0; --color-panel:#f1f1ee; --color-field:#f9f9f7; --color-faceplate:#cfd1cc;
+  --color-line:#b8bab4; --color-line-soft:#d3d5d0; --color-line-strong:#8f918c;
+  --color-ink:#1b1d1e; --color-ink-2:#464a4d; --color-ink-3:#585c60; --color-on-ink:#f1f1ee;
+  --color-key-hover:#34383b; --color-key-pressed:#000000; --color-key-disabled:#c4c6c1; --color-key-disabled-ink:#3f4346;
+  --color-panel-hover:#f9f9f7; --color-panel-pressed:#d5d7d2; --color-quiet-hover:#d5d7d2; --color-quiet-pressed:#c3c5c0;
+  --color-disabled-fill:#e3e4e0; --color-disabled-line:#cdcfca; --color-disabled-ink:#585c60;
+  --color-select:#cbeadf; --color-edit:#efe2c2; --color-edit-ink:#6b4a06;
+  --color-teal-ink:#0b6e58; --color-focus:#0b6e58;
+  --color-warn:#b3330e; --color-warn-tint:#f4e0d7; --color-close-hover:#b3330e;
+  --color-vfd-glass:#0e1714; --color-vfd-glass-hover:#1a2924; --color-vfd-phosphor:#78f0cc; --color-vfd-dim:#4fae92; --color-vfd-track:#28423a;
+  --color-cover-a:#c4c6c1; --color-cover-b:#1b1d1e; --color-cover-c:#78f0cc;
+  /* type */
+  --font-ui:"Schibsted Grotesk"; --font-vfd:"Doto"; --font-mono:"Red Hat Mono";
+  --size-title:20px; --size-section:15px; --size-body:13px; --size-small:12px; --size-vfd:17px; --size-vfd-big:19px;
+  --weight-regular:400; --weight-medium:500; --weight-semibold:600; --weight-vfd:900;
+  /* size */
+  --radius:4px; --radius-small:2px; --line:1px; --focus-width:2px;
+  --control-h:28px; --row-h:26px; --header-h:28px; --topstrip-h:32px; --statusbar-h:28px; --sidebar-w:212px;
+  --winbtn-w:46px; --icon:16px; --icon-small:14px; --icon-stroke:1.75;
+  --gap-1:4px; --gap-2:6px; --gap-3:8px; --gap-4:12px; --gap-5:16px; --gap-6:20px; --gap-7:24px;
+  --duration-fast:80ms;
+  --label-w:88px; --small-box-w:72px; --combo-small-w:96px; --cover-size:128px; --grid-label-w:72px; --type-meta-w:200px; --strip-w:1280px; --window-w:1280px; --window-h:800px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--color-desktop);font-family:var(--font-ui),sans-serif;font-size:var(--size-body);color:var(--color-ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:default}
+.i{width:var(--icon);height:var(--icon);stroke-width:var(--icon-stroke);flex:none}
+.chev{width:var(--icon-small);height:var(--icon-small)}
+
+/* ---------- window ---------- */
+.win{width:var(--window-w);height:var(--window-h);background:var(--color-ground);border:var(--line) solid var(--color-line-strong);display:grid;
+  grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:var(--topstrip-h) 1fr var(--statusbar-h);overflow:hidden}
+.top{grid-column:1/-1;display:flex;align-items:center;background:var(--color-faceplate);border-bottom:var(--line) solid var(--color-line)}
+.brand{width:var(--sidebar-w);display:flex;align-items:center;gap:var(--gap-3);padding:0 var(--gap-5);font-weight:var(--weight-semibold);font-size:var(--size-body);height:100%;border-right:var(--line) solid var(--color-line)}
+.mark{display:flex;align-items:flex-end;gap:2px;height:14px}
+.mark i{display:block;width:3px;background:var(--color-ink)}
+.mark i:nth-child(1){height:6px}.mark i:nth-child(2){height:14px}.mark i:nth-child(3){height:10px}.mark i:nth-child(4){height:4px}
+.top .drag{flex:1}
+.winbtn{width:var(--winbtn-w);height:var(--topstrip-h);display:grid;place-items:center;color:var(--color-ink)}
+.winbtn:hover{background:var(--color-quiet-hover)} .winbtn.close:hover{background:var(--color-close-hover);color:var(--color-on-ink)}
+
+/* ---------- sidebar ---------- */
+.side{background:var(--color-faceplate);border-right:var(--line) solid var(--color-line);display:flex;flex-direction:column;padding:var(--gap-4) var(--gap-3) var(--gap-3)}
+.nav{display:flex;align-items:center;gap:var(--gap-3);height:32px;padding:0 var(--gap-3);border:var(--line) solid transparent;border-radius:var(--radius);
+  color:var(--color-ink);text-decoration:none;font-weight:var(--weight-medium);margin-bottom:2px}
+.nav:hover{background:var(--color-quiet-pressed)}
+.nav[aria-current]{background:var(--color-panel);border-color:var(--color-line);font-weight:var(--weight-semibold)}
+.nav .led{margin-left:auto;width:6px;height:6px;background:var(--color-teal-ink);border-radius:1px}
+.nav .more{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:var(--radius-small);color:var(--color-ink-2)}
+.nav .more:hover{background:var(--color-quiet-pressed)}
+.side .grow{flex:1}
+.vfd{background:var(--color-vfd-glass);color:var(--color-vfd-phosphor);border-radius:var(--radius);padding:var(--gap-4) var(--gap-4) var(--gap-3);margin-bottom:var(--gap-3)}
+.np{display:flex;gap:var(--gap-3);align-items:center}
+.np-cover{width:40px;height:40px;border-radius:var(--radius-small);background:var(--color-vfd-track);display:grid;place-items:center;color:var(--color-vfd-dim);flex:none}
+.np-cover .i{width:20px;height:20px}
+.np-t{font-weight:var(--weight-semibold);font-size:var(--size-body);line-height:1.25}
+.np-a{color:var(--color-vfd-dim);font-size:var(--size-small);line-height:1.3}
+.np-time{font-family:var(--font-vfd);font-weight:var(--weight-vfd);font-size:var(--size-vfd-big);letter-spacing:.02em;margin:var(--gap-3) 0 var(--gap-2);line-height:1}
+.np-bar{height:2px;background:var(--color-vfd-track);position:relative}
+.np-bar i{position:absolute;inset:0 auto 0 0;width:38.9%;background:var(--color-vfd-phosphor)}
+.np-keys{display:flex;justify-content:center;gap:var(--gap-2);margin-top:var(--gap-3)}
+.vkey{width:32px;height:28px;display:grid;place-items:center;border-radius:var(--radius);color:var(--color-vfd-phosphor)}
+.vkey:hover{background:var(--color-vfd-glass-hover)}
+.vkey.on{border:var(--line) solid var(--color-vfd-dim)}
+.ver{font-size:var(--size-small);color:var(--color-ink-2);padding:var(--gap-1) var(--gap-3) 0}
+
+/* ---------- status bar (VFD strip 2) ---------- */
+.status{grid-column:1/-1;background:var(--color-vfd-glass);color:var(--color-vfd-phosphor);display:flex;align-items:center;padding:0 var(--gap-2) 0 var(--gap-5);
+  font-family:var(--font-vfd);font-weight:var(--weight-vfd);font-size:var(--size-vfd);letter-spacing:.03em}
+.status .sp{flex:1}
+.status .vbtn{font:inherit;color:var(--color-vfd-phosphor);height:22px;display:flex;align-items:center;gap:var(--gap-2);padding:0 var(--gap-3);border-radius:var(--radius-small)}
+.status .vbtn:hover{background:var(--color-vfd-glass-hover)}
+
+/* ---------- main ---------- */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.page{padding:var(--gap-5) var(--gap-6) 0;display:flex;flex-direction:column;flex:1;min-height:0}
+h1{font-size:var(--size-title);font-weight:var(--weight-semibold);line-height:28px;margin-bottom:var(--gap-4);letter-spacing:-.005em}
+.bar{display:flex;align-items:center;gap:var(--gap-2)}
+.bar .sp{flex:1}
+.bar .sep{width:var(--line);height:18px;background:var(--color-line);margin:0 var(--gap-1)}
+
+/* buttons */
+.btn{height:var(--control-h);display:inline-flex;align-items:center;gap:var(--gap-2);padding:0 var(--gap-4);border-radius:var(--radius);
+  font-size:var(--size-body);font-weight:var(--weight-medium);white-space:nowrap;border:var(--line) solid transparent;transition:background var(--duration-fast)}
+.btn .chev{margin-right:-2px}
+.btn.normal{background:var(--color-panel);border-color:var(--color-line);color:var(--color-ink)}
+.btn.normal:hover,.btn.normal.is-hover{background:var(--color-panel-hover);border-color:var(--color-line-strong)}
+.btn.normal:active,.btn.normal.is-pressed{background:var(--color-panel-pressed);border-color:var(--color-line-strong)}
+.btn.primary{background:var(--color-ink);color:var(--color-on-ink);font-weight:var(--weight-semibold)}
+.btn.primary:hover,.btn.primary.is-hover{background:var(--color-key-hover)}
+.btn.primary:active,.btn.primary.is-pressed{background:var(--color-key-pressed)}
+.btn.quiet{color:var(--color-ink-2);padding:0 var(--gap-3)}
+.btn.quiet:hover,.btn.quiet.is-hover{background:var(--color-quiet-hover);color:var(--color-ink)}
+.btn.quiet:active,.btn.quiet.is-pressed{background:var(--color-quiet-pressed);color:var(--color-ink)}
+.btn:focus-visible,.btn.is-focus{outline:var(--focus-width) solid var(--color-focus);outline-offset:1px}
+.btn.normal.is-disabled{background:var(--color-disabled-fill);border-color:var(--color-disabled-line);color:var(--color-disabled-ink)}
+.btn.primary.is-disabled{background:var(--color-key-disabled);color:var(--color-key-disabled-ink)}
+.btn.quiet.is-disabled{color:var(--color-disabled-ink)}
+.btn.is-disabled .i{opacity:.55}
+
+/* table */
+.tbl{margin-top:var(--gap-3);border:var(--line) solid var(--color-line);border-radius:var(--radius);background:var(--color-panel);overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{height:var(--header-h);background:var(--color-faceplate);text-align:left;font-weight:var(--weight-semibold);font-size:var(--size-small);color:var(--color-ink);
+  padding:0 var(--gap-3);border-bottom:var(--line) solid var(--color-line);border-right:var(--line) solid var(--color-line-soft);white-space:nowrap}
+th:last-child{border-right:0}
+th .sort{display:inline-flex;align-items:center;gap:var(--gap-1)}
+th .i{width:var(--icon-small);height:var(--icon-small)}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td{height:var(--row-h);padding:0 var(--gap-3);border-bottom:var(--line) solid var(--color-line-soft);white-space:nowrap;overflow:hidden}
+tr:last-child td{border-bottom:0}
+tr.sel td{background:var(--color-select)}
+td.edited,tr.sel td.edited{background:var(--color-edit)}
+td.c-file{color:var(--color-ink-2)}
+tr.sel td.c-file{color:var(--color-ink)}
+.st{display:inline-flex;align-items:center;gap:var(--gap-1);font-weight:var(--weight-medium)}
+.st .i{width:var(--icon-small);height:var(--icon-small)}
+.st-unsaved{color:var(--color-edit-ink)} .st-saved{color:var(--color-teal-ink)} .st-failed{color:var(--color-warn);font-weight:var(--weight-semibold)}
+
+/* editor */
+.editor{margin-top:var(--gap-5);padding-top:var(--gap-4);border-top:var(--line) solid var(--color-line);display:grid;grid-template-columns:1fr 1fr var(--cover-size);column-gap:var(--gap-7);row-gap:var(--gap-2)}
+.ed-head{grid-column:1/-1;display:flex;align-items:center;gap:var(--gap-1);margin-bottom:var(--gap-2)}
+h2{font-size:var(--size-section);font-weight:var(--weight-semibold);margin-right:auto}
+.col{display:flex;flex-direction:column;gap:var(--gap-2)}
+.fld{display:flex;align-items:center;gap:var(--gap-3)}
+.lbl{width:var(--label-w);flex:none;color:var(--color-ink-2);text-align:right}
+.box{flex:1;height:var(--control-h);background:var(--color-field);border:var(--line) solid var(--color-line);border-radius:var(--radius);display:flex;align-items:center;padding:0 var(--gap-3);min-width:0;gap:var(--gap-2)}
+.box.combo{justify-content:space-between}
+.box.ph{color:var(--color-ink-3);font-style:italic}
+.box.focus{border-color:var(--color-focus);outline:var(--line) solid var(--color-focus)}
+.box.err{border-color:var(--color-warn);outline:var(--line) solid var(--color-warn)}
+.box.combo .chev{color:var(--color-ink-2);margin-left:auto}
+.tri{display:flex;gap:var(--gap-4)}
+.tri .fld:first-child .lbl{width:var(--label-w)}
+.tri .lbl{width:auto}
+.tri .box{width:var(--small-box-w);flex:none}
+.tri .fld.wide .box{width:var(--combo-small-w)}
+.cover{display:flex;flex-direction:column;gap:var(--gap-2)}
+.cover-art{width:var(--cover-size);height:var(--cover-size);border:var(--line) solid var(--color-line);border-radius:var(--radius);background:var(--color-cover-a);position:relative;overflow:hidden}
+.cover-art .disc{position:absolute;width:92px;height:92px;border-radius:50%;background:var(--color-cover-b);left:46px;top:10px}
+.cover-art .disc::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:var(--color-cover-c);left:36px;top:36px}
+.cover-art .cap{position:absolute;left:var(--gap-3);bottom:var(--gap-2);font-size:var(--size-small);font-weight:var(--weight-semibold);color:var(--color-ink)}
+.cover-btns{display:flex;gap:var(--gap-1)}
+.cover-btns .btn{padding:0 var(--gap-3);flex:1;justify-content:center}
+
+/* action row */
+.actions{margin-top:auto;border-top:var(--line) solid var(--color-line);padding:var(--gap-4) var(--gap-6);display:flex;align-items:center;gap:var(--gap-2)}
+.actions .sp{flex:1}
+
+/* ---------- component strip ---------- */
+.strip{width:var(--strip-w);background:var(--color-line);border:var(--line) solid var(--color-line-strong);margin-top:var(--gap-7);display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--line)}
+.cell{padding:var(--gap-6);background:var(--color-ground)}
+.cell.full{grid-column:1/-1}
+.cell h3{font-size:var(--size-section);font-weight:var(--weight-semibold);margin-bottom:var(--gap-4)}
+.cell.wide{grid-column:span 2}
+.sw{display:grid;grid-template-columns:20px 92px 62px 1fr;gap:var(--gap-3);align-items:center;height:24px;font-size:var(--size-small)}
+.sw .chip{width:20px;height:20px;border:var(--line) solid var(--color-line-strong);border-radius:var(--radius-small)}
+.sw b{font-weight:var(--weight-semibold)} .sw .hex{color:var(--color-ink-2)} .sw .role{color:var(--color-ink-2);white-space:nowrap}
+.ts{display:flex;align-items:baseline;gap:var(--gap-4);padding:var(--gap-2) 0;border-bottom:var(--line) solid var(--color-line-soft)}
+.ts:last-child{border-bottom:0}
+.ts .meta{width:var(--type-meta-w);flex:none;font-size:var(--size-small);color:var(--color-ink-2)}
+.ts .vfdline{background:var(--color-vfd-glass);color:var(--color-vfd-phosphor);font-family:var(--font-vfd);font-weight:var(--weight-vfd);font-size:var(--size-vfd);padding:var(--gap-1) var(--gap-3);border-radius:var(--radius-small)}
+.bgrid{display:grid;grid-template-columns:var(--grid-label-w) repeat(3,auto);gap:var(--gap-3) var(--gap-4);align-items:center;justify-content:start}
+.gh{font-size:var(--size-small);color:var(--color-ink-2)}
+.stack{display:flex;flex-direction:column;gap:var(--gap-3)}
+.stack .fld .lbl{width:52px}
+.errmsg{display:flex;align-items:center;gap:var(--gap-2);color:var(--color-warn);font-size:var(--size-small);font-weight:var(--weight-medium);padding-left:60px}
+.errmsg .i{width:var(--icon-small);height:var(--icon-small)}
+.row{display:flex;align-items:center;gap:var(--gap-4);flex-wrap:wrap}
+.sw-tog{display:inline-flex;align-items:center;gap:var(--gap-3)}
+.tog{width:34px;height:18px;border-radius:var(--radius);border:var(--line) solid var(--color-line-strong);background:var(--color-faceplate);position:relative}
+.tog i{position:absolute;top:2px;left:2px;width:14px;height:12px;border-radius:var(--radius-small);background:var(--color-panel);border:var(--line) solid var(--color-line-strong)}
+.tog.on{background:var(--color-ink);border-color:var(--color-ink)} .tog.on i{left:16px;background:var(--color-on-ink);border-color:var(--color-on-ink)}
+.cb{width:16px;height:16px;border-radius:var(--radius-small);border:var(--line) solid var(--color-line-strong);background:var(--color-field);display:grid;place-items:center}
+.cb.on{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-on-ink)} .cb .i{width:12px;height:12px;stroke-width:2.5}
+.qrow{display:grid;grid-template-columns:1fr 150px auto;gap:var(--gap-4);align-items:center;background:var(--color-panel);border:var(--line) solid var(--color-line);border-radius:var(--radius);padding:var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4)}
+.qrow .nm{font-weight:var(--weight-medium);white-space:nowrap}
+.qrow .sub{font-size:var(--size-small);color:var(--color-ink-2)}
+.prog{height:20px;background:var(--color-faceplate);border:var(--line) solid var(--color-line);border-radius:var(--radius-small);overflow:hidden}
+.prog i{display:flex;align-items:center;justify-content:flex-end;height:100%;width:45%;background:var(--color-ink);color:var(--color-on-ink);font-style:normal;font-size:var(--size-small);font-weight:var(--weight-semibold);padding-right:var(--gap-2)}
+.camel{display:inline-flex;align-items:center;height:24px;padding:0 var(--gap-3);border:var(--line) solid var(--color-line);border-radius:var(--radius);background:var(--color-panel);font-weight:var(--weight-semibold);letter-spacing:.02em}
+.camel.cur{background:var(--color-ink);color:var(--color-on-ink);border-color:var(--color-ink)}
+.camel.match{background:var(--color-select);border-color:var(--color-teal-ink)}
+.alert{display:flex;gap:var(--gap-3);align-items:flex-start;border:var(--line) solid var(--color-warn);background:var(--color-warn-tint);border-radius:var(--radius);padding:var(--gap-4)}
+.alert>.i{color:var(--color-warn);margin-top:1px}
+.alert p{font-weight:var(--weight-medium);margin-bottom:var(--gap-3)}
+.empty{border:var(--line) solid var(--color-line);background:var(--color-panel);border-radius:var(--radius);padding:var(--gap-6);display:flex;flex-direction:column;align-items:center;gap:var(--gap-4);text-align:center;color:var(--color-ink-2)}
+.empty>.i{width:24px;height:24px;color:var(--color-ink-2)}
+.player{display:flex;align-items:center;gap:var(--gap-7)}
+.player .seek{flex:1}
+.tkeys{display:flex;align-items:center;gap:var(--gap-2)}
+.tk{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--radius);color:var(--color-ink-2)}
+.tk:hover{background:var(--color-quiet-hover);color:var(--color-ink)}
+.tk.on{color:var(--color-teal-ink);background:var(--color-select)}
+.tk.play{width:44px;height:32px;background:var(--color-ink);color:var(--color-on-ink)}
+.seek{display:flex;align-items:center;gap:var(--gap-3);font-size:var(--size-small);color:var(--color-ink-2)}
+.seek>span{font-family:var(--font-mono);font-weight:var(--weight-medium)}
+.track{flex:1;height:4px;background:var(--color-cover-a);border-radius:var(--radius-small);position:relative}
+.track>i{position:absolute;left:0;top:0;bottom:0;background:var(--color-ink);border-radius:var(--radius-small)}
+.track>b{position:absolute;top:-5px;width:8px;height:14px;background:var(--color-ink);border-radius:var(--radius-small)}
+.vol{display:flex;align-items:center;gap:var(--gap-3);color:var(--color-ink-2);width:180px}
+</style>
+</head>
+<body>
+<div class="win">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Audio Multitool</div>
+    <div class="drag"></div>
+    <button class="winbtn" aria-label="Minimize"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> </svg></button><button class="winbtn" aria-label="Maximize"><svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="18" height="18" x="3" y="3" rx="2" /> </svg></button><button class="winbtn close" aria-label="Close"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg></button>
+  </header>
+
+  <nav class="side">
+    <a class="nav" href="#"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg>Download</a>
+    <a class="nav" href="#" aria-current="page"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z" /> <path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193" /> <circle cx="10.5" cy="6.5" r=".5" fill="currentColor" /> </svg>Library &amp; Tags<span class="led" aria-hidden="true"></span></a>
+    <a class="nav" href="#"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" /> </svg>Convert</a>
+    <a class="nav" href="#"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /> </svg>BPM &amp; Key</a>
+    <a class="nav" href="#"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" /> </svg>Player<span class="more" role="button" aria-label="Recent folders"><svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg></span></a>
+    <div class="grow"></div>
+    <section class="vfd" aria-label="Now playing">
+      <div class="np"><div class="np-cover"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="M6 12c0-1.7.7-3.2 1.8-4.2" /> <circle cx="12" cy="12" r="2" /> <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" /> </svg></div><div><div class="np-t">Maria También</div><div class="np-a">Khruangbin</div></div></div>
+      <div class="np-time">1:12 / 3:05</div>
+      <div class="np-bar"><i></i></div>
+      <div class="np-keys"><button class="vkey" aria-label="Previous"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" /> <path d="M3 20V4" /> </svg></button><button class="vkey on" aria-label="Pause"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /> </svg></button><button class="vkey" aria-label="Next"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21 4v16" /> <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" /> </svg></button></div>
+    </section>
+    <a class="nav" href="#"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /> </svg>Settings</a>
+    <div class="ver">v.8.4.2</div>
+  </nav>
+
+  <main class="main">
+    <div class="page">
+      <h1>Library &amp; Tags</h1>
+      <div class="bar">
+        <button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button><button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 10v6" /> <path d="M9 13h6" /> <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /> </svg><span>Add folder…</span></button>
+        <span class="sep"></span>
+        <button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> </svg><span>Remove</span></button><button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M16 5H3" /> <path d="M11 12H3" /> <path d="M16 19H3" /> <path d="m15.5 9.5 5 5" /> <path d="m20.5 9.5-5 5" /> </svg><span>Clear</span></button>
+        <span class="sp"></span>
+        <button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m3 16 4 4 4-4" /> <path d="M7 20V4" /> <path d="M20 8h-5" /> <path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10" /> <path d="M15 14h5l-5 6h5" /> </svg><span>Sort by album</span></button><button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button><button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="M15 3v18" /> </svg><span>Columns…</span></button>
+      </div>
+      <div class="tbl"><table>
+        <colgroup><col style="width:223px"><col style="width:178px"><col style="width:180px"><col style="width:136px"><col style="width:50px"><col style="width:52px"><col style="width:122px"><col style="width:87px"></colgroup>
+        <thead><tr><th aria-sort="ascending"><span class="sort">File<svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m5 12 7-7 7 7" /> <path d="M12 19V5" /> </svg></span></th><th>Title</th><th>Artist</th><th>Album</th><th class="num">Track</th><th class="num">Year</th><th>Genre</th><th>Status</th></tr></thead>
+        <tbody>
+<tr class="">
+  <td class="c-file">01 Como Me Quieres.flac</td><td class="">Cómo Me Quieres</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">1</td><td class="num">2018</td><td class="">Psychedelic Soul</td><td></td></tr>
+<tr class="sel">
+  <td class="c-file">02 Lady and Man.flac</td><td class="">Lady and Man</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">2</td><td class="num">2018</td><td class=" edited">Psychedelic Soul</td><td><span class="st st-unsaved"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /> </svg>Unsaved</span></td></tr>
+<tr class="sel">
+  <td class="c-file">03 Maria Tambien.flac</td><td class=" edited">Maria También</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">3</td><td class="num">2018</td><td class=" edited">Psychedelic Soul</td><td><span class="st st-unsaved"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /> </svg>Unsaved</span></td></tr>
+<tr class="sel">
+  <td class="c-file">04 Evan Finds the Third Room.flac</td><td class="">Evan Finds the Third Room</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">4</td><td class="num">2018</td><td class="">Psychedelic Soul</td><td></td></tr>
+<tr class="">
+  <td class="c-file">05 Shades of Man.flac</td><td class="">Shades of Man</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">5</td><td class="num">2018</td><td class="">Psychedelic Soul</td><td></td></tr>
+<tr class="">
+  <td class="c-file">06 Rules.flac</td><td class="">Rules</td><td class="">Khruangbin</td><td class="">Con Todo El Mundo</td><td class="num">6</td><td class="num">2018</td><td class="">Psychedelic Soul</td><td></td></tr>
+<tr class="">
+  <td class="c-file">Bonobo - 02 Break Apart.flac</td><td class="">Break Apart</td><td class="">Bonobo</td><td class="">Migration</td><td class="num">2</td><td class="num">2017</td><td class="">Electronic</td><td></td></tr>
+<tr class="">
+  <td class="c-file">Bonobo - 04 Kerala.flac</td><td class="">Kerala</td><td class="">Bonobo</td><td class="">Migration</td><td class="num">4</td><td class="num">2017</td><td class="">Electronic</td><td><span class="st st-saved"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M20 6 9 17l-5-5" /> </svg>Saved</span></td></tr>
+<tr class="">
+  <td class="c-file" title="Khruangbin & Leon Bridges - Texas Sun (Official Visualizer) [HQ Audio Remaster 2020].m4a">Khruangbin & Leon B…2020].m4a</td><td class="">Texas Sun</td><td class="">Khruangbin & Leon Bridges</td><td class="">Texas Sun</td><td class="num">1</td><td class="num">2020</td><td class="">Soul</td><td></td></tr>
+<tr class="">
+  <td class="c-file">Nujabes - 01 Feather.mp3</td><td class="">Feather</td><td class="">Nujabes</td><td class="">Modal Soul</td><td class="num">1</td><td class="num">2005</td><td class="">Hip Hop</td><td></td></tr>
+<tr class="">
+  <td class="c-file">Nujabes - 05 Luv(sic) Part 3.mp3</td><td class="">Luv(sic) Part 3</td><td class="">Nujabes</td><td class="">Modal Soul</td><td class="num">5</td><td class="num">2005</td><td class="">Hip Hop</td><td></td></tr>
+<tr class="">
+  <td class="c-file">Unknown - track_0042.m4a</td><td class=""></td><td class=""></td><td class=""></td><td class="num"></td><td class="num"></td><td class=""></td><td><span class="st st-failed" title="Could not read the tags: the file is damaged"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /> </svg>Failed</span></td></tr>
+        </tbody></table></div>
+
+      <section class="editor">
+        <div class="ed-head"><h2>3 songs selected</h2>
+          <button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M11 5h10" /> <path d="M11 12h10" /> <path d="M11 19h10" /> <path d="M4 4h1v5" /> <path d="M4 9h2" /> <path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" /> </svg><span>Number tracks</span></button><button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /> </svg><span>Revert selected edits</span></button><button class="btn quiet "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" /> <path d="m5.082 11.09 8.828 8.828" /> </svg><span>Clear all metadata…</span></button>
+        </div>
+        <div class="col">
+          <label class="fld "><span class="lbl">Title</span><span class="box ph">Several values</span></label>
+          <label class="fld "><span class="lbl">Artist</span><span class="box">Khruangbin</span></label>
+          <label class="fld "><span class="lbl">Album</span><span class="box">Con Todo El Mundo</span></label>
+          <label class="fld "><span class="lbl">Album Artist</span><span class="box"></span></label>
+        </div>
+        <div class="col">
+          <div class="tri"><label class="fld "><span class="lbl">Track</span><span class="box ph">Several</span></label><label class="fld "><span class="lbl">Disc</span><span class="box">1</span></label><label class="fld "><span class="lbl">Year</span><span class="box">2018</span></label></div>
+          <label class="fld "><span class="lbl">Genre</span><span class="box combo">Psychedelic Soul<svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg></span></label>
+          <label class="fld "><span class="lbl">Comment</span><span class="box"></span></label>
+          <div class="tri"><label class="fld wide"><span class="lbl">Explicit</span><span class="box combo">No<svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg></span></label></div>
+        </div>
+        <div class="cover">
+          <div class="cover-art" role="img" aria-label="Album cover"><span class="disc"></span><span class="cap">Cover</span></div>
+          <div class="cover-btns"><button class="btn normal "><span>Set…</span></button><button class="btn normal "><span>Remove</span></button></div>
+        </div>
+      </section>
+    </div>
+    <div class="actions">
+      <button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg><span>Play</span></button><button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" /> </svg><span>Send to Convert</span></button><button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 2v13" /> <path d="m16 6-4-4-4 4" /> <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /> </svg><span>Export for</span><svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg></button>
+      <span class="sp"></span>
+      <button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /> </svg><span>Save selected</span></button><button class="btn primary "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button>
+    </div>
+  </main>
+
+  <footer class="status"><span>Ready · 2 unsaved</span><span class="sp"></span><button class="vbtn"><svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /> </svg>Activity</button></footer>
+</div>
+
+<section class="strip" aria-label="Component strip">
+  <div class="cell"><h3>Palette</h3><div class="sw"><span class="chip" style="background:#e3e4e0"></span><b>ground</b><span class="hex">#e3e4e0</span><span class="role">Window ground and main page</span></div><div class="sw"><span class="chip" style="background:#f1f1ee"></span><b>panel</b><span class="hex">#f1f1ee</span><span class="role">Raised parts: table, normal buttons</span></div><div class="sw"><span class="chip" style="background:#f9f9f7"></span><b>field</b><span class="hex">#f9f9f7</span><span class="role">Text boxes and combos</span></div><div class="sw"><span class="chip" style="background:#cfd1cc"></span><b>faceplate</b><span class="hex">#cfd1cc</span><span class="role">Sidebar, top strip, table header</span></div><div class="sw"><span class="chip" style="background:#b8bab4"></span><b>line</b><span class="hex">#b8bab4</span><span class="role">Every 1 px border</span></div><div class="sw"><span class="chip" style="background:#d3d5d0"></span><b>line-soft</b><span class="hex">#d3d5d0</span><span class="role">Table row lines</span></div><div class="sw"><span class="chip" style="background:#1b1d1e"></span><b>ink</b><span class="hex">#1b1d1e</span><span class="role">Text and the black primary key</span></div><div class="sw"><span class="chip" style="background:#464a4d"></span><b>ink-2</b><span class="hex">#464a4d</span><span class="role">Secondary text, quiet buttons</span></div><div class="sw"><span class="chip" style="background:#cbeadf"></span><b>select</b><span class="hex">#cbeadf</span><span class="role">Selected rows (pale phosphor)</span></div><div class="sw"><span class="chip" style="background:#efe2c2"></span><b>edit</b><span class="hex">#efe2c2</span><span class="role">Edited, unsaved cells</span></div><div class="sw"><span class="chip" style="background:#0b6e58"></span><b>teal-ink</b><span class="hex">#0b6e58</span><span class="role">Focus ring, LED, Saved</span></div><div class="sw"><span class="chip" style="background:#b3330e"></span><b>warn</b><span class="hex">#b3330e</span><span class="role">Errors and Failed, always with an icon</span></div><div class="sw"><span class="chip" style="background:#0e1714"></span><b>vfd-glass</b><span class="hex">#0e1714</span><span class="role">Display strips only</span></div><div class="sw"><span class="chip" style="background:#78f0cc"></span><b>vfd-phosphor</b><span class="hex">#78f0cc</span><span class="role">Display text</span></div><div class="sw"><span class="chip" style="background:#4fae92"></span><b>vfd-dim</b><span class="hex">#4fae92</span><span class="role">Display secondary text, track</span></div></div>
+  <div class="cell wide"><h3>Buttons</h3><div class="bgrid"><span></span><span class="gh">Primary</span><span class="gh">Normal</span><span class="gh">Quiet</span>
+<span class="gh">Default</span><span><button class="btn primary is-default"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button></span><span><button class="btn normal is-default"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></span><span><button class="btn quiet is-default"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button></span>
+<span class="gh">Hover</span><span><button class="btn primary is-hover"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button></span><span><button class="btn normal is-hover"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></span><span><button class="btn quiet is-hover"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button></span>
+<span class="gh">Focus</span><span><button class="btn primary is-focus"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button></span><span><button class="btn normal is-focus"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></span><span><button class="btn quiet is-focus"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button></span>
+<span class="gh">Pressed</span><span><button class="btn primary is-pressed"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button></span><span><button class="btn normal is-pressed"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></span><span><button class="btn quiet is-pressed"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button></span>
+<span class="gh">Disabled</span><span><button class="btn primary is-disabled" disabled><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M10 2v3a1 1 0 0 0 1 1h5" /> <path d="M18 18v-6a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6" /> <path d="M18 22H4a2 2 0 0 1-2-2V6" /> <path d="M8 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9.172a2 2 0 0 1 1.414.586l2.828 2.828A2 2 0 0 1 22 6.828V16a2 2 0 0 1-2.01 2z" /> </svg><span>Save all changes</span></button></span><span><button class="btn normal is-disabled" disabled><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></span><span><button class="btn quiet is-disabled" disabled><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /> </svg><span>Reorder</span></button></span></div>
+  </div>
+
+  <div class="cell wide"><h3>Type</h3>
+    <div class="ts"><span class="meta">Schibsted Grotesk 600 · 20</span><span style="font-size:var(--size-title);font-weight:var(--weight-semibold)">Library &amp; Tags</span></div>
+    <div class="ts"><span class="meta">Schibsted Grotesk 600 · 15</span><span style="font-size:var(--size-section);font-weight:var(--weight-semibold)">3 songs selected</span></div>
+    <div class="ts"><span class="meta">Schibsted Grotesk 400 · 13</span><span>Maria También — Khruangbin — Con Todo El Mundo — 2018</span></div>
+    <div class="ts"><span class="meta">Schibsted Grotesk 400 · 12</span><span style="font-size:var(--size-small);color:var(--color-ink-2)">Hints, file details: FLAC to MP3 320 kbps</span></div>
+    <div class="ts"><span class="meta">Red Hat Mono 500 · 12, times only</span><span style="font-family:var(--font-mono);font-weight:var(--weight-medium);font-size:var(--size-small)">1:12 · 3:05 · 124 BPM</span></div>
+    <div class="ts"><span class="meta">Doto 900 · 17, display glass only</span><span class="vfdline">Ready · 2 unsaved   1:12 / 3:05</span></div>
+  </div>
+  <div class="cell"><h3>Text box and combo</h3><div class="stack">
+    <label class="fld "><span class="lbl">Album</span><span class="box">Con Todo El Mundo</span></label>
+    <label class="fld"><span class="lbl">Artist</span><span class="box focus">Khruangbin</span></label>
+    <label class="fld"><span class="lbl">Year</span><span class="box err">20l8</span></label>
+    <div class="errmsg"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /> </svg>Year must be a number like 2018</div>
+    <label class="fld "><span class="lbl">Genre</span><span class="box combo">Psychedelic Soul<svg class="i chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m6 9 6 6 6-6" /> </svg></span></label>
+  </div></div>
+  <div class="cell"><h3>Switch and checkbox</h3><div class="stack">
+    <span class="sw-tog"><span class="tog on" role="switch" aria-checked="true"><i></i></span>Keep original files (on)</span>
+    <span class="sw-tog"><span class="tog" role="switch" aria-checked="false"><i></i></span>Normalise loudness (off)</span>
+    <span class="sw-tog"><span class="cb on" role="checkbox" aria-checked="true"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M20 6 9 17l-5-5" /> </svg></span>Write cover into file</span>
+    <span class="sw-tog"><span class="cb" role="checkbox" aria-checked="false"></span>Overwrite existing tags</span>
+  </div>
+    <h3 style="margin-top:var(--gap-6)">Camelot keys</h3>
+    <div class="row"><span class="camel cur">8A</span><span class="camel match">9A</span><span class="camel match">8B</span><span class="camel">3B</span></div>
+  </div>
+  <div class="cell"><h3>Convert queue row</h3>
+    <div class="qrow"><div><div class="nm">03 Maria Tambien.flac</div><div class="sub">FLAC to MP3 320 kbps</div></div><div class="prog" role="progressbar" aria-valuenow="45"><i>45%</i></div><button class="btn quiet " aria-label="Cancel"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg></button></div>
+    <h3 style="margin-top:var(--gap-6)">Error message</h3>
+    <div class="alert" role="alert"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /> </svg><div><p>ffmpeg is missing. Convert and BPM &amp; Key need it.</p><button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg><span>Install ffmpeg</span></button></div></div>
+  </div>
+
+  <div class="cell"><h3>Empty list (Convert)</h3>
+    <div class="empty"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M4 6.835V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-.343" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M2 19a2 2 0 0 1 4 0v1a2 2 0 0 1-4 0v-4a6 6 0 0 1 12 0v4a2 2 0 0 1-4 0v-1a2 2 0 0 1 4 0" /> </svg><span>Add audio files to convert them — or drop them on this window.</span><button class="btn normal "><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M9 15h6" /> <path d="M12 18v-6" /> </svg><span>Add files…</span></button></div>
+  </div>
+  <div class="cell full"><h3>Player transport</h3><div class="player">
+    <div class="tkeys"><button class="tk on" aria-label="Shuffle"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m18 14 4 4-4 4" /> <path d="m18 2 4 4-4 4" /> <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /> <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /> <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /> </svg></button><button class="tk" aria-label="Previous"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z" /> <path d="M3 20V4" /> </svg></button><button class="tk play" aria-label="Play"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg></button><button class="tk" aria-label="Next"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21 4v16" /> <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z" /> </svg></button><button class="tk" aria-label="Repeat"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m17 2 4 4-4 4" /> <path d="M3 11v-1a4 4 0 0 1 4-4h14" /> <path d="m7 22-4-4 4-4" /> <path d="M21 13v1a4 4 0 0 1-4 4H3" /> </svg></button></div>
+    <div class="seek"><span>1:12</span><div class="track"><i style="width:38.9%"></i><b style="left:calc(38.9% - 4px)"></b></div><span>3:05</span></div>
+    <div class="vol"><svg class="i " aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /> </svg><div class="track"><i style="width:70%"></i><b style="left:calc(70% - 4px)"></b></div></div>
+  </div></div>
+</section>
+</body>
+</html>

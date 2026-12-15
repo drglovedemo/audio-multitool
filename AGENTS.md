@@ -17,7 +17,8 @@ rules here only.
   no overwrites, slow work in background jobs, fast start-up.
 - **Player and EQ** are built (roadmap phases 0–6). Keep `docs/player-roadmap.md` as the decision and measurement
   history; phase 7 extras only on the owner's request.
-- **Design:** follow ARCHITECTURE.md section 11 (details in `docs/design.md`).
+- **Design:** read `DESIGN.md` before any UI work ("Hi-fi silver", v.8.5.0; values only from `core/theme.py`).
+  Check UI with hidden screenshots (`python design/shots_qt.py`), never a window on the owner's screen.
 - **Line endings LF.** Python's `write_text` on Windows writes CRLF: write bytes instead.
 - **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q` (about 3 minutes on Windows).
   Known results and limitations: `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
