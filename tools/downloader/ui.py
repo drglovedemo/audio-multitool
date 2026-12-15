@@ -16,8 +16,9 @@ from core.details import add_details_action, add_details_key, show_details, tabl
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.flow import FlowRow
-from core.widgets import (CellProgress, EmptyHint, FoldButton, MenuButton, Segmented, SplitButton, button,
-                          fade_new_rows, label, open_folder, page, set_role, show_file, style_table)
+from core.widgets import (STATUS_ROLE, CellProgress, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
+                          Segmented, SplitButton, StatusDelegate, button, fade_new_rows, footer, label, open_folder, page,
+                          set_icon, set_role, show_file, style_table)
 
 from . import logic, texts
 from .album_ui import AlbumDialog
@@ -50,7 +51,7 @@ class LinkBox(QPlainTextEdit):
 
     def __init__(self, paste):
         super().__init__()
-        self.paste_button = button(texts.PASTE, paste, None, texts.PASTE_TIP)
+        self.paste_button = button(texts.PASTE, paste, None, texts.PASTE_TIP, icon='paste')
         self.paste_button.setParent(self)
         self.setViewportMargins(0, 0, self.paste_button.sizeHint().width() + 2 * self.GAP, 0)
         # a scroll bar appearing (many links) moves the viewport: Paste moves with it
@@ -93,9 +94,13 @@ class DownloaderTab(QWidget):
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
 
         opts = logic.options()
-        layout = QVBoxLayout(self)
+        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        page_box.setContentsMargins(0, 0, 0, 0)
+        page_box.setSpacing(0)
+        layout = QVBoxLayout()
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
+        page_box.addLayout(layout, 1)
         self.urls = LinkBox(self.paste)
         self.urls.setAccessibleName(texts.LINKS_NAME)
         self.urls.setPlaceholderText(texts.LINKS_PLACEHOLDER)
@@ -120,11 +125,12 @@ class DownloaderTab(QWidget):
         self.more_button = FoldButton(texts.MORE_OPTIONS, self.toggle_more, texts.MORE_OPTIONS_TIP)
         options.addWidget(self.more_button)
         options.add_stretch()
-        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
         options.addWidget(self.cancel_button)
         self.download = SplitButton(texts.DOWNLOAD, self.start, texts.DOWNLOAD_MENU_NAME)
         self.start_button = self.download.main
+        set_icon(self.start_button, 'downloader')
         self.download_arrow = self.download.arrow
         self.album_action = self.download_arrow.add_action(
             texts.ALBUM_ACTION, self.start_album, texts.ALBUM_ACTION_TIP)
@@ -144,13 +150,15 @@ class DownloaderTab(QWidget):
         self.playlist.setToolTip(texts.PLAYLIST_TIP)
         self.playlist.currentIndexChanged.connect(lambda: logic.save_options(playlist=self.playlist.currentData()))
         more.addWidget(self.playlist)
-        self.artwork_button = button(texts.ARTWORK_BUTTON, self.show_artwork, None, texts.ARTWORK_BUTTON_TIP)
+        self.artwork_button = button(texts.ARTWORK_BUTTON, self.show_artwork, None, texts.ARTWORK_BUTTON_TIP,
+                                     icon='image')
         more.addWidget(self.artwork_button)
         divider = QFrame()
         divider.setProperty('role', 'divider')
         divider.setFixedSize(1, 24)
         more.addWidget(divider)
-        self.update_button = button(texts.UPDATE_YTDLP, self.update_ytdlp, 'ghost', texts.UPDATE_YTDLP_TIP)
+        self.update_button = button(texts.UPDATE_YTDLP, self.update_ytdlp, 'ghost', texts.UPDATE_YTDLP_TIP,
+                                    icon='refresh')
         more.addWidget(self.update_button)
         layout.addWidget(self.more_panel)
         self._more_open = bool(opts['more_open'])
@@ -164,41 +172,46 @@ class DownloaderTab(QWidget):
         style_table(self.table)
         fade_new_rows(self.table)               # new downloads fade in, their progress bars too (v.8.2.0)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setItemDelegateForColumn(1, StatusDelegate(self.table))          # Failed / Done: icon + word
+        self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
-        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60), (PLAY_COLUMN, 64)):
+        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60), (PLAY_COLUMN, 84)):     # Play: icon + word
             self.table.setColumnWidth(column, width)
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, texts.LIST_EMPTY)
+        EmptyState(self.table, texts.LIST_EMPTY, 'downloader')
         layout.addWidget(self.table, 1)
 
-        # Under the list: Open folder ▾, Send to Library, the "again" buttons when there is something to retry or skip
-        # (they wrap onto another line when too wide), and Clear list on the right.
-        bottom = FlowRow()
+        # The bottom strip, behind a line: Open folder ▾, Send to Library, the "again" buttons when there is something
+        # to retry or skip (they wrap onto another line when too wide), and Clear list on the right.
+        strip, foot = footer()
+        bottom = FlowRow(spacing=6)
         self.folder_button = MenuButton(texts.OPEN_FOLDER, None, texts.OPEN_FOLDER_TIP, up=True)
         self.folder_button.add_action(texts.OUTPUT_FOLDER, self.open_results_folder, texts.OUTPUT_FOLDER_TIP)
         self.folder_button.add_action(texts.ALBUMS_FOLDER, self.open_albums, texts.ALBUMS_FOLDER_TIP)
         bottom.addWidget(self.folder_button)
-        self.send_button = button(texts.SEND_TO_LIBRARY, self.send_to_library, None, texts.SEND_TO_LIBRARY_TIP)
+        self.send_button = button(texts.SEND_TO_LIBRARY, self.send_to_library, None, texts.SEND_TO_LIBRARY_TIP,
+                                  icon='library')
         self.send_button.setEnabled(False)
         bottom.addWidget(self.send_button)
-        self.retry_button = button(texts.RETRY_FAILED, self.retry_failed, None, texts.RETRY_FAILED_TIP)
+        self.retry_button = button(texts.RETRY_FAILED, self.retry_failed, None, texts.RETRY_FAILED_TIP, icon='refresh')
         self.retry_button.setVisible(False)
         bottom.addWidget(self.retry_button)
-        self.force_button = button(texts.FORCE, self.force_download, None, texts.FORCE_TIP)
+        self.force_button = button(texts.FORCE, self.force_download, None, texts.FORCE_TIP, icon='downloader')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
         bottom.add_stretch()
-        self.clear_button = button(texts.CLEAR_LIST, self.clear_list, 'ghost', texts.CLEAR_LIST_TIP)
+        self.clear_button = button(texts.CLEAR_LIST, self.clear_list, 'ghost', texts.CLEAR_LIST_TIP, icon='clear')
         bottom.addWidget(self.clear_button)
-        layout.addLayout(bottom)
+        foot.addLayout(bottom)
         self.summary = label('', 'dim', wrap=True)              # its own line: a long summary never squeezes buttons
-        layout.addWidget(self.summary)
+        foot.addWidget(self.summary)
+        page_box.addWidget(strip)
         self._mode_changed()
 
         try:
@@ -410,7 +423,7 @@ class DownloaderTab(QWidget):
             return
         if self.table.cellWidget(row, PLAY_COLUMN) is None:
             play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
-                self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP)
+                self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP, icon='play')
             play.setAccessibleName(texts.PLAY_BUTTON_NAME.format(title=self.table.item(row, 0).text().strip(' ↳')))
             self.table.setCellWidget(row, PLAY_COLUMN, play)
 
@@ -615,6 +628,7 @@ class DownloaderTab(QWidget):
                 status.setText(texts.STATUS_CANCELLED)
                 status.setToolTip(texts.STATUS_CANCELLED)
                 status.setData(Qt.ItemDataRole.UserRole, texts.STATUS_CANCELLED)
+                status.setData(STATUS_ROLE, None)
                 bar = self.table.cellWidget(row, 2)
                 if bar is not None and bar.maximum() == 0:
                     bar.setRange(0, 100)            # stop the "busy" animation
@@ -662,6 +676,8 @@ class DownloaderTab(QWidget):
         self.table.item(row, 4).setText(item.eta)
         failed = bool(item.error)
         self.table.item(row, 1).setForeground(QColor(theme.ERROR) if failed else QColor(theme.TEXT))
+        self.table.item(row, 1).setData(STATUS_ROLE, 'failed' if failed else 'done' if item.status.startswith(
+            (texts.STATUS_DONE, texts.STATUS_DOWNLOADED)) else None)
         if url_row is not None and url_row != row:
             self._update_header(index, url_row, item.n_entries)
         if item.file:
@@ -724,6 +740,8 @@ class DownloaderTab(QWidget):
             bar.setValue(100)
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
+            status.setData(STATUS_ROLE, ('warning' if files else 'failed') if result.errors else 'done' if files
+                           else None)
             if result.kind == 'album' and files:
                 folder = files[0].parent
                 cell = self.table.item(row, 5)

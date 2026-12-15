@@ -46,6 +46,16 @@ A complete new look, "Hi-fi silver" (being rolled out page by page; this entry g
   icons instead of Windows' blue question mark.
 - A tool that cannot start now shows a clear red-outlined box saying so, with the technical details below it in an
   even-width font; in the sidebar it has a warning sign.
+- Library & Tags, Convert, BPM & Key and Download have the new look: icons on the buttons, each page's buttons in a
+  strip at the bottom behind a thin line, and an empty list shows a quiet picture with its hint.
+- Library & Tags: the tag editor sits under a thin line instead of in a box, with the field names lined up on the right
+  and small boxes for Track, Disc and Year. Where the selected songs differ, a box says "Several values". Only the
+  cells you changed are tinted, and the Status column says Unsaved (pencil), Saved (check) or Failed (triangle). Long
+  file names lose their middle, so the file type stays readable. The list starts with fewer columns (Album Artist,
+  Disc, Explicit and Cover are under Columns…; your own choice is kept).
+- Convert: each file's progress is a bar across its row with the percentage readable inside it; done, failed and
+  warning rows have an icon. BPM & Key: Camelot codes are bolder square chips. Download: Done and Failed rows have an
+  icon, the Play buttons in the list have one too.
 
 ## v.8.4.2 — 12 December 2026
 

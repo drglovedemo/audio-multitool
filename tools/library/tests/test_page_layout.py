@@ -1,6 +1,7 @@
 """The Library & Tags page's layout (redesign step 6): the shared toolbar, the tag tools on the editor's header line,
-"Editing N songs · N not saved yet", edited rows with an accent edge, Save buttons dimmed until there is something to
-save, one "Export for ▾" menu, the fields in two lined-up columns with the genre presets beside Genre."""
+"Editing N songs · N not saved yet", edited cells tinted and "Unsaved" with a pencil (v.8.5.0), Save buttons dimmed until
+there is something to save, one "Export for ▾" menu, the fields in two lined-up columns with the genre presets beside
+Genre."""
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor
@@ -96,23 +97,31 @@ def test_save_buttons_wake_up_only_when_there_is_something_to_save(loaded):
     assert tab.width() - saves.right() < 60 and tab.save_all_button.property('role') == 'primary'
 
 
-def test_an_edited_row_gets_the_accent_edge_and_the_warm_tint(qtbot, loaded):
+def test_an_edited_cell_gets_the_warm_tint_and_the_row_says_unsaved(qtbot, loaded):
+    """v.8.5.0 (style tile): only the edited cells are tinted, also while selected, and the Status column says
+    "Unsaved" with a pencil (no accent edge any more)."""
     tab = loaded
     select(tab, [1])
     edit_title(tab, 'Edited')
-    select(tab, [])
+    model = tab.model
+    track, plain = model.tracks[1], model.tracks[0]
+    title = ui.COLUMNS.index(next(c for c in ui.COLUMNS if c[0] == 'title'))
+    artist = ui.COLUMNS.index(next(c for c in ui.COLUMNS if c[0] == 'artist'))
+    background = Qt.ItemDataRole.BackgroundRole
+    assert model.data(model.index_of(track, title), background) == QColor(theme.CHANGED)
+    assert model.data(model.index_of(track, artist), background) is None          # not edited: not tinted
+    assert model.data(model.index_of(plain, title), background) is None
+    status = model.index_of(track, ui.STATUS_COLUMN)
+    assert model.data(status) == texts.STATUS_UNSAVED and model.data(status, ui.STATUS_ROLE) == 'unsaved'
+    assert model.data(model.index_of(plain, ui.STATUS_COLUMN), ui.STATUS_ROLE) is None
+    assert isinstance(tab.view.itemDelegateForColumn(ui.STATUS_COLUMN), ui.StatusDelegate)
     qtbot.wait(20)
-    image = tab.view.viewport().grab().toImage()
-    rows = [tab.view.visualRect(tab.model.index_of(t)) for t in tab.model.tracks]
-    edited, plain = rows[1], rows[0]
-    ratio = image.width() / tab.view.viewport().width()          # (screens with scaling)
-
-    def pixel(x, y):
-        return QColor(image.pixel(round(x * ratio), round(y * ratio)))
-    assert pixel(1, edited.center().y()).name() == QColor(theme.PRIMARY).name()
-    assert pixel(1, plain.center().y()).name() != QColor(theme.PRIMARY).name()
-    assert tab.model.data(tab.model.index_of(tab.model.tracks[1]), Qt.ItemDataRole.BackgroundRole) == \
-        QColor(theme.CHANGED)
+    image = tab.view.viewport().grab().toImage()          # selected, the edited cell keeps its tint
+    ratio = image.width() / tab.view.viewport().width()
+    cell = tab.view.visualRect(model.index_of(track, title))
+    # the cell's top-left corner: tint only, clear of the words (a Mac draws larger text off screen)
+    colour = QColor(image.pixel(round((cell.left() + 2) * ratio), round((cell.top() + 2) * ratio)))
+    assert colour.name() == QColor(theme.CHANGED).name()
 
 
 def test_one_export_for_menu_beside_play_and_send(loaded, monkeypatch):

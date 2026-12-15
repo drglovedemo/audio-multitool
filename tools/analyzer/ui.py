@@ -17,8 +17,8 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import (EmptyHint, TagDelegate, add_shortcut, button, fade_new_rows, label, open_folder, page,
-                          show_file)
+from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
+                          footer, label, open_folder, page, show_file)
 
 from . import logic, texts
 
@@ -44,6 +44,25 @@ class _Cell:
 
     def setData(self, role, value):
         self.song.setData(self.column, role, value)
+
+
+class CamelotDelegate(TagDelegate):
+    """A Camelot code as a square chip (style tile): semi-bold, on the panel shade with a 1 px outline. A code the
+    analysis is unsure of keeps its dim words (the row's colour)."""
+
+    def paint(self, painter, option, index):
+        from PySide6.QtGui import QFont, QFontMetrics
+        from PySide6.QtWidgets import QStyleOptionViewItem
+        opt = QStyleOptionViewItem(option)
+        font = QFont(option.font)
+        font.setWeight(QFont.Weight.DemiBold)
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 104)
+        opt.font = font
+        opt.fontMetrics = QFontMetrics(font)
+        painter.save()
+        painter.setFont(font)
+        super().paint(painter, opt, index)
+        painter.restore()
 
 
 class _Relay(QObject):
@@ -72,23 +91,29 @@ class AnalyzerTab(QWidget):
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
 
-        layout = QVBoxLayout(self)
+        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        page_box.setContentsMargins(0, 0, 0, 0)
+        page_box.setSpacing(0)
+        layout = QVBoxLayout()
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
-        top = FlowRow()                     # wraps on a narrow window (wider Windows text, UX-11)
-        self.add_files_button = button(texts.ADD_FILES, self.add_files)
+        page_box.addLayout(layout, 1)
+        top = FlowRow(spacing=6)            # wraps on a narrow window (wider Windows text, UX-11)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
         top.addWidget(self.add_folder_button)
-        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
+        top.addWidget(divider(vertical=True))
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
-        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
         top.add_stretch()                   # BPM range is a page setting: on the right (redesign step 6)
         range_pair = QWidget()                # the label and its menu stay together when the row wraps
         range_row = QHBoxLayout(range_pair)
         range_row.setContentsMargins(0, 0, 0, 0)
+        range_row.setSpacing(8)
         range_name = label(texts.RANGE_LABEL, 'dim')
         range_row.addWidget(range_name)
         self.range_box = QComboBox()
@@ -108,37 +133,43 @@ class AnalyzerTab(QWidget):
         self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
         self.columns = Columns(self.table, list(texts.COLUMNS), widths={BPM: 90, KEY: 120, CAMELOT: 90, NOTES: 220},
                                identity=(FILE,), key=('analyzer', 'hidden_columns'), keys=COLUMN_KEYS)
-        self.table.setItemDelegateForColumn(CAMELOT, TagDelegate(self.table))     # codes as small outlined tags
+        self.table.setItemDelegateForColumn(FILE, ElideMiddleDelegate(self.table))   # long names: …middle…
+        self.table.setItemDelegateForColumn(CAMELOT, CamelotDelegate(self.table))    # codes as small square chips
         fade_new_rows(self.table)                                                 # added songs fade in
         self.table.headerItem().setToolTip(CAMELOT, texts.CAMELOT_TIP)
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, texts.EMPTY_HINT)
+        EmptyState(self.table, texts.EMPTY_HINT, 'analyzer')
         layout.addWidget(self.table, 1)
 
-        actions = FlowRow(align='right')    # wraps on a narrow window; the status line sits under it
+        # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
+        strip, foot = footer()
+        actions = FlowRow(spacing=6)        # wraps on a narrow window
         # What Copy and CSV leave out, shown before they are used (UX-16); hidden when every song has a result.
         self.scope = label('', 'dim', wrap=True)
         self.scope.setVisible(False)
         layout.addWidget(self.scope)
         self.status = label('', 'dim')
         self.status.setWordWrap(True)
-        self.play_button = button(texts.PLAY, lambda: self.play_selected(True), 'ghost', texts.PLAY_TIP)
+        self.play_button = button(texts.PLAY, lambda: self.play_selected(True), None, texts.PLAY_TIP, icon='play')
         actions.addWidget(self.play_button)
-        actions.addWidget(button(texts.OPEN_FOLDER, self.open_reports_folder, 'ghost', texts.OPEN_FOLDER_TIP))
-        self.copy_button = button(texts.COPY, self.copy_results, 'ghost', texts.COPY_TIP)
+        actions.addWidget(button(texts.OPEN_FOLDER, self.open_reports_folder, None, texts.OPEN_FOLDER_TIP,
+                                 icon='folder_open'))
+        self.copy_button = button(texts.COPY, self.copy_results, None, texts.COPY_TIP, icon='copy')
         actions.addWidget(self.copy_button)
-        self.save_button = button(texts.SAVE, self.save_csv, 'ghost', texts.SAVE_TIP)
+        self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
         actions.addWidget(self.save_button)
-        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
+        actions.add_stretch()
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         actions.addWidget(self.cancel_button)
-        self.start_button = button(texts.ANALYZE, self.start, 'primary', texts.ANALYZE_TIP)
+        self.start_button = button(texts.ANALYZE, self.start, 'primary', texts.ANALYZE_TIP, icon='analyzer')
         self.table.itemSelectionChanged.connect(self._set_enabled)
         actions.addWidget(self.start_button)
-        layout.addLayout(actions)
-        layout.addWidget(self.status)
+        foot.addLayout(actions)
+        foot.addWidget(self.status)
+        page_box.addWidget(strip)
         self._set_enabled()
 
     # ----- state -----

@@ -94,7 +94,8 @@ def test_a_mixed_field_is_empty_says_so_and_changes_nothing_until_typed_in(qtbot
     first.original['artist'] = 'Someone Else'           # as if the files really differ
     select(tab, [first, second])
     box = tab.boxes['artist']
-    assert box.text() == '' and box.placeholderText() == 'Multiple values — unchanged'
+    assert box.text() == '' and box.placeholderText() == 'Several values'           # v.8.5.0: short, as in the tile
+    assert box.toolTip() == 'Multiple values — unchanged'
     assert 'multiple values' in box.accessibleName() and logic.KEEP_TEXT not in box.text()
     box.setFocus()
     tab.boxes['title'].setFocus()                       # focusing and leaving it changes nothing

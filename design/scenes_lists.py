@@ -1,0 +1,313 @@
+"""Screenshot scenes of the four list pages (Library & Tags, Convert, BPM & Key, Download) with real content: short
+tagged songs made with ffmpeg in the scene's temp folder, a selection, unsaved edits, a failed row, long names, a run
+in progress. Picked up by ``design/scenes.py``; run ``python design/shots_qt.py --only library-edits,...``.
+
+Development only: nothing here is imported by the app. Scenes never open a dialog (nobody could close it in the
+hidden window) and never touch the network: the Download rows are fed to the page the way its download thread does.
+"""
+from __future__ import annotations
+
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+# (file name, tags): the Library's songs, as in the style tile
+KHRUANGBIN = {'artist': 'Khruangbin', 'album': 'Con Todo El Mundo', 'date': '2018', 'genre': 'Psychedelic Soul'}
+BONOBO = {'artist': 'Bonobo', 'album': 'Migration', 'date': '2017', 'genre': 'Electronic'}
+NUJABES = {'artist': 'Nujabes', 'album': 'Modal Soul', 'date': '2005', 'genre': 'Hip Hop'}
+LONG_NAME = 'Khruangbin & Leon Bridges - Texas Sun (Official Visualizer) [HQ Audio Remaster 2020].m4a'
+SONGS = [
+    ('01 Como Me Quieres.flac', dict(KHRUANGBIN, title='Cómo Me Quieres', track='1')),
+    ('02 Lady and Man.flac', dict(KHRUANGBIN, title='Lady and Man', track='2')),
+    ('03 Maria Tambien.flac', dict(KHRUANGBIN, title='Maria También', track='3')),
+    ('04 Evan Finds the Third Room.flac', dict(KHRUANGBIN, title='Evan Finds the Third Room', track='4')),
+    ('05 Shades of Man.flac', dict(KHRUANGBIN, title='Shades of Man', track='5')),
+    ('06 Rules.flac', dict(KHRUANGBIN, title='Rules', track='6')),
+    ('Bonobo - 02 Break Apart.flac', dict(BONOBO, title='Break Apart', track='2')),
+    ('Bonobo - 04 Kerala.flac', dict(BONOBO, title='Kerala', track='4')),
+    (LONG_NAME, {'title': 'Texas Sun', 'artist': 'Khruangbin & Leon Bridges', 'album': 'Texas Sun', 'track': '1',
+                 'date': '2020', 'genre': 'Soul'}),
+    ('Nujabes - 01 Feather.mp3', dict(NUJABES, title='Feather', track='1')),
+    ('Nujabes - 05 Luv(sic) Part 3.mp3', dict(NUJABES, title='Luv(sic) Part 3', track='5')),
+    ('Unknown - track_0042.m4a', {}),
+]
+FORMATS = {'flac': ['-c:a', 'flac'], 'mp3': ['-c:a', 'libmp3lame', '-b:a', '128k'], 'm4a': ['-c:a', 'aac', '-b:a', '96k']}
+
+
+# ---------- helpers ----------
+
+def ffmpeg(*args):
+    subprocess.run([shutil.which('ffmpeg'), '-hide_banner', '-v', 'error', '-nostdin', '-y', *map(str, args)],
+                   check=True, capture_output=True, creationflags=NO_WINDOW)
+
+
+def songs(temp: Path) -> list[Path]:
+    """The scene songs (1 s tones with their tags), made once per run."""
+    folder = temp / 'Music'
+    folder.mkdir(exist_ok=True)
+    made = []
+    for number, (name, tags) in enumerate(SONGS):
+        path = folder / name
+        if not path.exists():
+            meta = [arg for key, value in tags.items() for arg in ('-metadata', f'{key}={value}')]
+            ffmpeg('-f', 'lavfi', '-i', f'sine=frequency={220 + 40 * number}:sample_rate=44100:duration=1', '-ac', 2,
+                   *meta, *FORMATS[path.suffix.lstrip('.')], path)
+        made.append(path)
+    return made
+
+
+def cover(temp: Path) -> bytes:
+    """A square picture for the cover preview (a dark green to ink gradient)."""
+    from core.theme import PALETTE
+    teal, ink = (PALETTE[key].replace('#', '0x') for key in ('teal', 'text'))
+    path = temp / 'cover.jpg'
+    if not path.exists():
+        try:
+            ffmpeg('-f', 'lavfi', '-i', f'gradients=s=300x300:c0={teal}:c1={ink}:x0=0:y0=0:x1=300:y1=300',
+                   '-frames:v', 1, path)
+        except subprocess.CalledProcessError:
+            ffmpeg('-f', 'lavfi', '-i', f'color=c={teal}:s=300x300', '-frames:v', 1, path)
+    return path.read_bytes()
+
+
+def wait(condition, seconds: float = 30.0):
+    from PySide6.QtWidgets import QApplication
+    end = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > end:
+            raise TimeoutError('scene did not get ready')
+        QApplication.processEvents()
+        time.sleep(0.02)
+
+
+# ---------- Library & Tags ----------
+
+def _library(window, temp):
+    tab = window.tool_widgets['library']
+    window.show_tool('library')
+    tab.set_busy(False)
+    tab.can_close = lambda: True                    # the pretend edits must not ask "Close anyway?" at the end
+    if len(tab.model.tracks) != len(SONGS):
+        tab.model.remove(list(tab.model.tracks))
+        tab.load(songs(temp))
+        wait(lambda: not tab.busy())
+    for track in tab.model.tracks:
+        track.revert()
+        track.status = ''
+    return tab
+
+
+def _select(tab, rows):
+    from PySide6.QtCore import QItemSelection, QItemSelectionModel
+    from tools.library.ui import COLUMNS
+    selection = QItemSelection()
+    for row in rows:
+        index = tab.model.index_of(tab.model.tracks[row])
+        selection.select(index, index.siblingAtColumn(len(COLUMNS) - 1))
+    tab.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect
+                                     | QItemSelectionModel.SelectionFlag.Rows)
+    tab.update_editor()
+
+
+def _edit(tab, rows, key, text):
+    _select(tab, rows)
+    tab.boxes[key].setText(text)
+    tab.field_edited(key, text)
+
+
+def library_edits(window, temp):
+    """Rows, three selected, unsaved edits on two of them, one saved, one failed, a long file name."""
+    from tools.library import texts
+    tab = _library(window, temp)
+    _edit(tab, [10], 'title', 'Luv(sic) Pt. 3')
+    _edit(tab, [9, 10], 'genre', 'Jazz Hop')
+    tab.model.tracks[7].status = texts.STATUS_SAVED
+    tab.model.tracks[11].status = texts.STATUS_FAILED
+    tab.refresh()
+    _select(tab, [8, 9, 10])
+    tab.view.scrollToBottom()
+    tab.status.setText('Read 12 songs. 12 in the list.')
+
+
+def library_one(window, temp):
+    """One song selected, with a new cover waiting to be saved."""
+    from tools.library import logic
+    tab = _library(window, temp)
+    _select(tab, [7])
+    logic.set_cover([tab.model.tracks[7]], cover(temp))
+    tab.refresh()
+    tab.update_editor()
+
+
+def library_saving(window, temp):
+    """Saving in progress: the editor and the tools are greyed out, Cancel shows."""
+    from tools.library import texts
+    tab = _library(window, temp)
+    _edit(tab, [0, 1, 2, 3, 4, 5], 'album', 'Con Todo El Mundo (Deluxe)')
+    _select(tab, [0, 1, 2, 3, 4, 5])
+    tab.set_busy(True)
+    tab.status.setText(texts.SAVING.format(count=6))
+
+
+# ---------- Convert ----------
+
+def _converter(window, temp):
+    tab = window.tool_widgets['converter']
+    window.show_tool('converter')
+    wait(lambda: tab.engine is not None)
+    tab._set_busy(False)                            # (an earlier scene may have left a pretend run going)
+    if len(tab.items) != 6:
+        tab.clear_list()
+        tab.load(songs(temp)[1:6] + [songs(temp)[8]])
+        wait(lambda: not tab.busy() and len(tab.items) == 6)
+    return tab
+
+
+def convert_running(window, temp):
+    """A run in progress: one done, one converting, one waiting, one failed; Cancel shows."""
+    from core.widgets import PROGRESS_ROLE
+    from tools.converter import texts
+    from tools.converter.ui import STATUS
+    tab = _converter(window, temp)
+    for row in range(len(tab.items)):
+        tab._song(row).setData(STATUS, PROGRESS_ROLE, None)
+    tab._row_status(0, texts.STATUS_DONE_AS.format(name='02 Lady and Man.mp3'))
+    tab._row_status(1, texts.STATUS_CONVERTING_PERCENT.format(percent=45))
+    tab._row_status(2, texts.STATUS_WAITING)
+    tab._row_status(3, texts.STATUS_FAILED_WITH.format(error='the audio stream could not be read'))
+    tab._row_status(4, texts.STATUS_WAITING)
+    tab._row_status(5, texts.STATUS_CONVERTING_PERCENT.format(percent=12))
+    tab.table.songs()[1].setSelected(True)
+    tab._set_busy(True)
+    tab._say(texts.CONVERTING_FILES.format(count=5))
+
+
+def convert_done(window, temp):
+    """After a run: done rows, a warning, a failure; Play and Send wake up."""
+    from core.widgets import PROGRESS_ROLE
+    from tools.converter import texts
+    from tools.converter.ui import STATUS
+    tab = _converter(window, temp)
+    names = ['02 Lady and Man.mp3', '03 Maria Tambien.mp3', '04 Evan Finds the Third Room.mp3',
+             '05 Shades of Man.mp3', '06 Rules.mp3', 'Texas Sun.mp3']
+    for row, name in enumerate(names):
+        tab._song(row).setData(STATUS, PROGRESS_ROLE, None)
+        tab._row_status(row, texts.STATUS_DONE_AS.format(name=name))
+    tab._row_status(2, texts.STATUS_WARNING_AS.format(name=names[2], warnings='the cover was left out'))
+    tab._row_status(4, texts.STATUS_FAILED_WITH.format(error='disk full'))
+    for item in tab.items:
+        item.output = item.path                     # as if made: Play and Send count them
+    tab._update_result_buttons()
+    tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
+
+
+# ---------- BPM & Key ----------
+
+BPM_ROWS = [('Khruangbin - Maria También.flac', 98.0, 'A minor', '8A', True),
+            ('Khruangbin - Evan Finds the Third Room.flac', 112.0, 'C major', '8B', True),
+            ('Bonobo - Kerala.flac', 122.0, 'E minor', '9A', True),
+            ('Bonobo - Break Apart.flac', 84.0, 'F♯ minor', '11A', False),
+            ('Nujabes - Feather.mp3', 89.5, 'D minor', '7A', True),
+            ('Nujabes - Luv(sic) Part 3.mp3', None, None, None, True),
+            (LONG_NAME, 117.0, 'G major', '9B', True),
+            ('Unknown - track_0042.m4a', None, None, None, True)]
+
+
+def bpm_key(window, temp):
+    """Results with Camelot chips, an unsure tempo, one song waiting, one failed, a selection."""
+    from tools.analyzer import logic, texts
+    tab = window.tool_widgets['analyzer']
+    window.show_tool('analyzer')
+    tab._set_busy(False)
+    tab.clear_list()
+    folder = temp / 'Analyze'
+    folder.mkdir(exist_ok=True)
+    paths = []
+    for name, *_ in BPM_ROWS:
+        (folder / name).write_bytes(b'RIFF')
+        paths.append(folder / name)
+    tab.analyze = lambda ids: None                  # rows only: the results below are made up
+    tab.load(paths)
+    wait(lambda: not tab.busy() and len(tab.entries) == len(BPM_ROWS))
+    del tab.analyze
+    entries = list(tab.entries.values())
+    tab._queued = {entries[5].id}
+    for entry, (_name, bpm, key, code, sure) in zip(entries, BPM_ROWS):
+        if entry is entries[-1]:
+            tab._show_result(entry.id, RuntimeError('The audio could not be read: the file is damaged.'))
+        elif bpm is not None:
+            tab._show_result(entry.id, logic.Result(entry.path, bpm=bpm, bpm_alternative=None if sure else bpm * 2,
+                                                    beat_strength=0.9 if sure else 0.3, key=key, camelot=code,
+                                                    key_score=0.9, key_margin=0.9 if sure else 0.05))
+    tab._queued = {entries[5].id}
+    tab._refresh_rows({entries[5].id})
+    tab.table.songs()[2].setSelected(True)
+    tab.status.setText(texts.ANALYZED.format(count=6) + texts.ANALYZED_FAILED.format(count=1))
+
+
+# ---------- Download ----------
+
+def _downloader(window):
+    tab = window.tool_widgets['downloader']
+    window.show_tool('downloader')
+    tab._set_busy(False)
+    tab.clear_list()
+    tab.urls.clear()
+    return tab
+
+
+def download_links(window, temp):
+    """Links pasted, nothing downloaded yet."""
+    tab = _downloader(window)
+    tab.urls.setPlainText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A\n'
+                          'https://soundcloud.com/bonobo/kerala\n'
+                          'https://nujabes.bandcamp.com/album/modal-soul')
+
+
+def download_running(window, temp):
+    """A playlist half-way, a song done, one failed, one waiting; Cancel shows."""
+    from tools.downloader import logic, texts
+    tab = _downloader(window)
+    made = songs(temp)
+    links = ['https://www.youtube.com/playlist?list=PLkhruangbin-con-todo-el-mundo',
+             'https://soundcloud.com/bonobo/kerala',
+             'https://www.youtube.com/watch?v=private-video',
+             'https://nujabes.bandcamp.com/track/feather']
+    base = len(tab.batch_urls)
+    tab.batch_urls.extend(links)
+    tab.batch_kinds.extend(['download'] * len(links))
+    for offset, url in enumerate(links):
+        tab.url_rows[base + offset] = tab._add_row(url, texts.STATUS_WAITING, bold=True)
+    playlist = [('Cómo Me Quieres', 100, made[0]), ('Lady and Man', 100, made[1]), ('Maria También', 64, None),
+                ('Evan Finds the Third Room', 0, None)]
+    for number, (title, progress, file) in enumerate(playlist, 1):
+        done = progress == 100
+        tab._on_item(base, f'k{number}', logic.Item(
+            id=f'k{number}', title=title, playlist_index=number, n_entries=6, progress=progress,
+            status=texts.STATUS_DONE if done else texts.STATUS_DOWNLOADING if progress else texts.STATUS_WAITING,
+            speed='' if done or not progress else '2.4 MiB/s', eta='' if done or not progress else '0:07',
+            file=str(file) if file else ''))
+    tab._on_item(base + 1, 'b1', logic.Item(id='b1', title='Bonobo - Kerala', status=texts.STATUS_DONE, progress=100,
+                                           file=str(made[7])))
+    tab._on_url_done(base + 1, logic.Result(links[1], files=[made[7]]))
+    tab._on_item(base + 2, 'x1', logic.Item(id='x1', title=links[2], status=texts.STATUS_FAILED, progress=0,
+                                           error='Failed: this video is private'))
+    tab._on_url_done(base + 2, logic.Result(links[2], errors=['This video is private.']))
+    tab.table.selectRow(tab.url_rows[base + 1])
+    tab._set_busy(True)
+    tab._say(texts.MSG_DOWNLOADING)
+
+
+SCENES = {
+    'library-edits': library_edits,
+    'library-one': library_one,
+    'library-saving': library_saving,
+    'convert-running': convert_running,
+    'convert-done': convert_done,
+    'bpm-key-results': bpm_key,
+    'download-links': download_links,
+    'download-running': download_running,
+}

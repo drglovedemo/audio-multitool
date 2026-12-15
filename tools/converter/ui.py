@@ -15,8 +15,8 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
-from core.widgets import (PROGRESS_ROLE, EmptyHint, ProgressCellDelegate, add_shortcut, button, fade_new_rows, label,
-                          open_folder, page, set_role, show_file)
+from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
+                          button, divider, fade_new_rows, footer, label, open_folder, page, set_role, show_file)
 
 from . import logic, texts
 
@@ -44,25 +44,31 @@ class ConverterTab(QWidget):
         self.relay.output.connect(self._output_made)
         opts = logic.options()
 
-        layout = QVBoxLayout(self)
+        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        page_box.setContentsMargins(0, 0, 0, 0)
+        page_box.setSpacing(0)
+        layout = QVBoxLayout()
         layout.setContentsMargins(28, 8, 28, 16)
         layout.setSpacing(12)
-        top = FlowRow()                     # wraps on a narrow window (wider Windows text, UX-11)
-        self.add_files_button = button(texts.ADD_FILES, self.add_files)
+        page_box.addLayout(layout, 1)
+        top = FlowRow(spacing=6)            # wraps on a narrow window (wider Windows text, UX-11)
+        self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
-        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder)
+        self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
         top.addWidget(self.add_folder_button)
-        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP)
+        top.addWidget(divider(vertical=True))
+        self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
-        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP)
+        self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
         top.add_stretch()                   # the page's own tool, quiet on the right (redesign step 6)
-        top.addWidget(button(texts.CAPABILITIES, self.show_capabilities, 'ghost', texts.CAPABILITIES_TIP))
+        top.addWidget(button(texts.CAPABILITIES, self.show_capabilities, 'ghost', texts.CAPABILITIES_TIP, icon='info'))
         layout.addLayout(top)
 
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
-        self.table.setItemDelegateForColumn(STATUS, ProgressCellDelegate(self.table))     # each row's own thin bar
+        self.table.setItemDelegateForColumn(0, ElideMiddleDelegate(self.table))           # long names: …middle…
+        self.table.setItemDelegateForColumn(STATUS, StatusDelegate(self.table))    # each row's own bar, with its words
         fade_new_rows(self.table)                                                         # added files fade in
         self.columns = Columns(self.table, list(texts.COLUMNS), widths={1: 260, STATUS: 240}, identity=(0,),
                                key=('converter', 'hidden_columns'), keys=COLUMN_KEYS)      # Status: room for its text and bar
@@ -71,7 +77,7 @@ class ConverterTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
-        EmptyHint(self.table, texts.EMPTY_HINT)
+        EmptyState(self.table, texts.EMPTY_HINT, 'file_audio')
         layout.addWidget(self.table, 1)
 
         self.stream_row = QWidget()
@@ -92,13 +98,13 @@ class ConverterTab(QWidget):
         # UX-15: the preset and the controls that apply to it; the encoder, container and extension only under
         # "Advanced options" (shown with the Advanced preset). Each label sits with its control in a row that wraps,
         # so nothing is cut off on a small window. Redesign step 6: one labelled strip ("Convert to", then the rest
-        # with dim names), not a titled box around a box.
+        # with dim names), not a titled box around a box. v.8.5.0: no box at all, a line above it (style tile).
         box = QFrame()
-        box.setProperty('role', 'panel')
+        box.setObjectName('FormatStrip')
         box.setAccessibleName(texts.FORMAT_NAME)
         self.form = box
         form = QVBoxLayout(box)
-        form.setContentsMargins(12, 10, 12, 10)
+        form.setContentsMargins(0, 4, 0, 0)
         form.setSpacing(8)
         self.preset = QComboBox()
         self.preset.setMinimumWidth(170)
@@ -162,6 +168,7 @@ class ConverterTab(QWidget):
         self.note.setVisible(False)
         form.addWidget(self.note)
         self.preset.setToolTip(texts.PRESET_TIP)
+        layout.addWidget(divider())
         layout.addWidget(box)
         self.preset.activated.connect(self._preset_changed)
         self.encoder.activated.connect(self._encoder_changed)
@@ -173,26 +180,32 @@ class ConverterTab(QWidget):
             edit.textEdited.connect(self._form_changed)
         self._saved_choice = opts
 
-        actions = FlowRow(align='right')    # wraps on a narrow window; the status line sits under it
+        # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
+        strip, foot = footer()
+        actions = FlowRow(spacing=6)        # wraps on a narrow window
         self.status = label(texts.STATUS_CHECKING, 'dim')
         self.status.setWordWrap(True)
-        self.recheck_button = button(texts.RECHECK, lambda: self.discover(refresh=True), None, texts.RECHECK_TIP)
-        self.recheck_button.setVisible(False)
-        actions.addWidget(self.recheck_button)
-        actions.addWidget(button(texts.OPEN_FOLDER, self.open_results_folder, 'ghost', texts.OPEN_FOLDER_TIP))
-        self.play_button = button(texts.PLAY, lambda: self.play_outputs(True), 'ghost', texts.PLAY_TIP)
+        actions.addWidget(button(texts.OPEN_FOLDER, self.open_results_folder, None, texts.OPEN_FOLDER_TIP,
+                                 icon='folder_open'))
+        self.play_button = button(texts.PLAY, lambda: self.play_outputs(True), None, texts.PLAY_TIP, icon='play')
         self.play_button.setEnabled(False)
         actions.addWidget(self.play_button)
-        self.send_button = button(texts.SEND_ALL, self.send_to_library, 'ghost', texts.SEND_TIP)
+        self.send_button = button(texts.SEND_ALL, self.send_to_library, None, texts.SEND_TIP, icon='library')
         self.send_button.setEnabled(False)
         actions.addWidget(self.send_button)
-        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger')
+        actions.add_stretch()
+        self.recheck_button = button(texts.RECHECK, lambda: self.discover(refresh=True), None, texts.RECHECK_TIP,
+                                     icon='refresh')
+        self.recheck_button.setVisible(False)
+        actions.addWidget(self.recheck_button)
+        self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
         actions.addWidget(self.cancel_button)
-        self.start_button = button(texts.CONVERT, self.start, 'primary', texts.CONVERT_TIP)
+        self.start_button = button(texts.CONVERT, self.start, 'primary', texts.CONVERT_TIP, icon='converter')
         actions.addWidget(self.start_button)
-        layout.addLayout(actions)
-        layout.addWidget(self.status)
+        foot.addLayout(actions)
+        foot.addWidget(self.status)
+        page_box.addWidget(strip)
 
         self._set_enabled()
         self.discover()
@@ -595,6 +608,7 @@ class ConverterTab(QWidget):
             self._song(row).setText(2, texts.STATUS_WAITING)
             self._song(row).setForeground(2, QColor(theme.TEXT))
             self._song(row).setData(STATUS, PROGRESS_ROLE, 0)
+            self._song(row).setData(STATUS, STATUS_ROLE, None)
         self.running = items
         self.job = self.ctx.jobs.submit(texts.JOB_CONVERT.format(count=len(items), extension=settings.extension.upper()), 'Convert',
                                         work, on_done=self._converted)
@@ -610,6 +624,17 @@ class ConverterTab(QWidget):
         if text.startswith(texts.STATUS_CONVERTING):
             number = text.removeprefix(texts.STATUS_CONVERTING).strip().rstrip('%')
             return float(number) if number.replace('.', '', 1).isdigit() else (before or 0)
+        return None
+
+    @staticmethod
+    def _kind(text: str) -> str | None:
+        """A row's status look (``core.widgets.STATUS_LOOKS``): an icon and its colour beside the words."""
+        if text.startswith(texts.STATUS_FAILED):
+            return 'failed'
+        if text.startswith(texts.STATUS_WARNING):
+            return 'warning'
+        if text.startswith(texts.STATUS_DONE):
+            return 'done'
         return None
 
     @staticmethod
@@ -629,6 +654,7 @@ class ConverterTab(QWidget):
             song.setText(2, text)
             song.setToolTip(2, text)
             song.setData(STATUS, PROGRESS_ROLE, self._progress(text, song.data(STATUS, PROGRESS_ROLE)))
+            song.setData(STATUS, STATUS_ROLE, self._kind(text))
             if text.startswith(texts.STATUS_FAILED):
                 song.setForeground(2, QColor(theme.ERROR))
             elif text.startswith(texts.STATUS_WARNING):
