@@ -4,7 +4,10 @@ version details. Plain Python, read by ``audio_multitool.spec`` and ``build.py``
 """
 from __future__ import annotations
 
+import os
 import re
+import sys
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,6 +27,20 @@ EXCLUDES = ['tkinter', '_tkinter', 'pytest', '_pytest', 'pytestqt', 'packager', 
 LICENCE_FILES = ('LICENSE', 'THIRD-PARTY-NOTICES.md')
 
 
+# Libraries inside the packaged app whose own licence text must travel with it (BSD, GPL and Qt's terms all ask for it).
+# Names as pip knows them. PyInstaller is the build tool, but its start-up program is in every build.
+LICENCE_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboken6', 'mutagen', 'numpy', 'scipy',
+                     'pyinstaller')
+# What counts as a licence text in a package's ``*.dist-info`` folder (anything inside ``licenses/`` counts too).
+_LICENCE_NAME = re.compile(r'^(licen[cs]e|copying|notice|authors)', re.IGNORECASE)
+_METADATA_FILES = ('METADATA',)    # names the package's licence in one line; small, so it goes along
+PYTHON_LICENCE_FOLDER = 'licenses/python'
+
+
+class LicenceMissing(RuntimeError):
+    """A library's licence text cannot be found: the build must stop rather than ship a download without it."""
+
+
 FONTS = ROOT / 'assets' / 'fonts'           # the app's own fonts and their OFL licences (core/fonts.py, v.8.5.0)
 ICONS_FOLDER = ROOT / 'assets' / 'icons'    # image files the style sheet needs (core/theme.py ICON_FOLDER)
 
@@ -32,6 +49,63 @@ def licence_datas() -> list[tuple[str, str]]:
     """PyInstaller ``datas`` entries: (file, folder inside the app). The licence files, then the fonts with their
     licences (core/fonts.py finds them at ``assets/fonts`` beside the app's code)."""
     return [(str(ROOT / name), '.') for name in LICENCE_FILES] + font_datas()
+
+
+def library_licence_datas(names: tuple[str, ...] = LICENCE_LIBRARIES) -> list[tuple[str, str]]:
+    """PyInstaller ``datas`` entries for each library's ``*.dist-info`` licence files (and its METADATA), placed in the
+    same ``<name>-<version>.dist-info`` folder inside the app, plus Python's own licence. Raises ``LicenceMissing`` when a
+    library is not installed or carries no licence file: a download must never lack one (v.8.5.1, audit N1)."""
+    datas: list[tuple[str, str]] = []
+    for name in names:
+        try:
+            dist = metadata.distribution(name)
+        except metadata.PackageNotFoundError:
+            raise LicenceMissing(f'{name} is not installed, so its licence text cannot be packaged.') from None
+        found = False
+        for entry in dist.files or []:
+            parts = entry.parts
+            if not parts[0].endswith('.dist-info') or len(parts) < 2:
+                continue
+            is_licence = parts[1] == 'licenses' or (len(parts) == 2 and bool(_LICENCE_NAME.match(entry.name)))
+            if not (is_licence or (len(parts) == 2 and entry.name in _METADATA_FILES)):
+                continue
+            found = found or is_licence
+            datas.append((str(dist.locate_file(entry)), entry.parent.as_posix()))
+        if not found:
+            raise LicenceMissing(f'{name} {dist.version} carries no licence file in its dist-info folder.')
+    return datas + [python_licence_data()]
+
+
+def python_licence_file() -> Path:
+    """Python's own licence text, found where Python's ``license()`` looks: next to the standard library or one folder
+    above it (Windows: the install folder; Mac and Linux builds: the library folder)."""
+    library = Path(os.__file__).resolve().parent
+    for folder in (library.parent, library, Path(sys.base_prefix)):
+        for name in ('LICENSE.txt', 'LICENSE', 'license.txt'):
+            if (folder / name).is_file():
+                return folder / name
+    raise LicenceMissing(f'Python\'s own licence text was not found beside its standard library ({library}).')
+
+
+def python_licence_data() -> tuple[str, str]:
+    return str(python_licence_file()), PYTHON_LICENCE_FOLDER
+
+
+def built_licence_problems(folder: Path) -> list[str]:
+    """What is missing from a finished build's data folder (Windows: ``_internal``; Mac: ``Contents/Resources``): the
+    app's own licence files, each library's ``*.dist-info`` licence text and Python's. Empty when all is there.
+    ``packager/build.py`` stops the build on any entry."""
+    missing = [name for name in LICENCE_FILES if not (folder / name).is_file()]
+    if not (folder / PYTHON_LICENCE_FOLDER).is_dir() or not any((folder / PYTHON_LICENCE_FOLDER).iterdir()):
+        missing.append(f'{PYTHON_LICENCE_FOLDER}/ (Python\'s licence)')
+    for name in LICENCE_LIBRARIES:
+        key = re.sub(r'[-_.]+', '_', name).lower()
+        infos = [d for d in folder.glob('*.dist-info') if re.sub(r'[-_.]+', '_', d.name).lower().startswith(key + '_')
+                 and d.name[len(name) + 1:len(name) + 2].isdigit()]
+        if not any(f.is_file() and (_LICENCE_NAME.match(f.name) or 'licenses' in f.relative_to(d).parts)
+                   for d in infos for f in d.rglob('*')):
+            missing.append(f'{name} (no licence text in its *.dist-info folder)')
+    return missing
 
 
 def font_datas() -> list[tuple[str, str]]:

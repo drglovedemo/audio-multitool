@@ -210,3 +210,80 @@ def test_the_fonts_and_their_licences_go_into_the_packaged_app():
     assert all((recipe.ICONS_FOLDER / name).is_file() and name in theme.QSS for name in arrows)
     notices = (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
     assert all(name in notices for name in ('Schibsted Grotesk', 'Doto', 'Red Hat Mono', 'Lucide'))
+
+
+# ----- every shipped library's licence text (v.8.5.1, audit N1) -----
+def test_every_library_the_app_needs_is_in_the_licence_list():
+    """A library added to requirements.txt must get its licence text packaged (and a line in the notices)."""
+    from packager import recipe
+    listed = {canonicalize_name(name) for name in recipe.LICENCE_LIBRARIES}
+    needed = {canonicalize_name(Requirement(line).name) for line in requirement_lines(ROOT / 'requirements.txt')}
+    needed -= {'pytest', 'pytest-qt'}                                  # tests only, not in the app
+    assert needed <= listed, needed - listed
+    assert {'pyside6-essentials', 'pyside6-addons', 'shiboken6', 'pyinstaller'} <= listed   # what PySide6 pulls in
+    notices = (ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
+    assert all(word in notices for word in ('PySide6', 'mutagen', 'numpy', 'scipy', 'PyInstaller', 'dist-info'))
+    spec = (ROOT / 'packager' / 'audio_multitool.spec').read_text(encoding='utf-8')
+    assert 'recipe.library_licence_datas()' in spec
+    assert 'built_licence_problems' in (ROOT / 'packager' / 'build.py').read_text(encoding='utf-8')
+
+
+def test_the_recipe_collects_a_licence_text_for_every_installed_library():
+    """PyInstaller itself is only on the build machine, so it is left out here; GitHub's Build run covers it."""
+    from packager import recipe
+    names = tuple(name for name in recipe.LICENCE_LIBRARIES if name != 'pyinstaller')
+    datas = recipe.library_licence_datas(names)
+    for name in names:
+        key = canonicalize_name(name).replace('-', '_')
+        mine = [(Path(src), dest) for src, dest in datas
+                if dest.split('/')[0].lower().replace('-', '_').startswith(key + '_')
+                and dest.split('/')[0].endswith('.dist-info')]
+        assert any(src.is_file() and (src.name.lower().startswith(('licen', 'copying')) or 'licenses' in dest)
+                   for src, dest in mine), f'{name}: no licence text collected'
+    assert all(Path(src).is_file() for src, dest in datas)
+    assert 'Python Software Foundation' in Path(datas[-1][0]).read_text(encoding='utf-8', errors='replace')
+    assert datas[-1][1] == recipe.PYTHON_LICENCE_FOLDER
+
+
+def test_the_recipe_refuses_a_library_without_a_licence_text(monkeypatch):
+    """The build must stop, not ship a download without the text."""
+    from importlib import metadata
+    from packager import recipe
+    with pytest.raises(recipe.LicenceMissing, match='not installed'):
+        recipe.library_licence_datas(('no-such-library-xyz',))
+
+    class NoLicence:
+        version = '1.0'
+        files = [metadata.PackagePath('thing-1.0.dist-info/METADATA'), metadata.PackagePath('thing-1.0.dist-info/RECORD')]
+
+        def locate_file(self, entry):
+            return Path('nowhere') / entry
+    monkeypatch.setattr(metadata, 'distribution', lambda name: NoLicence())
+    with pytest.raises(recipe.LicenceMissing, match='no licence file'):
+        recipe.library_licence_datas(('thing',))
+
+
+def test_a_finished_build_is_checked_for_its_licence_files(tmp_path):
+    """What ``packager/build.py`` runs on the built folder: the app's licence files, Python's, one per library."""
+    from packager import recipe
+    folder = tmp_path / 'data'
+    assert len(recipe.built_licence_problems(folder)) == 2 + 1 + len(recipe.LICENCE_LIBRARIES)
+    for name in recipe.LICENCE_FILES:
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b'x')
+    (folder / recipe.PYTHON_LICENCE_FOLDER).mkdir(parents=True)
+    (folder / recipe.PYTHON_LICENCE_FOLDER / 'LICENSE.txt').write_bytes(b'x')
+    for name in recipe.LICENCE_LIBRARIES:
+        info = folder / f'{name.lower()}-1.2.3.dist-info'
+        (info / 'licenses').mkdir(parents=True)
+        (info / 'licenses' / 'LICENSE').write_bytes(b'x')
+    assert recipe.built_licence_problems(folder) == []
+    for found in (folder / 'scipy-1.2.3.dist-info' / 'licenses' / 'LICENSE', ):
+        found.unlink()
+    assert [m.split(' ')[0] for m in recipe.built_licence_problems(folder)] == ['scipy']
+    # PySide6's own folder is not taken for PySide6_Essentials' or the other way round
+    (folder / 'scipy-1.2.3.dist-info' / 'licenses' / 'LICENSE').write_bytes(b'x')
+    for gone in ('pyside6-1.2.3.dist-info', ):
+        import shutil
+        shutil.rmtree(folder / gone)
+    assert [m.split(' ')[0] for m in recipe.built_licence_problems(folder)] == ['PySide6']
