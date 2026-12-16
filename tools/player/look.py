@@ -27,7 +27,7 @@ ICON = 18                   # px: the transport icons
 
 
 def __getattr__(name: str):
-    if name == 'TEAL':          # "playing" and "on": never amber (read live: it follows the theme)
+    if name.lower() == 'teal':          # "playing" and "on": never amber (read live: it follows the theme)
         return P['teal']
     raise AttributeError(name)
 
