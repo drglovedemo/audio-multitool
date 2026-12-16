@@ -77,8 +77,7 @@ def test_a_run_where_everything_failed_is_shown_as_a_problem(qtbot, tab, monkeyp
     run(qtbot, tab, ['https://site/a'])
     assert tab.summary.text().startswith('Nothing downloaded: 1 failed.')
     assert tab.summary.property('role') == 'error'
-    tab.urls.setPlainText('')
-    tab.start()                                           # the next message is not red any more
+    tab._say('Some ordinary note.')                       # the next ordinary message is not red any more
     assert tab.summary.property('role') == 'dim'
 
 
