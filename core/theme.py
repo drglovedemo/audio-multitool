@@ -200,7 +200,7 @@ QLabel[role="warning"] {{ color: {p['warning']}; }}
 QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 
 /* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker slides behind the
-   buttons) and a small teal light on its right (QFrame#NavLed) */
+   buttons) */
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: 4px;
     color: {p['text']}; padding: 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
@@ -208,7 +208,6 @@ QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
     font-weight: 600; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: 4px; }}
-QFrame#NavLed {{ background: {p['teal']}; border: none; border-radius: 1px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['pressed']}; }}
 QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 2px; }}

@@ -9,7 +9,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 - **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
   meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
   `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
-  only for the main button, playing state, switches that are on, progress and the sidebar's marker; selected rows and
+  only for the main button, playing state, switches that are on, progress; selected rows and
   the open page use quiet tints. No gradients, glow, glass or shadows; layers differ by shade and a thin line.
 - One style sheet (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost')`).
   Three button kinds: main (`primary`), normal (no role), quiet (`ghost`, `icon`); disabled = dashed outline. One
