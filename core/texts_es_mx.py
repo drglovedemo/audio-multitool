@@ -24,6 +24,8 @@ TOO_SLOW = '{program} tardó más de {seconds} s y se detuvo.'
 FAILED = '{program} falló (código de salida {code}): {output}'
 
 # ----- core.widgets -----
+STEP_LESS = 'Menos'
+STEP_MORE = 'Más'
 SHORTCUT = 'Atajo: {keys}'
 OPEN = 'Abierto'
 CLOSED = 'Cerrado'

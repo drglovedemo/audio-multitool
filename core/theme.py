@@ -122,6 +122,7 @@ SEEK_TRACK, SEEK_TRACK_HOVER = 2, 4     # the seek line's thickness, and under t
 SEEK_HANDLE = 8                 # its handle's width (shown on hover and focus)
 VOLUME_HANDLE = 4               # the volume line's handle width
 HANDLE_OVERHANG = 4             # how far a handle stands above and below its line
+STEPPER_BUTTON = 28             # the round - and + buttons of a number box (core/stepper.py)
 TIP_PAD_V, TIP_PAD_H = 5, 8     # a tooltip's padding, up and down, left and right
 
 
@@ -147,6 +148,8 @@ def hover_steps(p: dict) -> str:
                                          'border-color': (p['primary'], p['primary_hover'])}),
         ('QPushButton[role="ghost"]', {'background': (None, p['hover']), 'border-color': (None, None)}),
         ('QPushButton[role="icon"]', {'background': (None, p['hover']), 'border-color': (None, None)}),
+        ('QPushButton[role="stepper"]', {'background': (p['panel'], p['panel_hover']),
+                                         'border-color': (p['border'], p['line_strong'])}),
         ('QPushButton[role="danger"]', {'background': (p['panel'], p['danger_tint']),
                                         'border-color': (p['border'], p['danger'])}),
         ('QPushButton[role="segment"]', {'background': (p['panel'], p['panel_hover']), 'color': (p['muted'], p['text']),
@@ -197,7 +200,7 @@ QLabel[role="warning"] {{ color: {p['warning']}; }}
 QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 
 /* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker slides behind the
-   buttons) and a small teal light on its right (QFrame#NavLed) */
+   buttons) */
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: 4px;
     color: {p['text']}; padding: 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
@@ -205,7 +208,6 @@ QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
     font-weight: 600; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: 4px; }}
-QFrame#NavLed {{ background: {p['teal']}; border: none; border-radius: 1px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['pressed']}; }}
 QToolButton[fieldbutton="true"] {{ background: transparent; border: none; border-radius: 2px; padding: 2px; }}
@@ -252,6 +254,9 @@ QPushButton[role="icon"] {{ padding: 4px 6px; }}
 QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']}; color: {p['text']}; }}
 QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['pressed']}; }}
 QPushButton[role="ghost"]:checked {{ background: {p['pressed']}; color: {p['text']}; }}
+/* number box buttons (core/stepper.py): round, 28 px, a normal button's colours */
+QPushButton[role="stepper"] {{ border-radius: {STEPPER_BUTTON // 2}px; padding: 0px; min-height: 0px; min-width: 0px; }}
+QPushButton[role="stepper"]:focus {{ border: 1px solid {p['border']}; padding: 0px; }}
 QPushButton[role="danger"]:hover {{ background: {p['danger_tint']}; border-color: {p['danger']}; color: {p['danger']}; }}
 QPushButton[role="segment"] {{ background: {p['panel']}; border: 1px solid {p['border']}; border-radius: 0px;
     padding: 4px 14px; color: {p['muted']}; }}
@@ -261,7 +266,8 @@ QPushButton[role="segment"][pos="last"] {{ border-top-right-radius: 4px; border-
     border-left: none; }}
 QPushButton[role="segment"]:checked {{ background: {p['primary']}; color: {p['on_primary']}; border-color: {p['primary']};
     font-weight: 600; }}
-QPushButton:disabled, QPushButton[role="danger"]:disabled, QPushButton[role="segment"]:disabled {{
+QPushButton:disabled, QPushButton[role="stepper"]:disabled, QPushButton[role="danger"]:disabled,
+QPushButton[role="segment"]:disabled {{
     color: {p['faint']}; background: {p['background']}; border: 1px solid {p['line']}; }}
 QPushButton[role="primary"]:disabled {{ color: {p['faint']}; background: {p['key_disabled']};
     border: 1px solid {p['key_disabled']}; }}
