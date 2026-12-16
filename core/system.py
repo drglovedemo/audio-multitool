@@ -1,6 +1,7 @@
 """Which computer the app runs on, and the few things that differ between Windows and macOS."""
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import time
@@ -90,7 +91,7 @@ def add_program_dirs() -> None:
 def set_mac_app_name(name: str) -> None:
     """Show ``name`` in the Mac menu bar and Dock instead of "Python" (Python's own bundle name).
 
-    Changes the app's name in memory only; nothing is written to disk. Failing only costs the name.
+    Changes the app's name in memory only; nothing is written to disk. Failing only costs the name (it is logged).
     """
     if not IS_MAC:
         return
@@ -118,5 +119,5 @@ def set_mac_app_name(name: str) -> None:
         if info:
             for key in ('CFBundleName', 'CFBundleDisplayName'):
                 call(info, 'setObject:forKey:', string(name), string(key))
-    except Exception:
-        pass
+    except Exception as error:      # cosmetic only: the app runs fine under the name "Python", but say why
+        logging.getLogger(__name__).warning('Could not set the Mac menu-bar name to %r: %s', name, error)

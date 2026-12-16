@@ -7,6 +7,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Least access: these jobs only read the code (artifact uploads use their own runtime token, not this one).
+# Nothing here publishes a release or pushes: releases are made by packager/release.py on the owner's PC.
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Tests (${{ matrix.os }})
