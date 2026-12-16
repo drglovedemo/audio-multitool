@@ -40,3 +40,14 @@ def test_a_normal_note_afterwards_is_quiet_again(tab):                      # no
     assert red(tab.summary)
     tab._say(texts.CLIPBOARD_EMPTY)
     assert tab.summary.property('role') == 'dim'
+
+
+def test_typing_in_the_link_box_makes_the_paste_note_quiet_again(tab):      # noqa: F811
+    tab.urls.setPlainText('')
+    tab.start()
+    assert red(tab.summary)
+    tab.urls.setPlainText('https://example.com/watch?v=1')
+    assert tab.summary.property('role') == 'dim'
+    tab._say('1 failed', error=True)                                        # a failed run's red note is left alone
+    tab.urls.setPlainText('https://example.com/watch?v=2')
+    assert red(tab.summary)

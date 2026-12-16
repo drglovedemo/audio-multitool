@@ -221,6 +221,19 @@ is what other people get. Where an item came from an older note, the version is 
   *Good:* same as Narrator. *Tell Claude:* "VoiceOver says '<text>' / nothing for <control>". *(same notes)*
 
 ### Programs and internet
+- [ ] **Fast clicking in the sidebar (v.8.5.2).** Click Download, Library & Tags, Convert, BPM & Key and Player quickly,
+  one after the other, then move the mouse away. *Good:* no entry keeps a grey hover fill except the open page's own
+  look. *Tell Claude:* "sidebar: <entry> stays grey". *(V8.5.2: only a lost "mouse left" message was simulated.)*
+- [ ] **Licence files in the download (v.8.5.1).** Extract the zip; check that `LICENSE`, `THIRD-PARTY-NOTICES.md` and the
+  `*.dist-info` folders (Windows: `_internal`; Mac: `Contents/Resources`, "Show Package Contents") hold readable licence
+  texts. *Tell Claude:* "licence: <what is missing>".
+- [ ] **Red paste notes (v.8.5.1, v.8.5.3).** Download page, empty link box, press **Start**, then the album button and the
+  SoundCloud artwork box empty. *Good:* the note is red and readable; typing a link in the main box makes it quiet again.
+  *Tell Claude:* "paste note: <what you saw>".
+- [ ] **Player unchanged (v.8.5.1).** Player page, sidebar panel and mini player look as in v.8.5.0 (keys, seek line,
+  volume, tooltips) on Windows and the Mac. *Tell Claude:* "player: <what differs>".
+- [ ] **Mac menu name (v.8.5.1).** The menu bar says "Audio Multitool", not "Python". If wrong, send the log.
+
 - [ ] **Download with different sites.** One YouTube video, one YouTube playlist, one SoundCloud link (also **More
   options → Get SoundCloud artwork…**), one link that needs a sign-in (to see the error message). *Good:* Done or
   a plain reason; Retry failed appears with a count when some failed. *Tell Claude:* "<site> link: <message>".
@@ -259,6 +272,8 @@ is what other people get. Where an item came from an older note, the version is 
 | Double-click and click fix on your real mouse | V8.4.1 | No: open (confirm once) |
 | Real build with licence files inside; the note about a damaged settings file in the real window; the Mac | V8.4.2 | The Build run checks the licence files; the rest open |
 | Hover/focus looks by mouse, real title bar and tray menu, animation feel, the Mac by hand | V8.5.0 | No: open (the 10-minute round) |
+| Licence files in the real download; red paste notes' look; Player look on a real Mac; Mac menu name | V8.5.1 | No: open |
+| Fast sidebar clicking with a real mouse | V8.5.2 | No: open |
 | Unplugging devices, Windows output measurements; "Explorer may refuse to delete a song" | docs/platforms.md, docs/player-roadmap.md | Phase 6 listening check passed on both computers (6 December); Windows device switching and file lock open |
 
 Sound checks of phases 0–6 (playing MP3/M4A/FLAC, seeking, EQ by ear, device changes, Bluetooth, a deleted song,

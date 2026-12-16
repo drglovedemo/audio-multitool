@@ -79,5 +79,5 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
 - **Hidden screenshots:** `python design/shots_qt.py` saves every page and a controls gallery to `design/shots/`
   without showing a window (`design/scenes.py`). Generators for the fonts and icons are in `design/` too.
-- Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](docs/look-and-feel.md);
+- Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](look-and-feel.md);
   research and measured contrasts: `docs/design.md`.
