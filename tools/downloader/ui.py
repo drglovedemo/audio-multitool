@@ -106,6 +106,7 @@ class DownloaderTab(QWidget):
         self.urls.setPlaceholderText(texts.LINKS_PLACEHOLDER)
         self.urls.setFixedHeight(92)
         self.paste_button = self.urls.paste_button
+        self.urls.textChanged.connect(self._link_box_edited)
         layout.addWidget(self.urls)
 
         # One row (redesign step 5): what to download and More options on the left, Download with its ▾ menu on the
@@ -589,6 +590,14 @@ class DownloaderTab(QWidget):
         """The line at the bottom right: red only for a problem (a run where nothing could be saved)."""
         self.summary.setText(text)
         set_role(self.summary, 'error' if error else 'dim')
+
+    def _link_box_edited(self, *_):
+        """A red "paste a link first" note goes back to the quiet style as soon as a link box gets text (v.8.5.3).
+        Only those notes: the red result of a failed run stays until the next message."""
+        paste_notes = (texts.PASTE_FIRST, texts.PASTE_ALBUM_FIRST, texts.PASTE_SOUNDCLOUD_FIRST,
+                       texts.ARTWORK_ONLY_SOUNDCLOUD)
+        if self.summary.text() in paste_notes and self.summary.property('role') == 'error':
+            set_role(self.summary, 'dim')
 
     def cancel(self):
         if self.job is not None:

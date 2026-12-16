@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.5.3 — 16 December 2026
+
+A small tidy-up after the v.8.5.1 review.
+- Download page: the red "paste a link first" note goes back to the quiet look as soon as you type or paste a link.
+- Docs: a broken link in `docs/look-and-feel.md` fixed; `docs/OWNER-CHECKS.md` now has the checks for v.8.5.1 and v.8.5.2
+  (including the fast-clicking sidebar check); one over-long comment line reflowed.
+- **Not checked here:** the note's change in the real window.
+
 ## v.8.5.2 — 16 December 2026
 
 Fix for a visual glitch on Windows.

@@ -1,8 +1,8 @@
 """The Player's own style rules ("Hi-fi silver", v.8.5.0; DESIGN.md and design/style-tile.html).
 
 Every colour, font, text size and pixel size comes from ``core.theme`` (``tools/player/tests/test_look.py`` fails on a
-raw ``px`` or ``pt`` size or a font name typed here); nothing here is a new value. The app's one style sheet (``core.theme``) gives the shared controls their look; these few rules add what only the Player
-has, set on the Player's page, its sidebar panel and the mini player:
+raw ``px`` or ``pt`` size or a font name typed here); nothing here is a new value. The app's one style sheet (``core.theme``) gives the shared controls their look;
+these few rules add what only the Player has, set on the Player's page, its sidebar panel and the mini player:
 
 - ``page_sheet``: the transport keys (32 px squares, the 44 px black play key), shuffle and repeat when on (teal on the
   pale phosphor tint, as in the tile), the times in Red Hat Mono and the equalizer's dB numbers.
