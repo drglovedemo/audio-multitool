@@ -321,3 +321,4 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/translation.md](docs/translation.md) | English/Spanish (Mexico): approach, how the language is chosen, what is translated, how-to for one more tool, glossary, remaining sessions |
 | [docs/refresh-plan.md](docs/refresh-plan.md) | Plan (V7.7): no rebuild; switch to semver via a bridge release, faster releases, redesign of the look |
 | [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), self-update (3.2), Mac signing, the lock and Python version |
+| [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md) | One checklist of everything only the owner can check by hand (10-minute round first), with the open "not checked" items by version |
