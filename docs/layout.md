@@ -15,6 +15,12 @@ audio-multitool/
 ├── AGENTS.md / CLAUDE.md    AI instructions: AGENTS.md holds all project rules (Codex reads it; CLAUDE.md just imports it for Claude)
 ├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
 ├── docs/                    Long material, read only when relevant (map in section 17)
+├── design/                  Development tools for the look, not part of the app (and not imported by it):
+│                            style-tile.html (the approved Hi-fi silver style tile), shots_qt.py (hidden screenshots of
+│                            every page: `python design/shots_qt.py [--only ...]`, saved in design/shots, ignored by git),
+│                            scenes.py (the scene list + controls gallery; scenes_app.py, scenes_lists.py,
+│                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
+│                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts)
 ├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process)
@@ -117,7 +123,10 @@ audio-multitool/
                              languages (test_language.py: every text in both, fallback, language step, Restart now;
                              test_layout.py's 960×600 page checks run in English and Spanish);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
-                             Library, Convert, BPM & Key)
+                             Library, Convert, BPM & Key);
+                             test_small_fixes.py (Mac menu-name failure is logged, workflows read-only),
+                             test_packaging.py also checks the library licence texts; Player look: tools/player/tests/test_look.py;
+                             Download paste notes: tools/downloader/tests/test_paste_errors.py
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.

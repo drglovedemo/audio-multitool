@@ -267,6 +267,12 @@ def download_links(window, temp):
                           'https://nujabes.bandcamp.com/album/modal-soul')
 
 
+def download_paste_error(window, temp):
+    """Download pressed with no link in the box: the note is red (the error style)."""
+    tab = _downloader(window)
+    tab.start()
+
+
 def download_running(window, temp):
     """A playlist half-way, a song done, one failed, one waiting; Cancel shows."""
     from tools.downloader import logic, texts
@@ -309,5 +315,6 @@ SCENES = {
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
     'download-links': download_links,
+    'download-paste-error': download_paste_error,
     'download-running': download_running,
 }

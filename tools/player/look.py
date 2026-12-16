@@ -1,7 +1,7 @@
 """The Player's own style rules ("Hi-fi silver", v.8.5.0; DESIGN.md and design/style-tile.html).
 
-Every colour comes from ``core.theme.PALETTE`` and every font from ``core.theme``; nothing here is a new value. The
-app's one style sheet (``core.theme``) gives the shared controls their look; these few rules add what only the Player
+Every colour, font, text size and pixel size comes from ``core.theme`` (``tools/player/tests/test_look.py`` fails on a
+raw ``px`` or ``pt`` size or a font name typed here); nothing here is a new value. The app's one style sheet (``core.theme``) gives the shared controls their look; these few rules add what only the Player
 has, set on the Player's page, its sidebar panel and the mini player:
 
 - ``page_sheet``: the transport keys (32 px squares, the 44 px black play key), shuffle and repeat when on (teal on the
@@ -16,7 +16,10 @@ A rule set on a widget beats the app's rules whatever their specificity (Qt's ca
 from __future__ import annotations
 
 from core import theme
-from core.theme import DISPLAY, MONO, PALETTE as P, mix, scale_points
+from core.theme import (DISPLAY, DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
+                        FONT_FAMILY, HANDLE_OVERHANG, LINE, MONO, PALETTE as P, RADIUS, RADIUS_SMALL, RING,
+                        SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
+                        SIZE_SMALL, TIP_PAD_H, TIP_PAD_V, TRANSPORT_PAD, VOLUME_HANDLE, mix, scale_points)
 
 KEY = 32                    # px: a transport key's square (tile: .tk)
 PLAY_WIDTH = 44             # px: the black play key (tile: .tk.play)
@@ -27,14 +30,15 @@ TEAL = P['teal']            # "playing" and "on": never amber
 def page_sheet() -> str:
     on = P['selection']
     return scale_points(f"""
-QPushButton[transport="true"] {{ padding: 6px 0px; }}
-QPushButton[transport="true"]:focus {{ border: 2px solid {P['teal']}; padding: 5px 0px; }}
-QPushButton[transport="true"][on="true"] {{ background: {on}; border: 1px solid {on}; }}
+QPushButton[transport="true"] {{ padding: {TRANSPORT_PAD}px 0px; }}
+QPushButton[transport="true"]:focus {{ border: {RING}px solid {P['teal']};
+    padding: {TRANSPORT_PAD - (RING - LINE)}px 0px; }}
+QPushButton[transport="true"][on="true"] {{ background: {on}; border: {LINE}px solid {on}; }}
 QPushButton[transport="true"][on="true"]:hover {{ background: {mix(on, P['teal'], 0.12)}; }}
-QPushButton[transport="true"][on="true"]:focus {{ border: 2px solid {P['teal']}; }}
-QLabel[role="clock"] {{ font-family: {MONO}; font-weight: 500; font-size: 9pt; color: {P['muted']}; }}
-QLabel[role="gain"] {{ font-family: {MONO}; font-weight: 500; font-size: 8.5pt; color: {P['text']}; }}
-QLabel[role="gain_zero"] {{ font-family: {MONO}; font-weight: 500; font-size: 8.5pt; color: {P['muted']}; }}
+QPushButton[transport="true"][on="true"]:focus {{ border: {RING}px solid {P['teal']}; }}
+QLabel[role="clock"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
+QLabel[role="gain"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
+QLabel[role="gain_zero"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}
 """)
 
 
@@ -42,35 +46,43 @@ def display_sheet() -> str:
     glass, text, dim, track, hover = P['vfd_glass'], P['vfd_text'], P['vfd_dim'], P['vfd_track'], P['vfd_hover']
     return scale_points(f"""
 QLabel {{ color: {text}; }}
-QLabel[role="strong"] {{ font-weight: 600; font-size: 10pt; }}
-QLabel[role="dim"] {{ color: {dim}; font-size: 9pt; }}
-QLabel[role="time"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: 14pt; color: {text}; }}
-QLabel[role="time_small"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: 11pt; color: {text}; }}
+QLabel[role="strong"] {{ font-weight: 600; font-size: {SIZE_BODY}; }}
+QLabel[role="dim"] {{ color: {dim}; font-size: {SIZE_SMALL}; }}
+QLabel[role="time"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: {SIZE_DISPLAY}; color: {text}; }}
+QLabel[role="time_small"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: {SIZE_SECTION}; color: {text}; }}
 QPushButton, QPushButton[role="icon"], QPushButton[role="ghost"] {{ background: transparent;
-    border: 1px solid transparent; border-radius: 4px; padding: 4px 0px; min-height: 18px; color: {text}; }}
-QPushButton#OpenPlayingSong {{ padding: 0px; min-height: 42px; text-align: left; }}
-QPushButton[small="true"] {{ padding: 0px; min-height: 22px; }}
+    border: {LINE}px solid transparent; border-radius: {RADIUS}px; padding: {DISPLAY_PAD}px 0px;
+    min-height: {DISPLAY_CONTENT_HEIGHT}px; color: {text}; }}
+QPushButton#OpenPlayingSong {{ padding: 0px; min-height: {DISPLAY_SONG_HEIGHT}px; text-align: left; }}
+QPushButton[small="true"] {{ padding: 0px; min-height: {DISPLAY_SMALL_HEIGHT}px; }}
 QPushButton:hover, QPushButton[role="icon"]:hover, QPushButton[role="ghost"]:hover {{ background: {hover};
-    border: 1px solid {hover}; }}
-QPushButton:pressed, QPushButton[role="icon"]:pressed {{ background: {glass}; border: 1px solid {dim}; }}
-QPushButton:focus, QPushButton[role="icon"]:focus, QPushButton[role="ghost"]:focus {{ border: 1px solid {text}; }}
-QPushButton:disabled, QPushButton[role="icon"]:disabled {{ background: transparent; border: 1px solid transparent; }}
-QPushButton[role="primary"] {{ background: transparent; border: 1px solid {dim}; }}
-QPushButton[role="primary"]:hover {{ background: {hover}; border: 1px solid {dim}; }}
-QPushButton[role="primary"]:focus {{ border: 1px solid {text}; }}
-QPushButton[role="primary"]:disabled {{ background: transparent; border: 1px solid {track}; }}
+    border: {LINE}px solid {hover}; }}
+QPushButton:pressed, QPushButton[role="icon"]:pressed {{ background: {glass};
+    border: {LINE}px solid {dim}; }}
+QPushButton:focus, QPushButton[role="icon"]:focus, QPushButton[role="ghost"]:focus {{
+    border: {LINE}px solid {text}; }}
+QPushButton:disabled, QPushButton[role="icon"]:disabled {{ background: transparent;
+    border: {LINE}px solid transparent; }}
+QPushButton[role="primary"] {{ background: transparent; border: {LINE}px solid {dim}; }}
+QPushButton[role="primary"]:hover {{ background: {hover}; border: {LINE}px solid {dim}; }}
+QPushButton[role="primary"]:focus {{ border: {LINE}px solid {text}; }}
+QPushButton[role="primary"]:disabled {{ background: transparent; border: {LINE}px solid {track}; }}
 QSlider {{ background: transparent; border: none; }}
-QSlider::groove:horizontal {{ background: {track}; height: 2px; border: none; border-radius: 0px; }}
-QSlider::sub-page:horizontal {{ background: {text}; height: 2px; border: none; border-radius: 0px; }}
-QSlider::handle:horizontal {{ background: transparent; border: none; width: 8px; margin: -4px 0; }}
-QSlider::groove:horizontal:hover, QSlider::sub-page:horizontal:hover {{ height: 4px; }}
-QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{ background: {text}; border-radius: 2px; }}
-QSlider:focus {{ border: 1px solid {dim}; border-radius: 2px; }}
+QSlider::groove:horizontal {{ background: {track}; height: {SEEK_TRACK}px; border: none; border-radius: 0px; }}
+QSlider::sub-page:horizontal {{ background: {text}; height: {SEEK_TRACK}px; border: none; border-radius: 0px; }}
+QSlider::handle:horizontal {{ background: transparent; border: none; width: {SEEK_HANDLE}px;
+    margin: -{HANDLE_OVERHANG}px 0; }}
+QSlider::groove:horizontal:hover, QSlider::sub-page:horizontal:hover {{ height: {SEEK_TRACK_HOVER}px; }}
+QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{ background: {text};
+    border-radius: {RADIUS_SMALL}px; }}
+QSlider:focus {{ border: {LINE}px solid {dim}; border-radius: {RADIUS_SMALL}px; }}
 QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {track}; }}
 QSlider[role="volume"]::sub-page:horizontal {{ background: {dim}; }}
-QSlider[role="volume"]::handle:horizontal {{ background: {text}; width: 4px; margin: -4px 0; border-radius: 1px; }}
-QToolTip {{ background: {P['text']}; color: {P['on_primary']}; border: 1px solid {P['text']}; padding: 5px 8px;
-    border-radius: 4px; font-family: 'Schibsted Grotesk'; font-weight: 400; font-size: 10pt; }}
+QSlider[role="volume"]::handle:horizontal {{ background: {text}; width: {VOLUME_HANDLE}px;
+    margin: -{HANDLE_OVERHANG}px 0; border-radius: {LINE}px; }}
+QToolTip {{ background: {P['text']}; color: {P['on_primary']}; border: {LINE}px solid {P['text']};
+    padding: {TIP_PAD_V}px {TIP_PAD_H}px; border-radius: {RADIUS}px;
+    font-family: {FONT_FAMILY}; font-weight: 400; font-size: {SIZE_BODY}; }}
 """)
 
 

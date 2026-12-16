@@ -56,6 +56,12 @@ def main() -> int:
         built = app
     else:
         built = recipe.DIST / recipe.NAME / f'{recipe.NAME}.exe'
+    data = app / 'Contents' / 'Resources' if IS_MAC else recipe.DIST / recipe.NAME / '_internal'
+    missing = recipe.built_licence_problems(data)
+    if missing:       # a download without the libraries' licence texts must not go out (audit N1)
+        print('The build is missing licence files:\n  ' + '\n  '.join(missing), flush=True)
+        return 1
+    print('Licence files: all there.', flush=True)
     print('Checking that the build starts and has everything...', flush=True)
     return check.main([str(built), '--times', '3'])
 

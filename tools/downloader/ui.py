@@ -278,7 +278,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self._say(texts.PASTE_FIRST)
+            self._say(texts.PASTE_FIRST, error=True)
             return
         requests = []
         mode = self.mode_switch.value()
@@ -440,7 +440,7 @@ class DownloaderTab(QWidget):
             return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
-            self._say(texts.PASTE_ALBUM_FIRST)
+            self._say(texts.PASTE_ALBUM_FIRST, error=True)
             return
         dialog = AlbumDialog(self, self.ctx, urls, playlist=self.playlist.currentData(),
                              audio_rule=self.rule.currentData())
@@ -458,12 +458,12 @@ class DownloaderTab(QWidget):
             return False
         urls = logic.parse_urls(self.art_urls.text())
         if not urls:
-            self._say(texts.PASTE_SOUNDCLOUD_FIRST)
+            self._say(texts.PASTE_SOUNDCLOUD_FIRST, error=True)
             return False
         other = [u for u in urls if not logic.is_soundcloud(u)]
         urls = [u for u in urls if logic.is_soundcloud(u)]
         if not urls:
-            self._say(texts.ARTWORK_ONLY_SOUNDCLOUD)
+            self._say(texts.ARTWORK_ONLY_SOUNDCLOUD, error=True)
             return False
         self.art_urls.clear()
         if other:

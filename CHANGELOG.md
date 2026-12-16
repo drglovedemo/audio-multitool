@@ -12,6 +12,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.5.1 — 16 December 2026
+
+A tidy-up after a check of the whole project. Nothing new to learn.
+- Every download now includes the licence texts of the libraries it contains (Qt/PySide, scipy, numpy, mutagen,
+  PyInstaller, Python), and the build stops if one is missing. (Qt's own third-party notices are not shipped: the Qt
+  packages carry them only as very large files.)
+- Download page: the "paste a link first" notes now show in red so they're hard to miss.
+- A failure setting the Mac menu name is now logged instead of hidden.
+- The GitHub checks now run with read-only access.
+- Inside: the Player's sizes and font names now come from the one theme file, like the colours. The look is unchanged
+  (before and after screenshots are identical).
+- Docs: README no longer says the tool pages are untranslated; ARCHITECTURE.md is back to about 300 lines (long parts moved
+  to `docs/`); `docs/layout.md` lists the `design/` files.
+- **Not checked here:** the Mac menu-name log was only simulated, the red notes were judged by eye, and the Player look
+  was compared only in hidden screenshots, not on a real Mac.
+
+---
+
 ## v.8.5.0 — 15 December 2026
 
 A complete new look, "Hi-fi silver", on every page and window.

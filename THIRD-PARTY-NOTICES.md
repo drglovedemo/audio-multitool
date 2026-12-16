@@ -17,8 +17,11 @@ The packaged app (the zip on GitHub's Releases page) contains these programs and
 | Lucide icons (drawn from `core/lucide.py`) | every icon | ISC License (Copyright (c) 2026 Lucide Icons and Contributors; parts from Feather, MIT, Copyright (c) 2013-present Cole Bemis; full text at the end) |
 | PyInstaller (build tool, its small start-up program is in the app) | makes the packaged app | GPL-2.0-or-later with an exception that allows any licence for the app |
 
-Exact versions: `requirements-lock.txt`. Each package's own licence text is in its folder inside the app
-(`_internal`), in the `*.dist-info` folders.
+Exact versions: `requirements-lock.txt`. Each library's own licence text is in its `*.dist-info` folder inside the
+app (Windows: `_internal`; Mac: `Contents/Resources`): `PySide6`, `PySide6_Essentials`, `PySide6_Addons`, `shiboken6`,
+`mutagen`, `numpy`, `scipy` and `pyinstaller`. Python's own licence is `licenses/python/LICENSE.txt` in the same place.
+The Qt packages carry at most Qt's commercial-licence placeholder (the Mac ones may carry none): Qt is used here
+under the GPL-3.0, whose text is `LICENSE`. The build stops if any of these texts is missing (`packager/recipe.py`, `packager/build.py`).
 
 **Not part of the app.** ffmpeg, ffprobe, yt-dlp and Deno are not in the zip. On first start the app downloads them
 from their publishers into its own folder (`docs/packaging.md`, "Licences"); they stay under their own licences (the
