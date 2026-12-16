@@ -8,7 +8,7 @@ import json
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 
 from app.window import MainWindow
@@ -21,6 +21,10 @@ pytestmark = pytest.mark.gui
 def back_to_light():
     yield
     theme.apply('light')
+    app = QApplication.instance()
+    if app is not None:
+        app.setStyleSheet('')           # the other tests run without the app's style sheet and palette
+        app.setPalette(QPalette())
     theme._forced[0] = False
     QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
 
