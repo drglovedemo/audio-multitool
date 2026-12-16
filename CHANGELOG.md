@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.5.2 — 16 December 2026
+
+Fix for a visual glitch on Windows.
+- Switching pages quickly in the left sidebar could leave the entry you had just left with a grey "mouse is on me"
+  highlight. The sidebar now clears that highlight whenever a page is chosen and the mouse is not on that entry.
+- **Not checked here:** the fix with a real mouse; the owner should try fast clicking. Only a simulated lost "mouse left"
+  message was tested.
+
 ## v.8.5.1 — 16 December 2026
 
 A tidy-up after a check of the whole project. Nothing new to learn.

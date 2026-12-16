@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QFont, QFontMetrics, QGuiApplication, QIcon
+from PySide6.QtGui import QAccessible, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
@@ -214,11 +214,23 @@ class Navigator(QObject):
             switched = index != self.stack.currentIndex()
             self.stack.setCurrentIndex(index)
             self.buttons[index].setChecked(True)
+            self.clear_stale_hover()
             self.changed.emit(index)
             shown = self.stack.isVisible()          # nothing moves while the window is being built
             self.place_marker(slide=switched and shown)
             if switched and shown:                  # the new page fades in and rises 6 px (redesign step 6)
                 motion.page_in(self.stack.widget(index), owner=self.stack, also=self.fade_with)
+
+    def clear_stale_hover(self):
+        """A button the mouse is no longer on must not keep its grey hover look (v.8.5.2): when the page changes fast,
+        Windows can drop the "mouse left" message, so Qt still thinks the mouse is on that button. Each button the cursor
+        is really not over gets the missed leave event now, which also stops its fade."""
+        cursor = QCursor.pos()
+        for button in self.buttons:
+            if button.underMouse() and not button.rect().contains(button.mapFromGlobal(cursor)):
+                button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
+                QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
+                button.update()
 
     # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms -----
     def place_marker(self, slide: bool = False):
