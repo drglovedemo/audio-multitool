@@ -91,7 +91,8 @@ WARNING = P['warning']      # text colour for warnings. CHANGED is a background 
 
 # The app's own fonts (core/fonts.py, loaded before the style sheet). Sizes are in points; a Mac counts a point as
 # 1/72 inch and Windows as 1/96, so they are scaled there to look the same.
-FONT = "font-family: 'Schibsted Grotesk'; "
+FONT_FAMILY = "'Schibsted Grotesk'"      # the body font's name, for rules that must name it (a widget's own sheet)
+FONT = f"font-family: {FONT_FAMILY}; "
 FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
 MONO = "'Red Hat Mono', Menlo, Consolas, monospace"
 DISPLAY = "'Doto'"          # the dot-matrix font of the display strips only
@@ -102,6 +103,26 @@ ICON_FOLDER = (Path(__file__).resolve().parent.parent / 'assets' / 'icons').as_p
 
 # Sizes (one scale): control height 28 px, radius 4 px (2 px for small parts), 1 px lines, 2 px focus ring.
 RADIUS, RADIUS_SMALL = 4, 2
+LINE, RING = 1, 2       # px: a line, and the focus ring
+
+# Text sizes the Player's style sheet names (tools/player/look.py), with the 'pt' so scale_points still reaches them.
+SIZE_NUMBER = '8.5pt'   # the equalizer's dB numbers
+SIZE_SMALL = '9pt'      # small text, the times on the page, a dim line on the display
+SIZE_BODY = '10pt'      # body text (a tooltip, a strong line on the display)
+SIZE_SECTION = '11pt'   # the small display time
+SIZE_DISPLAY = '14pt'   # the display's time
+
+# Player sizes, px (the 32 px transport key is its 18 px icon + 2 x TRANSPORT_PAD + 2 x LINE).
+TRANSPORT_PAD = 6               # a transport key's padding above and below (one less while it has the 2 px focus ring)
+DISPLAY_PAD = 4                 # a display key's padding above and below
+DISPLAY_CONTENT_HEIGHT = 18     # a display key's smallest content height
+DISPLAY_SONG_HEIGHT = 42        # the display's "open the playing song" button
+DISPLAY_SMALL_HEIGHT = 22       # a small display button (the mini player's close key)
+SEEK_TRACK, SEEK_TRACK_HOVER = 2, 4     # the seek line's thickness, and under the pointer
+SEEK_HANDLE = 8                 # its handle's width (shown on hover and focus)
+VOLUME_HANDLE = 4               # the volume line's handle width
+HANDLE_OVERHANG = 4             # how far a handle stands above and below its line
+TIP_PAD_V, TIP_PAD_H = 5, 8     # a tooltip's padding, up and down, left and right
 
 
 def _blend(a: str | None, b: str | None, amount: float) -> str:

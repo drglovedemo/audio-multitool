@@ -43,6 +43,8 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
   section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
   menu items); 1 px lines; focus ring 2 px teal. Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
+  The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
+  `LINE`, `RING`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Motion:** unchanged from v.8.1.0 (`core/motion.py`): 100 ms hover fades, 150-200 ms slides, ease-out, off with
   Reduce Motion.
 - **Icons:** Lucide (ISC), one stroke width 1.75, drawn in the kind's own colour (`core/icons.py`,
