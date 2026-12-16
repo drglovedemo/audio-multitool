@@ -34,7 +34,7 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
 - **Palette roles:** background `#e3e4e0` (ground), surface `#cfd1cc` (faceplate: sidebar, headers), panel
   `#f1f1ee` (lists, groups, normal buttons, menus), field `#f9f9f7` (text boxes), line `#d3d5d0`, border `#b8bab4`,
   control_border `#6d6f6a`, text `#1b1d1e`, muted `#464a4d`, faint `#5d6165` (disabled words), primary `#1b1d1e`
-  (the black key), teal `#0b6e58` (focus ring, open page's light, playing, saved), selection `#cbeadf`, changed
+  (the black key), teal `#0b6e58` (focus ring, playing, saved), selection `#cbeadf`, changed
   `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, bar_fill `#9fd8c4` (progress with
   its words inside), display strips: vfd_glass `#0e1714`, vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track
   `#28423a`, vfd_alert (problems on the status bar, with a warning sign).

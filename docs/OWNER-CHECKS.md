@@ -275,6 +275,7 @@ is what other people get. Where an item came from an older note, the version is 
 | Licence files in the real download; red paste notes' look; Player look on a real Mac; Mac menu name | V8.5.1 | No: open |
 | Fast sidebar clicking with a real mouse | V8.5.2 | No: open |
 | Dark mode on a real PC and a real Mac (see "Dark mode checks" below) | V8.6.0 | Hidden screenshots of every page and dialog in both looks; the rest open |
+| Settings number boxes (− / +, hold to repeat, wheel) with a real mouse, on both computers | V8.5.4 | No: open |
 | Unplugging devices, Windows output measurements; "Explorer may refuse to delete a song" | docs/platforms.md, docs/player-roadmap.md | Phase 6 listening check passed on both computers (6 December); Windows device switching and file lock open |
 
 Sound checks of phases 0–6 (playing MP3/M4A/FLAC, seeking, EQ by ear, device changes, Bluetooth, a deleted song,

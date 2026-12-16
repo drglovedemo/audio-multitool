@@ -241,7 +241,6 @@ class Navigator(QObject):
         if self.marker is None or self.marker.parentWidget() is not side:
             self.marker = NavMarker(side)
         marker = self.marker
-        marker.room = NavMarker.MENU_ROOM if self.currentIndex() in self.menu_buttons else NavMarker.ROOM
         marker.setVisible(button.isVisibleTo(side))
         marker.lower()                              # under the buttons: the checked one stays see-through
 
@@ -272,23 +271,13 @@ class Navigator(QObject):
 
 
 class NavMarker(QFrame):
-    """The open page's marker in the sidebar (v.8.5.0): a raised panel behind the button with a small teal light on its
-    right, like the power light of a hi-fi unit. The light keeps clear of the Player's menu arrow (``room``)."""
-
-    ROOM, MENU_ROOM, LED = 14, 40, 6       # px from the right edge to the light; its size
+    """The open page's marker in the sidebar (v.8.5.0): a raised panel with an outline behind the button. (The small
+    teal light on its right was removed in v.8.5.4: it clashed with the version number.)"""
 
     def __init__(self, parent):
         super().__init__(parent)
         self.setObjectName('NavMarker')
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.led = QFrame(self)
-        self.led.setObjectName('NavLed')
-        self.led.setFixedSize(self.LED, self.LED)
-        self.room = self.ROOM
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.led.move(self.width() - self.room - self.LED, (self.height() - self.LED) // 2)
 
 
 class MainWindow(QMainWindow):

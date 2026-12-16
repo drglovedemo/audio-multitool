@@ -214,6 +214,8 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
+- **Number boxes (v.8.5.4):** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (round − / + buttons around the number,
+  same calls as a QSpinBox; looks in `theme.py`, role "stepper"; `tests/test_stepper.py`).
 - **Every button (owner's rule, 11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
 - **Hidden screenshots:** `python design/shots_qt.py` (`design/scenes*.py`). Full notes: `docs/look-and-feel.md`; research: `docs/design.md`.

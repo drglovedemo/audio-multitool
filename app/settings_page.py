@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
-                               QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
@@ -16,6 +16,7 @@ from core.errors import MultitoolError
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import STATUS_BAR
+from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
@@ -197,7 +198,7 @@ class SettingsPage(QWidget):
         self.cookies_browser.currentIndexChanged.connect(
             lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
         downloads.add(SettingRow(texts.SIGN_IN, texts.SIGN_IN_NOTE, self.cookies_browser, buddy=self.cookies_browser))
-        self.parallel_downloads = QSpinBox()
+        self.parallel_downloads = Stepper()
         self.parallel_downloads.setRange(1, 8)
         self.parallel_downloads.setAccessibleName(texts.DOWNLOADS_AT_ONCE)
         self.parallel_downloads.setValue(parallel.download_workers())
@@ -230,7 +231,7 @@ class SettingsPage(QWidget):
         # Updates (V7.45): the packaged app updates itself; the source version is updated with git
         self.updates = Updates(ctx, self)
         self.updates_box = app_group.add(UpdatesBox(self.updates))
-        self.parallel_files = QSpinBox()
+        self.parallel_files = Stepper()
         self.parallel_files.setRange(0, parallel.MAX_WORKERS)
         self.parallel_files.setSpecialValueText(texts.AUTOMATIC.format(count=parallel.auto_files()))
         self.parallel_files.setAccessibleName(texts.FILES_AT_ONCE)
