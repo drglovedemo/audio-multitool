@@ -34,6 +34,10 @@ LICENCE_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboke
 # What counts as a licence text in a package's ``*.dist-info`` folder (anything inside ``licenses/`` counts too).
 _LICENCE_NAME = re.compile(r'^(licen[cs]e|copying|notice|authors)', re.IGNORECASE)
 _METADATA_FILES = ('METADATA',)    # names the package's licence in one line; small, so it goes along
+# Qt's own packages: their wheels carry only Qt's commercial-licence placeholder (and the Mac ones may carry nothing).
+# Qt is used under the GPL-3.0, whose text is LICENSE, so a licence file is optional there; METADATA (the licence
+# expression) is still collected and checked.
+QT_LIBRARIES = ('PySide6', 'PySide6_Essentials', 'PySide6_Addons', 'shiboken6')
 PYTHON_LICENCE_FOLDER = 'licenses/python'
 
 
@@ -71,8 +75,10 @@ def library_licence_datas(names: tuple[str, ...] = LICENCE_LIBRARIES) -> list[tu
                 continue
             found = found or is_licence
             datas.append((str(dist.locate_file(entry)), entry.parent.as_posix()))
-        if not found:
-            raise LicenceMissing(f'{name} {dist.version} carries no licence file in its dist-info folder.')
+        if not found and name not in QT_LIBRARIES:
+            have = sorted(entry.as_posix() for entry in dist.files or [] if entry.parts[0].endswith('.dist-info'))
+            raise LicenceMissing(f'{name} {dist.version} carries no licence file in its dist-info folder '
+                                 f'(it has: {", ".join(have[:12])}).')
     return datas + [python_licence_data()]
 
 
@@ -102,8 +108,11 @@ def built_licence_problems(folder: Path) -> list[str]:
         key = re.sub(r'[-_.]+', '_', name).lower()
         infos = [d for d in folder.glob('*.dist-info') if re.sub(r'[-_.]+', '_', d.name).lower().startswith(key + '_')
                  and d.name[len(name) + 1:len(name) + 2].isdigit()]
-        if not any(f.is_file() and (_LICENCE_NAME.match(f.name) or 'licenses' in f.relative_to(d).parts)
-                   for d in infos for f in d.rglob('*')):
+        if name in QT_LIBRARIES:          # a licence file is optional here, but the folder (METADATA) must be there
+            if not any((d / 'METADATA').is_file() for d in infos):
+                missing.append(f'{name} (no *.dist-info folder)')
+        elif not any(f.is_file() and (_LICENCE_NAME.match(f.name) or 'licenses' in f.relative_to(d).parts)
+                     for d in infos for f in d.rglob('*')):
             missing.append(f'{name} (no licence text in its *.dist-info folder)')
     return missing
 

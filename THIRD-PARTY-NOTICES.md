@@ -20,8 +20,8 @@ The packaged app (the zip on GitHub's Releases page) contains these programs and
 Exact versions: `requirements-lock.txt`. Each library's own licence text is in its `*.dist-info` folder inside the
 app (Windows: `_internal`; Mac: `Contents/Resources`): `PySide6`, `PySide6_Essentials`, `PySide6_Addons`, `shiboken6`,
 `mutagen`, `numpy`, `scipy` and `pyinstaller`. Python's own licence is `licenses/python/LICENSE.txt` in the same place.
-The Qt packages carry only Qt's commercial-licence placeholder: Qt is used here under the GPL-3.0, whose text is
-`LICENSE`. The build stops if any of these texts is missing (`packager/recipe.py`, `packager/build.py`).
+The Qt packages carry at most Qt's commercial-licence placeholder (the Mac ones may carry none): Qt is used here
+under the GPL-3.0, whose text is `LICENSE`. The build stops if any of these texts is missing (`packager/recipe.py`, `packager/build.py`).
 
 **Not part of the app.** ffmpeg, ffprobe, yt-dlp and Deno are not in the zip. On first start the app downloads them
 from their publishers into its own folder (`docs/packaging.md`, "Licences"); they stay under their own licences (the

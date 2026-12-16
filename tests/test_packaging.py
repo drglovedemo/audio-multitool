@@ -238,7 +238,9 @@ def test_the_recipe_collects_a_licence_text_for_every_installed_library():
         mine = [(Path(src), dest) for src, dest in datas
                 if dest.split('/')[0].lower().replace('-', '_').startswith(key + '_')
                 and dest.split('/')[0].endswith('.dist-info')]
-        assert any(src.is_file() and (src.name.lower().startswith(('licen', 'copying')) or 'licenses' in dest)
+        wanted = ('METADATA',) if name in recipe.QT_LIBRARIES else ('licen', 'copying')   # Qt: GPL text is LICENSE
+        assert any(src.is_file() and (src.name.startswith('METADATA') if name in recipe.QT_LIBRARIES
+                                      else src.name.lower().startswith(wanted) or 'licenses' in dest)
                    for src, dest in mine), f'{name}: no licence text collected'
     assert all(Path(src).is_file() for src, dest in datas)
     assert 'Python Software Foundation' in Path(datas[-1][0]).read_text(encoding='utf-8', errors='replace')
@@ -277,6 +279,7 @@ def test_a_finished_build_is_checked_for_its_licence_files(tmp_path):
         info = folder / f'{name.lower()}-1.2.3.dist-info'
         (info / 'licenses').mkdir(parents=True)
         (info / 'licenses' / 'LICENSE').write_bytes(b'x')
+        (info / 'METADATA').write_bytes(b'x')
     assert recipe.built_licence_problems(folder) == []
     for found in (folder / 'scipy-1.2.3.dist-info' / 'licenses' / 'LICENSE', ):
         found.unlink()
@@ -287,3 +290,7 @@ def test_a_finished_build_is_checked_for_its_licence_files(tmp_path):
         import shutil
         shutil.rmtree(folder / gone)
     assert [m.split(' ')[0] for m in recipe.built_licence_problems(folder)] == ['PySide6']
+    # Qt's packages may carry no licence file (the Mac wheels): the GPL text in LICENSE covers them
+    (folder / 'pyside6-1.2.3.dist-info').mkdir()
+    (folder / 'pyside6-1.2.3.dist-info' / 'METADATA').write_bytes(b'x')
+    assert recipe.built_licence_problems(folder) == []
