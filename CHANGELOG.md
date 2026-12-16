@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.5.4 — 16 December 2026
+
+Number boxes in Settings are clear and easy to hit.
+- "Downloads at once" and "Files at once" had tiny up/down arrows. They now show a round **−** button, the number and a
+  round **+** button (28 px each). Holding a button keeps counting, the arrow keys and the mouse wheel still work, and
+  a button greys out at the lowest or highest value. The saved settings and their ranges did not change.
+- It is one shared control (`core/stepper.py`), so any future number box looks and works the same.
+- **Not checked here:** the look and feel with a real mouse (hidden screenshots and simulated clicks only).
+
 ## v.8.5.3 — 16 December 2026
 
 A small tidy-up after the v.8.5.1 review.
