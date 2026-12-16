@@ -109,6 +109,12 @@ Gatekeeper and SmartScreen do not ask; a virus scanner still sees them when they
 user's computer, as a browser download would (GPL builds of ffmpeg included). Nothing of them is added to the app's zip.
 What the zip does carry: `LICENSE` (GPL-3.0) and `THIRD-PARTY-NOTICES.md` (the libraries inside and their licences), added by
 `recipe.licence_datas()` in `packager/audio_multitool.spec`.
+Also each library's own licence text (`recipe.library_licence_datas()`: the `*.dist-info` licence files of PySide6, its
+Essentials/Addons parts, shiboken6, mutagen, numpy, scipy and PyInstaller, plus Python's `licenses/python/LICENSE.txt`).
+`packager/build.py` then checks the built folder (`recipe.built_licence_problems()`) and fails the build if any is
+missing; `tests/test_packaging.py` checks the recipe. A new library in `requirements.txt` must be added to
+`recipe.LICENCE_LIBRARIES` (a test reminds you). Not shipped: Qt's own third-party notices (FreeType, libpng ...); the Qt wheels
+carry them only as large SBOM files (3.4 MB) in their `dist-info/sboms`, which are left out.
 
 **Trying it as a new user on Windows** (the owner's PC has all three programs on PATH, so normally no window opens):
 quit the app (tray → Quit); in PowerShell run
