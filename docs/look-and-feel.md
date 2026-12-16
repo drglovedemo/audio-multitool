@@ -81,3 +81,15 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   without showing a window (`design/scenes.py`). Generators for the fonts and icons are in `design/` too.
 - Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](look-and-feel.md);
   research and measured contrasts: `docs/design.md`.
+
+## Light and dark (v.8.6.0)
+
+The look has two palettes with the same role names ("Hi-fi silver" light, "Hi-fi graphite" dark), both in `core/theme.py`
+(`LIGHT`, `DARK`); `theme.PALETTE` is the live one and `theme.apply(mode)` switches it. The choice (System, Light, Dark) is
+the setting `appearance` (Settings → App → Appearance); System follows Qt's `colorSchemeChanged`. How a part stays live:
+the app style sheet is rebuilt; painted parts read `PALETTE` when they paint; icons and a widget's own style sheet are
+built inside `theme.bind(widget, build)` (or a `retheme()` method) so a switch rebuilds them; palette colours stored in
+list rows are mapped to the new palette. Not themed by us: native file choosers and the tray menu follow the system; on
+Windows the app draws its own title bar (themed), on a Mac Qt tells the system the chosen scheme. The pictures:
+`python design/shots_qt.py --mode dark --lang es --out <folder>` and `python design/contact_sheet.py <folder>`.
+The dark tile and its draft palette: `design/dark-tile/`.

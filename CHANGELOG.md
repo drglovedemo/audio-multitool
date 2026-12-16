@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.0 — 16 December 2026
+
+**Dark mode.** The new look is "Hi-fi graphite": the same layout in dark greys, with a silver main key and dark words on it.
+- **Settings → App → Appearance:** System, Light or Dark. System follows Windows or macOS and changes with it while the
+  app runs. The choice switches the whole window at once (no restart) and is remembered. Old settings files keep working
+  and start on System.
+- The status bar at the bottom gets a thin dim-green top line in the dark look so it does not melt into the window.
+- Unsaved cells are a little warmer in the dark look so they show up better.
+- The app icon (taskbar, Dock) stays the same in both looks.
+- **Not checked here:** the real look on Windows and on a Mac, a switch while a song plays, and the computer's own title
+  bar and native dialogs (what stays light on which system is in `docs/OWNER-CHECKS.md`).
+
 ## v.8.5.4 — 16 December 2026
 
 Number boxes in Settings are clear and easy to hit, and the sidebar's green dot is gone.

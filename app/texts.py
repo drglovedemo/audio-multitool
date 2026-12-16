@@ -93,6 +93,9 @@ AUTOMATIC = 'Automatic ({count})'
 STATUS_BAR = 'Status bar'
 STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
                    'corner; Activity opens with {keys}')
+APPEARANCE = 'Appearance'
+APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'
+APPEARANCE_CHOICES = {'system': 'System', 'light': 'Light', 'dark': 'Dark'}
 ANIMATIONS = 'Animations'
 ANIMATIONS_NAME = 'Use animations'
 ANIMATIONS_NOTE = ('Short, quiet movements when something appears or moves, for example Activity opening. Off: '

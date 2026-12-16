@@ -31,6 +31,8 @@ DEFAULTS = {
     # Small animations that soften things appearing or moving (core.motion, V5.2); off also when the computer asks
     # for reduced motion.
     'animations': True,
+    # Look of the window (core.theme, v.8.6.0): 'system' (follow Windows/macOS), 'light' or 'dark'.
+    'appearance': 'system',
     # The bottom bar with messages and Activity (redesign step 4). Off: messages pop up for 4 s in the window's
     # bottom-right corner, and Activity opens with Ctrl+J (Cmd+J on a Mac).
     STATUS_BAR: True,

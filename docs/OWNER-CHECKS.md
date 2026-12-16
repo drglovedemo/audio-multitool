@@ -274,9 +274,25 @@ is what other people get. Where an item came from an older note, the version is 
 | Hover/focus looks by mouse, real title bar and tray menu, animation feel, the Mac by hand | V8.5.0 | No: open (the 10-minute round) |
 | Licence files in the real download; red paste notes' look; Player look on a real Mac; Mac menu name | V8.5.1 | No: open |
 | Fast sidebar clicking with a real mouse | V8.5.2 | No: open |
+| Dark mode on a real PC and a real Mac (see "Dark mode checks" below) | V8.6.0 | Hidden screenshots of every page and dialog in both looks; the rest open |
 | Settings number boxes (− / +, hold to repeat, wheel) with a real mouse, on both computers | V8.5.4 | No: open |
 | Unplugging devices, Windows output measurements; "Explorer may refuse to delete a song" | docs/platforms.md, docs/player-roadmap.md | Phase 6 listening check passed on both computers (6 December); Windows device switching and file lock open |
 
 Sound checks of phases 0–6 (playing MP3/M4A/FLAC, seeking, EQ by ear, device changes, Bluetooth, a deleted song,
 hi-res file) were already done by you on both computers (`docs/player-roadmap.md`); the sound items above are only
 rechecks with the new look and after any new device or macOS/Windows update.
+
+## Dark mode checks (v.8.6.0)
+
+- [ ] **Look.** Settings -> App -> Appearance -> Dark. Click through every page, open the Player's equalizer, the mini
+  player, the setup window, and a message box. Good: nothing glaring white, all words readable, the main key is silver with
+  dark words. Tell Claude which page looks wrong. Only you can judge the mood ("does it feel right, does it look AI-made?").
+- [ ] **Switch while a song plays.** Play a song, switch Light/Dark/Light. Good: sound never stops or skips; the list keeps its
+  playing mark; the sidebar panel and mini player recolour.
+- [ ] **System follows the computer.** Appearance = System, then change Windows (Settings -> Personalization -> Colors) or macOS
+  (System Settings -> Appearance) between light and dark with the app open. Good: the app follows within a second.
+- [ ] **Title bar, tray, native dialogs.** On Windows the app draws its own title bar (it follows the app's look). The tray
+  menu and the file chooser (Choose... buttons) are the system's: they may stay light on Windows when the app is dark. On a
+  Mac the title bar and system dialogs follow the chosen look (Qt 6.8+ is told the scheme). Tell Claude exactly what stays
+  light on your computers.
+- [ ] **Restart.** Quit and start again in Dark; the first screen must already be dark (no light flash).

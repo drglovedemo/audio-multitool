@@ -30,8 +30,7 @@ class CoverView(QWidget):
         page's faceplate grey when not given."""
         super().__init__()
         name = mini_texts.COVER if name is None else name
-        palette = theme.PALETTE
-        self._blank = blank or {'fill': palette['surface'], 'line': palette['line'], 'mark': palette['muted']}
+        self._blank = blank        # a function giving the colours (read when drawing, so a theme switch shows)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(COVER_MIN, COVER_MIN)
         self.setAccessibleName(name)
@@ -92,7 +91,8 @@ class CoverView(QWidget):
         picture = self.picture()
         if picture is None or picture.width() != picture.height() or self._before is not None:
             # no cover (or a cover that is not square): a quiet square, a disc icon in its middle, no text
-            blank = self._blank
+            blank = self._blank() if self._blank else {'fill': theme.PALETTE['surface'],
+                                                       'line': theme.PALETTE['line'], 'mark': theme.PALETTE['muted']}
             radius = theme.RADIUS_SMALL if square.width() <= SMALL_COVER else theme.RADIUS
             painter.setPen(QPen(QColor(blank['line']), 1) if blank['line'] else Qt.PenStyle.NoPen)
             painter.setBrush(QColor(blank['fill']))

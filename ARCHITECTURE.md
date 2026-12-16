@@ -203,6 +203,14 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - **"Hi-fi silver" (v.8.5.0):** light aluminium greys, ink-black main keys, ONE dark display look (status bar and the Player's
   sidebar panel). **Read `DESIGN.md` before any UI work**; the approved style tile is `design/style-tile.html`.
+- **Light and dark (v.8.6.0):** `core/theme.py` holds both palettes (`LIGHT`, `DARK`, same role names, tested) and one live
+  `PALETTE` dict that `theme.apply(mode)` refills in place (`system`/`light`/`dark`; Settings → App → Appearance, setting
+  `appearance`, default `system`; Qt's `colorSchemeChanged` is followed while it is `system`). `apply` rebuilds and sets the
+  app style sheet, sets Qt's palette, maps palette colours stored in list items to the new palette, calls `retheme()` on every
+  widget that has one, and emits `theme.signals.changed`. Rule: never copy a colour at import; read `PALETTE[...]` (or
+  `theme.TEXT` etc., looked up live) when you build or paint, and for anything made from colours that a style sheet cannot
+  reach (icons, a widget's own sheet) use `theme.bind(widget, build)`, which runs `build` now and on every switch. The app
+  icon always uses the light palette. `design/shots_qt.py --mode dark --lang es` takes the hidden pictures.
 - Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).

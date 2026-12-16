@@ -19,7 +19,8 @@ from .widgets import style_table
 SORT_ROLE = Qt.ItemDataRole.UserRole + 1        # what a cell sorts by, when that is not its text
 
 
-def folder_icon(colour: str = theme.DIM, size: int = 16) -> QIcon:
+def folder_icon(colour: str | None = None, size: int = 16) -> QIcon:
+    colour = colour or theme.PALETTE['muted']
     result = QIcon()
     result.addPixmap(icons.line_icon('folder', colour, size), QIcon.Mode.Normal)
     return result

@@ -24,7 +24,12 @@ from core.theme import (DISPLAY, DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SM
 KEY = 32                    # px: a transport key's square (tile: .tk)
 PLAY_WIDTH = 44             # px: the black play key (tile: .tk.play)
 ICON = 18                   # px: the transport icons
-TEAL = P['teal']            # "playing" and "on": never amber
+
+
+def __getattr__(name: str):
+    if name.lower() == 'teal':          # "playing" and "on": never amber (read live: it follows the theme)
+        return P['teal']
+    raise AttributeError(name)
 
 
 def page_sheet() -> str:

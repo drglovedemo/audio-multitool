@@ -1036,6 +1036,7 @@ class LibraryTab(QWidget):
                               texts.KEEP_INDIVIDUAL_TIP,
                               lambda key=key: self.keep_individual(key))
         self.keep_actions[key] = keep
+        theme.bind(keep, lambda: keep.setIcon(QIcon(icons.line_icon('undo', theme.TEXT, 16))))
         return box
 
     def update_editor(self, *_):

@@ -10,7 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import language, motion, parallel, proc, programs, safety, system
+from core import language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
 from core.errors import MultitoolError
 from core.jobs import CANCELLED
@@ -246,6 +246,15 @@ class SettingsPage(QWidget):
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
         app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
                                  self.status_bar))
+        # Appearance (v.8.6.0): System / Light / Dark, applied at once (core.theme)
+        self.appearance = QComboBox()
+        for key, name in texts.APPEARANCE_CHOICES.items():
+            self.appearance.addItem(name, key)
+        saved_mode = ctx.settings.get('appearance')
+        self.appearance.setCurrentIndex(max(0, self.appearance.findData(saved_mode)))
+        self.appearance.setAccessibleName(texts.APPEARANCE)
+        self.appearance.currentIndexChanged.connect(lambda: self.set_appearance(self.appearance.currentData()))
+        app_group.add(SettingRow(texts.APPEARANCE, texts.APPEARANCE_NOTE, self.appearance, buddy=self.appearance))
         # Animations (V5.2)
         self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
         self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
@@ -451,6 +460,11 @@ class SettingsPage(QWidget):
         self.setup_window.raise_()
         self.setup_window.activateWindow()
         return self.setup_window
+
+    def set_appearance(self, mode: str):
+        """Save the look chosen here and switch the whole app to it now (no restart)."""
+        self.ctx.settings.set('appearance', mode)
+        theme.apply(mode)
 
     # ----- language (v.8.4.0) -----
     def set_language(self, code: str):

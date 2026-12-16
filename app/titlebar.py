@@ -104,7 +104,7 @@ class TitleBar(QWidget):
         """Symbol, tooltip and spoken name; ``restore`` is the maximize button while the window is maximized."""
         widget = self.buttons.get(key) or self.buttons['maximize']
         size = GLYPH if key in ('minimize', 'close') else SQUARE_GLYPH
-        widget.setIcon(icons.line_icon(key, theme.TEXT, size))
+        theme.bind(widget, lambda: widget.setIcon(icons.line_icon(key, theme.TEXT, size)))
         widget.setIconSize(QSize(size, size))
         widget.setToolTip(text)
         widget.setAccessibleName(text)
