@@ -91,7 +91,8 @@ def main(argv=None) -> int:
 
     from core import fonts
     from core.style import AppStyle
-    from core.theme import QSS, app_icon
+    from core import settings, theme
+    from core.theme import app_icon
     from .window import MainWindow, install_excepthook
     startlog.note('window code loaded')
 
@@ -99,7 +100,8 @@ def main(argv=None) -> int:
     app.setWindowIcon(app_icon())
     fonts.load()                     # the app's own fonts (core/fonts.py), before the style sheet names them
     app.setStyle(AppStyle())         # Fusion with painted check boxes and rounded drop-down lists (core/style.py)
-    app.setStyleSheet(QSS)
+    theme.apply(settings.current().get('appearance') or 'system')      # light, dark or the computer's own (v.8.6.0)
+    theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
     window = MainWindow()
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)

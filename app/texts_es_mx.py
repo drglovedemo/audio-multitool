@@ -91,6 +91,9 @@ AUTOMATIC = 'Automático ({count})'
 STATUS_BAR = 'Barra de estado'
 STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apagada, los mensajes aparecen un momento en '
                    'la esquina; Actividad se abre con {keys}')
+APPEARANCE = 'Apariencia'
+APPEARANCE_NOTE = 'Aspecto claro u oscuro. Sistema sigue a tu computadora y cambia con ella. Se aplica al instante.'
+APPEARANCE_CHOICES = {'system': 'Sistema', 'light': 'Claro', 'dark': 'Oscuro'}
 ANIMATIONS = 'Animaciones'
 ANIMATIONS_NAME = 'Usar animaciones'
 ANIMATIONS_NOTE = ('Movimientos cortos y suaves cuando algo aparece o se mueve, por ejemplo al abrir Actividad. '

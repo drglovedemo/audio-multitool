@@ -10,8 +10,9 @@ import re
 from functools import cache
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QPainter, QPen, QPixmap
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QGuiApplication, QIcon, QImage, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtWidgets import QApplication
 
 from . import system
 
@@ -31,7 +32,7 @@ def mix(a: str, b: str, amount: float) -> str:
 # display: dark glass, phosphor text, dot-matrix font) used only for the Player's sidebar panel and the status bar.
 # Every colour of the app is here; widgets ask for these names, never for a literal. The older names (surface, raised,
 # primary...) are kept so the tools keep working; their meaning in this palette is written beside each.
-PALETTE = {
+LIGHT = {
     # ground and layers: shade steps and 1 px lines, never shadows
     'background': '#e3e4e0',      # the window's ground: pages
     'surface': '#cfd1cc',         # the faceplate: sidebar, table headers, quiet panels
@@ -73,6 +74,7 @@ PALETTE = {
     'caption_close': '#b3330e',   # the window's close button under the mouse
     # the display strips (vacuum-fluorescent display): dark glass, phosphor words
     'vfd_glass': '#0e1714',
+    'vfd_edge': '#0e1714',        # the status strip's top line (a dim phosphor edge in the dark set)
     'vfd_hover': '#1a2924',
     'vfd_text': '#78f0cc',
     'vfd_dim': '#4fae92',
@@ -80,14 +82,50 @@ PALETTE = {
     # the app's own screens (v.8.5.0): a problem on the display strip (always with the error sign; 8:1 on the glass)
     'vfd_alert': '#ff8f78',
 }
-P = PALETTE
 
-# Names used across the tools (kept short on purpose). TEAL and PRIMARY were the main colour before; PRIMARY is the
-# black key now and TEAL the focus/playing colour.
-BACK, PANEL, INPUT, BORDER = P['background'], P['surface'], P['field'], P['border']
-TEXT, DIM, SELECT, TEAL, PRIMARY = P['text'], P['muted'], P['selection'], P['teal'], P['primary']
-CHANGED, CHANGED_SELECT, ERROR, OK = P['changed'], P['changed_selected'], P['danger'], P['ok']
-WARNING = P['warning']      # text colour for warnings. CHANGED is a background tint: never use it for text
+# "Hi-fi graphite" (v.8.6.0, owner-approved style tile design/dark-tile/style-tile-dark.png): the same roles in a
+# dark set. The key stays silver with dark words; the display strips keep their look (only a touch darker).
+DARK = {
+    'background': '#1c1e1f', 'surface': '#121415', 'panel': '#272a2b', 'raised': '#272a2b', 'field': '#151718',
+    'line': '#323637', 'border': '#434749', 'line_strong': '#6e7377', 'control_border': '#8a8f93',
+    'text': '#e8e9e5', 'muted': '#b4b8ba', 'secondary': '#b4b8ba', 'faint': '#8f9498',
+    'primary': '#dcdeda', 'primary_hover': '#f1f2ee', 'primary_pressed': '#bfc2be', 'accent': '#b4b8ba',
+    'on_primary': '#121415', 'key_disabled': '#2c2f30',
+    'hover': '#303436', 'pressed': '#3b3f41', 'panel_hover': '#323638', 'menu_hover': '#303436',
+    'nav_active': '#2a2d2e', 'selection': '#1b3430', 'changed': '#4a3b14', 'changed_selected': '#2f3b22',
+    'bar_fill': '#1d6b57',
+    'teal': '#4fd6b0', 'ok': '#4fd6b0', 'danger': '#ff8f78', 'danger_tint': '#41201a', 'warning': '#e6b84f',
+    'caption_close': '#c4351a',
+    'vfd_glass': '#060b09', 'vfd_edge': '#2c4d42', 'vfd_hover': '#13201b', 'vfd_text': '#78f0cc', 'vfd_dim': '#4fae92',
+    'vfd_track': '#223a32', 'vfd_alert': '#ff8f78',
+}
+
+PALETTES = {'light': LIGHT, 'dark': DARK}
+MODES = ('system', 'light', 'dark')
+
+# The ONE palette the app reads: a dict that ``apply`` refills in place, so every module that holds PALETTE (or P)
+# sees the new colours at once. Never copy a value at import time: read PALETTE[...] when you draw or build a sheet.
+PALETTE = dict(LIGHT)
+P = PALETTE
+_forced = [False]       # whether the platform was told an explicit scheme (and must be released for 'system')
+_state = {'mode': 'light'}      # the palette now in use ('light' or 'dark')
+
+# Names used across the tools (kept short on purpose: theme.TEXT, theme.DIM ...). They are looked up in the live
+# PALETTE every time (module __getattr__), so they follow a theme switch. TEAL and PRIMARY: focus/playing colour and
+# the main key.
+_ALIASES = {'BACK': 'background', 'PANEL': 'surface', 'INPUT': 'field', 'BORDER': 'border', 'TEXT': 'text',
+            'DIM': 'muted', 'SELECT': 'selection', 'TEAL': 'teal', 'PRIMARY': 'primary', 'CHANGED': 'changed',
+            'CHANGED_SELECT': 'changed_selected', 'ERROR': 'danger', 'OK': 'ok',
+            'WARNING': 'warning'}     # WARNING is text; CHANGED is a background tint: never use it for text
+
+
+def __getattr__(name: str):
+    if name in _ALIASES:
+        return PALETTE[_ALIASES[name]]
+    if name == 'QSS':
+        return current_qss()
+    raise AttributeError(name)
+
 
 # The app's own fonts (core/fonts.py, loaded before the style sheet). Sizes are in points; a Mac counts a point as
 # 1/72 inch and Windows as 1/96, so they are scaled there to look the same.
@@ -370,7 +408,7 @@ QTabBar::tab:selected:focus {{ background: {p['hover']}; }}
 
 /* the display strips (vacuum-fluorescent display): the status bar and the Player's sidebar panel. Dark glass,
    phosphor words in the dot-matrix font; the only dark parts of the app. */
-QFrame#BottomBar {{ background: {p['vfd_glass']}; border-top: 1px solid {p['vfd_glass']}; }}
+QFrame#BottomBar {{ background: {p['vfd_glass']}; border-top: 1px solid {p['vfd_edge']}; }}
 QFrame#BottomBar QLabel {{ font-family: {DISPLAY}; font-weight: 900; font-size: 12pt; color: {p['vfd_text']}; }}
 QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover, QFrame#BottomBar QPushButton:pressed,
 QFrame#BottomBar QPushButton:focus {{ font-family: {DISPLAY}; font-weight: 900; font-size: 12pt; color: {p['vfd_text']};
@@ -441,7 +479,167 @@ def scale_points(qss: str, factor: float = FONT_SCALE) -> str:
     return re.sub(r'(\d+(?:\.\d+)?)pt', lambda m: f'{float(m.group(1)) * factor:.1f}pt', qss)
 
 
-QSS = scale_points(build_qss(PALETTE))
+def current_qss() -> str:
+    return scale_points(build_qss(PALETTE))
+
+
+# ---------- switching ----------
+
+class _Signals(QObject):
+    changed = Signal(str)       # the palette now in use: 'light' or 'dark'
+
+
+signals = _Signals()
+
+
+def resolve(mode: str) -> str:
+    """'light' or 'dark' for a saved choice; 'system' asks the operating system (via Qt's colour scheme)."""
+    if mode in PALETTES:
+        return mode
+    return 'dark' if _system_scheme() == Qt.ColorScheme.Dark else 'light'
+
+
+def _system_scheme():
+    """The computer's colour scheme as Qt reports it (Unknown where Qt cannot tell: then the light look)."""
+    app = QGuiApplication.instance()
+    return app.styleHints().colorScheme() if app is not None else Qt.ColorScheme.Unknown
+
+
+def current() -> str:
+    return _state['mode']
+
+
+def is_dark() -> bool:
+    return _state['mode'] == 'dark'
+
+
+def apply(mode: str = 'system', *, restyle: bool = True) -> str:
+    """Use the palette for ``mode`` ('system', 'light' or 'dark'): refill PALETTE in place, rebuild and set the app's
+    style sheet, recolour the app icon and tell every widget that has a ``retheme()`` method (icons and local style
+    sheets that were made from the old colours). Returns the palette now in use."""
+    guard = QGuiApplication.instance()
+    if guard is not None and hasattr(guard.styleHints(), 'setColorScheme'):
+        # Qt 6.8+: an explicit choice also tells the platform (title bar, native dialogs); 'system' lets go again
+        if mode in PALETTES:
+            _forced[0] = True
+            guard.styleHints().setColorScheme(Qt.ColorScheme.Dark if mode == 'dark' else Qt.ColorScheme.Light)
+        elif _forced[0]:
+            _forced[0] = False
+            guard.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
+    name = resolve(mode)
+    before = dict(PALETTE)
+    PALETTE.clear()
+    PALETTE.update(PALETTES[name])
+    _state['mode'] = name
+    if restyle:
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(current_qss())
+            app.setPalette(native_palette())
+            _remap_items(app, before, PALETTE)
+            for widget in app.allWidgets():
+                retheme = getattr(widget, 'retheme', None)
+                if callable(retheme):
+                    try:
+                        retheme()
+                    except Exception:       # one widget must not stop the others from restyling
+                        pass
+                widget.update()
+        signals.changed.emit(name)
+    return name
+
+
+def _remap_items(app, old: dict, new: dict) -> None:
+    """Rows and cells of the item lists that were given a palette colour (a warning's amber, a failed row's red) take
+    the same role's colour in the new palette. A colour that is not in the old palette is left alone."""
+    if not old or old == new:
+        return
+    role_of = {}
+    for role, colour in old.items():
+        role_of.setdefault(colour.lower(), role)
+
+    def swap(brush):
+        if brush.style() == Qt.BrushStyle.NoBrush:
+            return None
+        role = role_of.get(brush.color().name().lower())
+        return QBrush(QColor(new[role])) if role in new and role else None
+
+    from PySide6.QtWidgets import QListWidget, QTableWidget, QTreeWidget
+    for view in app.allWidgets():
+        try:
+            if isinstance(view, QTreeWidget):
+                stack = [view.topLevelItem(i) for i in range(view.topLevelItemCount())]
+                while stack:
+                    item = stack.pop()
+                    stack.extend(item.child(i) for i in range(item.childCount()))
+                    for column in range(view.columnCount()):
+                        for get, put in ((item.foreground, item.setForeground), (item.background, item.setBackground)):
+                            brush = swap(get(column))
+                            if brush is not None:
+                                put(column, brush)
+            elif isinstance(view, QTableWidget):
+                for row in range(view.rowCount()):
+                    for column in range(view.columnCount()):
+                        item = view.item(row, column)
+                        if item is not None:
+                            for get, put in ((item.foreground, item.setForeground), (item.background, item.setBackground)):
+                                brush = swap(get())
+                                if brush is not None:
+                                    put(brush)
+            elif isinstance(view, QListWidget):
+                for row in range(view.count()):
+                    item = view.item(row)
+                    for get, put in ((item.foreground, item.setForeground), (item.background, item.setBackground)):
+                        brush = swap(get())
+                        if brush is not None:
+                            put(brush)
+        except RuntimeError:        # a widget that is being deleted
+            continue
+
+
+def bind(widget, build) -> None:
+    """Run ``build()`` now and again whenever the theme changes. For anything made from palette colours that the style
+    sheet cannot reach: icons, pixmaps, a widget's own style sheet. ``build`` must only read PALETTE when it runs."""
+    previous = getattr(widget, 'retheme', None)
+
+    def run():
+        if callable(previous):
+            previous()
+        build()
+    widget.retheme = run
+    build()
+
+
+def native_palette() -> QPalette:
+    """Qt's own palette in the app's colours, for the parts a style sheet does not reach (native dialogs' text,
+    scroll corners, menus of the platform style)."""
+    p = PALETTE
+    palette = QPalette()
+    for role, key in ((QPalette.ColorRole.Window, 'background'), (QPalette.ColorRole.WindowText, 'text'),
+                      (QPalette.ColorRole.Base, 'field'), (QPalette.ColorRole.AlternateBase, 'panel'),
+                      (QPalette.ColorRole.Text, 'text'), (QPalette.ColorRole.Button, 'panel'),
+                      (QPalette.ColorRole.ButtonText, 'text'), (QPalette.ColorRole.ToolTipBase, 'text'),
+                      (QPalette.ColorRole.ToolTipText, 'on_primary'), (QPalette.ColorRole.Highlight, 'selection'),
+                      (QPalette.ColorRole.HighlightedText, 'text'), (QPalette.ColorRole.PlaceholderText, 'faint'),
+                      (QPalette.ColorRole.Link, 'teal')):
+        palette.setColor(role, QColor(p[key]))
+    for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
+        palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(p['faint']))
+    return palette
+
+
+def follow_system(get_mode) -> None:
+    """Connect Qt's colour-scheme change signal: while ``get_mode()`` is 'system', re-apply when the OS switches."""
+    app = QGuiApplication.instance()
+    if app is None:
+        return
+    app.styleHints().colorSchemeChanged.connect(lambda *_: rescheme(get_mode))
+
+
+def rescheme(get_mode) -> None:
+    """The computer's colour scheme changed: restyle, but only while the choice is 'system'."""
+    if get_mode() == 'system':
+        apply('system')
 
 
 # ---------- icons ----------
@@ -458,7 +656,7 @@ MAC_ICON_MARGIN = 0.1   # macOS draws icons about 80 % of the canvas, with empty
 
 
 def _draw_icon(size: int, margin: float = 0.0) -> QImage:
-    """App icon: dark glass square, phosphor level bars, a light dot (three thicker bars, no dot, at 24 px and below).
+    """App icon (always the light palette: the brand mark does not change with the theme): dark glass square, phosphor level bars, a light dot (three thicker bars, no dot, at 24 px and below).
     `margin` leaves that share of the canvas empty on every side (the Mac Dock and .icns need it)."""
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
@@ -468,20 +666,20 @@ def _draw_icon(size: int, margin: float = 0.0) -> QImage:
     p.scale(size * (1 - 2 * margin) / 128.0, size * (1 - 2 * margin) / 128.0)
     small = size <= SMALL_ICON
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QBrush(QColor(P['vfd_glass'])))
+    p.setBrush(QBrush(QColor(LIGHT['vfd_glass'])))
     p.drawRoundedRect(QRectF(0, 0, 128, 128), 28, 28)
     if size >= RING_ICON:
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(P['vfd_track']), 3))
+        p.setPen(QPen(QColor(LIGHT['vfd_track']), 3))
         p.drawRoundedRect(QRectF(1.5, 1.5, 125, 125), 26.5, 26.5)
-    pen = QPen(QColor(P['vfd_text']), 16 if small else 11 if size >= RING_ICON else 13)
+    pen = QPen(QColor(LIGHT['vfd_text']), 16 if small else 11 if size >= RING_ICON else 13)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     p.setPen(pen)
     for x, bottom, top in (_BARS_SMALL if small else _BARS):
         p.drawLine(QPointF(x, bottom), QPointF(x, top))
     if not small:
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor(P['on_primary'])))
+        p.setBrush(QBrush(QColor(LIGHT['on_primary'])))
         radius = 10 if size >= RING_ICON else 11
         p.drawEllipse(QPointF(97, 40), radius, radius)
     p.end()

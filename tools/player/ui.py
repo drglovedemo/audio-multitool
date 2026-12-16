@@ -134,7 +134,7 @@ class PlayerTab(QWidget):
         # now playing
         now = QHBoxLayout()
         now.setSpacing(16)
-        self.cover = CoverView(blank=look.page_colours())    # scaled from the full-size picture, cross-fades (V5.2)
+        self.cover = CoverView(blank=look.page_colours)    # scaled from the full-size picture, cross-fades (V5.2)
         self.cover.setFixedSize(COVER_SIZE, COVER_SIZE)
         now.addWidget(self.cover)
         self.now_words = QWidget()                  # the small cover and these words give way to the big view
@@ -172,7 +172,7 @@ class PlayerTab(QWidget):
         big = QVBoxLayout(self.big_panel)
         big.setContentsMargins(0, 0, 0, 0)
         big.setSpacing(4)
-        self.big_cover = CoverView(blank=look.page_colours())
+        self.big_cover = CoverView(blank=look.page_colours)
         big.addWidget(self.big_cover, 1)
         big.addSpacing(8)
         self.big_title = LinesLabel('big_title', 2, T.SONG)
@@ -276,6 +276,18 @@ class PlayerTab(QWidget):
         self._apply_view(animate=False)             # never animate at start-up
 
     # ----- small builders -----
+    def retheme(self):
+        """A theme switch: this page's own sheet, the icons made from palette colours and the marks in the list."""
+        from .levels import forget_icons
+        forget_icons()
+        self.setStyleSheet(look.page_sheet())
+        self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
+        for widget in (self.previous_button, self.next_button):
+            widget.setIcon(icon(widget.property('icon_name'), theme.DIM, look.ICON))
+        self._update_buttons()
+        self._mark_all()
+        self._mark_folders()
+
     def _icon_button(self, name, text, slot):
         """A transport key: a 32 px quiet square with a Lucide icon (tile: .tk)."""
         widget = button('', slot, 'icon', text)

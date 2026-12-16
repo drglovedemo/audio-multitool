@@ -45,14 +45,21 @@ def button(text: str, slot=None, role: str | None = None, tip: str = '', icon: s
     return widget
 
 
+def theme_palette() -> dict:
+    from . import theme
+    return theme.PALETTE
+
+
 def set_icon(widget, key: str, size: int = 16):
     """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have."""
     from PySide6.QtCore import QSize
     from . import icons, theme
-    p = theme.PALETTE
-    role = widget.property('role')
-    colour = p['on_primary'] if role == 'primary' else p['muted'] if role in ('ghost', 'icon') else p['text']
-    widget.setIcon(icons.icon(key, colour, size))
+    def build():
+        p = theme.PALETTE
+        role = widget.property('role')
+        colour = p['on_primary'] if role == 'primary' else p['muted'] if role in ('ghost', 'icon') else p['text']
+        widget.setIcon(icons.icon(key, colour, size))
+    theme.bind(widget, build)
     widget.setIconSize(QSize(size, size))
 
 
@@ -507,7 +514,7 @@ class _RowVeil(QWidget):
         painter = QPainter(self)
         offset = self.pos()
         for band, cover in self.fade.bands():
-            colour = QColor(self.fade.colour)
+            colour = QColor(theme_palette()['background'])
             colour.setAlphaF(cover)
             painter.fillRect(band.translated(-offset), colour)
 
@@ -530,7 +537,6 @@ class RowFadeIn(QObject):
         from . import theme
         self.setObjectName('RowFadeIn')
         self.view = view
-        self.colour = theme.PALETTE['background']      # the empty list's colour (item views in theme.QSS)
         self._rows: list = []         # (QPersistentModelIndex, how much of the row showed when this fade began)
         self._value = 0.0             # how far the fade has got (0-1, eased)
         self._veil: _RowVeil | None = None
@@ -913,6 +919,7 @@ class FoldButton(QPushButton):
         tab_focus(self)
         self._open = False
         self._angle = 0.0
+        self.retheme = self._draw       # a theme switch redraws the chevron
         self._draw()
 
     def is_open(self) -> bool:
@@ -990,8 +997,8 @@ class MenuButton(QPushButton):
         self.setAccessibleDescription(texts.OPENS_MENU)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
-        colour = theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted']
-        self.setIcon(chevron_icon(90, colour))
+        theme.bind(self, lambda: self.setIcon(chevron_icon(
+            90, theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted'])))
         self.setIconSize(QSize(14, 14))
         tab_focus(self)
         self.up, self.align = up, align

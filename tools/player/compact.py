@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QStyle, QToolTip, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QStyle, QToolTip, QWidget
 
 from core import icons, theme
 from core.widgets import button
@@ -96,7 +96,7 @@ class CompactPlayer(QWidget):
         self._cover_key = None
         self._length = ''                   # the song's length as text (see _show_time)
         self.setStyleSheet(look.display_sheet())
-        self.cover = CoverView(T.COVER, look.display_colours())
+        self.cover = CoverView(T.COVER, look.display_colours)
         self.cover.setFixedSize(cover_size, cover_size)
         self.title_label = LinesLabel('strong', 1, T.SONG, Qt.AlignmentFlag.AlignLeft)
         self.artist_label = LinesLabel('dim', 1, T.ARTIST, Qt.AlignmentFlag.AlignLeft)
@@ -142,8 +142,21 @@ class CompactPlayer(QWidget):
         widget = button('', slot, 'icon', text)
         widget.setAccessibleName(text)
         widget.setIconSize(QSize(size, size))
+        widget.setProperty('icon_name', name)
+        widget.setProperty('icon_size', size)
         widget.setIcon(icon(name, look.ink(True), size, look.ink_off(True)))
         return widget
+
+    def retheme(self):
+        """A theme switch: the display sheet, the speaker and the keys' icons are made again."""
+        self.setStyleSheet(look.display_sheet())
+        self.speaker.setPixmap(icons.line_icon('speaker', theme.PALETTE['vfd_dim'], 14))
+        for widget in self.findChildren(QPushButton):
+            name = widget.property('icon_name')
+            if name:
+                size = widget.property('icon_size') or 18
+                widget.setIcon(icon(name, look.ink(True), size, look.ink_off(True)))
+        self.sync()
 
     def sync(self):
         tab = self.tab

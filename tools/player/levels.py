@@ -63,6 +63,11 @@ def paint_marks(painter: QPainter, room: QRectF, levels, colour: str):
 _icons: dict[str, QIcon] = {}
 
 
+def forget_icons():
+    """The still marks are drawn in the palette's teal: made again after a theme switch."""
+    _icons.clear()
+
+
 def still_icon() -> QIcon:
     """A still picture of the marks (at 0 s), sharp on high-resolution screens too."""
     if 'still' not in _icons:

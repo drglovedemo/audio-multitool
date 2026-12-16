@@ -137,7 +137,7 @@ class Navigator(QObject):
         item.setAccessibleName(title)           # the shown text starts with spaces (they make room for the icon)
         tab_focus(item)
         if icon:
-            item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY))
+            theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY)))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
         item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
         self.group.addButton(item)
@@ -157,7 +157,7 @@ class Navigator(QObject):
         arrow.setProperty('navmenu', True)
         arrow.setCursor(Qt.CursorShape.PointingHandCursor)
         tab_focus(arrow)
-        arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16)))
+        theme.bind(arrow, lambda: arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16))))
         arrow.setIconSize(QSize(16, 16))
         arrow.setToolTip(menu_label or texts.NAV_MORE)
         arrow.setAccessibleName(texts.NAV_MORE_NAME.format(title=title, what=(menu_label or texts.NAV_MORE).lower()))

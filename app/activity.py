@@ -66,6 +66,7 @@ class ActivityPanel(QWidget):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)
         manager.added.connect(self.add)
+        self.retheme = lambda: [self.update_job(job) for job in list(self.items)]    # row colours and signs
 
     def add(self, job: jobs_module.Job):
         item = QTreeWidgetItem([job.title, _state(job.state), '', ''])
@@ -252,7 +253,7 @@ class BottomBar(QFrame):
         self.dot_timer.setInterval(4000)
         self.dot_timer.timeout.connect(self._fade_dot)
         self.sign = QLabel()                    # the error sign before a problem's words
-        self.sign.setPixmap(icons.line_icon('error', theme.PALETTE['vfd_alert'], 14))
+        theme.bind(self.sign, lambda: self.sign.setPixmap(icons.line_icon('error', theme.PALETTE['vfd_alert'], 14)))
         self.sign.setFixedSize(14, 14)
         layout.addWidget(self.sign)
         self.sign.setVisible(False)             # only once it is in the bar (docs/lessons.md)
@@ -272,13 +273,13 @@ class BottomBar(QFrame):
         layout.addWidget(self.percent)
         # A short note that stays until it is dealt with, e.g. "Update available: 7.45" (V7.45); hidden when empty.
         self.note = button('', self.note_clicked.emit, 'ghost')
-        self.note.setIcon(strip_icon('install'))
+        theme.bind(self.note, lambda: self.note.setIcon(strip_icon('install')))
         self.note.setIconSize(QSize(14, 14))
         self.note.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         layout.addWidget(self.note)
         self.note.setVisible(False)                     # only once it is in the bar (docs/lessons.md)
         self.button = button(texts.ACTIVITY, self.toggle.emit, 'ghost', texts.ACTIVITY_TIP)
-        self.button.setIcon(strip_icon('activity'))
+        theme.bind(self.button, lambda: self.button.setIcon(strip_icon('activity')))
         self.button.setIconSize(QSize(16, 16))
         self.button.setProperty('open', False)
         layout.addWidget(self.button)
@@ -421,6 +422,9 @@ class MessagePopup(QFrame):
         layout.setSpacing(8)
         self.sign = QLabel()                    # v.8.5.0: the message's sign (info, or the error sign) instead of a dot
         self.sign.setFixedSize(16, 16)
+        self._sign_look = ('info', 'muted')
+        self.retheme = lambda: self.sign.setPixmap(icons.line_icon(
+            self._sign_look[0], theme.PALETTE[self._sign_look[1]], 16))
         layout.addWidget(self.sign)
         self.text = label('', None, True)
         self.text.setMaximumWidth(self.MAX_TEXT)
@@ -443,6 +447,7 @@ class MessagePopup(QFrame):
         self.text.setText(text)
         set_role(self.text, 'error' if role == 'error' else None)
         key, colour = ('error', 'danger') if role == 'error' else ('info', 'muted')
+        self._sign_look = (key, colour)
         self.sign.setPixmap(icons.line_icon(key, theme.PALETTE[colour], 16))
         self.text.ensurePolished()                  # the style sheet's font decides the width
         wide = self.text.fontMetrics().horizontalAdvance(text) + 4

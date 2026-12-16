@@ -23,6 +23,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--out', default=str(ROOT / 'design' / 'shots'))
     parser.add_argument('--size', default='1280x800')
+    parser.add_argument('--mode', default='light', choices=('light', 'dark'), help='the look to take pictures in')
+    parser.add_argument('--lang', default='en', choices=('en', 'es'), help='language of the pictures')
     parser.add_argument('--only', default='', help='comma-separated scene names')
     args = parser.parse_args(argv)
     out = Path(args.out)
@@ -37,14 +39,14 @@ def main(argv=None) -> int:
     from core import fonts, language, settings
     settings.reset()
     settings.current().set('output_root', str(temp / 'Output'))
-    settings.current().set(language.SETTING, language.ENGLISH)
+    settings.current().set(language.SETTING, language.ENGLISH if args.lang == 'en' else language.SPANISH)
     from app.main import use_language
     use_language(app)
     from core.style import AppStyle
-    from core.theme import QSS
+    from core import theme
     fonts.load()
     app.setStyle(AppStyle())
-    app.setStyleSheet(QSS)
+    theme.apply(args.mode)
     from app.window import MainWindow
     from design import scenes
 

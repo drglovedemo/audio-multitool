@@ -70,7 +70,7 @@ class ProblemBlock(QFrame):
         across.setContentsMargins(12, 12, 12, 12)
         across.setSpacing(8)
         sign = QLabel()
-        sign.setPixmap(icons.line_icon('warning', theme.PALETTE['danger'], 16))
+        theme.bind(sign, lambda: sign.setPixmap(icons.line_icon('warning', theme.PALETTE['danger'], 16)))
         sign.setFixedSize(16, 18)
         across.addWidget(sign, 0, Qt.AlignmentFlag.AlignTop)
         column = QVBoxLayout()

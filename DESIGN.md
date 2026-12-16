@@ -38,6 +38,13 @@ fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choic
   `#efe2c2` (unsaved, always with a word), danger `#b3330e`, warning `#7a4b00`, bar_fill `#9fd8c4` (progress with
   its words inside), display strips: vfd_glass `#0e1714`, vfd_text `#78f0cc`, vfd_dim `#4fae92`, vfd_track
   `#28423a`, vfd_alert (problems on the status bar, with a warning sign).
+- **Dark look "Hi-fi graphite" (v.8.6.0, approved style tile `design/dark-tile/style-tile-dark.png`):** same roles, `DARK` in
+  `core/theme.py`: background `#1c1e1f`, surface `#121415`, panel `#272a2b`, field `#151718`, border `#434749`, control_border
+  `#8a8f93`, text `#e8e9e5`, muted `#b4b8ba`, faint `#8f9498`, primary = silver key `#dcdeda` with `on_primary` `#121415`,
+  teal/ok `#4fd6b0`, danger `#ff8f78`, warning `#e6b84f`, selection `#1b3430`, changed `#4a3b14`; the display strips stay
+  phosphor on near-black glass, with a dim `vfd_edge` line on top of the status bar. **Adding a colour:** add the role to
+  BOTH `LIGHT` and `DARK` (a test fails if they differ), check its contrast pairs in `tests/test_dark_mode.py`, and read
+  it live (`theme.PALETTE[...]`), never at import.
 - **Type:** Schibsted Grotesk 400/500/600 (OFL) for everything; Doto 900 (OFL) only in the display strips; Red Hat
   Mono 500 (OFL) for times and numbers that must line up. Scale (Windows pt; ×4/3 on a Mac): title 15 pt (20 px),
   section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.

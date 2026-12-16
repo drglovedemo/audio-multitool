@@ -7,6 +7,9 @@ One app (Windows and Mac) for downloading, tagging, converting and playing audio
 For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists changes;
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code and maintenance rules.
 
+**Look:** light or dark. **Settings → App → Appearance** has System (follows Windows or macOS), Light and Dark; it
+changes at once, no restart.
+
 **Language:** English or Español (México). The first time the app starts, a small window asks which one you want
 (your computer's language is picked to begin with). Change it later in **Settings → App → Language**; the new language
 shows after a restart (**Restart now** does it). Every page is translated: the setup window, Settings,
