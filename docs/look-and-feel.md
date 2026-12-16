@@ -59,3 +59,25 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 - **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
   from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
   window state on exit. The page fades through `core.motion`.
+
+## Section 11 of ARCHITECTURE.md in full (moved out on 15 December 2026, text unchanged)
+
+- **"Hi-fi silver" (v.8.5.0, owner's choice, 15 December 2026):** light aluminium greys, ink-black keys for each
+  page's one main button, and ONE dark display language (vacuum-fluorescent display: dark glass, phosphor text,
+  dot-matrix font) used only in the status bar and the Player's sidebar panel. **Read `DESIGN.md` before any UI
+  work**; the approved style tile is `design/style-tile.html`.
+- Every colour is in `PALETTE` (`core/theme.py`); one style sheet (`theme.QSS`); widgets styled by **role
+  properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`). Three button kinds: main
+  (`primary`, black), normal (panel), quiet (`ghost`, `icon`); disabled = flat grey, never dashed. Controls 28 px,
+  radius 4 px (2 px small parts), 1 px lines, 2 px teal focus ring; no shadows, gradients or glow.
+- **Fonts** ship with the app (`assets/fonts`, loaded by `core/fonts.py` before the style sheet): Schibsted Grotesk,
+  Doto (display strips only), Red Hat Mono (times). **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
+  the same on Windows and macOS.
+- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
+  disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).
+- Text contrast 4.5:1 or better (`tests/test_access.py`). Dense, table-first pages; no hero, intro or filler text.
+  Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
+- **Hidden screenshots:** `python design/shots_qt.py` saves every page and a controls gallery to `design/shots/`
+  without showing a window (`design/scenes.py`). Generators for the fonts and icons are in `design/` too.
+- Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](docs/look-and-feel.md);
+  research and measured contrasts: `docs/design.md`.

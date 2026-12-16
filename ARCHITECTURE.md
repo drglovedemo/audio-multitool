@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.5.0 (15 December 2026; new look "Hi-fi silver": own fonts, Lucide icons, DESIGN.md, design/ tools).
+Last updated: v.8.5.1 (16 December 2026; library licence texts in the downloads, Player sizes in the theme, red paste notes).
 
 ---
 
@@ -102,7 +102,7 @@ audio-multitool/
 │                            generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
-├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs)
+├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs); all read-only (`permissions: contents: read`)
 ├── README.md, CHANGELOG.md, ARCHITECTURE.md, DESIGN.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
 ├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
 └── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/, cloud-setup-script.sh
@@ -157,27 +157,13 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
-- **Self-update (V7.45, packaged app only):** Settings → Updates → Check (GitHub's release list) → Update (a Job:
-  download next to the app, SHA-256 from GitHub, unpack, test start of the new copy) → "Restart to finish?" → the app
-  starts a helper script and quits; the helper swaps the folders, starts the new copy, waits for its confirmation and
-  deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
+- **Self-update (V7.45, packaged app only):** Settings → Updates → Check → Update (download, SHA-256 check, test start of
+  the new copy) → "Restart to finish?" → a helper script swaps the folders and puts the old copy back if it fails: `docs/packaging.md` 3.2.
+- **Sidebar playback, status bar setting, main window frame, language switch, mini player:** the Player's sidebar panel and
+  floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
+  the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
-- **Sidebar playback:** `app/window.py` asks the Player for its optional `sidebar_panel()`. The sidebar and floating
-  mini player share transport, seek, artwork and volume in `tools/player/compact.py`. The sidebar panel appears above
-  Settings on other pages while playing or paused. The version is on the Settings button even if the Player fails.
-  The bottom bar shows jobs, messages with a four-second accent dot, updates and Activity.
-- **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
-  hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
-  bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
-- **Main window frame (v.8.3.0, v.8.3.2):** the page extends into the title area (`app/titlebar.py`); Windows draws its own
-  caption buttons, F11 is fullscreen. Details: `docs/look-and-feel.md`.
-- **Language (v.8.4.0):** setup's language step or Settings → App → Language saves `language`; widgets keep their
-  texts, so a change needs a restart: **Restart now** (`MainWindow.restart_app`) closes as Quit does, stops the
-  single-copy socket, starts a new copy (`launch.start_new_copy`) and quits. Details: `docs/translation.md`.
-- **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
-  (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
-  `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
 
 ---
 
@@ -206,12 +192,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
-| Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Packaged app | Wherever the owner puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
-| Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
-| Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
-| "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
-| One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |
+| More | Launchers and icon, packaged-app location, self-update files, Start with Windows (registry), "Open with", the one-copy lock: `docs/app-and-core.md` 10.1 |
 
 The app has no secrets (no API keys or passwords); never commit the owner's files, settings or shortcuts.
 
@@ -219,25 +201,14 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 11. Look and feel (chosen direction)
 
-- **"Hi-fi silver" (v.8.5.0, owner's choice, 15 December 2026):** light aluminium greys, ink-black keys for each
-  page's one main button, and ONE dark display language (vacuum-fluorescent display: dark glass, phosphor text,
-  dot-matrix font) used only in the status bar and the Player's sidebar panel. **Read `DESIGN.md` before any UI
-  work**; the approved style tile is `design/style-tile.html`.
-- Every colour is in `PALETTE` (`core/theme.py`); one style sheet (`theme.QSS`); widgets styled by **role
-  properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`). Three button kinds: main
-  (`primary`, black), normal (panel), quiet (`ghost`, `icon`); disabled = flat grey, never dashed. Controls 28 px,
-  radius 4 px (2 px small parts), 1 px lines, 2 px teal focus ring; no shadows, gradients or glow.
-- **Fonts** ship with the app (`assets/fonts`, loaded by `core/fonts.py` before the style sheet): Schibsted Grotesk,
-  Doto (display strips only), Red Hat Mono (times). **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
-  the same on Windows and macOS.
-- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
-  disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).
-- Text contrast 4.5:1 or better (`tests/test_access.py`). Dense, table-first pages; no hero, intro or filler text.
-  Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).
-- **Hidden screenshots:** `python design/shots_qt.py` saves every page and a controls gallery to `design/shots/`
-  without showing a window (`design/scenes.py`). Generators for the fonts and icons are in `design/` too.
-- Older detail (v.8.1.0 "Studio amber" history, motion rules, list-page toolbar): [docs/look-and-feel.md](docs/look-and-feel.md);
-  research and measured contrasts: `docs/design.md`.
+- **"Hi-fi silver" (v.8.5.0):** light aluminium greys, ink-black main keys, ONE dark display look (status bar and the Player's
+  sidebar panel). **Read `DESIGN.md` before any UI work**; the approved style tile is `design/style-tile.html`.
+- Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
+  (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
+  Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
+- **Every button (owner's rule, 11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
+  a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
+- **Hidden screenshots:** `python design/shots_qt.py` (`design/scenes*.py`). Full notes: `docs/look-and-feel.md`; research: `docs/design.md`.
 
 ---
 
@@ -245,7 +216,9 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about 3 minutes on Windows); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run (V7.55, Windows, Python 3.15): see `docs/tests.md`. A hanging test usually means a modal dialog
+- Latest full local run: top of `docs/tests.md`. Newer tests: `tests/test_small_fixes.py`, `tools/player/tests/test_look.py`
+  (the Player's style sheet has no raw `px`/`pt` or font names), `tools/downloader/tests/test_paste_errors.py`, and in
+  `tests/test_packaging.py` the licence checks. A hanging test usually means a modal dialog
   opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
@@ -267,7 +240,9 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   list without signing in. So: **never commit secrets or personal data** (`.gitignore` covers `.env`, `HANDOFF.md`;
   no email, user names or home paths in files or commit messages; commits use the GitHub no-reply address).
   Licence: **GPL-3.0-or-later** (`LICENSE`; `THIRD-PARTY-NOTICES.md`; both are shipped inside the packaged app by
-  `packager/recipe.py` `licence_datas()`). mutagen is GPL-2.0-or-later, which is why the app is GPL.
+  `packager/recipe.py` `licence_datas()`, and each library's own licence text by `library_licence_datas()`; the build
+  stops if one is missing). **A library added to `requirements.txt` must also go into `recipe.LICENCE_LIBRARIES`**
+  (a test enforces it). mutagen is GPL-2.0-or-later, which is why the app is GPL.
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.

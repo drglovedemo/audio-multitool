@@ -9,8 +9,8 @@ For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists c
 
 **Language:** English or Español (México). The first time the app starts, a small window asks which one you want
 (your computer's language is picked to begin with). Change it later in **Settings → App → Language**; the new language
-shows after a restart (**Restart now** does it). Translated so far: the setup window, Settings, updates, file error
-messages, the sidebar and the window buttons; the tool pages are still in English and follow one by one.
+shows after a restart (**Restart now** does it). Every page is translated: the setup window, Settings,
+updates, the sidebar, the five tools and the messages. (File-safety messages and technical log lines stay in English.)
 
 ## Tools
 

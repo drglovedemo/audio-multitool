@@ -643,3 +643,37 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 (`theme.hover_steps`); it skips a box with the keyboard focus or its list open and ends at a press or `FocusIn`.
 `round_tip`: Qt's tooltip window (`QTipLabel`, made new for each tooltip and polished in its constructor) gets
 `WA_TranslucentBackground` and `NoDropShadowWindowHint`, so the style sheet's 6 px corners are really round.
+
+---
+
+## 5.1 More main flows (moved out of ARCHITECTURE.md section 5 on 15 December 2026, text unchanged)
+
+- **Self-update (V7.45, packaged app only):** Settings → Updates → Check (GitHub's release list) → Update (a Job:
+  download next to the app, SHA-256 from GitHub, unpack, test start of the new copy) → "Restart to finish?" → the app
+  starts a helper script and quits; the helper swaps the folders, starts the new copy, waits for its confirmation and
+  deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
+- **Sidebar playback:** `app/window.py` asks the Player for its optional `sidebar_panel()`. The sidebar and floating
+  mini player share transport, seek, artwork and volume in `tools/player/compact.py`. The sidebar panel appears above
+  Settings on other pages while playing or paused. The version is on the Settings button even if the Player fails.
+  The bottom bar shows jobs, messages with a four-second accent dot, updates and Activity.
+- **Status bar setting (redesign step 4):** `status_bar` in settings.json (default on). Off: `MainWindow.apply_status_bar`
+  hides the bottom bar; each message the bar would announce (`BottomBar.announced`) pops up for 4 s in the window's
+  bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
+- **Main window frame (v.8.3.0, v.8.3.2):** the page extends into the title area (`app/titlebar.py`); Windows draws its own
+  caption buttons, F11 is fullscreen. Details: `docs/look-and-feel.md`.
+- **Language (v.8.4.0):** setup's language step or Settings → App → Language saves `language`; widgets keep their
+  texts, so a change needs a restart: **Restart now** (`MainWindow.restart_app`) closes as Quit does, stops the
+  single-copy socket, starts a new copy (`launch.start_new_copy`) and quits. Details: `docs/translation.md`.
+- **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
+  (Player button, Ctrl+Shift+M, tray menu). It only calls the page's methods and redraws from the page's `shown` /
+  `position_shown` signals; `full_window_wanted` asks the window to come back on the Player page.
+
+## 10.1 More data on disk (moved out of ARCHITECTURE.md section 10, text unchanged)
+
+| What | Where |
+|---|---|
+| Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
+| Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
+| Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
+| "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
+| One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |
