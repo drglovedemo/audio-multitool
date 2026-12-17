@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -16,15 +17,17 @@ from core.details import add_details_action, add_details_key, show_details, tabl
 from core.errors import MultitoolError, explain
 from core.toolkit import Context
 from core.flow import FlowRow
-from core.widgets import (STATUS_ROLE, CellProgress, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
+from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
                           Segmented, SplitButton, StatusDelegate, button, fade_new_rows, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
-from . import logic, texts
+from . import logic, progress, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 
+PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelegate)
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
+UPDATE_EVERY = 0.1       # s: a downloading song's row (and the overall bar) changes at most 10 times a second
 
 
 def column_names() -> list[str]:
@@ -74,10 +77,18 @@ class DownloaderTab(QWidget):
         page(self)
         self.ctx = ctx
         self.relay = _Relay()
-        self.relay.item.connect(self._on_item)
+        self.relay.item.connect(self._on_report)
         self.relay.url_done.connect(self._on_url_done)
         self.job = None
         self.rows: dict[tuple[int, int], int] = {}       # (url index, item key) -> table row
+        self.song_progress: dict[int, dict] = {}          # url index -> {item key: 0-100}, for its own row's bar
+        # yt-dlp reports a downloading song's progress many times a second (one line each): those reports wait here
+        # and show together at most every UPDATE_EVERY seconds; anything else (a new song, done, failed) shows at once.
+        self._waiting: dict[tuple[int, object], logic.Item] = {}
+        self._waiting_timer = QTimer(self)
+        self._waiting_timer.setSingleShot(True)
+        self._waiting_timer.setInterval(round(UPDATE_EVERY * 1000))
+        self._waiting_timer.timeout.connect(self._show_waiting)
         self.url_rows: dict[int, int] = {}                # url index -> table row
         self.link_files: dict[int, list[Path]] = {}       # link index -> the files its download made (shown rows only)
         self.batch_urls: list[str] = []
@@ -174,6 +185,8 @@ class DownloaderTab(QWidget):
         fade_new_rows(self.table)               # new downloads fade in, their progress bars too (v.8.2.0)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setItemDelegateForColumn(1, StatusDelegate(self.table))          # Failed / Done: icon + word
+        self.progress_delegate = progress.ProgressDelegate(self.table, PROGRESS_COLUMN)   # bars, not widgets (v.8.6.1)
+        self.table.setItemDelegateForColumn(PROGRESS_COLUMN, self.progress_delegate)
         self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -558,9 +571,14 @@ class DownloaderTab(QWidget):
                 index = base + number
                 job.report(message=texts.JOB_PROGRESS.format(number=number + 1, total=total, url=urls[number]))
 
+                shown = [0.0]             # when this link last moved the overall bar
+
                 def on_update(item, index=index, number=number):
                     relay.item.emit(index, id(item), dataclasses.replace(item))
-                    meter.set(number, item.progress)
+                    now = time.monotonic()
+                    if item.progress is not None and (item.progress >= 100 or now - shown[0] >= UPDATE_EVERY):
+                        shown[0] = now
+                        meter.set(number, item.progress)
 
                 try:
                     result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
@@ -604,6 +622,7 @@ class DownloaderTab(QWidget):
             self.job.cancel()
 
     def _job_finished(self, _result):
+        self._show_waiting()
         self._set_busy(False)
         self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
@@ -638,9 +657,7 @@ class DownloaderTab(QWidget):
                 status.setToolTip(texts.STATUS_CANCELLED)
                 status.setData(Qt.ItemDataRole.UserRole, texts.STATUS_CANCELLED)
                 status.setData(STATUS_ROLE, None)
-                bar = self.table.cellWidget(row, 2)
-                if bar is not None and bar.maximum() == 0:
-                    bar.setRange(0, 100)            # stop the "busy" animation
+                progress.stop(self.table.item(row, PROGRESS_COLUMN))       # a "busy" bar stops sliding
                 for column in (3, 4):
                     self.table.item(row, column).setText('')
 
@@ -656,10 +673,31 @@ class DownloaderTab(QWidget):
             title_item.setFont(font)
         self.table.setItem(row, 0, title_item)
         self.table.setItem(row, 1, QTableWidgetItem(status))
-        self.table.setCellWidget(row, 2, CellProgress())
+        bar = QTableWidgetItem('')
+        progress.set_value(bar, 0)
+        self.table.setItem(row, PROGRESS_COLUMN, bar)
         for column in (3, 4, 5):
             self.table.setItem(row, column, QTableWidgetItem(''))
         return row
+
+    def _on_report(self, index: int, key, item: logic.Item):
+        """A report from the download thread. A downloading song's progress waits (``_show_waiting``), at most
+        ``UPDATE_EVERY`` seconds; the rest shows at once, and replaces a waiting report of the same song."""
+        if ((index, key) in self.rows and item.status == texts.STATUS_DOWNLOADING and not item.error
+                and not item.file):
+            self._waiting[(index, key)] = item
+            if not self._waiting_timer.isActive():
+                self._waiting_timer.start()
+            return
+        self._waiting.pop((index, key), None)
+        self._on_item(index, key, item)
+
+    def _show_waiting(self):
+        """Show the progress reports that waited (each song's newest); also before a link's or the run's end."""
+        self._waiting_timer.stop()
+        waiting, self._waiting = self._waiting, {}
+        for (index, key), item in waiting.items():
+            self._on_item(index, key, item)
 
     def _on_item(self, index: int, key, item: logic.Item):
         url_row = self.url_rows.get(index)
@@ -675,12 +713,10 @@ class DownloaderTab(QWidget):
         self.table.item(row, 1).setText(item.error or item.status)
         self.table.item(row, 1).setToolTip(item.error or item.status)
         self.table.item(row, 1).setData(Qt.ItemDataRole.UserRole, item.status)
-        bar = self.table.cellWidget(row, 2)
-        if item.progress is None:
-            bar.setRange(0, 0)
-        else:
-            bar.setRange(0, 100)
-            bar.setValue(int(item.progress))
+        progress.set_value(self.table.item(row, PROGRESS_COLUMN), item.progress)
+        finished = item.status.startswith((texts.STATUS_DONE, texts.STATUS_SKIPPED, texts.STATUS_FAILED))
+        self.song_progress.setdefault(index, {})[key] = (
+            100 if finished else max(0, min(100, int(item.progress or 0))))
         self.table.item(row, 3).setText(item.speed)
         self.table.item(row, 4).setText(item.eta)
         failed = bool(item.error)
@@ -699,21 +735,13 @@ class DownloaderTab(QWidget):
                 self._refresh_play_button(url_row)
 
     def _update_header(self, index: int, url_row: int, n_entries):
-        """A playlist's own row shows overall progress across its items."""
-        values = []
-        for (i, _key), row in self.rows.items():
-            if i != index:
-                continue
-            bar = self.table.cellWidget(row, 2)
-            status = self.table.item(row, 1).data(Qt.ItemDataRole.UserRole) or ''
-            finished = status.startswith((texts.STATUS_DONE, texts.STATUS_SKIPPED, texts.STATUS_FAILED))
-            values.append(100 if finished else (bar.value() if bar.maximum() == 100 else 0))
+        """A playlist's own row shows overall progress across its items (finished ones count 100)."""
+        values = self.song_progress.get(index, {})
         total = max(n_entries or 0, len(values)) or 1
-        header_bar = self.table.cellWidget(url_row, 2)
-        header_bar.setRange(0, 100)
-        header_bar.setValue(int(sum(values) / total))
+        progress.set_value(self.table.item(url_row, PROGRESS_COLUMN), sum(values.values()) / total)
 
     def _on_url_done(self, index: int, result: logic.Result):
+        self._show_waiting()                    # its songs' last progress first, so nothing older lands after this
         row = self.url_rows.get(index)
         files = [p for p in result.files if p.is_file()]
         artwork = result.kind == 'artwork'
@@ -744,9 +772,7 @@ class DownloaderTab(QWidget):
             status = self.table.item(row, 1)
             status.setText(', '.join(parts))
             status.setToolTip('\n'.join(result.errors) or status.text())
-            bar = self.table.cellWidget(row, 2)
-            bar.setRange(0, 100)
-            bar.setValue(100)
+            progress.set_value(self.table.item(row, PROGRESS_COLUMN), 100)
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
             status.setData(STATUS_ROLE, ('warning' if files else 'failed') if result.errors else 'done' if files
@@ -784,8 +810,11 @@ class DownloaderTab(QWidget):
         if self.job is not None and self.job.active:      # the button is greyed out meanwhile; this is for safety
             self._say(texts.WAIT_BEFORE_CLEARING)
             return
+        self._waiting_timer.stop()
+        self._waiting.clear()
         self.table.setRowCount(0)
         self.rows.clear()
+        self.song_progress.clear()
         self.url_rows.clear()
         self.link_files.clear()
         self._update_send_button()
