@@ -12,6 +12,23 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.1 — 17 December 2026
+
+**Faster, especially on Windows (speed round).**
+- **Player, big lists:** a song opened from Explorer/Finder (or another tool's Play) now starts at once; the list is
+  updated after the play command, not before. Time to the play command at 2,000 songs: 480-575 ms → under 1 ms
+  (300 songs: 70-185 ms → under 1 ms).
+- **Player, song changes:** moving to the next song only redraws the two songs (and their folder rows) whose marks
+  change: 95 ms → under 1 ms at 2,000 songs.
+- **Player, adding songs:** songs added at the end (also the late part of a big selection opened from Explorer) join
+  the list without redrawing it, and a full redraw is about 3-4 times quicker (2,000 songs: 450-620 ms → 115-220 ms;
+  50 songs added to 2,000: 20 ms → 6-11 ms). Folders, open folders, play marks and order look exactly as before.
+- **Player, covers:** big covers are read and shrunk to at most the screen's size on a helper thread; the window
+  spends under 6 ms on one (3000 px JPEG: 60-180 ms before, PNG: 140-390 ms). While a cover is decoded the sound
+  thread keeps its 5 ms rhythm (before, it could wait as long as the decode). Same for the mini player and the
+  sidebar's now-playing panel, which show the same picture.
+- **Not checked here:** the look of covers on a real screen (hidden screenshots only), and the Mac (GitHub's Mac tests).
+
 ## v.8.6.0 — 16 December 2026
 
 **Dark mode.** The new look is "Hi-fi graphite": the same layout in dark greys, with a silver main key and dark words on it.

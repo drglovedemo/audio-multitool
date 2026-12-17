@@ -597,7 +597,20 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   current song if the message names it. Without this, a song ending as Next was pressed skipped one song too many.
 - **Connecting:** `device_changed` → `_device_changed(name)`: while connecting the status line names the output
   ("Connecting to “AirPods Pro”…"); it is cleared once the song plays.
-- **Cover:** read with `tags.read_cover` on a small thread and shown when it arrives (only if that song is still the current one).
+- **Cover:** read with `tags.read_cover` and decoded by `decode_cover` on a small thread (`player-cover`), then shown when it
+  arrives (only if that song is still the current one). v.8.6.1: decoding moved off the window's thread (a 3000 px JPEG
+  took ~50 ms there, a PNG ~150 ms). `decode_cover` uses `QImageReader.read`, which lets other Python threads run
+  (`QImage.fromData` holds Python's lock for the whole decode, so the sound thread would stall just the same), reads a
+  JPEG straight at the smaller size, keeps covers at most `cover_limit()` px (the largest screen's shorter side in device
+  pixels, at least `COVER_LIMIT` 1024: the big view never shows more) and hands over a `QImage` in a format the screen
+  draws without converting (QPixmap may not be made off the window's thread). The mini player and the sidebar panel
+  (`compact.py`) take the same picture from `cover_image`. Tests: `tests/test_list_speed.py`.
+- **Marks and redraws (v.8.6.1):** a song change calls `_mark_playing`, which re-marks only the song that had the marks
+  (`_marked`), the new one and the folder rows whose play mark changes (`_marked_groups`); `_mark_all` (every row) is
+  left for a theme switch. When songs are opened or played from another tool, `_loaded` sends the play command
+  before the list is updated, then `_show_added` appends rows (songs at the end) or redraws. Measured on Windows at
+  2,000 songs: play command 480 ms → 0.1 ms, a song change 95 ms → 0.6 ms (`tests/test_list_speed.py` checks every
+  shortcut leaves the list exactly as a full redraw).
 - **Edit tags:** `ctx.bus.send('library', [path])`; a plain message if the file is gone, or Library's busy message. Library
   then **selects that song** (also when it was already in the list; `LibraryTab.accept_files` remembers the files given and
   `select_paths` selects them after loading, opening a closed folder row). The Player has no tag editor of its own.
@@ -607,7 +620,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Big view (V4.9):** **Big view / List view** (a ghost button after Edit tags, **Ctrl+B**, ⌘B; tooltip and accessible name
   follow the state) switches `big_view`. `_apply_view` hides the small cover and its words, the EQ panel and the list, and shows
   `big_panel`: a `nowplaying.CoverView` (stretch 1: the largest square its room allows, at the bottom centre; scaled each time
-  from the full-size `QImage`, cached per size, never from a shrunk copy; without a cover a `surface` square with a `line` edge,
+  from the `QImage` as read (at most `cover_limit()`, see Cover), cached per size, never from a shrunk copy; without a cover a `surface` square with a `line` edge,
   no text), then `LinesLabel`s for title (`big_title` role, 22 pt), artist (`big`, 14 pt) and album (`big_dim`, 12 pt), centred,
   at most two lines each, the last ending in "…" (the whole text in the tooltip and the accessible name, "Song playing: …").
   The add row (`add_row`) is hidden only while the list has songs, so an empty big view still offers Add files…/Add folder…;

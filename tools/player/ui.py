@@ -7,12 +7,13 @@ and what happens arrives here as signals.
 """
 from __future__ import annotations
 
+import os
 import threading
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QImage
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QModelIndex, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageReader
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
                                QVBoxLayout, QWidget)
 
@@ -39,6 +40,7 @@ COVER_SIZE = 96
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
+COVER_LIMIT = 1024                  # px: covers are kept at most this big, or the biggest screen's height if larger
 
 
 class _Content(QWidget):
@@ -52,7 +54,41 @@ class _Content(QWidget):
 
 
 class _Relay(QObject):
-    cover = Signal(object, object)          # the song, the picture bytes (or None)
+    cover = Signal(object, object)          # the song, its cover as a QImage (None: none or unreadable)
+
+
+def cover_limit() -> int:
+    """The biggest cover side worth keeping, in device pixels: the big view's cover is a square inside the window, so
+    never bigger than the largest screen's shorter side (at least ``COVER_LIMIT``). Asked on the window's thread."""
+    sides = [round(min(screen.geometry().width(), screen.geometry().height()) * screen.devicePixelRatio())
+             for screen in QGuiApplication.screens()]
+    return max([COVER_LIMIT] + sides)
+
+
+def decode_cover(data: bytes | None, limit: int) -> QImage:
+    """The cover's bytes as a picture no bigger than ``limit`` on its longer side, in the format the screen draws
+    without converting. Runs on the cover thread (v.8.6.1): decoding a 3000 px cover took 50-150 ms on the window's
+    thread. ``QImageReader.read`` lets the sound thread run meanwhile (``QImage.fromData`` holds Python's lock all
+    along, which would stall it just the same) and decodes a JPEG straight at the smaller size, about 3x faster.
+    QImage may be made off the window's thread; QPixmap may not."""
+    if not data:
+        return QImage()
+    buffer = QBuffer()
+    buffer.setData(QByteArray(data))
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    reader = QImageReader(buffer)
+    reader.setQuality(100)                  # the careful way of decoding at a smaller size
+    size = reader.size()
+    if size.isValid() and max(size.width(), size.height()) > limit:
+        reader.setScaledSize(size.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        return QImage()
+    if max(image.width(), image.height()) > limit:      # a format that did not say its size beforehand
+        image = image.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+    wanted = QImage.Format.Format_ARGB32_Premultiplied if image.hasAlphaChannel() else QImage.Format.Format_RGB32
+    return image if image.format() == wanted else image.convertToFormat(wanted)
 
 
 class PlayerTab(QWidget):
@@ -85,7 +121,9 @@ class PlayerTab(QWidget):
         self._failures = 0                  # songs in a row that could not be played
         self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
         self._folder_rows = []
-        self._tail = (None, {})             # the last run of songs shown: its folder and folder rows (see _add_rows)
+        self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
+        self._marked = None                 # the song whose row shows the play marks (see _mark_playing)
+        self._marked_groups: list = []      # the folder rows showing the play mark
         self._open_folders: set = set()     # folders the person opened in the list, kept when the list is redrawn
         self._open_requests = deque()
         self._opened: list = []             # the songs of the last selection opened from Explorer/Finder (V5.3)
@@ -286,7 +324,6 @@ class PlayerTab(QWidget):
             widget.setIcon(icon(widget.property('icon_name'), theme.DIM, look.ICON))
         self._update_buttons()
         self._mark_all()
-        self._mark_folders()
 
     def _icon_button(self, name, text, slot):
         """A transport key: a 32 px quiet square with a Lucide icon (tile: .tk)."""
@@ -370,23 +407,23 @@ class PlayerTab(QWidget):
         if found is None:
             return
         tracks, notes = found
+        before = self.queue.tracks
         if opened == 'more' and tracks:
             self.queue.add_to_group(self._opened, tracks, key=lambda track: natural_key(track.path))
             self._opened.extend(tracks)
-            play_now = False
-            self._refill()
+            self._show_added(before, tracks)
             self._say(texts.ADDED_MORE.format(count=len(tracks)))
             return
         if opened == 'first':
             self._opened = list(tracks)
         if play_now and tracks:
             self.queue.play_next(tracks)
-            self._refill()
+            # the play command goes out before the list is redrawn (v.8.6.1: at 2,000 songs the first sound of a song
+            # opened from Explorer waited ~0.5 s for the list)
+            self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
         else:
             self.queue.add(tracks)
-            self._append_rows(tracks)
-        if play_now and tracks:
-            self.play_row(next(i for i, t in enumerate(self.queue.tracks) if t is tracks[0]))
+        self._show_added(before, tracks)
         if tracks:
             self._say(texts.ADDED.format(count=len(tracks))
                       + (texts.NOT_ADDED.format(notes='; '.join(notes[:3])) if notes else ''), error=bool(notes))
@@ -400,13 +437,25 @@ class PlayerTab(QWidget):
         (a run of songs from the same folder; another tool's Play can split a folder in two)."""
         self._folder_rows.clear()
         self.table.clear_all()
-        self._tail = (None, {})
+        self._tail = (None, {}, {})
+        self._marked, self._marked_groups = self.queue.current, []     # the rows that had the marks are gone
         self._add_rows(self.queue.tracks)
         self._open_folders.intersection_update(group.folder for group in self._folder_rows)
         for group in self._folder_rows:
             group.setExpanded(group.folder in self._open_folders)
         self._mark_folders()
         self._update_buttons()
+
+    def _show_added(self, before, tracks):
+        """Show songs just put in the queue (``before``: the list as it was). Songs that went in at the end get rows
+        added after the others; songs put anywhere else (after the playing song, among a selection opened from
+        Explorer) redraw the list."""
+        now, count = self.queue.tracks, len(before)
+        if (len(now) == count + len(tracks) and all(a is b for a, b in zip(before, now))
+                and all(a is b for a, b in zip(tracks, now[count:]))):
+            self._append_rows(tracks)
+        else:
+            self._refill()
 
     def _append_rows(self, tracks):
         """Rows for songs just added at the end of the queue, without redrawing the others (V6.2, performance audit
@@ -422,67 +471,112 @@ class PlayerTab(QWidget):
     def _add_rows(self, tracks):
         """Add song rows (and the folder rows they need) at the end of the list, carrying on from ``_tail``: the
         folder of the last song shown and the rows of that run of songs (``_refill`` starts it afresh)."""
-        folder, by_path = self._tail
-        for track in tracks:
-            if track.folder != folder:
-                folder = track.folder
-                by_path = {}     # a Play request may split an imported folder into separate queue runs
+        folder, by_path, by_directory = self._tail
+        style = self._row_style()
+        right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        with self.table.adding():           # the rows go in together at the end (v.8.6.1)
+            for track in tracks:
+                if track.folder is not folder and track.folder != folder:     # (the same object: no path maths)
+                    folder = track.folder
+                    by_path, by_directory = {}, {}  # a Play request may split an imported folder into separate runs
+                    if folder is not None:
+                        by_path[folder] = self.table.add_group(folder)
+                        self._folder_rows.append(by_path[folder])
+                group = by_path.get(folder)
                 if folder is not None:
-                    by_path[folder] = self.table.add_group(folder)
-                    self._folder_rows.append(by_path[folder])
-            group = by_path.get(folder)
-            if folder is not None:
-                directory = folder
-                parts = track.path.parent.relative_to(folder).parts if track.path.is_relative_to(folder) else ()
-                for part in parts:
-                    directory = directory / part
-                    if directory not in by_path:
-                        by_path[directory] = self.table.add_group(directory, group)
-                        self._folder_rows.append(by_path[directory])
-                    group = by_path[directory]
-            song = self.table.add_song([track.title, track.artist, track.album, logic.time_text(track.length)],
-                                       track, group)
-            song.setTextAlignment(LENGTH, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            self._mark_song(song, track)
-        self._tail = (folder, by_path)
+                    # the folder row of the song's own folder, worked out once per folder (path maths per song took
+                    # about a third of a redraw)
+                    directory = os.path.dirname(str(track.path))
+                    if directory not in by_directory:
+                        by_directory[directory] = self._group_for(track, folder, by_path)
+                    group = by_directory[directory]
+                song = self.table.add_song([track.title, track.artist, track.album, logic.time_text(track.length)],
+                                           track, group)
+                song.setTextAlignment(LENGTH, right)
+                self._mark_song(song, track, style, fresh=True)
+        self._tail = (folder, by_path, by_directory)
+
+    def _group_for(self, track, folder, by_path):
+        """The folder row of ``track``'s folder inside the added ``folder``, made (with the rows above it) if new."""
+        group = by_path[folder]
+        directory = folder
+        parts = track.path.parent.relative_to(folder).parts if track.path.is_relative_to(folder) else ()
+        for part in parts:
+            directory = directory / part
+            if directory not in by_path:
+                by_path[directory] = self.table.add_group(directory, group)
+                self._folder_rows.append(by_path[directory])
+            group = by_path[directory]
+        return group
 
     def _folder_toggled(self, item):
         if isinstance(item, GroupItem):
             (self._open_folders.add if item.isExpanded() else self._open_folders.discard)(item.folder)
 
-    def _mark_song(self, song, track):
+    @staticmethod
+    def _row_style() -> dict:
+        """Fonts and colours of song rows, made once per batch of rows (they follow the theme)."""
+        bold = QFont()
+        bold.setBold(True)
+        return {'font': QFont(), 'bold': bold, 'error': QColor(theme.ERROR), 'teal': QColor(look.TEAL),
+                'dim': QColor(theme.DIM), 'text': QColor(theme.TEXT)}
+
+    def _mark_song(self, song, track, style=None, fresh: bool = False):
+        """Show the row as playing, failed or neither. ``fresh``: a row just made (it has no marks to take off)."""
+        style = style or self._row_style()
         playing = track is self.queue.current
-        song.setIcon(TITLE, still_icon() if playing else QIcon())     # LevelDelegate makes the marks move
-        song.setData(TITLE, LEVEL_ROLE, True if playing else None)
+        if playing or not fresh:
+            song.setIcon(TITLE, still_icon() if playing else QIcon())     # LevelDelegate makes the marks move
+            song.setData(TITLE, LEVEL_ROLE, True if playing else None)
         why = self._failed.get(id(track))
+        font = style['bold' if playing else 'font']
         for column in range(len(COLUMN_KEYS)):
-            font = song.font(column)
-            font.setBold(playing)
             song.setFont(column, font)
-            song.setForeground(column, QColor(theme.ERROR if why and column == TITLE else
-                                              look.TEAL if playing and column == TITLE else
-                                              theme.DIM if column != TITLE and not playing else theme.TEXT))
+            song.setForeground(column, style['error'] if why and column == TITLE else
+                               style['teal'] if playing and column == TITLE else
+                               style['dim'] if column != TITLE and not playing else style['text'])
         song.setToolTip(TITLE, why or str(track.path))
 
     def _playing_cell(self) -> QModelIndex:
         song = self.table.song_for(self.queue.current) if self.queue.current is not None else None
         return self.table.indexFromItem(song, TITLE) if song is not None else QModelIndex()
 
-    def _mark_folders(self):
-        """A folder row shows the play mark while the playing song is inside it (it may be closed)."""
-        ancestors = set()
+    def _mark_folders(self, every: bool = False):
+        """A folder row shows the play mark while the playing song is inside it (it may be closed). Only the rows whose
+        mark changes are touched; ``every``: all of them (a theme switch)."""
+        inside = []
         item = self.table.song_for(self.queue.current)
+        item = item.parent() if item is not None else None
         while item is not None:
-            ancestors.add(id(item))
+            inside.append(item)
             item = item.parent()
-        for group in self._folder_rows:
-            inside = id(group) in ancestors
-            group.setIcon(0, icon('play', look.TEAL, 14) if inside else folder_icon())
+        old = self._folder_rows if every else self._marked_groups
+        for group in old:
+            if not any(group is other for other in inside):
+                group.setIcon(0, folder_icon())
+        for group in inside:
+            if every or not any(group is other for other in self._marked_groups):
+                group.setIcon(0, icon('play', look.TEAL, 14))
+        self._marked_groups = inside
+
+    def _mark_playing(self):
+        """Move the play marks to the playing song: only its row, the row that had them and their folder rows change
+        (v.8.6.1: redrawing every row at each song change took ~90 ms at 2,000 songs)."""
+        style = self._row_style()
+        for track in (self._marked, self.queue.current):
+            song = self.table.song_for(track) if track is not None else None
+            if song is not None:
+                self._mark_song(song, track, style)
+        self._marked = self.queue.current
+        self._mark_folders()
 
     def _mark_all(self):
+        """Every row again (a theme switch changes the colours)."""
+        style = self._row_style()
         for song in self.table.songs():
-            self._mark_song(song, song.payload)
-        self._mark_folders()
+            self._mark_song(song, song.payload, style)
+        self._marked = self.queue.current
+        self._mark_folders(every=True)
 
     def _selected_indexes(self) -> list[int]:
         """Positions in the queue of the selected songs (a selected folder counts as all its songs)."""
@@ -583,7 +677,7 @@ class PlayerTab(QWidget):
         audio.play(track.path, start)
         self._show_now_playing(track)
         self._position_changed(start)
-        self._mark_all()
+        self._mark_playing()
         self._update_buttons()
 
     def toggle_play(self):
@@ -682,7 +776,7 @@ class PlayerTab(QWidget):
                                                 # or an older song's error arriving just after Next was pressed
         self._failed[id(track)] = message
         self._failures += 1
-        self._mark_all()
+        self._mark_playing()                    # its row turns red
         if self._failures >= len(self.queue) or self.queue.next() is None:
             return
         self._start()
@@ -718,21 +812,26 @@ class PlayerTab(QWidget):
         self._update_buttons()
 
     def _load_cover(self, track):
+        """Read and decode the cover on a small thread; the window only shows the finished picture (v.8.6.1)."""
+        limit = cover_limit()
+
         def work():
             try:
                 found = tags.read_cover(track.path)
+                image = decode_cover(found[0], limit) if found else None
             except Exception:
-                found = None
+                image = None
             try:
-                self.relay.cover.emit(track, found[0] if found else None)
+                self.relay.cover.emit(track, image)
             except RuntimeError:                # the window closed meanwhile
                 pass
         threading.Thread(target=work, name='player-cover', daemon=True).start()
 
-    def _show_cover(self, track, data):
+    def _show_cover(self, track, image):
+        """The cover read on its thread arrives (a QImage, or None)."""
         if track is not self.queue.current:
             return
-        image = QImage.fromData(data) if data else QImage()
+        image = image if image is not None else QImage()
         self._cover_image = image
         for view in (self.cover, self.big_cover):
             view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
@@ -740,7 +839,8 @@ class PlayerTab(QWidget):
 
     @property
     def cover_image(self) -> QImage:
-        """The full-size cover of the song playing (a null image while there is none or it is being read)."""
+        """The cover of the song playing, as read (at most the screen's size, ``cover_limit``); a null image while there
+        is none or it is being read."""
         return self._cover_image
 
     def _update_buttons(self):
