@@ -17,5 +17,9 @@ def rss_mb():
                         'QuotaPagedPoolUsage', 'QuotaPeakNonPagedPoolUsage', 'QuotaNonPagedPoolUsage',
                         'PagefileUsage', 'PeakPagefileUsage')]
         pmc = PMC(); pmc.cb = ctypes.sizeof(PMC)
-        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype = wintypes.HANDLE   # a 64-bit handle; the default int return cut it short and the call failed (0 MB)
+        get = ctypes.windll.psapi.GetProcessMemoryInfo
+        get.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+        get(current(), ctypes.byref(pmc), pmc.cb)
         return round(pmc.PeakWorkingSetSize / 2**20, 1)

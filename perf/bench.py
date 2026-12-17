@@ -25,7 +25,7 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('AUDIO_MULTITOOL_MOTION', 'off')
 WORK = Path(tempfile.mkdtemp(prefix='multitool-bench-'))
 os.environ['AUDIO_MULTITOOL_CONFIG'] = str(WORK / 'settings.json')
-(WORK / 'settings.json').write_text(json.dumps({'output_dir': str(WORK / 'out')}))
+(WORK / 'settings.json').write_text(json.dumps({'output_root': str(WORK / 'out')}))
 N_SONGS = int(os.environ.get('BENCH_SONGS', '300'))
 RESULTS: dict[str, float | str] = {}
 
