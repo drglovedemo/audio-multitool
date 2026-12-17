@@ -170,3 +170,21 @@ def test_a_video_without_sound_is_said_plainly(tmp_path):
 
 def test_a_seek_far_into_a_three_hour_mix_uses_a_fast_seek():
     assert stream.ffmpeg_command('ffmpeg', 'mix.mp3', 44100, 3 * 3600 - 10)[5:7] == ['-ss', '10790.000']
+
+
+def test_stop_in_background_kills_ffmpeg_on_a_helper_thread(tmp_path):
+    """V8.6.1: the sound thread hands the slow process-tree kill (~240 ms on Windows) to a helper thread; the tree kill
+    stays because ffmpeg can be a launcher that starts the real one (GitHub's Windows test computer has such a shim)."""
+    path = make_tone(tmp_path / 'long.wav', seconds=60.0)
+    token = RecordingToken()
+    decoder = stream.Decoder(path, 44100, token=token, buffer_seconds=0.1).start()
+    deadline = time.monotonic() + 10
+    while decoder.available() < 0.1 * 44100 * 8 and time.monotonic() < deadline:
+        time.sleep(0.005)
+    [process] = token.seen
+    started = time.perf_counter()
+    helper = decoder.stop_in_background()
+    assert time.perf_counter() - started < 0.1 and helper.name == 'player-decoder-stop'
+    helper.join(15)
+    assert not helper.is_alive() and process.poll() is not None and not decoder._thread.is_alive()
+    assert decoder.finished and decoder.available() == 0

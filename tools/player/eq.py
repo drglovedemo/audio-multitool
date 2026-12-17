@@ -10,7 +10,9 @@ How it works
       slot that rises from 0 dB; a removed band's slot falls to 0 dB and is dropped once quiet; a
       retuned band is both at once (the old frequency fades out while the new one fades in). A
       0 dB peaking filter with empty memory changes nothing, so joining and leaving are exact.
-    - A band at 0 dB is not computed at all (once its filter has gone quiet, see ``SETTLED``).
+    - A band at 0 dB is not computed at all (once its filter has gone quiet, see ``SETTLED``). scipy, whose
+      ``sosfilt`` runs the bands, is imported only when a band first leaves 0 dB (``load_filters``; V8.6.1):
+      importing it takes 1.0-1.4 s on Windows, and a flat EQ never needs it (numpy is enough for the limiter).
     - The filters' memory is kept between calls, so cutting the sound into chunks of any size gives
       the same result as processing it in one go.
     - A gain change is spread over ``RAMP_SECONDS`` in small steps (``STEP`` frames each), so moving
@@ -32,7 +34,6 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.signal import sosfilt
 
 # plain data, also read by the page at start-up
 from .eq_presets import BANDS, MAX_BAND_SHARE, MAX_GAIN, PRESETS  # noqa: F401  (re-exported)
@@ -43,6 +44,23 @@ STEP = 32                       # frames per step of a change (0.7 ms); 64 left 
 SETTLED = 1e-10                 # a 0 dB band whose filter memory is below this is dropped
 KNEE = 0.89                     # the limiter leaves samples up to this alone (-1 dBFS)…
 CEILING = 0.99                  # … and never goes above this (just under full scale)
+
+_sosfilt = None                 # scipy.signal.sosfilt once load_filters has imported it
+
+
+def load_filters():
+    """scipy's ``sosfilt``, which runs the bands, imported the first time it is asked for (1.0-1.4 s on Windows, so the
+    Player starts it on a background thread). Raises ImportError when scipy is missing."""
+    global _sosfilt
+    if _sosfilt is None:
+        from scipy.signal import sosfilt
+        _sosfilt = sosfilt
+    return _sosfilt
+
+
+def filters_ready() -> bool:
+    """scipy's filters are loaded: a band can leave 0 dB without waiting for the import."""
+    return _sosfilt is not None
 
 
 def peaking(freqs, gains_db, rate: float) -> np.ndarray:
@@ -272,7 +290,7 @@ class Equalizer:
         sos = self._filters(gains)
         if sos is not None:
             index = np.flatnonzero(self._in_use)
-            block, memory = sosfilt(sos, block, axis=0, zi=self._memory[index])
+            block, memory = load_filters()(sos, block, axis=0, zi=self._memory[index])
             self._memory[index] = memory
         if self._ramp_pos is None:
             return block * 10.0 ** (self._preamp_target / 20.0) if self._preamp_target else block
@@ -300,6 +318,8 @@ class Equalizer:
         no longer asked for are then removed."""
         if self._ramp_pos is not None:
             return
+        if not self._in_use.any() and len(self._order) == len(self._freqs):
+            return                                        # a flat EQ: nothing computed, no slot left over (V8.6.1)
         quiet = (self._target == 0) & self._in_use & (np.abs(self._memory).max(axis=(1, 2)) < SETTLED)
         if quiet.any():
             self._in_use &= ~quiet
