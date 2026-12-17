@@ -326,6 +326,12 @@ class BottomBar(QFrame):
         self.button.setAccessibleName(self._button_text().replace(' · ', ', ')
                                       + (texts.ACTIVITY_SHOWN if opened else texts.ACTIVITY_HIDDEN))
 
+    def _text_role(self, role: str):
+        """Restyle the status text only when its look changes (v.8.6.1): ``refresh`` runs on every progress report of
+        a job (a download reports each line of yt-dlp), and restyling was over half of its time."""
+        if self.text.property('role') != role:
+            set_role(self.text, role)
+
     def _button_text(self) -> str:
         running = len(self.manager.active())
         return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
@@ -338,7 +344,7 @@ class BottomBar(QFrame):
             job = active[-1]
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
-            set_role(self.text, 'dim')
+            self._text_role('dim')
             self.bar.setVisible(True)
             if job.progress is None:
                 self.bar.setRange(0, 0)
@@ -355,15 +361,15 @@ class BottomBar(QFrame):
                 last = None
             if last is not None and last.state == jobs_module.FAILED:
                 self.text.setText(texts.JOB_FAILED_LINE.format(title=last.title, message=last.message))
-                set_role(self.text, 'error')
+                self._text_role('error')
                 self._announce(('job', id(last)))
             elif last is not None and last.state == jobs_module.DONE and last.message:
                 self.text.setText(texts.JOB_RUNNING_LINE.format(title=last.title, message=last.message))
-                set_role(self.text, 'dim')
+                self._text_role('dim')
                 self._announce(('job', id(last)))
             else:
                 self.text.setText(self._message)
-                set_role(self.text, 'error' if self._error else 'dim')
+                self._text_role('error' if self._error else 'dim')
                 self._announce(('message', self._message_serial))
         self.sign.setVisible(self.text.property('role') == 'error' and bool(self.text.text()))
         self._show_button(opened)

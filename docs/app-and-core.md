@@ -23,8 +23,10 @@
    bar and Dock say "Audio Multitool" instead of "Python" (changes the name in memory only).
 2. Import PySide6 and create `QApplication`. **V5.1:** `single.claim(files)` (files = existing paths on the command line): under a
    lock file it tries to hand them to a copy already running (local socket); if that works this copy returns 0 at once (about
-   0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`, installed
-   as an application event filter (the Mac's open-file events). Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms).
+   0.1-0.2 s, before the window code is even imported). Otherwise this copy listens and builds `single.Incoming(server)`;
+   `single.watch_file_open` installs it as an application event filter **on a Mac only** (the Mac's open-file events;
+   v.8.6.1: on Windows that filter put every event of every widget through Python for nothing, ~150 ms of the build).
+   Cost: ~9 ms (QtNetwork 8 ms, the check under 1 ms).
    **v.8.4.0:** `use_language(app)` puts in the language before any widget is built: the saved `language`, else the
    computer's (`QLocale.system().uiLanguages()` → `core.language.from_system`); in Spanish it also loads Qt's own
    `qtbase_es.qm`. English imports nothing more (the `texts_es_mx.py` modules load only in Spanish). Then set the name, icon (`theme.app_icon()`, drawn
@@ -34,6 +36,10 @@
    - Builds the sidebar, header, page stack, Activity drawer and bottom bar.
    - `load_tools()`: `registry.discover()` imports every `tools/<name>/tool.py`, sorts by
      `order`, imports each tool's widget class and constructs it with the `Context`.
+     **v.8.6.1:** `_build_page` builds a page straight inside the page stack when its `__init__` takes `parent`
+     (BPM & Key, Convert, Library & Tags, Settings so far; Download and the Player still build on their own and are
+     moved in). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
+     A page that fails halfway is hidden and deleted, and the error page takes its place.
    - Adds the Settings page last (pinned to the bottom of the sidebar).
    - `QTimer.singleShot(200, check_programs)`: after the window is up, check that
      ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only, fast) and show "Ready" or
@@ -49,6 +55,15 @@
    anything. Not called in tests (it would start a real sound thread). A failure is only logged.
 5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
    `incoming` like any others; `app.exec()`.
+
+**v.8.6.1 speed round (Windows, offscreen, i9-12900K, median of 7, before → after):** window build 522 → 380 ms,
+show + first paint 77 → 60 ms, start to first paint 876 → 691 ms; page switch 10-13 → 4-6 ms. What changed: the two
+application-wide Python event filters are gone (the key guard watches only windows and the focused control, see
+`core/widgets.py` below; the open-file filter is Mac only), pages are built inside the page stack, `FlowRow` remembers
+its height per width, Activity's status text is restyled only when its look changes, and `update_section` writes
+nothing when no value changed (every start wrote settings.json twice). Not done (not clean): `check_programs` still
+looks for the programs on the GUI thread 200 ms after start (7-26 ms; tests and the settings-problem note at 400 ms
+expect its answer at once), and `icons.icon` still draws each greyed-out variant up front (~10 ms).
 
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
@@ -80,6 +95,9 @@ ffmpeg took 710 ms vs 55 ms. Next step if still slow: read `startup-times.log` a
 - `urllib.request` is imported inside `downloader.logic.fetch()`, not at the top (~30 ms).
 - `theme.app_icon()` is `@functools.cache`d (it was drawn 3 times).
 - Building the other tool pages lazily was measured: only ~40 ms gain, not worth the risk.
+  **Re-measured v.8.6.1 (Windows, offscreen, i9-12900K, 7 runs each):** building only the first page before `show()`
+  (Settings still built) would make the build 380 → 197 ms and the first paint ~250 ms sooner (Settings later as
+  well: ~300 ms). Not done: the owner's decision (it moves that work into the first seconds after the window shows).
 
 The Convert tab starts a quick background job at start-up ("Check FFmpeg encoders"). It's
 marked `ask_before_close=False` so closing the window right away doesn't ask about it.
@@ -409,7 +427,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   settings files without a key simply get its default (`_merge`).
 - `Settings`: thread-safe (`RLock`); `get` / `set` (saves immediately, atomic via temp file +
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
-  block, `on_change(listener)`.
+  block (v.8.6.1: writes and notifies nothing when every value is already the same, compared as saved, so `True`
+  and `1` differ), `on_change(listener)`.
 - `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
 
 ### `core/safety.py`
@@ -602,8 +621,10 @@ V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Ta
 `Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
 keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
 focused control sees it, so a plain-key shortcut (Space, Left, Right, as in the Player) used to take those keys from
-buttons, sliders, tab bars and folder rows. `add_shortcut` with an unmodified key creates one application-wide `_KeyGuard`
-filter (about 0.3 µs per event) that answers Qt's "shortcut override" question with `keeps_key`: Space for a button or
+buttons, sliders, tab bars and folder rows. `add_shortcut` with an unmodified key creates one `_KeyGuard`
+filter (v.8.6.1: no longer application-wide; `watch` puts it on every window that gets the focus and on the control that
+has the keyboard focus, moving with it, because an application filter put every paint and mouse move of every widget
+through Python) that answers Qt's "shortcut override" question with `keeps_key`: Space for a button or
 drop-down, Left/Right for a slider, tab bar, button (they move the focus), or a tree's folder row (has children). A
 button/drop-down only keeps keys when the window has `WA_KeyboardFocusChange` (focus by Tab); a button focused by a mouse
 click or by the window opening does not, so Space still plays and pauses. Qt never clears that flag when the mouse is used

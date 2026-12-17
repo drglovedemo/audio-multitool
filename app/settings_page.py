@@ -57,8 +57,8 @@ class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
     restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
 
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.ctx = ctx
         self.built_language = language.current()    # the language this page (and the window) was built in

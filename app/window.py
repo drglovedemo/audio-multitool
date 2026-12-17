@@ -1,6 +1,7 @@
 """Main window: sidebar navigation, one page per tool, and a slim bottom bar with an Activity drawer."""
 from __future__ import annotations
 
+import inspect
 import sys
 import threading
 import traceback
@@ -57,8 +58,8 @@ class ToolError(QWidget):
     """Shown in place of a tool that failed to load. Other tools keep working. v.8.5.0: the error block with the
     technical details under it (monospace, selectable)."""
 
-    def __init__(self, name: str, details: str):
-        super().__init__()
+    def __init__(self, name: str, details: str, parent=None):
+        super().__init__(parent)
         page(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 8, 28, 24)
@@ -379,7 +380,7 @@ class MainWindow(QMainWindow):
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         startlog.note('window frame')
         self.load_tools()
-        self.settings_page = SettingsPage(self.ctx)
+        self.settings_page = self._build_page(SettingsPage)
         startlog.note('Settings page')
         settings_index = self.tabs.addTab(self.settings_page, texts.SETTINGS, 'settings', bottom=True)
         settings_button = self.tabs.buttons[settings_index]
@@ -425,15 +426,15 @@ class MainWindow(QMainWindow):
     def load_tools(self):
         for loaded in registry.discover():
             if loaded.spec is None:
-                self.tabs.addTab(ToolError(loaded.name, loaded.error), loaded.name, 'warning')
+                self.tabs.addTab(ToolError(loaded.name, loaded.error, self.stack), loaded.name, 'warning')
                 self.sink.write(f'Tool {loaded.name} failed to load:\n{loaded.error}')
                 continue
             spec = loaded.spec
             try:
-                widget = registry.widget_class(spec)(self.ctx)
+                widget = self._build_page(registry.widget_class(spec))
             except Exception:
                 details = traceback.format_exc()
-                widget = ToolError(spec.title, details)
+                widget = ToolError(spec.title, details, self.stack)
                 self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
             widget.setProperty('tool_id', spec.id)
             self.tool_widgets[spec.id] = widget
@@ -490,6 +491,24 @@ class MainWindow(QMainWindow):
         """The pop-up's Activity button: opens Activity (it never closes it)."""
         if not self._drawer_open:
             self.toggle_drawer()
+
+    def _build_page(self, cls):
+        """A page built straight inside the page stack when it takes a ``parent`` (v.8.6.1). A page built on its own
+        and then moved into the stack had its whole look worked out twice (Qt restyles every control it holds when
+        it gets a parent): ~20-30 ms per page on Windows. A page that fails halfway is taken out again, so only the
+        error page shows."""
+        if 'parent' not in inspect.signature(cls.__init__).parameters:
+            return cls(self.ctx)
+        only = Qt.FindChildOption.FindDirectChildrenOnly
+        before = self.stack.findChildren(QWidget, '', only)
+        try:
+            return cls(self.ctx, parent=self.stack)
+        except Exception:
+            for child in self.stack.findChildren(QWidget, '', only):
+                if not any(child is old for old in before):
+                    child.hide()            # never shown, and gone at the next turn of the event loop
+                    child.deleteLater()
+            raise
 
     def show_tool(self, tool_id: str):
         """Switch to a tool's page, or to Settings (``'settings'``, used by the Open Settings fix buttons)."""
