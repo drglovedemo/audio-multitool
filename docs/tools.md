@@ -388,11 +388,15 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 
 **`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
 
-**`eq.py`** (numpy + scipy, no Qt, no files; phase 4, used by playback since phase 5):
+**`eq.py`** (numpy; scipy only once a band is in use; no Qt, no files; phase 4, used by playback since phase 5):
 - `BANDS` 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz, ±`MAX_GAIN` (12 dB). Each band is an "Audio EQ Cookbook"
   **peaking filter** (`peaking(freqs, gains, rate)` → second-order sections), one octave wide (`Q` = 1.41); the
   bands run as one cascade in one `scipy.signal.sosfilt` call. Coefficients depend on the sample rate, so a new rate
   (another output device) needs a new `Equalizer`.
+- **scipy loads late (V8.6.1):** importing `scipy.signal` takes 1.0-1.4 s on Windows, so `eq.py` imports only numpy;
+  `load_filters()` imports `sosfilt` the first time a band is computed and `filters_ready()` says whether that happened.
+  A flat EQ (the limiter only) never needs it. `_drop_settled` returns at once when no band is in use and no slot is left
+  over (it was ~45% of the flat-EQ cost).
 - `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
   float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
   and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
@@ -435,7 +439,12 @@ left out at 0). Always float32 stereo; ffmpeg resamples to the output's own rate
 to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes)` never waits and
 returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
 then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
-ffmpeg (process tree) and drops the buffer. **Seeking = a new Decoder at the new position.**
+ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs `stop()` on a helper thread
+(`player-decoder-stop`) and returns it: the tree kill (`taskkill /T /F`, ~240 ms on Windows) stalled the sound thread at
+every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a launcher (Chocolatey or Scoop shim, as on
+GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
+`Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;
+`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.**
 **Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
 ("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
 "Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
@@ -446,7 +455,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 **`output.py`:**
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
   (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
-  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread) carries them out, looks at the outputs if a
+  `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread, while there is something to do) carries them out, looks at the outputs if a
   change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
   `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
@@ -463,8 +472,19 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `_load_eq`; `AudioOutput.preload_eq()` starts that import once on a plain thread (`_preload_eq`): the page calls it at
   every Play (only the first does anything) and, since V6.05, in `warm_up` when the EQ is on. `AudioOutput(preload_eq=True)`
   still preloads at creation for other callers; the page passes False and decides itself. Preloaded because importing scipy
-  takes ~0.3 s warm (several seconds the very first time after installing) and must not freeze a playing song. If it is
-  missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
+  takes ~0.3 s warm on a Mac, 1.0-1.4 s on Windows (several seconds the very first time after installing) and must not
+  freeze a playing song. If it is missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
+- **scipy only when a band is in use (V8.6.1):** `_preload_eq` imports `eq` (numpy) and then `eq.load_filters()` (scipy).
+  `_make_eq` waits for scipy only when the song starts with a band off 0 dB (unchanged; starting without the EQ and fading
+  it in is the owner's decision); a flat EQ starts at once. A band leaving 0 dB while a song plays goes through
+  `_apply_eq`: if scipy is still loading on the background thread (`Feeder.filters_loading`, set by `AudioOutput`), the
+  bands stay as they are (`_eq_waiting`) and `tick` tries again until it has loaded, then the usual 50 ms ramp; with no
+  background load under way it loads in place (in practice only a missing scipy, which gives `NO_SCIPY`).
+- **Idle sleep (V8.6.1):** after each tick the worker asks `Feeder.try_sleep()`: stopped or paused, nothing queued, no
+  output check due and no EQ setting waiting → the timer stops (it was 200 wake-ups a second, ~2.5% of a core, from
+  `warm_up` on). `post` puts the command in the queue and, if the thread was asleep, calls `Feeder.wake` (the worker's
+  queued `_wake` signal), which restarts the timer and ticks at once; a lock around both sides means a command posted at
+  the moment the thread decides to sleep is never missed. Playing ticks every 5 ms as before.
 - **Position** = where the decoder started + (bytes written to the sink − bytes still in the sink) ÷
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.

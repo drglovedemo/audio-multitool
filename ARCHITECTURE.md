@@ -163,7 +163,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
   the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
-  (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+  (not a Job); the EQ runs in that path. The sound thread ticks every 5 ms only while something plays and sleeps when
+  stopped or paused; an old song's ffmpeg is stopped on a helper thread, and closing waits for it (V8.6.1). Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
 
 ---
 

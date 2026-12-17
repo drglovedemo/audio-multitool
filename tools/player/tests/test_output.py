@@ -932,7 +932,10 @@ def test_threads_and_ffmpeg_end_when_songs_end_or_are_skipped(fakes, tmp_path):
         while kinds(events, 'ended').count(path) == 0 and time.monotonic() < deadline:
             run(feeder, clock, 0.05, wait_for_decoder=True)
     assert kinds(events, 'ended') == songs
+    feeder.post('close')                                             # waits for the old decoders' helper threads
+    feeder.tick()
     assert len(processes) == 4 and all(process.poll() is not None for process in processes)   # no ffmpeg left
+    assert not [t for t in threading.enumerate() if t.name == 'player-decoder-stop' and t.is_alive()]
     assert not [t for t in threading.enumerate() if t.name == 'player-decoder' and t.is_alive()]
 
 
@@ -1018,3 +1021,196 @@ def test_turning_the_eq_off_also_blends_the_limiter_out_before_the_exact_copy(fa
     assert feeder._eq is None                                             # skipped once the limiter is fully out
     whole = played_floats(backend.sink, 0.0, 2.0)
     assert float(np.abs(np.diff(whole)).max()) < 0.08                    # and no jump on the way
+
+
+# ----- V8.6.1: the sound thread sleeps while idle; scipy only when a band is in use -----
+def test_the_feeder_says_when_it_may_sleep_and_a_command_wakes_it(fakes):
+    feeder, _, clock, _, _ = make(fakes)
+    woken = []
+    feeder.wake = lambda: woken.append(1)
+    feeder.tick()
+    assert feeder.try_sleep()                                   # stopped, nothing queued
+    feeder.post('volume', 0.5)
+    feeder.post('volume', 0.6)
+    assert woken == [1]                                         # one wake for the first command only
+    assert not feeder.try_sleep()                               # a command is waiting
+    feeder.post('play', 'song.mp3')
+    feeder.tick()
+    assert feeder.state == output.PLAYING and not feeder.try_sleep()
+    feeder.post('pause')
+    feeder.tick()
+    assert feeder.try_sleep()
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert not feeder.try_sleep()                               # the output check is due later: keep ticking
+    clock.t += output.DEVICE_SETTLE + 0.01
+    feeder.tick()
+    assert feeder.try_sleep() and len(woken) == 2           # woken by volume (asleep) and devices_changed (asleep)
+
+
+def test_the_sound_thread_sleeps_when_idle_and_commands_still_arrive(qtbot, fakes):
+    """Stopped or paused, the 5 ms timer stops (it woke the computer 200 times a second); play after idle, a seek and a
+    volume change while paused, resume after pause and an output change while paused all still work."""
+    fakes.FakeDecoder.seconds = 30.0
+    made = []
+
+    def backend_factory(on_change):
+        made.append(fakes.FakeBackend(fakes.Clock(speed=1.0), on_change=on_change))
+        return made[-1]
+
+    out = output.AudioOutput(backend_factory=backend_factory, decoder=fakes.FakeDecoder, preload_eq=False)
+    feeder = out._feeder
+    ticks, tick = [], feeder.tick
+    feeder.tick = lambda: (ticks.append(1), tick())
+
+    def sleeps():
+        qtbot.waitUntil(lambda: feeder._asleep, timeout=3000)
+        count = len(ticks)
+        qtbot.wait(100)
+        assert len(ticks) == count and not out._worker._timer.isActive()
+
+    try:
+        sleeps()                                                # warmed up, nothing playing
+        with qtbot.waitSignal(out.state_changed, check_params_cb=lambda s: s == output.PLAYING, timeout=3000):
+            out.play('song.mp3')                                # play after idle
+        backend = made[0]
+        qtbot.waitUntil(lambda: len(backend.sink.played) > 44100 * 8 // 5, timeout=3000)
+        count = len(ticks)
+        qtbot.wait(100)
+        assert len(ticks) >= count + 5                          # playing: ticking as before
+        with qtbot.waitSignal(out.state_changed, check_params_cb=lambda s: s == output.PAUSED, timeout=3000):
+            out.pause()
+        sleeps()
+        with qtbot.waitSignal(out.position_changed, check_params_cb=lambda p: p == 12.0, timeout=3000):
+            out.seek(12.0)                                      # seek while paused
+        out.set_volume(0.3)
+        qtbot.waitUntil(lambda: backend.sink.volume == 0.3, timeout=3000)
+        assert out.state == output.PAUSED
+        sleeps()
+        played = len(backend.sink.played)
+        with qtbot.waitSignal(out.state_changed, check_params_cb=lambda s: s == output.PLAYING, timeout=3000):
+            out.resume()                                        # resume after pause
+        qtbot.waitUntil(lambda: len(backend.sink.played) > played + 44100 * 8 // 10, timeout=3000)
+        assert feeder.position >= 12.0
+        out.pause()
+        sleeps()
+        backend.default = fakes.AIRPODS                         # an output change while paused and asleep
+        backend.on_change()
+        qtbot.waitUntil(lambda: len(backend.opened) == 2 and out.state == output.PAUSED, timeout=3000)
+        assert backend.sink.suspended                           # paused stays paused on the new output
+        sleeps()
+        with qtbot.waitSignal(out.state_changed, check_params_cb=lambda s: s == output.STOPPED, timeout=3000):
+            out.stop()
+        sleeps()
+    finally:
+        out.close()
+    assert not out._thread.isRunning() and backend.sink.closed
+
+
+@pytest.fixture
+def filters(monkeypatch):
+    """scipy's filters as the test says: ``ready`` or not, and whether loading them on the sound thread is allowed."""
+    from tools.player import eq
+    state = {'ready': False, 'loaded_here': 0, 'missing': False}
+    real = eq.load_filters
+
+    def load():
+        if state['missing']:
+            raise ImportError('No module named scipy')
+        if not state['ready']:
+            state['loaded_here'] += 1
+            state['ready'] = True
+        return real()
+
+    monkeypatch.setattr(eq, 'load_filters', load)
+    monkeypatch.setattr(eq, 'filters_ready', lambda: state['ready'])
+    return state
+
+
+def test_a_flat_eq_starts_the_song_without_waiting_for_scipy(fakes, filters):
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    assert feeder._eq is not None and filters['loaded_here'] == 0 and not kinds(events, 'error')
+    assert len(backend.sink.played) > 0
+
+
+def test_a_band_moved_while_scipy_still_loads_waits_without_stopping_the_sound(fakes, filters):
+    fakes.FakeDecoder.seconds = 2.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.filters_loading = lambda: True                       # the background import is under way
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    feeder.post('eq', CUT_500, True)
+    run(feeder, clock, 0.3)
+    assert filters['loaded_here'] == 0 and feeder._eq_waiting and feeder._eq.gains[4] == 0
+    assert feeder.position == pytest.approx(0.6, abs=0.05) and not feeder.try_sleep()     # the sound went on
+    filters['ready'] = True                                     # the background import finished
+    run(feeder, clock, 0.4)
+    assert not feeder._eq_waiting and feeder._eq.gains[4] == -12 and filters['loaded_here'] == 0
+    assert rms(played_floats(backend.sink, 0.85, 0.95)) < 0.5 * rms(played_floats(backend.sink, 0.1, 0.25))
+    whole = played_floats(backend.sink, 0.0, 0.95)
+    assert float(np.abs(np.diff(whole)).max()) < 0.2           # the usual ramp: no jump
+    assert not kinds(events, 'error')
+
+
+def test_a_band_moved_with_no_background_load_loads_scipy_there(fakes, filters):
+    feeder, _, clock, _, _ = make(fakes)
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    feeder.post('eq', CUT_500, True)
+    feeder.tick()
+    assert filters['loaded_here'] == 1 and feeder._eq.gains[4] == -12 and not feeder._eq_waiting
+
+
+def test_a_missing_scipy_when_a_band_moves_is_a_plain_message(fakes, filters):
+    filters['missing'] = True
+    feeder, _, clock, events, _ = make(fakes)
+    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    assert not kinds(events, 'error')                           # flat: plays without scipy
+    feeder.post('eq', CUT_500, True)
+    feeder.tick()
+    messages = kinds(events, 'error')
+    assert messages and 'scipy' in messages[0] and 'Traceback' not in messages[0]
+
+
+def test_a_song_starting_with_a_band_in_use_loads_scipy_first(fakes, filters):
+    feeder, _, clock, _, _ = make(fakes)
+    feeder.post('eq', CUT_500, True)
+    feeder.post('play', 'song.mp3')
+    feeder.tick()
+    assert filters['loaded_here'] == 1 and feeder._eq.gains[4] == -12
+
+
+def test_old_decoders_stop_off_the_sound_thread_and_close_waits_for_them(fakes):
+    """V8.6.1: Next and seek no longer wait for the old ffmpeg's process-tree kill (~240 ms on Windows)."""
+    class SlowStop(fakes.FakeDecoder):
+        def stop_in_background(self):
+            def stop():
+                time.sleep(0.4)
+                self.stop()
+            thread = threading.Thread(target=stop, name='player-decoder-stop', daemon=True)
+            thread.start()
+            return thread
+
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder._make_decoder = SlowStop
+    feeder.post('play', 'a.mp3')
+    run(feeder, clock, 0.2)
+    started = time.perf_counter()
+    feeder.post('play', 'b.mp3')                                        # Next
+    feeder.tick()
+    feeder.post('seek', 2.0)
+    feeder.tick()
+    assert time.perf_counter() - started < 0.2                           # neither waited for the old ffmpeg
+    assert feeder.state == output.PLAYING and feeder._decoder.start_at == 2.0
+    assert [d.stopped for d in fakes.FakeDecoder.made] == [False, False, False]   # still being stopped
+    feeder.post('close')
+    feeder.tick()
+    assert all(d.stopped for d in fakes.FakeDecoder.made) and feeder._stopping == []
