@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
 import math
 import os
 import re
+import threading
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -81,24 +83,22 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
     files, skipped, seen, from_folder = [], [], set(), False
     for raw in paths:
         path = Path(raw)
-        folder = path.resolve() if path.is_dir() else None
-        if folder is not None:
+        if path.is_dir():
             from_folder = True
-            candidates = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._')), key=lambda p: str(p).casefold())
+            # Only supported files (the rest of a folder is skipped silently), resolved without a call per file.
+            folder, candidates = media.folder_files(path, tags.SUPPORTED_EXTENSIONS)
         elif path.is_file():
-            candidates = [path]
+            folder, candidates = None, [path.resolve()]
         else:
             skipped.append(texts.SKIP_NOT_FOUND.format(name=path.name))
             continue
-        for file in candidates:
-            resolved = file.resolve()
+        for resolved in candidates:
             key = os.path.normcase(str(resolved))
             if key in seen:
                 continue
             seen.add(key)
-            if file.suffix.lower() not in tags.SUPPORTED_EXTENSIONS:
-                if folder is None:
-                    skipped.append(texts.SKIP_UNSUPPORTED.format(name=file.name))
+            if folder is None and path.suffix.lower() not in tags.SUPPORTED_EXTENSIONS:   # folders hold only these
+                skipped.append(texts.SKIP_UNSUPPORTED.format(name=path.name))
                 continue
             files.append(resolved)
             if folder_of is not None and folder is not None:
@@ -398,6 +398,13 @@ def export_facts(track: Track) -> ExportFacts:
     return facts
 
 
+def export_facts_many(tracks: list[Track], *, workers: int | None = None) -> list[ExportFacts]:
+    """``export_facts`` for several tracks at a time (each runs ffprobe), in the given order (V8.6.1)."""
+    outcomes = parallel.run_all(lambda _number, track: export_facts(track), tracks,
+                                workers=workers or parallel.file_workers())
+    return [outcome if isinstance(outcome, ExportFacts) else ExportFacts() for outcome in outcomes]
+
+
 def export_preview(target: ExportTarget, facts: list[ExportFacts]) -> str:
     """The short summary the export window shows before anything is written (UX-14): which files keep their audio as
     it is (so the bitrate only applies to the others) and which tags are not carried over."""
@@ -465,14 +472,37 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
     return output.read_bytes(), notes
 
 
+class PreparedCovers:
+    """The covers one export batch has already prepared, by the image's SHA-256 and the target's shape, so an album
+    cover shared by every track is read and re-encoded once instead of once per track (V8.6.1). Kept in memory for
+    that batch only; each file is still checked for exactly one cover after its tags are written."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._locks: dict[tuple, threading.Lock] = {}
+        self._made: dict[tuple, tuple[bytes, list[str]]] = {}
+
+    def prepare(self, image: bytes, workspace: Path, square: bool, cancel=None) -> tuple[bytes, list[str]]:
+        key = (hashlib.sha256(image).hexdigest(), square)
+        with self._lock:
+            key_lock = self._locks.setdefault(key, threading.Lock())
+        with key_lock:                      # tracks wanting the same cover wait for the first one to make it
+            if key not in self._made:       # a failure is not kept: the next track tries again
+                cover, notes = prepare_cover(image, workspace, square, cancel)
+                self._made[key] = (cover, list(notes))
+            cover, notes = self._made[key]
+            return cover, list(notes)
+
+
 def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                  cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext,
-                 folder: Path | None = None, album: str = '') -> Exported:
+                 folder: Path | None = None, album: str = '', covers: PreparedCovers | None = None) -> Exported:
     """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
     using its current (possibly unsaved) tags and cover.
 
     folder: where the file goes (default: the target's export folder).
-    album:  album name for a track whose Album tag is empty (a filled-in Album tag is kept)."""
+    album:  album name for a track whose Album tag is empty (a filled-in Album tag is kept).
+    covers: the batch's covers already prepared (``export_many`` shares one between its tracks)."""
     source = track.path.resolve()
     result = Exported(source)
     info = media.probe(source, cancel=cancel)
@@ -537,18 +567,20 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
             cover = found[0] if found else None
         notes = []
         if cover is not None:
-            cover, notes = prepare_cover(cover, workspace, square=target is SPOTIFY, cancel=cancel)
+            cover, notes = (covers.prepare if covers is not None else prepare_cover)(
+                cover, workspace, square=target is SPOTIFY, cancel=cancel)
         result.notes.extend(notes)
         after = tags.write_tags(output, guard, fields, cover=cover, clear_all=True,
                                 id3_version=3 if target is SPOTIFY else None)
 
-        # Checks: right codec, full length, requested tags, exactly the expected cover.
-        checked = media.first_audio(media.probe(output, cancel=cancel))
+        # Checks: right codec, full length, requested tags, exactly the expected cover. The output is read and
+        # decoded whole in one ffprobe run (its codec, sample rate and sample count).
+        samples_after, checked = media.decoded_audio(output, cancel)
         if checked.get('codec_name') != target.codec:
             raise ConversionError(texts.WRONG_CODEC.format(name=source.name, found=checked.get('codec_name'),
                                                        expected=target.codec))
         seconds_before = media.decoded_samples(source, cancel) / (rate or 1)
-        seconds_after = media.decoded_samples(output, cancel) / (int(checked.get('sample_rate') or 0) or 1)
+        seconds_after = samples_after / (int(checked.get('sample_rate') or 0) or 1)
         if abs(seconds_before - seconds_after) > LENGTH_TOLERANCE:
             raise ConversionError(texts.LENGTH_CHANGED.format(name=source.name, before=seconds_before,
                                                               after=seconds_after))
@@ -636,6 +668,7 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
     meter = parallel.Progress(total, progress)
     folder = guard.new_folder(target.subfolder, folder_name.strip()) if folder_name is not None else None
     order = parallel.NameOrder(safety.safe_filename(f'{t.path.resolve().stem}.{target.extension}') for t in tracks)
+    covers = PreparedCovers()
 
     def one(number, track):
         try:
@@ -644,7 +677,7 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
             report(number, total, track.path.name)
             return export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
                                 progress=lambda p, n=number: meter.set(n, p),
-                                publish=lambda: order.turn(number), folder=folder, album=album)
+                                publish=lambda: order.turn(number), folder=folder, album=album, covers=covers)
         finally:
             order.finish(number)
 
