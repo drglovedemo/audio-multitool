@@ -222,3 +222,14 @@ def test_no_internal_sample_format_notice_but_real_bit_depth(engine, sources, tm
     engine.convert(deep, guard, safety.CONVERTED, logic.build_settings(logic.Choice(preset='WAV / PCM')),
                    notice=notices.append)
     assert 'Bit depth: 24 → 16 bit' in notices
+
+
+def test_a_batch_reads_each_source_once_when_added(engine, sources, guard, monkeypatch):
+    """v.8.6.1: the probe made when files are added is reused by Convert while the files are unchanged."""
+    calls = []
+    real = media.probe_source
+    monkeypatch.setattr(media, 'probe_source', lambda path, **kw: calls.append(path.name) or real(path, **kw))
+    items, _ = logic.inspect_many([sources / 'tone.wav', sources / 'tone.flac'], workers=2)
+    outputs = logic.convert_many(items, logic.build_settings(logic.Choice(preset='MP3')), guard, engine=engine,
+                                 workers=2)
+    assert all(outputs) and sorted(calls) == ['tone.flac', 'tone.wav']
