@@ -399,3 +399,6 @@
   or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test
   hangs, look for `QMessageBox`/`confirm` being reached (e.g. in `closeEvent`).
+- **A test that calls `theme.apply` ends with `theme.plain()`** (v.8.6.1): `apply` also sets the application's font,
+  which outlasts the style sheet. Left behind, later tests measure sizes with the app's font but no sheet (on macOS the
+  Player's smallest-window test came out 1 px too tall). `plain()` takes off the sheet, palette and font.

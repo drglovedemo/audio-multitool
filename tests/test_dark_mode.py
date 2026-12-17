@@ -8,8 +8,8 @@ import json
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QWidget
+from PySide6.QtGui import QColor, QPalette
+from PySide6.QtWidgets import QFileDialog, QPushButton, QWidget
 
 from app.window import MainWindow
 from core import fonts, settings, theme
@@ -19,17 +19,9 @@ pytestmark = pytest.mark.gui
 
 @pytest.fixture(autouse=True)
 def back_to_light():
-    app = QApplication.instance()
-    font = app.font() if app is not None else None
     yield
     theme.apply('light')
-    if app is not None:
-        app.setStyleSheet('')           # the other tests run without the app's style sheet, palette and font
-        app.setPalette(QPalette())
-        theme._state['font'] = False
-        app.setFont(font)
-    theme._forced[0] = False
-    QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
+    theme.plain()               # the other tests run without the app's style sheet, palette and font
 
 
 def luminance(hex_colour: str) -> float:
@@ -160,6 +152,17 @@ def test_the_body_font_is_the_applications_font_not_a_style_sheet_rule(qapp):
     theme.apply('light')
     assert qapp.font().family() == fonts.UI
     assert qapp.font().pointSizeF() == pytest.approx(float(theme.scale_points(theme.BODY_SIZE)[:-2]))
+
+
+def test_plain_gives_back_qts_own_font_sheet_and_palette(qapp):
+    """Tests that put the look on end with theme.plain(): apply also sets the application's font (v.8.6.1), and a later
+    test that measures sizes must not get it without the sheet (macOS: the Player page came out 1 px too tall)."""
+    font = qapp.font()
+    theme.apply('dark')
+    assert qapp.font() != font
+    theme.plain()
+    assert qapp.font() == font and not qapp.styleSheet()
+    assert qapp.palette().color(QPalette.ColorRole.Window).name() != theme.DARK['background']
 
 
 class _StyleChanges(QObject):
