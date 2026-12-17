@@ -1,6 +1,7 @@
 """Converter engine checks (ported from audio-converter-codex/verify.py)."""
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -99,3 +100,65 @@ def test_decoded_samples_ignores_side_data(tmp_path):
     plain = make_tone(tmp_path / 'plain.flac', seconds=1)
     gain = make_tone(tmp_path / 'gain.flac', seconds=1, metadata={'REPLAYGAIN_TRACK_GAIN': '-3 dB'})
     assert media.decoded_samples(gain) == media.decoded_samples(plain) == 44100
+
+
+# ---------- v.8.6.1: fewer program runs, same checks ----------
+
+def damaged(folder):
+    """A FLAC cut off at 60 %: its header still says 10 s, but only about 6 s can be decoded."""
+    whole = make_tone(folder / 'whole.flac', seconds=10)
+    data = whole.read_bytes()
+    (folder / 'damaged.flac').write_bytes(data[:int(len(data) * 0.6)])
+    return folder / 'damaged.flac'
+
+
+def test_the_trial_check_still_refuses_a_rate_or_channel_count_it_did_not_get(engine, sources, guard, monkeypatch):
+    real = media.probe
+
+    def trial_comes_out_wrong(path, **kw):
+        info = real(path, **kw)
+        if str(path).endswith('check.mp3'):
+            for stream in media.audio_streams(info):
+                stream.update(sample_rate='22050', channels=1)
+        return info
+
+    monkeypatch.setattr(media, 'probe', trial_comes_out_wrong)
+    for asked in ({'rate': 44100}, {'channels': 2}):
+        with pytest.raises(ConversionError, match='cannot deliver'):
+            engine.convert(sources / 'tone.wav', guard, 'Converted', preset('MP3', **asked))
+    assert list(guard.folder('Converted').iterdir()) == []
+
+
+def test_a_short_result_is_still_found_with_one_probe_less(engine, tmp_path, guard):
+    warnings = []
+    engine.convert(damaged(tmp_path), guard, 'Converted', preset('MP3'), warning=warnings.append)
+    assert len(warnings) == 1 and 'shorter' in warnings[0]
+
+
+def test_a_probe_made_when_added_is_used_only_while_the_file_is_unchanged(engine, tmp_path, guard, monkeypatch):
+    calls = []
+    real = media.probe_source
+    monkeypatch.setattr(media, 'probe_source', lambda path, **kw: calls.append(path) or real(path, **kw))
+    source = make_tone(tmp_path / 'song.flac', seconds=2)
+    added = media.probe_source(source)
+    warnings = []
+    engine.convert(source, guard, 'Converted', preset('MP3'), probed=added, warning=warnings.append)
+    assert len(calls) == 1 and not warnings                     # reused: no second probe
+    # The file changes after it was added (now a 10 s FLAC that decodes ~6 s): it is read again, and the stale
+    # 2 s length can't hide the missing audio.
+    source.write_bytes(damaged(tmp_path).read_bytes())
+    engine.convert(source, guard, 'Converted', preset('MP3'), probed=added, warning=warnings.append)
+    assert len(calls) == 2 and len(warnings) == 1 and 'shorter' in warnings[0]
+
+
+def test_a_guessed_source_length_is_not_used_but_the_result_is_still_read(engine, tmp_path, guard, monkeypatch):
+    from conftest import ffmpeg
+    raw = tmp_path / 'raw.aac'
+    ffmpeg('-f', 'lavfi', '-i', 'sine=duration=3', '-c:a', 'aac', '-f', 'adts', raw)
+    decoded, probed = [], []
+    real_decoded, real_probe = media.decoded_audio, media.probe
+    monkeypatch.setattr(media, 'decoded_audio', lambda path, cancel=None: decoded.append(path) or real_decoded(path, cancel))
+    monkeypatch.setattr(media, 'probe', lambda path, **kw: probed.append(Path(path).name) or real_probe(path, **kw))
+    warnings = []
+    engine.convert(raw, guard, 'Converted', preset('MP3'), warning=warnings.append)
+    assert not decoded and not warnings and 'converted.mp3' in probed

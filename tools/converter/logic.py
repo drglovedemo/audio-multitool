@@ -168,6 +168,7 @@ class Item:
     output: Path | None = None
     notices: list[str] = field(default_factory=list)
     made_with: object = None        # the EncodeSettings ``output`` was made with (Convert again skips it)
+    probed: media.SourceProbe | None = None     # the probe from inspect(), reused while the file is unchanged
 
 
 def describe(stream: dict) -> str:
@@ -182,11 +183,12 @@ def describe(stream: dict) -> str:
 
 def inspect(path) -> Item:
     path = Path(path).resolve()
-    info = media.probe(path)
+    probed = media.probe_source(path)
+    info = probed.info
     streams = media.audio_streams(info)
     if not streams:
         raise ConversionError(texts.NO_AUDIO.format(name=path.name))
-    return Item(path, streams, streams[0]['index'], media.duration(info))
+    return Item(path, streams, streams[0]['index'], media.duration(info), probed=probed)
 
 
 def inspect_many(files, *, cancel=None, report=lambda done, total: None,
@@ -252,7 +254,7 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
         try:
             output = engine.convert(item.path, guard, safety.CONVERTED, encode_settings, stream_index=item.stream_index,
                                     progress=step, notice=notices.append, warning=warnings.append, log=log,
-                                    cancel=cancel, publish=lambda: order.turn(number))
+                                    cancel=cancel, publish=lambda: order.turn(number), probed=item.probed)
         except Cancelled:
             on_status(number, texts.STATUS_CANCELLED)
             raise

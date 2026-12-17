@@ -12,6 +12,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.1 — 17 December 2026
+
+**Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,
+so the app now starts fewer of them. Every check on the results is still made. Times below are medians of 5 runs on the
+Windows PC while other work was running, so they swing a lot; the program counts are exact.
+- **Convert:** 4 helper-program runs per file instead of 7. The file's details are read once, when it is added, and
+  reused while the file is unchanged; the "output is shorter than the original" check reads the result in one run
+  instead of two. One 30 s song to MP3: 883 → 637 ms; to FLAC: 659 → 379 ms; a 30 s FLAC to M4A: 1.43 → 1.08 s.
+- **Library export:** the window's "what will happen" summary reads several files at once (20 files: 1.74 → 0.62 s).
+  One album cover chosen for all songs is prepared once instead of once per song, and each exported file is checked
+  in one program run instead of two: 20 songs to Spotify with one cover: 122 → 64 program runs, 5.0 → 3.7 s.
+- **Adding folders** (Convert, BPM & Key, Player, Library) finds the songs much faster: 2,000 files 716 → 50 ms.
+- Not changed: the short test encode Convert makes before each file (it costs ~90 ms per file); dropping it needs your OK.
+
 ## v.8.6.0 — 16 December 2026
 
 **Dark mode.** The new look is "Hi-fi graphite": the same layout in dark greys, with a silver main key and dark words on it.

@@ -465,3 +465,51 @@ def test_export_lists_tags_it_does_not_carry_over(tmp_path, guard):
     assert tags.other_tags(extra.path) == []                       # nothing copied across formats
     assert 'note: Not carried over: composer, lyrics, ReplayGain' in report.read_text('utf-8')
     assert [source.read_bytes(), plain.read_bytes()] == before      # sources untouched
+
+
+# ---------- v.8.6.1: fewer program runs, same checks ----------
+
+def test_an_album_cover_is_prepared_once_per_export(sources, guard, monkeypatch):
+    made = []
+    real = logic.prepare_cover
+    monkeypatch.setattr(logic, 'prepare_cover', lambda image, *a, **kw: made.append(len(image)) or real(image, *a, **kw))
+    wide = sources / 'wide.png'
+    ffmpeg('-f', 'lavfi', '-i', 'color=c=green:s=320x180', '-frames:v', 1, wide)
+    tracks = [track(sources / f'tone.{fmt}') for fmt in ('flac', 'wav', 'ogg', 'm4a')]
+    results, _ = logic.export_many(tracks, logic.SPOTIFY, guard, cover=wide.read_bytes(), workers=4)
+    assert len(made) == 1 and all(r.path for r in results)
+    covers = {tags.read_cover(r.path)[0] for r in results}
+    assert len(covers) == 1 and all(tags.read_tags(r.path).cover_count == 1 for r in results)
+    assert all(any('cropped' in n for n in r.notes) for r in results)      # every file's report says so
+
+
+def test_a_cover_that_failed_is_tried_again_not_remembered(tmp_path, monkeypatch):
+    tries = []
+    real = logic.prepare_cover
+    monkeypatch.setattr(logic, 'prepare_cover', lambda *a, **kw: tries.append(1) or real(*a, **kw))
+    covers = logic.PreparedCovers()
+    for _ in range(2):
+        with pytest.raises(logic.MultitoolError):
+            covers.prepare(b'not a picture at all', tmp_path, True)
+    assert len(tries) == 2
+
+
+@pytest.mark.parametrize('target', [logic.APPLE, logic.SPOTIFY])
+def test_export_still_refuses_a_short_result_or_the_wrong_codec(sources, guard, monkeypatch, target):
+    real = media.decoded_samples
+    monkeypatch.setattr(media, 'decoded_samples', lambda path, cancel=None: real(path, cancel) * 2)  # source "longer"
+    with pytest.raises(logic.ConversionError, match='length'):
+        logic.export_track(track(sources / 'tone.flac'), target, guard)
+    monkeypatch.setattr(media, 'decoded_samples', real)
+    real_audio = media.decoded_audio
+    monkeypatch.setattr(media, 'decoded_audio',
+                        lambda path, cancel=None: (real_audio(path, cancel)[0], {'codec_name': 'pcm_s16le'}))
+    with pytest.raises(logic.ConversionError, match='pcm_s16le'):
+        logic.export_track(track(sources / 'tone.flac'), target, guard)
+    assert not list((guard.root / target.subfolder).glob('*.' + target.extension))
+
+
+def test_export_preview_facts_keep_the_order(sources):
+    names = ['tone.flac', 'tone.mp3', 'tone.m4a', 'tone.wav']
+    facts = logic.export_facts_many([track(sources / n) for n in names], workers=4)
+    assert [f.codec for f in facts] == ['flac', 'mp3', 'aac', 'pcm_s16le']
