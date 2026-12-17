@@ -184,10 +184,14 @@ def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp,
     window.show()
     qtbot.waitExposed(window)
 
+    strip = window.findChild(QWidget, 'BottomBar')      # the status strip: its words and their kind change by themselves
+    steady = [widget for widget in [window, *window.findChildren(QWidget)]
+              if widget is not strip and not (strip is not None and strip.isAncestorOf(widget))]
+
     def looks():
         return {id(widget): (widget.font().toString(), widget.palette().color(QPalette.ColorRole.WindowText).name(),
                              widget.palette().color(QPalette.ColorRole.Window).name())
-                for widget in [window, *window.findChildren(QWidget)] if widget.isVisible()}
+                for widget in steady if widget.isVisible()}
     before = looks()
     changes = _StyleChanges()
     qapp.installEventFilter(changes)
@@ -202,8 +206,8 @@ def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp,
     theme.apply('light')
     qapp.processEvents()
     after = looks()
-    both = before.keys() & after.keys()      # the status strip's activity parts may come or go meanwhile
-    assert len(both) > 40 and {key: after[key] for key in both} == {key: before[key] for key in both}
+    both = before.keys() & after.keys()
+    assert len(both) > 30 and {key: after[key] for key in both} == {key: before[key] for key in both}
 
 
 def test_the_settings_choice_switches_the_app_and_is_saved(window, qapp):
