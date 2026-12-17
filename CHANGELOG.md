@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.1 — 17 December 2026
+
+**Faster, especially on Windows (speed round).**
+- **Download: big playlists and albums no longer slow the window down.** The progress bars in the list are now drawn
+  instead of being one small widget per row; they look exactly the same in light and dark. Measured on the Windows PC
+  (hidden window, busy machine, median of 3): adding 1,250 rows took 29 s (13 to 26 ms a row, getting slower as the list
+  grew) and now takes 0.4 s (under 0.6 ms a row); switching to dark with those rows took 5.0 s and now 1.9 s (1.6 s with
+  an empty list).
+- **Download: running downloads cost the window far less.** yt-dlp reports progress many times a second; each row now
+  changes at most 10 times a second (Done, Failed and new songs still show at once). 1,000 progress reports over 4
+  downloads used 2.3 s of the window's time, now 0.09 s.
+
 ## v.8.6.0 — 16 December 2026
 
 **Dark mode.** The new look is "Hi-fi graphite": the same layout in dark greys, with a silver main key and dark words on it.
