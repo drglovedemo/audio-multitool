@@ -490,12 +490,19 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 
 ### `core/media.py` (ffprobe, read-only)
 `MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
-recursively, no duplicates, used by Convert, BPM & Key and Player).
+recursively, no duplicates, used by Convert, BPM & Key and Player). `folder_files(path, suffixes)` (v.8.6.1, used by
+both collectors) walks a folder with `os.scandir` from the folder resolved once and joins the names (resolving every file
+was ~70 % of the time on Windows: 2,000 files 716 → 50 ms); only a file that is itself a link is resolved on its own,
+linked folders are not entered (as `rglob`).
 `probe`, `audio_streams`, `first_audio`, `cover_streams`, `duration`,
 `stated_length(path, stream_index)` (the length the file *says* it has; `None` when ffprobe only
 estimated it from the bitrate, as for raw ADTS AAC or an MP3 without a length header),
+`probe_source(path) → SourceProbe` (v.8.6.1: `probe` at `-v warning`, so `SourceProbe.stated_length` gives the same answer
+as `stated_length` without another run; `current(path)` = size and change time unchanged since it was read),
 `decoded_samples` (sums only the first CSV value per frame: ffprobe appends side data such as
 `AVReplayGain`, which made every file with ReplayGain tags fail before V3.2),
+`decoded_audio(path) → (samples, stream)` (v.8.6.1: the full decode and the first audio stream's codec, rate and channels in
+one ffprobe run; fails like `probe` + `decoded_samples` would),
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
 hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
 **prove tag edits didn't touch the audio**.
@@ -520,8 +527,14 @@ rows without changing which song a row represents. In the Player, each run of tr
   a real **bit-depth** change of lossless/PCM audio via `bit_depth`; the old "Sample format: s16 →
   fltp" note is gone, it was only how lossy encoders work internally) and `warning(text)` for a
   result that may be wrong but is kept. After converting, the output's decoded length is compared
-  with the source's `media.stated_length`; if it is more than `SHORTER_TOLERANCE` (0.5 s) shorter:
+  with the source's stated length; if it is more than `SHORTER_TOLERANCE` (0.5 s) shorter:
   "Output is X s shorter than the original; the source file may be damaged." (V3.1)
+- **Program runs per file (v.8.6.1):** 4 instead of 7. The source probe (`media.probe_source`) also gives the stated length;
+  `convert(probed=…)` reuses the probe Convert made when the file was added while `SourceProbe.current` holds (else it reads
+  the file again); the result is read back and decoded whole in one run (`media.decoded_audio`; with no stated length it is
+  only probed, as before). Still run every time: the 0.25 s trial encode, its probe (refuses a rate or channel count that
+  was not delivered), the full encode. The trial encode and its probe cost ~90 ms of ~340 ms per 30 s MP3 on Windows;
+  dropping them needs the owner's OK (not done).
 - `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
 

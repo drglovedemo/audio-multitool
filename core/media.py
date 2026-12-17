@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import proc, texts
@@ -17,6 +19,41 @@ VIDEO_CONTAINERS = {'.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.3gp'}
 AUDIO_EXTENSIONS = MEDIA_EXTENSIONS - VIDEO_CONTAINERS
 
 
+def folder_files(path, suffixes) -> tuple[Path, list[Path]]:
+    """An added folder, resolved, and the files inside it at any depth whose extension is in ``suffixes``
+    (Mac ``._`` copies left out), sorted by path, each as a full resolved path.
+
+    The folder is resolved once and the names found are joined to it: ``Path.resolve()`` on every file was
+    ~70 % of the time on Windows (V8.6.1). A file that is itself a link is still resolved on its own, and a Windows
+    junction is entered by its real path (as resolving each file did). Like ``Path.rglob('*')``, linked folders are not
+    entered and folders that can't be read are skipped."""
+    folder = Path(path).resolve()
+    found = []
+    pending = [str(folder)]
+    junctions = {os.path.normcase(str(folder))}
+    while pending:
+        try:
+            with os.scandir(pending.pop()) as entries:
+                for entry in entries:
+                    try:
+                        if entry.is_junction():
+                            real = str(Path(entry.path).resolve())
+                            if os.path.normcase(real) not in junctions:      # one that loops back is entered once
+                                junctions.add(os.path.normcase(real))
+                                pending.append(real)
+                        elif entry.is_dir(follow_symlinks=False):
+                            pending.append(entry.path)
+                        elif (not entry.name.startswith('._')
+                              and os.path.splitext(entry.name)[1].lower() in suffixes and entry.is_file()):
+                            found.append(Path(entry.path).resolve() if entry.is_symlink() else Path(entry.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    found.sort(key=lambda p: str(p).casefold())
+    return folder, found
+
+
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:
     """Files as given, plus media files inside folders (recursively).
 
@@ -25,17 +62,14 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
     files, skipped, seen = [], [], set()
     for raw in paths:
         path = Path(raw)
-        folder = path.resolve() if path.is_dir() else None
-        if folder is not None:
-            found = sorted((p for p in path.rglob('*') if p.is_file() and not p.name.startswith('._') and p.suffix.lower() in MEDIA_EXTENSIONS),
-                           key=lambda p: str(p).casefold())
+        if path.is_dir():
+            folder, found = folder_files(path, MEDIA_EXTENSIONS)
         elif path.is_file():
-            found = [path]
+            folder, found = None, [path.resolve()]
         else:
             skipped.append(texts.MEDIA_NOT_FOUND.format(name=path.name))
             continue
-        for file in found:
-            resolved = file.resolve()
+        for resolved in found:
             key = str(resolved).casefold()
             if key not in seen:
                 seen.add(key)
@@ -45,11 +79,12 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
     return files, skipped
 
 
-def probe(path, *, chapters: bool = False, cancel=None) -> dict:
+def _probe(path, chapters: bool, cancel, level: str) -> tuple[dict, str]:
+    """ffprobe's streams and format as JSON, and what it wrote to stderr at ``level``."""
     path = Path(path)
     if not path.is_file():
         raise MediaError(texts.MEDIA_NOT_A_FILE.format(path=path))
-    args = [proc.exe('ffprobe'), '-v', 'error', '-protocol_whitelist', 'file,pipe',
+    args = [proc.exe('ffprobe'), '-v', level, '-protocol_whitelist', 'file,pipe',
             '-show_format', '-show_streams']
     if chapters:
         args.append('-show_chapters')
@@ -57,9 +92,47 @@ def probe(path, *, chapters: bool = False, cancel=None) -> dict:
     if result.returncode:
         raise MediaError(texts.MEDIA_FFPROBE_FAILED.format(name=path.name, reason=result.stderr.strip()[-400:]))
     try:
-        return json.loads(result.stdout or '{}')
+        return json.loads(result.stdout or '{}'), result.stderr
     except ValueError as error:
         raise MediaError(texts.MEDIA_FFPROBE_UNREADABLE.format(name=path.name)) from error
+
+
+def probe(path, *, chapters: bool = False, cancel=None) -> dict:
+    return _probe(path, chapters, cancel, 'error')[0]
+
+
+def _signature(path) -> tuple[int, ...]:
+    stat = Path(path).stat()
+    return stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
+
+
+@dataclass(frozen=True)
+class SourceProbe:
+    """A source file as ffprobe read it (``info``: as ``probe`` returns it), plus whether ffprobe only guessed the
+    length from the bitrate, and the file's size, times and file ID from just before it was read.
+
+    Made once when a file is added to Convert and reused when it is converted, but only while ``current`` says the
+    file is unchanged (V8.6.1: each program start costs ~50 ms on Windows)."""
+    info: dict
+    length_guessed: bool
+    signature: tuple[int, ...]
+
+    def current(self, path) -> bool:
+        try:
+            return _signature(path) == self.signature
+        except OSError:
+            return False
+
+    def stated_length(self, stream_index: int | None = None) -> float | None:
+        """See ``stated_length``: the same answer, without running ffprobe again."""
+        return None if self.length_guessed else _stated(self.info, stream_index)
+
+
+def probe_source(path, *, cancel=None) -> SourceProbe:
+    """``probe`` with ffprobe's warnings kept, so the stated length can be taken from the same run."""
+    signature = _signature(path) if Path(path).is_file() else ()
+    info, stderr = _probe(path, False, cancel, 'warning')
+    return SourceProbe(info, _GUESSED in stderr.lower(), signature)
 
 
 def audio_streams(info: dict) -> list[dict]:
@@ -88,20 +161,11 @@ def duration(info: dict) -> float | None:
     return None
 
 
-def stated_length(path, stream_index: int | None = None, cancel=None) -> float | None:
-    """The length in seconds the file says it has (that audio stream's, else the whole file's).
+# What ffprobe says (at -v warning) when it only guessed a file's length from its bitrate.
+_GUESSED = 'estimating duration from bitrate'
 
-    None when unknown, or when ffprobe only guessed it from the bitrate (raw AAC, MP3 without a
-    length header): such a guess can be seconds off, so it can't prove anything is missing."""
-    result = proc.run([proc.exe('ffprobe'), '-v', 'warning', '-protocol_whitelist', 'file,pipe',
-                       '-show_entries', 'stream=index,duration:format=duration', '-of', 'json', str(path)],
-                      cancel=cancel, check=False)
-    if result.returncode or 'estimating duration from bitrate' in result.stderr.lower():
-        return None
-    try:
-        info = json.loads(result.stdout or '{}')
-    except ValueError:
-        return None
+
+def _stated(info: dict, stream_index: int | None) -> float | None:
     values = [s.get('duration') for s in info.get('streams', []) if s.get('index') == stream_index]
     values.append((info.get('format') or {}).get('duration'))
     for value in values:
@@ -111,6 +175,24 @@ def stated_length(path, stream_index: int | None = None, cancel=None) -> float |
         except (TypeError, ValueError):
             continue
     return None
+
+
+def stated_length(path, stream_index: int | None = None, cancel=None) -> float | None:
+    """The length in seconds the file says it has (that audio stream's, else the whole file's).
+
+    None when unknown, or when ffprobe only guessed it from the bitrate (raw AAC, MP3 without a
+    length header): such a guess can be seconds off, so it can't prove anything is missing.
+    ``SourceProbe.stated_length`` gives the same answer from a probe already made."""
+    result = proc.run([proc.exe('ffprobe'), '-v', 'warning', '-protocol_whitelist', 'file,pipe',
+                       '-show_entries', 'stream=index,duration:format=duration', '-of', 'json', str(path)],
+                      cancel=cancel, check=False)
+    if result.returncode or _GUESSED in result.stderr.lower():
+        return None
+    try:
+        info = json.loads(result.stdout or '{}')
+    except ValueError:
+        return None
+    return _stated(info, stream_index)
 
 
 def packet_fingerprint(path, cancel=None) -> str:
@@ -147,6 +229,33 @@ def decoded_samples(path, cancel=None) -> int:
     if total <= 0:
         raise MediaError(texts.MEDIA_NO_DECODED.format(name=Path(path).name))
     return total
+
+
+def decoded_audio(path, cancel=None) -> tuple[int, dict]:
+    """``decoded_samples`` and the first audio stream's facts (codec_name, sample_rate, channels) in one ffprobe run
+    instead of a ``probe`` plus a ``decoded_samples`` (V8.6.1). The whole stream is still decoded; it fails the same
+    ways: unreadable file, no audio stream, nothing decoded."""
+    result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a:0',
+                       '-show_entries', 'stream=index,codec_type,codec_name,sample_rate,channels:frame=nb_samples',
+                       '-of', 'compact=p=1:nk=0', str(path)], cancel=cancel, check=False)
+    if result.returncode:
+        raise MediaError(texts.MEDIA_NO_DECODE.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
+    total, stream = 0, None
+    for line in result.stdout.splitlines():
+        section, _, rest = line.strip().partition('|')
+        # key=value fields; frames may carry side data after nb_samples (e.g. ReplayGain), which is ignored.
+        fields = dict(part.partition('=')[::2] for part in rest.split('|') if '=' in part)
+        if section == 'frame':
+            value = fields.get('nb_samples', '')
+            if value.isdigit():
+                total += int(value)
+        elif section == 'stream' and stream is None:
+            stream = fields
+    if stream is None or stream.get('codec_type') != 'audio':
+        raise MediaError(texts.MEDIA_NO_AUDIO)
+    if total <= 0:
+        raise MediaError(texts.MEDIA_NO_DECODED.format(name=Path(path).name))
+    return total, stream
 
 
 def _mp3_audio_region(path) -> tuple[int, int]:

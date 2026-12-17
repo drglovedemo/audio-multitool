@@ -14,7 +14,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.6.1 — 17 December 2026
 
-**Faster, especially on Windows (speed round).**
+**Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,
+so the app now starts fewer of them. Every check on the results is still made. Times below are medians of 5 runs on the
+Windows PC while other work was running, so they swing a lot; the program counts are exact.
+- **Convert:** 4 helper-program runs per file instead of 7. The file's details are read once, when it is added, and
+  reused while the file is unchanged; the "output is shorter than the original" check reads the result in one run
+  instead of two. One 30 s song to MP3: 883 → 637 ms; to FLAC: 659 → 379 ms; a 30 s FLAC to M4A: 1.43 → 1.08 s.
+- **Library export:** the window's "what will happen" summary reads several files at once (20 files: 1.74 → 0.62 s).
+  One album cover chosen for all songs is prepared once instead of once per song, and each exported file is checked
+  in one program run instead of two: 20 songs to Spotify with one cover: 122 → 64 program runs, 5.0 → 3.7 s.
+- **Adding folders** (Convert, BPM & Key, Player, Library) finds the songs much faster: 2,000 files 716 → 50 ms.
+- Not changed: the short test encode Convert makes before each file (it costs ~90 ms per file); dropping it needs your OK.
 - **Player, big lists:** a song opened from Explorer/Finder (or another tool's Play) now starts at once; the list is
   updated after the play command, not before. Time to the play command at 2,000 songs: 480-575 ms → under 1 ms
   (300 songs: 70-185 ms → under 1 ms).
@@ -27,7 +37,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   spends under 6 ms on one (3000 px JPEG: 60-180 ms before, PNG: 140-390 ms). While a cover is decoded the sound
   thread keeps its 5 ms rhythm (before, it could wait as long as the decode). Same for the mini player and the
   sidebar's now-playing panel, which show the same picture.
-- **Not checked here:** the look of covers on a real screen (hidden screenshots only), and the Mac (GitHub's Mac tests).
+- **Player, not checked here:** covers on a real screen (compared by numbers only: the same within half a shade),
+  and the Mac (GitHub's Mac tests only).
 
 ## v.8.6.0 — 16 December 2026
 
