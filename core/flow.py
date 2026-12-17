@@ -4,6 +4,10 @@ A plain QHBoxLayout squeezes its buttons until their words are cut off ("nload a
 album") once the window is narrower than the row; ``FlowRow`` moves what does not fit onto the next line instead, so
 every button stays whole and reachable. ``align='right'`` keeps each line against the right edge (rows that end with
 the page's main button, as most action rows here do).
+
+v.8.6.1: ``heightForWidth`` is remembered per width until the row changes (Qt calls ``invalidate`` when a button's
+text, size or visibility changes). Before, every call laid out every button again: ~230 layouts and ~4,400 button size
+questions per page switch, most of a 20-45 ms switch on Windows, and again on every frame of the Activity slide.
 """
 from __future__ import annotations
 
@@ -17,12 +21,14 @@ class FlowRow(QLayout):
         self._items: list = []
         self._align = align
         self._right_from: int | None = None             # items from this one on sit against the right edge
+        self._heights: dict[int, int] = {}              # width -> height, until the row changes
         self.setSpacing(spacing)
         self.setContentsMargins(0, 0, 0, 0)
 
     # ----- QLayout's list of items -----
     def addItem(self, item):
         self._items.append(item)
+        self._heights.clear()
 
     def addWidget(self, widget):                            # noqa: N802 (Qt's name)
         self.addChildWidget(widget)
@@ -32,6 +38,7 @@ class FlowRow(QLayout):
         """The items added after this sit against the right edge of their line (a page's main button), the ones
         before against the left; when a line is too narrow they wrap like the rest."""
         self._right_from = len(self._items)
+        self._heights.clear()
 
     def count(self):
         return len(self._items)
@@ -40,7 +47,13 @@ class FlowRow(QLayout):
         return self._items[index] if 0 <= index < len(self._items) else None
 
     def takeAt(self, index):
+        self._heights.clear()
         return self._items.pop(index) if 0 <= index < len(self._items) else None
+
+    def invalidate(self):
+        """Qt's call when anything in the row changed: forget the remembered heights."""
+        self._heights.clear()
+        super().invalidate()
 
     # ----- sizes -----
     def expandingDirections(self):
@@ -50,11 +63,24 @@ class FlowRow(QLayout):
         return True
 
     def heightForWidth(self, width):
-        return self._place(QRect(0, 0, width, 0), move=False)
+        height = self._heights.get(width)
+        if height is None:
+            if len(self._heights) > 64:                  # a window dragged wider and narrower: keep it small
+                self._heights.clear()
+            height = self._heights[width] = self._place(QRect(0, 0, width, 0), move=False)
+        return height
 
     def setGeometry(self, rect):
         super().setGeometry(rect)
         self._place(rect, move=True)
+
+    def setSpacing(self, spacing):                          # noqa: N802 (Qt's name)
+        super().setSpacing(spacing)
+        self._heights.clear()
+
+    def setContentsMargins(self, *margins):                 # noqa: N802 (Qt's name)
+        super().setContentsMargins(*margins)
+        self._heights.clear()
 
     def sizeHint(self):
         """Everything on one line (what the row would like)."""
@@ -77,9 +103,10 @@ class FlowRow(QLayout):
         """Lay the items out in lines inside ``rect`` (or only measure); returns the height used."""
         margins = self.contentsMargins()
         area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
+        hints = {id(i): i.sizeHint() for i in self._items if not i.isEmpty()}     # each button asked once
         lines, line, used = [], [], 0
         for item in (i for i in self._items if not i.isEmpty()):
-            width = item.sizeHint().width()
+            width = hints[id(item)].width()
             if line and used + self.spacing() + width > area.width():
                 lines.append(line)
                 line, used = [], 0
@@ -89,12 +116,12 @@ class FlowRow(QLayout):
             lines.append(line)
         y = area.y()
         for line in lines:
-            height = max(i.sizeHint().height() for i in line)
+            height = max(hints[id(i)].height() for i in line)
             for part, right in self._parts(line):
-                total = sum(i.sizeHint().width() for i in part) + self.spacing() * (len(part) - 1)
+                total = sum(hints[id(i)].width() for i in part) + self.spacing() * (len(part) - 1)
                 x = area.x() + (area.width() - total if right else 0)
                 for item in part:
-                    hint = item.sizeHint()
+                    hint = hints[id(item)]
                     if move:
                         item.setGeometry(QRect(QPoint(x, y + (height - hint.height()) // 2), hint))
                     x += hint.width() + self.spacing()

@@ -50,6 +50,15 @@ def config_path() -> Path:
     return system.app_data_dir(APP_NAME) / 'settings.json'
 
 
+def _same(old, new) -> bool:
+    """Would ``new`` be saved exactly as ``old`` is? Compared as written to settings.json, so True and 1, or 1 and 1.0,
+    count as different (a plain ``==`` says they are equal)."""
+    try:
+        return json.dumps(old, sort_keys=True) == json.dumps(new, sort_keys=True)
+    except (TypeError, ValueError):
+        return False
+
+
 def _merge(defaults, saved):
     result = copy.deepcopy(defaults)
     for key, value in saved.items():
@@ -139,10 +148,15 @@ class Settings:
         return _merge(defaults or {}, saved if isinstance(saved, dict) else {})
 
     def update_section(self, name: str, **values):
+        """Change some settings of a tool's block. Nothing is written when they already have these values (v.8.6.1:
+        Download and Convert store their choices as their pages are built, so every start wrote settings.json twice
+        with nothing changed)."""
         with self._lock:
             block = self._data.get(name)
             if not isinstance(block, dict):
                 block = {}
+            elif all(key in block and _same(block[key], value) for key, value in values.items()):
+                return
             block.update(copy.deepcopy(values))
             self._data[name] = block
             self.save()

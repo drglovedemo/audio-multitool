@@ -47,6 +47,20 @@ Windows PC while other work was running, so they swing a lot; the program counts
   sidebar's now-playing panel, which show the same picture.
 - **Player, not checked here:** covers on a real screen (compared by numbers only: the same within half a shade),
   and the Mac (GitHub's Mac tests only).
+- **Start-up and page switching:** the window is ready sooner and switching pages in the sidebar is about twice as fast.
+  Measured on the Windows PC (hidden window, median of 7 starts, before → after): building the window 522 → 380 ms,
+  start to first picture 876 → 691 ms, switching pages 10-13 → 4-6 ms. Two hidden helpers (one for keyboard keys and
+  double clicks, one for the Mac's "open these files") used to look at every single thing that happened in every part of
+  the window; the key helper now watches only the window and the control you are using, and the file helper runs only
+  on a Mac, where it is needed. Rows of buttons that wrap onto two lines no longer measure all their buttons again and
+  again, and most pages are built in their place instead of being built and then moved (which styled them twice).
+- **While something downloads or works:** the status line at the bottom no longer restyles its text at every progress
+  step (over half of the time each step took).
+- **settings.json** is no longer written twice at every start when nothing changed.
+- **Buttons whose icon changes** (the update panel's button, per step of a download) no longer pile up a redraw for every
+  icon they ever showed when the look switches between light and dark.
+- **Not checked here:** the speed on a real screen and on the Mac (measured with a hidden window on Windows), and
+  double clicks on a computer that sends each click twice (the automatic tests imitate it).
 - **Player: Next, Previous and jumping within a song are much quicker on Windows.** To stop the old song, the Player
   used Windows' slow "stop this program and everything it started" command, and its sound engine waited for it. That
   stop now happens on a helper in the background, so the engine's pause went from about 300 ms to about 1 ms, and the

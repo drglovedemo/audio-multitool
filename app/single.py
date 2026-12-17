@@ -72,6 +72,18 @@ def send(name: str, paths) -> bool:
     return written
 
 
+def watch_file_open(app, incoming: 'Incoming') -> bool:
+    """Let ``incoming`` receive the Mac's "open these files" events (Finder, Open with, a file dropped on the Dock).
+    Only a Mac sends them, and only an application-wide filter can catch them, which sees every event of every
+    widget; so it is installed on a Mac only (v.8.6.1: on Windows it put ~17,500 events through Python while the
+    window was built, ~150 ms, and every paint and mouse move after). Windows hands files over on the command line
+    and through ``claim``/``handover``. Returns whether it was installed."""
+    if not system.IS_MAC:
+        return False
+    app.installEventFilter(incoming)
+    return True
+
+
 def claim(paths, name: str | None = None) -> tuple[bool, QLocalServer | None]:
     """``(True, None)``: a running copy took ``paths``; this copy should quit. ``(False, server)``: this copy is the
     running one now and ``server`` listens for the next ones (None if it could not listen: the app still works, only a

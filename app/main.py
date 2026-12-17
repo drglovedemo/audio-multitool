@@ -84,7 +84,7 @@ def main(argv=None) -> int:
     if handed_over:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
-    app.installEventFilter(incoming)            # the Mac's "open these files" events (Finder, Open with)
+    single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
     use_language(app)
 
     from PySide6.QtCore import QTimer
