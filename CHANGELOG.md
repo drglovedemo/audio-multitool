@@ -12,6 +12,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.1 — 17 December 2026
+
+**Faster, especially on Windows (speed round).**
+- **Next, Previous and jumping within a song are much quicker on Windows.** To stop the old song, the Player used
+  Windows' slow "stop this program and everything it started" command, and its sound engine waited for it. The Player's
+  ffmpeg starts nothing else, so it is now stopped directly: the engine's pause went from about 265-330 ms to about 2 ms,
+  and the new song or new place is heard after about 40 ms instead of 300-340 ms. Later songs now start as fast as the
+  first one. Downloads and other background jobs still stop everything they started.
+- **The Player rests when nothing is playing.** Stopped or paused, its sound engine no longer wakes up 200 times a
+  second: 0 wake-ups and about 0% of a processor core instead of about 2.5-3%. While a song plays nothing changes.
+- **The first song starts at once with the equalizer on but flat.** It used to wait for the equalizer's maths library
+  (scipy), which takes 1-1.4 s to load on Windows; a flat equalizer does not need it. First sound after pressing Play:
+  about 0.1 s instead of about 1.7 s. With a band raised or lowered the first song still waits for it, as before. If you
+  move a slider in the first second or so, while the library is still loading, the song plays on and the change is heard
+  as soon as it has loaded.
+- Measured on the Windows PC with a stand-in sound card (no sound), before and after back to back, median of several
+  runs. Not checked by ear yet.
+
 ## v.8.6.0 — 16 December 2026
 
 **Dark mode.** The new look is "Hi-fi graphite": the same layout in dark greys, with a silver main key and dark words on it.

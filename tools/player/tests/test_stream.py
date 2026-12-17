@@ -170,3 +170,22 @@ def test_a_video_without_sound_is_said_plainly(tmp_path):
 
 def test_a_seek_far_into_a_three_hour_mix_uses_a_fast_seek():
     assert stream.ffmpeg_command('ffmpeg', 'mix.mp3', 44100, 3 * 3600 - 10)[5:7] == ['-ss', '10790.000']
+
+
+def test_stop_kills_ffmpeg_directly_without_the_slow_tree_kill(tmp_path, monkeypatch):
+    """V8.6.1: ffmpeg starts no programs, so the Player's decoder kills it directly; on Windows `taskkill /T` stalled the
+    sound thread ~240 ms at every Next, Previous and seek."""
+    trees = []
+    monkeypatch.setattr(proc, 'kill_tree', lambda process: trees.append(process))
+    path = make_tone(tmp_path / 'long.wav', seconds=60.0)
+    decoder = stream.Decoder(path, 44100, buffer_seconds=0.1)
+    seen, attach = [], decoder._token.attach
+    decoder._token.attach = lambda process: (seen.append(process), attach(process))
+    decoder.start()
+    deadline = time.monotonic() + 10
+    while decoder.available() < 0.1 * 44100 * 8 and time.monotonic() < deadline:
+        time.sleep(0.005)
+    [process] = seen
+    decoder.stop()
+    assert process.poll() is not None and trees == []
+    assert not decoder._thread.is_alive()

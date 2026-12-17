@@ -68,3 +68,36 @@ def test_an_already_cancelled_token_starts_nothing():
     with pytest.raises(Cancelled):
         proc.stream_bytes([PY, '-c', 'pass'], lambda data: None, cancel=token)
     assert token.seen == []
+
+
+# ----- V8.6.1: a token that kills only the program (the Player's ffmpeg) -----
+def test_a_kill_one_token_stops_the_program_without_the_slow_tree_kill(monkeypatch):
+    trees = []
+    monkeypatch.setattr(proc, 'kill_tree', lambda process: trees.append(process))
+    script = 'import sys\nwhile True:\n    sys.stdout.buffer.write(b"x" * 65536); sys.stdout.buffer.flush()'
+    seen = []
+    token = proc.CancelToken(kill=proc.kill_one)
+    attach = token.attach
+    token.attach = lambda process: (seen.append(process), attach(process))
+    with pytest.raises(Cancelled):
+        proc.stream_bytes([PY, '-c', script], lambda data: token.cancel(), cancel=token)
+    assert seen[0].poll() is not None and trees == []       # stopped, and taskkill /T was never run
+
+
+def test_tokens_still_kill_the_whole_tree_by_default(monkeypatch):
+    """Background jobs (yt-dlp starts ffmpeg) keep the tree kill."""
+    trees = []
+    monkeypatch.setattr(proc, 'kill_tree', lambda process: (trees.append(process), process.kill()))
+    script = 'import sys\nwhile True:\n    sys.stdout.buffer.write(b"x" * 65536); sys.stdout.buffer.flush()'
+    token = proc.CancelToken()
+    with pytest.raises(Cancelled):
+        proc.stream_bytes([PY, '-c', script], lambda data: token.cancel(), cancel=token)
+    assert len(trees) >= 1
+
+
+def test_kill_one_on_a_program_that_already_ended_does_nothing():
+    import subprocess
+    process = subprocess.Popen([PY, '-c', 'pass'])
+    process.wait()
+    proc.kill_one(process)
+    assert process.returncode == 0

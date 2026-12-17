@@ -65,7 +65,7 @@ class Decoder:
         self.rate = int(rate)
         self.start_at = max(0.0, float(start))
         self._ffmpeg = ffmpeg
-        self._token = token or proc.CancelToken()
+        self._token = token or proc.CancelToken(kill=proc.kill_one)    # ffmpeg starts nothing: no slow tree kill
         self._limit = max(FRAME_BYTES, int(buffer_seconds * self.rate) * FRAME_BYTES)
         self._runner = runner
         self._chunks: deque[bytes] = deque()
@@ -143,7 +143,7 @@ class Decoder:
             return self._done and self._size < FRAME_BYTES
 
     def stop(self, wait: float = 5.0):
-        """Kill ffmpeg (and anything it started) and drop what was decoded."""
+        """Kill ffmpeg and drop what was decoded; waits up to ``wait`` seconds for the reading thread to end."""
         self._token.cancel()
         with self._lock:
             self._lock.notify_all()

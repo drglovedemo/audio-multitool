@@ -8,7 +8,8 @@ Three layers, so most of it can be tested without a sound card:
   and follows the system's default output. Commands come from any thread through ``post``.
 - A **backend** (``QtBackend``, or a fake one in tests): finds the default output and opens sinks.
 - ``AudioOutput`` (Qt): owns the sound thread (a ``QThread`` with a ``QTimer`` calling ``tick``)
-  and turns the Feeder's events into Qt signals for the page.
+  and turns the Feeder's events into Qt signals for the page. The timer sleeps while there is nothing to
+  do (stopped or paused, nothing queued: ``Feeder.try_sleep``) and a new command wakes it (V8.6.1).
 
 Phase 0 findings this follows (docs/player-roadmap.md): the sink is created, fed and freed on the sound
 thread; its state is polled (PySide6 6.12 cannot deliver ``stateChanged``); Qt keeps playing to a
@@ -35,7 +36,7 @@ from . import stream, texts
 from .eq_presets import BANDS, PRESETS
 
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
-TICK_MS = 5                     # how often the sound thread tops the sink up
+TICK_MS = 5                     # how often the sound thread tops the sink up (only while there is something to do)
 POSITION_EVERY = 0.1            # seconds between position events
 DEVICE_SETTLE = 0.15            # s: a burst of output changes (Bluetooth connecting) is handled once, after this
 STALL_SECONDS = 1.5             # s: an output that holds sound this long without playing any is reopened
@@ -102,16 +103,17 @@ def to_output(data: bytes, fmt: SinkFormat) -> bytes:
 
 
 def _load_eq():
-    """The equalizer module. Importing it loads numpy and scipy (about 0.3 s), so it happens off the GUI
-    thread, and ``AudioOutput`` starts it early (``_preload_eq``) so the sound thread rarely has to wait."""
+    """The equalizer module. Importing it loads numpy; scipy (1.0-1.4 s on Windows) only loads when a band leaves 0 dB
+    (``eq.load_filters``). ``AudioOutput`` loads both early on a background thread (``_preload_eq``), so the sound thread
+    rarely has to wait."""
     from . import eq
     return eq
 
 
 def _preload_eq():
     try:
-        _load_eq()
-    except ImportError:
+        _load_eq().load_filters()
+    except Exception:                       # noqa: BLE001  (a missing or broken scipy)
         pass                                # the Feeder tries again when it needs it, and says so plainly
 
 
@@ -128,6 +130,10 @@ class Feeder:
         self._clock = clock
         self._log = log or (lambda text: None)
         self._commands: queue.SimpleQueue = queue.SimpleQueue()
+        self._wake_lock = threading.Lock()
+        self._asleep = False            # the sound thread stopped ticking (try_sleep); the next post wakes it
+        self.wake = lambda: None        # set by the sound thread: start ticking again (called from the posting thread)
+        self.filters_loading = lambda: False    # set by AudioOutput: scipy is loading on a background thread
         self._sink = None
         self._device: Device | None = None
         self._format: SinkFormat | None = None
@@ -143,6 +149,7 @@ class Feeder:
         self._eq_freqs = tuple(float(f) for f in BANDS)     # their frequencies, Hz (3 to 20 bands since V5.0)
         self._eq_on = False             # off until the page says otherwise: sound passes untouched
         self._eq_limiter = True         # the soft limiter while the EQ is on (V5.0: the owner can switch it off)
+        self._eq_waiting = False        # bands asked for wait for scipy, which is still loading (V8.6.1)
         self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
         self._last_position_event = None
         self._dropouts = 0
@@ -157,8 +164,22 @@ class Feeder:
     # --- commands (any thread) -----------------------------------------------------------------
     def post(self, command: str, *args):
         """Queue a command for the sound thread: play(path, start), pause, resume, seek(seconds),
-        volume(0..1), eq(gains, on[, freqs, limiter]), stop, devices_changed, close."""
-        self._commands.put((command, args))
+        volume(0..1), eq(gains, on[, freqs, limiter]), stop, devices_changed, close. Wakes the sound thread if it
+        was sleeping."""
+        with self._wake_lock:
+            self._commands.put((command, args))
+            wake, self._asleep = self._asleep, False
+        if wake:
+            self.wake()
+
+    def try_sleep(self) -> bool:
+        """Called on the sound thread after a tick: True when nothing needs ticks until the next command (stopped or
+        paused, nothing queued, no output check or equalizer setting waiting), so the thread may stop its timer.
+        ``post`` then calls ``wake``. Under the lock, so a command posted at the same moment is never missed."""
+        with self._wake_lock:
+            self._asleep = (self.state in (STOPPED, PAUSED) and self._device_check_at is None
+                            and not self._eq_waiting and self._commands.empty())
+            return self._asleep
 
     # --- the sound thread ----------------------------------------------------------------------
     def tick(self):
@@ -172,6 +193,8 @@ class Feeder:
         if self._device_check_at is not None and self._clock() >= self._device_check_at:
             self._device_check_at = None
             self._safely(self._check_device)
+        if self._eq_waiting:
+            self._safely(self._apply_eq)
         if self.state == PLAYING:
             self._safely(self._feed)
 
@@ -236,9 +259,35 @@ class Feeder:
         if self._eq is None and self._eq_on and self._decoder is not None:
             # start flat with the limiter out, so both are ramped in
             self._eq = self._make_eq((0.0,) * len(freqs), limiter=False)
-        if self._eq is not None:
-            self._eq.set_bands(self._eq_freqs, self._eq_target())
-            self._eq.set_limiter(self._eq_on and self._eq_limiter)
+        self._apply_eq()
+
+    def _apply_eq(self):
+        """Hand the settings to the running equalizer. A band leaving 0 dB needs scipy's filters (V8.6.1): while they
+        are still loading on the background thread the bands stay as they are and the sound plays on, and ``tick``
+        tries again until they are loaded (then the usual 50 ms ramp), instead of stopping the sound thread for a
+        second. With no background load under way they are loaded here (in practice only when scipy is missing: the
+        plain NO_SCIPY message)."""
+        self._eq_waiting = False
+        if self._eq is None:
+            return
+        self._eq.set_limiter(self._eq_on and self._eq_limiter)
+        target = self._eq_target()
+        if any(target) and not self._filters_ready():
+            self._eq_waiting = True
+            return
+        self._eq.set_bands(self._eq_freqs, target)
+
+    def _filters_ready(self) -> bool:
+        try:
+            eq = _load_eq()
+            if eq.filters_ready():
+                return True
+            if self.filters_loading():
+                return False
+            eq.load_filters()
+            return True
+        except Exception:                   # ImportError, or a broken install: a plain message, never a silent drop
+            raise MultitoolError(texts.NO_SCIPY) from None
 
     def _do_stop(self):
         self._stop_decoder()
@@ -435,11 +484,15 @@ class Feeder:
         return self._eq_gains if self._eq_on else (0.0,) * len(self._eq_freqs)
 
     def _make_eq(self, gains, limiter=True):
-        """An equalizer for the open output's sample rate (a new output device may have another rate)."""
+        """An equalizer for the open output's sample rate (a new output device may have another rate). Flat, it needs
+        only numpy; with a band off 0 dB it needs scipy's filters, and a song starting waits for them (V8.6.1)."""
         try:
             eq = _load_eq()
+            if any(gains):
+                eq.load_filters()
         except ImportError:
             raise MultitoolError(texts.NO_SCIPY) from None
+        self._eq_waiting = False
         return eq.Equalizer(self._format.rate, stream.CHANNELS, gains, freqs=self._eq_freqs, limiter=limiter)
 
     def _equalize(self, data: bytes) -> bytes:
@@ -476,6 +529,7 @@ class Feeder:
             self._decoder.stop()
             self._decoder = None
         self._eq = None
+        self._eq_waiting = False
         self._pending = b''
 
     def _close_sink(self):
@@ -579,24 +633,46 @@ class QtBackend:
 
 
 class _SoundThreadWorker(QObject):
-    """Lives on the sound thread: creates the backend there and ticks the Feeder every TICK_MS."""
+    """Lives on the sound thread: creates the backend there and ticks the Feeder every TICK_MS while there is something
+    to do. When the Feeder has nothing to do (stopped or paused) the timer stops, so an idle Player does not wake the
+    computer 200 times a second; the next command wakes it through ``_wake`` (V8.6.1)."""
     event = Signal(str, object)
+    _wake = Signal()
 
     def __init__(self, feeder, backend_factory):
         super().__init__()
         self.feeder, self._backend_factory, self._timer = feeder, backend_factory, None
+        self._closing = False
+        self._wake.connect(self._woken, Qt.ConnectionType.QueuedConnection)    # runs on the sound thread
+        feeder.wake = self._wake.emit
 
     @Slot()
     def setup(self):
         self.feeder.backend = self._backend_factory(lambda *_: self.feeder.post('devices_changed'))
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self._timer.timeout.connect(self.feeder.tick)
+        self._timer.timeout.connect(self._tick)
         self._timer.start(TICK_MS)
+
+    @Slot()
+    def _tick(self):
+        self.feeder.tick()
+        if self.feeder.try_sleep():
+            self._timer.stop()
+
+    @Slot()
+    def _woken(self):
+        """A command arrived while the timer slept: carry it out now and tick again."""
+        if self._timer is None or self._closing:
+            return
+        if not self._timer.isActive():
+            self._timer.start(TICK_MS)
+        self._tick()
 
     @Slot()
     def shutdown(self):
         """Stop the timer and free the sink on this thread (Qt warns if it happens elsewhere)."""
+        self._closing = True
         if self._timer is not None:
             self._timer.stop()
         self.feeder.post('close')
@@ -618,7 +694,8 @@ class AudioOutput(QObject):
     def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True):
         super().__init__(parent)
         self._feeder = Feeder(None, decoder=decoder, log=log)
-        self._eq_loading = False
+        self._eq_thread = None
+        self._feeder.filters_loading = lambda: self._eq_thread is not None and self._eq_thread.is_alive()
         if preload_eq:
             self.preload_eq()
         self._thread = QThread()
@@ -632,11 +709,12 @@ class AudioOutput(QObject):
         self._thread.start(QThread.Priority.TimeCriticalPriority)
 
     def preload_eq(self):
-        """Start loading the equalizer's maths (numpy and scipy, ~0.3 s) on a background thread, once, so the sound
-        thread rarely waits for it. The Player calls it at the first Play, or earlier when the EQ is on (V6.05)."""
-        if not self._eq_loading:
-            self._eq_loading = True
-            threading.Thread(target=_preload_eq, name='player-eq-import', daemon=True).start()
+        """Start loading the equalizer's maths (numpy, and scipy: 1.0-1.4 s on Windows) on a background thread, once, so
+        the sound thread rarely waits for it. The Player calls it at the first Play, or earlier when the EQ is on
+        (V6.05). A flat EQ does not wait for scipy at all (V8.6.1)."""
+        if self._eq_thread is None:
+            self._eq_thread = threading.Thread(target=_preload_eq, name='player-eq-import', daemon=True)
+            self._eq_thread.start()
 
     @property
     def position(self) -> float:
