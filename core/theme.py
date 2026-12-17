@@ -583,6 +583,7 @@ def _restyle(app, before: dict) -> None:
 
     The body font is set before and after the sheet, and in between by core.style (``hold_font``): a sheet change gives
     menus, lists and tooltips the platform's own fonts again, which the old ``*`` font rule used to hide."""
+    _state.setdefault('qt_font', app.font())     # Qt's own font, for plain()
     _state['font'] = True        # from now on the app's style keeps the body font (hold_font)
     windows = [window for window in app.topLevelWidgets() if window.isVisible() and window.updatesEnabled()]
     for window in windows:
@@ -606,6 +607,23 @@ def _restyle(app, before: dict) -> None:
     finally:
         for window in windows:
             window.setUpdatesEnabled(True)      # and repaint, once
+
+
+def plain() -> None:
+    """Take the app's look off again: no style sheet, Qt's own palette and font, the computer's colour scheme. For tests
+    that put the look on and must leave the plain state the other tests run in: since v.8.6.1 ``apply`` also sets the
+    application's font, which outlasts the style sheet (a later test measuring sizes would get the app's font without
+    its sheet, a mix the app never shows)."""
+    app = QApplication.instance()
+    if app is None:
+        return
+    _state['font'] = False
+    if 'qt_font' in _state:
+        app.setFont(_state['qt_font'])
+    app.setStyleSheet('')       # (Qt hands the platform's own fonts back to menus, labels... as it sets its style)
+    app.setPalette(QPalette())
+    _forced[0] = False
+    QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
 
 
 def _remap_items(app, old: dict, new: dict) -> None:

@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication
 
 from core import theme, widgets
 from tools.downloader import logic, progress, texts
@@ -102,10 +100,7 @@ def window(qtbot, isolated_settings):
     win.show_tool('downloader')
     yield win
     theme.apply('light')
-    QApplication.instance().setStyleSheet('')
-    QApplication.instance().setPalette(QPalette())
-    theme._forced[0] = False
-    QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
+    theme.plain()               # also Qt's own font again (v.8.6.1: apply sets the app's font)
 
 
 def _difference(a, b) -> int:
