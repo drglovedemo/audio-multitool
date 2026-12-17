@@ -86,7 +86,8 @@ def same_as_a_redraw(tab):
 def test_a_song_change_moves_the_marks_like_a_full_redraw(tab):
     touched = []
     original = tab._mark_song
-    tab._mark_song = lambda song, track, *args, **kwargs: (touched.append(track), original(song, track, *args, **kwargs))
+    tab._mark_song = lambda song, track, *args, **kwargs: (touched.append(track),
+                                                           original(song, track, *args, **kwargs))
     for row in (0, 1, 2, 4, 6, 3, 0):               # inside a folder, a subfolder, another folder, a loose song, back
         touched.clear()
         tab.play_row(row)
@@ -118,7 +119,7 @@ def test_songs_that_go_in_at_the_end_get_rows_without_a_redraw(tab):
     tab._refill = lambda: (redraws.append(1), original())
     tab.play_row(len(tab.queue) - 1)                                           # the last song plays
     tab._open_requests.append(([], False))
-    tab._loaded((loose('b.mp3', 'd.mp3'), []), play_now=True, opened='first')  # opened from Explorer: after it = the end
+    tab._loaded((loose('b.mp3', 'd.mp3'), []), play_now=True, opened='first')  # opened from Explorer: at the end
     tab._loaded((loose('e.mp3'), []), opened='more')                           # the rest of that selection, late
     tab._loaded((songs_in(ROOT, 'Artist/Album/7.mp3', 'Artist/New/8.mp3'), []))   # Add files: the end, a new run
     tab._loaded((songs_in(ROOT, 'Artist/Album/9.mp3'), []))                    # joins that run's folder rows
@@ -178,29 +179,36 @@ def test_the_cover_is_read_and_decoded_off_the_windows_thread(qtbot, make_tab, m
     assert tab.cover.has_image() and tab.big_cover.has_image()
 
 
+def ticks_while(work) -> tuple[int, float]:
+    """How often a thread sleeping 5 ms at a time (like the sound thread) got to run while ``work`` ran elsewhere."""
+    ticks, stop = [0], threading.Event()
+
+    def ticker():
+        while not stop.is_set():
+            time.sleep(0.005)
+            ticks[0] += 1
+    ticking = threading.Thread(target=ticker)
+    ticking.start()
+    start = time.perf_counter()
+    worker = threading.Thread(target=work)
+    worker.start()
+    worker.join()
+    took = time.perf_counter() - start
+    stop.set()
+    ticking.join()
+    return ticks[0], took
+
+
 def test_decoding_a_cover_lets_the_sound_thread_run():
-    """QImage.fromData holds Python's lock while it decodes (the sound thread then stalls for the whole decode);
-    decode_cover must not. Skipped on a computer too fast for the difference to show."""
+    """QImage.fromData holds Python's lock while it decodes, so the sound thread stalls for the whole decode;
+    decode_cover must not. Counted against the same thread with nothing else running (measured on Windows: about 90%
+    of the idle count with decode_cover, about 10% with fromData). Skipped on a computer too fast to tell."""
     data = picture_bytes(3000, 3000, 'PNG')
     start = time.perf_counter()
     ui.decode_cover(data, 1024)
     alone = time.perf_counter() - start
     if alone < 0.04:
         pytest.skip(f'decoding took only {alone * 1000:.0f} ms here')
-    gaps, stop = [], threading.Event()
-
-    def ticker():                                   # like the sound thread: wakes every 5 ms
-        last = time.perf_counter()
-        while not stop.is_set():
-            time.sleep(0.005)
-            now = time.perf_counter()
-            gaps.append(now - last)
-            last = now
-    ticking = threading.Thread(target=ticker)
-    ticking.start()
-    worker = threading.Thread(target=lambda: [ui.decode_cover(data, 1024) for _ in range(3)])
-    worker.start()
-    worker.join()
-    stop.set()
-    ticking.join()
-    assert max(gaps) < alone * 0.6, f'longest wait {max(gaps) * 1000:.0f} ms, one decode {alone * 1000:.0f} ms'
+    busy, took = ticks_while(lambda: [ui.decode_cover(data, 1024) for _ in range(5)])
+    idle, _ = ticks_while(lambda: time.sleep(took))
+    assert busy >= idle * 0.5, f'{busy} ticks while decoding, {idle} with nothing to do ({took * 1000:.0f} ms)'
