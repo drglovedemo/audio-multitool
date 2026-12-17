@@ -7,24 +7,27 @@ Hidden or off-screen windows only.
 import json
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
-from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton, QWidget
 
 from app.window import MainWindow
-from core import settings, theme
+from core import fonts, settings, theme
 
 pytestmark = pytest.mark.gui
 
 
 @pytest.fixture(autouse=True)
 def back_to_light():
+    app = QApplication.instance()
+    font = app.font() if app is not None else None
     yield
     theme.apply('light')
-    app = QApplication.instance()
     if app is not None:
-        app.setStyleSheet('')           # the other tests run without the app's style sheet and palette
+        app.setStyleSheet('')           # the other tests run without the app's style sheet, palette and font
         app.setPalette(QPalette())
+        theme._state['font'] = False
+        app.setFont(font)
     theme._forced[0] = False
     QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Unknown)
 
@@ -148,6 +151,59 @@ def test_the_open_window_restyles_live_including_painted_parts_and_icons(window,
     theme.apply('light')
     qapp.processEvents()
     assert pixel(window, 600, 300) == light_window
+
+
+def test_the_body_font_is_the_applications_font_not_a_style_sheet_rule(qapp):
+    """v.8.6.1: a font in the sheet's ``*`` rule made Qt set and announce every widget's font again at each restyle."""
+    everything = theme.current_qss().split('* {')[1].split('}')[0]
+    assert 'font' not in everything and 'color' in everything
+    theme.apply('light')
+    assert qapp.font().family() == fonts.UI
+    assert qapp.font().pointSizeF() == pytest.approx(float(theme.scale_points(theme.BODY_SIZE)[:-2]))
+
+
+class _StyleChanges(QObject):
+    def __init__(self):
+        super().__init__()
+        self.count = 0
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.StyleChange:
+            self.count += 1
+        return False
+
+
+def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp, monkeypatch):
+    """v.8.6.1: a switch took 2.2 s on Windows because Qt restyled each widget about ten times; now twice (about 5
+    style-change events per widget instead of 10), with the same fonts and colours as before the switch."""
+    theme.apply('light')                # as app.main does: the look first, then the window
+    monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(1200, 800)
+    window.show()
+    qtbot.waitExposed(window)
+
+    def looks():
+        return {id(widget): (widget.font().toString(), widget.palette().color(QPalette.ColorRole.WindowText).name(),
+                             widget.palette().color(QPalette.ColorRole.Window).name())
+                for widget in [window, *window.findChildren(QWidget)] if widget.isVisible()}
+    before = looks()
+    changes = _StyleChanges()
+    qapp.installEventFilter(changes)
+    try:
+        theme.apply('dark')
+    finally:
+        qapp.removeEventFilter(changes)
+    assert changes.count <= 7 * len(qapp.allWidgets())
+    assert window.isVisible() and window.updatesEnabled()       # drawing is on again
+    qapp.processEvents()
+    assert looks() != before
+    theme.apply('light')
+    qapp.processEvents()
+    after = looks()
+    both = before.keys() & after.keys()      # the status strip's activity parts may come or go meanwhile
+    assert len(both) > 40 and {key: after[key] for key in both} == {key: before[key] for key in both}
 
 
 def test_the_settings_choice_switches_the_app_and_is_saved(window, qapp):

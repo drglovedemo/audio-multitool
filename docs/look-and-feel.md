@@ -87,9 +87,13 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 The look has two palettes with the same role names ("Hi-fi silver" light, "Hi-fi graphite" dark), both in `core/theme.py`
 (`LIGHT`, `DARK`); `theme.PALETTE` is the live one and `theme.apply(mode)` switches it. The choice (System, Light, Dark) is
 the setting `appearance` (Settings → App → Appearance); System follows Qt's `colorSchemeChanged`. How a part stays live:
-the app style sheet is rebuilt; painted parts read `PALETTE` when they paint; icons and a widget's own style sheet are
+the app style sheet is rebuilt (`theme._restyle`, v.8.6.1: the old sheet is taken off before the new one is set, because
+changing a running app's sheet makes Qt restyle every widget once per level of boxes above it, ~10 times here, while
+off-then-on restyles it twice; 0.95 s → 0.35 s on the Windows PC); painted parts read `PALETTE` when they paint; icons and a widget's own style sheet are
 built inside `theme.bind(widget, build)` (or a `retheme()` method) so a switch rebuilds them; palette colours stored in
-list rows are mapped to the new palette. Not themed by us: native file choosers and the tray menu follow the system; on
+list rows are mapped to the new palette. The body font (Schibsted Grotesk 10 pt) is the application's font
+(`theme.app_font`, v.8.6.1), not a rule of the sheet: a `*` font rule made Qt set every widget's font again at each
+restyle; `theme.hold_font` (called from `core/style.py`) keeps the platform's own fonts off menus and lists. Not themed by us: native file choosers and the tray menu follow the system; on
 Windows the app draws its own title bar (themed), on a Mac Qt tells the system the chosen scheme. The pictures:
 `python design/shots_qt.py --mode dark --lang es --out <folder>` and `python design/contact_sheet.py <folder>`.
 The dark tile and its draft palette: `design/dark-tile/`.
