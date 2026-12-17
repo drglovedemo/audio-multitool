@@ -179,6 +179,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   `job.start()` if a fast job might finish before signals are connected.
 - Signals emitted from a worker reach widgets on the GUI thread. Catch `RuntimeError` when a thread may outlive a widget.
 - Batches inside a job use `parallel.run_all` with `file_workers()` / `download_workers()`.
+- Frequent progress (yt-dlp prints a line per step) is calmed before it reaches widgets: the Download page shows a
+  downloading song's newest report at most 10 times a second, results at once (`docs/tools.md` 8.1). Long lists paint
+  their progress bars with a delegate instead of a widget per row (Download, v.8.6.1; Convert's status bars likewise).
 
 ---
 
