@@ -150,6 +150,17 @@ ETA, File, and an unlabelled Play-button column) where each link is a bold row a
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
+**Long lists stay fast (v.8.6.1, speed round).** The Progress column has no widgets: each row's cell holds a number
+(`progress.BAR_ROLE`: 0-100, `BUSY`, or `BLANK` after Cancel stopped a busy bar that had a number) and
+`progress.ProgressDelegate` paints the bar with Qt's own progress-bar drawing through one hidden `QProgressBar`
+(`template`), so the style sheet gives the old look in light and dark (read at paint time). A busy bar slides as Qt's did
+(half-width chunk, 8 px × 30 steps a second); its timer runs only while a busy bar is on screen. `progress.set_value` /
+`progress.stop` change a cell; screen readers get the percentage (`AccessibleTextRole`). yt-dlp's progress lines
+(`--newline`: one report each) are calmed: `_on_report` keeps a downloading song's newest report in `_waiting` and
+`_show_waiting` shows them every `UPDATE_EVERY` (0.1 s), so a row changes at most 10 times a second; a new song, a step,
+Done, Failed or a file shows at once, and `_on_url_done` / `_job_finished` show what waited first. The worker's
+`on_update` moves the overall bar (`parallel.Progress`) at most every `UPDATE_EVERY` too (100% always). A playlist's own
+row averages `song_progress[index]` (finished songs count 100) instead of reading every row.
 **Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
 every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
 each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with

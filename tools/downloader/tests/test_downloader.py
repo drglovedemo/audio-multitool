@@ -717,4 +717,5 @@ def test_cancel_marks_unfinished_rows_cancelled(qtbot, monkeypatch, isolated_set
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     statuses = [tab.table.item(row, 1).text() for row in range(4)]
     assert statuses == ['Cancelled', 'Done', 'Cancelled', 'Cancelled']
-    assert tab.table.cellWidget(3, 2).maximum() == 100            # no endless "busy" bar
+    from tools.downloader.progress import BAR_ROLE
+    assert tab.table.item(3, 2).data(BAR_ROLE) == 0               # no endless "busy" bar (it had no number yet)
