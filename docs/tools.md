@@ -439,9 +439,12 @@ left out at 0). Always float32 stereo; ffmpeg resamples to the output's own rate
 to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes)` never waits and
 returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
 then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
-ffmpeg and drops the buffer. Since V8.6.1 its default token is `proc.CancelToken(kill=proc.kill_one)`: ffmpeg starts no
-programs, so it is killed directly (~2 ms) instead of with `taskkill /T /F` (~240 ms on Windows, which stalled the sound
-thread at every Next, Previous and seek); `stop()` still waits for the reading thread, so nothing is left running. **Seeking = a new Decoder at the new position.**
+ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs `stop()` on a helper thread
+(`player-decoder-stop`) and returns it: the tree kill (`taskkill /T /F`, ~240 ms on Windows) stalled the sound thread at
+every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a launcher (Chocolatey or Scoop shim, as on
+GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
+`Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;
+`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.**
 **Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
 ("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
 "Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;

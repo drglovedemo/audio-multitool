@@ -65,7 +65,7 @@ class Decoder:
         self.rate = int(rate)
         self.start_at = max(0.0, float(start))
         self._ffmpeg = ffmpeg
-        self._token = token or proc.CancelToken(kill=proc.kill_one)    # ffmpeg starts nothing: no slow tree kill
+        self._token = token or proc.CancelToken()
         self._limit = max(FRAME_BYTES, int(buffer_seconds * self.rate) * FRAME_BYTES)
         self._runner = runner
         self._chunks: deque[bytes] = deque()
@@ -142,8 +142,17 @@ class Decoder:
         with self._lock:
             return self._done and self._size < FRAME_BYTES
 
+    def stop_in_background(self) -> threading.Thread:
+        """``stop()`` on a helper thread, which is returned (V8.6.1). Killing ffmpeg's process tree takes ~240 ms on
+        Windows (``taskkill /T``), which held up the sound thread at every Next, Previous and seek. The tree kill itself
+        stays: ffmpeg can be a launcher (a Chocolatey or Scoop shim) that starts the real one. Whoever closes the Player
+        joins the thread, so no ffmpeg is left running."""
+        thread = threading.Thread(target=self.stop, name='player-decoder-stop', daemon=True)
+        thread.start()
+        return thread
+
     def stop(self, wait: float = 5.0):
-        """Kill ffmpeg and drop what was decoded; waits up to ``wait`` seconds for the reading thread to end."""
+        """Kill ffmpeg (and anything it started) and drop what was decoded."""
         self._token.cancel()
         with self._lock:
             self._lock.notify_all()

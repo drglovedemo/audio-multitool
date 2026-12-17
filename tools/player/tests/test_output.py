@@ -932,7 +932,10 @@ def test_threads_and_ffmpeg_end_when_songs_end_or_are_skipped(fakes, tmp_path):
         while kinds(events, 'ended').count(path) == 0 and time.monotonic() < deadline:
             run(feeder, clock, 0.05, wait_for_decoder=True)
     assert kinds(events, 'ended') == songs
+    feeder.post('close')                                             # waits for the old decoders' helper threads
+    feeder.tick()
     assert len(processes) == 4 and all(process.poll() is not None for process in processes)   # no ffmpeg left
+    assert not [t for t in threading.enumerate() if t.name == 'player-decoder-stop' and t.is_alive()]
     assert not [t for t in threading.enumerate() if t.name == 'player-decoder' and t.is_alive()]
 
 
@@ -1182,3 +1185,32 @@ def test_a_song_starting_with_a_band_in_use_loads_scipy_first(fakes, filters):
     feeder.post('play', 'song.mp3')
     feeder.tick()
     assert filters['loaded_here'] == 1 and feeder._eq.gains[4] == -12
+
+
+def test_old_decoders_stop_off_the_sound_thread_and_close_waits_for_them(fakes):
+    """V8.6.1: Next and seek no longer wait for the old ffmpeg's process-tree kill (~240 ms on Windows)."""
+    class SlowStop(fakes.FakeDecoder):
+        def stop_in_background(self):
+            def stop():
+                time.sleep(0.4)
+                self.stop()
+            thread = threading.Thread(target=stop, name='player-decoder-stop', daemon=True)
+            thread.start()
+            return thread
+
+    fakes.FakeDecoder.seconds = 5.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder._make_decoder = SlowStop
+    feeder.post('play', 'a.mp3')
+    run(feeder, clock, 0.2)
+    started = time.perf_counter()
+    feeder.post('play', 'b.mp3')                                        # Next
+    feeder.tick()
+    feeder.post('seek', 2.0)
+    feeder.tick()
+    assert time.perf_counter() - started < 0.2                           # neither waited for the old ffmpeg
+    assert feeder.state == output.PLAYING and feeder._decoder.start_at == 2.0
+    assert [d.stopped for d in fakes.FakeDecoder.made] == [False, False, False]   # still being stopped
+    feeder.post('close')
+    feeder.tick()
+    assert all(d.stopped for d in fakes.FakeDecoder.made) and feeder._stopping == []

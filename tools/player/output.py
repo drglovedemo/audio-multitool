@@ -138,6 +138,7 @@ class Feeder:
         self._device: Device | None = None
         self._format: SinkFormat | None = None
         self._decoder: stream.Decoder | None = None
+        self._stopping: list[threading.Thread] = []   # old decoders being stopped off this thread; close waits (V8.6.1)
         self._path = None
         self._pending = b''             # converted sound the sink did not take yet
         self._written = 0               # sink bytes written since the song (or seek) started
@@ -297,6 +298,10 @@ class Feeder:
 
     def _do_close(self, done=None):
         self._do_stop()
+        deadline = time.monotonic() + 10        # no ffmpeg may outlive the Player (one stop takes ~0.3 s)
+        for thread in self._stopping:
+            thread.join(max(0.0, deadline - time.monotonic()))
+        self._stopping = []
         self.closed = True
         if done is not None:
             done.set()
@@ -525,9 +530,16 @@ class Feeder:
         self.notify('error', message)
 
     def _stop_decoder(self):
+        """Drop the decoder. A real one is stopped on a helper thread (``stop_in_background``: the process-tree kill
+        takes ~240 ms on Windows); ``_do_close`` waits for those. Decoders without it (the tests' stand-ins) stop here."""
         if self._decoder is not None:
-            self._decoder.stop()
-            self._decoder = None
+            decoder, self._decoder = self._decoder, None
+            later = getattr(decoder, 'stop_in_background', None)
+            if later is None:
+                decoder.stop()
+            else:
+                self._stopping = [thread for thread in self._stopping if thread.is_alive()]
+                self._stopping.append(later())
         self._eq = None
         self._eq_waiting = False
         self._pending = b''

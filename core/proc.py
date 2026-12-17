@@ -2,8 +2,7 @@
 
 Programs are always started directly (never through a shell), without a console
 window, with UTF-8 text. Cancelling kills the whole process tree, so a yt-dlp
-download also stops the ffmpeg it started. A token made with ``CancelToken(kill=kill_one)`` kills only
-the program itself, at once: for the Player's ffmpeg, which starts nothing.
+download also stops the ffmpeg it started.
 """
 from __future__ import annotations
 
@@ -78,25 +77,13 @@ def kill_tree(process: subprocess.Popen):
         process.kill()
 
 
-def kill_one(process: subprocess.Popen):
-    """Kill one program at once, without looking for programs it started (V8.6.1). Only for programs that start none,
-    such as ffmpeg decoding for the Player: on Windows ``kill_tree`` waits ~240 ms for ``taskkill /T``, this ~13 ms."""
-    if process.poll() is None:
-        try:
-            process.kill()
-        except OSError:                     # it ended in the meantime
-            pass
-
-
 class CancelToken:
-    """Shared between a job and the programs it runs. cancel() stops all of them, with ``kill`` (default
-    ``kill_tree``: the program and everything it started)."""
+    """Shared between a job and the programs it runs. cancel() stops all of them."""
 
-    def __init__(self, kill=None):
+    def __init__(self):
         self._event = threading.Event()
         self._lock = threading.Lock()
         self._processes: set[subprocess.Popen] = set()
-        self._kill = kill
 
     @property
     def cancelled(self) -> bool:
@@ -107,11 +94,7 @@ class CancelToken:
         with self._lock:
             processes = list(self._processes)
         for process in processes:
-            self.kill(process)
-
-    def kill(self, process: subprocess.Popen):
-        """Stop one of this token's programs the way the token was made for."""
-        (self._kill or kill_tree)(process)
+            kill_tree(process)
 
     def check(self):
         if self._event.is_set():
@@ -121,7 +104,7 @@ class CancelToken:
         with self._lock:
             self._processes.add(process)
         if self._event.is_set():
-            self.kill(process)
+            kill_tree(process)
 
     def detach(self, process: subprocess.Popen):
         with self._lock:
@@ -256,7 +239,7 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
         reader.join()
     finally:
         if process.poll() is None:
-            (cancel.kill if cancel else kill_tree)(process)
+            kill_tree(process)
             process.wait()
         reader.join(timeout=5)
         process.stdout.close()
