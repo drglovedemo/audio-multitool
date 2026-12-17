@@ -132,3 +132,11 @@
 - **A list or table re-shows the widgets placed in its rows** (`setItemWidget` / `setIndexWidget`) every time it lays out its
   rows, so `setVisible(False)` on such a widget does not last (v.8.1.0: finished jobs in Activity kept their Cancel). Put
   the widget in a holder and hide the widget inside it (`ActivityPanel.cancel_button`, like the progress bar's holder).
+- **An application-wide Python event filter costs a Python call for every event of every widget** (v.8.6.1, Windows:
+  ~17,500 events while the window was built, ~150 ms per filter, and every paint and mouse move after). Watch only the
+  window or widget concerned (`_KeyGuard.watch`: the windows plus the focused control); the Mac's open-file filter is
+  installed on a Mac only.
+- **`style().unpolish()` + `polish()` does not resize a frame whose style-sheet border changed**; only a `StyleChange`
+  event makes a `QFrame` take the new border width into its size (`widgets._set_property` sends one). Pages used to be
+  styled a second time when moved into the window, which hid this; since pages are built in place (v.8.6.1) a style
+  property set after a widget was first styled needs that event.

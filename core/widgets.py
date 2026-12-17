@@ -51,7 +51,9 @@ def theme_palette() -> dict:
 
 
 def set_icon(widget, key: str, size: int = 16):
-    """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have."""
+    """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have. Calling it again on the
+    same button replaces the icon and its theme hook (v.8.6.1): before, each call added one more hook, so a button
+    whose icon changes often (the update panel, per download step) redrew every icon it ever had at each theme switch."""
     from PySide6.QtCore import QSize
     from . import icons, theme
     def build():
@@ -59,7 +61,12 @@ def set_icon(widget, key: str, size: int = 16):
         role = widget.property('role')
         colour = p['on_primary'] if role == 'primary' else p['muted'] if role in ('ghost', 'icon') else p['text']
         widget.setIcon(icons.icon(key, colour, size))
-    theme.bind(widget, build)
+    first = getattr(widget, '_icon_build', None) is None
+    widget._icon_build = build
+    if first:
+        theme.bind(widget, lambda: widget._icon_build())
+    else:
+        build()
     widget.setIconSize(QSize(size, size))
 
 
@@ -139,13 +146,17 @@ class DoubleClickFilter:
 
 
 class _KeyGuard(QObject):
-    """One filter on the whole application (it costs about 0.3 microseconds per event) that does three things.
+    """A filter that does three things.
     1. Qt offers a key to the window's shortcuts *before* the focused control sees it; here the control is asked first
        (``keeps_key``) by answering the "shortcut override" question for it.
     2. A mouse press ends "keyboard mode" (Qt sets ``WA_KeyboardFocusChange`` when Tab moves the focus, but never
        clears it when the mouse is used instead of moving the focus), so a button that is still focused from earlier
        does not keep Space once the person is back on the mouse.
-    3. A click that reaches the window twice is let through once (``DoubleClickFilter``)."""
+    3. A click that reaches the window twice is let through once (``DoubleClickFilter``).
+    v.8.6.1: it no longer watches the whole application (every paint, layout and mouse move of every widget went
+    through Python: ~17,500 events while the window was built, ~170 ms on Windows). It watches only what it needs
+    (``watch``): each window's own events (mouse presses and releases arrive there first) and the control that has
+    the keyboard focus (Qt asks only that control about a shortcut key); it moves along as the focus moves."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -153,6 +164,44 @@ class _KeyGuard(QObject):
         self._last_press = None                     # (when, where, button) of the last press let through
         self._echo_seen = -100.0                    # when an echo was last dropped (this computer sends them)
         self._made = None
+        self._focus = None                          # the focused control this filter is on
+
+    def watch(self, app):
+        """Start watching: every window there is now, the control that has the focus, and from now on each window
+        and control that gets the focus (a window that opens gets it; a drop-down list's popup gives the focus to
+        its list)."""
+        app.focusChanged.connect(self._focus_moved)
+        app.focusWindowChanged.connect(self._window_focused)
+        self._focus_moved(None, QApplication.focusWidget())
+
+    def _window_focused(self, _window):
+        self._watch_windows()
+
+    def _watch_windows(self):
+        for widget in QApplication.topLevelWidgets():
+            handle = widget.windowHandle()
+            if handle is not None and not handle.property('_key_guard'):
+                handle.setProperty('_key_guard', True)
+                handle.installEventFilter(self)
+
+    def _focus_moved(self, _old, new):
+        old, self._focus = self._focus, None
+        if old is not None and old is not new:
+            try:
+                old.removeEventFilter(self)
+            except RuntimeError:                    # that control was deleted
+                pass
+        if new is not None:
+            new.installEventFilter(self)            # installing twice is harmless: Qt keeps one
+            self._focus = new
+        self._watch_windows()
+
+    @staticmethod
+    def _window_of(handle: QWindow) -> QWidget | None:
+        for widget in QApplication.topLevelWidgets():
+            if widget.windowHandle() is handle:
+                return widget
+        return None
 
     def _clicks(self, window, event, kind) -> bool:
         """True when this mouse event must not go on as it is. The echo of a click is dropped (``DoubleClickFilter``).
@@ -189,13 +238,20 @@ class _KeyGuard(QObject):
             if self._clicks(obj, event, kind):
                 return True                         # an echo, or a press turned into a double-click
         if kind == QEvent.Type.ShortcutOverride:
-            if (isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier
-                    and keeps_key(obj, event.key())):
-                event.accept()
-                return True
-        elif kind == QEvent.Type.MouseButtonPress and isinstance(obj, QWidget):
-            window = obj.window()
-            if window.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange):
+            if isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier:
+                # Qt asks the focused control, then its parents up to the window, until one takes the key.
+                widget = obj
+                while widget is not None:
+                    if keeps_key(widget, event.key()):
+                        event.accept()
+                        return True
+                    if widget.isWindow():
+                        break
+                    widget = widget.parentWidget()
+        elif kind == QEvent.Type.MouseButtonPress:
+            window = obj.window() if isinstance(obj, QWidget) else \
+                self._window_of(obj) if isinstance(obj, QWindow) else None
+            if window is not None and window.testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange):
                 window.setAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange, False)
         return False
 
@@ -208,7 +264,7 @@ def _key_guard():
     app = QApplication.instance()
     if _guard is None and app is not None:
         _guard = _KeyGuard(app)
-        app.installEventFilter(_guard)
+        _guard.watch(app)
     return _guard
 
 
@@ -1044,11 +1100,15 @@ class SplitButton(QWidget):
 # ---------- settings rows (redesign step 4) ----------
 
 def _set_property(widget: QWidget, name: str, value):
-    """Change a style property and refresh the look (like ``set_role``)."""
+    """Change a style property and refresh the look (like ``set_role``). A frame's border can change with it (a row's
+    thin line above), so it is also told its style changed, as Qt's own restyle does: only then does it take the
+    border's width into its size (v.8.6.1; before, the second restyle each page got when moved into the window did
+    that by chance, and a row whose place changed later sat 1 px off)."""
     if widget.property(name) != value:
         widget.setProperty(name, value)
         widget.style().unpolish(widget)
         widget.style().polish(widget)
+        QApplication.sendEvent(widget, QEvent(QEvent.Type.StyleChange))
 
 
 class SettingRow(QFrame):

@@ -125,6 +125,7 @@ audio-multitool/
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,
                              Library, Convert, BPM & Key);
                              test_small_fixes.py (Mac menu-name failure is logged, workflows read-only),
+                             test_speed_round.py (v.8.6.1 speed-ups keep the old behaviour: key guard, FlowRow, settings),
                              test_packaging.py also checks the library licence texts; Player look: tools/player/tests/test_look.py;
                              Download paste notes: tools/downloader/tests/test_paste_errors.py
 ```

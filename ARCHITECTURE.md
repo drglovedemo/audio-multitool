@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.5.1 (16 December 2026; library licence texts in the downloads, Player sizes in the theme, red paste notes).
+Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event filters, pages built in place).
 
 ---
 
@@ -138,7 +138,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 10. **Parallel, but the same result as one-at-a-time** (`parallel.run_all`: order kept, same naming, one failure
     doesn't stop the rest, every check still runs).
 11. **Start-up must stay fast.** Nothing slow before the window appears; things made lazy for speed stay lazy
-    (list in `docs/app-and-core.md`, section 5).
+    (list in `docs/app-and-core.md`, section 5). No application-wide Python event filter (`app.installEventFilter`):
+    it puts every event of every widget through Python (v.8.6.1 removed two; ~0.15 s each on Windows). Watch only
+    the window or widget concerned, and build a page with its final `parent`.
 
 ---
 
@@ -153,7 +155,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   just-finished update at once, then the quiet once-a-day check 5 s later on a thread.
   Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
   `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
-  Whole start ~0.36 s on the Mac. Step-by-step and timings: `docs/app-and-core.md`.
+  Whole start ~0.36 s on the Mac; on Windows (v.8.6.1, offscreen) ~0.69 s to the first paint. Step-by-step and timings: `docs/app-and-core.md`.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
