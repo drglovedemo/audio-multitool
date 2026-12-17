@@ -6,6 +6,7 @@ page keeps for it (``payload``) and the page works with those objects, never wit
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -57,6 +58,7 @@ class GroupItem(_Row):
         super().__init__()
         self.song_count = 0
         self.folder = folder
+        self._title = folder_title(folder) if folder else ''    # worked out once, not at every song added
         self.setIcon(0, folder_icon())
         font = self.font(0)
         font.setBold(True)
@@ -76,7 +78,7 @@ class GroupItem(_Row):
         return found
 
     def refresh(self):
-        self.setText(0, f'{folder_title(self.folder)}  ·  {songs_text(self.song_count)}' if self.folder else '')
+        self.setText(0, f'{self._title}  ·  {songs_text(self.song_count)}' if self.folder else '')
 
 
 class FolderTree(QTreeWidget):
@@ -94,12 +96,49 @@ class FolderTree(QTreeWidget):
         style_table(self)
         self._by_payload: dict[int, SongItem] = {}
         self._by_folder: dict[Path, GroupItem] = {}
+        self._batch = None              # while ``adding()``: rows waiting to go in, folder rows to retitle
 
     # ----- adding -----
+    @contextmanager
+    def adding(self):
+        """Add many rows at once (v.8.6.1, speed round): inside this, new rows are built off the list and go in
+        together at the end, one insert per folder row they join instead of one per song (each insert made the
+        list update), and every folder row's title is written once, not at every song. The rows, their order and
+        titles are the same as when added one by one."""
+        if self._batch is not None:         # already adding: the outer one finishes
+            yield
+            return
+        self._batch = {'waiting': {}, 'parents': {}, 'retitle': {}}
+        try:
+            yield
+        finally:
+            batch, self._batch = self._batch, None
+            for group in batch['retitle'].values():
+                group.refresh()
+            for parent, rows in batch['waiting'].values():
+                parent.addChildren(rows)
+
+    def _put(self, item, parent):
+        """Put a row under ``parent`` (a folder row or None, the top), at once or, while adding, when it is done."""
+        parent = parent or self.invisibleRootItem()
+        batch = self._batch
+        if batch is None or parent.treeWidget() is None:    # a folder row still off the list takes it at once
+            parent.addChild(item)
+            return
+        batch['waiting'].setdefault(id(parent), (parent, []))[1].append(item)
+        batch['parents'][id(item)] = parent
+
+    def _parent(self, item):
+        """The folder row above ``item`` (None at the top), also for a row still waiting to go in."""
+        parent = item.parent()
+        if parent is None and self._batch is not None:
+            parent = self._batch['parents'].get(id(item))
+        return None if parent is None or parent is self.invisibleRootItem() else parent
+
     def add_group(self, folder: Path, parent: GroupItem | None = None) -> GroupItem:
         """A new folder row (closed) at the end of the list."""
         group = GroupItem(folder)
-        (parent or self.invisibleRootItem()).addChild(group)
+        self._put(group, parent)
         return group
 
     def group_for(self, folder: Path) -> GroupItem:
@@ -111,12 +150,15 @@ class FolderTree(QTreeWidget):
 
     def add_song(self, texts, payload, group: GroupItem | None = None) -> SongItem:
         song = SongItem(texts, payload)
-        (group or self.invisibleRootItem()).addChild(song)
+        self._put(song, group)
         self._by_payload[id(payload)] = song
         while group is not None:
             group.song_count += 1
-            group.refresh()
-            group = group.parent()
+            if self._batch is None:
+                group.refresh()
+            else:
+                self._batch['retitle'][id(group)] = group
+            group = self._parent(group)
         return song
 
     # ----- reading -----

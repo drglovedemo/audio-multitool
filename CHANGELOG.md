@@ -33,6 +33,20 @@ Windows PC while other work was running, so they swing a lot; the program counts
   changes at most 10 times a second (Done, Failed and new songs still show at once). 1,000 progress reports over 4
   downloads used 2.3 s of the window's time, now 0.09 s.
 - Not changed: the short test encode Convert makes before each file (it costs ~90 ms per file); dropping it needs your OK.
+- **Player, big lists:** a song opened from Explorer/Finder (or another tool's Play) now starts at once; the list is
+  updated after the play command, not before. Time to the play command at 2,000 songs: 480-575 ms → under 1 ms
+  (300 songs: 70-185 ms → under 1 ms).
+- **Player, song changes:** moving to the next song only redraws the two songs (and their folder rows) whose marks
+  change: 95 ms → under 1 ms at 2,000 songs.
+- **Player, adding songs:** songs added at the end (also the late part of a big selection opened from Explorer) join
+  the list without redrawing it, and a full redraw is about 3-4 times quicker (2,000 songs: 450-620 ms → 115-220 ms;
+  50 songs added to 2,000: 20 ms → 6-11 ms). Folders, open folders, play marks and order look exactly as before.
+- **Player, covers:** big covers are read and shrunk to at most the screen's size on a helper thread; the window
+  spends under 6 ms on one (3000 px JPEG: 60-180 ms before, PNG: 140-390 ms). While a cover is decoded the sound
+  thread keeps its 5 ms rhythm (before, it could wait as long as the decode). Same for the mini player and the
+  sidebar's now-playing panel, which show the same picture.
+- **Player, not checked here:** covers on a real screen (compared by numbers only: the same within half a shade),
+  and the Mac (GitHub's Mac tests only).
 - **Start-up and page switching:** the window is ready sooner and switching pages in the sidebar is about twice as fast.
   Measured on the Windows PC (hidden window, median of 7 starts, before → after): building the window 522 → 380 ms,
   start to first picture 876 → 691 ms, switching pages 10-13 → 4-6 ms. Two hidden helpers (one for keyboard keys and

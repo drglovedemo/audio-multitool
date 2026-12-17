@@ -91,6 +91,44 @@ def test_removing_the_last_song_of_a_folder_removes_the_folder_row(tree, tmp_pat
     assert tree.topLevelItemCount() == 0 and tree.songs() == []
 
 
+def _shape(tree):
+    """Every row as (text, children), in the order shown."""
+    def rows(parent):
+        return [(parent.child(i).text(0), rows(parent.child(i))) for i in range(parent.childCount())]
+    return rows(tree.invisibleRootItem())
+
+
+def _fill_nested(tree, tmp_path, start, count, existing=None):
+    """Songs under Album/CD1 and Album/CD2 (nested folder rows), then one loose song."""
+    album = existing or tree.add_group(tmp_path / 'Album')
+    disc = tree.add_group(tmp_path / 'Album' / f'CD{start}', album)
+    payloads = [object() for _ in range(count)]
+    for number, payload in enumerate(payloads):
+        tree.add_song([f'song {start}.{number}', ''], payload, disc)
+    tree.add_song([f'loose {start}', ''], object())
+    return album, payloads
+
+
+def test_rows_added_together_are_the_rows_added_one_by_one(qtbot, tmp_path):
+    """v.8.6.1: inside ``adding()`` rows go in together at the end and folder titles are written once."""
+    one, together = FolderTree(['Name', 'Value'], 'One by one'), FolderTree(['Name', 'Value'], 'Together')
+    qtbot.addWidget(one)
+    qtbot.addWidget(together)
+    inserts = []
+    together.model().rowsInserted.connect(lambda *_: inserts.append(1))
+    album_one, _ = _fill_nested(one, tmp_path, 1, 3)
+    with together.adding():
+        album_together, payloads = _fill_nested(together, tmp_path, 1, 3)
+        assert together.song_for(payloads[0]) is not None       # known at once, before the rows go in
+    assert len(inserts) == 1                                     # one insert for the whole batch
+    _fill_nested(one, tmp_path, 2, 2, album_one)                 # more songs join the folder row already shown
+    with together.adding():
+        _fill_nested(together, tmp_path, 2, 2, album_together)
+    assert _shape(together) == _shape(one)
+    assert album_together.text(0) == 'Album  ·  5 songs' and album_together.child(1).text(0) == 'CD2  ·  2 songs'
+    assert [song.text(0) for song in together.songs()] == [song.text(0) for song in one.songs()]
+
+
 @pytest.mark.parametrize('order', [Qt.SortOrder.AscendingOrder, Qt.SortOrder.DescendingOrder])
 def test_sorting_keeps_folders_on_top_and_sorts_the_songs_inside(tree, tmp_path, order):
     first, second = tree.group_for(tmp_path / 'Zed'), tree.group_for(tmp_path / 'Abe')

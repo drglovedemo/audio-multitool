@@ -136,7 +136,7 @@ def test_it_follows_the_player(qtbot, window):
     tab.volume_slider.setValue(55)                           # the page's slider moves the mini one
     assert mini_player.volume_slider.value() == 55
     assert not mini_player.cover.has_image()
-    tab._show_cover(tab.queue.current, png())               # the cover read on its thread arrives
+    tab._show_cover(tab.queue.current, ui.decode_cover(png(), ui.COVER_LIMIT))   # the cover arrives from its thread
     assert mini_player.cover.has_image()
     tab.clear_list()
     assert mini_player.title_label.full_text() == mini_texts.NOTHING and not mini_player.cover.has_image()
@@ -147,7 +147,7 @@ def test_it_shows_the_song_already_playing_when_opened(qtbot, window):
     fill(tab, 'a.mp3')
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
-    tab._show_cover(tab.queue.current, png())
+    tab._show_cover(tab.queue.current, ui.decode_cover(png(), ui.COVER_LIMIT))
     mini_player = opened(qtbot, tab)
     assert mini_player.title_label.full_text() == 'a' and mini_player.cover.has_image()
     assert mini_player.play_button.accessibleName() == mini_texts.PAUSE
