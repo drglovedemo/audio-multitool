@@ -115,7 +115,8 @@ class ExportDialog(QDialog):
         snapshots = [(id(t), t.snapshot()) for t in tracks]
 
         def read():                                 # ffprobe and tag reads: never on the window's thread
-            facts = {key: logic.export_facts(copy) for key, copy in snapshots}
+            found = logic.export_facts_many([copy for _key, copy in snapshots])     # several files at a time
+            facts = {key: one for (key, _copy), one in zip(snapshots, found)}
             try:
                 self._relay.ready.emit(facts)
             except RuntimeError:                    # the window was closed meanwhile

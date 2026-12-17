@@ -14,7 +14,25 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.6.1 — 17 December 2026
 
-**Faster, especially on Windows (speed round).**
+**Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,
+so the app now starts fewer of them. Every check on the results is still made. Times below are medians of 5 runs on the
+Windows PC while other work was running, so they swing a lot; the program counts are exact.
+- **Convert:** 4 helper-program runs per file instead of 7. The file's details are read once, when it is added, and
+  reused while the file is unchanged; the "output is shorter than the original" check reads the result in one run
+  instead of two. One 30 s song to MP3: 883 → 637 ms; to FLAC: 659 → 379 ms; a 30 s FLAC to M4A: 1.43 → 1.08 s.
+- **Library export:** the window's "what will happen" summary reads several files at once (20 files: 1.74 → 0.62 s).
+  One album cover chosen for all songs is prepared once instead of once per song, and each exported file is checked
+  in one program run instead of two: 20 songs to Spotify with one cover: 122 → 64 program runs, 5.0 → 3.7 s.
+- **Adding folders** (Convert, BPM & Key, Player, Library) finds the songs much faster: 2,000 files 716 → 50 ms.
+- **Download: big playlists and albums no longer slow the window down.** The progress bars in the list are now drawn
+  instead of being one small widget per row; they look exactly the same in light and dark. Measured on the Windows PC
+  (hidden window, busy machine, median of 3): adding 1,250 rows took 29 s (13 to 26 ms a row, getting slower as the list
+  grew) and now takes 0.4 s (under 0.6 ms a row); switching to dark with those rows took 5.0 s and now 1.9 s (1.6 s with
+  an empty list).
+- **Download: running downloads cost the window far less.** yt-dlp reports progress many times a second; each row now
+  changes at most 10 times a second (Done, Failed and new songs still show at once). 1,000 progress reports over 4
+  downloads used 2.3 s of the window's time, now 0.09 s.
+- Not changed: the short test encode Convert makes before each file (it costs ~90 ms per file); dropping it needs your OK.
 - **Next, Previous and jumping within a song are much quicker on Windows.** To stop the old song, the Player used
   Windows' slow "stop this program and everything it started" command, and its sound engine waited for it. The Player's
   ffmpeg starts nothing else, so it is now stopped directly: the engine's pause went from about 265-330 ms to about 2 ms,

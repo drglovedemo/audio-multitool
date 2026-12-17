@@ -150,6 +150,17 @@ ETA, File, and an unlabelled Play-button column) where each link is a bold row a
 submits **one Job** that downloads the links `download_workers()` at a time; updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
+**Long lists stay fast (v.8.6.1, speed round).** The Progress column has no widgets: each row's cell holds a number
+(`progress.BAR_ROLE`: 0-100, `BUSY`, or `BLANK` after Cancel stopped a busy bar that had a number) and
+`progress.ProgressDelegate` paints the bar with Qt's own progress-bar drawing through one hidden `QProgressBar`
+(`template`), so the style sheet gives the old look in light and dark (read at paint time). A busy bar slides as Qt's did
+(half-width chunk, 8 px × 30 steps a second); its timer runs only while a busy bar is on screen. `progress.set_value` /
+`progress.stop` change a cell; screen readers get the percentage (`AccessibleTextRole`). yt-dlp's progress lines
+(`--newline`: one report each) are calmed: `_on_report` keeps a downloading song's newest report in `_waiting` and
+`_show_waiting` shows them every `UPDATE_EVERY` (0.1 s), so a row changes at most 10 times a second; a new song, a step,
+Done, Failed or a file shows at once, and `_on_url_done` / `_job_finished` show what waited first. The worker's
+`on_update` moves the overall bar (`parallel.Progress`) at most every `UPDATE_EVERY` too (100% always). A playlist's own
+row averages `song_progress[index]` (finished songs count 100) instead of reading every row.
 **Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
 every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
 each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with
@@ -191,9 +202,13 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
     and the report). Not listed after *Clear all metadata*.
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
     (even a single song), plus a text report `<Target> export report <date>.txt` in the
-    export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
+    export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s); the output's codec, rate and
+    length come from one ffprobe run (`media.decoded_audio`, v.8.6.1).
+  - **One album cover, prepared once (v.8.6.1):** `export_many` shares a `PreparedCovers` between its tracks: the same image
+    (by SHA-256, and the target's shape) is probed and re-encoded once per batch, kept in memory for that batch only; a
+    failure is not remembered. Every file is still checked for exactly one cover.
   - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
-    a helper thread) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
+    a helper thread, several files at a time with `export_facts_many` since v.8.6.1: 20 files 1.74 → 0.62 s on Windows) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
     current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
     song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
@@ -253,7 +268,8 @@ mode, value… (`DEFAULTS`: FLAC).
 **`logic.py`:** `get_engine()` (cached `encode.Engine`, rediscovered when program paths change),
 `Choice` (form values) → `build_settings` → `EncodeSettings` (messages a person can act on),
 `preset_format` (WAV/AIFF follow bit depth), `modes_for` (bitrate/quality/default),
-`note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream),
+`note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream; `Item.probed` keeps that
+probe so converting the unchanged file doesn't read it again, v.8.6.1),
 `collect`, `convert_many` (parallel, `NameOrder`, failures don't stop others, outputs in
 order; V4.2 `on_output(index, path)` reports each file as soon as it is published, so a later Cancel cannot hide it),
 `capabilities_text`. `Item.made_with` = the `EncodeSettings` its `output` was made with.
