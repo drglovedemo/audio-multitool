@@ -132,3 +132,9 @@
 - **A list or table re-shows the widgets placed in its rows** (`setItemWidget` / `setIndexWidget`) every time it lays out its
   rows, so `setVisible(False)` on such a widget does not last (v.8.1.0: finished jobs in Activity kept their Cancel). Put
   the widget in a holder and hide the widget inside it (`ActivityPanel.cancel_button`, like the progress bar's holder).
+- **Hidden screenshots still make sounds on Windows** (17 December 2026, speed round): `design/shots_qt.py` draws on the
+  normal Windows platform (for real fonts), and there Qt's Windows plugin plays the Windows alert sound for every warning
+  or information box a scene shows (`PlaySoundW` "SystemExclamation"/"SystemAsterisk") and for `QApplication.beep()`
+  (`MessageBeep`). Several sessions taking pictures at once made the owner's PC ding every few seconds.
+  `design/silent.py` `mute()` swallows those two calls in that process only (`tests/test_silent_shots.py`). Any new tool
+  that shows widgets on the real platform must call it before `QApplication`; tests use `offscreen`, which is silent.
