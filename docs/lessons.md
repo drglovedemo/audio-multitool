@@ -140,3 +140,9 @@
   event makes a `QFrame` take the new border width into its size (`widgets._set_property` sends one). Pages used to be
   styled a second time when moved into the window, which hid this; since pages are built in place (v.8.6.1) a style
   property set after a widget was first styled needs that event.
+- **Hidden screenshots still make sounds on Windows** (17 December 2026, speed round): `design/shots_qt.py` draws on the
+  normal Windows platform (for real fonts), and there Qt's Windows plugin plays the Windows alert sound for every warning
+  or information box a scene shows (`PlaySoundW` "SystemExclamation"/"SystemAsterisk") and for `QApplication.beep()`
+  (`MessageBeep`). Several sessions taking pictures at once made the owner's PC ding every few seconds.
+  `design/silent.py` `mute()` swallows those two calls in that process only (`tests/test_silent_shots.py`). Any new tool
+  that shows widgets on the real platform must call it before `QApplication`; tests use `offscreen`, which is silent.
