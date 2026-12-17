@@ -202,9 +202,13 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
     and the report). Not listed after *Clear all metadata*.
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
     (even a single song), plus a text report `<Target> export report <date>.txt` in the
-    export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s).
+    export subfolder. Length is checked against the source (`LENGTH_TOLERANCE` 0.1 s); the output's codec, rate and
+    length come from one ffprobe run (`media.decoded_audio`, v.8.6.1).
+  - **One album cover, prepared once (v.8.6.1):** `export_many` shares a `PreparedCovers` between its tracks: the same image
+    (by SHA-256, and the target's shape) is probed and re-encoded once per batch, kept in memory for that batch only; a
+    failure is not remembered. Every file is still checked for exactly one cover.
   - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
-    a helper thread) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
+    a helper thread, several files at a time with `export_facts_many` since v.8.6.1: 20 files 1.74 → 0.62 s on Windows) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
     current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
     song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
@@ -264,7 +268,8 @@ mode, value… (`DEFAULTS`: FLAC).
 **`logic.py`:** `get_engine()` (cached `encode.Engine`, rediscovered when program paths change),
 `Choice` (form values) → `build_settings` → `EncodeSettings` (messages a person can act on),
 `preset_format` (WAV/AIFF follow bit depth), `modes_for` (bitrate/quality/default),
-`note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream),
+`note_for` (hint text), `Item`/`inspect`/`inspect_many` (ffprobe each file, pick audio stream; `Item.probed` keeps that
+probe so converting the unchanged file doesn't read it again, v.8.6.1),
 `collect`, `convert_many` (parallel, `NameOrder`, failures don't stop others, outputs in
 order; V4.2 `on_output(index, path)` reports each file as soon as it is published, so a later Cancel cannot hide it),
 `capabilities_text`. `Item.made_with` = the `EncodeSettings` its `output` was made with.

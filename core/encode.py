@@ -153,16 +153,21 @@ class Engine:
 
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
-                warning=None, log=lambda line: None, cancel=None, publish=nullcontext) -> Path:
+                warning=None, log=lambda line: None, cancel=None, publish=nullcontext,
+                probed: media.SourceProbe | None = None) -> Path:
         """Convert one file. ``publish()`` is a context manager entered while the finished file is
         given its name (convert_many uses it to keep same-named outputs in list order).
 
         ``notice(text)``: something worth knowing (cover dropped, sample rate changed).
         ``warning(text)``: something possibly wrong with the result (default: sent to ``notice``); the
-        file is still kept."""
+        file is still kept.
+        ``probed``: the source's ``media.probe_source`` from when it was added; used only while the file's size and
+        change time are unchanged, else the source is read again."""
         warning = warning or notice
         source = Path(source).resolve()
-        data = media.probe(source, cancel=cancel)
+        if probed is None or not probed.current(source):
+            probed = media.probe_source(source, cancel=cancel)
+        data = probed.info
         audio = media.audio_streams(data)
         if not audio:
             raise ConversionError(texts.MEDIA_NO_AUDIO)
@@ -244,14 +249,20 @@ class Engine:
             except (TypeError, ValueError):
                 total = 0
             run_ffmpeg(command(partial, False, art), duration=total, progress=progress, log=log, cancel=cancel)
-            result = media.first_audio(media.probe(partial, cancel=cancel))
             if cancel is not None and cancel.cancelled:
                 raise Cancelled()
-            stated = media.stated_length(source, stream['index'], cancel)
+            if not probed.current(source):      # the source changed while converting: compare with it as it is now
+                probed = media.probe_source(source, cancel=cancel)
+            # The result must read back as audio; when the source states its length, the result is decoded whole
+            # (one ffprobe run gives the samples and the sample rate) and compared with it.
+            stated = probed.stated_length(stream['index'])
             if stated:
-                made = media.decoded_samples(partial, cancel) / (int(result.get('sample_rate') or 0) or 1)
+                samples, result = media.decoded_audio(partial, cancel)
+                made = samples / (int(result.get('sample_rate') or 0) or 1)
                 if stated - made > SHORTER_TOLERANCE:
                     warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
+            else:
+                media.first_audio(media.probe(partial, cancel=cancel))
             with publish():
                 output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
                                         source=source, kind='convert', cancel=cancel)

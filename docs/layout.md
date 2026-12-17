@@ -20,7 +20,8 @@ audio-multitool/
 │                            every page: `python design/shots_qt.py [--only ...]`, saved in design/shots, ignored by git),
 │                            scenes.py (the scene list + controls gallery; scenes_app.py, scenes_lists.py,
 │                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
-│                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts)
+│                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),
+│                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
 ├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process)
