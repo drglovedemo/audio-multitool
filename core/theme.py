@@ -11,10 +11,10 @@ from functools import cache
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QGuiApplication, QIcon, QImage, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QIcon, QImage, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QApplication
 
-from . import system
+from . import fonts, system
 
 
 # ---------- Palette ----------
@@ -108,7 +108,8 @@ MODES = ('system', 'light', 'dark')
 PALETTE = dict(LIGHT)
 P = PALETTE
 _forced = [False]       # whether the platform was told an explicit scheme (and must be released for 'system')
-_state = {'mode': 'light'}      # the palette now in use ('light' or 'dark')
+_state = {'mode': 'light',      # the palette now in use ('light' or 'dark')
+          'font': False}        # whether apply has made the body font the application's font (hold_font)
 
 # Names used across the tools (kept short on purpose: theme.TEXT, theme.DIM ...). They are looked up in the live
 # PALETTE every time (module __getattr__), so they follow a theme switch. TEAL and PRIMARY: focus/playing colour and
@@ -128,11 +129,13 @@ def __getattr__(name: str):
 
 
 # The app's own fonts (core/fonts.py, loaded before the style sheet). Sizes are in points; a Mac counts a point as
-# 1/72 inch and Windows as 1/96, so they are scaled there to look the same.
+# 1/72 inch and Windows as 1/96, so they are scaled there to look the same. The body font (BODY_SIZE) is the
+# application's font (app_font), not a rule of the style sheet: see app_font.
 FONT_FAMILY = "'Schibsted Grotesk'"      # the body font's name, for rules that must name it (a widget's own sheet)
 FONT = f"font-family: {FONT_FAMILY}; "
 FONT_SCALE = 4 / 3 if system.IS_MAC else 1.0
 MONO = "'Red Hat Mono', Menlo, Consolas, monospace"
+BODY_SIZE = '10pt'          # every word that no rule gives another size
 DISPLAY = "'Doto'"          # the dot-matrix font of the display strips only
 
 # The drop-down boxes' arrow: a style sheet can only show an image FILE there, so the Lucide chevron is shipped as two
@@ -212,14 +215,38 @@ def hover_steps(p: dict) -> str:
     return '\n'.join(rules) + '\n'
 
 
+def app_font() -> QFont:
+    """The body font of every widget: Schibsted Grotesk, BODY_SIZE (scaled on a Mac like the sheet's sizes).
+
+    Set on the application by ``apply`` (v.8.6.1), not in the style sheet: a font in the sheet's ``*`` rule made Qt set
+    and announce the font of every widget again at each restyle (3,000 font changes while the window was built, and
+    ~16,000 at a light/dark switch). The sheet's own font rules (titles, the display strips...) still start from it."""
+    font = QFont(fonts.UI)
+    font.setPointSizeF(float(scale_points(BODY_SIZE)[:-2]))
+    return font
+
+
+def hold_font() -> None:
+    """Make the body font the application's font again, once ``apply`` has put the app's look on. Called by
+    core.style each time Qt installs the app's style, which happens inside every change of the style sheet: Qt then
+    hands menus, lists, tooltips, message boxes... the platform's own fonts again (Segoe UI on Windows, several system
+    fonts and sizes on a Mac) and would give them to those widgets right after. Setting the application's font there,
+    before the widgets are styled, takes those fonts away."""
+    app = QApplication.instance()
+    if _state.get('font') and app is not None:
+        app.setFont(app_font())
+
+
 def build_qss(p: dict) -> str:
     return f"""
-* {{ {FONT}font-size: 10pt; color: {p['text']}; }}
+* {{ color: {p['text']}; }}   /* the body font is the application's font (app_font), not a rule here */
 QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['background']}; }}
 QWidget {{ background: transparent; }}
 QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't see-through */
-QToolTip {{ background: {p['text']}; color: {p['on_primary']}; border: 1px solid {p['text']}; padding: 5px 8px;
-    border-radius: 4px; }}   /* really round: core.style.round_tip makes the tooltip's window see-through */
+QToolTip {{ {FONT}font-size: {BODY_SIZE}; background: {p['text']}; color: {p['on_primary']};
+    border: 1px solid {p['text']}; padding: 5px 8px; border-radius: 4px; }}
+    /* really round: core.style.round_tip makes the tooltip's window see-through. Its own window, so the body font is
+       named here too, in case a platform gives tooltips a font of their own */
 
 /* text: one scale (title 15 pt = 20 px, section 11 pt, body 10 pt = 13 px, small 9 pt = 12 px) */
 QLabel[role="title"] {{ font-size: 15pt; font-weight: 600; }}
@@ -540,19 +567,45 @@ def apply(mode: str = 'system', *, restyle: bool = True) -> str:
     if restyle:
         app = QApplication.instance()
         if app is not None:
-            app.setStyleSheet(current_qss())
-            app.setPalette(native_palette())
-            _remap_items(app, before, PALETTE)
-            for widget in app.allWidgets():
-                retheme = getattr(widget, 'retheme', None)
-                if callable(retheme):
-                    try:
-                        retheme()
-                    except Exception:       # one widget must not stop the others from restyling
-                        pass
-                widget.update()
+            _restyle(app, before)
         signals.changed.emit(name)
     return name
+
+
+def _restyle(app, before: dict) -> None:
+    """Put the new palette on screen: font, Qt palette, style sheet, list items' colours, every ``retheme()``.
+
+    Fast on purpose (v.8.6.1; a switch took 2.2 s on Windows before). Changing the sheet of a running app makes Qt
+    restyle every widget once for each level of windows and boxes above it (about ten times each here). Taking the sheet
+    off first and then setting the new one restyles each widget twice instead; the end result is the same as a fresh
+    start (tests/test_dark_mode.py checks). The visible windows stop drawing meanwhile, so they repaint once at the end
+    instead of showing the in-between plain look.
+
+    The body font is set before and after the sheet, and in between by core.style (``hold_font``): a sheet change gives
+    menus, lists and tooltips the platform's own fonts again, which the old ``*`` font rule used to hide."""
+    _state['font'] = True        # from now on the app's style keeps the body font (hold_font)
+    windows = [window for window in app.topLevelWidgets() if window.isVisible() and window.updatesEnabled()]
+    for window in windows:
+        window.setUpdatesEnabled(False)
+    try:
+        app.setFont(app_font())
+        app.setPalette(native_palette())      # before the sheet, so each widget's colours are worked out only once
+        if app.styleSheet():
+            app.setStyleSheet('')
+        app.setStyleSheet(current_qss())
+        app.setFont(app_font())     # for widgets made from now on, also where core.style is not in use (tests)
+        _remap_items(app, before, PALETTE)
+        for widget in app.allWidgets():
+            retheme = getattr(widget, 'retheme', None)
+            if callable(retheme):
+                try:
+                    retheme()
+                except Exception:       # one widget must not stop the others from restyling
+                    pass
+            widget.update()
+    finally:
+        for window in windows:
+            window.setUpdatesEnabled(True)      # and repaint, once
 
 
 def _remap_items(app, old: dict, new: dict) -> None:

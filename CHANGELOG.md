@@ -47,6 +47,14 @@ Windows PC while other work was running, so they swing a lot; the program counts
   as soon as it has loaded.
 - Player numbers: measured on the Windows PC with a stand-in sound card (no sound), before and after back to back,
   median of several runs. Not checked by ear yet.
+- **Switching between light and dark is about 2.7 times faster** and no longer freezes the window for seconds: about
+  0.35 s instead of 0.95 s on the Windows PC (hidden test window, fast cores; the same happens when Windows itself
+  switches while Appearance is System). The window now repaints once at the end instead of piece by piece.
+- The app's style sheet no longer sets the text font on every single part of the window; the font is set once for the
+  whole app. While the window is built, Qt now handles 148 font changes instead of 3,078 (start-up a little faster,
+  0-40 ms here). Menus, lists and tooltips keep the app's own font after a switch, as before. Nothing looks different
+  (every page compared pixel by pixel in light, dark and Spanish).
+- **Not checked here (light/dark):** a real Windows or Mac screen (only hidden windows), a switch while a song plays.
 
 ## v.8.6.0 — 16 December 2026
 
