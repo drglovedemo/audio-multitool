@@ -163,7 +163,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
   the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
-  (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+  (not a Job); the EQ runs in that path. The sound thread ticks every 5 ms only while something plays and sleeps when
+  stopped or paused; an old song's ffmpeg is stopped on a helper thread, and closing waits for it (V8.6.1). Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
 
 ---
 
@@ -177,6 +178,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   `job.start()` if a fast job might finish before signals are connected.
 - Signals emitted from a worker reach widgets on the GUI thread. Catch `RuntimeError` when a thread may outlive a widget.
 - Batches inside a job use `parallel.run_all` with `file_workers()` / `download_workers()`.
+- Frequent progress (yt-dlp prints a line per step) is calmed before it reaches widgets: the Download page shows a
+  downloading song's newest report at most 10 times a second, results at once (`docs/tools.md` 8.1). Long lists paint
+  their progress bars with a delegate instead of a widget per row (Download, v.8.6.1; Convert's status bars likewise).
 
 ---
 

@@ -24,7 +24,29 @@ Windows PC while other work was running, so they swing a lot; the program counts
   One album cover chosen for all songs is prepared once instead of once per song, and each exported file is checked
   in one program run instead of two: 20 songs to Spotify with one cover: 122 → 64 program runs, 5.0 → 3.7 s.
 - **Adding folders** (Convert, BPM & Key, Player, Library) finds the songs much faster: 2,000 files 716 → 50 ms.
+- **Download: big playlists and albums no longer slow the window down.** The progress bars in the list are now drawn
+  instead of being one small widget per row; they look exactly the same in light and dark. Measured on the Windows PC
+  (hidden window, busy machine, median of 3): adding 1,250 rows took 29 s (13 to 26 ms a row, getting slower as the list
+  grew) and now takes 0.4 s (under 0.6 ms a row); switching to dark with those rows took 5.0 s and now 1.9 s (1.6 s with
+  an empty list).
+- **Download: running downloads cost the window far less.** yt-dlp reports progress many times a second; each row now
+  changes at most 10 times a second (Done, Failed and new songs still show at once). 1,000 progress reports over 4
+  downloads used 2.3 s of the window's time, now 0.09 s.
 - Not changed: the short test encode Convert makes before each file (it costs ~90 ms per file); dropping it needs your OK.
+- **Player: Next, Previous and jumping within a song are much quicker on Windows.** To stop the old song, the Player
+  used Windows' slow "stop this program and everything it started" command, and its sound engine waited for it. That
+  stop now happens on a helper in the background, so the engine's pause went from about 300 ms to about 1 ms, and the
+  new song or new place is heard after about 65 ms instead of about 360 ms. Later songs now start about as fast as the
+  first one. Closing the app still waits until every old ffmpeg has stopped.
+- **Player: rests when nothing is playing.** Stopped or paused, its sound engine no longer wakes up 200 times a
+  second: 0 wake-ups and about 0% of a processor core instead of about 2.5-3%. While a song plays nothing changes.
+- **Player: the first song starts at once with the equalizer on but flat.** It used to wait for the equalizer's maths library
+  (scipy), which takes 1-1.4 s to load on Windows; a flat equalizer does not need it. First sound after pressing Play:
+  about 0.1 s instead of about 1.7 s. With a band raised or lowered the first song still waits for it, as before. If you
+  move a slider in the first second or so, while the library is still loading, the song plays on and the change is heard
+  as soon as it has loaded.
+- Player numbers: measured on the Windows PC with a stand-in sound card (no sound), before and after back to back,
+  median of several runs. Not checked by ear yet.
 - **Switching between light and dark is about 2.7 times faster** and no longer freezes the window for seconds: about
   0.35 s instead of 0.95 s on the Windows PC (hidden test window, fast cores; the same happens when Windows itself
   switches while Appearance is System). The window now repaints once at the end instead of piece by piece.

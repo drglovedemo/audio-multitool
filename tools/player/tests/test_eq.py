@@ -493,3 +493,27 @@ def test_passes_through_needs_the_limiter_fully_out():
     assert not e.passes_through                                # being blended out
     e.process(noise(0.1, 48000))
     assert e.passes_through
+
+
+# ----- V8.6.1: scipy only when a band is in use -----
+def test_a_flat_equalizer_does_not_load_scipy():
+    """Importing scipy.signal takes 1.0-1.4 s on Windows; a flat EQ (the limiter only) needs numpy alone."""
+    import subprocess
+    import sys
+    code = ('import sys, numpy as np\nfrom tools.player import eq\n'
+            'e = eq.Equalizer(48000, 2)\ne.process(np.full((4800, 2), 1.2))\n'
+            'assert "scipy.signal" not in sys.modules and not eq.filters_ready()\n'
+            'e.set_gain(4, 6.0)\ne.process(np.zeros((4800, 2)))\n'
+            'assert "scipy.signal" in sys.modules and eq.filters_ready()\nprint("ok")')
+    from pathlib import Path
+    root = Path(eq.__file__).resolve().parents[2]
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=120, cwd=root)
+    assert result.stdout.strip() == 'ok', result.stderr
+
+
+def test_removed_bands_still_leave_a_flat_equalizer():
+    """The flat shortcut in _drop_settled must not keep the slots of bands no longer asked for."""
+    e = eq.Equalizer(48000, 2)
+    e.set_bands(eq.BANDS[:4], [0.0] * 4)
+    e.process(np.zeros((4800, 2)))
+    assert e.freqs == tuple(float(f) for f in eq.BANDS[:4]) and len(e._freqs) == 4 and e.idle
