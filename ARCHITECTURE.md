@@ -165,7 +165,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
   the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
-  (not a Job); the EQ runs in that path. Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
+  (not a Job); the EQ runs in that path. The sound thread ticks every 5 ms only while something plays and sleeps when
+  stopped or paused; an old song's ffmpeg is stopped on a helper thread, and closing waits for it (V8.6.1). Details: `docs/tools.md` section 8.5 and `docs/player-roadmap.md`.
 
 ---
 
@@ -210,9 +211,12 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   sidebar panel). **Read `DESIGN.md` before any UI work**; the approved style tile is `design/style-tile.html`.
 - **Light and dark (v.8.6.0):** `core/theme.py` holds both palettes (`LIGHT`, `DARK`, same role names, tested) and one live
   `PALETTE` dict that `theme.apply(mode)` refills in place (`system`/`light`/`dark`; Settings → App → Appearance, setting
-  `appearance`, default `system`; Qt's `colorSchemeChanged` is followed while it is `system`). `apply` rebuilds and sets the
-  app style sheet, sets Qt's palette, maps palette colours stored in list items to the new palette, calls `retheme()` on every
-  widget that has one, and emits `theme.signals.changed`. Rule: never copy a colour at import; read `PALETTE[...]` (or
+  `appearance`, default `system`; Qt's `colorSchemeChanged` is followed while it is `system`). `apply` sets the body font
+  (`theme.app_font()`, the application's font, not a sheet rule) and Qt's palette, takes the app style sheet off and sets the
+  rebuilt one (twice as cheap as changing it in place: Qt restyles each widget twice instead of ~10 times; visible windows
+  stop drawing meanwhile), maps palette colours stored in list items to the new palette, calls `retheme()` on every widget
+  that has one, and emits `theme.signals.changed`. Every sheet change gives menus, lists and tooltips the platform's fonts
+  again; `core/style.py` calls `theme.hold_font()` when Qt installs the style, before widgets are restyled (v.8.6.1). Rule: never copy a colour at import; read `PALETTE[...]` (or
   `theme.TEXT` etc., looked up live) when you build or paint, and for anything made from colours that a style sheet cannot
   reach (icons, a widget's own sheet) use `theme.bind(widget, build)`, which runs `build` now and on every switch. The app
   icon always uses the light palette. `design/shots_qt.py --mode dark --lang es` takes the hidden pictures.

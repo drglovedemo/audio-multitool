@@ -22,8 +22,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu,
-                               QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QTabBar, QToolButton)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QLabel, QLineEdit,
+                               QMenu, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QTabBar, QToolButton)
 
 from . import motion, theme
 
@@ -144,7 +144,9 @@ class AppStyle(QProxyStyle):
 
     def polish(self, target):
         result = super().polish(target)
-        if isinstance(target, QComboBox) and not target.property('round_popup'):
+        if isinstance(target, QApplication):        # Qt installs this style (also inside every style sheet change):
+            theme.hold_font()                       # the body font stays the app's font (theme.app_font, v.8.6.1)
+        elif isinstance(target, QComboBox) and not target.property('round_popup'):
             # Its list is made round when first opened, not here: making every list window now would slow start-up
             target.setProperty('round_popup', True)
             target.installEventFilter(_opener())

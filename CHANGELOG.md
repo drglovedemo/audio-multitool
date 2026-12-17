@@ -47,6 +47,28 @@ Windows PC while other work was running, so they swing a lot; the program counts
   icon they ever showed when the look switches between light and dark.
 - **Not checked here:** the speed on a real screen and on the Mac (measured with a hidden window on Windows), and
   double clicks on a computer that sends each click twice (the automatic tests imitate it).
+- **Player: Next, Previous and jumping within a song are much quicker on Windows.** To stop the old song, the Player
+  used Windows' slow "stop this program and everything it started" command, and its sound engine waited for it. That
+  stop now happens on a helper in the background, so the engine's pause went from about 300 ms to about 1 ms, and the
+  new song or new place is heard after about 65 ms instead of about 360 ms. Later songs now start about as fast as the
+  first one. Closing the app still waits until every old ffmpeg has stopped.
+- **Player: rests when nothing is playing.** Stopped or paused, its sound engine no longer wakes up 200 times a
+  second: 0 wake-ups and about 0% of a processor core instead of about 2.5-3%. While a song plays nothing changes.
+- **Player: the first song starts at once with the equalizer on but flat.** It used to wait for the equalizer's maths library
+  (scipy), which takes 1-1.4 s to load on Windows; a flat equalizer does not need it. First sound after pressing Play:
+  about 0.1 s instead of about 1.7 s. With a band raised or lowered the first song still waits for it, as before. If you
+  move a slider in the first second or so, while the library is still loading, the song plays on and the change is heard
+  as soon as it has loaded.
+- Player numbers: measured on the Windows PC with a stand-in sound card (no sound), before and after back to back,
+  median of several runs. Not checked by ear yet.
+- **Switching between light and dark is about 2.7 times faster** and no longer freezes the window for seconds: about
+  0.35 s instead of 0.95 s on the Windows PC (hidden test window, fast cores; the same happens when Windows itself
+  switches while Appearance is System). The window now repaints once at the end instead of piece by piece.
+- The app's style sheet no longer sets the text font on every single part of the window; the font is set once for the
+  whole app. While the window is built, Qt now handles 148 font changes instead of 3,078 (start-up a little faster,
+  0-40 ms here). Menus, lists and tooltips keep the app's own font after a switch, as before. Nothing looks different
+  (every page compared pixel by pixel in light, dark and Spanish).
+- **Not checked here (light/dark):** a real Windows or Mac screen (only hidden windows), a switch while a song plays.
 
 ## v.8.6.0 — 16 December 2026
 
