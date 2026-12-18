@@ -54,6 +54,9 @@ Windows PC while other work was running, so they swing a lot; the program counts
   the window; the key helper now watches only the window and the control you are using, and the file helper runs only
   on a Mac, where it is needed. Rows of buttons that wrap onto two lines no longer measure all their buttons again and
   again, and most pages are built in their place instead of being built and then moved (which styled them twice).
+- **Opening the app with songs:** the window no longer freezes for a moment while it adds them. The check for FFmpeg and
+  the other programs (a moment after start) now looks for them in the background; it used to wait for the songs being
+  read. Longest freeze while 300 songs are added (Windows PC, hidden window, 4 runs each): ~130 ms → ~16 ms.
 - **While something downloads or works:** the status line at the bottom no longer restyles its text at every progress
   step (over half of the time each step took).
 - **settings.json** is no longer written twice at every start when nothing changed.

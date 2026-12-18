@@ -149,7 +149,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), choose the language (`use_language`: saved, else the computer's),
   build `MainWindow` (tools found by `registry`, Settings last), show it.
-  After the window is up: check programs (200 ms), open the setup window if no language was chosen yet (language step
+  After the window is up: check programs (200 ms, on a thread), open the setup window if no language was chosen yet (language step
   first) or a program is missing (250 ms; a hidden start asks for the language once the window is first shown),
   sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a
   just-finished update at once, then the quiet once-a-day check 5 s later on a thread.

@@ -282,6 +282,8 @@ class NavMarker(QFrame):
 
 
 class MainWindow(QMainWindow):
+    programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
@@ -397,8 +399,12 @@ class MainWindow(QMainWindow):
         self._connect_player()
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
-        QTimer.singleShot(200, self.check_programs)
-        QTimer.singleShot(400, self.report_settings_problem)      # after the "Ready" of check_programs
+        # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
+        # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
+        self._programs_missing: list | None = None      # the start-up check's answer, once it came
+        self._setup_when_checked = False                # offer_setup_when_checked() came before the answer
+        self.programs_checked.connect(self._programs_known)
+        QTimer.singleShot(200, self.check_programs_in_background)
         self.settings_page.installs.changed.connect(self.check_programs)
         self.settings_page.restart_wanted.connect(self.restart_app)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
@@ -714,8 +720,37 @@ class MainWindow(QMainWindow):
     # ----- misc -----
     def check_programs(self):
         """Say in the bottom bar whether every needed program is found (fast: nothing is started). Also after each
-        install that starts or ends (V7.3)."""
-        missing = programs.missing()
+        install that starts or ends (V7.3). At start-up ``check_programs_in_background`` does the same off this thread."""
+        self._show_programs(programs.missing())
+
+    def check_programs_in_background(self):
+        """The start-up check (v.8.6.1): look for the programs on a thread and hand only the answer to the window
+        (``programs_checked`` → ``_programs_known``), which then says Ready or Missing, then any settings problem, then
+        opens the setup window if ``offer_setup_when_checked`` asked for it."""
+        def work():
+            try:
+                missing = programs.missing()
+            except Exception:                       # never lose the answer: the window then checks itself
+                missing = None
+            try:
+                self.programs_checked.emit(missing)
+            except RuntimeError:                    # the window was closed meanwhile
+                pass
+        threading.Thread(target=work, name='check-programs', daemon=True).start()
+
+    def _programs_known(self, missing):
+        if missing is None:
+            missing = programs.missing()
+        first = self._programs_missing is None
+        self._programs_missing = list(missing)
+        self._show_programs(missing)
+        if first:
+            self.report_settings_problem()          # after "Ready", so it stays in the bar
+        if self._setup_when_checked:
+            self._setup_when_checked = False
+            self.offer_setup(missing)
+
+    def _show_programs(self, missing):
         if missing:
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
         else:
@@ -777,15 +812,24 @@ class MainWindow(QMainWindow):
     def _quit_application(self):
         QApplication.instance().quit()
 
-    def offer_setup(self):
+    def offer_setup(self, missing: list | None = None):
         """Open the setup window when no language was chosen yet (v.8.4.0: it starts with the language step) or a needed
-        program is missing (V7.3). ``app.main`` calls this a moment after the window is shown (never for a start hidden
-        in the tray, or in the tests); nothing to ask = no window."""
+        program is missing (V7.3); ``missing``: the programs already known to be missing (None: look now). Nothing to
+        ask = no window."""
         if language.saved(self.settings) is None:
             return self.settings_page.open_setup(language_step=True)
-        if programs.missing():
+        if missing if missing is not None else programs.missing():
             return self.settings_page.open_setup(language_step=False)
         return None
+
+    def offer_setup_when_checked(self):
+        """``app.main`` calls this a moment after the window is shown (never for a start hidden in the tray, or in the
+        tests). The language step needs no search; otherwise it waits for the start-up program check's answer instead
+        of looking for the programs again on the window's thread (v.8.6.1)."""
+        if language.saved(self.settings) is None or self._programs_missing is not None:
+            self.offer_setup(self._programs_missing)
+        else:
+            self._setup_when_checked = True
 
     def ask_language_when_shown(self):
         """A start hidden in the tray (v.8.4.0) never waits for an answer: it uses the computer's language, and the

@@ -134,7 +134,7 @@ def main(argv=None) -> int:
             # No language chosen yet (a first start; v.8.4.0) or a needed program is missing (one was removed): the
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
             # Settings → Programs offers the same, and the language is asked once the window is first shown.
-            QTimer.singleShot(SETUP_MS, window.offer_setup)
+            QTimer.singleShot(SETUP_MS, window.offer_setup_when_checked)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
         QTimer.singleShot(0, window.settings_page.updates.startup)
