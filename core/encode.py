@@ -211,26 +211,46 @@ class Engine:
         if is_lossless(s.encoder) and not is_lossless(stream.get('codec_name')):
             notice(texts.ENCODE_LOSSY_TO_LOSSLESS)
 
-        def command(path, preview=False, cover_args=()):
-            return (base + list(cover_args) + codec_args + (['-t', '0.25'] if preview else [])
-                    + ['-f', s.muxer, str(path)])
+        def command(path, cover_args=()):
+            return base + list(cover_args) + codec_args + ['-f', s.muxer, str(path)]
 
         stem = Path(filename).stem if filename else source.stem
         with guard.workspace(subfolder) as tmp:
-            trial = tmp / ('check.' + s.extension)
+            partial = tmp / ('converted.' + s.extension)
             try:
-                run_ffmpeg(command(trial, True, art), log=log, cancel=cancel)
+                total = float(stream.get('duration') or media.duration(data) or 0)
+            except (TypeError, ValueError):
+                total = 0
+            # No trial encode (V8.6.2): the full encode runs at once and every check is made on its result. When it
+            # fails with a cover, it is run once more without the cover (a rejected cover costs one wasted encode).
+            try:
+                run_ffmpeg(command(partial, art), duration=total, progress=progress, log=log, cancel=cancel)
             except ProcessFailed as error:
+                if cancel is not None and cancel.cancelled:
+                    raise Cancelled() from error
                 if not art:
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error)) from error
                 notice(texts.ENCODE_COVER_FAILED)
-                trial.unlink(missing_ok=True)
+                partial.unlink(missing_ok=True)
                 art = []
+                progress(0.0)
                 try:
-                    run_ffmpeg(command(trial, True), log=log, cancel=cancel)
+                    run_ffmpeg(command(partial), duration=total, progress=progress, log=log, cancel=cancel)
                 except ProcessFailed as error2:
+                    if cancel is not None and cancel.cancelled:
+                        raise Cancelled() from error2
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error2)) from error2
-            checked = media.first_audio(media.probe(trial, cancel=cancel))
+            if cancel is not None and cancel.cancelled:
+                raise Cancelled()
+            if not probed.current(source):      # the source changed while converting: compare with it as it is now
+                probed = media.probe_source(source, cancel=cancel)
+            # The result must read back as audio; when the source states its length, the result is decoded whole
+            # (one ffprobe run gives the samples and the stream facts) and compared with it.
+            stated = probed.stated_length(stream['index'])
+            if stated:
+                samples, checked = media.decoded_audio(partial, cancel)
+            else:
+                samples, checked = None, media.first_audio(media.probe(partial, cancel=cancel))
             for key, requested in (('sample_rate', s.rate), ('channels', s.channels)):
                 if requested and int(checked.get(key) or 0) != requested:
                     raise ConversionError(texts.ENCODE_CANNOT_DELIVER.format(
@@ -242,27 +262,10 @@ class Engine:
             depth_before, depth_after = bit_depth(stream), bit_depth(checked)
             if depth_before and depth_after and depth_before != depth_after:
                 notice(texts.ENCODE_BIT_DEPTH.format(before=depth_before, after=depth_after))
-
-            partial = tmp / ('converted.' + s.extension)
-            try:
-                total = float(stream.get('duration') or media.duration(data) or 0)
-            except (TypeError, ValueError):
-                total = 0
-            run_ffmpeg(command(partial, False, art), duration=total, progress=progress, log=log, cancel=cancel)
-            if cancel is not None and cancel.cancelled:
-                raise Cancelled()
-            if not probed.current(source):      # the source changed while converting: compare with it as it is now
-                probed = media.probe_source(source, cancel=cancel)
-            # The result must read back as audio; when the source states its length, the result is decoded whole
-            # (one ffprobe run gives the samples and the sample rate) and compared with it.
-            stated = probed.stated_length(stream['index'])
             if stated:
-                samples, result = media.decoded_audio(partial, cancel)
-                made = samples / (int(result.get('sample_rate') or 0) or 1)
+                made = samples / (int(checked.get('sample_rate') or 0) or 1)
                 if stated - made > SHORTER_TOLERANCE:
                     warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
-            else:
-                media.first_audio(media.probe(partial, cancel=cancel))
             with publish():
                 output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
                                         source=source, kind='convert', cancel=cancel)
