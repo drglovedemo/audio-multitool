@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.2 — 17 December 2026
+
+- **Convert is faster:** no more short test conversion before each file; every check is now made on the finished file
+  (sample rate, channels, length). About 140 ms less per MP3 and 110 ms less per FLAC on Windows (30 s song: 645 → 507 ms,
+  390 → 280 ms). A cover the format refuses now costs one full conversion before it is redone without the cover.
+- **Player:** holding an arrow key on the seek bar no longer starts a new FFmpeg for every step: steps closer than 80 ms
+  are merged and the newest wins (30 steps in 1 s: 20 FFmpeg starts → 13). A single click still jumps at once.
+
+---
+
 ## v.8.6.1 — 17 December 2026
 
 **Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,
