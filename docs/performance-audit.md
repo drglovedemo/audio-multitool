@@ -311,3 +311,16 @@ measured); merge rapid seeks (holding an arrow key sends ~30 seeks/s). Not measu
 every check is made on the finished file instead, and a cover the format rejects costs one full encode before the retry
 without it. MP3 645 → 507 ms, FLAC 390 → 280 ms per file. Rapid seeks merged (`SEEK_EVERY` 80 ms, newest wins): 30 seeks
 in 1 s started 20 ffmpegs before (some already merged within one tick), 13 after.
+
+## Round 3: yt-dlp folder build (v.8.6.2, 17 December 2026, Windows)
+
+Official builds of yt-dlp 2026.12.12 (SHA-256 checked against `SHA2-256SUMS`), `yt-dlp --version`, 5 runs each,
+seconds. Cold = a fresh copy in a new folder each run (includes the virus scanner's first look).
+
+| Build | Cold | Warm |
+|---|---|---|
+| one-file `yt-dlp.exe` | 2.67, 2.79, 2.84, 2.84, 2.97 | 2.18, 2.36, 2.19, 2.17, 2.22 |
+| folder `yt-dlp_win.zip` | 2.05, 2.09, 1.93, 2.02, 2.12 | 0.63, 0.67, 0.63, 0.64, 0.69 |
+
+About 1.5 s saved per start once warm, so setup now installs the folder build. `yt-dlp -U` on the folder build was
+tried (down to 2025.12.08 and back): it replaces the whole folder and leaves a `yt-dlp.exe.old` it removes later.

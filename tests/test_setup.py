@@ -329,6 +329,62 @@ def test_names_inside_the_zip_never_reach_the_disk(recipes, empty_path, tmp_path
     assert not list(tmp_path.rglob('escaped'))
 
 
+# ---------- a program built as a folder (v.8.6.2: yt-dlp on Windows) ----------
+
+FOLDER_ZIP_URL = 'https://example.test/v4/yt-dlp_win.zip'
+
+
+def folder_web(archive: bytes, monkeypatch) -> FakeWeb:
+    """The yt-dlp test recipe as a folder build, and its download."""
+    member = programs.file_name('yt-dlp')
+    recipe = sources.Recipe('yt-dlp', 'example.test', (
+        sources.Download('https://example.test/latest/yt-dlp_win.zip', 'SUMS', (('yt-dlp', member),), whole=True),))
+    monkeypatch.setattr(sources, '_recipes', lambda: dict(TEST_RECIPES, **{'yt-dlp': recipe}))
+    return FakeWeb({FOLDER_ZIP_URL: archive, 'https://example.test/v4/SUMS': f'{sha(archive)}  yt-dlp_win.zip\n'.encode()},
+                   {'https://example.test/latest/yt-dlp_win.zip': FOLDER_ZIP_URL})
+
+
+def test_a_folder_build_is_installed_whole_and_found_before_an_old_single_file(recipes, empty_path, monkeypatch):
+    # An install from before v.8.6.2 keeps working (Windows only: on a Mac the file and the folder share one name).
+    old = make_program(own('yt-dlp'), 'old one-file copy') if system.IS_WINDOWS else None
+    if old:
+        assert programs.installed('yt-dlp') == old
+    exe = programs.file_name('yt-dlp')
+    archive = a_zip({exe: b'yt-dlp', '_internal/lib/x.pyd': b'lib', '_internal/base.zip': b'base'})
+    placed = install.install('yt-dlp', web=folder_web(archive, monkeypatch))
+    home = programs.home('yt-dlp')
+    assert placed == [home] and (home / exe).read_bytes() == b'yt-dlp'
+    assert (home / '_internal' / 'lib' / 'x.pyd').read_bytes() == b'lib'
+    assert [program for _, program in recipes] == ['yt-dlp']     # its version was checked before moving in
+    if not system.IS_WINDOWS:
+        os.chmod(home / exe, 0o755)
+    assert programs.installed('yt-dlp') == home / exe and Path(proc.exe('yt-dlp')) == home / exe
+    assert leftovers() == sorted(['yt-dlp'] + ([old.name] if old else []))
+    with pytest.raises(install.SetupFailed, match='already in the app'):        # never over an installed folder
+        install.install('yt-dlp', web=folder_web(archive, monkeypatch))
+
+
+@pytest.mark.parametrize('members, message', [
+    ({'../escaped.exe': b'x', 'PROGRAM': b'y'}, 'damaged'),
+    ({'/abs.exe': b'x', 'PROGRAM': b'y'}, 'damaged'),
+    ({'sub/PROGRAM': b'y'}, 'is not in it'),
+])
+def test_a_folder_build_with_unsafe_or_missing_names_is_refused(recipes, empty_path, monkeypatch, tmp_path, members,
+                                                                 message):
+    exe = programs.file_name('yt-dlp')
+    archive = a_zip({name.replace('PROGRAM', exe): data for name, data in members.items()})
+    with pytest.raises(install.SetupFailed, match=message):
+        install.install('yt-dlp', web=folder_web(archive, monkeypatch))
+    assert leftovers() == [] and not list(tmp_path.rglob('escaped.exe'))
+
+
+def test_the_real_windows_yt_dlp_is_the_folder_build():
+    download, = sources.WINDOWS['yt-dlp'].downloads
+    assert download.url.endswith('/yt-dlp_win.zip') and download.whole
+    assert download.files == (('yt-dlp', 'yt-dlp.exe'),)
+    assert not any(d.whole for recipe in sources.MAC_APPLE_SILICON.values() for d in recipe.downloads)
+
+
 RELEASE_API = 'https://api.example.test/repos/someone/builds/releases/latest'
 ASSET_URL = 'https://github.com/someone/builds/releases/download/9.1/tools-9.1-build.zip'
 
@@ -721,7 +777,9 @@ def test_real_install_from_the_publisher(unit, empty_path):
         pytest.skip('no downloads for this computer')
     lines = []
     placed = install.install(unit, log=lines.append)
-    assert [path.name for path in placed] == [programs.file_name(name) for name in sources.UNITS[unit]]
+    whole = {program for d in sources.recipe(unit).downloads if d.whole for program, _ in d.files}
+    assert [path.name for path in placed] == [name if name in whole else programs.file_name(name)
+                                              for name in sources.UNITS[unit]]
     assert programs.missing(sources.UNITS[unit]) == []
     for name in sources.UNITS[unit]:
         assert proc.version(name)

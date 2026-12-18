@@ -81,7 +81,7 @@ app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp 
 
 | Program | Windows | Mac (Apple silicon) | Checked with |
 |---|---|---|---|
-| yt-dlp | GitHub release `yt-dlp.exe` (~24 MB) | GitHub release `yt-dlp_macos` (~37 MB) | `SHA2-256SUMS` of that release |
+| yt-dlp | GitHub release `yt-dlp_win.zip` (~24 MB; v.8.6.2: the folder build, unpacked whole into `programs\yt-dlp\`, because the one-file `yt-dlp.exe` unpacks itself on every start: ~2.2 s against ~0.65 s per start; an older `programs\yt-dlp.exe` is still found, after the folder; `yt-dlp -U` updates the folder) | GitHub release `yt-dlp_macos` (~37 MB) | `SHA2-256SUMS` of that release |
 | deno | GitHub release `deno-x86_64-pc-windows-msvc.zip` (~44 MB) | `deno-aarch64-apple-darwin.zip` (~40 MB) | `<file>.sha256sum` (Windows: PowerShell "Hash :" format) |
 | ffmpeg + ffprobe | Gyan's GitHub releases (`GyanD/codexffmpeg`, the copy winget uses) `ffmpeg-<version>-essentials_build.zip` (~119 MB; V7.35: first, much faster); if GitHub cannot be reached: the same file from gyan.dev (`ffmpeg-release-essentials.zip`, linked from ffmpeg.org) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; GitHub copy: the SHA-256 GitHub lists for the release file (same value); Mac also the code signature, team `KU3N25YGLU` |
 
