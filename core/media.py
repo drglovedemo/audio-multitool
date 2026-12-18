@@ -232,11 +232,11 @@ def decoded_samples(path, cancel=None) -> int:
 
 
 def decoded_audio(path, cancel=None) -> tuple[int, dict]:
-    """``decoded_samples`` and the first audio stream's facts (codec_name, sample_rate, channels) in one ffprobe run
+    """``decoded_samples`` and the first audio stream's facts (codec_name, sample_rate, channels, bit depth) in one ffprobe run
     instead of a ``probe`` plus a ``decoded_samples`` (V8.6.1). The whole stream is still decoded; it fails the same
     ways: unreadable file, no audio stream, nothing decoded."""
     result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a:0',
-                       '-show_entries', 'stream=index,codec_type,codec_name,sample_rate,channels:frame=nb_samples',
+                       '-show_entries', 'stream=index,codec_type,codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample:frame=nb_samples',
                        '-of', 'compact=p=1:nk=0', str(path)], cancel=cancel, check=False)
     if result.returncode:
         raise MediaError(texts.MEDIA_NO_DECODE.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))

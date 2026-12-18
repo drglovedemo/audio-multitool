@@ -112,20 +112,65 @@ def damaged(folder):
     return folder / 'damaged.flac'
 
 
-def test_the_trial_check_still_refuses_a_rate_or_channel_count_it_did_not_get(engine, sources, guard, monkeypatch):
-    real = media.probe
+def test_the_result_check_still_refuses_a_rate_or_channel_count_it_did_not_get(engine, tmp_path, sources, guard,
+                                                                              monkeypatch):
+    """No trial encode since V8.6.2: the finished file is checked instead, whichever way it is read back."""
+    real_probe, real_decoded = media.probe, media.decoded_audio
 
-    def trial_comes_out_wrong(path, **kw):
-        info = real(path, **kw)
-        if str(path).endswith('check.mp3'):
+    def wrong(stream):
+        stream.update(sample_rate='22050', channels=1)
+
+    def probe(path, **kw):
+        info = real_probe(path, **kw)
+        if str(path).endswith('converted.mp3'):
             for stream in media.audio_streams(info):
-                stream.update(sample_rate='22050', channels=1)
+                wrong(stream)
         return info
 
-    monkeypatch.setattr(media, 'probe', trial_comes_out_wrong)
-    for asked in ({'rate': 44100}, {'channels': 2}):
-        with pytest.raises(ConversionError, match='cannot deliver'):
-            engine.convert(sources / 'tone.wav', guard, 'Converted', preset('MP3', **asked))
+    def decoded(path, cancel=None):
+        samples, stream = real_decoded(path, cancel)
+        wrong(stream)
+        return samples, stream
+
+    monkeypatch.setattr(media, 'probe', probe)
+    monkeypatch.setattr(media, 'decoded_audio', decoded)
+    from conftest import ffmpeg
+    raw = tmp_path / 'raw.aac'          # no stated length: read back with probe
+    ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'aac', '-f', 'adts', raw)
+    for source in (sources / 'tone.wav', raw):
+        for asked in ({'rate': 44100}, {'channels': 2}):
+            with pytest.raises(ConversionError, match='cannot deliver'):
+                engine.convert(source, guard, 'Converted', preset('MP3', **asked))
+    assert list(guard.folder('Converted').iterdir()) == []
+
+
+def test_a_rejected_cover_is_retried_without_it(engine, sources, guard, monkeypatch):
+    from core import encode
+    real_run, runs = encode.run_ffmpeg, []
+
+    def run(args, **kw):
+        runs.append(list(args))
+        if '-disposition:v:0' in args:
+            from core.errors import ProcessFailed
+            raise ProcessFailed('cover refused')
+        return real_run(args, **kw)
+
+    monkeypatch.setattr(encode, 'run_ffmpeg', run)
+    monkeypatch.setattr(media, 'cover_streams', lambda info: [{'index': 0}])
+    notices = []
+    out = engine.convert(sources / 'tone.wav', guard, 'Converted', preset('MP3'), notice=notices.append)
+    assert len(runs) == 2 and '-t' not in runs[0] and '-disposition:v:0' not in runs[1]
+    assert any('cover' in n.lower() for n in notices)
+    assert audio(out)['codec_name'] == 'mp3'
+    assert [p.name for p in guard.folder('Converted').iterdir()] == [out.name]
+
+
+def test_an_encoder_failure_without_a_cover_is_still_refused(engine, sources, guard, monkeypatch):
+    from core import encode
+    from core.errors import ProcessFailed
+    monkeypatch.setattr(encode, 'run_ffmpeg', lambda args, **kw: (_ for _ in ()).throw(ProcessFailed('no')))
+    with pytest.raises(ConversionError):
+        engine.convert(sources / 'tone.wav', guard, 'Converted', preset('MP3'))
     assert list(guard.folder('Converted').iterdir()) == []
 
 

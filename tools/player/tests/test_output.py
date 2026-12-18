@@ -127,6 +127,49 @@ def test_seek_while_paused_stays_paused(fakes):
     assert feeder.position > 3.1
 
 
+def test_rapid_seeks_are_merged_and_the_newest_wins(fakes):
+    """A held arrow key sends ~30 seeks a second; each used to start an ffmpeg (V8.6.2 merges them)."""
+    FakeDecoder = fakes.FakeDecoder
+    FakeDecoder.seconds = 30.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('seek', 2.0)                        # a single seek after a quiet moment starts at once
+    feeder.tick()
+    assert [d.start_at for d in FakeDecoder.made] == [0.0, 2.0]
+    for n in range(30):                             # one second of key repeat
+        feeder.post('seek', 2.0 + 0.1 * (n + 1))
+        run(feeder, clock, 1 / 30)
+    run(feeder, clock, 0.2)
+    starts = [d.start_at for d in FakeDecoder.made][1:]
+    assert len(starts) <= 1 + 1 / output.SEEK_EVERY + 1      # ~13 decoders instead of 31
+    assert starts[-1] == pytest.approx(5.0)                   # the last target was reached
+    assert feeder.state == output.PLAYING
+    run(feeder, clock, 0.5)
+    assert 5.5 < feeder.position <= 5.7 + 1e-6                # plays on from there (0.7 s later)
+
+
+def test_a_waiting_seek_is_dropped_by_stop_and_kept_while_paused(fakes):
+    FakeDecoder = fakes.FakeDecoder
+    FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.2)
+    feeder.post('seek', 1.0)
+    feeder.post('pause')
+    feeder.post('seek', 4.0)                        # waits: too soon after the first
+    feeder.tick()
+    assert not feeder.try_sleep()                   # the waiting seek keeps the thread ticking
+    run(feeder, clock, 0.2)
+    assert feeder.state == output.PAUSED and feeder.position == 4.0
+    feeder.post('resume')
+    feeder.post('seek', 6.0)
+    feeder.post('seek', 8.0)
+    feeder.post('stop')
+    run(feeder, clock, 0.3)
+    assert feeder.state == output.STOPPED and FakeDecoder.made[-1].start_at != 8.0
+
+
 def test_stop_stops_the_decoder_and_frees_the_output(fakes):
     feeder, backend, clock, events, _ = make(fakes)
     feeder.post('play', 'song.mp3')
