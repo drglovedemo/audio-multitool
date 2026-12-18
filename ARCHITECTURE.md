@@ -149,7 +149,10 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), choose the language (`use_language`: saved, else the computer's),
-  build `MainWindow` (tools found by `registry`, Settings last), show it.
+  build `MainWindow` (tools found by `registry`, Settings last), show it. **v.8.6.2:** only the page shown first is built
+  before `show()` (the Player when songs were opened); the other tool pages wait as empty pages and are built one per
+  event-loop turn right after (`build_rest`; after the first sound when songs were opened), or at once when clicked or
+  sent files (`tool_widget`). Tests and screenshots build every page at once (`MainWindow()`; `build_all()`).
   After the window is up: check programs (200 ms, on a thread), open the setup window if no language was chosen yet (language step
   first) or a program is missing (250 ms; a hidden start asks for the language once the window is first shown),
   sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a

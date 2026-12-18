@@ -67,6 +67,7 @@ def report(window) -> dict:
     except Exception:
         failed['setup'] = traceback.format_exc(limit=4)
     from core import __version__
+    window.build_all()                            # every page, also those still waiting (v.8.6.2)
     return {'shown_at': shown_at, 'version': __version__, 'packaged': bool(getattr(sys, 'frozen', False)),
             'python': sys.version.split()[0], 'imported': names, 'failed': failed, 'work': work,
             'tools': sorted(window.tool_widgets), 'tool_errors': len(window.findChildren(ToolError))}

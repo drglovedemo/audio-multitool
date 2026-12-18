@@ -33,6 +33,7 @@ from .update import texts as update_texts
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
+BUILD_AFTER_SONG_MS = 3000      # a start with songs builds the other pages after the first sound, or after this long
 
 
 def default_size() -> tuple[int, int]:
@@ -124,6 +125,7 @@ class Navigator(QObject):
         self._menus: dict[int, object] = {}
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
         self.fade_with: list[QWidget] = []      # fade in with each new page (the page title)
+        self.before_open = None                 # called with a page's index before it shows (builds a waiting page)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
                menu=None, menu_label: str = '') -> int:
@@ -212,6 +214,8 @@ class Navigator(QObject):
 
     def setCurrentIndex(self, index: int):
         if 0 <= index < self.count():
+            if self.before_open is not None:
+                self.before_open(index)
             switched = index != self.stack.currentIndex()
             self.stack.setCurrentIndex(index)
             self.buttons[index].setChecked(True)
@@ -283,8 +287,12 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
 
-    def __init__(self):
+    def __init__(self, lazy: bool = False, first: str | None = None):
+        """``lazy`` (v.8.6.2, only ``app.main``): only the page shown first is built now (``first``, a tool id; else
+        the first in the sidebar); the others wait as empty pages until ``build_rest()`` builds them one per turn of the
+        event loop, or until they are needed. Without it (tests, screenshots) every page is built at once."""
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
         self.setWindowIcon(app_icon())
@@ -301,7 +309,10 @@ class MainWindow(QMainWindow):
         self.jobs = JobManager(log=self.sink.write)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
-        self.tool_widgets: dict[str, QWidget] = {}
+        self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
+        self._waiting: dict[str, tuple] = {}            # tool id → (spec, empty page in its place)
+        self._lazy, self._first = lazy, first
+        self.player_panel = None
         self._warmed_up = False             # warm_up() done (V6.05)
         self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
         self._language_when_shown = False   # a hidden start: ask for the language once the window shows (v.8.4.0)
@@ -381,7 +392,9 @@ class MainWindow(QMainWindow):
         self.tabs.fade_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         startlog.note('window frame')
+        self.tabs.before_open = self._build_at
         self.load_tools()
+        startlog.note('tools loaded')
         self.settings_page = self._build_page(SettingsPage)
         startlog.note('Settings page')
         settings_index = self.tabs.addTab(self.settings_page, texts.SETTINGS, 'settings', bottom=True)
@@ -393,10 +406,13 @@ class MainWindow(QMainWindow):
         version_box.addStretch()
         version_box.addWidget(version)
         self.version_fit = VersionFit(settings_button, version, version_box)
-        self.tabs.setCurrentIndex(0)
+        first = self.tool_widgets.get(self._first) if self._first else None
+        self.tabs.setCurrentIndex(self.stack.indexOf(first) if first is not None else 0)
         self._add_shortcuts()
         self.bus.show_tool.connect(self.show_tool)
-        self._connect_player()
+        if 'player' in self.tool_widgets:
+            self._connect_player()
+        self._sound_started.connect(lambda: QTimer.singleShot(0, self.build_rest))
         self.bus.receiver = self.route_files
         self.bus.play.connect(self.route_play)
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
@@ -436,20 +452,101 @@ class MainWindow(QMainWindow):
                 self.sink.write(f'Tool {loaded.name} failed to load:\n{loaded.error}')
                 continue
             spec = loaded.spec
-            try:
-                widget = self._build_page(registry.widget_class(spec))
-            except Exception:
-                details = traceback.format_exc()
-                widget = ToolError(spec.title, details, self.stack)
-                self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
-            widget.setProperty('tool_id', spec.id)
-            self.tool_widgets[spec.id] = widget
-            startlog.note(f'{spec.title} page')
             name = texts.TOOL_NAMES.get(spec.id, spec.title)     # in the language in use (v.8.4.0)
-            index = self.tabs.addTab(widget, name, spec.id, menu=self._sidebar_menu_of(widget),
-                                     menu_label=getattr(widget, 'sidebar_menu_label', ''))
+            if self._lazy and self._waiting_allowed(spec.id):
+                empty = QWidget(self.stack)                 # its page (and its code) comes later (v.8.6.2)
+                page(empty)
+                self._waiting[spec.id] = (spec, empty)
+                index = self.tabs.addTab(empty, name, spec.id)
+            else:
+                widget = self._make_tool(spec)
+                index = self.tabs.addTab(widget, name, spec.id)
+                self._add_menu(index, widget)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
+
+    def _waiting_allowed(self, tool_id: str) -> bool:
+        """In a lazy start, every page waits but the one shown first (``first``, else the first tool found)."""
+        if self._first:
+            return tool_id != self._first
+        return bool(self.tool_widgets or self._waiting)
+
+    def _tool_error(self, spec, details: str) -> QWidget:
+        self.sink.write(f'Tool {spec.title} failed to start:\n{details}')
+        widget = ToolError(spec.title, details, self.stack)
+        widget.setProperty('tool_id', spec.id)
+        self.tool_widgets[spec.id] = widget
+        return widget
+
+    def _make_tool(self, spec) -> QWidget:
+        """Load a tool's code and build its page; a tool that fails shows the error page in its place."""
+        try:
+            widget = self._build_page(registry.widget_class(spec))
+        except Exception:
+            return self._tool_error(spec, traceback.format_exc())
+        widget.setProperty('tool_id', spec.id)
+        self.tool_widgets[spec.id] = widget
+        startlog.note(f'{spec.title} page')
+        return widget
+
+    def _add_menu(self, index: int, widget: QWidget):
+        menu = self._sidebar_menu_of(widget)
+        if menu is not None:
+            self.tabs._add_menu_button(self.tabs.buttons[index], index, self.tabs.titles[index], menu,
+                                       getattr(widget, 'sidebar_menu_label', ''))
+
+    def tool_widget(self, tool_id: str) -> QWidget | None:
+        """A tool's page, built now if it was still waiting (v.8.6.2). None for a tool that is not there."""
+        if tool_id in self._waiting:
+            self._build_waiting(tool_id)
+        return self.tool_widgets.get(tool_id)
+
+    def _build_at(self, index: int):
+        """The Navigator is about to show page ``index``: build it first if it is still waiting."""
+        for tool_id, (_spec, empty) in list(self._waiting.items()):
+            if self.stack.indexOf(empty) == index:
+                self._build_waiting(tool_id)
+                return
+
+    def _build_waiting(self, tool_id: str):
+        """Put the real page where its empty one waited: same place in the stack, same sidebar button."""
+        spec, empty = self._waiting.pop(tool_id)
+        index = self.stack.indexOf(empty)
+        current = self.stack.currentWidget() is empty
+        widget = self._make_tool(spec)
+        self.stack.insertWidget(index, widget)
+        if current:
+            self.stack.setCurrentWidget(widget)
+        self.stack.removeWidget(empty)
+        empty.deleteLater()
+        self._add_menu(index, widget)
+        if tool_id == 'player':
+            self._connect_player()
+        ready = getattr(widget, 'warm_up', None)
+        if self._warmed_up and ready is not None:
+            try:
+                ready()
+            except Exception:
+                self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
+
+    def build_rest(self, after_sound: bool = False):
+        """Build the waiting pages, one per turn of the event loop, so the window never stops responding for long
+        (v.8.6.2; ``app.main`` calls it once the window is shown). ``after_sound``: the app was opened with songs, so
+        this waits for the first sound (or BUILD_AFTER_SONG_MS) and building never competes with starting playback."""
+        if after_sound:
+            startlog.when_finished(self._sound_started.emit)
+            QTimer.singleShot(BUILD_AFTER_SONG_MS, self.build_rest)
+            return
+        if self._waiting:
+            # the Player first: its panel joins the sidebar, so it should not pop in last
+            self._build_waiting('player' if 'player' in self._waiting else next(iter(self._waiting)))
+            if self._waiting:
+                QTimer.singleShot(0, self.build_rest)
+
+    def build_all(self):
+        """Build every waiting page now (tests and tools that need them all)."""
+        while self._waiting:
+            self._build_waiting(next(iter(self._waiting)))
 
     def _sidebar_menu_of(self, widget):
         """A tool page may offer ``sidebar_menu()`` (see Navigator.addTab): the ▾ menu next to its button.
@@ -518,14 +615,14 @@ class MainWindow(QMainWindow):
 
     def show_tool(self, tool_id: str):
         """Switch to a tool's page, or to Settings (``'settings'``, used by the Open Settings fix buttons)."""
-        widget = self.settings_page if tool_id == 'settings' else self.tool_widgets.get(tool_id)
+        widget = self.settings_page if tool_id == 'settings' else self.tool_widget(tool_id)
         if widget is not None:
             self.tabs.setCurrentWidget(widget)
 
     def route_files(self, target: str, paths: list) -> str | None:
         """Hand files to a tool (the Bus's ``receiver``). Returns None when it took them, else the plain reason
         (a busy tool says so; nothing is queued for later)."""
-        widget = self.tool_widgets.get(target)
+        widget = self.tool_widget(target)
         handler = getattr(widget, 'accept_files', None)
         if handler is None:
             self.sink.write(f'No tool “{target}” to receive {len(paths)} item(s).')
@@ -539,7 +636,6 @@ class MainWindow(QMainWindow):
     def _connect_player(self):
         """A Player that loaded can offer a sidebar panel and a floating mini player."""
         player = self.tool_widgets.get('player')
-        self.player_panel = None
         build = getattr(player, 'sidebar_panel', None)
         if build is not None:
             try:
@@ -564,13 +660,13 @@ class MainWindow(QMainWindow):
 
     def mini_player_entry(self):
         """(text, what to do) for the tray menu's mini player entry, or None when the Player did not load."""
-        player = self.tool_widgets.get('player')
+        player = self.tool_widget('player')
         toggle = getattr(player, 'toggle_mini_player', None)
         return None if toggle is None else (getattr(player, 'mini_player_text', ''), toggle)
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
-        handler = getattr(self.tool_widgets.get('player'), 'play_files', None)
+        handler = getattr(self.tool_widget('player'), 'play_files', None)
         if handler is None:
             self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONG, error=True)
             return
@@ -590,7 +686,7 @@ class MainWindow(QMainWindow):
         names = ', '.join(Path(p).name for p in paths[:5]) + (' …' if len(paths) > 5 else '')
         self.sink.write(f'Asked to open {len(paths)} item(s): {names}')
         print(f'Asked to open {len(paths)} item(s): {names}', flush=True)    # also in the Mac launcher's log file
-        player = self.tool_widgets.get('player')
+        player = self.tool_widget('player') if audio else None
         if audio and hasattr(player, 'open_files'):
             player.open_files(audio, more)
             self.show_tool('player')

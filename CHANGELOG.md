@@ -25,6 +25,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   390 → 280 ms). A cover the format refuses now costs one full conversion before it is redone without the cover.
 - **Player:** holding an arrow key on the seek bar no longer starts a new FFmpeg for every step: steps closer than 80 ms
   are merged and the newest wins (30 steps in 1 s: 20 FFmpeg starts → 13). A single click still jumps at once.
+- **The window appears sooner:** only the page you see first is built before it shows (the Player when you open songs);
+  the other pages follow a moment later, one at a time, and a page you click before then is built at once. When you
+  open songs, the other pages wait until the first sound plays, so they never compete with starting playback.
 
 ---
 

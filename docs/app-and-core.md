@@ -40,6 +40,16 @@
      (BPM & Key, Convert, Library & Tags, Settings so far; Download and the Player still build on their own and are
      moved in). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
      A page that fails halfway is hidden and deleted, and the error page takes its place.
+     **v.8.6.2 (lazy pages):** `app.main` builds `MainWindow(lazy=True, first=...)`: only the first page (the Player
+     when songs were opened, else Download) and Settings are built; every other tool gets an empty page and its sidebar
+     button, and its code is imported only when it is built. `build_rest()` builds them one per event-loop turn (the
+     Player first, so its sidebar panel and ▾ menu arrive at once); with songs it waits for `startlog.when_finished`
+     (first sound) or `BUILD_AFTER_SONG_MS` (3 s), so building never competes with starting playback (40 ms buffer).
+     `Navigator.before_open` builds a page that is clicked before its turn; `tool_widget(id)` builds one that is sent
+     files or songs. `tool_widgets` holds only the pages built so far (closing and `warm_up` touch only those; a page
+     built after `warm_up` gets ready as it is built). A tool whose code fails shows the error page when it is built.
+     `MainWindow()` without `lazy` (tests, `design/shots_qt.py`) builds everything at once; `build_all()` finishes a
+     lazy window (the packaged start-up check calls it).
    - Adds the Settings page last (pinned to the bottom of the sidebar).
    - `QTimer.singleShot(200, check_programs_in_background)`: after the window is up, check that
      ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only) and show "Ready" or
@@ -101,7 +111,8 @@ ffmpeg took 710 ms vs 55 ms. Next step if still slow: read `startup-times.log` a
 - Building the other tool pages lazily was measured: only ~40 ms gain, not worth the risk.
   **Re-measured v.8.6.1 (Windows, offscreen, i9-12900K, 7 runs each):** building only the first page before `show()`
   (Settings still built) would make the build 380 → 197 ms and the first paint ~250 ms sooner (Settings later as
-  well: ~300 ms). Not done: the owner's decision (it moves that work into the first seconds after the window shows).
+  well: ~300 ms). **Done in v.8.6.2** (owner's decision; see `MainWindow()` above): build 507-561 → 267-300 ms, first
+  paint 51 → 29-44 ms (`perf/bench.py` start-up rows, Windows offscreen, a busy machine, 2×3 runs).
 
 The Convert tab starts a quick background job at start-up ("Check FFmpeg encoders"). It's
 marked `ask_before_close=False` so closing the window right away doesn't ask about it.
