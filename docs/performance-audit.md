@@ -310,3 +310,8 @@ work; ffmpeg from Chocolatey/Scoop is a launcher, so killing only the PID leaves
 **Waiting for the owner's decision:** drop Convert's trial encode (~90-155 ms/file); build pages other than the first
 after `show()` (~250-300 ms sooner window); yt-dlp folder build instead of the one-file exe (1.4-2 s per start, not
 measured); merge rapid seeks (holding an arrow key sends ~30 seeks/s). Not measured: Mac, real screen, sound by ear.
+
+**Owner's decisions, done in v.8.6.2 (Windows, offscreen, 30 s FLAC, median of 5):** Convert's trial encode dropped;
+every check is made on the finished file instead, and a cover the format rejects costs one full encode before the retry
+without it. MP3 645 → 507 ms, FLAC 390 → 280 ms per file. Rapid seeks merged (`SEEK_EVERY` 80 ms, newest wins): 30 seeks
+in 1 s started 20 ffmpegs before (some already merged within one tick), 13 after.

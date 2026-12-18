@@ -38,6 +38,7 @@ from .eq_presets import BANDS, PRESETS
 BUFFER_MS = 40                  # sink buffer: 20 ms was clean on both computers, 40 ms gives margin
 TICK_MS = 5                     # how often the sound thread tops the sink up (only while there is something to do)
 POSITION_EVERY = 0.1            # seconds between position events
+SEEK_EVERY = 0.08               # s: seeks closer together are merged, the newest wins (held arrow key, V8.6.2)
 DEVICE_SETTLE = 0.15            # s: a burst of output changes (Bluetooth connecting) is handled once, after this
 STALL_SECONDS = 1.5             # s: an output that holds sound this long without playing any is reopened
 MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER of good sound) before giving up
@@ -153,6 +154,8 @@ class Feeder:
         self._eq_waiting = False        # bands asked for wait for scipy, which is still loading (V8.6.1)
         self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
         self._last_position_event = None
+        self._seek_wanted = None        # a merged seek waiting for SEEK_EVERY to pass (V8.6.2)
+        self._seek_at = None            # when the last seek started a decoder
         self._dropouts = 0
         self._read = 0                  # decoder bytes taken since the song (or seek) started
         self._played = 0                # sink bytes heard since then
@@ -179,7 +182,7 @@ class Feeder:
         ``post`` then calls ``wake``. Under the lock, so a command posted at the same moment is never missed."""
         with self._wake_lock:
             self._asleep = (self.state in (STOPPED, PAUSED) and self._device_check_at is None
-                            and not self._eq_waiting and self._commands.empty())
+                            and not self._eq_waiting and self._seek_wanted is None and self._commands.empty())
             return self._asleep
 
     # --- the sound thread ----------------------------------------------------------------------
@@ -191,6 +194,9 @@ class Feeder:
             except queue.Empty:
                 break
             self._safely(getattr(self, '_do_' + command), *args)
+        if self._seek_wanted is not None and self._clock() - self._seek_at >= SEEK_EVERY:
+            seconds, self._seek_wanted = self._seek_wanted, None
+            self._safely(self._do_seek, seconds)
         if self._device_check_at is not None and self._clock() >= self._device_check_at:
             self._device_check_at = None
             self._safely(self._check_device)
@@ -206,6 +212,7 @@ class Feeder:
             self._fail(str(error))
 
     def _do_play(self, path, start=0.0):
+        self._seek_wanted = None
         self._stop_decoder()
         if self.state == PAUSED and self._sink:
             self._sink.resume()
@@ -239,6 +246,15 @@ class Feeder:
             self._start = max(0.0, float(seconds))
             self._set_position(self._start, force=True)
             return
+        # Each seek starts an ffmpeg (and stops one in the background). Seeks closer together than SEEK_EVERY (an
+        # arrow key held on the slider sends ~30 a second) are merged: the newest waits and ``tick`` starts it once
+        # SEEK_EVERY has passed. A single seek after a quiet moment starts at once.
+        now = self._clock()
+        if self._seek_at is not None and now - self._seek_at < SEEK_EVERY:
+            self._seek_wanted = seconds
+            return
+        self._seek_wanted = None
+        self._seek_at = now
         self._stop_decoder()
         self._begin(seconds, keep_state=True)
 
@@ -291,6 +307,7 @@ class Feeder:
             raise MultitoolError(texts.NO_SCIPY) from None
 
     def _do_stop(self):
+        self._seek_wanted = None
         self._stop_decoder()
         self._close_sink()
         self._path = None
@@ -525,6 +542,7 @@ class Feeder:
             self.notify('state', state)
 
     def _fail(self, message):
+        self._seek_wanted = None
         self._stop_decoder()
         self._set_state(STOPPED)
         self.notify('error', message)
