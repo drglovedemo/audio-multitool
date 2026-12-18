@@ -103,7 +103,10 @@ def main(argv=None) -> int:
     theme.apply(settings.current().get('appearance') or 'system')      # light, dark or the computer's own (v.8.6.0)
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
-    window = MainWindow()
+    from core import media
+    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS for f in files)
+    # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
+    window = MainWindow(lazy=True, first='player' if songs else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
     startlog.note('window built')
     install_excepthook(window)
@@ -119,6 +122,8 @@ def main(argv=None) -> int:
     else:
         window.ask_language_when_shown()        # no language chosen yet: asked once the window is first shown
     QTimer.singleShot(0, lambda: startlog.note('window shown'))
+    # the other pages, one per turn of the event loop; after the first sound when songs were opened (v.8.6.2)
+    QTimer.singleShot(0, lambda: window.build_rest(after_sound=songs))
     QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
     incoming.ready.connect(window.open_paths)

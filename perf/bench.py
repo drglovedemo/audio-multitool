@@ -84,10 +84,16 @@ def startup():
             'from app.window import MainWindow; b=time.perf_counter(); w=MainWindow(); c=time.perf_counter(); w.show();'
             'app.processEvents(); d=time.perf_counter(); sys.path.insert(0, r"%s"); import memory;'
             'print(a-t, b-a, c-b, d-c, len(sys.modules), memory.rss_mb())') % (ROOT, ROOT / 'perf')
-    rows = []
+    rows, lazy = [], []
     for _ in range(3):
         out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, env=dict(os.environ))
         rows.append([float(x) for x in out.stdout.split()[-6:]])
+        out = subprocess.run([sys.executable, '-c', code.replace('MainWindow()', 'MainWindow(lazy=True)')],
+                             capture_output=True, text=True, env=dict(os.environ))
+        lazy.append([float(x) for x in out.stdout.split()[-6:]])
+    note('startup: build MainWindow as the app does, first page only (ms)',
+         round(statistics.median(r[2] for r in lazy) * 1000))
+    note('startup: show + first paint, first page only (ms)', round(statistics.median(r[3] for r in lazy) * 1000))
     med = [statistics.median(r[i] for r in rows) for i in range(6)]
     note('memory: peak at first paint, fresh process (MB)', med[5])
     note('startup: import Qt + QApplication (ms)', round(med[0] * 1000))

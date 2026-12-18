@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.2 — 17 December 2026
+- The window appears sooner: only the page you see first is built before it shows (the Player when you open songs);
+  the other pages follow a moment later, one at a time, and a page you click before then is built at once. When you
+  open songs, the other pages wait until the first sound plays, so they never compete with starting playback.
+
 ## v.8.6.1 — 17 December 2026
 
 **Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,

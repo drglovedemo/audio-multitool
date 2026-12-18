@@ -174,6 +174,10 @@ changed, fast start-up).
   (other pages after `show()`): upper bound ~93 ms sooner window (270 ms), not done: the ~80 ms of page building would then
   run while a song opened with the app starts (dropout risk with a 40 ms buffer), the sidebar needs placeholder pages, and
   tests reach into pages right after `MainWindow()`. Owner's decision.
+- **v.8.6.2, step 2 done** (owner approved): only the first page is built before `show()`, the others one per event-loop
+  turn after it (after the first sound when songs were opened, so no dropout risk), and a tool's code is imported only
+  when its page is built. Windows, offscreen, busy machine, `bench.py` 2×3 runs: window build 507-561 → 267-300 ms,
+  show + first paint 51 → 29-44 ms: the window appears ~250 ms sooner. Tests keep `MainWindow()` (all pages at once).
 - **Now:** ~370 ms from Python start to first paint. Window build ~140 ms, show ~75 ms.
 - **Do, in order of safety:**
   1. Create the Activity drawer's contents (the job list and the log view) when it is first opened. Buffer log lines until
