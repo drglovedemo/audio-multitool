@@ -444,7 +444,7 @@ ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs
 every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a launcher (Chocolatey or Scoop shim, as on
 GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
 `Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;
-`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.**
+`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.** Seeks closer together than `SEEK_EVERY` (80 ms) after the last decoder start are merged (V8.6.2): the newest waits and `tick` starts it, so a held arrow key starts ~12 ffmpegs a second instead of ~30; a single seek starts at once.
 **Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
 ("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
 "Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
