@@ -270,3 +270,69 @@ def test_a_row_lined_up_after_it_was_styled_takes_its_line_into_its_size(qtbot, 
     rows[2].hide()
     group.line_up()
     assert rows[1].property('place') == 'last' and rows[1].contentsMargins().top() == 1
+
+
+# ---------- the start-up program check runs on a thread (v.8.6.1) ----------
+
+@pytest.fixture
+def checked_window(qtbot, monkeypatch):
+    """A window whose program search is a stand-in that notes the thread it ran on."""
+    import threading
+    from core import programs
+    state = {'missing': ['yt-dlp'], 'threads': []}
+
+    def missing(*_args):
+        state['threads'].append(threading.current_thread())
+        return list(state['missing'])
+    monkeypatch.setattr(programs, 'missing', missing)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    opened = []
+    monkeypatch.setattr(window.settings_page, 'open_setup', lambda language_step: opened.append(language_step) or 'setup')
+    window.opened = opened
+    window.state = state
+    qtbot.waitUntil(lambda: window._programs_missing is not None, timeout=5000)
+    qtbot.waitUntil(lambda: not any(job.active for job in window.jobs.jobs), timeout=5000)   # a running job's words win
+    return window
+
+
+def test_the_start_up_program_check_runs_off_the_windows_thread(qtbot, checked_window):
+    import threading
+    assert checked_window.state['threads'] and threading.main_thread() not in checked_window.state['threads']
+    assert checked_window._programs_missing == ['yt-dlp']
+    checked_window.bottom_bar.show_message('other')
+    checked_window.check_programs_in_background()
+    qtbot.waitUntil(lambda: 'yt-dlp' in checked_window.bottom_bar.text.text(), timeout=5000)
+
+
+def test_the_settings_note_follows_the_program_check(qtbot, monkeypatch):
+    from core import programs
+    monkeypatch.setattr(programs, 'missing', lambda *_a: [])
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.settings.problem = ('unreadable', None, 'x')
+    qtbot.waitUntil(lambda: window._programs_missing is not None, timeout=5000)
+    qtbot.waitUntil(lambda: not any(job.active for job in window.jobs.jobs), timeout=5000)
+    assert 'could not be read right now' in window.bottom_bar.text.text()    # after "Ready", not overwritten by it
+    assert window.settings.problem is None
+
+
+def test_the_setup_window_waits_for_the_program_checks_answer(qtbot, checked_window):
+    window = checked_window
+    window._programs_missing = None                      # as if the answer had not come yet
+    threads_before = len(window.state['threads'])
+    window.offer_setup_when_checked()
+    assert window.opened == [] and len(window.state['threads']) == threads_before     # no search on this thread
+    window.check_programs_in_background()
+    qtbot.waitUntil(lambda: window.opened == [False], timeout=5000)                    # the programs step
+    searches = len(window.state['threads'])
+    window.offer_setup_when_checked()                    # answer known: decided at once from it, no new search
+    assert window.opened == [False, False] and len(window.state['threads']) == searches
+
+
+def test_the_language_step_opens_without_waiting(qtbot, checked_window):
+    from core import language
+    checked_window.settings.set(language.SETTING, None)
+    checked_window._programs_missing = None
+    checked_window.offer_setup_when_checked()
+    assert checked_window.opened == [True]

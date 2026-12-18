@@ -41,9 +41,14 @@
      moved in). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
      A page that fails halfway is hidden and deleted, and the error page takes its place.
    - Adds the Settings page last (pinned to the bottom of the sidebar).
-   - `QTimer.singleShot(200, check_programs)`: after the window is up, check that
-     ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only, fast) and show "Ready" or
-     "Missing: …" in the bottom bar.
+   - `QTimer.singleShot(200, check_programs_in_background)`: after the window is up, check that
+     ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only) and show "Ready" or
+     "Missing: …" in the bottom bar. **v.8.6.1:** the search runs on a thread and only the answer comes back
+     (`programs_checked` → `_programs_known`): on the window's thread it waited for the tag-reading threads of songs
+     opened with the app and froze the window 100-300 ms (bench "player: longest window freeze while adding":
+     ~130 → ~16 ms). The answer then shows any settings problem (after "Ready", was a 400 ms timer) and, when
+     `app.main`'s `offer_setup_when_checked` (250 ms) came first, opens the setup window. `check_programs()` and
+     `offer_setup()` themselves still answer at once (Settings installs, tests).
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
@@ -61,9 +66,8 @@ show + first paint 77 → 60 ms, start to first paint 876 → 691 ms; page switc
 application-wide Python event filters are gone (the key guard watches only windows and the focused control, see
 `core/widgets.py` below; the open-file filter is Mac only), pages are built inside the page stack, `FlowRow` remembers
 its height per width, Activity's status text is restyled only when its look changes, and `update_section` writes
-nothing when no value changed (every start wrote settings.json twice). Not done (not clean): `check_programs` still
-looks for the programs on the GUI thread 200 ms after start (7-26 ms; tests and the settings-problem note at 400 ms
-expect its answer at once), and `icons.icon` still draws each greyed-out variant up front (~10 ms).
+nothing when no value changed (every start wrote settings.json twice). The start-up program check
+runs on a thread (see step 3). Not done: `icons.icon` still draws each greyed-out variant up front (~10 ms).
 
 **Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
