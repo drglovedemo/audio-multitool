@@ -51,6 +51,8 @@ class Download:
     files: tuple                    # (program, file name inside the zip); '' = the download is the program itself
     team: str = ''                  # Mac: the Apple Developer team that must have signed each program ('' = none)
     asset: str = ''                 # with a GitHub API release address: the release file whose name matches this
+    whole: bool = False             # the zip is a program folder: all of it goes into programs/<program>/, and the
+                                    # program is the file named in ``files`` at its top (v.8.6.2, yt-dlp on Windows)
 
     def checksum_url(self, pinned: str) -> str:
         if self.checksum.startswith('.'):
@@ -78,7 +80,10 @@ WINDOWS = {
         mirror=(Download(GYAN, '.sha256', (('ffmpeg', 'ffmpeg.exe'), ('ffprobe', 'ffprobe.exe'))),),
         mirror_publisher='gyan.dev'),
     'yt-dlp': Recipe('yt-dlp', 'yt-dlp on GitHub', (
-        Download(_github('yt-dlp/yt-dlp', 'yt-dlp.exe'), 'SHA2-256SUMS', (('yt-dlp', ''),)),)),
+        # The folder build, not the one-file yt-dlp.exe: that one unpacks itself on every start (~2.2 s against
+        # ~0.65 s measured, v.8.6.2). ``yt-dlp -U`` updates the whole folder.
+        Download(_github('yt-dlp/yt-dlp', 'yt-dlp_win.zip'), 'SHA2-256SUMS', (('yt-dlp', 'yt-dlp.exe'),),
+                 whole=True),)),
     'deno': Recipe('deno', 'Deno on GitHub', (
         Download(_github('denoland/deno', 'deno-x86_64-pc-windows-msvc.zip'), '.sha256sum', (('deno', 'deno.exe'),)),)),
 }

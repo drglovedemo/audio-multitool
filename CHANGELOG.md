@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.6.2 — 17 December 2026
+
+- **Downloads start faster on Windows.** Setup now installs yt-dlp's folder build (`yt-dlp_win.zip`, a `yt-dlp`
+  folder inside the app's programs folder) instead of the single `yt-dlp.exe`, which unpacks itself on every start.
+  One start on the Windows PC: ~2.2 s → ~0.65 s (first start after install ~2.8 → ~2.0 s). An album download starts
+  yt-dlp once per track, so this adds up. "Update yt-dlp" still works (it updates the whole folder). An existing
+  single-file `yt-dlp.exe` keeps working; to switch, delete `yt-dlp.exe` from the programs folder and click
+  Settings → Programs → Run setup again. Mac unchanged.
+
 ## v.8.6.1 — 17 December 2026
 
 **Faster, especially on Windows (speed round).** Starting a helper program (FFmpeg, ffprobe) costs ~50 ms on Windows,

@@ -45,8 +45,9 @@ Activity, the bottom bar, the window's messages and the tray menu. Not translate
 log lines and anything for development (stays English). Approach, how-to, glossary and the history of the sessions:
 `docs/translation.md`.
 
-**External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (the Windows standalone build unpacks itself at each start, ~1 s
-cold: never run it on the GUI thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
+**External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (since v.8.6.2 setup installs the Windows folder build into `programs\yt-dlp\`,
+~0.65 s per start against ~2.2 s for the one-file exe, which is still found if already there; never run it on the GUI
+thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
 exists). Found in this order (`core/proc.exe`): a path set in Settings, the app's own `programs` folder (section 10),
 PATH. None is bundled; when one is missing the **setup window** (`app/setup/`, V7.3) installs it from its publisher into
 that folder (`docs/packaging.md` section 3.1). **Python packages**
@@ -194,7 +195,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | (settings problems) | A damaged `settings.json` is moved to `settings.broken-<date>.json` beside it and the standard settings are used; the window says so once (`Settings.problem`, `MainWindow.report_settings_problem`). A file that cannot be read right now is left alone and not written over during that run |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
 | Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
-| Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp, deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
+| Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp (Windows: a `yt-dlp` folder, v.8.6.2), deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |

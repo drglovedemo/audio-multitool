@@ -31,11 +31,17 @@ def file_name(name: str) -> str:
     return f'{name}.exe' if system.IS_WINDOWS else name
 
 
+def home(name: str) -> Path:
+    """The folder a program built as a folder lives in (v.8.6.2: yt-dlp on Windows): ``programs/yt-dlp/``."""
+    return folder() / name
+
+
 def installed(name: str) -> Path | None:
-    """The app's own copy of a program, when there is one that may be started."""
-    path = folder() / file_name(name)
-    if path.is_file() and (system.IS_WINDOWS or os.access(path, os.X_OK)):
-        return path
+    """The app's own copy of a program, when there is one that may be started: a folder build
+    (``programs/yt-dlp/yt-dlp.exe``) first, else a single file (``programs/yt-dlp.exe``, as installed before v.8.6.2)."""
+    for path in (home(name) / file_name(name), folder() / file_name(name)):
+        if path.is_file() and (system.IS_WINDOWS or os.access(path, os.X_OK)):
+            return path
     return None
 
 

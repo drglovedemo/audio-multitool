@@ -232,6 +232,36 @@ def _take_out(archive: Path, member: str, target: Path, unit: str) -> None:
         raise bad(texts.ARCHIVE_DAMAGED) from error
 
 
+def _take_all(archive: Path, member: str, target: Path, unit: str) -> Path:
+    """Unpack a whole program folder (v.8.6.2) into the new folder ``target``; return its program, ``member`` at the
+    top of the zip. Names inside the zip are used only below ``target``: one that would lead out of it, an absolute one
+    or a too large total refuses the whole download."""
+    def bad(problem):
+        return SetupFailed(texts.BAD_ARCHIVE.format(unit=unit, problem=problem))
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            files = [info for info in bundle.infolist() if not info.is_dir()]
+            if sum(info.file_size for info in files) > MAX_BYTES:
+                raise SetupFailed(texts.TOO_BIG.format(unit=unit))
+            target.mkdir()
+            for info in files:
+                parts = PurePosixPath(info.filename.replace('\\', '/')).parts
+                if not parts or parts[0] in ('/', '') or ':' in parts[0] or any(p in ('.', '..') for p in parts):
+                    raise bad(texts.ARCHIVE_DAMAGED)
+                out_path = target.joinpath(*parts)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.open(info) as source, open(out_path, 'xb') as out:
+                    shutil.copyfileobj(source, out, CHUNK)
+    except FileExistsError as error:
+        raise bad(texts.ARCHIVE_DAMAGED) from error
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, EOFError, NotImplementedError) as error:
+        raise bad(texts.ARCHIVE_DAMAGED) from error
+    program = target / member
+    if not program.is_file():
+        raise bad(texts.ARCHIVE_MISSING.format(file=member))
+    return program
+
+
 def _check_signature(path: Path, program: str, team: str) -> None:
     """Mac: the program must carry a valid signature made by the publisher's Apple Developer team."""
     codesign = '/usr/bin/codesign'
@@ -387,7 +417,9 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
         if program not in wanted:
             continue
         path = work / programs.file_name(program)
-        if member:
+        if download.whole:
+            path = _take_all(saved, member, work / program, unit)
+        elif member:
             _take_out(saved, member, path, unit)
         else:
             os.replace(saved, path)
@@ -396,7 +428,7 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
         if download.team:
             _check_signature(path, program, download.team)
             log(texts.LOG_SIGNATURE_OK.format(program=program, team=download.team))
-        ready[program] = path
+        ready[program] = (path, download.whole)
         cancel.check()
     if saved.exists():
         saved.unlink()
@@ -429,8 +461,9 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
     cancel = cancel or proc.CancelToken()
     web = web or Web()
     target = Path(folder) if folder else programs.folder()
+    folder_build = {program for d in downloads if d.whole for program, _ in d.files}
     for program in wanted:
-        if (target / programs.file_name(program)).exists():
+        if (target / (program if program in folder_build else programs.file_name(program))).exists():
             raise SetupFailed(texts.ALREADY_THERE.format(program=program, folder=target))
     target.mkdir(parents=True, exist_ok=True)
     _sweep(target)
@@ -448,21 +481,25 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
                                         mirror=sources.shown(recipe.mirror_publisher)))
             ready = _fetch_all(web, mirror, unit, sources.shown(recipe.mirror_publisher), wanted, work / 'mirror',
                                report, cancel, log)
-        for program, path in ready.items():
+        for program, (path, _) in ready.items():
             report(92, texts.STATUS_TESTING.format(program=program))
             log(texts.LOG_RUNS.format(program=program, version=check_runs(path, program, cancel)))
         cancel.check()
         report(98, texts.STATUS_PLACING)
-        for program, path in ready.items():
-            destination = target / programs.file_name(program)
-            _place(path, destination, program)
+        for program, (path, whole) in ready.items():
+            source = path.parent if whole else path
+            destination = target / (program if whole else programs.file_name(program))
+            _place(source, destination, program)
             placed.append(destination)
             log(texts.LOG_PLACED.format(program=program, folder=target))
         return placed
     except BaseException:
         for path in placed:                 # this install's own programs: all or nothing
             try:
-                path.unlink()
+                if path.is_dir():
+                    _remove_tree(path)
+                else:
+                    path.unlink()
             except OSError:
                 pass
         raise
