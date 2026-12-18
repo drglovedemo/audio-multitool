@@ -275,3 +275,34 @@ Tag reading, folder scanning, the Library's table, page switching, the equalizer
   message or the changelog. Keep a change only if the measurement shows the gain. Remove it if it does not.
 - Never trade correctness for speed: opening several songs must still play one song and queue the rest without
   interrupting (`verify.py`), and nothing may block the window's thread.
+
+---
+
+## Round 2 (v.8.6.1, 17 December 2026, Windows)
+
+First Windows measurement. Four read-only audits (start-up, GUI thread, Player, work code), then six fix sessions.
+Baseline `perf/results-windows.json` (v.8.6.0, quiet machine). `perf/bench.py`, before → after, quiet machine:
+
+| | v.8.6.0 | v.8.6.1 |
+|---|---|---|
+| Show + first paint | 133 ms | 44 ms |
+| Page switch | 18-46 ms | 3-10 ms |
+| `media.collect` 300 songs | 82 ms | 7 ms |
+| Convert 30 s → MP3 / 16 at once | 935 ms / 3.1 s | 793 ms / 2.6 s |
+| EQ import before the first song (flat EQ) | 1,031 ms | 4 ms (scipy only when a band moves) |
+| Player: add 300 / `_refill` 300 | 554 / 77 ms | ~310 / 17 ms |
+| Library: add 300 | 375 ms | ~245 ms |
+| Player: longest freeze while adding 300 | 74 ms | ~130 ms (`check_programs` on the GUI thread now overlaps tag reading; fix in progress) |
+
+From the sessions' own A/B (busy machine): Next/seek pause in the sound engine ~300 → ~1 ms (Windows `taskkill` now on a
+helper thread); idle wake-ups 200/s → 0; light↔dark ~0.95 → 0.35 s; Download 1,250 rows 29 → 0.4 s; Convert 7 → 4
+program runs per file (all checks kept); play command at 2,000 songs ~500 → <1 ms; covers decoded off the GUI thread.
+Details per area: CHANGELOG v.8.6.1.
+
+**Lessons:** a Windows program start costs ~45-60 ms (~120 ms with 8 at once), so program counts matter more than
+work; ffmpeg from Chocolatey/Scoop is a launcher, so killing only the PID leaves the real ffmpeg running (keep `/T`);
+`design/shots_qt.py` on the real platform played alert sounds (now `design/silent.py`).
+
+**Waiting for the owner's decision:** drop Convert's trial encode (~90-155 ms/file); build pages other than the first
+after `show()` (~250-300 ms sooner window); yt-dlp folder build instead of the one-file exe (1.4-2 s per start, not
+measured); merge rapid seeks (holding an arrow key sends ~30 seeks/s). Not measured: Mac, real screen, sound by ear.
