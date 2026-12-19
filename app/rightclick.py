@@ -60,19 +60,17 @@ def state(registry=None, program: Path | None = None) -> str:
 
 
 def turn_on(registry=None, paths=None, label: str = LABEL):
-    real = registry is None
     registry = registry or default_registry()
     program, script, icon = paths or fileassoc.windows_paths()
     for value in values(program, script, icon, label=label):
         registry.set(value)
-    if real:
+    if isinstance(registry, fileassoc.WindowsRegistry):      # the real one (tests use a fake)
         fileassoc.notify_shell()
 
 
 def turn_off(registry=None):
-    real = registry is None
     registry = registry or default_registry()
     for key in keys():
         registry.delete_tree(key)
-    if real:
+    if isinstance(registry, fileassoc.WindowsRegistry):      # the real one (tests use a fake)
         fileassoc.notify_shell()
