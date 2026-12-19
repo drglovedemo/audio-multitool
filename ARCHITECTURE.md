@@ -86,7 +86,7 @@ audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, registry.py (finds tools), activity.py,
 │   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy),
-│   │                        tray.py, autostart.py, fileassoc.py, launch.py, startcheck.py, shortcut.py, texts*.py,
+│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts: status lines with icons, error block, questions)
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
@@ -147,6 +147,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 ## 5. Main flows
 
+- **Add to queue (v.8.7.0, Windows):** `rightclick` writes per-user verbs (audio extensions' `SystemFileAssociations`,
+  `Directory`) that run `run.pyw --queue "%1"`; the copy hands the item over with `"queue": true`, `single.Incoming`
+  gathers a selection (`queued` signal) and `MainWindow.queue_paths` → Player `queue_files` appends without playing.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
   `QApplication`, claim the single copy (`single`), choose the language (`use_language`: saved, else the computer's),
   build `MainWindow` (tools found by `registry`, Settings last), show it. **v.8.6.2:** only the page shown first is built

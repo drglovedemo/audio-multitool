@@ -77,6 +77,10 @@ class FakeRegistry:
     def delete_value(self, key, name):
         self.values.pop((key, name), None)
 
+    def delete_tree(self, key):
+        for found in [k for k in self.values if k[0] == key or k[0].startswith(key + '\\')]:
+            del self.values[found]
+
 
 @pytest.fixture(params=['en', 'es-MX'])
 def in_language(request):
@@ -93,6 +97,8 @@ def fake_run_registry(monkeypatch):
     from app import autostart
     fake = FakeRegistry()
     monkeypatch.setattr(autostart, 'default_registry', lambda: fake)
+    from app import rightclick                   # right-click → Add to queue (v.8.7.0): the same fake registry
+    monkeypatch.setattr(rightclick, 'default_registry', lambda: fake)
     return fake
 
 

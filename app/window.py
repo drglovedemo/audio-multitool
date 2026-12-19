@@ -698,6 +698,16 @@ class MainWindow(QMainWindow):
                 self.bottom_bar.show_message(refusal, error=True)
         self.bring_forward()
 
+    def queue_paths(self, paths: list):
+        """Right-click → Add to Audio Multitool queue (v.8.7.0): files and folders (read inside, recursively) join the
+        end of the Player's queue, in order. Nothing that plays is interrupted and the window is not brought forward."""
+        player = self.tool_widget('player')
+        self.sink.write(f'Asked to queue {len(paths)} item(s)')
+        if hasattr(player, 'queue_files'):
+            player.queue_files(paths)
+        else:
+            self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONGS, error=True)
+
     # ----- tray (V7.05) -----
     def update_tray(self):
         """Show the tray icon while it is wanted and the desktop has a tray; remove it otherwise."""

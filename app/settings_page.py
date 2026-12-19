@@ -20,7 +20,7 @@ from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, selftest, texts, tray
+from . import autostart, fileassoc, rightclick, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
 from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
@@ -290,6 +290,15 @@ class SettingsPage(QWidget):
         self.open_with_remove.setVisible(system.IS_WINDOWS)
         self._show_open_with_state()
         self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
+        # Right-click → Add to queue (v.8.7.0, Windows only)
+        self.right_click = Switch()
+        self.right_click.setAccessibleName(texts.RIGHT_CLICK)
+        self.right_click_row = app_group.add(SettingRow(texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE, self.right_click))
+        self.right_click_note = self.right_click_row.add_note(StatusLabel())
+        self._show_right_click_state()
+        self.right_click.toggled.connect(self.set_right_click)
+        self.right_click_row.setVisible(system.IS_WINDOWS)
+        self.right_click_note.setVisible(bool(self.right_click_note.text()))
 
         # ===== Advanced (folded): the app's own tests =====
         advanced = group('Advanced', texts.GROUP_ADVANCED)
@@ -509,6 +518,32 @@ class SettingsPage(QWidget):
                 state = 'off'
             self._say_open_with({'off': texts.OPEN_WITH_WINDOWS_ABOUT, 'on': texts.OPEN_WITH_WINDOWS_DONE,
                                  'moved': texts.OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+
+    # ----- right-click → Add to queue (v.8.7.0) -----
+    def _say_right_click(self, text: str, role: str = 'dim'):
+        self.right_click_note.setText(text)
+        set_role(self.right_click_note, role)
+        self.right_click_note.setVisible(bool(text))
+
+    def _show_right_click_state(self):
+        if not system.IS_WINDOWS:
+            return
+        try:
+            state = rightclick.state()
+        except OSError as error:
+            state = 'off'
+            self._say_right_click(texts.RIGHT_CLICK_FAILED.format(error=error), 'error')
+        self.right_click.setChecked(state != 'off')
+        if state == 'moved':
+            self._say_right_click(texts.RIGHT_CLICK_MOVED, 'warning')
+
+    def set_right_click(self, on: bool):
+        try:
+            rightclick.turn_on(label=texts.RIGHT_CLICK_LABEL) if on else rightclick.turn_off()
+        except OSError as error:
+            self._say_right_click(texts.RIGHT_CLICK_FAILED.format(error=error), 'error')
+            return
+        self._say_right_click('')
 
     # ----- start and close (V7.05) -----
     def _show_start_state(self):

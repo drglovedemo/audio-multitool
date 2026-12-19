@@ -126,6 +126,13 @@ OPEN_WITH_MAC_ABOUT = ('Agrega Audio Multitool a "Abrir con" para archivos de au
                        'la elijas.')
 OPEN_WITH_MAC_DONE = ('Listo. Para usarlo: selecciona un archivo de audio en Finder, presiona ⌘I, elige Audio Multitool '
                       'en "Abrir con" y luego Cambiar todo…. Vuelve a configurarlo si mueves esta carpeta.')
+RIGHT_CLICK = 'Agregar a la cola desde el menú del clic derecho'
+RIGHT_CLICK_NOTE = ('Haz clic derecho en archivos de audio o carpetas en el Explorador → Mostrar más opciones → '
+                    '"Agregar a la cola de Audio Multitool". Se suman al final de la cola del Reproductor sin '
+                    'interrumpir la canción que suena.')
+RIGHT_CLICK_LABEL = 'Agregar a la cola de Audio Multitool'
+RIGHT_CLICK_MOVED = 'Configurado para otra copia de la app o de Python. Apágalo y vuelve a encenderlo.'
+RIGHT_CLICK_FAILED = 'No se pudo cambiar el menú del clic derecho: {error}'
 OPEN_WITH_SETTING_UP = 'Configurando…'
 OPEN_WITH_JOB = 'Configurar la apertura de archivos de audio'
 OPEN_WITH_FAILED = 'No funcionó: {error}'
