@@ -12,7 +12,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.6.2 — 17 December 2026
+## v.8.7.0 — 18 December 2026
+
+- **Add to queue from Explorer's right-click menu (Windows).** Turn on Settings → "Add to queue from the right-click
+  menu", then right-click audio files or folders → Show more options → "Add to Audio Multitool queue". They join the
+  end of the Player's queue (folders: the audio inside, sorted by name) without interrupting the song playing. Works
+  on a selection of up to 100 items, and starts the app if it is closed. On Windows 11 the entry is under "Show more
+  options" (or Shift+right-click): the short menu needs a signed app package. Turning the switch off removes it.
 
 - **Downloads start faster on Windows.** Setup now installs yt-dlp's folder build (`yt-dlp_win.zip`, a `yt-dlp`
   folder inside the app's programs folder) instead of the single `yt-dlp.exe`, which unpacks itself on every start.

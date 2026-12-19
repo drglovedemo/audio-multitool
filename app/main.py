@@ -57,11 +57,12 @@ def use_language(app):
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
-    hidden = '--background' in args[1:]        # started at sign-in (app.autostart): only the tray icon, no window
+    hidden = '--background' in args[1:]
+    queue = '--queue' in args[1:]              # right-click → Add to Audio Multitool queue (app.rightclick, v.8.7.0)        # started at sign-in (app.autostart): only the tray icon, no window
     # A copy started to open a song while the app runs (Explorer starts one per song) hands it over and quits before
     # Qt is loaded (V5.95). If that does not work, single.claim below tries again the Qt way and may start listening.
     from . import handover
-    if handover.send(files):
+    if handover.send(files, queue=queue):
         return 0
     if os.name == 'nt':
         # Own taskbar icon instead of Python's.
@@ -80,7 +81,7 @@ def main(argv=None) -> int:
     # One running copy (V5.1): under a lock, hand over (if a copy started listening meanwhile) or start listening.
     # Done before the window is built.
     from . import single
-    handed_over, server = single.claim(files)
+    handed_over, server = single.claim(files, queue=queue)
     if handed_over:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
@@ -106,7 +107,7 @@ def main(argv=None) -> int:
     from core import media
     songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS for f in files)
     # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
-    window = MainWindow(lazy=True, first='player' if songs else None)
+    window = MainWindow(lazy=True, first='player' if songs or (queue and files) else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
     startlog.note('window built')
     install_excepthook(window)
@@ -127,8 +128,9 @@ def main(argv=None) -> int:
     QTimer.singleShot(STARTLOG_GIVE_UP_MS, lambda: startlog.finish('no sound yet'))
     incoming.ready.connect(lambda paths, more: window.warm_up())     # before open_paths: connected first, runs first
     incoming.ready.connect(window.open_paths)
+    incoming.queued.connect(window.queue_paths)
     incoming.wake.connect(window.bring_forward)
-    incoming.add(files)                         # audio files go to the Player, anything else to Library & Tags
+    incoming.add(files, queue=queue)                         # audio files go to the Player, anything else to Library & Tags
     incoming.release()
     check = os.environ.get('AUDIO_MULTITOOL_CHECK')     # packager/check.py only (app/startcheck.py); never set otherwise
     if check:

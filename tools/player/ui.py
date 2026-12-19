@@ -369,6 +369,10 @@ class PlayerTab(QWidget):
         if len(self._open_requests) == 1:
             self._read_next_open()
 
+    def queue_files(self, paths):
+        """Right-click → Add to queue (v.8.7.0): files and folders join the end of the queue; nothing starts playing."""
+        self.load(paths)
+
     def _read_next_open(self):
         paths, more = self._open_requests[0]
         if more and self._opened:

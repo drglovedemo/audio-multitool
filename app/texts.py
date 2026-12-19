@@ -128,6 +128,12 @@ OPEN_WITH_MAC_ABOUT = ('Adds Audio Multitool to "Open with" for audio files (not
                        'choose it.')
 OPEN_WITH_MAC_DONE = ('Set up. To use it: select an audio file in Finder, press ⌘I, choose Audio Multitool under '
                       '"Open with", then Change All…. Set up again if you move this folder.')
+RIGHT_CLICK = 'Add to queue from the right-click menu'
+RIGHT_CLICK_NOTE = ('Right-click audio files or folders in Explorer → Show more options → "Add to Audio Multitool '
+                    'queue". They join the end of the Player\'s queue without interrupting the song playing.')
+RIGHT_CLICK_LABEL = 'Add to Audio Multitool queue'
+RIGHT_CLICK_MOVED = 'Set up for another copy of the app or Python. Turn it off and on again.'
+RIGHT_CLICK_FAILED = 'Could not change the right-click menu: {error}'
 OPEN_WITH_SETTING_UP = 'Setting up…'
 OPEN_WITH_JOB = 'Set up opening audio files'
 OPEN_WITH_FAILED = 'That did not work: {error}'

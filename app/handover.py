@@ -31,9 +31,13 @@ def server_name() -> str:
     return re.sub(r'[^A-Za-z0-9_.-]', '_', name)
 
 
-def message(paths) -> bytes:
-    """One JSON line: the files and when this copy started (``Incoming`` uses it to keep a selection together)."""
-    return json.dumps({'files': [str(p) for p in paths], 'started': system.process_started()}).encode() + b'\n'
+def message(paths, queue: bool = False) -> bytes:
+    """One JSON line: the files and when this copy started (``Incoming`` uses it to keep a selection together).
+    ``queue`` (v.8.7.0, right-click → Add to queue): the files only join the end of the queue."""
+    data = {'files': [str(p) for p in paths], 'started': system.process_started()}
+    if queue:
+        data['queue'] = True
+    return json.dumps(data).encode() + b'\n'
 
 
 def socket_path(name: str) -> str | None:
@@ -43,10 +47,10 @@ def socket_path(name: str) -> str | None:
     return os.path.join(folder, name) if folder else None
 
 
-def send(paths, name: str | None = None) -> bool:
+def send(paths, name: str | None = None, queue: bool = False) -> bool:
     """Give the running copy ``paths`` (an empty list brings its window forward). True: it has them, quit now."""
     name = name or server_name()
-    data = message(paths)
+    data = message(paths, queue)
     if system.IS_WINDOWS:
         return _send_pipe(rf'\\.\pipe\{name}', data)
     path = socket_path(name)
