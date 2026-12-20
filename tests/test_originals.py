@@ -6,7 +6,6 @@ import json
 import os
 import stat
 import sys
-import time
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -241,19 +240,13 @@ def test_the_change_list_skips_damaged_lines(setup):
 
 def test_copy_in_refuses_a_file_that_changes_while_it_is_copied(setup, monkeypatch):
     guard, song, _ = setup
-    real = os.stat
-    calls = []
+    real = safety.shutil.copystat
 
-    def moving_stat(path, *args, **kwargs):
-        result = real(path, *args, **kwargs)
-        if str(path) == str(safety.resolve(song)):
-            calls.append(1)
-            if len(calls) == 2:
-                os.utime(song, ns=(time.time_ns(), time.time_ns() + 10**9))
-                return real(path, *args, **kwargs)
-        return result
+    def another_program_writes(src, dst, **kwargs):     # runs right after the bytes were read
+        real(src, dst, **kwargs)
+        song.write_bytes(b'changed meanwhile, longer')
 
-    monkeypatch.setattr(safety.os, 'stat', moving_stat)
+    monkeypatch.setattr(safety.shutil, 'copystat', another_program_writes)
     with guard.workspace(safety.TAGGED) as workspace, pytest.raises(FileProblem, match='changed by another program'):
         guard.copy_original_in(song, workspace)
 
