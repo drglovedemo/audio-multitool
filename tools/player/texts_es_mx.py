@@ -47,6 +47,7 @@ REPEAT_NAMES = {'off': 'Repetir, desactivado', 'all': 'Repetir, toda la lista', 
 READING = 'Leyendo canciones…'
 JOB_ADD = 'Agregar {count} elemento(s) al Reproductor'
 ADDED = Plural('Se agregó {count} canción.', 'Se agregaron {count} canciones.')
+PLAYED_LISTED = 'Se reproduce “{title}”, que ya estaba en la lista.'
 ADDED_MORE = Plural('Se agregó {count} canción más.', 'Se agregaron {count} canciones más.')
 NOT_ADDED = ' No se agregó: {notes}'
 NOTHING_FOUND = 'No se encontró nada para reproducir. {notes}'

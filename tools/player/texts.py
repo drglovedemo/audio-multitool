@@ -57,6 +57,7 @@ REPEAT_NAMES = {'off': 'Repeat, off', 'all': 'Repeat, whole list', 'one': 'Repea
 READING = 'Reading songs…'
 JOB_ADD = 'Add {count} item(s) to the Player'
 ADDED = Plural('Added {count} song.', 'Added {count} songs.')
+PLAYED_LISTED = 'Playing “{title}”, already in the list.'
 ADDED_MORE = Plural('Added {count} more song.', 'Added {count} more songs.')
 NOT_ADDED = ' Not added: {notes}'
 NOTHING_FOUND = 'Nothing to play was found. {notes}'
