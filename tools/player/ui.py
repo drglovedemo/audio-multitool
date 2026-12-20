@@ -412,14 +412,28 @@ class PlayerTab(QWidget):
             return
         tracks, notes = found
         before = self.queue.tracks
-        if opened == 'more' and tracks:
-            self.queue.add_to_group(self._opened, tracks, key=lambda track: natural_key(track.path))
-            self._opened.extend(tracks)
-            self._show_added(before, tracks)
-            self._say(texts.ADDED_MORE.format(count=len(tracks)))
+        listed = None
+        if opened and tracks:                   # songs opened from Explorer/Finder that are already in the list are
+            tracks, listed = self._skip_listed(tracks)  # not added again; the first of them plays (v.8.7.2)
+        if opened == 'more':
+            if tracks:
+                self.queue.add_to_group(self._opened, tracks, key=lambda track: natural_key(track.path))
+                self._opened.extend(tracks)
+                self._show_added(before, tracks)
+                self._say(texts.ADDED_MORE.format(count=len(tracks)))
             return
         if opened == 'first':
-            self._opened = list(tracks)
+            self._opened = ([listed] if listed is not None else []) + list(tracks)
+        if listed is not None:
+            self.play_track(listed)
+            message = texts.PLAYED_LISTED.format(title=listed.title)
+            if tracks:
+                self.queue.play_next(tracks)
+                self._show_added(before, tracks)
+                message += ' ' + texts.ADDED.format(count=len(tracks))
+            self._say(message + (texts.NOT_ADDED.format(notes='; '.join(notes[:3])) if notes else ''), error=bool(notes))
+            logic.remember_folders(track.folder for track in tracks if track.folder is not None)
+            return
         if play_now and tracks:
             self.queue.play_next(tracks)
             # the play command goes out before the list is redrawn (v.8.6.1: at 2,000 songs the first sound of a song
@@ -434,6 +448,16 @@ class PlayerTab(QWidget):
         else:
             self._say(texts.NOTHING_FOUND.format(notes='; '.join(notes[:3])), error=True)
         logic.remember_folders(track.folder for track in tracks if track.folder is not None)
+
+    def _skip_listed(self, opened):
+        """Songs opened from Explorer/Finder, less those already in the list (matched by file path, letter case
+        ignored on Windows), and the list's entry for the first opened song if it is already there (the first in list
+        order when it is listed more than once), else None."""
+        listed = {}
+        for track in self.queue.tracks:
+            listed.setdefault(os.path.normcase(str(track.path)), track)
+        first = listed.get(os.path.normcase(str(opened[0].path)))
+        return [t for t in opened if os.path.normcase(str(t.path)) not in listed], first
 
     # ----- the list -----
     def _refill(self):

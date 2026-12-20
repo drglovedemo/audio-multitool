@@ -283,6 +283,28 @@ def test_next_with_shuffle_on_never_plays_the_next_song_of_the_list(qtbot, make_
     assert list_steps(tab) == 0
 
 
+def test_opening_a_song_already_in_the_list_plays_that_entry_instead_of_a_copy(qtbot, make_tab):
+    """Owner's request (v.8.7.2): a double-click in Explorer on a song already in the Player plays the listed entry
+    (the first one when it is listed twice); only songs not listed yet are added, after it."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3', 'b.mp3', 'c.mp3')
+    tab.play_row(0)
+    listed_b = tab.queue.tracks[1]
+    tab._loaded((songs('b.mp3'), []), play_now=True, opened='first')        # the same file, read again
+    assert titles(tab) == ['a', 'b', 'c'] and tab.queue.current is listed_b
+    assert 'already in the list' in tab.status.text()
+    tab._loaded((songs('c.mp3', 'd.mp3'), []), play_now=True, opened='first')
+    assert titles(tab) == ['a', 'b', 'c', 'd'] and playing_title(tab) == 'c'
+    tab._loaded((songs('a.mp3', 'e.mp3'), []), opened='more')                # the rest of that selection
+    assert titles(tab) == ['a', 'b', 'c', 'd', 'e'] and playing_title(tab) == 'c'
+    tab._loaded((songs('a.mp3'), []), opened='more')                         # nothing new: nothing changes
+    assert titles(tab) == ['a', 'b', 'c', 'd', 'e'] and playing_title(tab) == 'c'
+    other = make_tab(seconds=30.0, speed=1.0)
+    fill(other, 'x.mp3', 'x.mp3')                                            # listed twice: the first one plays
+    other._loaded((songs('x.mp3'), []), play_now=True, opened='first')
+    assert other.queue.current is other.queue.tracks[0] and len(other.queue) == 2
+
+
 def test_volume_reaches_the_sound_output(qtbot, make_tab):
     tab = make_tab(seconds=30.0, speed=1.0)
     tab.volume_slider.setValue(40)

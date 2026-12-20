@@ -18,6 +18,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   and the dock) no longer plays the song right after the current one in the list, unless there is no other choice
   (a list of two songs). Songs added while shuffling also land at random places, and songs sent with "Play" from
   another tool play the first one next and mix the rest in, instead of playing in list order.
+- **Player: double-clicking a song that is already in the list plays it there.** Opening a song from Explorer (or
+  Finder) that the Player already lists now plays that entry instead of adding another copy; the status line says
+  "already in the list". Songs of the same selection that are not listed yet are still added after it. Add files, Add
+  folder and the right-click "Add to queue" still add every song, as before.
 
 ---
 
