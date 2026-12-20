@@ -23,6 +23,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.7.2 — 20 December 2026
+
+- **Player: shuffle really shuffles.** With shuffle on, Next (on the Player page, the sidebar panel, the mini player
+  and the dock) no longer plays the song right after the current one in the list, unless there is no other choice
+  (a list of two songs). Songs added while shuffling also land at random places, and songs sent with "Play" from
+  another tool play the first one next and mix the rest in, instead of playing in list order.
+
+---
+
 ## v.8.7.1 — 19 December 2026
 
 - **Player: the volume slider jumps to where you click.** Click anywhere on the volume line (the Player page, the

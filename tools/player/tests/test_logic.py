@@ -200,6 +200,62 @@ def test_songs_added_while_shuffling_are_still_to_come():
     assert sorted(played + later) == list(range(7))
 
 
+def list_steps(queue, steps):
+    """Next ``steps`` times; how many of them went to the song right after the one before it in the list."""
+    count = 0
+    for _ in range(steps):
+        here = queue.current_index
+        there = queue.next()
+        count += here is not None and there == here + 1
+    return count
+
+
+@pytest.mark.parametrize('seed', range(40))
+def test_shuffle_next_is_never_the_next_song_in_the_list(seed):
+    """Owner's report (v.8.7.2): with shuffle on, Next played the next song of the list. A shuffled order now never
+    steps to the list's next song when another song can come instead (also across a repeat-all round)."""
+    queue = Queue(random.Random(seed))
+    queue.add(songs(10))
+    queue.set_repeat(REPEAT_ALL)
+    queue.set_shuffle(True)
+    assert list_steps(queue, 30) == 0
+    queue.select(4)                                     # a double-click starts a new round
+    assert list_steps(queue, 12) == 0
+
+
+@pytest.mark.parametrize('seed', range(40))
+def test_songs_added_while_shuffling_never_follow_their_list_neighbour(seed):
+    queue = Queue(random.Random(seed))
+    queue.add(songs(6))
+    queue.set_shuffle(True)
+    queue.next()
+    queue.add([PlayerTrack(path=f'more{i}.mp3', title=f'More {i}') for i in range(6)])
+    assert list_steps(queue, 11) == 0
+
+
+@pytest.mark.parametrize('seed', range(40))
+def test_play_next_while_shuffling_scatters_the_rest(seed):
+    """Play next with shuffle on: the first new song plays next, the others join the songs still to come at random
+    places (they used to play next in list order)."""
+    queue = Queue(random.Random(seed))
+    queue.add(songs(10))
+    queue.set_shuffle(True)
+    queue.next()
+    extra = [PlayerTrack(path=f'extra{i}.mp3', title=f'Extra {i}') for i in range(8)]
+    queue.play_next(extra)
+    assert queue.tracks[queue.next()] is extra[0]
+    assert list_steps(queue, 16) == 0
+    assert sorted(t.title for t in queue.play_order()) == sorted(t.title for t in queue.tracks)
+
+
+def test_a_tiny_list_still_shuffles_when_the_list_order_cannot_be_avoided():
+    queue = Queue(random.Random(1))
+    queue.add(songs(2))
+    queue.set_repeat(REPEAT_ALL)
+    queue.set_shuffle(True)
+    assert sorted(walk(queue, 2)) == [0, 1]             # two songs: one step must be the list's next song
+
+
 # --- changing the list --------------------------------------------------------------------------------
 
 def test_play_next_goes_right_after_the_playing_song():

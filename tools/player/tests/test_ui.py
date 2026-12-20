@@ -256,6 +256,33 @@ def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
     assert other.table.topLevelItemCount() == 0                       # the old list is not reopened
 
 
+def test_next_with_shuffle_on_never_plays_the_next_song_of_the_list(qtbot, make_tab):
+    """Owner's report (v.8.7.2): with shuffle on, Next played the next song in the list. Through the page's real ways
+    in (songs opened from Explorer, in parts; the Play button; a double-click), Next never goes to the list's next."""
+    logic.save_options(shuffle=True)
+    names = [f'{c}.mp3' for c in 'abcdefghij']
+
+    def list_steps(tab, presses=9):
+        count = 0
+        for _ in range(presses):
+            here = tab.queue.current_index
+            tab.next()
+            count += tab.queue.current_index == here + 1
+        return count
+
+    tab = make_tab(seconds=30.0, speed=1.0)
+    assert tab.queue.shuffle
+    tab._loaded((songs(names[0]), []), play_now=True, opened='first')          # Explorer, in two parts
+    tab._loaded((songs(*names[1:]), []), opened='more')
+    assert list_steps(tab) == 0
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, *names)
+    tab.toggle_play()
+    assert list_steps(tab) == 0
+    tab.play_row(3)
+    assert list_steps(tab) == 0
+
+
 def test_volume_reaches_the_sound_output(qtbot, make_tab):
     tab = make_tab(seconds=30.0, speed=1.0)
     tab.volume_slider.setValue(40)
