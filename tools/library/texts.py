@@ -34,6 +34,7 @@ TRACKS_NAME = 'Tracks'
 # ----- track statuses (the Status column) and cover labels -----
 STATUS_SAVED = 'Saved'
 STATUS_SAVED_TAGGED = 'Saved to Tagged'
+STATUS_SAVED_ORIGINAL = 'Saved to original'
 STATUS_FAILED = 'Failed'
 STATUS_UNSAVED = 'Unsaved'                      # short: the Status column is narrow
 COVER_REMOVED = 'Removed'
@@ -121,6 +122,9 @@ CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
 SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
+SAVE_ORIGINAL = 'Save to original'
+SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
+                     'Asks first; the old versions go to the Recycle Bin (Trash on a Mac).')
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Play'
@@ -189,6 +193,22 @@ EXPORT_SAVE_FAILED = ('These files could not be saved, so they will not be expor
                       'Export the other files?')
 SAVE_ERRORS_TITLE = 'Save errors'
 SAVE_ERRORS = 'These files were NOT saved:\n\n{errors}'
+SAVE_ORIGINAL_TITLE = 'Change your original files?'
+SAVE_ORIGINAL_CONFIRM = Plural(
+    'The edits will be written into {count} of your own files, not into a copy. The old version goes to the Recycle Bin '
+    '(Trash on a Mac), so you can get it back from there.\n\nChange this file?',
+    'The edits will be written into {count} of your own files, not into copies. The old versions go to the Recycle Bin '
+    '(Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+SAVE_ORIGINAL_NOTHING = 'Select the songs with edits to save into their original files.'
+SAVE_ORIGINAL_RESULT = 'Saved {done} of {total} original file(s). {failed} failed.'
+SAVE_ORIGINAL_IN_BIN = Plural(' {count} old version is in the Recycle Bin (Trash on a Mac).',
+                              ' {count} old versions are in the Recycle Bin (Trash on a Mac).')
+SAVE_ORIGINAL_STOPPED = ('Saving was cancelled or failed after {count} file(s): those originals were changed (their old '
+                         'versions are in the Recycle Bin); the other files keep their edits.')
+SAVE_ORIGINAL_KEPT = Plural(' {count} old version could not go to the Recycle Bin and is kept in “{folder}” in the '
+                            'output folder.',
+                            ' {count} old versions could not go to the Recycle Bin and are kept in “{folder}” in the '
+                            'output folder.')
 
 # ----- exporting (the page's side of it) -----
 ADD_FILES_FIRST = 'Add some files first.'

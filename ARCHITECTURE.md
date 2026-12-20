@@ -15,7 +15,8 @@ Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event 
 - **Layout:** `app/` is the window shell; `core/` is shared code; `tools/<name>/` is one tool each (`logic.py` does the
   work, `ui.py` is the screen, `cli.py` the command line, `tests/` its tests). Tools import only from `core`, never from
   each other; they talk through `core/bus.py`.
-- **Ground rules (section 4):** source files are never changed; every file the app writes goes through `OutputGuard`
+- **Ground rules (section 4):** source files are never changed (except by the owner's explicit "to original" buttons,
+  rule 1); every file the app writes goes through `OutputGuard`
   (`core/safety.py`) and never overwrites; slow work runs in background jobs; start-up stays fast.
 - **Run and test:** use the project's `.venv` (`.\.venv\Scripts\python.exe` on Windows, `.venv/bin/python` on Mac),
   Python 3.15 (`.python-version`), packages from `requirements-lock.txt`. `python -m pytest -q`; GitHub runs the offline
@@ -29,7 +30,7 @@ Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event 
 | Sidebar | Package | What it does |
 |---|---|---|
 | **Download** | `tools/downloader` | Downloads audio/video with **yt-dlp** (YouTube, SoundCloud, 1,000+ sites); *Download as album*, *SoundCloud artwork*. |
-| **Library & Tags** | `tools/library` | Reads/edits tags with **mutagen**, sorts/renumbers, exports for **Apple Music** (AAC 256k) or **Spotify** (MP3 320k). |
+| **Library & Tags** | `tools/library` | Reads/edits tags with **mutagen**, sorts/renumbers, exports for **Apple Music** (AAC 256k) or **Spotify** (MP3 320k); *Save to original* (v.8.8.0) writes edits into the files themselves (ground rule 1). |
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
@@ -119,6 +120,14 @@ audio-multitool/
 Deliberate design decisions. Don't break them without the owner agreeing.
 
 1. **Source files are never changed.** Loaded files are only read; edits go to a copy in the output folder.
+   **One exception, asked for file by file (v.8.8.0):** Library's "Save to original" (after a question) goes through
+   `OutputGuard.copy_original_in` + `replace_original` only: refused if the file changed since it was loaded (size,
+   time, SHA-256) or is read-only; a backup copy goes into `Originals backup` first; the new version is staged as a
+   hidden file beside the original and checked; the original goes to the Recycle Bin / Trash (`move_to_trash`, Qt),
+   then the new version is renamed into its place; any failure puts the old version back. The backup copy is removed
+   only when the old version is found byte for byte in the Recycle Bin (on a Mac the Trash usually cannot be read, so
+   it stays).
+   "Next to originals" outputs use `publish_beside` (rule 3 still holds). Both are logged in `.multitool-changes.jsonl`.
 2. **Every media, artwork and report write goes through `core.safety.OutputGuard`**, inside the output folder
    (`OutputGuard.check` raises `UnsafePath`). Settings, history, launchers and installed programs use their own
    locations (section 10).
@@ -207,6 +216,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp (Windows: a `yt-dlp` folder, v.8.6.2), deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
+| Changes to the owner's files | `<output>\.multitool-changes.jsonl` (one line per replaced original or file made beside one, v.8.8.0; `OutputGuard.changes()` reads it, skipping damaged lines); old versions that could not go to the Recycle Bin: `<output>\Originals backup` |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
 | Packaged app | Wherever the owner puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
 | More | Launchers and icon, packaged-app location, self-update files, Start with Windows (registry), "Open with", the one-copy lock: `docs/app-and-core.md` 10.1 |
