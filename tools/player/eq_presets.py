@@ -6,6 +6,9 @@ The Player page reads these when the window opens, so they must stay free of hea
 Since V5.0 the owner can have 3 to 20 bands at frequencies they type. ``BANDS`` stays the standard ten; the presets are
 written for them and are followed at other frequencies by ``preset_gains`` (a straight line between the standard bands on a
 log-frequency scale, the ends held flat).
+
+Since v.8.8.0 the owner can also save their own presets (stored by ``logic.custom_presets``). Each keeps its own band
+frequencies and gains, so it brings back non-standard bands too; ``check_name`` and ``own_preset_for`` are here.
 """
 from __future__ import annotations
 
@@ -30,6 +33,8 @@ PRESETS = {
     'Loudness':     (5, 4, 2, 0, -1, 0, 0, 1, 3, 4),
 }
 CUSTOM = 'Custom'               # what the preset menu says when the sliders match no preset
+MAX_NAME = 40                   # characters in the name of one of the owner's presets
+MAX_OWN = 50                    # how many presets of their own the owner can keep
 
 
 
@@ -69,6 +74,32 @@ def preset_for(gains, freqs=BANDS) -> str:
         if values == [float(g) for g in preset_gains(name, freqs)]:
             return name
     return CUSTOM
+
+
+def check_name(text: str, shown: bool = True) -> str:
+    """The name typed for one of the owner's presets, spaces tidied. Raises ValueError with a sentence for the owner when
+    it is empty, too long, or the name of a built-in preset (in English, and with ``shown`` as the menu shows it in the
+    language in use; loading leaves that out, so switching the language never drops a saved preset)."""
+    name = ' '.join(str(text).split())
+    if not name:
+        raise ValueError(texts.NAME_EMPTY)
+    if len(name) > MAX_NAME:
+        raise ValueError(texts.NAME_TOO_LONG.format(count=MAX_NAME))
+    built_in = {n.casefold() for n in (*PRESETS, CUSTOM)}
+    if shown:
+        built_in |= {texts.PRESET_NAMES.get(n, n).casefold() for n in (*PRESETS, CUSTOM)}
+    if name.casefold() in built_in:
+        raise ValueError(texts.NAME_BUILT_IN.format(name=name))
+    return name
+
+
+def own_preset_for(gains, freqs, own) -> str | None:
+    """The name of the owner's preset these bands and gains are exactly, or None. ``own``: [{'name', 'freqs', 'gains'}]."""
+    freqs, values = [int(f) for f in freqs], [float(g) for g in gains]
+    for preset in own:
+        if [int(f) for f in preset['freqs']] == freqs and [float(g) for g in preset['gains']] == values:
+            return preset['name']
+    return None
 
 
 def parse_frequency(text: str) -> int:

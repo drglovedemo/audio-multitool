@@ -279,8 +279,9 @@ class PlayerTab(QWidget):
         # equalizer
         remembered = logic.eq_options()
         self.eq_panel = EqPanel(remembered['gains'], remembered['on'], freqs=remembered['freqs'],
-                                limiter=remembered['limiter'])
+                                limiter=remembered['limiter'], own_presets=logic.custom_presets())
         self.eq_panel.changed.connect(self._eq_changed)
+        self.eq_panel.presets_changed.connect(logic.save_custom_presets)      # the owner's own presets (v.8.8.0)
         layout.addWidget(self.eq_panel)
 
         # the list

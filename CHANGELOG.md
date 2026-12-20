@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.8.0 — 20 December 2026
+
+- **Player: your own equalizer presets.** Set the sliders (and bands) the way you like, open the preset list and
+  choose **Save as preset…**, then type a name. Your presets appear in the same list under "Your presets", after the
+  built-in ones; choosing one brings back its levels and its own bands (also non-standard ones). While one of yours is
+  chosen, the list also offers **Rename** and **Delete** (with a question first). The built-in presets cannot be
+  renamed or deleted. Saving under the name of one of your presets replaces it.
+
+---
+
 ## v.8.7.2 — 20 December 2026
 
 - **Player: shuffle really shuffles.** With shuffle on, Next (on the Player page, the sidebar panel, the mini player

@@ -403,6 +403,9 @@ passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so 
 - **Open question moved to phase 5:** whole app or just the Player (section 3) does not change the maths, so it was not asked.
 - Not checked: GitHub's Windows and macOS runs (they start with the push of this branch).
 
+**Custom EQ presets (v.8.8.0, 20 December 2026, owner's request).** Save as preset… / Rename / Delete in the preset
+menu; each preset keeps its own bands. Details: docs/tools.md, "The owner's own EQ presets".
+
 **Phase 5 (6 December 2026).** Built `eq_presets.py`, `eq_ui.py`, the EQ path in `output.Feeder`, and the panel in the page. The
 whole suite passes on the Mac (608 passed, 7 skipped; 34 new tests for phase 5). Played a real MP3 through the **real** Mac output at
 volume 0 (nothing to hear) while changing the sliders and switching the EQ on and off: it ended on time, the last position read

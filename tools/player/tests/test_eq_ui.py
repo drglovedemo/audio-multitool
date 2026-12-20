@@ -438,3 +438,122 @@ def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(panel):
     assert not panel._arrange() and panel.divider.isHidden()
     panel.resize(row - 10, 300)                                  # not even the row fits: beside (bands scroll)
     assert panel._arrange()
+
+
+# --- the owner's own presets (v.8.8.0) -------------------------------------------------------------------------------
+
+@pytest.fixture
+def asking(panel, monkeypatch):
+    """The name and delete questions, answered by the test: ``asking.answers`` are typed in turn; each question asked is
+    kept in ``asking.asked`` (title, prompt, text). Delete is answered ``asking.delete``."""
+    state = type('Asking', (), {'answers': [], 'asked': [], 'delete': True})()
+
+    def ask_name(title, prompt, text, ok, done):
+        state.asked.append((title, prompt, text))
+        if state.answers:
+            done(state.answers.pop(0))
+    monkeypatch.setattr(panel, 'ask_name', ask_name)
+    monkeypatch.setattr(panel, 'ask_delete', lambda name, yes: state.delete and yes())
+    panel.saved = []
+    panel.presets_changed.connect(lambda presets: panel.saved.append(presets))
+    return state
+
+
+def menu_data(panel):
+    return [panel.preset_box.itemData(i) for i in range(panel.preset_box.count())]
+
+
+def test_save_as_preset_keeps_the_bands_and_levels_and_shows_it_as_the_owners(panel, asking):
+    panel.add_band()                                             # 11 bands: not the standard ones
+    panel.sliders[0].setValue(4)
+    freqs, gains = panel.freqs(), panel.gains()
+    asking.answers = ['  Late   night ']
+    choose(panel, texts.SAVE_PRESET)
+    assert panel.saved[-1] == [{'name': 'Late night', 'freqs': freqs, 'gains': gains}]
+    assert panel.preset_box.currentText() == 'Late night'
+    heading = panel.preset_box.findText(texts.OWN_PRESETS)
+    assert heading > panel.preset_box.findText('Loudness')        # after the built-in ones, under its heading
+    assert not panel.preset_box.model().item(heading).isEnabled()
+    assert eq_ui.RENAME in menu_data(panel) and eq_ui.DELETE in menu_data(panel)
+
+
+def test_choosing_an_own_preset_brings_back_its_bands_and_levels(panel, asking):
+    panel.add_band()
+    panel.sliders[2].setValue(-6)
+    freqs, gains = panel.freqs(), panel.gains()
+    asking.answers = ['Mine']
+    choose(panel, texts.SAVE_PRESET)
+    panel.standard_bands()
+    choose(panel, 'Flat')
+    assert panel.freqs() == list(eq_presets.BANDS) and panel.preset_box.currentText() == 'Flat'
+    panel.heard.clear()
+    choose(panel, 'Mine')
+    assert panel.freqs() == freqs and panel.gains() == gains
+    assert panel.heard == [(gains, True)]                          # the page is told once
+    assert eq_ui.DELETE in menu_data(panel)
+
+
+@pytest.mark.parametrize('name', ['', '   ', 'Flat', 'bass BOOST', 'Custom', 'x' * 41])
+def test_a_name_that_cannot_be_used_asks_again_saying_why(panel, asking, name):
+    asking.answers = [name]
+    choose(panel, texts.SAVE_PRESET)
+    assert panel.saved == [] and len(asking.asked) == 2            # asked again
+    assert asking.asked[1][2] == name                             # with what was typed still in the box
+
+
+def test_saving_under_one_of_your_names_replaces_that_preset(panel, asking):
+    asking.answers = ['Mine']
+    choose(panel, texts.SAVE_PRESET)
+    panel.sliders[0].setValue(3)
+    asking.answers = ['MINE']
+    choose(panel, texts.SAVE_PRESET)
+    assert [p['name'] for p in panel.own_presets()] == ['MINE'] and panel.own_presets()[0]['gains'][0] == 3
+
+
+def test_rename_and_delete_only_the_owners_presets(panel, asking):
+    panel.sliders[1].setValue(1)
+    asking.answers = ['One']
+    choose(panel, texts.SAVE_PRESET)
+    panel.sliders[0].setValue(2)
+    asking.answers = ['Two']
+    choose(panel, texts.SAVE_PRESET)
+    asking.answers = ['One']                                        # taken by the other one: asked again
+    choose(panel, texts.RENAME_PRESET.format(name='Two'))
+    assert [p['name'] for p in panel.own_presets()] == ['One', 'Two'] and asking.asked[-1][2] == 'One'
+    asking.answers = ['Three']
+    choose(panel, texts.RENAME_PRESET.format(name='Two'))
+    assert [p['name'] for p in panel.own_presets()] == ['One', 'Three']
+    assert panel.preset_box.currentText() == 'Three'
+    asking.delete = False                                           # "Keep it"
+    choose(panel, texts.DELETE_PRESET.format(name='Three'))
+    assert len(panel.own_presets()) == 2
+    asking.delete = True
+    choose(panel, texts.DELETE_PRESET.format(name='Three'))
+    assert [p['name'] for p in panel.own_presets()] == ['One'] and panel.saved[-1][0]['name'] == 'One'
+    assert panel.gains()[0] == 2                                    # the sliders stay as they were
+    choose(panel, 'Flat')
+    assert eq_ui.DELETE not in menu_data(panel) and eq_ui.RENAME not in menu_data(panel)   # built-ins: never
+
+
+def test_own_presets_are_stored_and_damaged_entries_are_left_out():
+    logic.save_custom_presets([{'name': 'Mine', 'freqs': [40, 400, 4000], 'gains': [3, 0, -3]}])
+    assert logic.custom_presets() == [{'name': 'Mine', 'freqs': [40, 400, 4000], 'gains': [3, 0, -3]}]
+    good = {'name': 'Good', 'bands': [[100, 1], [1000, 2], [10000, 3]]}
+    settings.current().update_section('player', eq_custom=[
+        'junk', {'name': 5, 'bands': good['bands']}, {'name': 'Flat', 'bands': good['bands']},
+        {'name': '', 'bands': good['bands']}, {'name': 'No bands', 'bands': [[1, 2]]}, good,
+        {'name': 'good', 'bands': good['bands']}, {'name': 'Plano', 'bands': [[5000, 20], [50, -20], [500, 0]]}])
+    assert logic.custom_presets() == [{'name': 'Good', 'freqs': [100, 1000, 10000], 'gains': [1, 2, 3]},
+                                      {'name': 'Plano', 'freqs': [50, 500, 5000], 'gains': [-12, 0, 12]}]
+    settings.current().update_section('player', eq_custom={'not': 'a list'})
+    assert logic.custom_presets() == []
+
+
+def test_own_presets_are_remembered_between_runs(qtbot, make_tab, monkeypatch):       # noqa: F811
+    tab = make_tab()
+    monkeypatch.setattr(tab.eq_panel, 'ask_name', lambda title, prompt, text, ok, done: done('Evening'))
+    tab.eq_panel.sliders[0].setValue(6)
+    choose(tab.eq_panel, texts.SAVE_PRESET)
+    other = make_tab()
+    assert [p['name'] for p in other.eq_panel.own_presets()] == ['Evening']
+    assert other.eq_panel.preset_box.findText('Evening') >= 0

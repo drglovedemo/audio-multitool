@@ -695,6 +695,16 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
   after the slider stops, and at once when the window closes.
+- **The owner's own EQ presets (v.8.8.0):** `eq_custom` = `[{'name', 'bands': [[Hz, dB], …]}]`, read by `logic.custom_presets()`
+  (always valid: entries with a damaged name or bands, a built-in's English name, a repeated name (case ignored) or past the
+  50th are left out; the rest load) and written by `save_custom_presets()`. Each keeps its own band frequencies, so choosing it
+  brings back non-standard bands. In the menu (`EqPanel._fill_presets`): the built-in presets, Custom when nothing matches, a
+  greyed "Your presets" heading with the owner's presets, then the commands Save as preset… and, while one of theirs is
+  chosen, Rename / Delete (item data `own:<name>`, `+save`, `+rename`, `+delete`). A built-in match is named before an own
+  one. Names: `eq_presets.check_name` (1-40 characters, never a built-in's name in English or as shown); saving under one of
+  the owner's names replaces it; a refused name asks again with the reason. The questions are `ask_name` (QInputDialog) and
+  `ask_delete` (QMessageBox), both opened without waiting; tests replace them. The panel only sends `presets_changed`; the
+  page stores the list.
 - **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the
   difference is noise). A test starts the whole window in a fresh Python and checks that `PySide6.QtMultimedia`, `scipy`
   and `tools.player.output` are not loaded.

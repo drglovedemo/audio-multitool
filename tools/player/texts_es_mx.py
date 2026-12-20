@@ -88,9 +88,33 @@ OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Eli
 EQ_NAME = 'Ecualizador'
 EQ_TIP = 'Enciende o apaga el ecualizador. Los controles deslizantes conservan su lugar.'
 PRESET_NAME = 'Preajuste del ecualizador'
-PRESET_TIP = ('Ajustes listos de los controles deslizantes. Si mueves uno a mano, esto cambia a Personalizado.')
+PRESET_TIP = ('Ajustes listos de los controles deslizantes, y los tuyos. Si mueves uno a mano, esto cambia a '
+              'Personalizado.')
 PRESET_NAMES = {'Flat': 'Plano', 'Bass boost': 'Más graves', 'Bass cut': 'Menos graves', 'Vocal': 'Voz',
                 'Treble boost': 'Más agudos', 'Loudness': 'Sonoridad', 'Custom': 'Personalizado'}
+OWN_PRESETS = 'Tus preajustes'
+SAVE_PRESET = 'Guardar como preajuste…'
+RENAME_PRESET = 'Cambiar el nombre de “{name}”…'
+DELETE_PRESET = 'Eliminar “{name}”'
+OWN_PRESET_TIP = 'Tu propio preajuste: recupera sus bandas y sus niveles.'
+SAVE_PRESET_TITLE = 'Guardar preajuste del ecualizador'
+SAVE_PRESET_LABEL = ('Nombre para los controles tal como están ahora (también sus bandas). Si usas el nombre de uno de '
+                     'tus preajustes, lo reemplaza.')
+RENAME_PRESET_TITLE = 'Cambiar el nombre del preajuste'
+RENAME_PRESET_LABEL = 'Nuevo nombre para “{name}”:'
+SAVE_BUTTON = 'Guardar'
+RENAME_BUTTON = 'Cambiar nombre'
+CANCEL = 'Cancelar'
+DELETE_PRESET_QUESTION = '¿Eliminar tu preajuste “{name}”?'
+DELETE_PRESET_INFO = 'Los controles se quedan como están. Los preajustes incluidos también se quedan.'
+DELETE_BUTTON = 'Eliminar'
+KEEP_BUTTON = 'Conservarlo'
+NAME_EMPTY = 'Escribe un nombre.'
+NAME_TOO_LONG = 'Usa como máximo {count} caracteres.'
+NAME_BUILT_IN = '“{name}” es un preajuste incluido. Elige otro nombre.'
+NAME_TAKEN = 'Ya tienes un preajuste llamado “{name}”. Elige otro nombre.'
+PRESETS_FULL = ('Tienes {count} preajustes, el máximo posible. Elimina uno primero, o usa el nombre de uno para '
+                'reemplazarlo.')
 ADJUST = 'Ajustar bandas'
 ADJUST_TIP = 'Muestra u oculta los controles deslizantes. El ecualizador funciona de las dos formas.'
 LIMITER = 'Limitador'
