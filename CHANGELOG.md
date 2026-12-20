@@ -12,6 +12,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.8.0 — 20 December 2026
+
+- **Groundwork for changing your original files (nothing to see yet).** The next steps add a "Save to original"
+  button to Library & Tags and a "Convert next to originals" button to Convert. This version adds the safe way they
+  will work: the app checks that the file has not changed since it was loaded, writes the new version beside it and
+  checks it, moves the old version to the Recycle Bin (Trash on a Mac), then puts the new one in its place. If anything
+  goes wrong, the old version is put back; if the Recycle Bin is not available, the old version is kept in the output
+  folder's `Originals backup`. Every change is listed in the output folder's `.multitool-changes.jsonl`.
+
+---
+
 ## v.8.7.1 — 19 December 2026
 
 - **Player: the volume slider jumps to where you click.** Click anywhere on the volume line (the Player page, the

@@ -16,6 +16,19 @@ READ_ONLY = ('La unidad es de solo lectura, así que no se pudo escribir “{nam
 A_FILE = 'un archivo'
 A_TEMPORARY_FILE = 'un archivo temporal en {folder}'
 
+# ----- core.safety: cambiar los archivos originales -----
+ORIGINAL_GONE = '“{name}” ya no está ahí, así que no se cambió nada.'
+ORIGINAL_CHANGED = ('Otro programa cambió “{name}” después de cargarlo, así que no se cambió. Vuelve a cargarlo e '
+                    'inténtalo otra vez.')
+ORIGINAL_READ_ONLY = ('“{name}” o su carpeta es de solo lectura (o está bloqueado), así que no se cambió. Usa el Guardar '
+                      'normal, que hace una copia.')
+NOT_TRASHED = ('La versión anterior de “{name}” no se pudo mover a la Papelera de reciclaje, así que el archivo no se '
+               'cambió. Puede que esté abierto en otro programa, como el Reproductor.')
+SWAP_FAILED = 'No se pudo reemplazar “{name}”, así que se volvió a poner la versión anterior ({reason}).'
+OLD_VERSION_AT = ('No se pudo volver a poner “{name}”. Su versión anterior está a salvo en {where}.')
+TAKEN_MEANWHILE = ('Otro programa puso un archivo nuevo en “{name}” mientras se reemplazaba, así que ese archivo no se tocó '
+                   'y tu cambio no se guardó ahí. La versión anterior está a salvo en {where}.')
+
 # ----- core.proc -----
 PATH_GONE = '{name}: la ruta indicada en Configuración no existe: {path}'
 NOT_FOUND = ('No se encontró {name}. Instálalo en Configuración → Programas, o indica ahí su ruta completa.')
