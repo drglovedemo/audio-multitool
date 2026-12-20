@@ -191,8 +191,13 @@ class Queue:
     """The Player's list of songs and which one is playing.
 
     The list order is what the page shows. With shuffle on, songs play in a separate random order
-    in which every song comes once per round; the shown list does not move.
+    in which every song comes once per round; the shown list does not move. That order never steps from a song to
+    the one right after it in the list when another song can come instead (v.8.7.2: the owner heard Next "play the
+    next song" too often to call it shuffled).
     """
+
+    SHUFFLE_TRIES = 40      # random orders tried for one without list steps (each succeeds about 1 time in 3)
+    PLACE_TRIES = 12        # random places tried for one added song
 
     def __init__(self, rng: random.Random | None = None):
         self._rng = rng or random.Random()
@@ -236,21 +241,21 @@ class Queue:
         tracks = list(tracks)
         self._tracks.extend(tracks)
         if self.shuffle:
-            here = self._index(self._current, self._shuffled)
-            first = 0 if here is None else here + 1
-            for track in tracks:
-                self._shuffled.insert(self._rng.randint(first, len(self._shuffled)), track)
+            self._scatter(tracks)
 
     def play_next(self, tracks) -> None:
-        """Insert songs right after the one playing (or at the start), in the list and the play order."""
+        """Insert songs right after the one playing (or at the start) in the list. The first of them plays next; with
+        shuffle on the others join the songs still to come at random places (v.8.7.2; before, they came next in list
+        order)."""
         tracks = list(tracks)
         here = self.current_index
         at = 0 if here is None else here + 1
         self._tracks[at:at] = tracks
-        if self.shuffle:
+        if self.shuffle and tracks:
             here = self._index(self._current, self._shuffled)
             at = 0 if here is None else here + 1
-            self._shuffled[at:at] = tracks
+            self._shuffled.insert(at, tracks[0])
+            self._scatter(tracks[1:], after=tracks[0])
 
     def remove(self, indexes) -> bool:
         """Remove the songs at these list positions. Returns True if the playing song was one of them:
@@ -295,17 +300,14 @@ class Queue:
         here = self.current_index
         at = max(present + ([here] if here is not None else [])) + 1 if present or here is not None else len(self._tracks)
         self._tracks[at:at] = new
-        if self.shuffle:
-            current = self._index(self._current, self._shuffled)
-            first = 0 if current is None else current + 1
-            for track in new:
-                self._shuffled.insert(self._rng.randint(first, len(self._shuffled)), track)
         members |= {id(t) for t in new}
         here = self.current_index
         slots = [i for i, t in enumerate(self._tracks) if id(t) in members and (here is None or i > here)]
         ordered = sorted((self._tracks[i] for i in slots), key=key)
         for slot, track in zip(slots, ordered):
             self._tracks[slot] = track
+        if self.shuffle:                        # after the list is in its final order (list neighbours are known)
+            self._scatter(new)
 
     # --- modes ---------------------------------------------------------------------------------
     def set_shuffle(self, on: bool) -> None:
@@ -320,11 +322,50 @@ class Queue:
         self.repeat = mode
 
     def _reshuffle(self, first=None, avoid=None):
+        """A new random order (``first`` at its start). ``avoid``: the song that just played (a repeat-all round):
+        it never comes first again. Of the orders tried, the first one without a list step is kept (else the one
+        with the fewest)."""
         rest = [t for t in self._tracks if t is not first]
-        self._rng.shuffle(rest)
-        if avoid is not None and len(rest) > 1 and rest[0] is avoid:
-            rest.append(rest.pop(0))            # never the same song twice in a row
-        self._shuffled = ([first] if first is not None else []) + rest
+        position = self._positions()
+        before = first if first is not None else avoid
+        best, fewest = rest, None
+        for _ in range(self.SHUFFLE_TRIES):
+            self._rng.shuffle(rest)
+            if avoid is not None and len(rest) > 1 and rest[0] is avoid:
+                rest.append(rest.pop(0))        # never the same song twice in a row
+            steps = sum(self._list_step(a, b, position) for a, b in zip([before] + rest, rest))
+            if fewest is None or steps < fewest:
+                best, fewest = list(rest), steps
+            if not steps:
+                break
+        self._shuffled = ([first] if first is not None else []) + best
+
+    def _positions(self) -> dict[int, int]:
+        return {id(t): i for i, t in enumerate(self._tracks)}
+
+    @staticmethod
+    def _list_step(a, b, position) -> bool:
+        """True when ``b`` is the song right after ``a`` in the list."""
+        if a is None or b is None or id(a) not in position:
+            return False
+        return position.get(id(b)) == position[id(a)] + 1
+
+    def _scatter(self, tracks, after=None):
+        """Put new songs into the shuffled order at random places still to come (after the playing song, or after
+        ``after``), each at a place where it neither follows nor is followed by its list neighbour when one of a few
+        random tries finds such a place."""
+        position = self._positions()
+        mark = after if after is not None else self._current
+        here = self._index(mark, self._shuffled)
+        first = 0 if here is None else here + 1
+        for track in tracks:
+            for _ in range(self.PLACE_TRIES):
+                at = self._rng.randint(first, len(self._shuffled))
+                before = self._shuffled[at - 1] if at > 0 else None
+                later = self._shuffled[at] if at < len(self._shuffled) else None
+                if not (self._list_step(before, track, position) or self._list_step(track, later, position)):
+                    break
+            self._shuffled.insert(at, track)
 
     # --- moving through the list ---------------------------------------------------------------
     def select(self, index: int) -> PlayerTrack:
