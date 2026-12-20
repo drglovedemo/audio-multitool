@@ -31,7 +31,7 @@ Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event 
 |---|---|---|
 | **Download** | `tools/downloader` | Downloads audio/video with **yt-dlp** (YouTube, SoundCloud, 1,000+ sites); *Download as album*, *SoundCloud artwork*. |
 | **Library & Tags** | `tools/library` | Reads/edits tags with **mutagen**, sorts/renumbers, exports for **Apple Music** (AAC 256k) or **Spotify** (MP3 320k); *Save to original* (v.8.8.0) writes edits into the files themselves (ground rule 1). |
-| **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container). |
+| **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container); *Convert next to originals* (v.8.8.0) writes into each source's folder (ground rule 1). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
 | **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
@@ -127,7 +127,8 @@ Deliberate design decisions. Don't break them without the owner agreeing.
    then the new version is renamed into its place; any failure puts the old version back. The backup copy is removed
    only when the old version is found byte for byte in the Recycle Bin (on a Mac the Trash usually cannot be read, so
    it stays).
-   "Next to originals" outputs use `publish_beside` (rule 3 still holds). Both are logged in `.multitool-changes.jsonl`.
+   Convert's "next to originals" uses `publish_beside` (rule 3 still holds), and for a file already in the target
+   format `stamp_original` + `replace_original`. Both are logged in `.multitool-changes.jsonl`.
 2. **Every media, artwork and report write goes through `core.safety.OutputGuard`**, inside the output folder
    (`OutputGuard.check` raises `UnsafePath`). Settings, history, launchers and installed programs use their own
    locations (section 10).
