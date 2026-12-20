@@ -118,6 +118,15 @@ def test_the_newest_release_for_this_computer_is_chosen():
     assert releases.newest(listing, '7.35', None) is None                 # no ready-made app for this computer
 
 
+def test_a_stable_release_is_found_like_a_pre_release():
+    """From v.8.8.1 releases are stable (no longer marked pre-release); copies that update from 8.8.0 must see them."""
+    for system_name in ('windows', 'mac'):
+        stable = a_release('8.8.1', system_name)
+        stable['prerelease'] = False
+        listing = json.dumps([stable, a_release('8.8.0', system_name)])
+        assert releases.newest(listing, '8.8.0', system_name).version == '8.8.1'
+
+
 def test_releases_without_this_computers_download_or_its_checksum_are_skipped():
     listing = json.dumps([a_release('7.7', asset=False), a_release('7.6', digest=False), a_release('7.5', 'mac'),
                           a_release('7.4')])

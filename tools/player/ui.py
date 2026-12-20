@@ -58,6 +58,9 @@ class _Relay(QObject):
     cover = Signal(object, object)          # the song, its cover as a QImage (None: none or unreadable)
 
 
+OUTPUT_LABEL_CHARS = 28        # the output key shows at most this much of an output's name (then "…")
+
+
 def cover_limit() -> int:
     """The biggest cover side worth keeping, in device pixels: the big view's cover is a square inside the window, so
     never bigger than the largest screen's shorter side (at least ``COVER_LIMIT``). Asked on the window's thread."""
@@ -245,12 +248,9 @@ class PlayerTab(QWidget):
         volume.setSpacing(8)
         volume.addStretch()
         transport.addLayout(volume, 1)
-        # the speaker before the volume chooses the Player's own sound output (v.8.8.0)
-        self.output_button = button('', self._show_outputs, 'icon')
-        self.output_button.setAccessibleName(texts.OUTPUT_NAME)
-        self.output_button.setFixedSize(look.KEY, look.KEY)
-        self.output_button.setIconSize(QSize(16, 16))
-        self.output_button.setIcon(QIcon(icons.line_icon('speaker', theme.DIM, 16)))
+        # the Player's own sound output (v.8.8.0). v.8.8.1: a quiet key with the speaker and the output's name
+        # ("Windows default", "Speakers"), at the right end of the equalizer row under the volume, so it is found
+        self.output_button = button('', self._show_outputs, 'ghost', icon='speaker')
         self._output_choice = logic.output_choice()     # (id, name), or None: the system default
         self._outputs = None                            # [(id, name)] once the sound thread has listed them
         self.outputs_menu = None
@@ -262,7 +262,6 @@ class PlayerTab(QWidget):
         self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
-        volume.addWidget(self.output_button)
         volume.addWidget(self.volume_slider)
         layout.addLayout(transport)
 
@@ -291,7 +290,11 @@ class PlayerTab(QWidget):
                                 limiter=remembered['limiter'], own_presets=logic.custom_presets())
         self.eq_panel.changed.connect(self._eq_changed)
         self.eq_panel.presets_changed.connect(logic.save_custom_presets)      # the owner's own presets (v.8.8.0)
-        layout.addWidget(self.eq_panel)
+        sound = QHBoxLayout()                   # the equalizer, and on the right where the Player plays
+        sound.setSpacing(12)
+        sound.addWidget(self.eq_panel, 1)
+        sound.addWidget(self.output_button, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(sound)
 
         # the list
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
@@ -329,7 +332,6 @@ class PlayerTab(QWidget):
         from .levels import forget_icons
         forget_icons()
         self.setStyleSheet(look.page_sheet())
-        self.output_button.setIcon(QIcon(icons.line_icon('speaker', theme.DIM, 16)))
         for widget in (self.previous_button, self.next_button):
             widget.setIcon(icon(widget.property('icon_name'), theme.DIM, look.ICON))
         self._update_buttons()
@@ -798,9 +800,20 @@ class PlayerTab(QWidget):
         return 'macOS' if sys.platform == 'darwin' else 'Windows'
 
     def _update_output_tip(self):
+        """The output key's words, tooltip and spoken name: the chosen output (marked when it is not connected) or the
+        system default. A very long name is cut with "…" (the tooltip has the whole name)."""
         name = (self._output_choice[1] if self._output_choice is not None
                 else texts.OUTPUT_DEFAULT_SHORT.format(system=self._system()))
+        short = name if len(name) <= OUTPUT_LABEL_CHARS else name[:OUTPUT_LABEL_CHARS - 1].rstrip() + '…'
+        if self._output_choice is None:
+            shown = words = texts.OUTPUT_DEFAULT_LABEL.format(system=self._system())
+        elif self._outputs is not None and all(i != self._output_choice[0] for i, _ in self._outputs):
+            shown, words = texts.OUTPUT_MISSING.format(name=name), texts.OUTPUT_MISSING.format(name=short)
+        else:
+            shown, words = name, short
+        self.output_button.setText(words.replace('&', '&&'))          # "&" is not a shortcut key
         self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
+        self.output_button.setAccessibleName(f'{texts.OUTPUT_NAME}: {shown}')
 
     def _show_outputs(self):
         """The speaker: a menu with "Follow the Windows default" and every output the sound thread listed (a chosen one
@@ -835,6 +848,7 @@ class PlayerTab(QWidget):
 
     def _outputs_listed(self, outputs):
         self._outputs = [(bytes(device_id), str(name)) for device_id, name in outputs]
+        self._update_output_tip()                   # "(not connected)" appears or goes
         if self.outputs_menu is not None and self.outputs_menu.isVisible():
             self._fill_outputs_menu()
 
@@ -991,11 +1005,12 @@ class PlayerTab(QWidget):
 
     def _apply_view(self, animate: bool = True):
         big = self.big_view
-        for widget in (self.cover, self.now_words, self.eq_panel, self.table):
+        for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.table):
             widget.setVisible(not big)
         self.big_panel.setVisible(big)
         if animate:                                 # what just appeared fades in (V5.2); the rest is already there
-            for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.table)):
+            for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.output_button,
+                                                          self.table)):
                 motion.fade_in(widget, duration=motion.NORMAL)
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP

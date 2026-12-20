@@ -5,7 +5,7 @@
 <build-run-id> is a green **Build apps** run whose files are exactly the target's (default: ``origin/main``): the
 merge commit's own run, or the branch's run when ``main`` did not move (same files, so the same apps). It downloads
 both apps (with retries), zips the Windows folder with ``Audio Multitool/`` at the top (what the self-update expects),
-uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (marked pre-release until the owner calls the app stable) on the target and
+uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (a normal, stable release: the owner called the app stable on 20 December 2026) on the target and
 checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off.
 Needs ``gh`` signed in. Not part of the app.
 """
@@ -91,7 +91,7 @@ def main() -> None:
         zip_windows(work / 'win', windows)
         (work / 'notes.md').write_bytes(notes(version).encode('utf-8'))
         run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
-            '--notes-file', str(work / 'notes.md'), '--prerelease', str(windows), str(mac), retries=2)
+            '--notes-file', str(work / 'notes.md'), str(windows), str(mac), retries=2)
 
     listing = run('gh', 'api', 'repos/drglovedemo/audio-multitool/releases?per_page=10', retries=4)
     found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}

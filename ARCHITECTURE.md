@@ -184,7 +184,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
   (not a Job); the EQ runs in that path. The sound thread ticks every 5 ms only while something plays and sleeps when
   stopped or paused; an old song's ffmpeg is stopped on a helper thread, and closing waits for it (V8.6.1). It plays on
-  the system default output, or on one the owner chose with the speaker by the volume (v.8.8.0; a missing one falls back
+  the system default output, or on one the owner chose with the output key at the end of the equalizer row (v.8.8.0, labelled since v.8.8.1; a missing one falls back
   to the default until it returns; the list is read on the sound thread). Details: `docs/tools.md` section 8.5 and
   `docs/player-roadmap.md`.
 

@@ -12,6 +12,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.8.1 — 20 December 2026
+
+- **Player: the sound output is easy to find.** The output choice is now a key with a speaker and the output's name
+  ("Windows default", or the speakers you chose), at the right end of the equalizer row, right under the volume. Click
+  it to choose where the Player plays. A chosen output that is unplugged shows "(not connected)"; a very long name ends
+  in "…" (point at the key for the whole name). Before, it was only a small speaker icon beside the volume.
+- **The app is now called stable** (owner's decision, 20 December 2026): releases from this one on are normal
+  releases, no longer marked "pre-release" on GitHub. Updating works as before.
+
+---
+
 ## v.8.8.0 — 20 December 2026
 
 - **Library & Tags: "Save to original".** A new button next to Save selected writes your edits into the songs' own
