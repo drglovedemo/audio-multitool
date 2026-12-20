@@ -22,6 +22,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   cannot be used (some USB sticks and network drives), the old version is kept in the output folder's
   `Originals backup`. Every change is listed in the output folder's `.multitool-changes.jsonl`. The normal Save
   buttons still never touch your originals.
+- **Convert: "Convert next to originals".** A new button beside Convert puts each converted file in the same folder
+  as its original instead of "Converted". A name already taken there gets " (1)", so nothing is replaced, with one
+  exception it asks about first: a file that already has the file type you convert to (an MP3 made smaller as MP3,
+  say) is replaced by the re-encoded version, and its old version goes to the Recycle Bin the same safe way as
+  "Save to original". A file listed twice in one batch (two of its sound streams) is never replaced.
 
 ---
 
