@@ -28,7 +28,7 @@ from . import mini_texts, texts
 from . import mini_texts as T
 from core.columns import Columns
 
-from .compact import SKIP_SECONDS, SeekSlider, icon
+from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
 from .eq_ui import EqPanel
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .nowplaying import CoverView, LinesLabel
@@ -246,7 +246,7 @@ class PlayerTab(QWidget):
         transport.addLayout(volume, 1)
         self.volume_icon = QLabel()
         self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
-        self.volume_slider = QSlider(Qt.Orientation.Horizontal)
+        self.volume_slider = VolumeSlider()
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setFixedWidth(110)
         self.volume_slider.setAccessibleName(T.VOLUME)

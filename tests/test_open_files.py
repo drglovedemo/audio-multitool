@@ -60,7 +60,8 @@ HAND_OVER = ('import sys\nfrom app import handover\nif handover.send(sys.argv[1:
 def start_copy(*files):
     """Another start of the app, as Explorer makes one per selected file (only the hand-over part)."""
     return subprocess.Popen([sys.executable, '-c', HAND_OVER, *files], cwd=ROOT, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ))
+                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ),
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qtbot, name):
@@ -93,7 +94,8 @@ def test_a_copy_delayed_before_handover_queues_its_file(qtbot, name, tmp_path):
     code = ('import sys; from pathlib import Path; from PySide6.QtCore import QCoreApplication; '
             'app = QCoreApplication([]); from app import single; Path(sys.argv[1]).touch(); '
             'input(); sys.exit(0 if single.claim(["late.mp3"])[0] else 1)')
-    with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE) as copy:
+    with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as copy:
         try:
             qtbot.waitUntil(marker.exists, timeout=15000)
             incoming.add(['first.mp3'])

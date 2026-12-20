@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.7.1 — 19 December 2026
+
+- **Player: the volume slider jumps to where you click.** Click anywhere on the volume line (the Player page, the
+  sidebar panel, the mini player) and the volume changes there at once; dragging still follows the pointer. Before, a
+  click only stepped the volume 10 points toward the click. The clickable strip is also taller now (28 px, the height
+  of the transport keys) so you no longer have to hit the thin line exactly.
+
+---
+
 ## v.8.7.0 — 18 December 2026
 
 - **Add to queue from Explorer's right-click menu (Windows).** Turn on Settings → "Add to queue from the right-click
