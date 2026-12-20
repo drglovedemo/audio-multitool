@@ -2,7 +2,9 @@
 
 No window code here. Sources are only ever read: saving writes a tagged copy into
 ``Tagged\\`` (or replaces a file this app created itself), and exports build new
-files in ``Apple Export\\`` / ``Spotify Export\\``.
+files in ``Apple Export\\`` / ``Spotify Export\\``. The one exception is "Save to original" (v.8.8.0,
+``to_original=True``): the owner asks for it file by file, and it goes through ``OutputGuard.replace_original``
+(the old version goes to the Recycle Bin).
 """
 from __future__ import annotations
 
@@ -257,6 +259,7 @@ class Saved:
     fields: dict
     cover_count: int
     format: str
+    replaced: safety.Replaced | None = None     # "Save to original": the owner's file was changed (old version where)
 
 
 def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: bool, label: str):
@@ -271,21 +274,28 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: 
 
 
 def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext,
-               log=lambda line: None) -> Saved:
+               log=lambda line: None, to_original: bool = False) -> Saved:
     """Write the track's edits. Files this app created are updated in place; anything else
     (your library) is copied into Tagged\\ first, so the original is never opened for writing.
-    A file the app made but that changed since (another program edited it) counts as "anything else"."""
+    A file the app made but that changed since (another program edited it) counts as "anything else".
+    ``to_original`` ("Save to original"): the edited copy replaces the file itself, after every check below, through
+    ``OutputGuard.replace_original`` (the old version goes to the Recycle Bin), also when the file is one the app
+    made (it is then listed again as the app's, with its new contents)."""
     source = track.path.resolve()
     if not source.is_file():
         raise TagError(texts.NO_LONGER_EXISTS.format(name=source.name))
-    own = guard.is_own(source)
+    made_by_app = guard.is_own(source)
+    own = made_by_app and not to_original
     if own and not guard.unchanged_since_recorded(source, cancel):
         log(f'{source.name} was changed by another program after the app made it, so it is not replaced: '
             f'a new copy is saved in {safety.TAGGED} instead.')
         own = False
     changes = track.changes()
     with guard.workspace(safety.TAGGED) as workspace:
-        temp = guard.copy_in(source, workspace, cancel)
+        if to_original:
+            temp, stamp = guard.copy_original_in(source, workspace, cancel)
+        else:
+            temp = guard.copy_in(source, workspace, cancel)
         before = tags.read_tags(temp)
         audio_before = media.audio_fingerprint(temp, cancel)
         after = tags.write_tags(temp, guard, changes, cover=track.cover, clear_all=track.clear_all)
@@ -298,17 +308,23 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
             raise TagError(texts.AUDIO_CHANGED.format(name=source.name))
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
+        replaced = None
         if own:
             target = guard.replace_own(temp, source, source=source, kind='tag')
+        elif to_original:
+            replaced = guard.replace_original(temp, stamp, kind='tag', cancel=cancel)
+            target = replaced.path
+            if made_by_app:
+                guard.record(target, source=source, kind='tag')     # still the app's file, with its new contents
         else:
             with publish():
                 target = guard.finalize(temp, guard.folder(safety.TAGGED), source.name, source=source, kind='tag',
                                         cancel=cancel)
-    return Saved(target, own, dict(after.fields), after.cover_count, after.format)
+    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced)
 
 
 def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambda line: None,
-              report=lambda done, total, name: None, workers: int | None = None) -> list:
+              report=lambda done, total, name: None, workers: int | None = None, to_original: bool = False) -> list:
     """Save several tracks, several at a time. One outcome per track, in order: a Saved, the
     MultitoolError that stopped it (Cancelled included), or parallel.NOT_RUN if Cancel came first.
     Every check of save_track still runs for every file."""
@@ -320,7 +336,8 @@ def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambd
         try:
             if cancel is not None:
                 cancel.check()
-            return save_track(track, guard, cancel, publish=lambda: order.turn(number), log=log)
+            return save_track(track, guard, cancel, publish=lambda: order.turn(number), log=log,
+                              to_original=to_original)
         except MultitoolError as error:
             if not isinstance(error, Cancelled):
                 log(f'{track.path.name}: {error}')
@@ -342,7 +359,8 @@ def apply_saved(track: Track, saved: Saved):
     track.format = saved.format
     track.cover = KEEP
     track.clear_all = False
-    track.status = texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED
+    track.status = (texts.STATUS_SAVED_ORIGINAL if saved.replaced is not None
+                    else texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED)
 
 
 # ---------- exports ----------
