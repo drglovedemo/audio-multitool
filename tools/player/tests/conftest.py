@@ -97,6 +97,7 @@ class FakeBackend:
         self.clock, self.default, self.refuse, self.on_change = clock, default, set(refuse), on_change
         self.allow, self.sinks = allow, sinks
         self.gone = set()
+        self.busy = set()         # ids of outputs that are listed but refuse to open (another app holds them)
         self.devices = [SPEAKERS, AIRPODS, INTERFACE]
         self.listed = 0           # how often the outputs were listed
         self.opened = []          # (device, format, sink)
@@ -114,7 +115,7 @@ class FakeBackend:
 
     def open(self, device, fmt, buffer_bytes):
         self.tries.append(fmt)
-        if fmt.sample in self.refuse or (self.allow and not self.allow(fmt)):
+        if fmt.sample in self.refuse or (self.allow and not self.allow(fmt)) or device.id in self.busy:
             raise output.NoSoundOutput(f'{fmt.sample} refused')
         sink = FakeSink(fmt, buffer_bytes, self.clock, **self.sinks)
         self.opened.append((device, fmt, sink))

@@ -1351,7 +1351,8 @@ def test_a_missing_chosen_output_uses_the_default_says_so_and_goes_back_when_it_
     assert kinds(events, 'error') == []
 
 
-def test_without_a_choice_the_default_is_followed_and_the_outputs_are_never_listed(fakes, instant_moves):
+def test_without_a_choice_the_engine_follows_the_default_and_lists_no_outputs_unless_asked(fakes, instant_moves):
+    """(The page asks for the list once its engine starts, for the speaker menu; the engine itself never does.)"""
     fakes.FakeDecoder.seconds = 10.0
     feeder, backend, clock, _, _ = make(fakes)
     feeder.post('play', 'song.mp3')
@@ -1395,3 +1396,27 @@ def test_audio_output_lists_and_chooses_outputs_on_the_sound_thread(qtbot, fakes
         qtbot.waitUntil(lambda: bool(backends[0].opened) and backends[0].opened[-1][0] is fakes.INTERFACE, timeout=3000)
     finally:
         audio.close()
+
+
+def test_a_chosen_output_that_refuses_to_open_falls_back_to_the_default_and_is_tried_again(fakes, instant_moves,
+                                                                                            monkeypatch):
+    """Review of v.8.8.0: a chosen output another app holds alone paused with "could not be opened"."""
+    monkeypatch.setattr(output, 'BUSY_RETRY', 1.0)
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    backend.busy = {fakes.INTERFACE.id}
+    feeder.post('output', fakes.INTERFACE.id, 'Interface')
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    assert backend.opened[-1][0] is fakes.SPEAKERS and feeder.state == output.PLAYING
+    assert kinds(events, 'note') == [(texts.CHOSEN_BUSY.format(name='Interface', using='Speakers'), True)]
+    assert kinds(events, 'error') == []
+    feeder.post('play', 'next.mp3')                       # the next song does not knock on the busy output again
+    run(feeder, clock, 0.5)
+    assert len(backend.opened) == 1 and len(kinds(events, 'note')) == 1
+    backend.busy = set()                                    # the other app let go
+    run(feeder, clock, output.BUSY_RETRY)
+    feeder.post('play', 'third.mp3')
+    run(feeder, clock, 0.2)
+    assert backend.opened[-1][0] is fakes.INTERFACE
+    assert kinds(events, 'note')[-1] == (texts.CHOSEN_BACK.format(name='Interface'), False)

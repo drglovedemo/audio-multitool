@@ -50,6 +50,7 @@ STALL_SECONDS = 1.5             # s: an output that holds sound this long withou
 MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER of good sound) before giving up
 RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count as "working again"
 RATES = (48000, 44100)          # tried when an output refuses its own sample rate
+BUSY_RETRY = 60.0               # s: a chosen output that refused to open (another app holds it) is tried again after this
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
 
 FLOAT, INT16 = 'float', 'int16'
@@ -161,6 +162,7 @@ class Feeder:
         self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
         self._wanted = None             # (id, name) of the output the owner chose (v.8.8.0); None: the system default
         self._fallback = False          # the chosen output is missing and the system default plays meanwhile
+        self._busy_until = None         # the chosen output refused to open: skipped until then (or the next change)
         self._listing = False           # the page wants the list of outputs (sent again after every change)
         self._last_position_event = None
         self._seek_wanted = None        # a merged seek waiting for SEEK_EVERY to pass (V8.6.2)
@@ -338,6 +340,7 @@ class Feeder:
         """The list of outputs changed. Look at it once the burst of changes is over: a Bluetooth output
         connecting can send several in a row, and macOS reports a reconnecting device in two steps."""
         self._device_check_at = self._clock() + DEVICE_SETTLE
+        self._busy_until = None             # a chosen output that refused to open gets another try
 
     def _do_output(self, device_id=None, name=''):
         """The owner chose the Player's output (``device_id`` None: follow the system default). Playing: it moves there
@@ -345,6 +348,7 @@ class Feeder:
         opens at the next Play, at the same place. Stopped: the next Play opens it."""
         self._wanted = (bytes(device_id), str(name)) if device_id else None
         self._fallback = False
+        self._busy_until = None
         if self._sink is None:
             return
         new, fallback = self._target()
@@ -372,18 +376,25 @@ class Feeder:
 
     def _target(self):
         """The output to play on and whether it is only a stand-in: the chosen one if it is connected, else the system
-        default (a stand-in when an output was chosen). The device may be None (no output at all)."""
-        if self._wanted is not None:
+        default (a stand-in when an output was chosen). The device may be None (no output at all). A chosen output that
+        refused to open is skipped for ``BUSY_RETRY`` seconds (or until the outputs change)."""
+        if self._busy_until is not None and self._clock() >= self._busy_until:
+            self._busy_until = None
+        if self._wanted is not None and self._busy_until is None:
             for device in self.backend.outputs():
                 if device.id == self._wanted[0]:
                     return device, False
         return self.backend.default_output(), self._wanted is not None
 
     def _note_fallback(self, fallback, device):
-        """Say it once when the chosen output is missing and another plays meanwhile, and once when it is back."""
+        """Say it once when the chosen output is missing (or refused to open) and another plays meanwhile, and once
+        when it is back."""
         if fallback and not self._fallback:
-            self._log(f'The chosen sound output {self._wanted[1]} is not connected; using {device.name} meanwhile.')
-            self.notify('note', (texts.CHOSEN_MISSING.format(name=self._wanted[1], using=device.name), True))
+            busy = self._busy_until is not None
+            self._log(f'The chosen sound output {self._wanted[1]} is {"busy" if busy else "not connected"}; '
+                      f'using {device.name} meanwhile.')
+            words = texts.CHOSEN_BUSY if busy else texts.CHOSEN_MISSING
+            self.notify('note', (words.format(name=self._wanted[1], using=device.name), True))
         elif not fallback and self._fallback and self._wanted is not None:
             self._log(f'The chosen sound output {self._wanted[1]} is back.')
             self.notify('note', (texts.CHOSEN_BACK.format(name=self._wanted[1]), False))
@@ -476,23 +487,35 @@ class Feeder:
         self._close_sink()
         self._set_state(CONNECTING)           # a Bluetooth output can take ~2 s to open
         self.notify('device', device.name)
-        sink = None
-        for fmt in self._formats(device):
-            buffer_bytes = fmt.bytes_per_second * self._buffer_ms // 1000
-            buffer_bytes -= buffer_bytes % fmt.frame_bytes
-            try:
-                sink = self.backend.open(device, fmt, buffer_bytes)
-                break
-            except MultitoolError as error:
-                self._log(f'{device.name} refused {describe(fmt)}: {error}')
-        if sink is None:
-            raise NoSoundOutput(texts.OUTPUT_COULD_NOT_OPEN.format(name=device.name))
+        try:
+            sink, fmt = self._open(device)
+        except NoSoundOutput:
+            # the chosen output is there but will not open (another app may hold it alone): the default stands in,
+            # as for a missing one; the chosen one is tried again later (BUSY_RETRY) or when the outputs change
+            default = self.backend.default_output() if self._wanted is not None and not fallback else None
+            if default is None or default.id == device.id:
+                raise
+            self._busy_until = self._clock() + BUSY_RETRY
+            device, fallback = default, True
+            self.notify('device', device.name)
+            sink, fmt = self._open(device)
         sink.set_volume(self._volume)
         self._sink, self._device, self._format = sink, device, fmt
         startlog.note('sound output open')
         self._log(f'Sound output: {device.name}, {describe(fmt)}.')
         self.notify('format', fmt)
         self._note_fallback(fallback, device)       # after "Connecting to …", so the page shows it last
+
+    def _open(self, device):
+        """A sink on this output in the best format it takes: (sink, format). Raises NoSoundOutput if it takes none."""
+        for fmt in self._formats(device):
+            buffer_bytes = fmt.bytes_per_second * self._buffer_ms // 1000
+            buffer_bytes -= buffer_bytes % fmt.frame_bytes
+            try:
+                return self.backend.open(device, fmt, buffer_bytes), fmt
+            except MultitoolError as error:
+                self._log(f'{device.name} refused {describe(fmt)}: {error}')
+        raise NoSoundOutput(texts.OUTPUT_COULD_NOT_OPEN.format(name=device.name))
 
     def _begin(self, start, keep_state=False):
         """Start decoding at ``start`` seconds into the open sink."""

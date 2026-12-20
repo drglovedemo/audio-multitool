@@ -92,7 +92,9 @@ NOT_RESPONDING = ('The sound output “{name}” stopped working. Playback is pa
 EMPTY = '“{name}” could not be played: it has no sound in it.'
 CHOSEN_MISSING = ('The sound output “{name}” is not connected, so the Player uses “{using}” for now. It goes back to '
                   '“{name}” when it is connected again.')
-CHOSEN_BACK = '“{name}” is connected again: the Player plays there.'
+CHOSEN_BUSY = ('The sound output “{name}” could not be opened (another app may be using it on its own), so the Player '
+               'uses “{using}” for now and tries “{name}” again later.')
+CHOSEN_BACK = 'The Player plays on “{name}” again.'
 OUTPUT_NAME = 'Sound output'
 OUTPUT_TIP = 'Sound output: {name}. Click to choose where the Player plays (the computer\'s sound stays where it is).'
 OUTPUT_DEFAULT = 'Follow the {system} default'
@@ -115,6 +117,10 @@ OWN_PRESETS = 'Your presets'               # the menu's heading over the owner's
 SAVE_PRESET = 'Save as preset…'
 RENAME_PRESET = 'Rename “{name}”…'
 DELETE_PRESET = 'Delete “{name}”'
+PRESET_MORE = 'Your presets: save, rename, delete'
+PRESET_MORE_TIP = 'Save the sliders as one of your presets, or rename or delete one of yours.'
+RENAME_PRESET_NONE = 'Rename preset…'
+DELETE_PRESET_NONE = 'Delete preset'
 OWN_PRESET_TIP = 'Your own preset: brings back its bands and their levels.'
 SAVE_PRESET_TITLE = 'Save equalizer preset'
 SAVE_PRESET_LABEL = ('Name for the sliders as they are now (their bands too). Using the name of one of your presets '

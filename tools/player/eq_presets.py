@@ -78,8 +78,9 @@ def preset_for(gains, freqs=BANDS) -> str:
 
 def check_name(text: str, shown: bool = True) -> str:
     """The name typed for one of the owner's presets, spaces tidied. Raises ValueError with a sentence for the owner when
-    it is empty, too long, or the name of a built-in preset (in English, and with ``shown`` as the menu shows it in the
-    language in use; loading leaves that out, so switching the language never drops a saved preset)."""
+    it is empty, too long, or the name of a built-in preset (in English, and with ``shown`` as the menu shows it in any
+    of the app's languages, so switching the language never shows two entries with one name; loading leaves that out,
+    so a saved preset is never dropped)."""
     name = ' '.join(str(text).split())
     if not name:
         raise ValueError(texts.NAME_EMPTY)
@@ -87,10 +88,22 @@ def check_name(text: str, shown: bool = True) -> str:
         raise ValueError(texts.NAME_TOO_LONG.format(count=MAX_NAME))
     built_in = {n.casefold() for n in (*PRESETS, CUSTOM)}
     if shown:
-        built_in |= {texts.PRESET_NAMES.get(n, n).casefold() for n in (*PRESETS, CUSTOM)}
+        built_in |= {shown_name.casefold() for names in _shown_names() for shown_name in names.values()}
     if name.casefold() in built_in:
         raise ValueError(texts.NAME_BUILT_IN.format(name=name))
     return name
+
+
+def _shown_names() -> list[dict]:
+    """The built-in presets' names in every language the app has (English and the translations)."""
+    from core import language
+    names = [language.english(texts.__name__).get('PRESET_NAMES', {}), texts.PRESET_NAMES]
+    for code in language.LANGUAGES:
+        if code != language.ENGLISH:
+            module = language.translation(texts.__name__, code)
+            if module is not None:
+                names.append(getattr(module, 'PRESET_NAMES', {}))
+    return names
 
 
 def own_preset_for(gains, freqs, own) -> str | None:

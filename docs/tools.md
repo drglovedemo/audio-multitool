@@ -520,7 +520,10 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   output if `outputs()` lists it, else the default (a stand-in); `_ensure_sink` and `_check_device` use it, so a chosen
   output ignores default changes, a missing one plays on the default with one `note` event (`CHOSEN_MISSING`, a warning
   in the status line), and when it returns playback moves back at the same place (`CHOSEN_BACK`). The choice is only
-  changed by the owner. `_do_output`: playing → `_reopen` there (the gap is the sink restart); paused → the sink is let
+  changed by the owner. A chosen output that is listed but refuses to open (another app holds it alone) is treated the
+  same way (`CHOSEN_BUSY`) and skipped for `BUSY_RETRY` (60 s) or until the outputs change, so each new song does not
+  knock on it again. Not checked: whether macOS keeps a device's id across reconnects and restarts (docs/OWNER-CHECKS.md).
+  `_do_output`: playing → `_reopen` there (the gap is the sink restart); paused → the sink is let
   go, the place kept, and the next Play opens the chosen output; stopped → the next Play opens it. With no choice nothing
   is listed and the default is followed exactly as before.
 - **Recovering a broken or stuck output (V3.7):** `sink.state()` / `sink.error()` are polled in `tick` (PySide6 6.12 cannot
@@ -712,11 +715,14 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **The owner's own EQ presets (v.8.8.0):** `eq_custom` = `[{'name', 'bands': [[Hz, dB], …]}]`, read by `logic.custom_presets()`
   (always valid: entries with a damaged name or bands, a built-in's English name, a repeated name (case ignored) or past the
   50th are left out; the rest load) and written by `save_custom_presets()`. Each keeps its own band frequencies, so choosing it
-  brings back non-standard bands. In the menu (`EqPanel._fill_presets`): the built-in presets, Custom when nothing matches, a
-  greyed "Your presets" heading with the owner's presets, then the commands Save as preset… and, while one of theirs is
-  chosen, Rename / Delete (item data `own:<name>`, `+save`, `+rename`, `+delete`). A built-in match is named before an own
-  one. Names: `eq_presets.check_name` (1-40 characters, never a built-in's name in English or as shown); saving under one of
-  the owner's names replaces it; a refused name asks again with the reason. The questions are `ask_name` (QInputDialog) and
+  brings back non-standard bands. In the list (`EqPanel._fill_presets`): the built-in presets, Custom when nothing matches,
+  then a greyed "Your presets" heading with the owner's presets (item data `own:<name>`). The commands are in a "⋯" menu
+  beside the list (`preset_more`, `preset_command`: Save as preset…, Rename / Delete for the owner's preset shown, greyed
+  for a built-in), never in the list, where the wheel or arrow keys would reach them (review of v.8.8.0). The name shown:
+  the owner's preset last chosen or saved if it still matches (so one with a built-in's levels stays reachable), then a
+  built-in, then another own preset. Names: `eq_presets.check_name` (1-40 characters, never a built-in's name in English or
+  in any translation); saving under one of the owner's names replaces it; a refused name asks again with the reason;
+  names are shown as plain text (a "&" in a menu is doubled). The questions are `ask_name` (QInputDialog) and
   `ask_delete` (QMessageBox), both opened without waiting; tests replace them. The panel only sends `presets_changed`; the
   page stores the list.
 - **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the

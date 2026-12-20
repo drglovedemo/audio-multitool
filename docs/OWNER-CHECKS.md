@@ -296,3 +296,22 @@ rechecks with the new look and after any new device or macOS/Windows update.
   Mac the title bar and system dialogs follow the chosen look (Qt 6.8+ is told the scheme). Tell Claude exactly what stays
   light on your computers.
 - [ ] **Restart.** Quit and start again in Dark; the first screen must already be dark (no light flash).
+
+---
+
+## v.8.8.0 Player: own sound output and own EQ presets
+
+- [ ] **Player on other speakers while gaming (Windows).** Windows output = headphones. In the Player click the speaker
+  next to the volume and choose your speakers or interface. Good: the music moves there at once, at the same place in
+  the song, while game and system sounds stay on the headphones. Restart the app: the choice is still ticked and the
+  first song plays there.
+- [ ] **Unplug and plug back.** With a USB interface or Bluetooth speaker chosen, unplug it while music plays. Good: the
+  music carries on from the Windows default with a note in the status line; plug it back in and the music moves back
+  by itself. Tell Claude if it stops instead, or never moves back.
+- [ ] **Busy output.** If another app uses the chosen output on its own (exclusive mode in a DAW), the Player should
+  play on the default and say so, and try your output again a minute later or when a device is plugged in.
+- [ ] **Mac: is the chosen output remembered?** Choose AirPods or a USB output on the MacBook, then disconnect and
+  reconnect it, and quit and restart the app. Good: it is still ticked and used. Untested by Claude (it depends on
+  whether macOS keeps the same device id); if the tick is lost, tell Claude.
+- [ ] **Your EQ presets.** Set some sliders (and bands), "⋯" beside the preset list → Save as preset…, name it. Good: it
+  appears under "Your presets"; choosing it brings the bands back; "⋯" offers Rename and Delete for it.

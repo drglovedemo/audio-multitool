@@ -83,7 +83,9 @@ NOT_RESPONDING = ('La salida de sonido “{name}” dejó de funcionar. La repro
 EMPTY = '“{name}” no se pudo reproducir: no tiene sonido.'
 CHOSEN_MISSING = ('La salida de sonido “{name}” no está conectada, así que el Reproductor usa “{using}” por ahora. '
                   'Vuelve a “{name}” cuando se conecte de nuevo.')
-CHOSEN_BACK = '“{name}” se conectó de nuevo: el Reproductor suena ahí.'
+CHOSEN_BUSY = ('No se pudo abrir la salida de sonido “{name}” (puede que otra app la use sola), así que el Reproductor '
+               'usa “{using}” por ahora y vuelve a intentar con “{name}” más tarde.')
+CHOSEN_BACK = 'El Reproductor vuelve a sonar en “{name}”.'
 OUTPUT_NAME = 'Salida de sonido'
 OUTPUT_TIP = ('Salida de sonido: {name}. Haz clic para elegir dónde suena el Reproductor (el sonido de la computadora '
               'se queda donde está).')
@@ -108,6 +110,10 @@ OWN_PRESETS = 'Tus preajustes'
 SAVE_PRESET = 'Guardar como preajuste…'
 RENAME_PRESET = 'Cambiar el nombre de “{name}”…'
 DELETE_PRESET = 'Eliminar “{name}”'
+PRESET_MORE = 'Tus preajustes: guardar, cambiar nombre, eliminar'
+PRESET_MORE_TIP = 'Guarda los controles como uno de tus preajustes, o cambia el nombre de uno tuyo o elimínalo.'
+RENAME_PRESET_NONE = 'Cambiar el nombre del preajuste…'
+DELETE_PRESET_NONE = 'Eliminar preajuste'
 OWN_PRESET_TIP = 'Tu propio preajuste: recupera sus bandas y sus niveles.'
 SAVE_PRESET_TITLE = 'Guardar preajuste del ecualizador'
 SAVE_PRESET_LABEL = ('Nombre para los controles tal como están ahora (también sus bandas). Si usas el nombre de uno de '
