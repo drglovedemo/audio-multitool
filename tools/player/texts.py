@@ -90,6 +90,19 @@ DISCONNECTED = ('The sound output “{name}” was disconnected and no other one
 NOT_RESPONDING = ('The sound output “{name}” stopped working. Playback is paused: press Play to try again, or choose '
                   'another output in your computer\'s sound settings.')
 EMPTY = '“{name}” could not be played: it has no sound in it.'
+CHOSEN_MISSING = ('The sound output “{name}” is not connected, so the Player uses “{using}” for now. It goes back to '
+                  '“{name}” when it is connected again.')
+CHOSEN_BUSY = ('The sound output “{name}” could not be opened (another app may be using it on its own), so the Player '
+               'uses “{using}” for now and tries “{name}” again later.')
+CHOSEN_BACK = 'The Player plays on “{name}” again.'
+OUTPUT_NAME = 'Sound output'
+OUTPUT_TIP = 'Sound output: {name}. Click to choose where the Player plays (the computer\'s sound stays where it is).'
+OUTPUT_DEFAULT = 'Follow the {system} default'
+OUTPUT_DEFAULT_SHORT = 'the {system} default'
+OUTPUT_MISSING = '{name} (not connected)'
+OUTPUT_LOOKING = 'Looking for sound outputs…'
+OUTPUT_CHOSEN = 'The Player now plays on “{name}”.'
+OUTPUT_CHOSEN_DEFAULT = 'The Player now follows the {system} default output.'
 OUTPUT_COULD_NOT_OPEN = ('The sound output “{name}” could not be opened. Choose another output in your computer\'s '
                          'sound settings, then press Play again.')
 
@@ -97,9 +110,35 @@ OUTPUT_COULD_NOT_OPEN = ('The sound output “{name}” could not be opened. Cho
 EQ_NAME = 'Equalizer'
 EQ_TIP = 'Turn the equalizer on or off. The sliders keep their places.'
 PRESET_NAME = 'Equalizer preset'
-PRESET_TIP = 'Ready-made slider settings. Moving a slider by hand changes this to Custom.'
+PRESET_TIP = 'Ready-made slider settings and your own. Moving a slider by hand changes this to Custom.'
 PRESET_NAMES = {'Flat': 'Flat', 'Bass boost': 'Bass boost', 'Bass cut': 'Bass cut', 'Vocal': 'Vocal',
                 'Treble boost': 'Treble boost', 'Loudness': 'Loudness', 'Custom': 'Custom'}
+OWN_PRESETS = 'Your presets'               # the menu's heading over the owner's own presets
+SAVE_PRESET = 'Save as preset…'
+RENAME_PRESET = 'Rename “{name}”…'
+DELETE_PRESET = 'Delete “{name}”'
+PRESET_MORE = 'Your presets: save, rename, delete'
+PRESET_MORE_TIP = 'Save the sliders as one of your presets, or rename or delete one of yours.'
+RENAME_PRESET_NONE = 'Rename preset…'
+DELETE_PRESET_NONE = 'Delete preset'
+OWN_PRESET_TIP = 'Your own preset: brings back its bands and their levels.'
+SAVE_PRESET_TITLE = 'Save equalizer preset'
+SAVE_PRESET_LABEL = ('Name for the sliders as they are now (their bands too). Using the name of one of your presets '
+                     'replaces it.')
+RENAME_PRESET_TITLE = 'Rename preset'
+RENAME_PRESET_LABEL = 'New name for “{name}”:'
+SAVE_BUTTON = 'Save'
+RENAME_BUTTON = 'Rename'
+CANCEL = 'Cancel'
+DELETE_PRESET_QUESTION = 'Delete your preset “{name}”?'
+DELETE_PRESET_INFO = 'The sliders stay as they are. The built-in presets stay too.'
+DELETE_BUTTON = 'Delete'
+KEEP_BUTTON = 'Keep it'
+NAME_EMPTY = 'Type a name.'
+NAME_TOO_LONG = 'Use at most {count} characters.'
+NAME_BUILT_IN = '“{name}” is a built-in preset. Choose another name.'
+NAME_TAKEN = 'You already have a preset called “{name}”. Choose another name.'
+PRESETS_FULL = 'You have {count} presets, the most there can be. Delete one first, or use the name of one to replace it.'
 ADJUST = 'Adjust bands'
 ADJUST_TIP = 'Show or hide the sliders. The equalizer works either way.'
 LIMITER = 'Limiter'

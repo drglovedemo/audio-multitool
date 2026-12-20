@@ -81,6 +81,20 @@ NOT_RESPONDING = ('La salida de sonido “{name}” dejó de funcionar. La repro
                   'Reproducir para intentarlo otra vez, o elige otra salida en la configuración de sonido de tu '
                   'computadora.')
 EMPTY = '“{name}” no se pudo reproducir: no tiene sonido.'
+CHOSEN_MISSING = ('La salida de sonido “{name}” no está conectada, así que el Reproductor usa “{using}” por ahora. '
+                  'Vuelve a “{name}” cuando se conecte de nuevo.')
+CHOSEN_BUSY = ('No se pudo abrir la salida de sonido “{name}” (puede que otra app la use sola), así que el Reproductor '
+               'usa “{using}” por ahora y vuelve a intentar con “{name}” más tarde.')
+CHOSEN_BACK = 'El Reproductor vuelve a sonar en “{name}”.'
+OUTPUT_NAME = 'Salida de sonido'
+OUTPUT_TIP = ('Salida de sonido: {name}. Haz clic para elegir dónde suena el Reproductor (el sonido de la computadora '
+              'se queda donde está).')
+OUTPUT_DEFAULT = 'Seguir la predeterminada de {system}'
+OUTPUT_DEFAULT_SHORT = 'la predeterminada de {system}'
+OUTPUT_MISSING = '{name} (no conectada)'
+OUTPUT_LOOKING = 'Buscando salidas de sonido…'
+OUTPUT_CHOSEN = 'El Reproductor ahora suena en “{name}”.'
+OUTPUT_CHOSEN_DEFAULT = 'El Reproductor ahora sigue la salida predeterminada de {system}.'
 OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Elige otra salida en la configuración de '
                          'sonido de tu computadora y vuelve a presionar Reproducir.')
 
@@ -88,9 +102,37 @@ OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Eli
 EQ_NAME = 'Ecualizador'
 EQ_TIP = 'Enciende o apaga el ecualizador. Los controles deslizantes conservan su lugar.'
 PRESET_NAME = 'Preajuste del ecualizador'
-PRESET_TIP = ('Ajustes listos de los controles deslizantes. Si mueves uno a mano, esto cambia a Personalizado.')
+PRESET_TIP = ('Ajustes listos de los controles deslizantes, y los tuyos. Si mueves uno a mano, esto cambia a '
+              'Personalizado.')
 PRESET_NAMES = {'Flat': 'Plano', 'Bass boost': 'Más graves', 'Bass cut': 'Menos graves', 'Vocal': 'Voz',
                 'Treble boost': 'Más agudos', 'Loudness': 'Sonoridad', 'Custom': 'Personalizado'}
+OWN_PRESETS = 'Tus preajustes'
+SAVE_PRESET = 'Guardar como preajuste…'
+RENAME_PRESET = 'Cambiar el nombre de “{name}”…'
+DELETE_PRESET = 'Eliminar “{name}”'
+PRESET_MORE = 'Tus preajustes: guardar, cambiar nombre, eliminar'
+PRESET_MORE_TIP = 'Guarda los controles como uno de tus preajustes, o cambia el nombre de uno tuyo o elimínalo.'
+RENAME_PRESET_NONE = 'Cambiar el nombre del preajuste…'
+DELETE_PRESET_NONE = 'Eliminar preajuste'
+OWN_PRESET_TIP = 'Tu propio preajuste: recupera sus bandas y sus niveles.'
+SAVE_PRESET_TITLE = 'Guardar preajuste del ecualizador'
+SAVE_PRESET_LABEL = ('Nombre para los controles tal como están ahora (también sus bandas). Si usas el nombre de uno de '
+                     'tus preajustes, lo reemplaza.')
+RENAME_PRESET_TITLE = 'Cambiar el nombre del preajuste'
+RENAME_PRESET_LABEL = 'Nuevo nombre para “{name}”:'
+SAVE_BUTTON = 'Guardar'
+RENAME_BUTTON = 'Cambiar nombre'
+CANCEL = 'Cancelar'
+DELETE_PRESET_QUESTION = '¿Eliminar tu preajuste “{name}”?'
+DELETE_PRESET_INFO = 'Los controles se quedan como están. Los preajustes incluidos también se quedan.'
+DELETE_BUTTON = 'Eliminar'
+KEEP_BUTTON = 'Conservarlo'
+NAME_EMPTY = 'Escribe un nombre.'
+NAME_TOO_LONG = 'Usa como máximo {count} caracteres.'
+NAME_BUILT_IN = '“{name}” es un preajuste incluido. Elige otro nombre.'
+NAME_TAKEN = 'Ya tienes un preajuste llamado “{name}”. Elige otro nombre.'
+PRESETS_FULL = ('Tienes {count} preajustes, el máximo posible. Elimina uno primero, o usa el nombre de uno para '
+                'reemplazarlo.')
 ADJUST = 'Ajustar bandas'
 ADJUST_TIP = 'Muestra u oculta los controles deslizantes. El ecualizador funciona de las dos formas.'
 LIMITER = 'Limitador'

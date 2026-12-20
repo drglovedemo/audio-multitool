@@ -8,14 +8,15 @@ and what happens arrives here as signals.
 from __future__ import annotations
 
 import os
+import sys
 import threading
 from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageReader
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea, QSlider,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
+                               QSlider, QVBoxLayout, QWidget)
 
 from core import icons, media, motion, startlog, tags, theme
 from core.folders import folder_title, natural_key
@@ -244,8 +245,16 @@ class PlayerTab(QWidget):
         volume.setSpacing(8)
         volume.addStretch()
         transport.addLayout(volume, 1)
-        self.volume_icon = QLabel()
-        self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
+        # the speaker before the volume chooses the Player's own sound output (v.8.8.0)
+        self.output_button = button('', self._show_outputs, 'icon')
+        self.output_button.setAccessibleName(texts.OUTPUT_NAME)
+        self.output_button.setFixedSize(look.KEY, look.KEY)
+        self.output_button.setIconSize(QSize(16, 16))
+        self.output_button.setIcon(QIcon(icons.line_icon('speaker', theme.DIM, 16)))
+        self._output_choice = logic.output_choice()     # (id, name), or None: the system default
+        self._outputs = None                            # [(id, name)] once the sound thread has listed them
+        self.outputs_menu = None
+        self._update_output_tip()
         self.volume_slider = VolumeSlider()
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setFixedWidth(110)
@@ -253,7 +262,7 @@ class PlayerTab(QWidget):
         self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
-        volume.addWidget(self.volume_icon)
+        volume.addWidget(self.output_button)
         volume.addWidget(self.volume_slider)
         layout.addLayout(transport)
 
@@ -279,8 +288,9 @@ class PlayerTab(QWidget):
         # equalizer
         remembered = logic.eq_options()
         self.eq_panel = EqPanel(remembered['gains'], remembered['on'], freqs=remembered['freqs'],
-                                limiter=remembered['limiter'])
+                                limiter=remembered['limiter'], own_presets=logic.custom_presets())
         self.eq_panel.changed.connect(self._eq_changed)
+        self.eq_panel.presets_changed.connect(logic.save_custom_presets)      # the owner's own presets (v.8.8.0)
         layout.addWidget(self.eq_panel)
 
         # the list
@@ -319,7 +329,7 @@ class PlayerTab(QWidget):
         from .levels import forget_icons
         forget_icons()
         self.setStyleSheet(look.page_sheet())
-        self.volume_icon.setPixmap(icons.line_icon('speaker', theme.DIM, 16))
+        self.output_button.setIcon(QIcon(icons.line_icon('speaker', theme.DIM, 16)))
         for widget in (self.previous_button, self.next_button):
             widget.setIcon(icon(widget.property('icon_name'), theme.DIM, look.ICON))
         self._update_buttons()
@@ -665,6 +675,11 @@ class PlayerTab(QWidget):
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
             self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
+            self.audio.outputs_listed.connect(self._outputs_listed)
+            self.audio.note.connect(self._output_note)
+            if self._output_choice is not None:
+                self.audio.set_output(*self._output_choice)     # before the first Play: commands keep their order
+            self.audio.list_outputs()                           # on the sound thread; the menu uses the answer
             self.audio.set_volume(self.volume_slider.value() / 100)
             self._send_eq()
             QApplication.instance().aboutToQuit.connect(self.shutdown)
@@ -776,6 +791,64 @@ class PlayerTab(QWidget):
     def _device_changed(self, name: str):
         if self.state == 'connecting':
             self._say(texts.CONNECTING_TO.format(name=name))
+
+    # ----- the Player's own sound output (v.8.8.0) -----
+    @staticmethod
+    def _system() -> str:
+        return 'macOS' if sys.platform == 'darwin' else 'Windows'
+
+    def _update_output_tip(self):
+        name = (self._output_choice[1] if self._output_choice is not None
+                else texts.OUTPUT_DEFAULT_SHORT.format(system=self._system()))
+        self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
+
+    def _show_outputs(self):
+        """The speaker: a menu with "Follow the Windows default" and every output the sound thread listed (a chosen one
+        that is not connected stays in it, ticked). The list is asked for again, so a newly connected output shows up."""
+        audio = self._ensure_output()
+        audio.list_outputs()
+        if self.outputs_menu is None:
+            self.outputs_menu = QMenu(self)
+        self._fill_outputs_menu()
+        self.outputs_menu.popup(self.output_button.mapToGlobal(self.output_button.rect().bottomLeft()))
+
+    def _fill_outputs_menu(self):
+        menu = self.outputs_menu
+        menu.clear()
+        chosen = self._output_choice[0] if self._output_choice is not None else None
+        follow = menu.addAction(texts.OUTPUT_DEFAULT.format(system=self._system()))
+        follow.setCheckable(True)
+        follow.setChecked(chosen is None)
+        follow.triggered.connect(lambda: self.choose_output(None))
+        menu.addSeparator()
+        if self._outputs is None:
+            menu.addAction(texts.OUTPUT_LOOKING).setEnabled(False)
+        listed = list(self._outputs or [])
+        if chosen is not None and all(device_id != chosen for device_id, _ in listed):
+            listed.append((chosen, texts.OUTPUT_MISSING.format(name=self._output_choice[1])))
+        for device_id, name in listed:
+            action = menu.addAction(name.replace('&', '&&'))           # "Bang & Olufsen": "&" is not a shortcut key
+            action.setCheckable(True)
+            action.setChecked(device_id == chosen)
+            real = self._output_choice[1] if device_id == chosen else name
+            action.triggered.connect(lambda _checked=False, i=device_id, n=real: self.choose_output(i, n))
+
+    def _outputs_listed(self, outputs):
+        self._outputs = [(bytes(device_id), str(name)) for device_id, name in outputs]
+        if self.outputs_menu is not None and self.outputs_menu.isVisible():
+            self._fill_outputs_menu()
+
+    def choose_output(self, device_id, name: str = ''):
+        """Play on this output from now on (``device_id`` None: follow the system default). Remembered."""
+        self._output_choice = (bytes(device_id), name) if device_id else None
+        logic.save_output_choice(device_id, name)
+        self._ensure_output().set_output(device_id, name)
+        self._update_output_tip()
+        self._say(texts.OUTPUT_CHOSEN.format(name=name) if device_id
+                  else texts.OUTPUT_CHOSEN_DEFAULT.format(system=self._system()))
+
+    def _output_note(self, text: str, warning: bool):
+        self._say(text, error=warning)
 
     def _position_changed(self, seconds: float):
         if not self.seek_slider.isSliderDown():

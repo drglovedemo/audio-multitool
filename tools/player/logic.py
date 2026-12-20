@@ -16,7 +16,7 @@ from core import media, parallel, settings, tags
 from core.errors import MultitoolError
 
 from . import texts
-from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MIN_BANDS, MIN_FREQ
+from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MAX_OWN, MIN_BANDS, MIN_FREQ, check_name
 
 REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 'off', 'all', 'one'
 REPEAT_MODES = (REPEAT_OFF, REPEAT_ALL, REPEAT_ONE)
@@ -87,6 +87,23 @@ def save_options(**values):
     settings.current().update_section('player', **values)
 
 
+def output_choice() -> tuple[bytes, str] | None:
+    """The sound output the owner chose for the Player (v.8.8.0): (device id, name), or None to follow the system
+    default. Stored as ``output`` = {'id': hex, 'name': …}; anything damaged means the default."""
+    saved = settings.current().section('player', {'output': None})['output']
+    if not isinstance(saved, dict) or not isinstance(saved.get('id'), str) or not isinstance(saved.get('name'), str):
+        return None
+    try:
+        device_id = bytes.fromhex(saved['id'])
+    except ValueError:
+        return None
+    return (device_id, saved['name'][:200]) if device_id and len(device_id) <= 1024 else None
+
+
+def save_output_choice(device_id: bytes | None, name: str = '') -> None:
+    save_options(output={'id': bytes(device_id).hex(), 'name': str(name)} if device_id else None)
+
+
 EQ_DEFAULTS = {'eq_on': True, 'eq_gains': [0] * len(BANDS), 'eq_bands': None, 'eq_limiter': True}
 
 
@@ -143,6 +160,36 @@ def save_eq(on: bool, gains, freqs=BANDS, limiter: bool = True) -> None:
     if tuple(int(f) for f in freqs) == BANDS:
         values['eq_gains'] = [int(g) for g in gains]
     save_options(**values)
+
+
+def custom_presets() -> list[dict]:
+    """The owner's own equalizer presets (v.8.8.0), always valid: ``[{'name', 'freqs', 'gains'}]`` in the order saved.
+    Stored in the Player settings as ``eq_custom``: ``[{'name': …, 'bands': [[Hz, dB], …]}]``. An entry that is damaged,
+    has no usable name or bands, is named like a built-in preset or like an earlier entry, or is past the 50th is left
+    out (the rest still load)."""
+    saved = settings.current().section('player', {'eq_custom': []})['eq_custom']
+    presets, seen = [], set()
+    for entry in saved if isinstance(saved, list) else []:
+        if len(presets) >= MAX_OWN:
+            break
+        if not isinstance(entry, dict) or not isinstance(entry.get('name'), str):
+            continue
+        try:
+            name = check_name(entry['name'], shown=False)
+        except ValueError:
+            continue
+        bands = _saved_bands(entry.get('bands'))
+        if bands is None or name.casefold() in seen:
+            continue
+        seen.add(name.casefold())
+        presets.append({'name': name, 'freqs': bands[0], 'gains': bands[1]})
+    return presets
+
+
+def save_custom_presets(presets) -> None:
+    """Remember the owner's own equalizer presets (see ``custom_presets``)."""
+    save_options(eq_custom=[{'name': str(p['name']), 'bands': [[int(f), int(g)] for f, g in zip(p['freqs'], p['gains'])]}
+                            for p in presets])
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:

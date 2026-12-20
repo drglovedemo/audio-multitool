@@ -10,22 +10,30 @@ a bar going up and a cut as a bar going down. The handle is a mixing desk's fade
 with an outline and a dark index line, like the app's other sliders' handles, ringed in teal with the keyboard focus.
 The dB value sits above each slider (Red Hat Mono, so the numbers line up) and the frequency below it. Off dims the
 sliders but they stay usable. No new colours: everything comes from ``theme.PALETTE``.
+
+The owner's own presets (v.8.8.0) sit in the same list under a "Your presets" heading, after the built-in ones. Save as
+preset…, Rename and Delete are in a small "⋯" menu beside the list (not in the list itself, where the mouse wheel or the
+arrow keys could land on them). The panel only keeps the presets; it sends every change out through ``presets_changed``
+and the page stores it (``logic``).
 """
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QLineEdit, QMessageBox, QScrollArea, QSizePolicy, QSlider,
-                               QStyle, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+                               QMessageBox, QScrollArea, QSizePolicy, QSlider, QStyle, QVBoxLayout, QWidget)
 
 from core import motion, theme
 from core.flow import FlowRow
-from core.widgets import FoldButton, Switch, button, label, set_role
+from core.widgets import FoldButton, Switch, button, label, set_icon, set_role
 
 from . import texts
-from .eq_presets import (BANDS, CUSTOM, MAX_BANDS, MAX_GAIN, MIN_BANDS, PRESETS, free_frequency,
-                         frequency_name, frequency_short, interpolate, parse_frequency, preset_for, preset_gains,
-                         usable_on)
+from .eq_presets import (BANDS, CUSTOM, MAX_BANDS, MAX_GAIN, MAX_OWN, MIN_BANDS, PRESETS, check_name, free_frequency,
+                         frequency_name, frequency_short, interpolate, own_preset_for, parse_frequency, preset_for,
+                         preset_gains, usable_on)
+
+OWN = 'own:'                        # item data of one of the owner's presets: OWN + its name
+SAVE, RENAME, DELETE = 'save', 'rename', 'delete'       # the "⋯" menu's commands (action data)
 
 SLIDER_HEIGHT = 96                  # the height it likes
 SLIDER_MIN = 56
@@ -203,9 +211,13 @@ class EqPanel(QWidget):
     ``set_state``); ``gains`` is a list of whole dB values, one per band, low to high (``freqs()`` gives the bands'
     frequencies and ``limiter()`` whether the limiter is on)."""
     changed = Signal(object, bool)
+    presets_changed = Signal(object)        # the owner's presets after a save, rename or delete: [{'name', 'freqs', 'gains'}]
 
-    def __init__(self, gains=None, on: bool = True, parent=None, *, freqs=None, limiter: bool = True):
+    def __init__(self, gains=None, on: bool = True, parent=None, *, freqs=None, limiter: bool = True, own_presets=()):
         super().__init__(parent)
+        self._own = [dict(p, freqs=list(p['freqs']), gains=list(p['gains'])) for p in own_presets]
+        self._shown_key = None                      # what the preset menu was last filled for
+        self._preferred = None                      # the owner's preset last chosen or saved: named first when it matches
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
@@ -221,10 +233,13 @@ class EqPanel(QWidget):
         self.preset_box.setAccessibleName(texts.PRESET_NAME)
         self.preset_box.setToolTip(texts.PRESET_TIP)
         self.preset_box.setMinimumWidth(130)
-        for name in PRESETS:
-            self.preset_box.addItem(texts.PRESET_NAMES.get(name, name), name)     # the English name is the key
         self.preset_box.activated.connect(self._preset_chosen)
         header.addWidget(self.preset_box)
+        self.preset_more = button('', self._show_preset_menu, 'icon', texts.PRESET_MORE_TIP)
+        set_icon(self.preset_more, 'more')
+        self.preset_more.setAccessibleName(texts.PRESET_MORE)
+        self.preset_menu = QMenu(self)
+        header.addWidget(self.preset_more)
         self.toggle_button = FoldButton(texts.ADJUST, self.toggle_sliders, texts.ADJUST_TIP)
         header.addWidget(self.toggle_button)
         self.limiter_note = label(texts.LIMITER_NOTE, 'warning')        # on this row, so it shows with the sliders closed
@@ -377,15 +392,49 @@ class EqPanel(QWidget):
         slider.setAccessibleName(f'{frequency_text(freq, True)}, {gain_spoken(db)}')
         slider.setToolTip(f'{frequency_text(freq, True)}: {gain_text(db)} dB')
 
-    def _sync_preset(self):
-        """The preset menu names the preset the sliders match, or says Custom."""
-        name = preset_for(self.gains(), self._freqs)
-        custom = self.preset_box.findData(CUSTOM)
-        if name == CUSTOM and custom < 0:
-            self.preset_box.addItem(texts.PRESET_NAMES.get(CUSTOM, CUSTOM), CUSTOM)
-        elif name != CUSTOM and custom >= 0:
-            self.preset_box.removeItem(custom)
-        self.preset_box.setCurrentIndex(self.preset_box.findData(name))
+    def own_presets(self) -> list[dict]:
+        return [dict(p) for p in self._own]
+
+    def _preset_key(self) -> str:
+        """The menu entry the sliders match: the owner's preset last chosen or saved if it still matches, then a built-in
+        preset (so choosing Flat shows Flat even when one of the owner's presets is flat too), then another of the
+        owner's presets, else Custom."""
+        preferred = self._own_named(self._preferred) if self._preferred else None
+        if preferred is not None and own_preset_for(self.gains(), self._freqs, [preferred]) is not None:
+            return OWN + preferred['name']
+        built_in = preset_for(self.gains(), self._freqs)
+        if built_in != CUSTOM:
+            return built_in
+        own = own_preset_for(self.gains(), self._freqs, self._own)
+        return OWN + own if own is not None else CUSTOM
+
+    def _sync_preset(self, refill: bool = False):
+        """The preset menu names the preset the sliders match, or says Custom. It is filled again only when that
+        changes (or ``refill``: the owner's list changed), not at every slider step."""
+        key = self._preset_key()
+        if refill or key != self._shown_key:
+            self._fill_presets(key)
+
+    def _fill_presets(self, key: str):
+        """Built-in presets (the English name is the key), Custom when the sliders match none, then the owner's presets
+        under their heading."""
+        box = self.preset_box
+        box.blockSignals(True)
+        box.clear()
+        for name in PRESETS:
+            box.addItem(texts.PRESET_NAMES.get(name, name), name)
+        if key == CUSTOM:
+            box.addItem(texts.PRESET_NAMES.get(CUSTOM, CUSTOM), CUSTOM)
+        if self._own:
+            box.insertSeparator(box.count())
+            box.addItem(texts.OWN_PRESETS)
+            box.model().item(box.count() - 1).setEnabled(False)        # a heading, not a choice
+            for preset in self._own:
+                box.addItem(preset['name'], OWN + preset['name'])
+                box.setItemData(box.count() - 1, texts.OWN_PRESET_TIP, Qt.ItemDataRole.ToolTipRole)
+        box.setCurrentIndex(box.findData(key))
+        box.blockSignals(False)
+        self._shown_key = key
 
     def _dim(self, dimmed: bool):
         for slider in self.sliders:
@@ -506,8 +555,146 @@ class EqPanel(QWidget):
     def _preset_chosen(self, index: int):
         name = self.preset_box.itemData(index)
         if name in PRESETS:
+            self._preferred = None
             self._set_bands(self._freqs, preset_gains(name, self._freqs), glide=True)
             self._changed()
+            return
+        if isinstance(name, str) and name.startswith(OWN):
+            preset = self._own_named(name[len(OWN):])
+            if preset is not None:                          # its own bands and levels
+                self._preferred = preset['name']
+                self._say()
+                self._picked = None
+                self._set_bands(preset['freqs'], preset['gains'], glide=len(preset['freqs']) == len(self._freqs))
+                self._dim(not self.on())
+                self._changed()
+
+    # ----- the "⋯" menu: the owner's presets -----
+    def _show_preset_menu(self):
+        self._fill_preset_menu()
+        self.preset_menu.popup(self.preset_more.mapToGlobal(self.preset_more.rect().bottomLeft()))
+
+    def _fill_preset_menu(self):
+        """Save as preset…, then Rename and Delete for the owner's preset the list shows (greyed for a built-in one)."""
+        menu = self.preset_menu
+        menu.clear()
+        key = self._shown_key or self._preset_key()
+        chosen = key[len(OWN):] if key.startswith(OWN) else None
+        shown = chosen.replace('&', '&&') if chosen else None             # a "&" in a name is not a shortcut key
+        for command, words in ((SAVE, texts.SAVE_PRESET),
+                               (RENAME, texts.RENAME_PRESET.format(name=shown) if chosen else texts.RENAME_PRESET_NONE),
+                               (DELETE, texts.DELETE_PRESET.format(name=shown) if chosen else texts.DELETE_PRESET_NONE)):
+            action = menu.addAction(words)
+            action.setData(command)
+            action.setEnabled(command == SAVE or chosen is not None)
+            action.triggered.connect(lambda _checked=False, c=command: self.preset_command(c))
+            if command == SAVE:
+                menu.addSeparator()
+
+    def preset_command(self, name: str):
+        """Save as preset… (asks a name), or Rename / Delete the owner's preset the list shows."""
+        current = self._shown_key or self._preset_key()
+        chosen = current[len(OWN):] if current.startswith(OWN) else None
+        if name == SAVE:
+            self.ask_name(texts.SAVE_PRESET_TITLE, texts.SAVE_PRESET_LABEL, '', texts.SAVE_BUTTON, self.save_preset)
+        elif name == RENAME and chosen is not None:
+            self.ask_name(texts.RENAME_PRESET_TITLE, texts.RENAME_PRESET_LABEL.format(name=chosen), chosen,
+                          texts.RENAME_BUTTON, lambda typed: self.rename_preset(chosen, typed))
+        elif name == DELETE and chosen is not None:
+            self.ask_delete(chosen, lambda: self.delete_preset(chosen))
+
+    # ----- the owner's presets -----
+    def _own_named(self, name: str) -> dict | None:
+        return next((p for p in self._own if p['name'].casefold() == name.casefold()), None)
+
+    def save_preset(self, typed: str) -> bool:
+        """Keep the sliders as they are now (bands and levels) as one of the owner's presets, named ``typed``. The name
+        of one of their presets replaces that one. A name that cannot be used asks again, saying why. True if saved."""
+        try:
+            name = check_name(typed)
+            if self._own_named(name) is None and len(self._own) >= MAX_OWN:
+                raise ValueError(texts.PRESETS_FULL.format(count=MAX_OWN))
+        except ValueError as problem:
+            self.ask_name(texts.SAVE_PRESET_TITLE, f'{problem}\n\n{texts.SAVE_PRESET_LABEL}', typed, texts.SAVE_BUTTON,
+                          self.save_preset)
+            return False
+        preset = {'name': name, 'freqs': self.freqs(), 'gains': self.gains()}
+        old = self._own_named(name)
+        if old is not None:
+            self._own[self._own.index(old)] = preset
+        else:
+            self._own.append(preset)
+        self._preferred = name
+        self._own_changed()
+        return True
+
+    def rename_preset(self, old: str, typed: str) -> bool:
+        preset = self._own_named(old)
+        if preset is None:
+            return False
+        try:
+            name = check_name(typed)
+            other = self._own_named(name)
+            if other is not None and other is not preset:
+                raise ValueError(texts.NAME_TAKEN.format(name=other['name']))
+        except ValueError as problem:
+            self.ask_name(texts.RENAME_PRESET_TITLE, f'{problem}\n\n{texts.RENAME_PRESET_LABEL.format(name=old)}', typed,
+                          texts.RENAME_BUTTON, lambda again: self.rename_preset(old, again))
+            return False
+        if self._preferred is not None and self._preferred.casefold() == old.casefold():
+            self._preferred = name
+        preset['name'] = name
+        self._own_changed()
+        return True
+
+    def delete_preset(self, name: str) -> bool:
+        """Remove one of the owner's presets (the built-in ones cannot be). The sliders stay as they are."""
+        preset = self._own_named(name)
+        if preset is None:
+            return False
+        self._own.remove(preset)
+        if self._preferred is not None and self._preferred.casefold() == name.casefold():
+            self._preferred = None
+        self._own_changed()
+        return True
+
+    def _own_changed(self):
+        self._sync_preset(refill=True)
+        self.presets_changed.emit(self.own_presets())
+
+    def ask_name(self, title: str, prompt: str, text: str, ok: str, done):
+        """Ask for a preset's name; ``done(name)`` runs only on Save/Rename. Opens without waiting (tests replace this
+        method)."""
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setLabelText(prompt)
+        for words in dialog.findChildren(QLabel):
+            words.setTextFormat(Qt.TextFormat.PlainText)           # a name is shown as typed, never as markup
+        dialog.setTextValue(text)
+        dialog.setOkButtonText(ok)
+        dialog.setCancelButtonText(texts.CANCEL)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.textValueSelected.connect(done)
+        dialog.open()
+        self._name_dialog = dialog
+        return dialog
+
+    def ask_delete(self, name: str, yes):
+        """Ask before deleting one of the owner's presets; ``yes()`` runs only if they agree. Opens without waiting
+        (tests replace this method)."""
+        box = QMessageBox(QMessageBox.Icon.Question, texts.PRESET_NAME, texts.DELETE_PRESET_QUESTION.format(name=name),
+                          parent=self)
+        box.setTextFormat(Qt.TextFormat.PlainText)                  # a name is shown as typed, never as markup
+        box.setInformativeText(texts.DELETE_PRESET_INFO)
+        delete = box.addButton(texts.DELETE_BUTTON, QMessageBox.ButtonRole.DestructiveRole)
+        keep = box.addButton(texts.KEEP_BUTTON, QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(keep)
+        box.setEscapeButton(keep)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.finished.connect(lambda _result: box.clickedButton() is delete and yes())
+        box.open()
+        self._delete_box = box
+        return box
 
     def reset(self):
         self._set_bands(self._freqs, [0] * len(self._freqs), glide=True)

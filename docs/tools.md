@@ -489,7 +489,8 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.
 - **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
-  the `connecting` state covers): always the system's **default output**. `_formats` tries, best first: stereo before mono;
+  the `connecting` state covers): the system's **default output**, or the one the owner chose (see "The Player's own
+  output" below). `_formats` tries, best first: stereo before mono;
   the device's **own sample rate** (AirPods 48 kHz, MacBook speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
   before **16-bit** (V3.7 added the other rates and mono). ffmpeg always resamples to the rate the sink accepted, so nothing
   plays at the wrong speed; `to_output` mixes the two channels for a mono output and converts to 16-bit (`to_int16`, numpy)
@@ -509,6 +510,22 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `paused` and sends the message as an `error` event. Nothing then runs. `resume` (the Play button) opens whatever is the
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
+- **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
+  headphones for gaming):** the speaker by the volume opens a menu: "Follow the Windows default" (macOS on a Mac) and every
+  output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
+  `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
+  connected stays in the menu, ticked, as "<name> (not connected)". Choosing posts `output(id, name)`; the page remembers it
+  in the settings (`logic.output_choice` / `save_output_choice`: `output` = `{'id': hex, 'name'}`, damaged = the default)
+  and sends it to the engine right after it is made, before the first Play. In the Feeder, `_target()` is the chosen
+  output if `outputs()` lists it, else the default (a stand-in); `_ensure_sink` and `_check_device` use it, so a chosen
+  output ignores default changes, a missing one plays on the default with one `note` event (`CHOSEN_MISSING`, a warning
+  in the status line), and when it returns playback moves back at the same place (`CHOSEN_BACK`). The choice is only
+  changed by the owner. A chosen output that is listed but refuses to open (another app holds it alone) is treated the
+  same way (`CHOSEN_BUSY`) and skipped for `BUSY_RETRY` (60 s) or until the outputs change, so each new song does not
+  knock on it again. Not checked: whether macOS keeps a device's id across reconnects and restarts (docs/OWNER-CHECKS.md).
+  `_do_output`: playing → `_reopen` there (the gap is the sink restart); paused → the sink is let
+  go, the place kept, and the next Play opens the chosen output; stopped → the next Play opens it. With no choice nothing
+  is listed and the default is followed exactly as before.
 - **Recovering a broken or stuck output (V3.7):** `sink.state()` / `sink.error()` are polled in `tick` (PySide6 6.12 cannot
   deliver `QAudioSink.stateChanged`). A fatal error (`OpenError`, `IOError`, `FatalError`), or sound waiting in the sink
   with none played for `STALL_SECONDS` (1.5 s), makes `_recover` reopen the default output at the same place and log why.
@@ -695,6 +712,19 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
   after the slider stops, and at once when the window closes.
+- **The owner's own EQ presets (v.8.8.0):** `eq_custom` = `[{'name', 'bands': [[Hz, dB], …]}]`, read by `logic.custom_presets()`
+  (always valid: entries with a damaged name or bands, a built-in's English name, a repeated name (case ignored) or past the
+  50th are left out; the rest load) and written by `save_custom_presets()`. Each keeps its own band frequencies, so choosing it
+  brings back non-standard bands. In the list (`EqPanel._fill_presets`): the built-in presets, Custom when nothing matches,
+  then a greyed "Your presets" heading with the owner's presets (item data `own:<name>`). The commands are in a "⋯" menu
+  beside the list (`preset_more`, `preset_command`: Save as preset…, Rename / Delete for the owner's preset shown, greyed
+  for a built-in), never in the list, where the wheel or arrow keys would reach them (review of v.8.8.0). The name shown:
+  the owner's preset last chosen or saved if it still matches (so one with a built-in's levels stays reachable), then a
+  built-in, then another own preset. Names: `eq_presets.check_name` (1-40 characters, never a built-in's name in English or
+  in any translation); saving under one of the owner's names replaces it; a refused name asks again with the reason;
+  names are shown as plain text (a "&" in a menu is doubled). The questions are `ask_name` (QInputDialog) and
+  `ask_delete` (QMessageBox), both opened without waiting; tests replace them. The panel only sends `presets_changed`; the
+  page stores the list.
 - **Start-up cost:** none measurable (Mac, warm, offscreen: window ready 0.24-0.25 s with the Player, 0.27 s without; the
   difference is noise). A test starts the whole window in a fresh Python and checks that `PySide6.QtMultimedia`, `scipy`
   and `tools.player.output` are not loaded.

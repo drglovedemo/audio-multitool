@@ -1257,3 +1257,166 @@ def test_old_decoders_stop_off_the_sound_thread_and_close_waits_for_them(fakes):
     feeder.post('close')
     feeder.tick()
     assert all(d.stopped for d in fakes.FakeDecoder.made) and feeder._stopping == []
+
+
+# --- the Player's own output (v.8.8.0) -----------------------------------------------------------------------------
+
+def test_a_chosen_output_is_used_whatever_the_system_default(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('output', fakes.INTERFACE.id, 'Interface')
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    device, fmt, _ = backend.opened[-1]
+    assert device is fakes.INTERFACE and fmt.rate == 96000 and len(backend.opened) == 1
+    backend.default = fakes.AIRPODS                       # the computer's sound moves to the headphones
+    feeder.post('devices_changed')
+    run(feeder, clock, 0.5)
+    assert len(backend.opened) == 1 and not backend.sink.closed and feeder.state == output.PLAYING
+    assert kinds(events, 'note') == []
+
+
+def test_choosing_an_output_while_playing_moves_there_at_the_same_place(fakes):
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 2.0)
+    first = backend.sink
+    feeder.post('output', fakes.INTERFACE.id, 'Interface')
+    feeder.tick()
+    assert first.closed and backend.opened[-1][0] is fakes.INTERFACE and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(2.0, abs=0.006)
+    run(feeder, clock, 0.5)
+    assert feeder.position == pytest.approx(2.5, abs=0.012)
+    feeder.post('output', None, '')                       # back to following the system default
+    feeder.tick()
+    assert backend.opened[-1][0] is fakes.SPEAKERS and feeder.state == output.PLAYING
+    feeder.post('output', fakes.SPEAKERS.id, 'Speakers')  # the device already playing: nothing restarts
+    feeder.tick()
+    assert len(backend.opened) == 3 and backend.opened[-1][0] is fakes.SPEAKERS and not backend.sink.closed
+
+
+def test_choosing_an_output_while_paused_applies_at_the_next_play(fakes):
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    feeder.post('pause')
+    feeder.post('output', fakes.AIRPODS.id, 'AirPods')
+    feeder.tick()
+    assert feeder.state == output.PAUSED and backend.sink.closed and len(backend.opened) == 1
+    assert feeder.position == pytest.approx(1.0, abs=0.006)
+    feeder.post('resume')
+    run(feeder, clock, 0.5)
+    assert backend.opened[-1][0] is fakes.AIRPODS and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(1.0, abs=0.006)
+
+
+def test_choosing_an_output_while_stopped_opens_it_at_the_next_play(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)                              # ended; the output stays open for the next song
+    feeder.post('output', fakes.AIRPODS.id, 'AirPods')
+    feeder.tick()
+    assert backend.sink.closed and len(backend.opened) == 1
+    feeder.post('play', 'next.mp3')
+    feeder.tick()
+    assert backend.opened[-1][0] is fakes.AIRPODS
+
+
+def test_a_missing_chosen_output_uses_the_default_says_so_and_goes_back_when_it_returns(fakes, instant_moves):
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    backend.gone = {fakes.INTERFACE.id}                    # chosen, but unplugged
+    feeder.post('output', fakes.INTERFACE.id, 'Interface')
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.0)
+    assert backend.opened[-1][0] is fakes.SPEAKERS and feeder.state == output.PLAYING
+    assert kinds(events, 'note') == [(texts.CHOSEN_MISSING.format(name='Interface', using='Speakers'), True)]
+    feeder.post('play', 'next.mp3')                       # the next song: no second note
+    run(feeder, clock, 1.0)
+    assert len(kinds(events, 'note')) == 1
+    backend.gone = set()                                   # plugged in again
+    at = feeder.position
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert backend.opened[-1][0] is fakes.INTERFACE and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == pytest.approx(at, abs=0.006)        # the same place
+    assert kinds(events, 'note')[-1] == (texts.CHOSEN_BACK.format(name='Interface'), False)
+    backend.gone = {fakes.INTERFACE.id}                    # unplugged while playing on it
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert backend.opened[-1][0] is fakes.SPEAKERS and feeder.state == output.PLAYING
+    assert kinds(events, 'note')[-1] == (texts.CHOSEN_MISSING.format(name='Interface', using='Speakers'), True)
+    assert kinds(events, 'error') == []
+
+
+def test_without_a_choice_the_engine_follows_the_default_and_lists_no_outputs_unless_asked(fakes, instant_moves):
+    """(The page asks for the list once its engine starts, for the speaker menu; the engine itself never does.)"""
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    backend.default = fakes.AIRPODS
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert backend.opened[-1][0] is fakes.AIRPODS and backend.listed == 0
+
+
+def test_the_outputs_are_listed_on_request_and_again_after_a_change(fakes, instant_moves):
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('outputs')
+    feeder.tick()
+    assert kinds(events, 'outputs') == [[(b'speakers', 'Speakers'), (b'airpods', 'AirPods'), (b'interface', 'Interface')]]
+    backend.gone = {fakes.AIRPODS.id}
+    feeder.post('devices_changed')
+    feeder.tick()
+    assert kinds(events, 'outputs')[-1] == [(b'speakers', 'Speakers'), (b'interface', 'Interface')]
+
+
+def test_audio_output_lists_and_chooses_outputs_on_the_sound_thread(qtbot, fakes, tmp_path):
+    fakes.FakeDecoder.seconds = 5.0
+    backends, threads = [], []
+
+    def factory(on_change):
+        backends.append(fakes.FakeBackend(fakes.Clock(speed=1.0), on_change=on_change))
+        original = backends[-1].outputs
+        backends[-1].outputs = lambda: (threads.append(threading.current_thread()), original())[1]
+        return backends[-1]
+    audio = output.AudioOutput(backend_factory=factory, decoder=fakes.FakeDecoder, preload_eq=False)
+    try:
+        listed = []
+        audio.outputs_listed.connect(listed.append)
+        audio.list_outputs()
+        qtbot.waitUntil(lambda: bool(listed), timeout=3000)
+        assert [name for _, name in listed[0]] == ['Speakers', 'AirPods', 'Interface']
+        assert threads and all(t is not threading.main_thread() for t in threads)
+        audio.set_output(fakes.INTERFACE.id, 'Interface')
+        audio.play(str(tmp_path / 'song.mp3'))
+        qtbot.waitUntil(lambda: bool(backends[0].opened) and backends[0].opened[-1][0] is fakes.INTERFACE, timeout=3000)
+    finally:
+        audio.close()
+
+
+def test_a_chosen_output_that_refuses_to_open_falls_back_to_the_default_and_is_tried_again(fakes, instant_moves,
+                                                                                            monkeypatch):
+    """Review of v.8.8.0: a chosen output another app holds alone paused with "could not be opened"."""
+    monkeypatch.setattr(output, 'BUSY_RETRY', 1.0)
+    fakes.FakeDecoder.seconds = 10.0
+    feeder, backend, clock, events, _ = make(fakes)
+    backend.busy = {fakes.INTERFACE.id}
+    feeder.post('output', fakes.INTERFACE.id, 'Interface')
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    assert backend.opened[-1][0] is fakes.SPEAKERS and feeder.state == output.PLAYING
+    assert kinds(events, 'note') == [(texts.CHOSEN_BUSY.format(name='Interface', using='Speakers'), True)]
+    assert kinds(events, 'error') == []
+    feeder.post('play', 'next.mp3')                       # the next song does not knock on the busy output again
+    run(feeder, clock, 0.5)
+    assert len(backend.opened) == 1 and len(kinds(events, 'note')) == 1
+    backend.busy = set()                                    # the other app let go
+    run(feeder, clock, output.BUSY_RETRY)
+    feeder.post('play', 'third.mp3')
+    run(feeder, clock, 0.2)
+    assert backend.opened[-1][0] is fakes.INTERFACE
+    assert kinds(events, 'note')[-1] == (texts.CHOSEN_BACK.format(name='Interface'), False)

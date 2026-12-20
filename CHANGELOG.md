@@ -27,6 +27,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   exception it asks about first: a file that already has the file type you convert to (an MP3 made smaller as MP3,
   say) is replaced by the re-encoded version, and its old version goes to the Recycle Bin the same safe way as
   "Save to original". A file listed twice in one batch (two of its sound streams) is never replaced.
+- **Player: your own equalizer presets.** Set the sliders (and bands) the way you like, open the preset list and
+  choose **Save as preset…**, then type a name. Your presets appear in the same list under "Your presets", after the
+  built-in ones; choosing one brings back its levels and its own bands (also non-standard ones). Save, **Rename** and
+  **Delete** (with a question first) are in the small "⋯" menu beside the list. The built-in presets cannot be renamed
+  or deleted. Saving under the name of one of your presets replaces it.
+- **Player: choose its own sound output.** Click the speaker next to the volume and pick where the Player plays,
+  for example the speakers while Windows (and your game) stays on the headphones. "Follow the Windows default" keeps
+  the old behaviour. The switch happens at once, at the same place in the song (while paused: at the next Play). If the
+  chosen output is unplugged (or another app holds it on its own), the Player uses the Windows default for now and says
+  so, and goes back to your choice when it is available again. The choice is remembered.
 
 ---
 
