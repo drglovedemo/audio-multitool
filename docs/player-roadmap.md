@@ -403,6 +403,11 @@ passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so 
 - **Open question moved to phase 5:** whole app or just the Player (section 3) does not change the maths, so it was not asked.
 - Not checked: GitHub's Windows and macOS runs (they start with the push of this branch).
 
+**The Player's own sound output (v.8.8.0, 20 December 2026, owner's request).** The speaker by the volume chooses an
+output for the Player alone (or follows the system default as before). All sink work stays on the sound thread (phase
+0/6 rules): the list is read there, a choice is a Feeder command, a missing output falls back to the default and the
+Player returns when it is back. Details: docs/tools.md, "The Player's own output".
+
 **Custom EQ presets (v.8.8.0, 20 December 2026, owner's request).** Save as preset… / Rename / Delete in the preset
 menu; each preset keeps its own bands. Details: docs/tools.md, "The owner's own EQ presets".
 

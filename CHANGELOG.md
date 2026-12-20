@@ -19,6 +19,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   built-in ones; choosing one brings back its levels and its own bands (also non-standard ones). While one of yours is
   chosen, the list also offers **Rename** and **Delete** (with a question first). The built-in presets cannot be
   renamed or deleted. Saving under the name of one of your presets replaces it.
+- **Player: choose its own sound output.** Click the speaker next to the volume and pick where the Player plays,
+  for example the speakers while Windows (and your game) stays on the headphones. "Follow the Windows default" keeps
+  the old behaviour. The switch happens at once, at the same place in the song (while paused: at the next Play). If the
+  chosen output is unplugged, the Player uses the Windows default for now and says so, and goes back to your choice when
+  it is plugged in again. The choice is remembered.
 
 ---
 

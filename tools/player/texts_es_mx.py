@@ -81,6 +81,18 @@ NOT_RESPONDING = ('La salida de sonido “{name}” dejó de funcionar. La repro
                   'Reproducir para intentarlo otra vez, o elige otra salida en la configuración de sonido de tu '
                   'computadora.')
 EMPTY = '“{name}” no se pudo reproducir: no tiene sonido.'
+CHOSEN_MISSING = ('La salida de sonido “{name}” no está conectada, así que el Reproductor usa “{using}” por ahora. '
+                  'Vuelve a “{name}” cuando se conecte de nuevo.')
+CHOSEN_BACK = '“{name}” se conectó de nuevo: el Reproductor suena ahí.'
+OUTPUT_NAME = 'Salida de sonido'
+OUTPUT_TIP = ('Salida de sonido: {name}. Haz clic para elegir dónde suena el Reproductor (el sonido de la computadora '
+              'se queda donde está).')
+OUTPUT_DEFAULT = 'Seguir la predeterminada de {system}'
+OUTPUT_DEFAULT_SHORT = 'la predeterminada de {system}'
+OUTPUT_MISSING = '{name} (no conectada)'
+OUTPUT_LOOKING = 'Buscando salidas de sonido…'
+OUTPUT_CHOSEN = 'El Reproductor ahora suena en “{name}”.'
+OUTPUT_CHOSEN_DEFAULT = 'El Reproductor ahora sigue la salida predeterminada de {system}.'
 OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Elige otra salida en la configuración de '
                          'sonido de tu computadora y vuelve a presionar Reproducir.')
 

@@ -90,6 +90,17 @@ DISCONNECTED = ('The sound output “{name}” was disconnected and no other one
 NOT_RESPONDING = ('The sound output “{name}” stopped working. Playback is paused: press Play to try again, or choose '
                   'another output in your computer\'s sound settings.')
 EMPTY = '“{name}” could not be played: it has no sound in it.'
+CHOSEN_MISSING = ('The sound output “{name}” is not connected, so the Player uses “{using}” for now. It goes back to '
+                  '“{name}” when it is connected again.')
+CHOSEN_BACK = '“{name}” is connected again: the Player plays there.'
+OUTPUT_NAME = 'Sound output'
+OUTPUT_TIP = 'Sound output: {name}. Click to choose where the Player plays (the computer\'s sound stays where it is).'
+OUTPUT_DEFAULT = 'Follow the {system} default'
+OUTPUT_DEFAULT_SHORT = 'the {system} default'
+OUTPUT_MISSING = '{name} (not connected)'
+OUTPUT_LOOKING = 'Looking for sound outputs…'
+OUTPUT_CHOSEN = 'The Player now plays on “{name}”.'
+OUTPUT_CHOSEN_DEFAULT = 'The Player now follows the {system} default output.'
 OUTPUT_COULD_NOT_OPEN = ('The sound output “{name}” could not be opened. Choose another output in your computer\'s '
                          'sound settings, then press Play again.')
 

@@ -85,16 +85,20 @@ class FakeSink:
 
 SPEAKERS = output.Device(b'speakers', 'Speakers', 44100)
 AIRPODS = output.Device(b'airpods', 'AirPods', 48000)
+INTERFACE = output.Device(b'interface', 'Interface', 96000)
 
 
 class FakeBackend:
     """The computer's outputs. ``refuse``: sample types no output takes; ``allow(fmt)``: what formats
-    are taken; ``gone``: ids of outputs that were unplugged; ``sinks``: options for every new FakeSink."""
+    are taken; ``gone``: ids of outputs that were unplugged; ``sinks``: options for every new FakeSink. ``devices``: the
+    outputs connected to the computer (those in ``gone`` are not listed)."""
 
     def __init__(self, clock, default=SPEAKERS, refuse=(), on_change=None, allow=None, **sinks):
         self.clock, self.default, self.refuse, self.on_change = clock, default, set(refuse), on_change
         self.allow, self.sinks = allow, sinks
         self.gone = set()
+        self.devices = [SPEAKERS, AIRPODS, INTERFACE]
+        self.listed = 0           # how often the outputs were listed
         self.opened = []          # (device, format, sink)
         self.tries = []           # every format asked for
 
@@ -103,6 +107,10 @@ class FakeBackend:
 
     def has_output(self, device):
         return device.id not in self.gone
+
+    def outputs(self):
+        self.listed += 1
+        return [device for device in self.devices if device.id not in self.gone]
 
     def open(self, device, fmt, buffer_bytes):
         self.tries.append(fmt)
@@ -162,4 +170,4 @@ class FakeDecoder:
 def fakes():
     FakeDecoder.made, FakeDecoder.seconds, FakeDecoder.fail = [], 1.0, None
     return SimpleNamespace(Clock=Clock, FakeSink=FakeSink, FakeBackend=FakeBackend, FakeDecoder=FakeDecoder,
-                           tone=tone, SPEAKERS=SPEAKERS, AIRPODS=AIRPODS)
+                           tone=tone, SPEAKERS=SPEAKERS, AIRPODS=AIRPODS, INTERFACE=INTERFACE)

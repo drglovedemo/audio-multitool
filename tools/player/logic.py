@@ -87,6 +87,23 @@ def save_options(**values):
     settings.current().update_section('player', **values)
 
 
+def output_choice() -> tuple[bytes, str] | None:
+    """The sound output the owner chose for the Player (v.8.8.0): (device id, name), or None to follow the system
+    default. Stored as ``output`` = {'id': hex, 'name': …}; anything damaged means the default."""
+    saved = settings.current().section('player', {'output': None})['output']
+    if not isinstance(saved, dict) or not isinstance(saved.get('id'), str) or not isinstance(saved.get('name'), str):
+        return None
+    try:
+        device_id = bytes.fromhex(saved['id'])
+    except ValueError:
+        return None
+    return (device_id, saved['name'][:200]) if device_id and len(device_id) <= 1024 else None
+
+
+def save_output_choice(device_id: bytes | None, name: str = '') -> None:
+    save_options(output={'id': bytes(device_id).hex(), 'name': str(name)} if device_id else None)
+
+
 EQ_DEFAULTS = {'eq_on': True, 'eq_gains': [0] * len(BANDS), 'eq_bands': None, 'eq_limiter': True}
 
 

@@ -813,3 +813,61 @@ def test_songs_added_at_the_end_get_the_rows_a_full_redraw_would_make(qtbot, mak
     assert _tree_snapshot(tab) == appended
     assert sorted(id(song.payload) for song in tab.table.songs()) == sorted(id(t) for t in tab.queue.tracks)
     assert len(tab.table.songs()) == 9 and len(tab._folder_rows) == 8
+
+
+# --- the Player's own sound output (v.8.8.0) ------------------------------------------------------------------------
+
+def menu_texts(tab):
+    return [(a.text(), a.isChecked()) for a in tab.outputs_menu.actions() if not a.isSeparator()]
+
+
+def test_the_speaker_lists_the_outputs_and_a_choice_moves_playback_and_is_remembered(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    tab.output_button.click()
+    qtbot.waitUntil(lambda: tab._outputs is not None, timeout=3000)
+    tab._fill_outputs_menu()
+    assert menu_texts(tab) == [(texts.OUTPUT_DEFAULT.format(system=tab._system()), True), ('Speakers', False),
+                               ('AirPods', False), ('Interface', False)]
+    tab.outputs_menu.close()
+    [interface] = [a for a in tab.outputs_menu.actions() if a.text() == 'Interface']
+    interface.trigger()
+    qtbot.waitUntil(lambda: tab.backends[0].opened[-1][0] is fakes.INTERFACE, timeout=3000)
+    wait_state(qtbot, tab, 'playing')
+    assert logic.output_choice() == (b'interface', 'Interface')
+    assert 'Interface' in tab.output_button.toolTip()          # the status line said "Connecting to" meanwhile
+    other = make_tab(seconds=30.0, speed=1.0)                       # the next start: the choice is used from the first song
+    fill(other, 'b.mp3')
+    other.play_row(0)
+    wait_state(qtbot, other, 'playing')
+    assert [device for device, _, _ in other.backends[0].opened] == [fakes.INTERFACE]
+    other.choose_output(None)
+    qtbot.waitUntil(lambda: other.backends[0].opened[-1][0] is fakes.SPEAKERS, timeout=3000)
+    assert logic.output_choice() is None
+
+
+def test_a_chosen_output_that_is_missing_stays_in_the_menu_and_the_page_says_so(qtbot, make_tab, fakes):
+    logic.save_output_choice(b'gone', 'Old interface')
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    assert tab.backends[0].opened[-1][0] is fakes.SPEAKERS
+    qtbot.waitUntil(lambda: 'Old interface' in tab.status.text(), timeout=3000)
+    assert tab.status.text() == texts.CHOSEN_MISSING.format(name='Old interface', using='Speakers')
+    tab.output_button.click()
+    qtbot.waitUntil(lambda: tab._outputs is not None, timeout=3000)
+    tab._fill_outputs_menu()
+    assert menu_texts(tab)[-1] == (texts.OUTPUT_MISSING.format(name='Old interface'), True)
+    tab.outputs_menu.close()
+    assert logic.output_choice() == (b'gone', 'Old interface')        # never forgotten
+
+
+@pytest.mark.parametrize('saved', [None, 'x', {'id': 'not hex', 'name': 'A'}, {'id': '', 'name': 'A'},
+                                   {'id': 'ab', 'name': 5}, ['ab', 'A']])
+def test_a_damaged_output_choice_means_the_system_default(saved):
+    from core import settings
+    settings.current().update_section('player', output=saved)
+    assert logic.output_choice() is None

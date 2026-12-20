@@ -15,6 +15,12 @@ Phase 0 findings this follows (docs/player-roadmap.md): the sink is created, fed
 thread; its state is polled (PySide6 6.12 cannot deliver ``stateChanged``); Qt keeps playing to a
 device after the system switched away from it, so the Feeder restarts the sink on the new default.
 
+The owner can choose the Player's own output (v.8.8.0, ``post('output', id, name)``): the Player then plays there whatever
+the system default is (music on the speakers while the computer's sound goes to the headphones). While the chosen output
+is missing the system default is used, with a plain note, and the Player moves back to the chosen one when it returns
+(the choice is never forgotten). No choice (``id`` None) follows the system default exactly as before. The list of
+outputs is read here too (``post('outputs')``, then again after every change), never on the window's thread.
+
 When the output goes wrong (phase 6) the Feeder never just stops: an output that reports an error or
 stops taking sound is reopened at the same place, and when no output can be opened playback is
 **held**: paused, with the song and the place kept and no sink open, so Play carries on later.
@@ -153,6 +159,9 @@ class Feeder:
         self._eq_limiter = True         # the soft limiter while the EQ is on (V5.0: the owner can switch it off)
         self._eq_waiting = False        # bands asked for wait for scipy, which is still loading (V8.6.1)
         self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
+        self._wanted = None             # (id, name) of the output the owner chose (v.8.8.0); None: the system default
+        self._fallback = False          # the chosen output is missing and the system default plays meanwhile
+        self._listing = False           # the page wants the list of outputs (sent again after every change)
         self._last_position_event = None
         self._seek_wanted = None        # a merged seek waiting for SEEK_EVERY to pass (V8.6.2)
         self._seek_at = None            # when the last seek started a decoder
@@ -168,8 +177,8 @@ class Feeder:
     # --- commands (any thread) -----------------------------------------------------------------
     def post(self, command: str, *args):
         """Queue a command for the sound thread: play(path, start), pause, resume, seek(seconds),
-        volume(0..1), eq(gains, on[, freqs, limiter]), stop, devices_changed, close. Wakes the sound thread if it
-        was sleeping."""
+        volume(0..1), eq(gains, on[, freqs, limiter]), output(id or None, name), outputs, stop, devices_changed, close.
+        Wakes the sound thread if it was sleeping."""
         with self._wake_lock:
             self._commands.put((command, args))
             wake, self._asleep = self._asleep, False
@@ -199,6 +208,8 @@ class Feeder:
             self._safely(self._do_seek, seconds)
         if self._device_check_at is not None and self._clock() >= self._device_check_at:
             self._device_check_at = None
+            if self._listing:
+                self._safely(self._do_outputs)
             self._safely(self._check_device)
         if self._eq_waiting:
             self._safely(self._apply_eq)
@@ -328,12 +339,62 @@ class Feeder:
         connecting can send several in a row, and macOS reports a reconnecting device in two steps."""
         self._device_check_at = self._clock() + DEVICE_SETTLE
 
+    def _do_output(self, device_id=None, name=''):
+        """The owner chose the Player's output (``device_id`` None: follow the system default). Playing: it moves there
+        at once, from the same place (the gap is the output's restart). Paused: the output is let go and the chosen one
+        opens at the next Play, at the same place. Stopped: the next Play opens it."""
+        self._wanted = (bytes(device_id), str(name)) if device_id else None
+        self._fallback = False
+        if self._sink is None:
+            return
+        new, fallback = self._target()
+        if new is not None:
+            self._note_fallback(fallback, new)
+        if new is not None and new.id == self._device.id:
+            return
+        if self.state == PLAYING:
+            self._log(f'Sound output chosen: {new.name if new else "none"}; moving playback there.')
+            self._recoveries = 0
+            self._reopen()
+        elif self.state == PAUSED:
+            at = self.position
+            self._stop_decoder()
+            self._close_sink()
+            self._start = at
+            self._set_position(at, force=True)
+        else:
+            self._close_sink()
+
+    def _do_outputs(self):
+        """Send the list of outputs (id, name) to the page; from now on it is sent again after every change."""
+        self._listing = True
+        self.notify('outputs', [(device.id, device.name) for device in self.backend.outputs()])
+
+    def _target(self):
+        """The output to play on and whether it is only a stand-in: the chosen one if it is connected, else the system
+        default (a stand-in when an output was chosen). The device may be None (no output at all)."""
+        if self._wanted is not None:
+            for device in self.backend.outputs():
+                if device.id == self._wanted[0]:
+                    return device, False
+        return self.backend.default_output(), self._wanted is not None
+
+    def _note_fallback(self, fallback, device):
+        """Say it once when the chosen output is missing and another plays meanwhile, and once when it is back."""
+        if fallback and not self._fallback:
+            self._log(f'The chosen sound output {self._wanted[1]} is not connected; using {device.name} meanwhile.')
+            self.notify('note', (texts.CHOSEN_MISSING.format(name=self._wanted[1], using=device.name), True))
+        elif not fallback and self._fallback and self._wanted is not None:
+            self._log(f'The chosen sound output {self._wanted[1]} is back.')
+            self.notify('note', (texts.CHOSEN_BACK.format(name=self._wanted[1]), False))
+        self._fallback = fallback
+
     def _check_device(self):
-        """Act only if the system's default output is now another device, or ours went away with nothing
-        to replace it (playback is then held, with a message)."""
+        """Act only if the output to play on (the chosen one, else the system default) is now another device, or ours
+        went away with nothing to replace it (playback is then held, with a message)."""
         if self._sink is None:
             return                      # nothing open: the next Play opens whatever is the default then
-        new = self.backend.default_output()
+        new, fallback = self._target()
         if new is not None and new.id == self._device.id:
             return                      # no real change (a device only appeared, for example)
         if self.state not in (PLAYING, PAUSED):
@@ -401,13 +462,16 @@ class Feeder:
                     yield SinkFormat(rate, sample, channels)
 
     def _ensure_sink(self):
-        """Open the default output if no sink is open, or if the system switched to another one.
-        Raises NoSoundOutput if there is none or it cannot be opened."""
-        device = self.backend.default_output()
+        """Open the output to play on (the chosen one, else the system default) if no sink is open, or if that is now
+        another one. Raises NoSoundOutput if there is none or it cannot be opened."""
+        if self._sink is not None and self._wanted is not None and self._device.id == self._wanted[0]:
+            return                              # the chosen output is open (no need to list the outputs)
+        device, fallback = self._target()
         if device is None:
             self._close_sink()
             raise NoSoundOutput(texts.NO_OUTPUT)
         if self._sink is not None and device.id == self._device.id:
+            self._note_fallback(fallback, device)
             return
         self._close_sink()
         self._set_state(CONNECTING)           # a Bluetooth output can take ~2 s to open
@@ -428,6 +492,7 @@ class Feeder:
         startlog.note('sound output open')
         self._log(f'Sound output: {device.name}, {describe(fmt)}.')
         self.notify('format', fmt)
+        self._note_fallback(fallback, device)       # after "Connecting to …", so the page shows it last
 
     def _begin(self, start, keep_state=False):
         """Start decoding at ``start`` seconds into the open sink."""
@@ -631,6 +696,18 @@ class QtBackend:
         from PySide6.QtMultimedia import QMediaDevices
         return any(bytes(output.id()) == device.id for output in QMediaDevices.audioOutputs())
 
+    def outputs(self) -> list[Device]:
+        """Every connected output (v.8.8.0: the owner can choose one for the Player)."""
+        from PySide6.QtMultimedia import QMediaDevices
+        found = []
+        for qt_device in QMediaDevices.audioOutputs():
+            if qt_device.isNull():
+                continue
+            key = bytes(qt_device.id())
+            self._qt_devices[key] = qt_device
+            found.append(Device(key, qt_device.description(), qt_device.preferredFormat().sampleRate() or 48000))
+        return found
+
     def default_output(self) -> Device | None:
         from PySide6.QtMultimedia import QMediaDevices
         device = QMediaDevices.defaultAudioOutput()
@@ -719,6 +796,8 @@ class AudioOutput(QObject):
     error = Signal(str)                  # a message for the user; playback has stopped, or is held (paused)
     device_changed = Signal(str)         # name of the output being opened
     rate_changed = Signal(int)           # the sample rate of the output that was opened (V5.0: bands too high are off)
+    outputs_listed = Signal(object)      # [(id bytes, name)]: the connected outputs (after ``list_outputs``, then on changes)
+    note = Signal(str, bool)             # a note for the owner that stops nothing, and whether it warns (chosen output)
     _shutdown = Signal()
 
     def __init__(self, parent=None, *, backend_factory=QtBackend, decoder=stream.Decoder, log=None, preload_eq=True):
@@ -774,6 +853,14 @@ class AudioOutput(QObject):
         whether the limiter is on."""
         self._feeder.post('eq', tuple(gains), bool(on), tuple(freqs) if freqs is not None else None, bool(limiter))
 
+    def set_output(self, device_id: bytes | None, name: str = ''):
+        """Play on this output (v.8.8.0), or with ``device_id`` None follow the system default."""
+        self._feeder.post('output', device_id, name)
+
+    def list_outputs(self):
+        """Ask for the connected outputs: they arrive through ``outputs_listed`` (again after every change)."""
+        self._feeder.post('outputs')
+
     def stop(self):
         self._feeder.post('stop')
 
@@ -785,10 +872,13 @@ class AudioOutput(QObject):
             self._thread.wait(5000)
 
     def _dispatch(self, kind, value):
+        if kind == 'note':
+            self.note.emit(*value)
+            return
         if kind == 'format':
             self.rate_changed.emit(int(value.rate))
             return
         signal = {'state': self.state_changed, 'position': self.position_changed, 'ended': self.ended,
-                  'error': self.error, 'device': self.device_changed}.get(kind)
+                  'error': self.error, 'device': self.device_changed, 'outputs': self.outputs_listed}.get(kind)
         if signal is not None:
             signal.emit(value)

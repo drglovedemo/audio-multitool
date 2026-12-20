@@ -489,7 +489,8 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.
 - **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
-  the `connecting` state covers): always the system's **default output**. `_formats` tries, best first: stereo before mono;
+  the `connecting` state covers): the system's **default output**, or the one the owner chose (see "The Player's own
+  output" below). `_formats` tries, best first: stereo before mono;
   the device's **own sample rate** (AirPods 48 kHz, MacBook speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
   before **16-bit** (V3.7 added the other rates and mono). ffmpeg always resamples to the rate the sink accepted, so nothing
   plays at the wrong speed; `to_output` mixes the two channels for a mono output and converts to 16-bit (`to_int16`, numpy)
@@ -509,6 +510,19 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `paused` and sends the message as an `error` event. Nothing then runs. `resume` (the Play button) opens whatever is the
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
+- **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
+  headphones for gaming):** the speaker by the volume opens a menu: "Follow the Windows default" (macOS on a Mac) and every
+  output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
+  `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
+  connected stays in the menu, ticked, as "<name> (not connected)". Choosing posts `output(id, name)`; the page remembers it
+  in the settings (`logic.output_choice` / `save_output_choice`: `output` = `{'id': hex, 'name'}`, damaged = the default)
+  and sends it to the engine right after it is made, before the first Play. In the Feeder, `_target()` is the chosen
+  output if `outputs()` lists it, else the default (a stand-in); `_ensure_sink` and `_check_device` use it, so a chosen
+  output ignores default changes, a missing one plays on the default with one `note` event (`CHOSEN_MISSING`, a warning
+  in the status line), and when it returns playback moves back at the same place (`CHOSEN_BACK`). The choice is only
+  changed by the owner. `_do_output`: playing → `_reopen` there (the gap is the sink restart); paused → the sink is let
+  go, the place kept, and the next Play opens the chosen output; stopped → the next Play opens it. With no choice nothing
+  is listed and the default is followed exactly as before.
 - **Recovering a broken or stuck output (V3.7):** `sink.state()` / `sink.error()` are polled in `tick` (PySide6 6.12 cannot
   deliver `QAudioSink.stateChanged`). A fatal error (`OpenError`, `IOError`, `FatalError`), or sound waiting in the sink
   with none played for `STALL_SECONDS` (1.5 s), makes `_recover` reopen the default output at the same place and log why.
