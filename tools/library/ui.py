@@ -781,6 +781,11 @@ class LibraryTab(QWidget):
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
         foot.addWidget(self.cancel_button)
+        # "Save to original" (v.8.8.0): a normal key with the pencil, before the two saves into "Tagged"; it
+        # always asks first
+        self.save_original_button = button(texts.SAVE_ORIGINAL, self.save_to_original, None, texts.SAVE_ORIGINAL_TIP,
+                                           icon='edit')
+        foot.addWidget(self.save_original_button)
         self.save_selected_button = button(texts.SAVE_SELECTED, lambda: self.save(self.selected()), None, texts.SAVE_TIP,
                                            icon='save')
         foot.addWidget(self.save_selected_button)
@@ -838,6 +843,7 @@ class LibraryTab(QWidget):
         idle = not self.busy()
         self.save_all_button.setEnabled(idle and bool(changed))
         self.save_selected_button.setEnabled(idle and any(t.changed for t in chosen))
+        self.save_original_button.setEnabled(idle and any(t.changed for t in chosen))
 
     def refresh(self):
         self.model.refresh()
@@ -1235,9 +1241,21 @@ class LibraryTab(QWidget):
         menu.exec(self.view.viewport().mapToGlobal(point))
 
     # ----- saving -----
-    def save(self, tracks, then=None):
+    def save_to_original(self):
+        """Save to original: the selected songs' edits go into the files themselves, after a question (default No)."""
+        if self.busy():
+            return
+        todo = [t for t in self.selected() if t.changed]
+        if not todo:
+            self.status.setText(texts.SAVE_ORIGINAL_NOTHING)
+            return
+        if confirm(self, texts.SAVE_ORIGINAL_TITLE, texts.SAVE_ORIGINAL_CONFIRM.format(count=len(todo))):
+            self.save(todo, to_original=True)
+
+    def save(self, tracks, then=None, to_original: bool = False):
         """Save the changed tracks. ``then()`` runs afterwards (the exports use it), unless saving was
-        cancelled, nothing saved, or the person chose not to go on after a failure."""
+        cancelled, nothing saved, or the person chose not to go on after a failure. ``to_original``: into the files
+        themselves (``save_to_original`` asked first)."""
         if self.busy():
             return
         todo = [t for t in tracks if t.changed]
@@ -1255,7 +1273,7 @@ class LibraryTab(QWidget):
                 job.report(done / total * 100, texts.SAVE_PROGRESS.format(done=done, total=total, name=name))
 
             outcomes.extend(logic.save_many([copy for _, copy in pairs], guard, cancel=job.token, log=job.log,
-                                            report=report))
+                                            report=report, to_original=to_original))
             job.token.check()
             failed = sum(not isinstance(r, logic.Saved) for r in outcomes)
             job.report(100, (texts.SAVE_DONE_FAILED if failed else texts.SAVE_DONE).format(
@@ -1263,11 +1281,12 @@ class LibraryTab(QWidget):
             return outcomes
 
         self.job = self.ctx.jobs.submit(texts.JOB_SAVE.format(count=len(todo)), 'Library', work,
-                                        on_done=lambda results: self._saved(pairs, results, outcomes, then))
+                                        on_done=lambda results: self._saved(pairs, results, outcomes, then,
+                                                                            to_original))
         self.set_busy(True)
         self.status.setText(texts.SAVING.format(count=len(todo)))
 
-    def _saved(self, pairs, results, partial=(), then=None):
+    def _saved(self, pairs, results, partial=(), then=None, to_original: bool = False):
         self.set_busy(False)
         if results is None:
             # Cancelled (or failed): files that were already saved still point the list at their copies.
@@ -1279,7 +1298,8 @@ class LibraryTab(QWidget):
             if saved:
                 self.refresh()
                 self.update_editor()
-            self.status.setText(texts.SAVE_STOPPED.format(count=saved))
+            self.status.setText((texts.SAVE_ORIGINAL_STOPPED if to_original and saved else texts.SAVE_STOPPED)
+                                .format(count=saved))
             return
         errors = []
         for (track, _), outcome in zip(pairs, results):
@@ -1291,8 +1311,16 @@ class LibraryTab(QWidget):
         self.refresh()
         self.update_editor()
         done = len(results) - len(errors)
-        self.status.setText(texts.SAVE_RESULT.format(done=done, total=len(results), folder=safety.TAGGED,
-                                                     failed=len(errors)))
+        if to_original:
+            replaced = [r.replaced for r in results if isinstance(r, logic.Saved) and r.replaced is not None]
+            in_bin = sum(r.in_recycle_bin for r in replaced)
+            kept = len(replaced) - in_bin
+            self.status.setText(texts.SAVE_ORIGINAL_RESULT.format(done=done, total=len(results), failed=len(errors))
+                                + (texts.SAVE_ORIGINAL_IN_BIN.format(count=in_bin) if in_bin else '')
+                                + (texts.SAVE_ORIGINAL_KEPT.format(count=kept, folder=safety.ORIGINALS) if kept else ''))
+        else:
+            self.status.setText(texts.SAVE_RESULT.format(done=done, total=len(results), folder=safety.TAGGED,
+                                                         failed=len(errors)))
         if then is not None:
             if errors and not confirm(self, texts.EXPORT_SAVE_FAILED_TITLE,
                                       texts.EXPORT_SAVE_FAILED.format(errors='\n\n'.join(errors[:15])),

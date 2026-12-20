@@ -25,6 +25,7 @@ TRACKS_NAME = 'Canciones'
 # ----- track statuses and cover labels -----
 STATUS_SAVED = 'Guardado'
 STATUS_SAVED_TAGGED = 'Guardado en Tagged'
+STATUS_SAVED_ORIGINAL = 'Guardado en el original'
 STATUS_FAILED = 'Falló'
 STATUS_UNSAVED = 'Sin guardar'
 COVER_REMOVED = 'Quitada'
@@ -114,6 +115,9 @@ CANCEL = 'Cancelar'
 SAVE_SELECTED = 'Guardar selección'
 SAVE_ALL = 'Guardar todos los cambios'
 SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
+SAVE_ORIGINAL = 'Guardar en el original'
+SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
+                     '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje.')
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Reproducir'
@@ -187,6 +191,22 @@ EXPORT_SAVE_FAILED = ('Estos archivos no se pudieron guardar, así que no se exp
                       '¿Exportar los demás archivos?')
 SAVE_ERRORS_TITLE = 'Errores al guardar'
 SAVE_ERRORS = 'Estos archivos NO se guardaron:\n\n{errors}'
+SAVE_ORIGINAL_TITLE = '¿Cambiar tus archivos originales?'
+SAVE_ORIGINAL_CONFIRM = Plural(
+    'Los cambios se escribirán en {count} de tus propios archivos, no en una copia. La versión anterior va a la Papelera '
+    'de reciclaje, así que puedes recuperarla desde ahí.\n\n¿Cambiar este archivo?',
+    'Los cambios se escribirán en {count} de tus propios archivos, no en copias. Las versiones anteriores van a la '
+    'Papelera de reciclaje, así que puedes recuperarlas desde ahí.\n\n¿Cambiar estos {count} archivos?')
+SAVE_ORIGINAL_NOTHING = 'Selecciona las canciones con cambios para guardarlos en sus archivos originales.'
+SAVE_ORIGINAL_RESULT = 'Se guardaron {done} de {total} archivo(s) originales. {failed} fallaron.'
+SAVE_ORIGINAL_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje.',
+                              ' {count} versiones anteriores están en la Papelera de reciclaje.')
+SAVE_ORIGINAL_STOPPED = ('Se canceló o falló el guardado después de {count} archivo(s): esos originales se cambiaron (sus '
+                         'versiones anteriores están en la Papelera de reciclaje); los demás conservan sus cambios.')
+SAVE_ORIGINAL_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se guarda en “{folder}” '
+                            'en la carpeta de salida.',
+                            ' {count} versiones anteriores no pudieron ir a la Papelera de reciclaje y se guardan en '
+                            '“{folder}” en la carpeta de salida.')
 
 # ----- exporting (the page's side of it) -----
 ADD_FILES_FIRST = 'Primero agrega algunos archivos.'

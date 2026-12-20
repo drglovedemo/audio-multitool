@@ -12,6 +12,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.8.0 — 20 December 2026
+
+- **Library & Tags: "Save to original".** A new button next to Save selected writes your edits into the songs' own
+  files instead of making copies in "Tagged". It works on the selected songs that have edits and always asks first.
+  Before changing a file the app checks it has not changed since it was loaded, makes the new version beside it and
+  checks it (tags, cover, and that the sound is untouched), then moves the old version to the Recycle Bin (Trash on a
+  Mac), so you can get it back from there. If anything goes wrong, the old version is put back. If the Recycle Bin
+  cannot be used (some USB sticks and network drives), the old version is kept in the output folder's
+  `Originals backup`. Every change is listed in the output folder's `.multitool-changes.jsonl`. The normal Save
+  buttons still never touch your originals.
+
+---
+
 ## v.8.7.2 — 20 December 2026
 
 - **Player: shuffle really shuffles.** With shuffle on, Next (on the Player page, the sidebar panel, the mini player
