@@ -137,6 +137,27 @@ DETAILS_NOTES = 'Notas:'
 
 # ----- converting -----
 NOTHING_TO_PLAY = 'Aún no hay nada convertido para reproducir. Primero convierte los archivos.'
+CONVERT_BESIDE = 'Convertir junto a los originales'
+CONVERT_BESIDE_TIP = ('Pone cada archivo convertido en la misma carpeta que su original, en lugar de “Converted”. Un '
+                      'archivo del mismo formato reemplaza a su original (la versión anterior va a la Papelera de '
+                      'reciclaje). Pregunta antes.')
+CONVERT_BESIDE_TITLE = '¿Convertir junto a tus originales?'
+CONVERT_BESIDE_CONFIRM = Plural('{count} archivo se convertirá en su propia carpeta (un nombre ya usado ahí recibe '
+                                '“ (1)”).',
+                                '{count} archivos se convertirán en sus propias carpetas (un nombre ya usado ahí '
+                                'recibe “ (1)”).')
+CONVERT_BESIDE_REPLACES = Plural(
+    '\n\n{count} de ellos ya tiene este tipo de archivo, así que se reemplaza por la versión recodificada (recodificar '
+    'puede perder calidad). Su versión anterior va a la Papelera de reciclaje, así que puedes recuperarla desde ahí.',
+    '\n\n{count} de ellos ya tienen este tipo de archivo, así que cada uno se reemplaza por su versión recodificada '
+    '(recodificar puede perder calidad). Las versiones anteriores van a la Papelera de reciclaje, así que puedes '
+    'recuperarlas desde ahí.')
+CONVERT_BESIDE_ASK = '\n\n¿Convertir ahora?'
+CONVERTED_BESIDE = 'Se convirtieron {count} archivo(s) junto a sus originales.'
+CONVERTED_REPLACED = Plural(' {count} reemplazó a su original (versión anterior en la Papelera de reciclaje, o en '
+                            '“{folder}” de la carpeta de salida si no se pudo usar la Papelera).',
+                            ' {count} reemplazaron a sus originales (versiones anteriores en la Papelera de reciclaje, o '
+                            'en “{folder}” de la carpeta de salida si no se pudo usar la Papelera).')
 ALL_CONVERTED = ('Todos los archivos de la lista ya están convertidos con esta configuración. Selecciona archivos '
                  'para convertirlos otra vez.')
 JOB_PROGRESS = '{number} de {total}: {name}'

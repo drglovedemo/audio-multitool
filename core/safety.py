@@ -163,7 +163,10 @@ def _move_into_place(staged: Path, target: Path):
                 raise FileExistsError(17, 'File exists', str(target))
             os.rename(staged, target)
         return
-    staged.unlink()
+    try:
+        staged.unlink()
+    except OSError:                         # the new version is in place; only a hidden leftover stays beside it
+        _note(f'{target.name} was saved, but a hidden temporary copy could not be removed: {staged}')
 
 
 @contextmanager
@@ -408,6 +411,18 @@ class OutputGuard:
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise FileProblem(texts.ORIGINAL_CHANGED.format(name=source.name))
         return target, OriginalStamp(source, after.st_size, after.st_mtime_ns, digest.hexdigest())
+
+    def stamp_original(self, source, cancel=None) -> OriginalStamp:
+        """Remember exactly what one of the owner's files is now (size, time, SHA-256) without copying it: for work
+        that reads the file itself (Convert), so ``replace_original`` can refuse if it changed meanwhile."""
+        source = self._check_original(source)
+        with _plain_errors():
+            before = os.stat(source)
+            sha = file_sha256(source, cancel)
+            after = os.stat(source)
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise FileProblem(texts.ORIGINAL_CHANGED.format(name=source.name))
+        return OriginalStamp(source, after.st_size, after.st_mtime_ns, sha)
 
     def replace_original(self, temp, stamp: OriginalStamp, *, kind: str = '', cancel=None, trash=None) -> Replaced:
         """Put the finished ``temp`` in place of the owner's file ``stamp.path`` (the owner asked for it: "Save to

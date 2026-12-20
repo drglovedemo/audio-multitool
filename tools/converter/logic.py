@@ -4,6 +4,7 @@ Every output goes to the output folder's ``Converted`` subfolder; sources are on
 """
 from __future__ import annotations
 
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -221,8 +222,10 @@ collect = media.collect
 
 def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: OutputGuard, *, engine: Engine | None = None,
                  cancel=None, on_status=lambda index, text: None, on_output=lambda index, path: None,
-                 progress=lambda p: None, log=lambda line: None, workers: int | None = None) -> list[Path | None]:
-    """Convert each item into the Converted folder, several at a time. A failing file is reported and
+                 progress=lambda p: None, log=lambda line: None, workers: int | None = None,
+                 beside: bool = False) -> list[Path | None]:
+    """Convert each item into the Converted folder (``beside``: into each file's own folder, see
+    ``Engine.convert``), several at a time. A failing file is reported and
     the rest continue. Outputs keep the order of ``items`` (None where a file failed). ``on_output(index, path)``
     reports each finished file as soon as it is published, so a later Cancel (which raises Cancelled) never hides
     the files that were already made: they stay in the Converted folder and the page knows about them."""
@@ -231,6 +234,9 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
     meter = parallel.Progress(len(items), progress)
     order = parallel.NameOrder(safety.safe_filename(f'{Path(item.path).stem}.{encode_settings.extension}')
                                for item in items)
+    # a source listed twice (two of its audio streams) is never replaced: each result goes beside it
+    keys = [os.path.normcase(str(Path(item.path).resolve())) for item in items]
+    twice = {key for key in keys if keys.count(key) > 1}
 
     def one(number, item):
         try:
@@ -254,7 +260,9 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
         try:
             output = engine.convert(item.path, guard, safety.CONVERTED, encode_settings, stream_index=item.stream_index,
                                     progress=step, notice=notices.append, warning=warnings.append, log=log,
-                                    cancel=cancel, publish=lambda: order.turn(number), probed=item.probed)
+                                    cancel=cancel, publish=lambda: order.turn(number), probed=item.probed,
+                                    beside=beside,
+                                    may_replace=os.path.normcase(str(Path(item.path).resolve())) not in twice)
         except Cancelled:
             on_status(number, texts.STATUS_CANCELLED)
             raise

@@ -144,6 +144,26 @@ DETAILS_NOTES = 'Notes:'
 
 # ----- converting -----
 NOTHING_TO_PLAY = 'Nothing converted yet to play. Convert the files first.'
+CONVERT_BESIDE = 'Convert next to originals'
+CONVERT_BESIDE_TIP = ('Puts each converted file in the same folder as its original, instead of “Converted”. A file in '
+                      'the same format replaces its original (the old version goes to the Recycle Bin). Asks first.')
+CONVERT_BESIDE_TITLE = 'Convert next to your originals?'
+CONVERT_BESIDE_CONFIRM = Plural('{count} file will be converted into its own folder (a name already taken there gets '
+                                '“ (1)”).',
+                                '{count} files will be converted into their own folders (a name already taken there '
+                                'gets “ (1)”).')
+CONVERT_BESIDE_REPLACES = Plural(
+    '\n\n{count} of them already has this file type, so it is replaced by the re-encoded version (re-encoding can '
+    'lose quality). Its old version goes to the Recycle Bin (Trash on a Mac), so you can get it back from there.',
+    '\n\n{count} of them already have this file type, so each is replaced by its re-encoded version (re-encoding '
+    'can lose quality). The old versions go to the Recycle Bin (Trash on a Mac), so you can get them back from '
+    'there.')
+CONVERT_BESIDE_ASK = '\n\nConvert now?'
+CONVERTED_BESIDE = 'Converted {count} file(s) next to their originals.'
+CONVERTED_REPLACED = Plural(' {count} replaced its original (old version in the Recycle Bin, or the output folder’s '
+                            '“{folder}” if the Recycle Bin could not be used).',
+                            ' {count} replaced their originals (old versions in the Recycle Bin, or the output '
+                            'folder’s “{folder}” if the Recycle Bin could not be used).')
 ALL_CONVERTED = 'Every file in the list is already converted with these settings. Select files to convert them again.'
 JOB_PROGRESS = '{number} of {total}: {name}'
 JOB_DONE = 'Converted {done} of {total}'

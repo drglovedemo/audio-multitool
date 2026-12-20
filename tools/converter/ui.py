@@ -16,7 +16,10 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
-                          button, divider, fade_new_rows, footer, label, open_folder, page, set_role, show_file)
+                          button, confirm, divider, fade_new_rows, footer, label, open_folder, page, set_role,
+                          show_file)
+
+from core.encode import replaces_source
 
 from . import logic, texts
 
@@ -201,6 +204,10 @@ class ConverterTab(QWidget):
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
         actions.addWidget(self.cancel_button)
+        # "Convert next to originals" (v.8.8.0): a normal key before the main one; it always asks first
+        self.beside_button = button(texts.CONVERT_BESIDE, lambda: self.start(beside=True), None,
+                                    texts.CONVERT_BESIDE_TIP, icon='folder')
+        actions.addWidget(self.beside_button)
         self.start_button = button(texts.CONVERT, self.start, 'primary', texts.CONVERT_TIP, icon='converter')
         actions.addWidget(self.start_button)
         foot.addLayout(actions)
@@ -351,6 +358,7 @@ class ConverterTab(QWidget):
         self.amount.setAccessibleName(self.fields['amount'][1].text())
         self.recheck_button.setVisible(self.engine is None and not self._busy)
         self.start_button.setEnabled(ready and bool(self.items))
+        self.beside_button.setEnabled(ready and bool(self.items))
         for widget in (self.remove_button, self.clear_button, self.stream_box, self.add_files_button,
                        self.add_folder_button):
             widget.setEnabled(not self._busy)
@@ -564,7 +572,9 @@ class ConverterTab(QWidget):
         show_file(song.payload.output or song.payload.path, self)
 
     # ----- converting -----
-    def start(self):
+    def start(self, beside: bool = False):
+        """Convert into "Converted"; ``beside`` ("Convert next to originals", after a question): into each file's own
+        folder, the selected files or every file (a file converted into "Converted" before still counts)."""
         if self._busy or self.engine is None or not self.items:
             return
         try:
@@ -583,10 +593,19 @@ class ConverterTab(QWidget):
             QMessageBox.warning(self, texts.CHECK_SETTINGS_TITLE, str(error))
             return
         rows = self._to_convert(settings)   # nothing selected: every file not yet converted with exactly these settings
+        if beside:
+            rows = self._selected_rows() or list(range(len(self.items)))
         if not rows:
             self._say(texts.ALL_CONVERTED)
             return
         items = [self.items[r] for r in rows]
+        if beside:
+            paths = [item.path for item in items]
+            same = sum(replaces_source(p, settings.extension) for p in set(paths) if paths.count(p) == 1)
+            question = (texts.CONVERT_BESIDE_CONFIRM.format(count=len(items))
+                        + (texts.CONVERT_BESIDE_REPLACES.format(count=same) if same else '') + texts.CONVERT_BESIDE_ASK)
+            if not confirm(self, texts.CONVERT_BESIDE_TITLE, question):
+                return
         guard = self.ctx.guard()
         engine = self.engine
         relay = self.relay
@@ -599,7 +618,7 @@ class ConverterTab(QWidget):
                                                                  name=items[index].path.name))
             outputs = logic.convert_many(items, settings, guard, engine=engine, cancel=job.token, on_status=status,
                                          on_output=lambda index, path: relay.output.emit((items[index], settings), path),
-                                         progress=lambda p: job.report(p), log=job.log)
+                                         progress=lambda p: job.report(p), log=job.log, beside=beside)
             done = sum(1 for o in outputs if o)
             job.report(100, texts.JOB_DONE.format(done=done, total=len(items)))
             return list(zip(rows, outputs))
@@ -611,7 +630,7 @@ class ConverterTab(QWidget):
             self._song(row).setData(STATUS, STATUS_ROLE, None)
         self.running = items
         self.job = self.ctx.jobs.submit(texts.JOB_CONVERT.format(count=len(items), extension=settings.extension.upper()), 'Convert',
-                                        work, on_done=self._converted)
+                                        work, on_done=lambda result: self._converted(result, beside))
         self._set_busy(True)
         self._say(texts.CONVERTING_FILES.format(count=len(items)))
 
@@ -660,7 +679,7 @@ class ConverterTab(QWidget):
             elif text.startswith(texts.STATUS_WARNING):
                 song.setForeground(2, QColor(theme.WARNING))
 
-    def _converted(self, result):
+    def _converted(self, result, beside: bool = False):
         self._set_busy(False)
         if result is None:
             self._stopped()
@@ -668,8 +687,13 @@ class ConverterTab(QWidget):
         made = sum(1 for _row, output in result if output)
         failed = len(result) - made
         self._update_result_buttons()
-        self._say(texts.CONVERTED_INTO.format(count=made, folder=safety.CONVERTED)
-                  + (texts.CONVERTED_FAILED.format(count=failed) if failed else ''), error=bool(failed and not made))
+        if beside:
+            replaced = sum(1 for row, output in result if output and output == safety.resolve(self.items[row].path))
+            text = (texts.CONVERTED_BESIDE.format(count=made)
+                    + (texts.CONVERTED_REPLACED.format(count=replaced, folder=safety.ORIGINALS) if replaced else ''))
+        else:
+            text = texts.CONVERTED_INTO.format(count=made, folder=safety.CONVERTED)
+        self._say(text + (texts.CONVERTED_FAILED.format(count=failed) if failed else ''), error=bool(failed and not made))
 
     def _stopped(self):
         """After Cancel (or a failure of the whole job): say how each file of the run ended. Files that were

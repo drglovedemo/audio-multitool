@@ -7,6 +7,7 @@ through OutputGuard, so sources are never modified and nothing is overwritten.
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 from contextlib import nullcontext
@@ -39,6 +40,13 @@ COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska'}
 # Seconds the converted audio may be shorter than the length the source file states. A damaged source
 # decodes short (the decoder skips what it can't read), so the output is shorter than the file says.
 SHORTER_TOLERANCE = 0.5
+
+
+def replaces_source(source, extension: str, stem: str | None = None) -> bool:
+    """True when converting ``source`` "next to originals" gives a file of its own name (its own file type), so the
+    result takes its place. Letter case does not count, on Windows and the Mac alike (both drives ignore it)."""
+    source = Path(source)
+    return f'{stem or source.stem}.{extension}'.casefold() == source.name.casefold()
 
 
 def is_lossless(codec: str | None) -> bool:
@@ -154,7 +162,7 @@ class Engine:
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
                 warning=None, log=lambda line: None, cancel=None, publish=nullcontext,
-                probed: media.SourceProbe | None = None) -> Path:
+                probed: media.SourceProbe | None = None, beside: bool = False, may_replace: bool = True) -> Path:
         """Convert one file. ``publish()`` is a context manager entered while the finished file is
         given its name (convert_many uses it to keep same-named outputs in list order).
 
@@ -162,9 +170,17 @@ class Engine:
         ``warning(text)``: something possibly wrong with the result (default: sent to ``notice``); the
         file is still kept.
         ``probed``: the source's ``media.probe_source`` from when it was added; used only while the file's size and
-        change time are unchanged, else the source is read again."""
+        change time are unchanged, else the source is read again.
+        ``beside`` ("Convert next to originals", v.8.8.0): the result goes into the source's own folder
+        (``OutputGuard.publish_beside``, never replacing a file), or, when it has the source's own name (same
+        file type), takes the source's place (``OutputGuard.replace_original``: the old version goes to the Recycle Bin;
+        refused if the source changed while it was converted). ``may_replace=False``: never that; the file goes beside
+        it as "name (1).ext" (the same source twice in one batch)."""
         warning = warning or notice
         source = Path(source).resolve()
+        stem = Path(filename).stem if filename else source.stem
+        replaces = beside and may_replace and replaces_source(source, s.extension, stem)
+        stamp = guard.stamp_original(source, cancel) if replaces else None
         if probed is None or not probed.current(source):
             probed = media.probe_source(source, cancel=cancel)
         data = probed.info
@@ -214,7 +230,6 @@ class Engine:
         def command(path, cover_args=()):
             return base + list(cover_args) + codec_args + ['-f', s.muxer, str(path)]
 
-        stem = Path(filename).stem if filename else source.stem
         with guard.workspace(subfolder) as tmp:
             partial = tmp / ('converted.' + s.extension)
             try:
@@ -267,7 +282,13 @@ class Engine:
                 if stated - made > SHORTER_TOLERANCE:
                     warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
             with publish():
-                output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
-                                        source=source, kind='convert', cancel=cancel)
+                if replaces:
+                    output = guard.replace_original(partial, stamp, kind='convert', cancel=cancel).path
+                elif beside:
+                    output = guard.publish_beside(partial, source, f'{stem}.{s.extension}', kind='convert',
+                                                  cancel=cancel)
+                else:
+                    output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
+                                            source=source, kind='convert', cancel=cancel)
         progress(100.0)
         return output
