@@ -871,3 +871,15 @@ def test_a_damaged_output_choice_means_the_system_default(saved):
     from core import settings
     settings.current().update_section('player', output=saved)
     assert logic.output_choice() is None
+
+
+def test_an_output_name_with_an_ampersand_is_shown_whole(qtbot, make_tab):
+    """Review of v.8.8.0: "Bang & Olufsen" lost its "&" (Qt reads it as a shortcut marker in a menu)."""
+    tab = make_tab()
+    tab._outputs = [(b'bo', 'Bang & Olufsen')]
+    tab.outputs_menu = eq_ui_menu = ui.QMenu(tab)
+    tab._fill_outputs_menu()
+    [action] = [a for a in eq_ui_menu.actions() if a.text().startswith('Bang')]
+    assert action.text() == 'Bang && Olufsen'                      # shown as "Bang & Olufsen"
+    action.trigger()
+    assert logic.output_choice() == (b'bo', 'Bang & Olufsen')       # the real name is kept

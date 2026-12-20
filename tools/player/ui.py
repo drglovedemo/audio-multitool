@@ -827,7 +827,7 @@ class PlayerTab(QWidget):
         if chosen is not None and all(device_id != chosen for device_id, _ in listed):
             listed.append((chosen, texts.OUTPUT_MISSING.format(name=self._output_choice[1])))
         for device_id, name in listed:
-            action = menu.addAction(name)
+            action = menu.addAction(name.replace('&', '&&'))           # "Bang & Olufsen": "&" is not a shortcut key
             action.setCheckable(True)
             action.setChecked(device_id == chosen)
             real = self._output_choice[1] if device_id == chosen else name
