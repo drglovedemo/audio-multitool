@@ -99,6 +99,7 @@ OUTPUT_NAME = 'Sound output'
 OUTPUT_TIP = 'Sound output: {name}. Click to choose where the Player plays (the computer\'s sound stays where it is).'
 OUTPUT_DEFAULT = 'Follow the {system} default'
 OUTPUT_DEFAULT_SHORT = 'the {system} default'
+OUTPUT_DEFAULT_LABEL = '{system} default'                # the output key's words
 OUTPUT_MISSING = '{name} (not connected)'
 OUTPUT_LOOKING = 'Looking for sound outputs…'
 OUTPUT_CHOSEN = 'The Player now plays on “{name}”.'

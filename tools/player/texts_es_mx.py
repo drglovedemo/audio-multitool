@@ -91,6 +91,7 @@ OUTPUT_TIP = ('Salida de sonido: {name}. Haz clic para elegir dónde suena el Re
               'se queda donde está).')
 OUTPUT_DEFAULT = 'Seguir la predeterminada de {system}'
 OUTPUT_DEFAULT_SHORT = 'la predeterminada de {system}'
+OUTPUT_DEFAULT_LABEL = 'Predeterminada de {system}'
 OUTPUT_MISSING = '{name} (no conectada)'
 OUTPUT_LOOKING = 'Buscando salidas de sonido…'
 OUTPUT_CHOSEN = 'El Reproductor ahora suena en “{name}”.'

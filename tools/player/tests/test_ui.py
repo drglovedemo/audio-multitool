@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QFileDialog, QStyle, QStyleOptionSlider
+from PySide6.QtWidgets import QApplication, QFileDialog, QStyle, QStyleOptionSlider
 
 from conftest import make_tone
 from core.bus import Bus
@@ -823,6 +823,9 @@ def menu_texts(tab):
 
 def test_the_speaker_lists_the_outputs_and_a_choice_moves_playback_and_is_remembered(qtbot, make_tab, fakes):
     tab = make_tab(seconds=30.0, speed=1.0)
+    default = texts.OUTPUT_DEFAULT_LABEL.format(system=tab._system())
+    assert tab.output_button.text() == default                      # v.8.8.1: the key says where the Player plays
+    assert tab.output_button.accessibleName() == f'{texts.OUTPUT_NAME}: {default}'
     fill(tab, 'a.mp3')
     tab.play_row(0)
     wait_state(qtbot, tab, 'playing')
@@ -838,6 +841,7 @@ def test_the_speaker_lists_the_outputs_and_a_choice_moves_playback_and_is_rememb
     wait_state(qtbot, tab, 'playing')
     assert logic.output_choice() == (b'interface', 'Interface')
     assert 'Interface' in tab.output_button.toolTip()          # the status line said "Connecting to" meanwhile
+    assert tab.output_button.text() == 'Interface'
     other = make_tab(seconds=30.0, speed=1.0)                       # the next start: the choice is used from the first song
     fill(other, 'b.mp3')
     other.play_row(0)
@@ -861,6 +865,7 @@ def test_a_chosen_output_that_is_missing_stays_in_the_menu_and_the_page_says_so(
     qtbot.waitUntil(lambda: tab._outputs is not None, timeout=3000)
     tab._fill_outputs_menu()
     assert menu_texts(tab)[-1] == (texts.OUTPUT_MISSING.format(name='Old interface'), True)
+    assert tab.output_button.text() == texts.OUTPUT_MISSING.format(name='Old interface')
     tab.outputs_menu.close()
     assert logic.output_choice() == (b'gone', 'Old interface')        # never forgotten
 
@@ -883,3 +888,14 @@ def test_an_output_name_with_an_ampersand_is_shown_whole(qtbot, make_tab):
     assert action.text() == 'Bang && Olufsen'                      # shown as "Bang & Olufsen"
     action.trigger()
     assert logic.output_choice() == (b'bo', 'Bang & Olufsen')       # the real name is kept
+
+
+def test_a_long_or_ampersand_output_name_fits_the_key(make_tab):
+    tab = make_tab()
+    tab._outputs = [(b'long', 'Speakers (Realtek High Definition Audio with a very long name indeed)')]
+    tab.choose_output(b'long', 'Speakers (Realtek High Definition Audio with a very long name indeed)')
+    assert tab.output_button.text().endswith('…') and 'very long name indeed' in tab.output_button.toolTip()
+    assert len(tab.output_button.text()) <= ui.OUTPUT_LABEL_CHARS     # the name is cut, never the words after it
+    tab._outputs = [(b'bo', 'Bang & Olufsen')]
+    tab.choose_output(b'bo', 'Bang & Olufsen')
+    assert tab.output_button.text() == 'Bang && Olufsen'            # shows as "Bang & Olufsen", "&" is no shortcut

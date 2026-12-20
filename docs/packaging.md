@@ -145,7 +145,7 @@ own text; the message shown is plain (`install.plain_reason`: timed out, address
 answer), also in the setup window.
 
 **Where versions come from:** GitHub's API list `https://api.github.com/repos/drglovedemo/audio-multitool/releases`
-(not `/releases/latest`, which skips pre-releases; every release so far is one). Drafts and tags that are not
+(not `/releases/latest`, which skips pre-releases; every release up to v.8.8.0 is one, later ones are stable). Drafts and tags that are not
 `V<version>` are skipped, and so is a release without this computer's zip (`Audio-Multitool-<version>-windows.zip`,
 `…-mac.zip`) or without GitHub's SHA-256 for it (`digest`). Versions compare in hundredths up to 7.75 and as semver from 8.0.0 (`releases.version_key`:
 7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
@@ -255,8 +255,8 @@ below must not change.
    Build apps run holds the same files and can be used at once. The script refuses a run built from different files (it compares git trees).
    It downloads both apps (with retries: GitHub's connection sometimes drops), zips the Windows folder as
    `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac zip as built, uses the
-   version's CHANGELOG entry as the notes, tags the target commit, marks it pre-release (until the owner calls the app
-   stable) and checks that the self-update finds the new version on both systems. Report only its last line.
+   version's CHANGELOG entry as the notes, tags the target commit, publishes it as a normal release (the owner called
+   the app stable on 20 December 2026, from v.8.8.1; before that every release was a pre-release) and checks that the self-update finds the new version on both systems. Report only its last line.
 5. **Test record:** one short line per version in `docs/tests.md` (GitHub's counts; start-up time if measured);
    long write-ups only for big changes.
 
