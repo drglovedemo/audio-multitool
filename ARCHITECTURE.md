@@ -85,7 +85,7 @@ Every file with its purpose: [docs/layout.md](docs/layout.md). The short map:
 audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, registry.py (finds tools), activity.py,
-│   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy),
+│   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts: status lines with icons, error block, questions)
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)

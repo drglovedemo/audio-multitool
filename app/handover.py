@@ -19,6 +19,7 @@ import socket
 import time
 
 from core import system
+from . import focus
 
 NAME_ENV = 'AUDIO_MULTITOOL_INSTANCE'     # another name for the socket (tests, a test copy of the app)
 CONNECT_S = 1.0                           # reaching the running copy
@@ -51,6 +52,8 @@ def send(paths, name: str | None = None, queue: bool = False) -> bool:
     """Give the running copy ``paths`` (an empty list brings its window forward). True: it has them, quit now."""
     name = name or server_name()
     data = message(paths, queue)
+    if not queue:
+        focus.allow_foreground()             # this copy was just started by a click: the running one may take the front
     if system.IS_WINDOWS:
         return _send_pipe(rf'\\.\pipe\{name}', data)
     path = socket_path(name)

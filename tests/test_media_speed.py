@@ -108,10 +108,12 @@ def test_a_junction_is_followed_to_its_real_folder(tmp_path):
     (real / 'x.mp3').write_bytes(b'x')
     (tmp_path / 'Top').mkdir()
     (tmp_path / 'Top' / 'y.mp3').write_bytes(b'x')
-    made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(tmp_path / 'Top' / 'J'), str(real)], capture_output=True)
+    made = subprocess.run(['cmd', '/c', 'mklink', '/J', str(tmp_path / 'Top' / 'J'), str(real)], capture_output=True,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if made.returncode:
         pytest.skip('could not make a junction here')
-    loop = subprocess.run(['cmd', '/c', 'mklink', '/J', str(real / 'Back'), str(tmp_path / 'Top')], capture_output=True)
+    loop = subprocess.run(['cmd', '/c', 'mklink', '/J', str(real / 'Back'), str(tmp_path / 'Top')], capture_output=True,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert not loop.returncode
     files, _ = media.collect([tmp_path / 'Top', real])
     assert sorted(files) == sorted([(real / 'x.mp3').resolve(), (tmp_path / 'Top' / 'y.mp3').resolve()])

@@ -406,7 +406,8 @@ def run_helper(tmp_path, *, crash=False, old_lives_s=1.0, close_s=30, hold=None)
     work = apps / f'{prepare.WORK_PREFIX}test'
     new = fake_copy(work / 'new' / prepare.NAME, '2.0', crash)
     log = tmp_path / 'started.txt'
-    old = subprocess.Popen([sys.executable, '-c', f'import time; time.sleep({old_lives_s})'])
+    old = subprocess.Popen([sys.executable, '-c', f'import time; time.sleep({old_lives_s})'],
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     plan = swap.Plan(pid=old.pid, install=install, new=new, work=work, old_version='1.0', new_version='2.0',
                      start=(sys.executable, str(install / 'fake_app.py'), str(log), str(ROOT)))
     held = open(hold(install), 'rb') if hold else None

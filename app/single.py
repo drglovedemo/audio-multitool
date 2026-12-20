@@ -28,11 +28,11 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from core import system
 from core.folders import natural_key
 
-from . import handover
+from . import focus, handover
 from .handover import NAME_ENV, server_name  # noqa: F401  (the socket's name; also used before Qt loads)
 
 BATCH_MS = 500                  # the rest of a selection: gathered until nothing new has come for this long
-SPREAD_S = 1.0                  # copies of the app started within this of a selection's first copy belong to it
+GAP_S = 0.8                     # a copy that started within this of the copies already in a selection belongs to it
 CONNECT_MS = 1000               # waiting for the running copy to answer the socket
 LOCK_MS = 10000                 # waiting for the other copies starting at the same moment
 
@@ -59,6 +59,8 @@ def weakly(method):
 
 def send(name: str, paths, queue: bool = False) -> bool:
     """Give the running copy our files and process start time. Return True on handover."""
+    if not queue:
+        focus.allow_foreground()                 # see app.focus: lets the running copy take the front
     socket = QLocalSocket()
     socket.connectToServer(name)
     if not socket.waitForConnected(CONNECT_MS):
@@ -110,10 +112,11 @@ class Incoming(QObject):
     The first file(s) of a new selection are handed on at once as ``ready(paths, False)``, so the first song starts
     without waiting. Everything that belongs to the same selection and arrives later is gathered until nothing new has
     come for ``BATCH_MS`` and handed on in order as ``ready(paths, True)``: it joins the queue and never interrupts.
-    A file from another copy of the app belongs to the selection when that copy started before the selection was handed
-    on or within ``SPREAD_S`` of its first copy (Explorer starts one copy
-    per song at nearly the same moment, however slowly each then runs); a file from Finder or the command line belongs to it
-    when it arrives while the selection is still coming in. ``wake()`` brings the window forward when
+    A file from another copy of the app belongs to the selection when that copy started within ``GAP_S`` of the
+    copies already in it (Explorer starts one copy per song within a few milliseconds of each other, however slowly each
+    then runs). A copy started a second or two after, by another double-click, is a new selection and plays at once
+    (v.8.7.1: it used to queue when it started before the first song was handed on or within a second of the first
+    copy); a file from Finder or the command line belongs to it when it arrives while the selection is still coming in. ``wake()`` brings the window forward when
     another copy starts without files. With ``held=True`` nothing is handed on until ``release()`` (the window exists)."""
     ready = Signal(list, bool)
     queued = Signal(list)       # v.8.7.0: right-click → Add to queue; gathered like ``late``, they only join the end
@@ -129,7 +132,8 @@ class Incoming(QObject):
         self._timer.timeout.connect(self._flush)
         self._buffers: dict[int, bytes] = {}
         self._last_handed: float | None = None          # when the current selection was handed on
-        self._selection_started: float | None = None    # when its first copy started (or when it arrived)
+        self._selection_first: float | None = None      # when its first copy started (or when it arrived)
+        self._selection_last: float | None = None       # when its latest copy started
         self._late: list[str] = []
         self._queued: list[str] = []
         self._queue_timer = QTimer(self)
@@ -181,17 +185,19 @@ class Incoming(QObject):
         """Is a file arriving now part of the selection handed on last?"""
         if self._last_handed is None:
             return False
-        if self._timer.isActive():               # the selection is still coming in
-            return True
         if started is None:                      # Finder's events and the command line: only by when they arrive
-            return False
-        return started <= self._last_handed or abs(started - self._selection_started) < SPREAD_S
+            return self._timer.isActive()        # the selection is still coming in
+        if self._selection_first - GAP_S <= started <= self._selection_last + GAP_S:
+            self._selection_first = min(self._selection_first, started)
+            self._selection_last = max(self._selection_last, started)
+            return True
+        return False
 
     def _begin(self, paths, started):
         """A new selection: hand it on now, then gather the rest of it for ``BATCH_MS``."""
         self._flush()                            # the rest of the previous selection first, if any is waiting
         self._last_handed = time.time()
-        self._selection_started = started if started is not None else self._last_handed
+        self._selection_first = self._selection_last = started if started is not None else self._last_handed
         self.ready.emit(in_order(paths), False)
         self._timer.start()
 

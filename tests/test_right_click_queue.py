@@ -89,7 +89,8 @@ def test_another_copy_hands_over_with_queue(qtbot, monkeypatch):
     incoming.ready.connect(lambda paths, more: played.append(paths))
     incoming.queued.connect(queued.append)
     copy = subprocess.Popen([sys.executable, '-c', QUEUE_COPY, '/music/x song.mp3'], cwd=ROOT, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ))
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(os.environ),
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     qtbot.waitUntil(lambda: copy.poll() is not None and bool(queued), timeout=30000)
     assert copy.stdout.read().strip() == 'SENT'
     assert queued == [['/music/x song.mp3']] and played == []

@@ -22,7 +22,7 @@ from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import launch, registry, texts, titlebar, tray
+from . import focus, launch, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -696,7 +696,8 @@ class MainWindow(QMainWindow):
             refusal = self.bus.send('library', other, show=not audio)
             if refusal:
                 self.bottom_bar.show_message(refusal, error=True)
-        self.bring_forward()
+        if focus.enabled(self.ctx.settings):        # Settings → "Bring the window forward when I open songs" (v.8.7.1)
+            self.bring_forward()
 
     def queue_paths(self, paths: list):
         """Right-click → Add to Audio Multitool queue (v.8.7.0): files and folders (read inside, recursively) join the
@@ -747,9 +748,12 @@ class MainWindow(QMainWindow):
 
     def bring_forward(self):
         """Show the window in front (another start of the app, or files opened from Explorer/Finder)."""
-        if self.isMinimized():
-            self.showNormal()
-        self.show()
+        if not self.isVisible():
+            self.show()
+        if not focus.raise_window(self):            # Windows restores and raises it with its own calls; elsewhere Qt does
+            if self.isMinimized():
+                self.showNormal()
+            self.show()
         self.raise_()
         self.activateWindow()
 

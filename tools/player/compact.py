@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QStyle, QToolTip, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSlider, QStyle, QStyleOptionSlider, QToolTip, QWidget
 
 from core import icons, theme
 from core.widgets import button
@@ -87,6 +87,46 @@ class SeekSlider(QSlider):
             event.accept()
 
 
+class VolumeSlider(QSlider):
+    """The volume line: a click anywhere on it sets the volume right there (a plain slider only steps toward the click),
+    dragging follows the pointer, and the whole 28 px strip around the thin line takes clicks, not just the line."""
+    HEIGHT = KEY_HEIGHT
+
+    def __init__(self):
+        super().__init__(Qt.Orientation.Horizontal)
+        self.setFixedHeight(self.HEIGHT)
+
+    def _value_at(self, x: float) -> int:
+        option = QStyleOptionSlider()
+        self.initStyleOption(option)
+        handle = self.style().subControlRect(QStyle.ComplexControl.CC_Slider, option, QStyle.SubControl.SC_SliderHandle,
+                                             self).width()
+        return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), int(x - handle / 2),
+                                              max(1, self.width() - handle))
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setSliderDown(True)
+            self.setSliderPosition(self._value_at(event.position().x()))
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.isSliderDown():
+            self.setSliderPosition(self._value_at(event.position().x()))
+            event.accept()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.isSliderDown():
+            self.setSliderDown(False)
+            event.accept()
+        else:
+            super().mouseReleaseEvent(event)
+
+
 class CompactPlayer(QWidget):
     """The Player owns playback and settings. Each view lays out the same controls."""
 
@@ -109,7 +149,7 @@ class CompactPlayer(QWidget):
         self.next_button = self._icon_button('next', T.NEXT, tab.next)
         for widget in (self.previous_button, self.play_button, self.next_button):
             widget.setFixedHeight(KEY_HEIGHT)
-        self.volume_slider = QSlider(Qt.Orientation.Horizontal)
+        self.volume_slider = VolumeSlider()
         self.volume_slider.setProperty('role', 'volume')
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setAccessibleName(T.VOLUME)

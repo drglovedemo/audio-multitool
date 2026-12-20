@@ -12,6 +12,24 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.7.1 — 19 December 2026
+
+- **Player: the volume slider jumps to where you click.** Click anywhere on the volume line (the Player page, the
+  sidebar panel, the mini player) and the volume changes there at once; dragging still follows the pointer. Before, a
+  click only stepped the volume 10 points toward the click. The clickable strip is also taller now (28 px, the height
+  of the transport keys) so you no longer have to hit the thin line exactly.
+- **Opening a song from Explorer brings the window forward again.** Double-click a song while the app is minimized
+  (or in the tray) and the window pops up, restored to the size it had. Windows was refusing to let the running copy
+  come to the front; the copy Explorer starts now gives it permission. New switch in Settings → App: "Bring the window
+  forward when I open songs" (on by default). Off: the song still plays and the window stays where it is.
+- **A second double-click always plays.** Double-clicking another song in Explorer a second or two after the first
+  used to only add it to the queue. Now only songs Explorer opens together (copies started within 0.8 s of each other)
+  count as one selection; a separate double-click plays at once.
+- **Tests:** 34 downloader tests failed on a computer without yt-dlp installed; they no longer need it. Test helper
+  programs start without a console window.
+
+---
+
 ## v.8.7.0 — 18 December 2026
 
 - **Add to queue from Explorer's right-click menu (Windows).** Turn on Settings → "Add to queue from the right-click

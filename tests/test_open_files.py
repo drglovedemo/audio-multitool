@@ -60,7 +60,8 @@ HAND_OVER = ('import sys\nfrom app import handover\nif handover.send(sys.argv[1:
 def start_copy(*files):
     """Another start of the app, as Explorer makes one per selected file (only the hand-over part)."""
     return subprocess.Popen([sys.executable, '-c', HAND_OVER, *files], cwd=ROOT, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ))
+                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ),
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
 def test_copies_started_together_hand_their_files_to_the_running_one_in_order(qtbot, name):
@@ -93,7 +94,8 @@ def test_a_copy_delayed_before_handover_queues_its_file(qtbot, name, tmp_path):
     code = ('import sys; from pathlib import Path; from PySide6.QtCore import QCoreApplication; '
             'app = QCoreApplication([]); from app import single; Path(sys.argv[1]).touch(); '
             'input(); sys.exit(0 if single.claim(["late.mp3"])[0] else 1)')
-    with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE) as copy:
+    with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as copy:
         try:
             qtbot.waitUntil(marker.exists, timeout=15000)
             incoming.add(['first.mp3'])
@@ -267,6 +269,36 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish
 
 
+def test_opening_songs_brings_a_minimized_window_back_unless_the_setting_is_off(qtbot, window, tmp_path, monkeypatch):
+    """v.8.7.1: Settings → "Bring the window forward when I open songs" (on by default)."""
+    from app import focus
+    song = tmp_path / 'a.mp3'
+    song.write_bytes(b'x')
+    window.show()
+    window.showMinimized()
+    assert window.isMinimized() and focus.enabled(window.ctx.settings)         # on without ever being switched
+    window.open_paths([str(song)])
+    assert not window.isMinimized() and window.played[-1] == ([str(song)], False)
+    window.settings_page.bring_forward.setChecked(False)                        # the Settings switch
+    assert window.ctx.settings.get(focus.SETTING) is False
+    window.showMinimized()
+    window.open_paths([str(song)])                                              # still plays, but the window stays put
+    assert window.isMinimized() and window.played[-1] == ([str(song)], False)
+    window.settings_page.bring_forward.setChecked(True)                         # the Settings switch writes the setting
+    assert window.ctx.settings.get(focus.SETTING) is True
+    window.open_paths([str(song)])
+    assert not window.isMinimized()
+
+
+def test_a_copy_started_by_explorer_lets_the_running_one_take_the_front(monkeypatch):
+    from app import focus, handover
+    calls = []
+    monkeypatch.setattr(focus, 'allow_foreground', lambda: calls.append(True))
+    handover.send(['a.mp3'], name='no-such-copy-running')       # nobody listens: only the permission matters here
+    handover.send(['a.mp3'], name='no-such-copy-running', queue=True)           # Add to queue never brings it forward
+    assert calls == [True]
+
+
 def test_delayed_copies_queue_and_a_new_open_later_plays(qtbot, monkeypatch):
     now = 100.0
     monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
@@ -287,6 +319,34 @@ def test_delayed_copies_queue_and_a_new_open_later_plays(qtbot, monkeypatch):
     qtbot.waitUntil(lambda: batches[-1][0] == ['/m/finder.mp3'])
     assert batches == [(['/m/3.mp3'], False), (['/m/12.mp3'], True), (['/m/new.mp3'], False),
                        (['/m/finder.mp3'], False)]
+
+
+@pytest.mark.parametrize('seconds_later', [1.0, 1.5, 2.0])
+def test_a_second_double_click_soon_after_the_first_plays_at_once(qtbot, monkeypatch, seconds_later):
+    """v.8.7.1: another double-click in Explorer a second or two later is a new selection, even when its copy started
+    before the first song reached the running app (the first copy is slow to start) or within a second of it."""
+    now = 100.0
+    monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
+    incoming = single.Incoming()
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    incoming.add(['/m/one.mp3'], started=98.0)                  # its copy took 2 s to reach the running app
+    incoming.add(['/m/two.mp3'], started=98.0 + seconds_later)  # clicked a moment later, before that (or just after)
+    assert batches[0] == (['/m/one.mp3'], False)
+    assert batches[1] == (['/m/two.mp3'], False)                # plays, not queued
+
+
+def test_a_selection_whose_copies_start_close_together_still_queues(qtbot, monkeypatch):
+    now = 100.0
+    monkeypatch.setattr(single, 'time', SimpleNamespace(time=lambda: now))
+    incoming = single.Incoming()
+    batches = []
+    incoming.ready.connect(lambda paths, more: batches.append((paths, more)))
+    for number in range(40):                                    # 40 copies, 50 ms apart: 2 s from first to last
+        incoming.add([f'/m/{number:02}.mp3'], started=98.0 + number * 0.05)
+    qtbot.waitUntil(lambda: len(batches) == 2, timeout=3000)
+    assert batches[0] == (['/m/00.mp3'], False)
+    assert batches[1][1] is True and len(batches[1][0]) == 39   # all the others only queue
 
 
 def test_windows_creation_time_conversion_and_fallback(monkeypatch):

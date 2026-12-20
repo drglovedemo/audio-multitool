@@ -101,6 +101,9 @@ ANIMATIONS_NAME = 'Use animations'
 ANIMATIONS_NOTE = ('Short, quiet movements when something appears or moves, for example Activity opening. Off: '
                    'everything changes at once.')
 REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
+BRING_FORWARD = 'Bring the window forward when I open songs'
+BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app comes to the front, even when it is minimized '
+                      'or in the tray. Off: the song still plays, but the window stays where it is.')
 TRAY = 'Close button keeps the app running in the tray'
 TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
              'it; choose Quit in its menu to close the app.')

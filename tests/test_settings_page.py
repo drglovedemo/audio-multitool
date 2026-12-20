@@ -42,7 +42,8 @@ def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
     assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Advanced']
     assert [group.heading.text() for group in page.findChildren(SettingGroup)] == list(page.groups)
     assert page.findChildren(QGroupBox) == [] and page.findChildren(QCheckBox) == []
-    for switch in (page.status_bar, page.animations, page.close_to_tray, page.start_with_windows, page.test_online):
+    for switch in (page.status_bar, page.animations, page.close_to_tray, page.start_with_windows, page.test_online,
+                   page.bring_forward):
         assert isinstance(switch, Switch) and switch.accessibleName()
     # each row: a title, a note in dim text, the control on the right; a thin line between rows (not the first)
     app_rows = page.groups['App'].rows

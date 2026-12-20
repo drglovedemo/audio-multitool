@@ -41,7 +41,8 @@ def _ogg_fallback():
     ffmpeg_path = shutil.which('ffmpeg')
     if not ffmpeg_path:
         return
-    listing = subprocess.run([ffmpeg_path, '-hide_banner', '-encoders'], capture_output=True, text=True).stdout
+    listing = subprocess.run([ffmpeg_path, '-hide_banner', '-encoders'], capture_output=True, text=True,
+                             creationflags=NO_WINDOW).stdout
     if 'libvorbis' not in listing:
         FORMATS['ogg'] = ['-c:a', 'vorbis', '-strict', '-2']
 
