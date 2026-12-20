@@ -20,7 +20,7 @@ from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, rightclick, selftest, texts, tray
+from . import autostart, fileassoc, focus, rightclick, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
 from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
@@ -279,6 +279,11 @@ class SettingsPage(QWidget):
         # moment, which cost ~30 ms of every start on a Mac (V6.15).
         start_row.setVisible(system.IS_WINDOWS)
         self.start_note.setVisible(bool(self.start_note.text()))
+        # Bring the window forward when songs are opened from Explorer / Finder (v.8.7.1; on unless switched off)
+        self.bring_forward = Switch(checked=focus.enabled(ctx.settings))
+        self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
+        self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
+        app_group.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)

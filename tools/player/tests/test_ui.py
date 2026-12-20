@@ -298,7 +298,8 @@ def test_the_page_costs_nothing_at_startup():
             'assert "player" in w.tool_widgets\n'
             'bad = [m for m in ("PySide6.QtMultimedia", "scipy", "tools.player.output", "tools.player.mini") if m in sys.modules]\n'
             'print("LOADED", bad)\n')
-    done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert 'LOADED []' in done.stdout, done.stdout + done.stderr
 
 

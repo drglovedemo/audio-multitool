@@ -280,8 +280,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   `QEvent.FileOpen` (Finder; one event per file, also on a cold start, before the window exists). **V5.75: no waiting before
   the first song.** The first file(s) of a new selection are emitted at once as `ready(paths, False)`; the rest of the selection
   is gathered until nothing new has come for `BATCH_MS` (500 ms) and emitted as `ready(in_order(rest), True)` (joins the queue,
-  never interrupts). A file belongs to the selection when it arrives while the selection is still coming in (timer active),
-  or comes from a copy started before the selection was handed on, or within `SPREAD_S` (1 s) of its first copy's start.
+  never interrupts). A file without a start time (Finder, command line) belongs when it arrives while the selection is still coming in
+  (timer active). A file from another copy belongs when that copy started within `GAP_S` (0.8 s) of the copies already in
+  the selection (v.8.7.1: a second double-click 1-2 s after the first is its own selection and plays at once; before, it
+  queued if it started before the first song was handed on or within 1 s of the first copy).
   Side effects: the song that plays is the one that arrived first, not necessarily the first by name (the rest still
   queue in name order); a separate open less than `BATCH_MS` after a selection queues instead of playing. `main.py` builds
   it with `held=True` and calls `release()` after connecting the window, so Finder events that arrive before the window
@@ -299,7 +301,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   selection's songs after the current one are put back in name order in their own places; the current song and every other
   song stay where they are. The Player reads successive open requests one at a time on background jobs, so an earlier
   read finishing slowly cannot take playback back from a newer request. A failed or cancelled read releases the next request;
-  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()`. It writes
+  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()` when Settings → *Bring the window forward when I open songs* is on (default; `app/focus.py`, v.8.7.1: the copy Explorer started calls `AllowSetForegroundWindow` before the hand-over, the running copy restores and raises its window with Win32 calls). It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
 ### `app/tray.py` and `app/autostart.py` (V7.05): tray and Start with Windows

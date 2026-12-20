@@ -72,7 +72,8 @@ def test_bands_too_high_for_a_sample_rate():
 def test_the_plain_data_module_loads_no_numpy_or_scipy():
     code = ('import sys\nimport tools.player.eq_presets, tools.player.eq_ui\n'
             'print("LOADED", [m for m in ("numpy", "scipy") if m in sys.modules])\n')
-    done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    done = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True, timeout=120,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert 'LOADED []' in done.stdout, done.stdout + done.stderr
 
 

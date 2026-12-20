@@ -507,7 +507,8 @@ def test_a_flat_equalizer_does_not_load_scipy():
             'assert "scipy.signal" in sys.modules and eq.filters_ready()\nprint("ok")')
     from pathlib import Path
     root = Path(eq.__file__).resolve().parents[2]
-    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=120, cwd=root)
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=120, cwd=root,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert result.stdout.strip() == 'ok', result.stderr
 
 

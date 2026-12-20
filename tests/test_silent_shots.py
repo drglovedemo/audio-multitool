@@ -22,7 +22,8 @@ print(silent.muted_calls)
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows only: Mac and Linux need nothing')
 def test_alert_sounds_are_swallowed_in_the_screenshot_process():
-    done = subprocess.run([sys.executable, '-c', CHECK, str(ROOT)], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([sys.executable, '-c', CHECK, str(ROOT)], capture_output=True, text=True, timeout=60,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == '2'   # both calls reached the silent stand-in, none reached Windows
 
