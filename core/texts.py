@@ -19,6 +19,19 @@ READ_ONLY = 'The drive is read-only, so “{name}” could not be written. Choos
 A_FILE = 'a file'                                   # {name} when the system did not say which file
 A_TEMPORARY_FILE = 'a temporary file in {folder}'   # {name} for a file in the app's own temporary folder
 
+# ----- core.safety: changing the owner's own files ("Save to original", "Convert next to originals"); {name} = the file -----
+ORIGINAL_GONE = '“{name}” is no longer there, so nothing was changed.'
+ORIGINAL_CHANGED = ('“{name}” was changed by another program after it was loaded, so it was not changed. Load it again '
+                    'and try once more.')
+ORIGINAL_READ_ONLY = ('“{name}” or its folder is read-only (or locked), so it was not changed. Use the normal Save, which '
+                      'makes a copy instead.')
+NOT_TRASHED = ('The old version of “{name}” could not be moved to the Recycle Bin (Trash on a Mac), so the file was not '
+               'changed. It may be open in another program, such as the Player.')
+SWAP_FAILED = '“{name}” could not be replaced, so the old version was put back ({reason}).'
+OLD_VERSION_AT = ('“{name}” could not be put back. Its old version is safe at {where}.')
+TAKEN_MEANWHILE = ('Another program put a new file at “{name}” while it was being replaced, so that file was left alone and '
+                   'your edit was not saved there. The old version is safe at {where}.')
+
 # ----- core.proc: finding and starting ffmpeg, ffprobe, yt-dlp -----
 PATH_GONE = '{name}: the path set in Settings does not exist: {path}'
 NOT_FOUND = '{name} was not found. Install it in Settings → Programs, or set its full path there.'
