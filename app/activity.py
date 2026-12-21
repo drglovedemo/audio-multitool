@@ -364,7 +364,7 @@ class BottomBar(QFrame):
                 self._text_role('error')
                 self._announce(('job', id(last)))
             elif last is not None and last.state == jobs_module.DONE and last.message:
-                # Only the result (v.8.8.1): "Read 12 files", not "Read 12 items · Read 12 files"
+                # Only the result (v.8.8.2): "Read 12 files", not "Read 12 items · Read 12 files"
                 self.text.setText(last.message)
                 self._text_role('dim')
                 self._announce(('job', id(last)))
