@@ -49,6 +49,12 @@
   second time, mid-destruction: a segmentation fault, seen once on GitHub's Mac (looked random), reproduced every time
   on Windows with a small script. Use `single.weakly(method)` (a weak reference) for handlers on objects the receiver
   owns, and test such crashes in a separate process so a returning bug fails one test, not the whole run.
+- **Never delete a `Job` (or its window) while its thread may still send signals** (v.8.9.0). `Job.state` becomes Done a moment
+  before `changed` and `finished` are emitted. A test that waited for "no active jobs" and then let pytest-qt delete the
+  window sometimes freed the job in the middle of an emit: the whole test run died without a message (Windows on GitHub,
+  about 1 run in 4; a script that deletes the manager at once crashes every time, waiting for the thread first never
+  does). `conftest.py` now waits for these threads before the windows go. The app itself has the same moment only when it
+  is closed while a job is just ending.
 - **Python versions differ in start-up speed** (V7.15, owner's PC, fresh environments in the same folder): the source
   version opened its window ~0.25 s faster on 3.15 than on 3.14; that decided the pin (`.python-version`). Measure with
   `packager/check.py --times 5` before changing it.

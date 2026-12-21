@@ -75,7 +75,9 @@ class Job(QObject):
             self.changed.emit()
 
     def start(self):
-        threading.Thread(target=self._run, name=f'job:{self.title}', daemon=True).start()
+        thread = threading.Thread(target=self._run, name=f'job:{self.title}', daemon=True)
+        thread.job = self                       # so the tests can wait for it (conftest.py)
+        thread.start()
 
     def _run(self):
         self.state = RUNNING

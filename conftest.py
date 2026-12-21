@@ -10,6 +10,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -61,6 +62,24 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if 'online' in item.keywords:
             item.add_marker(skip)
+
+
+WINDOW_THREADS = ('job:', 'check-programs', 'sweep-temp-folders')     # threads that send signals to a window
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item):
+    """Wait for the background threads before pytest-qt deletes the test's windows (v.8.9.0). A job counts as ended a
+    moment before its last signals are sent; deleting its window in that moment crashed the whole run without a message
+    (now and then on GitHub's Windows machines, in tests/test_setup.py; docs/lessons.md)."""
+    threads = [thread for thread in threading.enumerate() if thread.name.startswith(WINDOW_THREADS)]
+    for thread in threads:
+        job = getattr(thread, 'job', None)
+        if job is not None and job.active:
+            job.token.cancel()                  # closing the window would do the same
+    for thread in threads:
+        thread.join(2)
+    return (yield)
 
 
 class FakeRegistry:
