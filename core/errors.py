@@ -25,7 +25,7 @@ class ToolMissing(MultitoolError):
 
 class ToolNotFound(ToolMissing):
     """No path is set in Settings and the program is nowhere to be found (Settings → Programs says so in its own
-    words, v.8.8.1)."""
+    words, v.8.8.2)."""
 
 
 class ProcessFailed(MultitoolError):

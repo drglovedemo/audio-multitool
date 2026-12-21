@@ -12,14 +12,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.8.1 — 20 December 2026
+## v.8.8.2 — 20 December 2026
 
-- **Player: the sound output is easy to find.** The output choice is now a key with a speaker and the output's name
-  ("Windows default", or the speakers you chose), at the right end of the equalizer row, right under the volume. Click
-  it to choose where the Player plays. A chosen output that is unplugged shows "(not connected)"; a very long name ends
-  in "…" (point at the key for the whole name). Before, it was only a small speaker icon beside the volume.
-- **The app is now called stable** (owner's decision, 20 December 2026): releases from this one on are normal
-  releases, no longer marked "pre-release" on GitHub. Updating works as before.
 - **Clearer wording everywhere.** Messages count properly ("1 file", "6 files") instead of "file(s)", in
   English and Spanish. A missing program's row in Settings → Programs now says "Not found. Click Install, or choose
   its file with Browse…" instead of sending you to the page you are already on, and the status bar says "Install it"
@@ -28,6 +22,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Player: easier to read and use.** The song list gives the Album column room, so album names are no longer cut
   short, and the equalizer's Reset, Add band, Remove band and Standard bands buttons have icons like the app's other
   buttons, so they look clickable.
+
+---
+
+## v.8.8.1 — 20 December 2026
+
+- **Player: the sound output is easy to find.** The output choice is now a key with a speaker and the output's name
+  ("Windows default", or the speakers you chose), at the right end of the equalizer row, right under the volume. Click
+  it to choose where the Player plays. A chosen output that is unplugged shows "(not connected)"; a very long name ends
+  in "…" (point at the key for the whole name). Before, it was only a small speaker icon beside the volume.
+- **The app is now called stable** (owner's decision, 20 December 2026): releases from this one on are normal
+  releases, no longer marked "pre-release" on GitHub. Updating works as before.
 
 ---
 
