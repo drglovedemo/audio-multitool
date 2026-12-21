@@ -163,29 +163,37 @@ CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (
                'una por una).')
 
 # ----- editing -----
-NUMBERED = 'Se numeraron {count} canción(es). Guarda para escribir los números.'
+NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.',
+                  'Se numeraron {count} canciones. Guarda para escribir los números.')
 CLEAR_META_TITLE = 'Borrar metadatos'
-CLEAR_META_CONFIRM = ('¿Borrar TODOS los metadatos de {count} canción(es) seleccionada(s)?\n\nSe quitan los '
-                      'títulos, los artistas, las marcas de Explícito, las portadas y todas las demás etiquetas. '
-                      'El audio se conserva.\n\nNo pasa nada hasta que hagas clic en Guardar, y tus originales '
-                      'nunca se modifican.')
-CLEAR_META_QUEUED = 'Borrado de metadatos pendiente para {count} canción(es). Haz clic en Guardar para aplicarlo.'
+_CLEAR_META_REST = ('\n\nSe quitan los títulos, los artistas, las marcas de Explícito, las portadas y todas las demás '
+                    'etiquetas. El audio se conserva.\n\nNo pasa nada hasta que hagas clic en Guardar, y tus '
+                    'originales nunca se modifican.')
+CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción seleccionada?' + _CLEAR_META_REST,
+                            '¿Borrar TODOS los metadatos de {count} canciones seleccionadas?' + _CLEAR_META_REST)
+CLEAR_META_QUEUED = Plural('Borrado de metadatos pendiente para {count} canción. Haz clic en Guardar para aplicarlo.',
+                           'Borrado de metadatos pendiente para {count} canciones. Haz clic en Guardar para aplicarlo.')
 CHOOSE_COVER_ART = 'Elegir portada'
 COVER_FILTER = 'Imágenes (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Portada'
-COVER_QUEUED = 'Portada pendiente para {count} canción(es). Guarda (o exporta) para usarla.'
+COVER_QUEUED = Plural('Portada pendiente para {count} canción. Guarda (o exporta) para usarla.',
+                      'Portada pendiente para {count} canciones. Guarda (o exporta) para usarla.')
 
 # ----- saving -----
 NOTHING_TO_SAVE = 'No hay nada que guardar.'
-JOB_SAVE = 'Guardar {count} archivo(s)'
+JOB_SAVE = Plural('Guardar {count} archivo', 'Guardar {count} archivos')
 SAVE_PROGRESS = 'Guardados {done} de {total}: {name}'
 SAVE_DONE = 'Guardados {count}'
 SAVE_DONE_FAILED = 'Guardados {count}, {failed} fallidos'
-SAVING = 'Guardando {count} archivo(s)…'
-SAVE_STOPPED = ('Se canceló el guardado o falló después de {count} archivo(s); los archivos que aún no se '
-                'guardaron conservan sus ediciones.')
-SAVE_RESULT = ('Se guardaron {done} de {total} archivo(s) en “{folder}” (o se actualizaron los archivos '
-               'propios de la app). {failed} fallaron.')
+SAVING = Plural('Guardando {count} archivo…', 'Guardando {count} archivos…')
+SAVE_STOPPED = Plural('Se canceló el guardado o falló después de {count} archivo; los archivos que aún no se '
+                      'guardaron conservan sus ediciones.',
+                      'Se canceló el guardado o falló después de {count} archivos; los archivos que aún no se '
+                      'guardaron conservan sus ediciones.')
+SAVE_RESULT = Plural('Se guardaron {done} de {count} archivo en “{folder}” (o se actualizó el archivo propio de la '
+                     'app). {failed} fallaron.',
+                     'Se guardaron {done} de {count} archivos en “{folder}” (o se actualizaron los archivos '
+                     'propios de la app). {failed} fallaron.')
 EXPORT_SAVE_FAILED_TITLE = 'Algunos cambios no se guardaron'
 EXPORT_SAVE_FAILED = ('Estos archivos no se pudieron guardar, así que no se exportarán:\n\n{errors}\n\n'
                       '¿Exportar los demás archivos?')
@@ -198,11 +206,15 @@ SAVE_ORIGINAL_CONFIRM = Plural(
     'Los cambios se escribirán en {count} de tus propios archivos, no en copias. Las versiones anteriores van a la '
     'Papelera de reciclaje, así que puedes recuperarlas desde ahí.\n\n¿Cambiar estos {count} archivos?')
 SAVE_ORIGINAL_NOTHING = 'Selecciona las canciones con cambios para guardarlos en sus archivos originales.'
-SAVE_ORIGINAL_RESULT = 'Se guardaron {done} de {total} archivo(s) originales. {failed} fallaron.'
+SAVE_ORIGINAL_RESULT = Plural('Se guardaron {done} de {count} archivo original. {failed} fallaron.',
+                              'Se guardaron {done} de {count} archivos originales. {failed} fallaron.')
 SAVE_ORIGINAL_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje.',
                               ' {count} versiones anteriores están en la Papelera de reciclaje.')
-SAVE_ORIGINAL_STOPPED = ('Se canceló o falló el guardado después de {count} archivo(s): esos originales se cambiaron (sus '
-                         'versiones anteriores están en la Papelera de reciclaje); los demás conservan sus cambios.')
+SAVE_ORIGINAL_STOPPED = Plural('Se canceló o falló el guardado después de {count} archivo: ese original se cambió (su '
+                               'versión anterior está en la Papelera de reciclaje); los demás conservan sus cambios.',
+                               'Se canceló o falló el guardado después de {count} archivos: esos originales se '
+                               'cambiaron (sus versiones anteriores están en la Papelera de reciclaje); los demás '
+                               'conservan sus cambios.')
 SAVE_ORIGINAL_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se guarda en “{folder}” '
                             'en la carpeta de salida.',
                             ' {count} versiones anteriores no pudieron ir a la Papelera de reciclaje y se guardan en '
@@ -220,7 +232,8 @@ EXPORT_JOB = 'Exportación para {target}: {name} ({count})'
 EXPORT_PROGRESS = '{number} de {total}: {name}'
 EXPORT_DONE = 'Exportados {count}'
 EXPORT_DONE_FAILED = 'Exportados {count}, {failed} fallidos'
-EXPORTING = 'Exportando {count} archivo(s) para {target} a “{name}”…'
+EXPORTING = Plural('Exportando {count} archivo para {target} a “{name}”…',
+                   'Exportando {count} archivos para {target} a “{name}”…')
 EXPORT_CANCELLED_EARLY = 'Se canceló la exportación para {target} antes de terminar algún archivo.'
 EXPORT_FAILED = 'Falló la exportación para {target}: {reason}'
 EXPORT_CANCELLED_RESULT = ('Se canceló la exportación para {target}: {done} exportados a “{where}”, {failed} '
@@ -228,8 +241,9 @@ EXPORT_CANCELLED_RESULT = ('Se canceló la exportación para {target}: {done} ex
 EXPORT_RESULT = '{target}: {done} exportados a “{where}”, {failed} fallidos. Informe: {report}'
 BOX_TITLE = 'Exportación para {target}'
 BOX_TITLE_CANCELLED = 'Exportación para {target} cancelada'
-BOX_CANCELLED = 'Cancelada. {done} archivo(s) se terminaron y se conservan en “{where}”; {left} no se exportaron.'
-BOX_DONE = 'Se exportaron {done} archivo(s) a “{where}”.'
+BOX_CANCELLED = Plural('Cancelada. {count} archivo se terminó y se conserva en “{where}”; {left} sin exportar.',
+                       'Cancelada. {count} archivos se terminaron y se conservan en “{where}”; {left} sin exportar.')
+BOX_DONE = Plural('Se exportó {count} archivo a “{where}”.', 'Se exportaron {count} archivos a “{where}”.')
 BOX_FAILED = '{count} fallaron:'
 BOX_SPOTIFY_EXPLICIT = ('Se escribió la etiqueta Explícito, pero Spotify no muestra la insignia E en archivos '
                         'locales.')
@@ -249,14 +263,14 @@ UNSAVED_FOR_CONVERT = Plural('{count} de las canciones por convertir tiene edici
                              'guardan antes.')
 SAVE_AND_SEND = 'Guardar ediciones y enviar'
 SEND_SAVED = 'Enviar archivos guardados'
-SENT_TO_CONVERT = Plural('Se enviaron {total} archivo(s) a Convertir tal como están en el disco; no incluye '
+SENT_TO_CONVERT = Plural('Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
                          '{count} edición sin guardar.',
-                         'Se enviaron {total} archivo(s) a Convertir tal como están en el disco; no incluye '
+                         'Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
                          '{count} ediciones sin guardar.')
 UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
-CLOSE_CONFIRM = Plural('{count} archivo(s) de Biblioteca y etiquetas tiene cambios sin guardar. ¿Cerrar de todos '
+CLOSE_CONFIRM = Plural('{count} archivo de Biblioteca y etiquetas tiene cambios sin guardar. ¿Cerrar de todos '
                        'modos?',
-                       '{count} archivo(s) de Biblioteca y etiquetas tienen cambios sin guardar. ¿Cerrar de todos '
+                       '{count} archivos de Biblioteca y etiquetas tienen cambios sin guardar. ¿Cerrar de todos '
                        'modos?')
 
 # ----- the Export for Apple Music / Spotify window -----
@@ -282,10 +296,12 @@ SAVE_AND_EXPORT = 'Guardar ediciones y exportar'
 SAVED_IN = 'Se guardará en una carpeta nueva: {path}'
 SAVED_IN_EXISTS = '  (“{name}” ya existe, así que se crea una carpeta nueva junto a ella)'
 EVERY_EXPORT = 'Cada exportación tiene su propia carpeta nueva en {parent}'
-NO_ALBUM_TAG = '{count} canción(es) no tienen etiqueta de álbum: reciben este nombre como álbum.'
-TICKED_UNSAVED = ('{count} canción(es) marcada(s) tienen ediciones sin guardar. Se guardan (en “{folder}”, o en '
-                  'la copia propia de la app) al exportar; las canciones sin marcar no se guardan. Cancelar no '
-                  'guarda nada.')
+NO_ALBUM_TAG = Plural('{count} canción no tiene etiqueta de álbum: recibe este nombre como álbum.',
+                      '{count} canciones no tienen etiqueta de álbum: reciben este nombre como álbum.')
+_TICKED_REST = ('(en “{folder}”, o en la copia propia de la app) al exportar; las canciones sin marcar no se '
+                'guardan. Cancelar no guarda nada.')
+TICKED_UNSAVED = Plural('{count} canción marcada tiene ediciones sin guardar. Se guarda ' + _TICKED_REST,
+                        '{count} canciones marcadas tienen ediciones sin guardar. Se guardan ' + _TICKED_REST)
 FORMATS = {
     'apple': 'AAC de 256 kbps .m4a (los archivos AAC se copian sin recodificar)',
     'spotify': 'MP3 de 320 kbps, etiquetas ID3v2.3, una portada cuadrada (los archivos MP3 se copian sin '
@@ -316,13 +332,13 @@ PREVIEW_SONGS = Plural('{name} ({count} canción)', '{name} ({count} canciones)'
 
 # ----- messages logic.py raises -----
 NO_LONGER_EXISTS = '{name} ya no existe.'
-COVER_CHECK_FAILED = '{name}: falló la revisión de la portada ({found} imagen(es), se esperaba {expected}).'
+COVER_CHECK_FAILED = '{name}: falló la revisión de la portada (imágenes encontradas: {found}, esperadas: {expected}).'
 AUDIO_CHANGED = '{name}: el audio cambió al escribir las etiquetas, así que no se guardó nada.'
 COVER_UNREADABLE = 'No se pudo leer la imagen de la portada.'
 NO_AUDIO_STREAM = '{name}: no se encontró ninguna pista de audio.'
 WRONG_CODEC = '{name}: la salida es {found}, no {expected}.'
 LENGTH_CHANGED = ('{name}: la duración decodificada cambió ({before:.3f} s → '
                   '{after:.3f} s), así que se descartó la exportación.')
-WRONG_COVER_COUNT = '{name}: se esperaba {expected} portada(s), pero hay {found}.'
+WRONG_COVER_COUNT = '{name}: portadas esperadas: {expected}, encontradas: {found}.'
 NOT_ID3V23 = '{name}: las etiquetas no se escribieron como ID3v2.3.'
 NAME_THE_FOLDER = 'Ponle un nombre a la carpeta de la exportación.'

@@ -105,9 +105,9 @@ CAPS_CONTAINERS = 'Contenedores de archivo (no todos aceptan todos los códecs)'
 CAPS_DECODERS = 'Decodificadores instalados'
 
 # ----- adding files -----
-JOB_INSPECT = 'Revisar {count} elemento(s)'
+JOB_INSPECT = Plural('Revisar {count} elemento', 'Revisar {count} elementos')
 INSPECTED = 'Revisados {done} de {total}'
-ADDED_FILES = 'Se agregaron {count} archivo(s)'
+ADDED_FILES = Plural('Se agregó {count} archivo', 'Se agregaron {count} archivos')
 IN_LIST = ' {count} en la lista.'
 SKIPPED_TITLE = 'Archivos omitidos'
 NO_AUDIO = '{name} no tiene flujo de audio.'
@@ -153,7 +153,8 @@ CONVERT_BESIDE_REPLACES = Plural(
     '(recodificar puede perder calidad). Las versiones anteriores van a la Papelera de reciclaje, así que puedes '
     'recuperarlas desde ahí.')
 CONVERT_BESIDE_ASK = '\n\n¿Convertir ahora?'
-CONVERTED_BESIDE = 'Se convirtieron {count} archivo(s) junto a sus originales.'
+CONVERTED_BESIDE = Plural('Se convirtió {count} archivo junto a su original.',
+                          'Se convirtieron {count} archivos junto a sus originales.')
 CONVERTED_REPLACED = Plural(' {count} reemplazó a su original (versión anterior en la Papelera de reciclaje, o en '
                             '“{folder}” de la carpeta de salida si no se pudo usar la Papelera).',
                             ' {count} reemplazaron a sus originales (versiones anteriores en la Papelera de reciclaje, o '
@@ -162,9 +163,9 @@ ALL_CONVERTED = ('Todos los archivos de la lista ya están convertidos con esta 
                  'para convertirlos otra vez.')
 JOB_PROGRESS = '{number} de {total}: {name}'
 JOB_DONE = 'Convertidos {done} de {total}'
-JOB_CONVERT = 'Convertir {count} archivo(s) a {extension}'
-CONVERTING_FILES = 'Convirtiendo {count} archivo(s)…'
-CONVERTED_INTO = 'Se convirtieron {count} archivo(s) en “{folder}”.'
+JOB_CONVERT = Plural('Convertir {count} archivo a {extension}', 'Convertir {count} archivos a {extension}')
+CONVERTING_FILES = Plural('Convirtiendo {count} archivo…', 'Convirtiendo {count} archivos…')
+CONVERTED_INTO = Plural('Se convirtió {count} archivo en “{folder}”.', 'Se convirtieron {count} archivos en “{folder}”.')
 CONVERTED_FAILED = ' {count} fallaron (clic derecho en una fila → Detalles…).'
 STOPPED_CANCELLED = 'Cancelado'
 STOPPED_WITH = 'Detenido: {reason}'

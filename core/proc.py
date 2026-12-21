@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 
 from . import programs, settings, texts
-from .errors import Cancelled, ProcessFailed, ToolMissing
+from .errors import Cancelled, ProcessFailed, ToolMissing, ToolNotFound
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 # Start every program with no console window (Windows) or as the leader of its own process group
@@ -58,7 +58,7 @@ def exe(name: str) -> str:
         return str(own)
     found = _which(name)
     if not found:
-        raise ToolMissing(texts.NOT_FOUND.format(name=name))
+        raise ToolNotFound(texts.NOT_FOUND.format(name=name))
     return found
 
 

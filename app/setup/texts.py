@@ -3,6 +3,7 @@ Settings → Programs, the installer's messages and log lines. English; the Span
 ``texts_es_mx.py`` (``core.language``). Words in braces are filled in by the code.
 """
 from core import language
+from core.language import Plural
 
 # ----- the setup window's first step: the language (v.8.4.0); the choices are written in their own language -----
 LANGUAGE_TITLE = 'Language'
@@ -56,7 +57,8 @@ INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs fol
 DENO_FOUND = 'deno found (helps yt-dlp with YouTube)'
 DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Install.'
 DENO_MISSING_MANUAL = 'deno not found: YouTube downloads may fail. Install it with: {command}'
-BAR_MISSING = 'Missing: {names}. Install them in Settings → Programs.'
+BAR_MISSING = Plural('Missing: {names}. Install it in Settings → Programs.',
+                     'Missing: {names}. Install them in Settings → Programs.')   # count = how many are missing
 
 # ----- why an install failed (nothing is left behind in any of these cases) -----
 NOT_HERE = 'Audio Multitool cannot install {unit} on this computer. {manual}'

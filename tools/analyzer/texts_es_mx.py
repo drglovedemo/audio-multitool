@@ -64,16 +64,16 @@ SCOPE_ARE = 'quedan'
 ADD_FILES_TITLE = 'Agregar canciones'
 AUDIO_FILTER = 'Archivos de audio y video ({extensions});;Todos los archivos (*.*)'
 ADD_FOLDER_TITLE = 'Agregar las canciones de esta carpeta (y sus subcarpetas)'
-JOB_FIND = 'Buscar canciones en {count} elemento(s)'
+JOB_FIND = Plural('Buscar canciones en {count} elemento', 'Buscar canciones en {count} elementos')
 SKIPPED_TITLE = 'Omitidos'
 
 # ----- analyzing -----
 ALL_HAVE_RESULT = 'Todas las canciones ya tienen resultado. Selecciona canciones para analizarlas otra vez.'
 JOB_PROGRESS = '{done} de {total}: {name}'
-JOB_ANALYZE = 'Buscar el BPM y la tonalidad de {count} canción(es)'
-ANALYZING = 'Analizando {count} canción(es)…'
+JOB_ANALYZE = Plural('Buscar el BPM y la tonalidad de {count} canción', 'Buscar el BPM y la tonalidad de {count} canciones')
+ANALYZING = Plural('Analizando {count} canción…', 'Analizando {count} canciones…')
 STOPPED = 'El análisis se detuvo. Presiona Analizar para terminar las canciones que faltan.'
-ANALYZED = 'Se analizaron {count} canción(es).'
+ANALYZED = Plural('Se analizó {count} canción.', 'Se analizaron {count} canciones.')
 ANALYZED_FAILED = ' {count} no se pudieron leer; mira Notas.'
 
 # ----- the Details window and the results -----
@@ -82,11 +82,12 @@ DETAILS_SUMMARY = '{name}: {state}'
 DETAILS_FAILED = 'no se pudo analizar'
 DETAILS_DONE = 'analizada'
 SELECT_FIRST = 'Primero selecciona las canciones que quieres reproducir.'
-COPIED = 'Se copiaron {count} resultado(s)'
+COPIED = Plural('Se copió {count} resultado', 'Se copiaron {count} resultados')
 COPIED_LEFT = ' (quedaron fuera {left} sin resultado)'
 COPIED_END = '. Pégalos en una hoja de cálculo o un documento.'
 JOB_SAVE = 'Guardar la lista de BPM y tonalidad'
-SAVED = 'Se guardaron {count} resultado(s) en “{name}” dentro de {folder}.'
+SAVED = Plural('Se guardó {count} resultado en “{name}” dentro de {folder}.',
+               'Se guardaron {count} resultados en “{name}” dentro de {folder}.')
 SAVED_LEFT = ' Quedaron fuera {left} sin resultado.'
 CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')
 

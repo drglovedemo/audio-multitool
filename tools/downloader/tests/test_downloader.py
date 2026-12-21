@@ -290,7 +290,7 @@ def test_tab_artwork_section(qtbot, monkeypatch, isolated_settings):
     qtbot.waitUntil(lambda: tab.art_button.isEnabled(), timeout=10000)
     assert tab.table.item(0, 1).text() == '1 artwork saved'
     assert tab.result_paths() == ([], False) and not tab.send_button.isEnabled()     # artwork never goes to Library
-    assert '1 artwork image(s) saved' in tab.summary.text()
+    assert '1 artwork image saved' in tab.summary.text()
 
 
 def test_download_again_skips_history(tmp_path):

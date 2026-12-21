@@ -107,20 +107,20 @@ UPDATING_YTDLP = 'Updating yt-dlp…'
 YTDLP_SAYS = 'yt-dlp: {message}'
 
 # ----- the jobs (shown in Activity) and their messages under the list -----
-JOB_DOWNLOAD = Plural('Download {count} link(s)', 'Download {count} link(s)')
+JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
 MSG_DOWNLOADING = 'Downloading…'
-JOB_AGAIN = Plural('{title}: {count} link(s)', '{title}: {count} link(s)')
+JOB_AGAIN = Plural('{title}: {count} link', '{title}: {count} links')
 AGAIN_DOWNLOAD = 'Download again'
 AGAIN_DOWNLOAD_MSG = 'Downloading again…'
 AGAIN_RETRY_MSG = 'Trying the failed songs again…'
 AGAIN_FORCE_MSG = 'Downloading the skipped songs…'
-JOB_ALBUM = Plural('Album “{name}” ({count} track(s))', 'Album “{name}” ({count} track(s))')
+JOB_ALBUM = Plural('Album “{name}” ({count} track)', 'Album “{name}” ({count} tracks)')
 MSG_ALBUM = 'Downloading the album “{name}”…'
-JOB_ARTWORK = Plural('Artwork for {count} link(s)', 'Artwork for {count} link(s)')
+JOB_ARTWORK = Plural('Artwork for {count} link', 'Artwork for {count} links')
 MSG_ARTWORK = 'Getting artwork…'
 JOB_UPDATE_YTDLP = 'Update yt-dlp'
 JOB_PROGRESS = '{number} of {total}: {url}'
-JOB_LINKS_FINISHED = Plural('{finished} of {count} link(s) finished', '{finished} of {count} link(s) finished')
+JOB_LINKS_FINISHED = Plural('{finished} of {count} link finished', '{finished} of {count} links finished')
 
 # ----- row statuses (the code compares them: see the note at the top) -----
 STATUS_WAITING = 'Waiting'
@@ -157,12 +157,12 @@ RESULT_DOWNLOADED_BEFORE = Plural('{count} downloaded before', '{count} download
 RESULT_FAILED = Plural('{count} failed', '{count} failed')
 
 # ----- the summary line under the list -----
-SUMMARY_ARTWORK_SAVED = Plural('{count} artwork image(s) saved', '{count} artwork image(s) saved')
+SUMMARY_ARTWORK_SAVED = Plural('{count} artwork image saved', '{count} artwork images saved')
 SUMMARY_DOWNLOADED = Plural('{count} downloaded', '{count} downloaded')
 SUMMARY_FAILED = Plural('{count} failed', '{count} failed')
 SUMMARY_SKIPPED_DUPLICATE = Plural('{count} skipped (duplicate)', '{count} skipped (duplicate)')
 SUMMARY_SKIPPED_BEFORE = Plural('{count} skipped (downloaded before)', '{count} skipped (downloaded before)')
-SUMMARY_NOT_FINISHED = Plural('{count} link(s) not finished (cancelled)', '{count} link(s) not finished (cancelled)')
+SUMMARY_NOT_FINISHED = Plural('{count} link not finished (cancelled)', '{count} links not finished (cancelled)')
 SUMMARY_NOTHING = 'Nothing was saved.'
 SUMMARY_NOTHING_DOWNLOADED = 'Nothing downloaded: {parts}'      # the parts and the full stop follow
 SUMMARY_NOTHING_SAVED = 'Nothing saved: {parts}'
@@ -184,24 +184,24 @@ SELECT_ALL_NAME = 'Select all tracks for the album'
 SELECT_NONE_NAME = 'Select no tracks for the album'
 MOVE_UP_NAME = 'Move the selected track up'
 MOVE_DOWN_NAME = 'Move the selected track down'
-READING_LINKS = Plural('Reading {count} link(s)…', 'Reading {count} link(s)…')
+READING_LINKS = Plural('Reading {count} link…', 'Reading {count} links…')
 READING_PROGRESS = 'Reading links… {done} of {total}'
-READING_JOB = Plural('Reading {count} link(s) for an album', 'Reading {count} link(s) for an album')
+READING_JOB = Plural('Reading {count} link for an album', 'Reading {count} links for an album')
 READING_JOB_NAME = 'Read album links'
 LINKS_NOT_READ = 'The links could not be read.'
 READING_FAILED = 'Reading the links failed.'
-PROBLEMS_READING = Plural('{count} problem(s) reading the links:', '{count} problem(s) reading the links:')
+PROBLEMS_READING = Plural('{count} problem reading the links:', '{count} problems reading the links:')
 PROBLEMS_MORE = '… and {count} more (see Details).'
 PROBLEMS_DETAILS = 'Details…'
 PROBLEMS_DETAILS_TIP = 'Every problem in full, as text you can copy.'
 PROBLEMS_DETAILS_NAME = 'Details of the problems reading the links'
-PROBLEMS_SUMMARY = Plural('{count} problem(s) reading the links', '{count} problem(s) reading the links')
+PROBLEMS_SUMMARY = Plural('{count} problem reading the links', '{count} problems reading the links')
 PROBLEMS_WINDOW = 'Album links: details'
 COVER_TITLE = 'Album cover (optional)'
 COVER_TIP = 'Embedded in every song of the album. Without one, each song keeps its own artwork from the site.'
 AUDIO_FORMAT_LINE = 'Audio format: {rule}'
 DOWNLOAD_ALBUM = 'Download album'
-TRACKS_SELECTED = Plural('{count} of {total} track(s) selected', '{count} of {total} track(s) selected')
+TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
 SAVED_IN = 'Saved in {path}'
 ALBUM_FOLDER_EXISTS = '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
 EACH_ALBUM_FOLDER = 'Each album gets its own folder in {path}'
@@ -257,8 +257,8 @@ NO_ARTWORK = 'No artwork found'
 ALBUM_NAME_NEEDED = 'Give the album a name.'
 ALBUM_TRACKS_NEEDED = 'Choose at least one track for the album.'
 COVER_UNREADABLE = 'The album cover could not be read as an image. {error}'
-COVER_CHECK_FAILED = Plural('cover art check failed ({count} picture(s), expected 1)',
-                            'cover art check failed ({count} picture(s), expected 1)')
+COVER_CHECK_FAILED = Plural('cover art check failed ({count} picture, expected 1)',
+                            'cover art check failed ({count} pictures, expected 1)')
 AUDIO_CHANGED = 'the audio changed while writing tags, so the file was left as downloaded'
 ALBUM_TAGS_FAILED_ERROR = '{position}. {name}: downloaded, but the album tags could not be written: {error}'
 ALBUM_TAGS_FAILED_ITEM = 'Downloaded, but the album tags could not be written: {error}'

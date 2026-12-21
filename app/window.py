@@ -862,7 +862,7 @@ class MainWindow(QMainWindow):
 
     def _show_programs(self, missing):
         if missing:
-            self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(names=', '.join(missing)), error=True)
+            self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(count=len(missing), names=', '.join(missing)), error=True)
         else:
             self.bottom_bar.show_message(texts.READY, announce=False)
 

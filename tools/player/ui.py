@@ -298,7 +298,8 @@ class PlayerTab(QWidget):
 
         # the list
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 200, LENGTH: 80}, identity=(TITLE,), fill=ALBUM,
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 200, ALBUM: 220, LENGTH: 80}, identity=(TITLE,),
+                               fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
         self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))

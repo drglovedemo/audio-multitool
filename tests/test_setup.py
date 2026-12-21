@@ -644,7 +644,7 @@ def test_a_missing_program_opens_the_setup_window_and_install_works(qtbot, empty
     behaviour, calls = fake_install
     window = window_with(qtbot, 'ffmpeg', 'ffprobe', 'yt-dlp')
     window.check_programs()
-    assert window.bottom_bar.text.text() == texts.BAR_MISSING.format(names='deno')
+    assert window.bottom_bar.text.text() == texts.BAR_MISSING.format(count=1, names='deno')
     setup = window.offer_setup()
     assert setup is not None and setup.isVisible() and setup.windowTitle() == texts.WINDOW_TITLE
     rows = setup.rows

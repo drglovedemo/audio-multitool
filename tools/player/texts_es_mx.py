@@ -45,7 +45,7 @@ REPEAT_NAMES = {'off': 'Repetir, desactivado', 'all': 'Repetir, toda la lista', 
 
 # ----- the status line -----
 READING = 'Leyendo canciones…'
-JOB_ADD = 'Agregar {count} elemento(s) al Reproductor'
+JOB_ADD = Plural('Agregar {count} elemento al Reproductor', 'Agregar {count} elementos al Reproductor')
 ADDED = Plural('Se agregó {count} canción.', 'Se agregaron {count} canciones.')
 PLAYED_LISTED = 'Se reproduce “{title}”, que ya estaba en la lista.'
 ADDED_MORE = Plural('Se agregó {count} canción más.', 'Se agregaron {count} canciones más.')

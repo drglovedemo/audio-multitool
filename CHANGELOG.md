@@ -20,6 +20,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   in "…" (point at the key for the whole name). Before, it was only a small speaker icon beside the volume.
 - **The app is now called stable** (owner's decision, 20 December 2026): releases from this one on are normal
   releases, no longer marked "pre-release" on GitHub. Updating works as before.
+- **Clearer wording everywhere.** Messages count properly ("1 file", "6 files") instead of "file(s)", in
+  English and Spanish. A missing program's row in Settings → Programs now says "Not found. Click Install, or choose
+  its file with Browse…" instead of sending you to the page you are already on, and the status bar says "Install it"
+  when only one program is missing. When a job finishes, the status bar shows just its result ("Read 12 files")
+  instead of the job's name and result side by side.
+- **Player: easier to read and use.** The song list gives the Album column room, so album names are no longer cut
+  short, and the equalizer's Reset, Add band, Remove band and Standard bands buttons have icons like the app's other
+  buttons, so they look clickable.
 
 ---
 

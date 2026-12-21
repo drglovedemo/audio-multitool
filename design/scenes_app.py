@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 
+from core import __version__
+
+_major, _minor, _patch = (int(n) for n in __version__.split('.'))
+NEWER = f'{_major}.{_minor + 1}.0'      # the 'available update' in the pictures is always newer than this copy
+
 FAKE_REPORT = {
     'ffmpeg': (True, 'ffmpeg version 7.1-full_build-www.gyan.dev Copyright (c) 2000-2024'),
     'ffprobe': (True, 'ffprobe version 7.1-full_build-www.gyan.dev'),
@@ -130,9 +135,9 @@ def settings_advanced(window, temp):
     page.test_details.setVisible(True)
     updates = page.updates
     updates.supported = True
-    updates.release = releases.Release('8.6.0', 'V8.6.0', '## v.8.6.0\n- The Player remembers the last song.\n'
+    updates.release = releases.Release(NEWER, f'V{NEWER}', f'## v.{NEWER}\n- The Player remembers the last song.\n'
                                        '- Convert can keep the folder structure.', 'x.zip', '', 1, 'a', '')
-    updates.state, updates.message, updates.message_role = runner.AVAILABLE, 'Version 8.6.0 is available.', 'ok'
+    updates.state, updates.message, updates.message_role = runner.AVAILABLE, f'Version {NEWER} is available.', 'ok'
     updates.changed.emit()
     _settle()
     page.scroll.verticalScrollBar().setValue(page.scroll.verticalScrollBar().maximum())
@@ -144,8 +149,8 @@ def update_running(window, temp):
     page = _settings(window, ALL_FOUND)
     updates = page.updates
     updates.supported = True
-    updates.release = releases.Release('8.6.0', 'V8.6.0', '', 'x.zip', '', 1, 'a', '')
-    job = _jobs(window, [('Update to 8.6.0', 'Updates', 'RUNNING', 42, 'Downloading: 38 of 91 MB')])[0]
+    updates.release = releases.Release(NEWER, f'V{NEWER}', '', 'x.zip', '', 1, 'a', '')
+    job = _jobs(window, [(f'Update to {NEWER}', 'Updates', 'RUNNING', 42, 'Downloading: 38 of 91 MB')])[0]
     updates.job, updates.state = job, runner.RUNNING
     updates.changed.emit()
     _settle()
@@ -160,7 +165,7 @@ def restart_question(window, temp):
     from app.update import releases
 
     class Prepared:
-        release = releases.Release('8.6.0', 'V8.6.0', '', 'x.zip', '', 1, 'a', '')
+        release = releases.Release(NEWER, f'V{NEWER}', '', 'x.zip', '', 1, 'a', '')
     updates = window.settings_page.updates
     updates.prepared = Prepared()
     original = QMessageBox.open
@@ -198,7 +203,7 @@ def bar_busy(window, temp):
     _reset(window)
     window.show_tool('converter')
     _jobs(window, [('Convert 3 file(s) to MP3', 'converter', 'RUNNING', 64, '2 of 3: 02 Lady and Man.flac')])
-    window.bottom_bar.show_note('Update available: 8.6.0. Settings → Updates')
+    window.bottom_bar.show_note(f'Update available: {NEWER}. Settings → Updates')
     return None
 
 

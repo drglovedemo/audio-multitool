@@ -55,7 +55,7 @@ REPEAT_NAMES = {'off': 'Repeat, off', 'all': 'Repeat, whole list', 'one': 'Repea
 
 # ----- the status line -----
 READING = 'Reading songs…'
-JOB_ADD = 'Add {count} item(s) to the Player'
+JOB_ADD = Plural('Add {count} item to the Player', 'Add {count} items to the Player')
 ADDED = Plural('Added {count} song.', 'Added {count} songs.')
 PLAYED_LISTED = 'Playing “{title}”, already in the list.'
 ADDED_MORE = Plural('Added {count} more song.', 'Added {count} more songs.')
