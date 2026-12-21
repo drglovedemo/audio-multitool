@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame
 
 from core import language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
-from core.errors import MultitoolError
+from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import STATUS_BAR
@@ -44,6 +44,10 @@ def program_report() -> dict[str, tuple[bool, str]]:
     def one(name):
         try:
             return name, (True, proc.version(name)[:70])
+        except ToolNotFound:    # the row's own Install and Browse… buttons are right beside this text
+            installable = setup_runner.can_install(setup_sources.unit_of(name))
+            text = texts.NOT_FOUND_INSTALL if installable else texts.NOT_FOUND_BROWSE
+            return name, (False, text.format(install=setup_texts.BUTTON_INSTALL, browse=texts.BUTTON_BROWSE))
         except MultitoolError as error:
             return name, (False, str(error))
 

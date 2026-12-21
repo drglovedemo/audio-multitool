@@ -1,6 +1,7 @@
 """Spanish (Mexico) texts of ``app/setup/texts.py``: same names, same {fields}. Informal "tú"; glossary in
 docs/translation.md.
 """
+from core.language import Plural
 
 # ----- the language step -----
 LANGUAGE_TITLE = 'Idioma'
@@ -53,7 +54,8 @@ INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia d
 DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
 DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'
 DENO_MISSING_MANUAL = 'deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
-BAR_MISSING = 'Faltan: {names}. Instálalos en Configuración → Programas.'
+BAR_MISSING = Plural('Falta: {names}. Instálalo en Configuración → Programas.',
+                     'Faltan: {names}. Instálalos en Configuración → Programas.')
 
 # ----- why an install failed -----
 NOT_HERE = 'Audio Multitool no puede instalar {unit} en esta computadora. {manual}'

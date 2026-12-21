@@ -70,16 +70,16 @@ SCOPE_ARE = 'are'
 ADD_FILES_TITLE = 'Add songs'
 AUDIO_FILTER = 'Audio and video files ({extensions});;All files (*.*)'
 ADD_FOLDER_TITLE = 'Add the songs in this folder (and subfolders)'
-JOB_FIND = 'Find songs in {count} item(s)'
+JOB_FIND = Plural('Find songs in {count} item', 'Find songs in {count} items')
 SKIPPED_TITLE = 'Skipped'
 
 # ----- analyzing -----
 ALL_HAVE_RESULT = 'Every song already has a result. Select songs to analyze them again.'
 JOB_PROGRESS = '{done} of {total}: {name}'
-JOB_ANALYZE = 'Find BPM and key of {count} song(s)'
-ANALYZING = 'Analyzing {count} song(s)…'
+JOB_ANALYZE = Plural('Find BPM and key of {count} song', 'Find BPM and key of {count} songs')
+ANALYZING = Plural('Analyzing {count} song…', 'Analyzing {count} songs…')
 STOPPED = 'Analysis stopped. Click Analyze to finish the remaining songs.'
-ANALYZED = 'Analyzed {count} song(s).'
+ANALYZED = Plural('Analyzed {count} song.', 'Analyzed {count} songs.')
 ANALYZED_FAILED = ' {count} could not be read — see Notes.'
 
 # ----- the Details window and the results -----
@@ -88,11 +88,11 @@ DETAILS_SUMMARY = '{name}: {state}'
 DETAILS_FAILED = 'could not be analyzed'
 DETAILS_DONE = 'analyzed'
 SELECT_FIRST = 'Select the songs to play first.'
-COPIED = 'Copied {count} result(s)'
+COPIED = Plural('Copied {count} result', 'Copied {count} results')
 COPIED_LEFT = ' ({left} without a result left out)'
 COPIED_END = '. Paste them into a spreadsheet or document.'
 JOB_SAVE = 'Save BPM and key list'
-SAVED = 'Saved {count} result(s) in “{name}” in {folder}.'
+SAVED = Plural('Saved {count} result in “{name}” in {folder}.', 'Saved {count} results in “{name}” in {folder}.')
 SAVED_LEFT = ' {left} without a result left out.'
 CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')
 

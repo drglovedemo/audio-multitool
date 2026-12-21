@@ -49,7 +49,7 @@ def test_added_songs_are_analyzed(qtbot, tab, songs, fixture_dir):
     assert column(tab, ui.KEY)[:2] == ['E major', 'A minor']
     assert column(tab, ui.CAMELOT)[:2] == ['12B', '8A']
     assert column(tab, ui.NOTES)[2] == 'This file has no audio.'
-    assert 'Analyzed 2 song(s). 1 could not be read' in tab.status.text()
+    assert 'Analyzed 2 songs. 1 could not be read' in tab.status.text()
     assert snapshot(songs) == before
 
     tab.accept_files([songs])                       # already in the list: not added twice
@@ -143,4 +143,4 @@ def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, 
     tab.table.setCurrentItem(tab.table.songs()[0])
     assert tab.start_button.text() == 'Analyze 1 selected song'
     tab.copy_results()
-    assert tab.status.text().startswith('Copied 1 result(s) (1 without a result left out)')
+    assert tab.status.text().startswith('Copied 1 result (1 without a result left out)')

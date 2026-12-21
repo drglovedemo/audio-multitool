@@ -23,6 +23,11 @@ class ToolMissing(MultitoolError):
     """ffmpeg, ffprobe or yt-dlp could not be found."""
 
 
+class ToolNotFound(ToolMissing):
+    """No path is set in Settings and the program is nowhere to be found (Settings → Programs says so in its own
+    words, v.8.8.1)."""
+
+
 class ProcessFailed(MultitoolError):
     """An external program exited with an error."""
 

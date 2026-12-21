@@ -112,9 +112,9 @@ CAPS_CONTAINERS = 'File containers (not every one accepts every codec)'
 CAPS_DECODERS = 'Installed decoders'
 
 # ----- adding files -----
-JOB_INSPECT = 'Inspect {count} item(s)'
+JOB_INSPECT = Plural('Inspect {count} item', 'Inspect {count} items')
 INSPECTED = 'Inspected {done} of {total}'
-ADDED_FILES = 'Added {count} file(s)'
+ADDED_FILES = Plural('Added {count} file', 'Added {count} files')
 IN_LIST = ' {count} in the list.'
 SKIPPED_TITLE = 'Skipped files'
 NO_AUDIO = '{name} has no audio stream.'
@@ -159,7 +159,7 @@ CONVERT_BESIDE_REPLACES = Plural(
     'can lose quality). The old versions go to the Recycle Bin (Trash on a Mac), so you can get them back from '
     'there.')
 CONVERT_BESIDE_ASK = '\n\nConvert now?'
-CONVERTED_BESIDE = 'Converted {count} file(s) next to their originals.'
+CONVERTED_BESIDE = Plural('Converted {count} file next to its original.', 'Converted {count} files next to their originals.')
 CONVERTED_REPLACED = Plural(' {count} replaced its original (old version in the Recycle Bin, or the output folder’s '
                             '“{folder}” if the Recycle Bin could not be used).',
                             ' {count} replaced their originals (old versions in the Recycle Bin, or the output '
@@ -167,9 +167,9 @@ CONVERTED_REPLACED = Plural(' {count} replaced its original (old version in the 
 ALL_CONVERTED = 'Every file in the list is already converted with these settings. Select files to convert them again.'
 JOB_PROGRESS = '{number} of {total}: {name}'
 JOB_DONE = 'Converted {done} of {total}'
-JOB_CONVERT = 'Convert {count} file(s) to {extension}'
-CONVERTING_FILES = 'Converting {count} file(s)…'
-CONVERTED_INTO = 'Converted {count} file(s) into “{folder}”.'
+JOB_CONVERT = Plural('Convert {count} file to {extension}', 'Convert {count} files to {extension}')
+CONVERTING_FILES = Plural('Converting {count} file…', 'Converting {count} files…')
+CONVERTED_INTO = Plural('Converted {count} file into “{folder}”.', 'Converted {count} files into “{folder}”.')
 CONVERTED_FAILED = ' {count} failed (right-click a row → Details…).'
 STOPPED_CANCELLED = 'Cancelled'
 STOPPED_WITH = 'Stopped: {reason}'

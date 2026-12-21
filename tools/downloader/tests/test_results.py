@@ -30,8 +30,8 @@ def test_run_summary_never_makes_failures_look_like_success():
     assert logic.run_summary(0, 0, 2) == 'Nothing downloaded: 2 failed.'
     assert logic.run_summary(0, 4, 0) == 'Nothing downloaded: 4 skipped (downloaded before).'
     assert logic.run_summary(1, 0, 0) == '1 downloaded.'
-    assert logic.run_summary(2, 1, 0, artwork=True) == '2 artwork image(s) saved, 1 skipped (duplicate).'
-    assert logic.run_summary(1, 0, 0, unfinished=2) == '1 downloaded, 2 link(s) not finished (cancelled).'
+    assert logic.run_summary(2, 1, 0, artwork=True) == '2 artwork images saved, 1 skipped (duplicate).'
+    assert logic.run_summary(1, 0, 0, unfinished=2) == '1 downloaded, 2 links not finished (cancelled).'
     assert logic.run_summary(0, 0, 0) == 'Nothing was saved.'
 
 
@@ -147,7 +147,7 @@ def test_every_album_listing_problem_is_in_the_details(qtbot, tab):
     dialog = AlbumDialog(tab, tab.ctx, ['https://site/set'], lister=partly)
     qtbot.addWidget(dialog)
     qtbot.waitUntil(lambda: dialog.tracks.count() == 1, timeout=10000)
-    assert '9 problem(s)' in dialog.problems.text() and '3 more (see Details)' in dialog.problems.text()
+    assert '9 problems' in dialog.problems.text() and '3 more (see Details)' in dialog.problems.text()
     shown = dialog.show_problem_details()
     assert all(f'Track {n}: Private video' in shown.text() for n in range(9)) and shown.action_button is None
     shown.close()

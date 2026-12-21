@@ -1315,11 +1315,11 @@ class LibraryTab(QWidget):
             replaced = [r.replaced for r in results if isinstance(r, logic.Saved) and r.replaced is not None]
             in_bin = sum(r.in_recycle_bin for r in replaced)
             kept = len(replaced) - in_bin
-            self.status.setText(texts.SAVE_ORIGINAL_RESULT.format(done=done, total=len(results), failed=len(errors))
+            self.status.setText(texts.SAVE_ORIGINAL_RESULT.format(count=len(results), done=done, failed=len(errors))
                                 + (texts.SAVE_ORIGINAL_IN_BIN.format(count=in_bin) if in_bin else '')
                                 + (texts.SAVE_ORIGINAL_KEPT.format(count=kept, folder=safety.ORIGINALS) if kept else ''))
         else:
-            self.status.setText(texts.SAVE_RESULT.format(done=done, total=len(results), folder=safety.TAGGED,
+            self.status.setText(texts.SAVE_RESULT.format(count=len(results), done=done, folder=safety.TAGGED,
                                                          failed=len(errors)))
         if then is not None:
             if errors and not confirm(self, texts.EXPORT_SAVE_FAILED_TITLE,
@@ -1412,8 +1412,8 @@ class LibraryTab(QWidget):
                                                            failed=len(failed), report=report.name))
         box = QMessageBox(self)
         box.setWindowTitle((texts.BOX_TITLE_CANCELLED if cancelled else texts.BOX_TITLE).format(target=target.name))
-        text = (texts.BOX_CANCELLED.format(done=len(done), where=where, left=asked - len(results)) if cancelled
-                else texts.BOX_DONE.format(done=len(done), where=where))
+        text = (texts.BOX_CANCELLED.format(count=len(done), where=where, left=asked - len(results)) if cancelled
+                else texts.BOX_DONE.format(count=len(done), where=where))
         if failed:
             text += ('\n\n' + texts.BOX_FAILED.format(count=len(failed)) + '\n'
                      + '\n'.join(f'{r.source.name}: {r.error}' for r in failed[:15]))

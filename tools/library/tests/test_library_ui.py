@@ -244,12 +244,12 @@ def test_export_window(qtbot, tab, sources, fixture_dir):
     assert dialog.name.accessibleName() == 'Album or folder name' and dialog.tracks.accessibleName() == 'Tracks to export'
     names = {b.accessibleName() for b in dialog.findChildren(QPushButton) if b.accessibleName()}
     assert {'Select all tracks to export', 'Select no tracks to export'} <= names     # UX-08
-    assert dialog.ok_button.isEnabled() and dialog.status.text() == '2 of 2 track(s) selected'
+    assert dialog.ok_button.isEnabled() and dialog.status.text() == '2 of 2 selected'
     assert str(current_guard().root / safety.APPLE / 'Fixture Album') in dialog.where.text()
     assert not dialog.album_note.isVisible() and dialog.album_note.text() == ''
     tracks[1].current['album'] = ''
     dialog._update()
-    assert '1 song(s) have no Album tag' in dialog.album_note.text()
+    assert '1 song has no Album tag' in dialog.album_note.text()
     (current_guard().root / safety.APPLE / 'Fixture Album').mkdir(parents=True)
     dialog._update()
     assert 'Fixture Album (1)' in dialog.where.text() and 'already exists' in dialog.where.text()
@@ -316,7 +316,7 @@ def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monke
     tagged = current_guard().root / safety.TAGGED
     assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
     assert flac.status == texts.STATUS_FAILED and flac.changed and flac.path.parent == sources
-    assert texts.SAVE_RESULT.format(done=2, total=3, folder=safety.TAGGED, failed=1) == tab.status.text()
+    assert texts.SAVE_RESULT.format(count=3, done=2, folder=safety.TAGGED, failed=1) == tab.status.text()
 
 
 def test_play_sends_the_saved_file_and_mentions_unsaved_edits(qtbot, tab, sources):
@@ -473,6 +473,6 @@ def test_export_window_says_when_edits_will_be_saved(qtbot, tab, sources):
     dialog = ExportDialog(tab, tab.ctx, logic.SPOTIFY, list(tab.model.tracks))
     qtbot.addWidget(dialog)
     assert dialog.ok_button.text() == 'Save edits and export' and not dialog.save_note.isHidden()
-    assert dialog.save_note.text().startswith('1 ticked track(s) have unsaved edits')
+    assert dialog.save_note.text().startswith('1 ticked track has unsaved edits')
     dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)       # the edited one is unticked
     assert dialog.ok_button.text() == 'Export for Spotify' and dialog.save_note.isHidden()

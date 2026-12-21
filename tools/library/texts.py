@@ -137,16 +137,16 @@ ADD_AUDIO_FILES = 'Add audio files'
 ADD_FOLDER_TITLE = 'Add every audio file in this folder (and subfolders)'
 AUDIO_FILES = 'Audio files'
 ALL_FILES = 'All files'
-JOB_READ = Plural('Read {count} item(s)', 'Read {count} item(s)')       # the job's title (Activity)
+JOB_READ = Plural('Read {count} item', 'Read {count} items')       # the job's title (Activity)
 READING_OF = 'Reading {number} of {total}'
-READ_DONE = Plural('Read {count} file(s)', 'Read {count} file(s)')
-READ_DONE_SKIPPED = Plural('Read {count} file(s), skipped {skipped}', 'Read {count} file(s), skipped {skipped}')
+READ_DONE = Plural('Read {count} file', 'Read {count} files')
+READ_DONE_SKIPPED = Plural('Read {count} file, skipped {skipped}', 'Read {count} files, skipped {skipped}')
 READING_TAGS = 'Reading tags…'
 ADD_CANCELLED = 'Adding files was cancelled. Nothing was added.'
 ADD_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
 UNKNOWN_PROBLEM = 'unknown problem'
 SKIPPED_TITLE = 'Skipped files'
-SKIPPED_BODY = Plural('Skipped {count} file(s):\n\n{listing}', 'Skipped {count} file(s):\n\n{listing}')
+SKIPPED_BODY = Plural('Skipped {count} file:\n\n{listing}', 'Skipped {count} files:\n\n{listing}')
 SKIPPED_MORE = '\n…and {count} more'
 SKIP_NOT_FOUND = '{name} (not found)'
 SKIP_UNSUPPORTED = '{name} (unsupported type)'
@@ -167,27 +167,32 @@ CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the t
                'that were added one by one).')
 
 # ----- editing -----
-NUMBERED = 'Numbered {count} track(s). Save to write them.'
+NUMBERED = Plural('Numbered {count} track. Save to write it.', 'Numbered {count} tracks. Save to write them.')
 CLEAR_META_TITLE = 'Clear all metadata'
-CLEAR_META_CONFIRM = ('Clear ALL metadata from {count} selected track(s)?\n\nTitles, artists, '
-                      'Explicit flags, artwork and every other tag are removed. The audio is kept.\n\n'
-                      'Nothing happens until you click Save, and your originals are never changed.')
-CLEAR_META_QUEUED = 'Metadata removal queued for {count} track(s). Click Save to apply.'
+_CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '
+                    'kept.\n\nNothing happens until you click Save, and your originals are never changed.')
+CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected track?' + _CLEAR_META_REST,
+                            'Clear ALL metadata from {count} selected tracks?' + _CLEAR_META_REST)
+CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Save to apply.',
+                           'Metadata removal queued for {count} tracks. Click Save to apply.')
 CHOOSE_COVER_ART = 'Choose cover art'
 COVER_FILTER = 'Images (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Cover art'
-COVER_QUEUED = 'Cover queued for {count} track(s). Save (or export) to use it.'
+COVER_QUEUED = Plural('Cover queued for {count} track. Save (or export) to use it.',
+                      'Cover queued for {count} tracks. Save (or export) to use it.')
 
 # ----- saving -----
 NOTHING_TO_SAVE = 'Nothing to save.'
-JOB_SAVE = 'Save {count} file(s)'
+JOB_SAVE = Plural('Save {count} file', 'Save {count} files')
 SAVE_PROGRESS = 'Saved {done} of {total}: {name}'
 SAVE_DONE = 'Saved {count}'
 SAVE_DONE_FAILED = 'Saved {count}, {failed} failed'
-SAVING = 'Saving {count} file(s)…'
-SAVE_STOPPED = 'Saving was cancelled or failed after {count} file(s); files not yet saved keep their edits.'
-SAVE_RESULT = ('Saved {done} of {total} file(s) to “{folder}” (or updated the '
-               'app’s own files). {failed} failed.')
+SAVING = Plural('Saving {count} file…', 'Saving {count} files…')
+SAVE_STOPPED = Plural('Saving was cancelled or failed after {count} file; files not yet saved keep their edits.',
+                      'Saving was cancelled or failed after {count} files; files not yet saved keep their edits.')
+SAVE_RESULT = Plural('Saved {done} of {count} file to “{folder}” (or updated the app’s own file). {failed} failed.',
+                     'Saved {done} of {count} files to “{folder}” (or updated the app’s own files). {failed} '
+                     'failed.')   # count = all files asked
 EXPORT_SAVE_FAILED_TITLE = 'Some changes were not saved'
 EXPORT_SAVE_FAILED = ('These files could not be saved, so they will not be exported:\n\n{errors}\n\n'
                       'Export the other files?')
@@ -200,11 +205,14 @@ SAVE_ORIGINAL_CONFIRM = Plural(
     'The edits will be written into {count} of your own files, not into copies. The old versions go to the Recycle Bin '
     '(Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
 SAVE_ORIGINAL_NOTHING = 'Select the songs with edits to save into their original files.'
-SAVE_ORIGINAL_RESULT = 'Saved {done} of {total} original file(s). {failed} failed.'
+SAVE_ORIGINAL_RESULT = Plural('Saved {done} of {count} original file. {failed} failed.',
+                              'Saved {done} of {count} original files. {failed} failed.')   # count = all asked
 SAVE_ORIGINAL_IN_BIN = Plural(' {count} old version is in the Recycle Bin (Trash on a Mac).',
                               ' {count} old versions are in the Recycle Bin (Trash on a Mac).')
-SAVE_ORIGINAL_STOPPED = ('Saving was cancelled or failed after {count} file(s): those originals were changed (their old '
-                         'versions are in the Recycle Bin); the other files keep their edits.')
+SAVE_ORIGINAL_STOPPED = Plural('Saving was cancelled or failed after {count} file: that original was changed (its old '
+                               'version is in the Recycle Bin); the other files keep their edits.',
+                               'Saving was cancelled or failed after {count} files: those originals were changed '
+                               '(their old versions are in the Recycle Bin); the other files keep their edits.')
 SAVE_ORIGINAL_KEPT = Plural(' {count} old version could not go to the Recycle Bin and is kept in “{folder}” in the '
                             'output folder.',
                             ' {count} old versions could not go to the Recycle Bin and are kept in “{folder}” in the '
@@ -212,16 +220,16 @@ SAVE_ORIGINAL_KEPT = Plural(' {count} old version could not go to the Recycle Bi
 
 # ----- exporting (the page's side of it) -----
 ADD_FILES_FIRST = 'Add some files first.'
-EXPORT_CANCELLED_EDITS = Plural('{target} export cancelled. Nothing was saved; your {count} unsaved edit(s) are '
+EXPORT_CANCELLED_EDITS = Plural('{target} export cancelled. Nothing was saved; your {count} unsaved edit is '
                                 'still here.', '{target} export cancelled. Nothing was saved; your {count} unsaved '
-                                'edit(s) are still here.')
+                                'edits are still here.')
 EXPORT_CANCELLED = '{target} export cancelled. Nothing was saved.'
 EXPORT_STOPPED = '{target} export stopped: none of the ticked files could be saved.'
 EXPORT_JOB = '{target} export: {name} ({count})'
 EXPORT_PROGRESS = '{number} of {total}: {name}'
 EXPORT_DONE = 'Exported {count}'
 EXPORT_DONE_FAILED = 'Exported {count}, {failed} failed'
-EXPORTING = 'Exporting {count} file(s) for {target} into “{name}”…'
+EXPORTING = Plural('Exporting {count} file for {target} into “{name}”…', 'Exporting {count} files for {target} into “{name}”…')
 EXPORT_CANCELLED_EARLY = '{target} export cancelled before any file was finished.'
 EXPORT_FAILED = '{target} export failed: {reason}'
 EXPORT_CANCELLED_RESULT = ('{target} export cancelled: {done} exported into “{where}”, {failed} failed, '
@@ -229,8 +237,9 @@ EXPORT_CANCELLED_RESULT = ('{target} export cancelled: {done} exported into “{
 EXPORT_RESULT = '{target}: exported {done} into “{where}”, failed {failed}. Report: {report}'
 BOX_TITLE = '{target} export'
 BOX_TITLE_CANCELLED = '{target} export cancelled'
-BOX_CANCELLED = 'Cancelled. {done} file(s) were finished and kept in “{where}”; {left} were not exported.'
-BOX_DONE = 'Exported {done} file(s) to “{where}”.'
+BOX_CANCELLED = Plural('Cancelled. {count} file was finished and kept in “{where}”; {left} not exported.',
+                       'Cancelled. {count} files were finished and kept in “{where}”; {left} not exported.')
+BOX_DONE = Plural('Exported {count} file to “{where}”.', 'Exported {count} files to “{where}”.')
 BOX_FAILED = '{count} failed:'
 BOX_SPOTIFY_EXPLICIT = 'The Explicit tag was written, but Spotify won’t show an E badge for local files.'
 OPEN_EXPORT_FOLDER = 'Open export folder'
@@ -247,18 +256,18 @@ UNSAVED_FOR_CONVERT = Plural('{count} of the tracks to convert have unsaved edit
                              'disk, so those edits are only included if they are saved first.')
 SAVE_AND_SEND = 'Save edits and send'
 SEND_SAVED = 'Send saved files'
-SENT_TO_CONVERT = Plural('Sent {total} file(s) to Convert as they are on disk; {count} unsaved edit not included.',
-                         'Sent {total} file(s) to Convert as they are on disk; {count} unsaved edits not included.')
+SENT_TO_CONVERT = Plural('Files sent to Convert as they are on disk: {total}. {count} unsaved edit not included.',
+                         'Files sent to Convert as they are on disk: {total}. {count} unsaved edits not included.')
 UNSAVED_CHANGES_TITLE = 'Unsaved changes'
-CLOSE_CONFIRM = Plural('{count} file(s) in Library & Tags have unsaved changes. Close anyway?',
-                       '{count} file(s) in Library & Tags have unsaved changes. Close anyway?')
+CLOSE_CONFIRM = Plural('{count} file in Library & Tags has unsaved changes. Close anyway?',
+                       '{count} files in Library & Tags have unsaved changes. Close anyway?')
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'
 NAME_HEADING = 'Album or folder name'
 NAME_PLACEHOLDER = 'Name of the new folder for this export'
 TRACKS_HEADING = 'Tracks'
-TRACKS_SELECTED = Plural('{count} of {total} track(s) selected', '{count} of {total} track(s) selected')
+TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
 SELECT_ALL = 'Select all'
 SELECT_ALL_NAME = 'Select all tracks to export'
 SELECT_NONE = 'Select none'
@@ -275,10 +284,12 @@ SAVE_AND_EXPORT = 'Save edits and export'
 SAVED_IN = 'Saved in a new folder: {path}'
 SAVED_IN_EXISTS = '  (“{name}” already exists, so a new folder is made next to it)'
 EVERY_EXPORT = 'Every export gets its own new folder in {parent}'
-NO_ALBUM_TAG = '{count} song(s) have no Album tag: they get this name as their album.'
-TICKED_UNSAVED = ('{count} ticked track(s) have unsaved edits. They are saved (into “{folder}”, '
-                  'or the app’s own copy) when you export; unticked tracks are not saved. Cancel saves '
-                  'nothing.')
+NO_ALBUM_TAG = Plural('{count} song has no Album tag: it gets this name as its album.',
+                      '{count} songs have no Album tag: they get this name as their album.')
+_TICKED_REST = ('(into “{folder}”, or the app’s own copy) when you export; unticked tracks are not saved. Cancel '
+                'saves nothing.')
+TICKED_UNSAVED = Plural('{count} ticked track has unsaved edits. It is saved ' + _TICKED_REST,
+                        '{count} ticked tracks have unsaved edits. They are saved ' + _TICKED_REST)
 FORMATS = {
     'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
     'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
@@ -308,7 +319,7 @@ PREVIEW_SONGS = Plural('{name} ({count} song)', '{name} ({count} songs)')
 
 # ----- messages logic.py raises (shown in the status line, the results box or Details) -----
 NO_LONGER_EXISTS = '{name} no longer exists.'
-COVER_CHECK_FAILED = '{name}: cover art check failed ({found} picture(s), expected {expected}).'
+COVER_CHECK_FAILED = '{name}: cover art check failed (pictures found: {found}, expected: {expected}).'
 AUDIO_CHANGED = '{name}: the audio changed while writing tags, so nothing was saved.'
 COVER_UNREADABLE = 'The cover image could not be read.'
 NO_AUDIO_STREAM = '{name}: no audio stream found.'
