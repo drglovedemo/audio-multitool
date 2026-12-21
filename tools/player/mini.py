@@ -31,7 +31,7 @@ WIDTH = 380                         # px; the height follows from the contents (
 COVER = 72
 MARGIN = 24                         # px from the screen's corner the first time
 VOLUME_STEP = 5                     # Up / Down
-RADIUS = 8                          # px: the rounded corners (V7.65), as a Windows 11 window's
+MOST_ROUND = 12                     # px: corners twice as round as the skin's buttons (Hi-fi silver: 8), at most this
 
 
 class MiniPlayer(CompactPlayer):
@@ -112,7 +112,8 @@ class MiniPlayer(CompactPlayer):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QPen(QColor(theme.PALETTE['vfd_track']), 1))
         painter.setBrush(QColor(theme.PALETTE['vfd_glass']))
-        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), RADIUS, RADIUS)
+        corner = min(MOST_ROUND, 2 * theme.RADIUS)
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
 
     def mousePressEvent(self, event):
         """A press on an empty spot (the cover and the words count: they take no clicks) starts moving the window."""

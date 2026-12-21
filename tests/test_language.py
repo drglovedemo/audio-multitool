@@ -22,6 +22,7 @@ TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts'
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
+    "core.texts.SKIN_NAMES['playlist']",      # Playlist 98: a name
     'core.texts.FINDER',                    # the Mac's file manager is called Finder in Spanish too
     'core.texts.MISSING_FILE',              # only the file's name in quotes
     "app.setup.texts.UNIT_NAMES['yt-dlp']",
@@ -231,8 +232,11 @@ def test_first_start_without_a_language_shows_the_language_step_first(qtbot, iso
     setup.language_continue.click()
     assert isolated_settings.get(language.SETTING) == language.SPANISH
     assert language.current() == language.SPANISH
+    assert setup.windowTitle() == 'Elige un tema' and setup.look_step.isVisible() and setup.look_continue.isDefault()
+    assert setup.language_step is None and not setup.programs_step.isVisible()
+    setup.look_continue.click()
     assert setup.windowTitle() == 'Configurar programas' and setup.programs_step.isVisible()
-    assert setup.language_step is None
+    assert setup.look_step is None
     assert setup.rows['ffmpeg'].name.text() == 'ffmpeg y ffprobe'
     # the main window was built in English: a restart shows Spanish everywhere, and both places offer it
     assert setup.restart_button.isVisible() and 'Español (México)' in setup.restart_note.text()
@@ -249,6 +253,7 @@ def test_the_language_step_starts_with_the_computers_language(qtbot, isolated_se
     assert setup.language_choice.value() == language.SPANISH and setup.windowTitle() == 'Idioma'
     setup.language_continue.click()                               # the same as the window: no restart needed
     assert isolated_settings.get(language.SETTING) == language.SPANISH
+    setup.look_continue.click()
     assert not setup.restart_button.isVisible() and setup.windowTitle() == 'Configurar programas'
 
 
@@ -258,6 +263,7 @@ def test_run_setup_again_shows_the_language_step_and_a_missing_program_does_not(
     setup = win.settings_page.open_setup()                         # Run setup again
     assert setup.language_step is not None and setup.language_step.isVisible()
     setup.language_continue.click()                                # English again: nothing to restart
+    setup.look_continue.click()
     assert not setup.restart_button.isVisible()
     setup.close()
     monkeypatch.setattr(programs, 'missing', lambda *names: ['deno'])
@@ -344,12 +350,12 @@ def test_the_setup_window_in_spanish_has_no_cut_off_buttons(qtbot, isolated_sett
     win.show()
     setup = win.settings_page.open_setup()
     qtbot.waitExposed(setup)
-    for step in ('language', 'programs'):
+    for step in ('language', 'look', 'programs'):
         visible = [b for b in setup.findChildren(QAbstractButton) if b.isVisible() and b.text().strip()]
         assert visible and all(b.width() >= b.sizeHint().width() - 2 for b in visible), step
         assert setup.height() >= setup.layout().totalHeightForWidth(setup.width()) - 1, step
-        if step == 'language':
-            setup.language_continue.click()
+        if step != 'programs':
+            (setup.language_continue if step == 'language' else setup.look_continue).click()
     assert setup.windowTitle() == texts.WINDOW_TITLE == 'Configurar programas'
 
 

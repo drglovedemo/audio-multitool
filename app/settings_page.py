@@ -16,6 +16,7 @@ from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
 from core.settings import STATUS_BAR
+from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
@@ -250,6 +251,15 @@ class SettingsPage(QWidget):
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
         app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
                                  self.status_bar))
+        # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
+        self.skins = SkinPicker(ctx.settings)
+        self.skins.setMaximumWidth(600)         # small pictures are enough: the row stays below half a window
+        skin_row = SettingRow(texts.SKIN, texts.SKIN_NOTE)
+        skins_line = QHBoxLayout()              # keeps the row as high as the cards at their real width
+        skins_line.addWidget(self.skins, 1)
+        skins_line.addStretch()
+        skin_row.outer.addLayout(skins_line)
+        app_group.add(skin_row)
         # Appearance (v.8.6.0): System / Light / Dark, applied at once (core.theme)
         self.appearance = QComboBox()
         for key, name in texts.APPEARANCE_CHOICES.items():

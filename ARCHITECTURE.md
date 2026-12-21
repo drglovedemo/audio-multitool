@@ -93,13 +93,15 @@ audio-multitool/
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), proc,
 │                            programs, jobs, media, encode, tags, bus, toolkit, theme/style/widgets/motion, fonts,
+│                            skins/ (one file per skin) + skinpicker (its cards),
 │                            icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
 │                            texts*.py, tests/. The Player has more files (stream, output, eq, mini, dock...)
 ├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
-├── assets/fonts/, icons/    The app's own fonts (OFL, licences beside them) and the drop-down arrow images; packaged
+├── assets/fonts/, icons/,   The app's own fonts (OFL, licences beside them; the skins' in fonts/skins), the drop-down arrow
+│          skins/           images and the Jukebox skin's metal; packaged
 ├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py + scenes_<area>.py), font/icon
 │                            generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
@@ -210,7 +212,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 | What | Where |
 |---|---|
-| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0) |
+| Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0); `skin`: a key of `core/skins` (v.8.9.0) |
 | (settings problems) | A damaged `settings.json` is moved to `settings.broken-<date>.json` beside it and the standard settings are used; the window says so once (`Settings.problem`, `MainWindow.report_settings_problem`). A file that cannot be read right now is left alone and not written over during that run |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
 | Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
@@ -230,6 +232,10 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - **"Hi-fi silver" (v.8.5.0):** light aluminium greys, ink-black main keys, ONE dark display look (status bar and the Player's
   sidebar panel). **Read `DESIGN.md` before any UI work**; the approved style tile is `design/style-tile.html`.
+- **Skins (v.8.9.0):** six looks in `core/skins`, one file each (palettes for light and dark, fonts, corners, extra style rules);
+  "Hi-fi silver" is the default. `theme.apply(mode, skin=key)` switches live. Fonts and corner sizes come from the skin: write
+  `theme.RADIUS`, never import the value; words in list rows use `theme.LIST_TEXT` / `LIST_DIM`. How to add one, sources and
+  rules: `docs/skins.md`. Tests: `tests/test_skins.py`.
 - **Light and dark (v.8.6.0):** `core/theme.py` holds both palettes (`LIGHT`, `DARK`, same role names, tested) and one live
   `PALETTE` dict that `theme.apply(mode)` refills in place (`system`/`light`/`dark`; Settings → App → Appearance, setting
   `appearance`, default `system`; Qt's `colorSchemeChanged` is followed while it is `system`). `apply` sets the body font
@@ -240,7 +246,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   again; `core/style.py` calls `theme.hold_font()` when Qt installs the style, before widgets are restyled (v.8.6.1). Rule: never copy a colour at import; read `PALETTE[...]` (or
   `theme.TEXT` etc., looked up live) when you build or paint, and for anything made from colours that a style sheet cannot
   reach (icons, a widget's own sheet) use `theme.bind(widget, build)`, which runs `build` now and on every switch. The app
-  icon always uses the light palette. `design/shots_qt.py --mode dark --lang es` takes the hidden pictures.
+  icon always uses the light palette. `design/shots_qt.py --skin mono --mode dark --lang es` takes the hidden pictures.
 - Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
@@ -326,6 +332,7 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/recipes.md](docs/recipes.md) | 14 recipes: add a tool, text, setting, tag field; change colours |
 | [docs/layout.md](docs/layout.md) | 3 every file and folder with its purpose |
 | [docs/look-and-feel.md](docs/look-and-feel.md) | 11 full look-and-feel notes: colours, buttons, icon, motion, main window frame |
+| [docs/skins.md](docs/skins.md) | The six skins: sources, how switching works, adding or removing one |
 | [docs/design.md](docs/design.md) | 11 theme, style roles, design research, Player/EQ direction, motion |
 | [docs/tests.md](docs/tests.md) | 12 every recorded test run, what was and wasn't checked |
 | [docs/platforms.md](docs/platforms.md) | 15 full Windows/macOS table and Mac notes |

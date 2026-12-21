@@ -625,7 +625,7 @@ class ConverterTab(QWidget):
 
         for row in rows:
             self._song(row).setText(2, texts.STATUS_WAITING)
-            self._song(row).setForeground(2, QColor(theme.TEXT))
+            self._song(row).setForeground(2, QColor(theme.LIST_TEXT))
             self._song(row).setData(STATUS, PROGRESS_ROLE, 0)
             self._song(row).setData(STATUS, STATUS_ROLE, None)
         self.running = items

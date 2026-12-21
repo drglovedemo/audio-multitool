@@ -215,7 +215,7 @@ class AnalyzerTab(QWidget):
         result = logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
         cells = [_Cell(song, c) for c in range(len(COLUMN_KEYS))]
         for cell in cells[BPM:]:
-            cell.setForeground(QColor(theme.TEXT))
+            cell.setForeground(QColor(theme.LIST_TEXT))
             cell.setToolTip('')
         if result is None:
             cells[BPM].setText('')
@@ -226,7 +226,7 @@ class AnalyzerTab(QWidget):
             cells[CAMELOT].setData(SORT_ROLE, logic.camelot_order(''))
             cells[NOTES].setText(entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE))
             cells[NOTES].setToolTip(entry.error)
-            cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.DIM))
+            cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.LIST_DIM))
             return
         cells[BPM].setText(result.bpm_text() or '—')
         cells[BPM].setData(SORT_ROLE, (0, result.bpm) if result.bpm is not None else (1, 0.0))
@@ -238,11 +238,11 @@ class AnalyzerTab(QWidget):
             cells[BPM].setForeground(QColor(theme.WARNING))
         if not result.key_sure:
             for column in (KEY, CAMELOT):
-                cells[column].setForeground(QColor(theme.DIM))
+                cells[column].setForeground(QColor(theme.LIST_DIM))
         notes = result.notes()
         cells[NOTES].setText(' · '.join(notes))
         cells[NOTES].setToolTip('\n'.join(notes))
-        cells[NOTES].setForeground(QColor(theme.DIM if result.bpm_sure else theme.WARNING))
+        cells[NOTES].setForeground(QColor(theme.LIST_DIM if result.bpm_sure else theme.WARNING))
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)

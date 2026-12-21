@@ -101,7 +101,8 @@ def main(argv=None) -> int:
     app.setWindowIcon(app_icon())
     fonts.load()                     # the app's own fonts (core/fonts.py), before the style sheet names them
     app.setStyle(AppStyle())         # Fusion with painted check boxes and rounded drop-down lists (core/style.py)
-    theme.apply(settings.current().get('appearance') or 'system')      # light, dark or the computer's own (v.8.6.0)
+    # the skin (v.8.9.0), in light, dark or the computer's own (v.8.6.0)
+    theme.apply(settings.current().get('appearance') or 'system', skin=settings.current().get('skin') or '')
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
     from core import media

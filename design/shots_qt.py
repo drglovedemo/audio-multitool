@@ -24,6 +24,7 @@ def main(argv=None) -> int:
     parser.add_argument('--out', default=str(ROOT / 'design' / 'shots'))
     parser.add_argument('--size', default='1280x800')
     parser.add_argument('--mode', default='light', choices=('light', 'dark'), help='the look to take pictures in')
+    parser.add_argument('--skin', default='silver', help='the skin to take pictures in (core/skins)')
     parser.add_argument('--lang', default='en', choices=('en', 'es'), help='language of the pictures')
     parser.add_argument('--only', default='', help='comma-separated scene names')
     args = parser.parse_args(argv)
@@ -48,7 +49,7 @@ def main(argv=None) -> int:
     from core import theme
     fonts.load()
     app.setStyle(AppStyle())
-    theme.apply(args.mode)
+    theme.apply(args.mode, skin=args.skin)
     from app.window import MainWindow
     from design import scenes
 

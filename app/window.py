@@ -140,7 +140,8 @@ class Navigator(QObject):
         item.setAccessibleName(title)           # the shown text starts with spaces (they make room for the icon)
         tab_focus(item)
         if icon:
-            theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.DIM, theme.PRIMARY)))
+            theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.icon_colour(icon, theme.DIM),
+                                                             theme.icon_colour(icon, theme.PALETTE['nav_ink']))))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
         item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
         self.group.addButton(item)
@@ -160,7 +161,11 @@ class Navigator(QObject):
         arrow.setProperty('navmenu', True)
         arrow.setCursor(Qt.CursorShape.PointingHandCursor)
         tab_focus(arrow)
-        theme.bind(arrow, lambda: arrow.setIcon(QIcon(icons.line_icon('chevron_down', theme.DIM, 16))))
+        def draw_arrow(_open=None):             # on the open page's own colour, a skin may need another one
+            colour = theme.PALETTE['nav_arrow'] if item.isChecked() else theme.DIM
+            arrow.setIcon(QIcon(icons.line_icon('chevron_down', colour, 16)))
+        theme.bind(arrow, draw_arrow)
+        item.toggled.connect(draw_arrow)
         arrow.setIconSize(QSize(16, 16))
         arrow.setToolTip(menu_label or texts.NAV_MORE)
         arrow.setAccessibleName(texts.NAV_MORE_NAME.format(title=title, what=(menu_label or texts.NAV_MORE).lower()))
@@ -401,6 +406,11 @@ class MainWindow(QMainWindow):
         settings_button = self.tabs.buttons[settings_index]
         version = label(core.shown_version(), 'version')
         version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        def version_look(is_open):              # on the open page's own colour, a skin may need another one
+            version.setProperty('open', is_open)
+            version.style().unpolish(version)
+            version.style().polish(version)
+        settings_button.toggled.connect(version_look)
         version_box = QHBoxLayout(settings_button)
         version_box.setContentsMargins(0, 0, 12, 0)
         version_box.addStretch()

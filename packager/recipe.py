@@ -120,6 +120,8 @@ def built_licence_problems(folder: Path) -> list[str]:
 def font_datas() -> list[tuple[str, str]]:
     """The fonts with their licences, and the drop-down boxes' arrow images (``core.theme.ICON_FOLDER``)."""
     return [(str(path), 'assets/fonts') for path in sorted(FONTS.iterdir()) if path.suffix in ('.ttf', '.txt')] + \
+           [(str(path), 'assets/fonts/skins') for path in sorted((FONTS / 'skins').iterdir())] + \
+           [(str(path), 'assets/skins') for path in sorted((ROOT / 'assets' / 'skins').iterdir())] + \
            [(str(path), 'assets/icons') for path in sorted(ICONS_FOLDER.glob('*.svg'))]
 
 

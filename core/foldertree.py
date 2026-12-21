@@ -21,7 +21,7 @@ SORT_ROLE = Qt.ItemDataRole.UserRole + 1        # what a cell sorts by, when tha
 
 
 def folder_icon(colour: str | None = None, size: int = 16) -> QIcon:
-    colour = colour or theme.PALETTE['muted']
+    colour = colour or theme.PALETTE['list_dim']
     result = QIcon()
     result.addPixmap(icons.line_icon('folder', colour, size), QIcon.Mode.Normal)
     return result

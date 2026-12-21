@@ -720,7 +720,7 @@ class DownloaderTab(QWidget):
         self.table.item(row, 3).setText(item.speed)
         self.table.item(row, 4).setText(item.eta)
         failed = bool(item.error)
-        self.table.item(row, 1).setForeground(QColor(theme.ERROR) if failed else QColor(theme.TEXT))
+        self.table.item(row, 1).setForeground(QColor(theme.ERROR) if failed else QColor(theme.LIST_TEXT))
         self.table.item(row, 1).setData(STATUS_ROLE, 'failed' if failed else 'done' if item.status.startswith(
             (texts.STATUS_DONE, texts.STATUS_DOWNLOADED)) else None)
         if url_row is not None and url_row != row:

@@ -206,8 +206,11 @@ def test_the_fonts_and_their_licences_go_into_the_packaged_app():
     assert fonts.FOLDER == recipe.FONTS
     from core import theme
     arrows = {Path(source).name for source, folder in recipe.licence_datas() if folder == 'assets/icons'}
-    assert arrows == {'chevron-down.svg', 'chevron-down-disabled.svg'}
-    assert all((recipe.ICONS_FOLDER / name).is_file() and name in theme.QSS for name in arrows)
+    dark_arrows = {'chevron-down-light.svg', 'chevron-down-light-disabled.svg'}
+    assert arrows == {'chevron-down.svg', 'chevron-down-disabled.svg'} | dark_arrows
+    dark_sheet = theme.build_qss(theme.DARK)
+    assert all((recipe.ICONS_FOLDER / name).is_file() and name in (dark_sheet if name in dark_arrows else theme.QSS)
+               for name in arrows)
     notices = (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
     assert all(name in notices for name in ('Schibsted Grotesk', 'Doto', 'Red Hat Mono', 'Lucide'))
 

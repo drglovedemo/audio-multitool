@@ -24,7 +24,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from core import motion, theme
-from core.widgets import RowDelegate
+from core.widgets import RowDelegate, row_line
 
 PERIOD = 0.9                    # s: one rise (or fall)
 OFFSETS = (0.0, 0.3, 0.6)       # s: how far each bar is ahead
@@ -76,7 +76,7 @@ def still_icon() -> QIcon:
         pixmap.setDevicePixelRatio(scale)
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
-        paint_marks(painter, QRectF(0, 0, ICON, ICON), heights(0.0), theme.TEAL)
+        paint_marks(painter, QRectF(0, 0, ICON, ICON), heights(0.0), theme.PALETTE['playing'])
         painter.end()
         _icons['still'] = QIcon(pixmap)
     return _icons['still']
@@ -173,5 +173,6 @@ class LevelDelegate(RowDelegate):
         style = widget.style() if widget else QApplication.style()
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
         room = QRectF(style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, widget))
-        paint_marks(painter, room, heights(self.clock.seconds), theme.TEAL)
+        paint_marks(painter, room, heights(self.clock.seconds), theme.PALETTE['playing'])
+        row_line(painter, option.rect)
 

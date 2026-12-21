@@ -7,6 +7,10 @@ from core.language import Plural
 LANGUAGE_TITLE = 'Idioma'
 LANGUAGE_INTRO = 'Elige el idioma de Audio Multitool. Puedes cambiarlo después en Configuración → Aplicación.'
 
+# ----- its second step: the skin (v.8.9.0; the cards: core/skinpicker.py) -----
+LOOK_TITLE = 'Elige un tema'
+LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Configuración → Aplicación.'
+
 # ----- the setup window -----
 WINDOW_TITLE = 'Configurar programas'
 INTRO = ('Audio Multitool usa estos programas gratuitos. Instalar descarga cada uno de quien lo publica a la carpeta '
@@ -49,7 +53,7 @@ STATUS_PLACING = 'Instalando…'
 
 # ----- Settings → Programs -----
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
-RUN_SETUP_AGAIN_TIP = 'Elige el idioma, mira qué programas se encontraron e instala los que faltan.'
+RUN_SETUP_AGAIN_TIP = 'Elige el idioma y el tema, mira qué programas se encontraron e instala los que faltan.'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
 DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
 DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'

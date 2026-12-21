@@ -14,6 +14,8 @@ The packaged app (the zip on GitHub's Releases page) contains these programs and
 | numpy | BPM & Key and the equalizer | BSD-3-Clause (plus small parts under 0BSD, MIT, Zlib, CC0) |
 | scipy | the equalizer's filters | BSD-3-Clause |
 | Schibsted Grotesk, Doto, Red Hat Mono (fonts, in `assets/fonts`, static weights cut from the Google Fonts files) | every word of the app; the display strips; times | SIL Open Font License 1.1 (texts beside the fonts) |
+| Arimo, Hanken Grotesk, Noto Sans (fonts, in `assets/fonts/skins`, static weights with Latin, Greek and Cyrillic letters cut from the Google Fonts files) | the skins Playlist 98, Pocket synth and Jukebox | SIL Open Font License 1.1 (texts beside the fonts) |
+| IBM Plex Sans, IBM Plex Mono, Selawik, Silkscreen (fonts, in `assets/fonts/skins`, unchanged files) | the skins Monochrome, Tag desk and Playlist 98 | SIL Open Font License 1.1 (texts beside the fonts; Reserved Font Names "Plex" and "Selawik") |
 | Lucide icons (drawn from `core/lucide.py`) | every icon | ISC License (Copyright (c) 2026 Lucide Icons and Contributors; parts from Feather, MIT, Copyright (c) 2013-present Cole Bemis; full text at the end) |
 | PyInstaller (build tool, its small start-up program is in the app) | makes the packaged app | GPL-2.0-or-later with an exception that allows any licence for the app |
 

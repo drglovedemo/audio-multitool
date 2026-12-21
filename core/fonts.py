@@ -14,6 +14,7 @@ import logging
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent.parent / 'assets' / 'fonts'   # also right inside the packaged app
+SKIN_FOLDER = FOLDER / 'skins'       # the other skins' fonts: loaded when a skin is first used, never at start-up
 UI, DISPLAY, MONO = 'Schibsted Grotesk', 'Doto', 'Red Hat Mono'
 _loaded: list[str] | None = None
 
@@ -33,3 +34,19 @@ def load() -> list[str]:
         families.update(QFontDatabase.applicationFontFamilies(font_id))
     _loaded = sorted(families)
     return _loaded
+
+
+_skin_files: set[str] = set()
+
+
+def load_files(names) -> None:
+    """Register a skin's font files (``core.skins.base.Skin.font_files``), each one once."""
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+    if QGuiApplication.instance() is None:
+        return
+    for name in names:
+        if name in _skin_files:
+            continue
+        _skin_files.add(name)
+        if QFontDatabase.addApplicationFont(str(SKIN_FOLDER / name)) < 0:
+            logging.getLogger(__name__).warning('Font not loaded: %s', name)

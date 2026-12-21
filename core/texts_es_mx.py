@@ -144,3 +144,13 @@ PLAY_SENT = Plural('Se envió {count} canción al Reproductor para reproducirla.
                    'Se enviaron {count} canciones al Reproductor para reproducirlas.')
 PLAY_ADDED = Plural('Se agregó {count} canción a la lista del Reproductor.',
                     'Se agregaron {count} canciones a la lista del Reproductor.')
+
+# ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
+SKIN_NAMES = {'silver': 'Hi-fi plata', 'mono': 'Monocromo', 'tagger': 'Escritorio', 'playlist': 'Playlist 98',
+              'jukebox': 'Rocola', 'pocket': 'Sinte de bolsillo'}
+SKIN_NOTES = {'silver': 'El original: un equipo plateado con pantalla verde',
+              'mono': 'Blanco y negro, letras de máquina de escribir',
+              'tagger': 'Windows clásico: listas compactas, íconos de color',
+              'playlist': 'Un reproductor de los 90: verde sobre negro, teclas de acero',
+              'jukebox': 'Metal cepillado, listas a rayas, azul brillante',
+              'pocket': 'Cálido y redondeado, líneas finas, un color por herramienta'}

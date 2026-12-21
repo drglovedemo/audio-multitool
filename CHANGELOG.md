@@ -12,6 +12,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.9.0 — 21 December 2026
+
+- **Skins: five new looks for the whole app.** Besides the usual **Hi-fi silver** there are now **Monochrome** (black and
+  white, typewriter labels), **Tag desk** (Windows of the early 2000s: warm grey, blue outlines, coloured icons, more songs on
+  screen), **Playlist 98** (a late-90s music player: green on black, steel keys), **Jukebox** (brushed metal and glossy
+  blue) and **Pocket synth** (warm, rounded, a colour per tool). Each has a light and a dark version and its own fonts. Nothing moves: every button
+  stays where it was.
+- **Pick one in the setup window or in Settings.** The setup window has a new step after the language, and
+  Settings → App → Skin shows the same cards, each with a small picture of the app. The whole app changes at once,
+  without a restart, and remembers your choice.
+- **Hi-fi silver looks the same as before**, with two small repairs: in the dark, the arrow on
+  drop-down boxes is easier to see, and the loose line above Activity's Jobs and Log tabs is gone.
+
+---
+
 ## v.8.8.2 — 20 December 2026
 
 - **Clearer wording everywhere.** Messages count properly ("1 file", "6 files") instead of "file(s)", in

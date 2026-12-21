@@ -96,6 +96,8 @@ AUTOMATIC = 'Automatic ({count})'
 STATUS_BAR = 'Status bar'
 STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’s off, messages pop up briefly in the '
                    'corner; Activity opens with {keys}')
+SKIN = 'Skin'
+SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
 APPEARANCE = 'Appearance'
 APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'
 APPEARANCE_CHOICES = {'system': 'System', 'light': 'Light', 'dark': 'Dark'}

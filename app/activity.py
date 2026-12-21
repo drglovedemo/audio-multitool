@@ -111,7 +111,7 @@ class ActivityPanel(QWidget):
             self.items.pop(job, None)
             return
         item.setToolTip(1, job.error or status)
-        item.setForeground(1, QColor(theme.ERROR if job.state == jobs_module.FAILED else theme.DIM))
+        item.setForeground(1, QColor(theme.ERROR if job.state == jobs_module.FAILED else theme.LIST_DIM))
         sign = STATE_ICONS.get(job.state)
         item.setIcon(1, QIcon(icons.line_icon(sign[0], theme.PALETTE[sign[1]], 14)) if sign else QIcon())
         holder = self.tree.itemWidget(item, 2)
@@ -192,6 +192,7 @@ class ActivityDrawer(QFrame):
         self.tabs = tabs = QTabWidget()
         tabs.setAccessibleName(texts.ACTIVITY)
         tabs.setDocumentMode(True)
+        tabs.tabBar().setDrawBase(False)            # no loose line above the tabs (it showed in the dark)
         tabs.addTab(self.panel, texts.TAB_JOBS)
         tabs.addTab(log_view, texts.TAB_LOG)
         corner = QWidget()

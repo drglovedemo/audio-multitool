@@ -66,7 +66,7 @@ def paint_check(painter: QPainter, rect: QRectF, amount: float, *, hover=False, 
         mark = p['on_primary']
     painter.setPen(QPen(QColor(border), 1.25))
     painter.setBrush(QColor(fill))
-    painter.drawRoundedRect(box, 2, 2)
+    painter.drawRoundedRect(box, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
     inner = box.adjusted(box.width() * 0.08, box.height() * 0.08, -box.width() * 0.08, -box.height() * 0.08)
     if partial:            # "some of them": a short line
         painter.setPen(QPen(QColor(mark), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
