@@ -14,7 +14,7 @@ import threading
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QModelIndex, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageReader
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
                                QSlider, QVBoxLayout, QWidget)
@@ -40,6 +40,7 @@ TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is t
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
+MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
@@ -649,13 +650,94 @@ class PlayerTab(QWidget):
         rows = self._selected_indexes()
         if not rows:
             return
-        if self.queue.remove(rows):         # the playing song went: stop and show nothing (as before)
+        tracks = self.queue.tracks
+        gone = [tracks[row] for row in rows]
+        folders = any(isinstance(item, GroupItem) for item in self.table.selectedItems())
+        neighbour = self._neighbour(gone)
+        stopped = self.queue.remove(rows)
+        if stopped:                         # the playing song went: stop and show nothing (as before)
             self._stop()
+        self._take_rows(gone)
+        if neighbour is not None:           # so Delete, Delete, Delete works, and the arrow keys go on from there
+            self._select_song(neighbour, folder_too=folders)
+        if stopped:
+            self._show_now_playing(None)    # another song went: the playing one keeps its title, cover and place
+
+    def _neighbour(self, gone):
+        """The song to select once ``gone`` are removed: the next one in the same folder row, else the one before
+        there, else the next or the one before anywhere. None when no song is left."""
+        doomed = {id(track) for track in gone}
+        songs = self.table.songs()
+        last = max(i for i, song in enumerate(songs) if id(song.payload) in doomed)
+        folder = songs[last].parent()
+        after = [song for song in songs[last + 1:] if id(song.payload) not in doomed]
+        before = [song for song in reversed(songs[:last]) if id(song.payload) not in doomed]
+        for songs_left in (after, before):
+            for song in songs_left:
+                if song.parent() is folder:
+                    return song.payload
+        return next((song.payload for song in after + before), None)
+
+    def _select_song(self, track, folder_too: bool):
+        """Select this song's row, or the closed folder row it is in. A folder row is only made the keyboard's place,
+        not selected, unless ``folder_too``: after removing single songs, one more Delete must not take a whole folder."""
+        item = self.table.song_for(track)
+        above = item.parent()
+        while above is not None:
+            if not above.isExpanded():
+                item = above
+            above = above.parent()
+        flags = QItemSelectionModel.SelectionFlag
+        select = folder_too or not isinstance(item, GroupItem)
+        self.table.setCurrentItem(item, TITLE, flags.ClearAndSelect | flags.Rows if select else flags.NoUpdate)
+
+    def _take_rows(self, gone):
+        """Take the rows of songs just removed from the queue out of the list, without redrawing the others (a redraw
+        took ~250 ms at 5,000 songs). When a redraw would arrange the remaining rows differently, it is redrawn."""
+        if len(gone) > MANY_ROWS:
             self._refill()
-            self._show_now_playing(None)
             return
-        self._refill()                      # another song went: the playing one keeps its title, cover and place
+        self.table.remove_payloads(gone)
+        self._folder_rows = [group for group in self._folder_rows if group.song_count]
+        if not self._as_redrawn():
+            self._refill()
+            return
+        self._marked_groups = [group for group in self._marked_groups if group.song_count]
+        self._marked = self.queue.current
+        self._open_folders.intersection_update(group.folder for group in self._folder_rows)
+        self._mark_folders()
+        self._tail = self._find_tail()
         self._update_buttons()
+
+    def _as_redrawn(self) -> bool:
+        """Are the rows left after a removal arranged as ``_refill`` would arrange them? Not when two runs of songs from
+        the same folder now touch (they share one folder row), nor when a subfolder's first song went and the
+        subfolder now belongs further down."""
+        folder, runs = None, 0
+        for track in self.queue.tracks:
+            if track.folder is not folder and track.folder != folder:
+                folder = track.folder
+                runs += folder is not None
+        if runs != len(self.table.groups()):
+            return False
+        position = {id(track): i for i, track in enumerate(self.queue.tracks)}
+        for group in self._folder_rows:
+            children = [group.child(i) for i in range(group.childCount())]
+            if any(isinstance(child, GroupItem) for child in children):
+                firsts = [position[id((child.songs()[0] if isinstance(child, GroupItem) else child).payload)]
+                          for child in children]
+                if firsts != sorted(firsts):
+                    return False
+        return True
+
+    def _find_tail(self):
+        """``_tail`` for the rows as they are: the last run's folder and its folder rows."""
+        tracks = self.queue.tracks
+        if not tracks or tracks[-1].folder is None:
+            return None, {}, {}
+        top = self.table.groups()[-1]
+        start = next(i for i, group in enumerate(self._folder_rows) if group is top)
+        return tracks[-1].folder, {group.folder: group for group in self._folder_rows[start:]}, {}
 
     def clear_list(self):
         self._stop()
