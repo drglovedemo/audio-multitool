@@ -249,6 +249,34 @@ def test_limiter_is_smooth():
     assert np.abs(np.diff(slope)).max() < 1e-2
 
 
+# --- damaged files and silence ---
+
+@pytest.mark.parametrize('bad', (np.nan, np.inf, -np.inf))
+def test_a_sample_that_is_no_number_does_not_silence_the_rest_of_the_song(bad):
+    x = noise(0.5, 48000)
+    damaged = x.copy()
+    damaged[5000, 0] = bad
+    clean = x.copy()
+    clean[5000, 0] = 0.0
+    e, reference = (eq.Equalizer(48000, 2, one_band(4, 6)) for _ in range(2))
+    y = np.concatenate([e.process(damaged[i:i + 480]) for i in range(0, len(x), 480)])
+    assert np.isfinite(y).all()
+    np.testing.assert_array_equal(y, np.concatenate([reference.process(clean[i:i + 480])
+                                                     for i in range(0, len(x), 480)]))
+
+
+def test_long_silence_leaves_the_filters_empty():
+    """Their memory faded towards numbers so small that the processor needs 8x longer for them."""
+    e = eq.Equalizer(48000, 2, [6.0] * len(eq.BANDS))
+    e.process(noise(0.2, 48000))
+    smallest = []
+    for _ in range(400):
+        e.process(np.zeros((4800, 2), dtype=np.float32))
+        left = np.abs(e._memory[e._memory != 0])
+        smallest.append(left.min() if left.size else 1.0)
+    assert min(smallest) >= eq.TINY and not e._memory.any()
+
+
 # --- sample rates ---
 
 @pytest.mark.parametrize('rate, off', ((22050, [9]), (32000, [9]), (16000, [8, 9]), (44100, []), (96000, [])))

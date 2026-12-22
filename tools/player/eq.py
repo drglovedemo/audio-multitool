@@ -42,6 +42,7 @@ Q = 1.41                        # one octave wide
 RAMP_SECONDS = 0.05             # a slider change is spread over this long
 STEP = 32                       # frames per step of a change (0.7 ms); 64 left a faint zipper at 1 kHz
 SETTLED = 1e-10                 # a 0 dB band whose filter memory is below this is dropped
+TINY = 1e-30                    # filter memory below this is silence; numbers near 1e-308 cost the processor 8x more
 KNEE = 0.89                     # the limiter leaves samples up to this alone (-1 dBFS)…
 CEILING = 0.99                  # … and never goes above this (just under full scale)
 
@@ -290,8 +291,14 @@ class Equalizer:
         sos = self._filters(gains)
         if sos is not None:
             index = np.flatnonzero(self._in_use)
-            block, memory = load_filters()(sos, block, axis=0, zi=self._memory[index])
-            self._memory[index] = memory
+            before = self._memory[index]
+            filtered, memory = load_filters()(sos, block, axis=0, zi=before)
+            if not np.isfinite(memory).all():
+                # a damaged file can hold samples that are no number; one would stay in the filters for good
+                filtered, memory = load_filters()(sos, np.nan_to_num(block, nan=0.0, posinf=0.0, neginf=0.0),
+                                                  axis=0, zi=before)
+            memory[np.abs(memory) < TINY] = 0.0
+            block, self._memory[index] = filtered, memory
         if self._ramp_pos is None:
             return block * 10.0 ** (self._preamp_target / 20.0) if self._preamp_target else block
         # the preamp moves sample by sample, in dB, across the whole change
