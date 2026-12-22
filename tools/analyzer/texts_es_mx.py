@@ -44,6 +44,12 @@ COPY_TIP = 'Copia la lista (en su orden actual) para pegarla en Excel, Numbers o
 SAVE = 'Guardar como CSV'
 SAVE_COUNT = 'Guardar como CSV ({count})'
 SAVE_TIP = 'Guarda la lista como un archivo de hoja de cálculo en la carpeta “Reports”.'
+SAVE_PLAYLIST = 'Guardar lista…'
+SAVE_PLAYLIST_TIP = ('Guarda las canciones que se muestran, en este orden, como archivo de lista (.m3u8) en la carpeta '
+                     '“Playlists”, para el Reproductor de aquí y para otros programas.')
+PLAYLIST_TITLE = 'Guardar como lista de reproducción'
+PLAYLIST_LABEL = 'Nombre del archivo de la lista:'
+PLAYLIST_SAVE = 'Guardar'
 SAVE_TAGS = 'Guardar en etiquetas'
 SAVE_TAGS_COUNT = 'Guardar en etiquetas ({count})'
 SAVE_TAGS_TIP = ('Escribe el BPM y la tonalidad en las etiquetas de las canciones, donde los leen los programas para DJ y '
@@ -118,6 +124,12 @@ COPIED_END = '. Pégalos en una hoja de cálculo o un documento.'
 JOB_SAVE = 'Guardar la lista de BPM y tonalidad'
 SAVED = Plural('Se guardó {count} resultado en “{name}” dentro de {folder}.',
                'Se guardaron {count} resultados en “{name}” dentro de {folder}.')
+JOB_PLAYLIST = 'Guardar las canciones como lista'
+PLAYLIST_SAVING = 'Guardando la lista…'
+PLAYLIST_SAVED = Plural('Se guardó {count} canción como “{name}” en {folder}, en el orden que se muestra.',
+                        'Se guardaron {count} canciones como “{name}” en {folder}, en el orden que se muestra.')
+PLAYLIST_NOT_SAVED = 'La lista no se guardó.'
+TRY_LATER = ' Se está trabajando con otras canciones; inténtalo cuando termine.'
 SAVED_LEFT = ' Quedaron fuera {left} sin resultado.'
 SAVED_SHOWN = ' Contiene solo las canciones que se muestran.'
 CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')

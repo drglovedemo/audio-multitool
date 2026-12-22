@@ -5,10 +5,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu, QMessageBox,
                                QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import playlist, safety, theme
+from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled, MultitoolError
@@ -178,6 +179,9 @@ class AnalyzerTab(QWidget):
         actions.addWidget(self.copy_button)
         self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
         actions.addWidget(self.save_button)
+        self.playlist_button = button(texts.SAVE_PLAYLIST, self.ask_playlist_name, None, texts.SAVE_PLAYLIST_TIP,
+                                      icon='list_view')
+        actions.addWidget(self.playlist_button)
         self.tags_button = button(texts.SAVE_TAGS, self.save_tags, None, texts.SAVE_TAGS_TIP, icon='save')
         actions.addWidget(self.tags_button)
         actions.add_stretch()
@@ -220,6 +224,7 @@ class AnalyzerTab(QWidget):
         self.save_button.setText(texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE)
         self.copy_button.setEnabled(bool(shown))
         self.save_button.setEnabled(bool(shown) and not self._busy)
+        self.playlist_button.setEnabled(bool(entries) and not self._busy)      # with "Show songs that mix" at least one
         to_tag = len(self._to_tag())
         self.tags_button.setText(texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS)
         self.tags_button.setEnabled(bool(to_tag) and not self._busy)
@@ -643,3 +648,41 @@ class AnalyzerTab(QWidget):
             self.status.setText(texts.SAVED.format(count=self._saved_count, name=path.name, folder=safety.REPORTS)
                                 + self._saved_note)
             self.last_saved = path
+
+    # ----- Save playlist… -----
+    def ask_playlist_name(self):
+        """Ask for the playlist file's name, without waiting."""
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(texts.PLAYLIST_TITLE)
+        dialog.setLabelText(texts.PLAYLIST_LABEL)
+        dialog.setTextValue(core_texts.PLAYLIST_NAME)
+        dialog.setOkButtonText(texts.PLAYLIST_SAVE)
+        dialog.setCancelButtonText(texts.CANCEL)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.textValueSelected.connect(self.save_playlist)
+        dialog.open()
+        return dialog
+
+    def save_playlist(self, name: str):
+        """The songs shown, in the order shown (also those without a result), as "Playlists"/name.m3u8."""
+        paths = [entry.path for entry in self.table.payloads() if not self.mix_bar.hides(entry)]
+        if self._busy or not paths:
+            self.status.setText(texts.PLAYLIST_NOT_SAVED + (texts.TRY_LATER if self._busy else ''))
+            return
+        guard = self.ctx.guard()
+
+        def work(job):
+            lines = tagging.playlist_lines(paths, job.token, lambda count: job.report(count / len(paths) * 100))
+            return playlist.save(guard, name, lines)
+
+        def saved(path):
+            self.job_ended()
+            if path is None:
+                self.status.setText(self._failure or texts.PLAYLIST_NOT_SAVED)
+                return
+            self.status.setText(texts.PLAYLIST_SAVED.format(count=len(paths), name=path.name, folder=safety.PLAYLISTS)
+                                + (texts.SAVED_SHOWN if self.mix_bar.entry else ''))
+            self.last_saved = path
+
+        self.run_job(texts.JOB_PLAYLIST, work, saved)
+        self.status.setText(texts.PLAYLIST_SAVING)

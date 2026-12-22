@@ -69,6 +69,27 @@ def parse_key(text: str) -> tuple[str, str]:
     return '', ''
 
 
+def playlist_lines(paths, cancel=None, on_song=lambda count: None) -> list[tuple]:
+    """(path, artist, title, seconds) of each song, for ``core.playlist.save``. A song that cannot be read, or has no
+    title, goes in under its file name."""
+    lines = []
+    for count, path in enumerate(paths, 1):
+        if cancel is not None:
+            cancel.check()
+        artist, title, seconds = '', '', None
+        try:
+            if path.suffix.lower() in tags.SUPPORTED_EXTENSIONS:
+                fields = tags.read_tags(path).fields
+                artist, title = fields['artist'], fields['title']
+            seconds = logic.song_length(path, cancel) or None
+        except (MultitoolError, OSError) as error:
+            if isinstance(error, Cancelled):
+                raise
+        lines.append((path, artist if title else '', title or path.stem, seconds))
+        on_song(count)
+    return lines
+
+
 # ---------------------------------------------------------------- Save to tags: what each song gets
 
 @dataclass

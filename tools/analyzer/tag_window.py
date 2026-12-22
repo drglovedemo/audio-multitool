@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QPlainTextEdit, Q
 
 from core import safety
 from core.errors import Cancelled
-from core.bus import busy_note
 from core.flow import FlowRow
 from core.widgets import Segmented, button, confirm, label
 
@@ -142,7 +141,7 @@ class TagSaver:
         if not accepted:
             page.status.setText(texts.TAGS_NOT_SAVED)
         elif page.busy():                           # songs were sent here while the window was open
-            page.status.setText(texts.TAGS_NOT_SAVED + ' ' + busy_note(texts.TOOL_NAME, 'songs'))
+            page.status.setText(texts.TAGS_NOT_SAVED + texts.TRY_LATER)
         else:
             entry_of = {id(song): entry for entry, song in zip(entries, songs)}
             self.save([(entry_of[id(song)], song, values) for song, values in window.plan.changes], window.to_original)

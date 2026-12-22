@@ -45,8 +45,10 @@ EDITED = 'Edited'
 REPORTS = 'Reports'
 ARTWORK = 'Artwork'
 ALBUMS = 'Albums'
+PLAYLISTS = 'Playlists'
 ORIGINALS = 'Originals backup'      # old versions of changed originals that could not go to the Recycle Bin
-SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, ORIGINALS)
+SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, PLAYLISTS,
+              ORIGINALS)
 
 MANIFEST = '.multitool-manifest.json'
 CHANGES_LOG = '.multitool-changes.jsonl'   # every change to a file outside the app's own (one JSON object per line)

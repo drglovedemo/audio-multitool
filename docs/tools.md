@@ -433,7 +433,7 @@ goes over the network. Analyzing only reads; written are an optional CSV and, wh
 silent is read again from the left side alone, for opposite-phase stereo; **a file of 11 minutes or more** is read as one
 minute at each of 10 places spread over it (`_read_places`, never more than 600 s in memory), its tempo is the one
 most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its length is unknown or wrong, the first
-10 minutes as before. `_length` reads the length with mutagen (1 ms), else ffprobe),
+10 minutes as before. `song_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
 found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
@@ -484,6 +484,10 @@ else is shown as it stands. They are not results: Copy, CSV and the mix bar do n
    shown in the page's BPM range; M4A holds whole BPM only and the window says so.
 4. The results are remembered for the saved files (`Remembered.add` with the new stamp, also after Cancel). The row then stands
    for the saved copy (`_Entry.path`; `source` keeps the added file, so neither is added twice), so saving again updates it.
+
+**Save playlist… (v.8.10.0, PRODUCT-6):** asks for a name and writes all songs shown, in the order shown (also those without a
+result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title and length come from the songs
+(`tagging.playlist_lines`), else the file name.
 
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot

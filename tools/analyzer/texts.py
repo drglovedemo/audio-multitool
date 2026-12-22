@@ -50,6 +50,12 @@ COPY_TIP = 'Copy the list (in its current order) to paste into Excel, Numbers or
 SAVE = 'Save as CSV'
 SAVE_COUNT = 'Save as CSV ({count})'
 SAVE_TIP = 'Save the list as a spreadsheet file in the “Reports” folder.'
+SAVE_PLAYLIST = 'Save playlist…'
+SAVE_PLAYLIST_TIP = ('Save the songs shown, in this order, as a playlist file (.m3u8) in the “Playlists” folder, for the '
+                     'Player here and for other programs.')
+PLAYLIST_TITLE = 'Save as playlist'
+PLAYLIST_LABEL = 'Name of the playlist file:'
+PLAYLIST_SAVE = 'Save'
 SAVE_TAGS = 'Save to tags'
 SAVE_TAGS_COUNT = 'Save to tags ({count})'
 SAVE_TAGS_TIP = ('Write the BPM and key into the songs’ tags, where DJ programs and Library & Tags read them: the selected '
@@ -119,6 +125,12 @@ COPIED_SHOWN = ' (only the songs shown)'
 COPIED_END = '. Paste them into a spreadsheet or document.'
 JOB_SAVE = 'Save BPM and key list'
 SAVED = Plural('Saved {count} result in “{name}” in {folder}.', 'Saved {count} results in “{name}” in {folder}.')
+JOB_PLAYLIST = 'Save the songs as a playlist'
+PLAYLIST_SAVING = 'Saving the playlist…'
+PLAYLIST_SAVED = Plural('Saved {count} song as “{name}” in {folder}, in the order shown.',
+                        'Saved {count} songs as “{name}” in {folder}, in the order shown.')
+PLAYLIST_NOT_SAVED = 'The playlist was not saved.'
+TRY_LATER = ' Other songs are being worked on; try again when that is done.'      # after NOT_SAVED
 SAVED_LEFT = ' {left} without a result left out.'
 SAVED_SHOWN = ' Only the songs shown are in it.'
 CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')

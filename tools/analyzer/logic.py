@@ -190,7 +190,7 @@ def _read(path: Path, *mono, start: float = 0.0, seconds: float | None = None, c
     return np.frombuffer(result.stdout, np.float32)
 
 
-def _length(path: Path, cancel=None) -> float:
+def song_length(path: Path, cancel=None) -> float:
     """About how many seconds the file says it lasts (0: unknown), from its first bytes (1 ms) where possible."""
     try:
         import mutagen
@@ -227,7 +227,7 @@ def decode(path: Path, *, cancel=None):
     path = Path(path)
     if not path.is_file():
         raise MediaError(texts.NOT_FOUND.format(path=path))
-    length = _length(path, cancel)
+    length = song_length(path, cancel)
 
     def read(*mono):
         if length >= MAX_SECONDS + PLACE_SECONDS:

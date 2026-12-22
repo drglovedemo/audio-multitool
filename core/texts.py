@@ -125,6 +125,12 @@ NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
+PLAYLIST_NAME = 'Playlist'
+PLAYLIST_UNREADABLE = '{name} (could not be read; it may be open in another program)'
+PLAYLIST_NOT_ONE = '{name} (not a playlist this app can read)'
+PLAYLIST_EMPTY = '{name} (no songs in it)'
+PLAYLIST_MISSING = Plural('{name} ({count} song not found)', '{name} ({count} songs not found)')
+PLAYLIST_WEB = Plural('{name} ({count} web address)', '{name} ({count} web addresses)')
 MEDIA_NOT_A_FILE = 'Not a file: {path}'
 MEDIA_EMPTY = '{name} is empty (0 bytes).'
 MEDIA_NOT_MEDIA = '{name} could not be read: it is damaged, incomplete, or not an audio or video file.'
