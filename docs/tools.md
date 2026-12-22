@@ -28,7 +28,7 @@ settings.json. yt-dlp skips anything listed (`--download-archive`). On first run
 YouTube/SoundCloud downloaders' archives are merged in (read-only). A normal Download skips songs in the history and
 songs whose file is already in the folder (both count as `Result.skipped`; see "Saving a finished song").
 
-**The "again" buttons (V4.3, UX-10; the owner's rule: an "again" download never skips).** The page keeps each link's
+**The "again" buttons (V4.3, UX-10; the rule: an "again" download never skips).** The page keeps each link's
 `Request` (`requests[index]`) and `Result` (`results[index]`), so these reuse exactly what was first asked for (audio or
 video, format, whole playlist or one video), whatever the controls say now:
 - Right-click → **Download again (even if downloaded before)** = `logic.again(request)`: the whole link again.
@@ -175,7 +175,7 @@ Tests: `test_publish.py`.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
   in a workspace and saves every finished song at once (`Publisher`, above); albums use `download` per track.
 - Update yt-dlp (v.8.10.0): `Context.update_program` first, the app's own installer (`docs/packaging.md` 3.1). Only for a
-  path the owner set in Settings, or a system without downloads, `update_ytdlp()`: `yt-dlp -U` on a spare copy beside it,
+  path the user set in Settings, or a system without downloads, `update_ytdlp()`: `yt-dlp -U` on a spare copy beside it,
   which must start before it takes the old one's place in one step (a folder build updates itself in place and cannot be
   cancelled), with a pip-update fallback when the executable's shebang
   identifies its Python; otherwise a plain message gives the manual update command (see section 15).
@@ -316,7 +316,7 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 app closes normally. After a crash the page, when first shown (not at start-up), offers **Bring them back** / **Forget
 them**; `find` only accepts a song whose tags are still the ones the edits were made on, and leaves out one whose edits were
 saved before the crash (in the file itself or in a copy in Tagged, `saved_copies`; only a clear yes counts). Edits that were
-not brought back (drive not connected, tags changed) stay in the file and in the offer until the owner forgets them, and a
+not brought back (drive not connected, tags changed) stay in the file and in the offer until the user forgets them, and a
 file that cannot be read just now is never written over. Edits of one song from two crashes are both kept and come back as
 one (`joined`); where they contradict each other the newer ones come back and the older ones stay in the offer. "Rename files…" gives waiting
 edits the new name too.
@@ -599,12 +599,11 @@ double speed; unsure results count, songs without BPM or key don't. Folders with
 go back with Show all. Play, Remove, Copy and CSV use only what is shown and say so. The bar follows a changed BPM range,
 a new analysis and removed songs; adding songs, Clear or removing the chosen song shows everything again.
 
-### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of docs/player-roadmap.md)
+### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6)
 
 Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.
-Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decisions made with the owner: after
-BPM & Key, Settings moved to Ctrl+6, videos play as sound only). The plan and the measured numbers are in
-`docs/player-roadmap.md` ("Findings").
+Phase 1 built the engine, phase 2 (V3.45) the page and the sidebar entry (decided: after
+BPM & Key, Settings moved to Ctrl+6, videos play as sound only).
 
 **Sound path:** `ffmpeg` decodes to raw float32 stereo on stdout (`stream.Decoder`, on a thread of its
 own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` in push mode
@@ -690,7 +689,7 @@ every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a l
 GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
 `Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;
 `_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.** Seeks closer together than `SEEK_EVERY` (80 ms) after the last decoder start are merged (V8.6.2): the newest waits and `tick` starts it, so a held arrow key starts ~12 ffmpegs a second instead of ~30; a single seek starts at once. A waiting seek already counts as the position (v.8.10.0), and a song that ends meanwhile waits for it.
-**Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
+**Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the user reads, by `PROBLEMS`
 ("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
 "Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
 "Input/output error" → could not be read any more); anything else keeps "ffmpeg said: …". ffmpeg's own last lines stay in
@@ -732,7 +731,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   freeze a playing song. If it is missing, `MultitoolError(NO_SCIPY)`: a plain message and playback stops.
 - **scipy only when a band is in use (V8.6.1):** `_preload_eq` imports `eq` (numpy) and then `eq.load_filters()` (scipy).
   `_make_eq` waits for scipy only when the song starts with a band off 0 dB (unchanged; starting without the EQ and fading
-  it in is the owner's decision); a flat EQ starts at once. A band leaving 0 dB while a song plays goes through
+  it in is the user's decision); a flat EQ starts at once. A band leaving 0 dB while a song plays goes through
   `_apply_eq`: if scipy is still loading on the background thread (`Feeder.filters_loading`, set by `AudioOutput`), the
   bands stay as they are (`_eq_waiting`) and `tick` tries again until it has loaded, then the usual 50 ms ramp; with no
   background load under way it loads in place (in practice only a missing scipy, which gives `NO_SCIPY`).
@@ -745,13 +744,13 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   bytes per second, never below the start. A seek keeps the sink: up to `BUFFER_MS` of the old position
   still plays out first and is not counted.
 - **Opening the output** (`_ensure_sink`, on the sound thread; a Bluetooth output can take ~2 s, which
-  the `connecting` state covers): the system's **default output**, or the one the owner chose (see "The Player's own
+  the `connecting` state covers): the system's **default output**, or the one the user chose (see "The Player's own
   output" below). `_formats` tries, best first: stereo before mono;
-  the device's **own sample rate** (AirPods 48 kHz, MacBook speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
+  the device's **own sample rate** (AirPods 48 kHz, Mac speakers 44.1 kHz), then `RATES` (48 and 44.1 kHz); **float32**
   before **16-bit** (V3.7 added the other rates and mono). ffmpeg always resamples to the rate the sink accepted, so nothing
   plays at the wrong speed; `to_output` mixes the two channels for a mono output and converts to 16-bit (`to_int16`, numpy)
   when needed; float stereo passes untouched. Every open writes one log line (`Sound output: <name>, float stereo at 44100 Hz.`;
-  the name is in the system's language, e.g. "Altavoces del MacBook Pro"), and each refused format one more. Sink buffer
+  the name is in the system's language, e.g. "Altavoces del Mac"), and each refused format one more. Sink buffer
   `BUFFER_MS` = 40 ms. No output, or one that refuses every format → `NoSoundOutput` (a `MultitoolError`) with a plain message
   (`NO_OUTPUT`). The next song reuses the open sink; `stop` closes it, and so does `LET_GO_AFTER` (1 s) without playing
   (v.8.10.0): after the last song an open output could keep the computer from sleeping and Bluetooth headphones awake. A
@@ -768,7 +767,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `paused` and sends the message as an `error` event. Nothing then runs. `resume` (the Play button) opens whatever is the
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
-- **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
+- **The Player's own output (v.8.8.0: music on the speakers while the computer's sound goes to the
   headphones for gaming):** the key with the output's name (icon `output`) at the end of the equalizer row opens a menu: "Follow the Windows default" (macOS on a Mac) and every
   output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
   `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
@@ -778,9 +777,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   output if `outputs()` lists it, else the default (a stand-in); `_ensure_sink` and `_check_device` use it, so a chosen
   output ignores default changes, a missing one plays on the default with one `note` event (`CHOSEN_MISSING`, a warning
   in the status line), and when it returns playback moves back at the same place (`CHOSEN_BACK`). The choice is only
-  changed by the owner. A chosen output that is listed but refuses to open (another app holds it alone) is treated the
+  changed by the user. A chosen output that is listed but refuses to open (another app holds it alone) is treated the
   same way (`CHOSEN_BUSY`) and skipped for `BUSY_RETRY` (60 s) or until the outputs change, so each new song does not
-  knock on it again. Not checked: whether macOS keeps a device's id across reconnects and restarts (docs/OWNER-CHECKS.md).
+  knock on it again. Not checked: whether macOS keeps a device's id across reconnects and restarts.
   `_do_output`: playing → `_reopen` there (the gap is the sink restart); paused → the sink is let
   go, the place kept, and the next Play opens the chosen output; stopped → the next Play opens it. With no choice nothing
   is listed and the default is followed exactly as before.
@@ -874,7 +873,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
   sound plays. The same file may be added twice. Songs are added at the end.
-- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; owner's switch in Settings → App, on; before, on purpose
+- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; user's switch in Settings → App, on; before, on purpose
   not, because of slow starts and moved files):** `warm_up()` (the window is up) reads `player-list.json` (next to settings.json: per song path, title,
   artist, album, length, cover, folder; then the current song, place, `finished`, `own`) on a thread and `reopen()` shows it.
   No song file is opened or checked: one on a drive that is not there stays and says so when played. The song is **held**
@@ -883,7 +882,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   (`_look_ahead` and a pause call `LastList.changed`) on a thread, atomically, and in `shutdown`; never before the old list was
   read. An empty list has no file; a damaged file is ignored with a note.
   **Started by songs from Explorer/Finder** (`open_files` before the list is back): they play alone and the file stays as it is
-  (`aside`); `bring_back()` adds the old songs after them. When the owner adds songs of his own, the old file becomes
+  (`aside`); `bring_back()` adds the old songs after them. When the user adds songs of their own, the old file becomes
   `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
   Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
 - **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
@@ -909,7 +908,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   app does not register itself for playlist files with Windows or the Mac.
 - **Media keys (v.8.10.0, Windows only; `mediakeys.py`):** Play/Pause, Next and Previous through `RegisterHotKey` on the main
   window. `warm_up()` makes `MediaKeys` only in a real Windows window (`available()`), so tests and pictures never take the
-  owner's keys; tests use a fake. `_update_buttons` calls `update()`: the keys are held while a song plays or is paused, not
+  user's keys; tests use a fake. `_update_buttons` calls `update()`: the keys are held while a song plays or is paused, not
   for a list that only came back, and given back on stop, switch off and close. `WM_HOTKEY` → `titlebar.native_event` →
   `MainWindow.hot_key` → the page's `hot_key` → a moment later the same slots as the buttons. A key another program has is
   only logged. Not covered: buttons on Bluetooth headphones (they go through Windows' own media session).
@@ -1030,16 +1029,16 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   valid values (anything damaged falls back; gains are rounded and kept within ±12). The preset is **not** stored: it is worked
   out from the gains (`eq_presets.preset_for`), so the menu can never disagree with the sliders. Volume and EQ are saved 0.4 s
   after the slider stops, and at once when the window closes.
-- **The owner's own EQ presets (v.8.8.0):** `eq_custom` = `[{'name', 'bands': [[Hz, dB], …]}]`, read by `logic.custom_presets()`
+- **The user's own EQ presets (v.8.8.0):** `eq_custom` = `[{'name', 'bands': [[Hz, dB], …]}]`, read by `logic.custom_presets()`
   (always valid: entries with a damaged name or bands, a built-in's English name, a repeated name (case ignored) or past the
   50th are left out; the rest load) and written by `save_custom_presets()`. Each keeps its own band frequencies, so choosing it
   brings back non-standard bands. In the list (`EqPanel._fill_presets`): the built-in presets, Custom when nothing matches,
-  then a greyed "Your presets" heading with the owner's presets (item data `own:<name>`). The commands are in a "⋯" menu
-  beside the list (`preset_more`, `preset_command`: Save as preset…, Rename / Delete for the owner's preset shown, greyed
+  then a greyed "Your presets" heading with the user's presets (item data `own:<name>`). The commands are in a "⋯" menu
+  beside the list (`preset_more`, `preset_command`: Save as preset…, Rename / Delete for the user's preset shown, greyed
   for a built-in), never in the list, where the wheel or arrow keys would reach them (review of v.8.8.0). The name shown:
-  the owner's preset last chosen or saved if it still matches (so one with a built-in's levels stays reachable), then a
+  the user's preset last chosen or saved if it still matches (so one with a built-in's levels stays reachable), then a
   built-in, then another own preset. Names: `eq_presets.check_name` (1-40 characters, never a built-in's name in English or
-  in any translation); saving under one of the owner's names replaces it; a refused name asks again with the reason;
+  in any translation); saving under one of the user's names replaces it; a refused name asks again with the reason;
   names are shown as plain text (a "&" in a menu is doubled). The questions are `ask_name` (QInputDialog) and
   `ask_delete` (QMessageBox), both opened without waiting; tests replace them. The panel only sends `presets_changed`; the
   page stores the list.

@@ -23,7 +23,7 @@
   and spin boxes their own padding), radius 6 px, open lists 8 px. Check boxes and rounded drop-down lists are painted by
   `core/style.py`; on/off settings use `widgets.Switch`. Segmented controls: the chosen one darker with a light outline,
   not amber. Tab bars and the sidebar's focus ring use the text colour (amber is not a focus colour).
-- **Every button (owner's rule, 11 December 2026):** rounded corners (6 px; square only where two buttons join, the
+- **Every button (11 December 2026):** rounded corners (6 px; square only where two buttons join, the
   segments and the split button, and on the Windows window buttons, which look like Windows' own), a hover look that
   fades over 100 ms (`theme.hover_steps` + `style._HoverFade`; the Switch fades its own colours), and pressed, focus
   and disabled looks. A new kind of button gets its hover steps, focus rule and fade in the same change;
@@ -165,7 +165,7 @@ window, controls shown over the cover), Apple Music's MiniPlayer (⇧⌘M "Switc
 it remembers its place), Spotify's desktop miniplayer (a floating always-on-top window); foobar2000 and MusicBee leave
 it to layouts and skins. Chosen: one fixed size (380 px wide, about 120 tall), always on top (a mini player that can
 fall behind is only a small window), its place remembered, off the taskbar and Dock (part of the app, not a second
-app). V7.55 used the system's own title bar; **V7.65 (owner's decision):** no title bar ("it's redundant") and
+app). V7.55 used the system's own title bar; **V7.65:** no title bar ("it's redundant") and
 **rounded corners** (10 px, "they're not always bad"): a frameless, see-through window that paints one rounded panel
 (`surface`, a 1 px `border` line, no shadow), moved by dragging any empty spot (the system's own move, so snapping
 works), closed with its own × (a drawn line icon, top-right next to the title) or Esc. Same palette and
@@ -225,5 +225,5 @@ which is already the transition); animating the song list itself (not needed: th
 **Smoothness, measured** (Mac, offscreen raster at real text size, 2,000 songs in the list, each animation stepped every 16 ms
 of its time with a full window repaint per step): average 0.6-2.8 ms per frame, the slowest single frame 10.1 ms (the
 2,000-song list fading in at 1440×900; its first frame sets up the effect), against 16.7 ms for 60 fps. None was dropped.
-A real screen adds the system's compositing; the owner's Windows PC (i9-12900K) is faster than this Mac. Not measured on
+A real screen adds the system's compositing; not measured on
 real screens or Windows.

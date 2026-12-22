@@ -8,12 +8,11 @@ audio-multitool/
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
-├── README.md                Owner-facing overview and setup (Windows and Mac)
+├── README.md                User-facing overview and setup (Windows and Mac)
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
-├── AGENTS.md / CLAUDE.md    AI instructions: AGENTS.md holds all project rules (Codex reads it; CLAUDE.md just imports it for Claude)
-├── cloud-setup-script.sh    Local only, not in git: writes the owner's global AI rules into a cloud session
+├── AGENTS.md / CLAUDE.md    Short rules for contributors and coding tools (CLAUDE.md just imports AGENTS.md)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── design/                  Development tools for the look, not part of the app (and not imported by it):
 │                            style-tile.html (the approved Hi-fi silver style tile), shots_qt.py (hidden screenshots of
@@ -22,7 +21,7 @@ audio-multitool/
 │                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
 │                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
-├── perf/                    Speed-measuring tools for docs/performance-audit.md (not the app, not run by tests):
+├── perf/                    Speed-measuring tools (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
@@ -69,9 +68,9 @@ audio-multitool/
 │
 ├── core/                    Shared by every tool; tools import only from here
 │   ├── __init__.py          __version__ (shown beside Settings and in the system window title)
-│   ├── errors.py            MultitoolError and subclasses (messages are for the owner)
+│   ├── errors.py            MultitoolError and subclasses (messages are for the user)
 │   ├── language.py          English / Spanish (Mexico): register, use, Plural, from_system (no Qt; v.8.4.0)
-│   ├── texts.py             core's owner-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
+│   ├── texts.py             core's user-facing texts: errors, proc, widgets, Details window, cover picker, column menu,
 │   │                        notes after adding files (bus), media and encode messages (+ texts_es_mx.py)
 │   ├── system.py            Windows/Mac differences (IS_MAC, settings folder, PATH, names, browsers, deno hint)
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners

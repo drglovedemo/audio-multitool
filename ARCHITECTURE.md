@@ -1,10 +1,10 @@
 # Audio Multitool: Architecture
 
-How the app is organized, so a new chat, AI session or computer can pick up the work without re-reading all the code.
+How the app is organized, so anyone can pick up the work without re-reading all the code.
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.10.0 (22 December 2026; findings of the full audit: `docs/AUDIT-2026-12-22.md`).
+Last updated: v.8.10.0 (22 December 2026).
 
 ---
 
@@ -15,7 +15,7 @@ Last updated: v.8.10.0 (22 December 2026; findings of the full audit: `docs/AUDI
 - **Layout:** `app/` is the window shell; `core/` is shared code; `tools/<name>/` is one tool each (`logic.py` does the
   work, `ui.py` is the screen, `cli.py` the command line, `tests/` its tests). Tools import only from `core`, never from
   each other; they talk through `core/bus.py`.
-- **Ground rules (section 4):** source files are never changed (except by the owner's explicit "to original" buttons,
+- **Ground rules (section 4):** source files are never changed (except by the user's explicit "to original" buttons,
   rule 1); every file the app writes goes through `OutputGuard`
   (`core/safety.py`) and never overwrites; slow work runs in background jobs; start-up stays fast.
 - **Run and test:** use the project's `.venv` (`.\.venv\Scripts\python.exe` on Windows, `.venv/bin/python` on Mac),
@@ -36,10 +36,10 @@ Last updated: v.8.10.0 (22 December 2026; findings of the full audit: `docs/AUDI
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
 | **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
 
-It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
-programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
+It replaced four older separate tools, so some code says "ported from" or "like the old tagger". Many users are
+not programmers: write UI text, changelog entries and explanations in plain language.
 
-**Languages:** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the source and fallback)
+**Languages:** English and Spanish (Mexico). User-facing texts live in `texts.py` modules (English, the source and fallback)
 with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is built. Log lines and
 anything for development stay English. How-to and glossary: `docs/translation.md`.
 
@@ -105,7 +105,7 @@ audio-multitool/
 ├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs); all read-only (`permissions: contents: read`)
 ├── README.md, CHANGELOG.md, ARCHITECTURE.md, DESIGN.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
 ├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
-└── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/, cloud-setup-script.sh
+└── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/
 ```
 
 **The split inside every tool:** `logic.py` does the work with **no Qt**, so it can be tested and used from `cli.py`;
@@ -115,7 +115,7 @@ audio-multitool/
 
 ## 4. The ground rules
 
-Deliberate design decisions. Don't break them without the owner agreeing.
+Deliberate design decisions. Don't break them.
 
 1. **Source files are never changed.** Loaded files are only read; edits go to a copy in the output folder.
    **One exception, asked for file by file (v.8.8.0):** Library's "Save to original" (after a question) goes through
@@ -138,10 +138,10 @@ Deliberate design decisions. Don't break them without the owner agreeing.
    leftovers swept after start-up).
 6. **Verify after writing.** Tags read back as asked, every other tag still there, cover right, **audio fingerprint
    unchanged** (only bytes proven to be a tag are left out of it: `core/soundbytes.py`); exports check length. If a check
-   fails, or the app cannot be sure, nothing is saved and the owner is told why.
+   fails, or the app cannot be sure, nothing is saved and the user is told why.
 7. **Tools never import each other** (they use `core.bus.Bus`). A tool that fails to load shows an error page; the
    others keep working.
-8. **Errors the owner reads are `MultitoolError`**, written in plain language. Expected file problems (disk full, access
+8. **Errors the user reads are `MultitoolError`**, written in plain language. Expected file problems (disk full, access
    denied, in use…) become `FileProblem`; anything else is a bug: logged with a traceback, the app keeps running.
 9. **Slow work never runs on the GUI thread** (section 9).
 10. **Parallel, but the same result as one-at-a-time** (`parallel.run_all`: order kept, same naming, one failure
@@ -176,7 +176,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   (not a Job); the EQ runs in that path (flat EQ: the samples pass untouched). The next song is decoded ahead and joined without
   a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the
   system default output or the one chosen (a missing one falls back until it returns). `tools/player/remember.py` keeps the
-  list for the next start. Details: `docs/tools.md` 8.5 and `docs/player-roadmap.md`.
+  list for the next start. Details: `docs/tools.md` 8.5.
 - **Closing:** `MainWindow.quit_app`/`close_again`: pages may refuse (unsaved edits: save, forget, stay), a song being swapped
   is waited for; ffmpeg and yt-dlp end with the app, also after a crash (`core/winjob.py`, Windows).
 
@@ -209,12 +209,12 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp (Windows: a `yt-dlp` folder, v.8.6.2), deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
 | Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports`, `Playlists` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
-| Changes to the owner's files | `<output>\.multitool-changes.jsonl` (one line per replaced original or file made beside one, v.8.8.0; `OutputGuard.changes()` reads it, skipping damaged lines); old versions that could not go to the Recycle Bin: `<output>\Originals backup` |
+| Changes to the user's files | `<output>\.multitool-changes.jsonl` (one line per replaced original or file made beside one, v.8.8.0; `OutputGuard.changes()` reads it, skipping damaged lines); old versions that could not go to the Recycle Bin: `<output>\Originals backup` |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
-| Packaged app | Wherever the owner puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
+| Packaged app | Wherever the user puts it (README: `%LOCALAPPDATA%\Programs\Audio Multitool`, `/Applications`); stores nothing there: same settings and files as the source version |
 | More | Launchers and icon, packaged-app location, self-update files, Start with Windows (registry), "Open with", the one-copy lock: `docs/app-and-core.md` 10.1 |
 
-The app has no secrets (no API keys or passwords); never commit the owner's files, settings or shortcuts.
+The app has no secrets (no API keys or passwords); never commit anyone's own files, settings or shortcuts.
 
 ---
 
@@ -236,7 +236,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
-- **Every button (owner's rule, 11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
+- **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
 - **Hidden screenshots:** `python design/shots_qt.py` (`design/scenes*.py`). Full notes: `docs/look-and-feel.md`; research: `docs/design.md`.
 
@@ -246,11 +246,11 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 - `python -m pytest -q` (about 4 minutes on GitHub's Windows); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full run: top of `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window. On
+- Latest results: the repository's Actions tab. A hanging test usually means a modal dialog opened in the hidden window. On
   Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
-  it off-screen; `docs/packaging.md` section 7). Full history and known flaky cases: `docs/tests.md`.
+  it off-screen; `docs/packaging.md` section 7). How the tests work: `docs/tests.md`.
 
 ---
 
@@ -259,15 +259,15 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Version in `core/__init__.py` (`__version__`), **semver since 8.0.0** (PATCH fix, MINOR feature, MAJOR breaking),
   shown as `v.8.0.0` in the window title (`core.shown_version`). 7.75 and earlier counted in hundredths; the updater
   (`releases.version_key`) reads both. **Only code changes bump the version**; doc-only changes keep it.
-- Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what the owner will notice).
-- Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
-  (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
-  without asking; never merge a red run. Doc-only changes merge without waiting for the run.
-- **The repository is public on purpose** (owner's decision, 12 December 2026): **never commit secrets or personal data** (no
+- Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what a user will notice).
+- Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new branch, pushed to GitHub
+  (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`);
+  never merge a red run. Doc-only changes merge without waiting for the run.
+- **The repository is public: never commit secrets or personal data** (no
   email, user names or home paths in files or commit messages; commits use the GitHub no-reply address). Licence:
   **GPL-3.0-or-later** (`LICENSE`, `THIRD-PARTY-NOTICES.md`, both shipped inside the packaged app; mutagen requires it). **A
   library added to `requirements.txt` must also go into `recipe.LICENCE_LIBRARIES`** (a test enforces it).
-- **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
+- **Releases** are made by hand: `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
 - Line endings **LF** (`.gitattributes`); Python's `write_text` on Windows writes CRLF, so write bytes.
@@ -278,7 +278,7 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 14. Recipes
 
-How to add a tool, owner-facing text, a setting or a tag field, change the colours or measure speed: [docs/recipes.md](docs/recipes.md).
+How to add a tool, user-facing text, a setting or a tag field, change the colours or measure speed: [docs/recipes.md](docs/recipes.md).
 Short version: new text always goes in the area's `texts.py` and `texts_es_mx.py`; files are written only through `ctx.guard()`.
 
 ---
@@ -312,14 +312,8 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/look-and-feel.md](docs/look-and-feel.md) | 11 full look-and-feel notes: colours, buttons, icon, motion, main window frame |
 | [docs/skins.md](docs/skins.md) | The six skins: sources, how switching works, adding or removing one |
 | [docs/design.md](docs/design.md) | 11 theme, style roles, design research, Player/EQ direction, motion |
-| [docs/AUDIT-2026-12-22.md](docs/AUDIT-2026-12-22.md) | The full audit: 171 findings and their state, what changed on purpose, open decisions |
-| [docs/tests.md](docs/tests.md) | 12 every recorded test run, what was and wasn't checked |
+| [docs/tests.md](docs/tests.md) | 12 how the tests work: fixtures, what each group covers, traps |
 | [docs/platforms.md](docs/platforms.md) | 15 full Windows/macOS table and Mac notes |
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
-| [docs/player-roadmap.md](docs/player-roadmap.md) | Player/EQ plan, decisions and measurements (phases 0-6 done; phase 7 only on request) |
-| [docs/performance-audit.md](docs/performance-audit.md) | Speed measurements and speed-ups P1-P7 |
-| [docs/redesign-plan.md](docs/redesign-plan.md) | Redesign steps 1-7 (palette, controls, sidebar now-playing panel, Settings, Download, icon), research, handoff prompt; mock-up in `docs/mockups/` |
-| [docs/translation.md](docs/translation.md) | English/Spanish (Mexico): approach, how the language is chosen, what is translated, how-to for one more tool, glossary, remaining sessions |
-| [docs/refresh-plan.md](docs/refresh-plan.md) | Plan (V7.7): no rebuild; switch to semver via a bridge release, faster releases, redesign of the look |
+| [docs/translation.md](docs/translation.md) | English/Spanish (Mexico): approach, how the language is chosen, what is translated, how-to for one more tool, glossary |
 | [docs/packaging.md](docs/packaging.md) | Packaged app (PyInstaller): choice, what differs inside it, first-time setup and program sources (3.1), self-update (3.2), Mac signing, the lock and Python version |
-| [docs/OWNER-CHECKS.md](docs/OWNER-CHECKS.md) | One checklist of everything only the owner can check by hand (10-minute round first), with the open "not checked" items by version |

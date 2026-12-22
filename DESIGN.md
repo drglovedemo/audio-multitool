@@ -10,7 +10,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 
 ## Brief
 - **Mode:** Operate (a working tool: scanability and standard controls lead).
-- **Who and when:** one owner, not a programmer, in long sessions on Windows and a MacBook: downloading music,
+- **Who and when:** people who are not programmers, in long sessions on Windows and Mac: downloading music,
   cleaning tags, converting, prepping songs (BPM, Camelot keys), listening.
 - **Primary action:** per page, one black key bottom right ("Save all changes", "Convert 3 files", "Analyze"),
   Download's at the top.
@@ -27,7 +27,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   player. Nowhere else.
 - **References:** 1) Ableton Live session view (flat mid-grey density) 2) Rekordbox / Mixed In Key (Camelot colours)
   3) mixing desks with colour caps 4) 80s Technics/Sony hi-fi with VFD displays 5) Swinsian / foobar2000 (dense
-  library tables). **Picked:** tile B, "Hi-fi silver" (references 4 + 5), owner 15 December 2026: "looks really good".
+  library tables). **Picked:** tile B, "Hi-fi silver" (references 4 + 5), 15 December 2026.
 - **Mood and palette reason:** light because the bench is used in daylight for long sessions; aluminium greys keep
   it calm, black keys make the one action obvious, phosphor marks the "live" parts (status, now playing).
 - **Refuse (project-specific):** the old "dark graphite + amber" look; dashed disabled outlines; amber anything;
@@ -88,9 +88,3 @@ hidden; all in the editor, Columns… shows them). New component or colour? Add 
 `python design/shots_qt.py [--skin mono] [--mode dark] [--only library,gallery]` saves pictures of every page and the controls gallery to
 `design/shots/` without showing anything on screen. `design/scenes.py` has the base scenes; each area adds its own in
 `design/scenes_<area>.py` (lists, player, app), with real content and every state.
-
-## Approvals
-- Skins (v.8.9.0): built 21 December 2026 while the owner was away; the owner was sent pictures of all of them and said "Merge the skins" the same day.
-- Style tile approved by owner: 15 December 2026 (tile B); "looks AI-made?": not raised by the owner.
-- All screens built (v.8.5.0, 15 December 2026). Polish gate: see the v.8.5.0 summary; owner-only judgements: mood,
-  "looks AI-made?", the real title bar and tray menu, animation feel, the light-green progress and Camelot chips.

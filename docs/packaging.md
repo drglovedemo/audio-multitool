@@ -1,13 +1,13 @@
 # Packaged app, first-time setup, self-update, locked versions and the Python version (V7.15, V7.3, V7.45)
 
 How the app is built into a program that runs without Python, why it is done this way, and how the exact package
-versions are kept. Owner-facing download and start steps are in README.md ("Packaged app").
+versions are kept. User-facing download and start steps are in README.md ("Packaged app").
 
 ## 1. One Python version, exact package versions
 
-- **`.python-version`** holds the one Python version (major.minor) for the PC, the Mac and GitHub: **3.15**. GitHub's
+- **`.python-version`** holds the one Python version (major.minor) for Windows, the Mac and GitHub: **3.15**. GitHub's
   workflows read it (`python-version-file`); README's setup steps name it.
-  Chosen on 10 December 2026: on the owner's PC the source version opened its window in ~0.7 s on 3.15 and ~0.95 s on
+  Chosen on 10 December 2026: on a Windows PC the source version opened its window in ~0.7 s on 3.15 and ~0.95 s on
   3.14 (fresh environments in the same folder, `packager/check.py --times 5`); packaged builds were alike (0.64 vs 0.69 s).
   Every package has ready-made 3.15 downloads (wheels) for Windows and Mac (checked on PyPI).
 - **`requirements.txt`** stays the human-readable list (what the app needs and why, minimum versions).
@@ -37,8 +37,8 @@ versions are kept. Owner-facing download and start steps are in README.md ("Pack
 | Nuitka / pyside6-deploy | Compiles to C: builds of 20+ minutes, more ways to break, more antivirus warnings; start-up was already fast. |
 
 **One folder, not one file:** a one-file build unpacks itself to a temp folder on every start (slow, and leaves copies
-behind if it crashes). **Measured start (window up, off-screen, owner's PC):** packaged 0.64 s (3.15) / 0.69 s (3.14)
-vs source 0.84 s with the owner's `.venv`. The packaged copy does not import anything earlier than the source version:
+behind if it crashes). **Measured start (window up, off-screen, a Windows PC):** packaged 0.64 s (3.15) / 0.69 s (3.14)
+vs source 0.84 s with a normal `.venv`. The packaged copy does not import anything earlier than the source version:
 the same lazy imports (numpy, scipy only when used) stay lazy inside the build.
 Size: ~250 MB unpacked on Windows (Qt 116 MB, scipy 48 MB, numpy 27 MB); downloads: Windows 107 MB, Mac 70 MB.
 GitHub (first build): window up in 0.88 s (Windows) and 0.97 s (macOS), off-screen.
@@ -50,18 +50,18 @@ then the app's own programs folder, then PATH). Since V7.3 the app installs miss
 not bundling ffmpeg:
 - **Licence:** the usual ffmpeg builds (gyan.dev, BtbN, Homebrew's) are GPL; handing them out inside the app means
   shipping their licence and offering their source code. LGPL-only builds avoid part of that but leave out GPL
-  parts (such as the x264/x265 video encoders) that the owner's current ffmpeg has.
+  parts (such as the x264/x265 video encoders) that the usual ffmpeg has.
 - **Size:** +150–250 MB per system (two programs on Windows; on the Mac Homebrew's ffmpeg uses ~40 shared libraries).
 - **Updates:** a bundled ffmpeg is only updated with a new build of the app; winget/Homebrew keep it current today.
 - **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one).
   Since v.8.10.0 Download's button does what Settings → Programs → Update does (section 3.1): the app's own copy is swapped
-  only after the new one was checked. `yt-dlp -U` is left for a path the owner set in Settings (`docs/tools.md` 8.1).
+  only after the new one was checked. `yt-dlp -U` is left for a path the user set in Settings (`docs/tools.md` 8.1).
 On a Mac, an app opened from Finder gets no Homebrew PATH; `system.add_program_dirs` already adds `/opt/homebrew/bin`
 and friends, the same as for the source version's `.app`.
 
 ### 3.1 First-time setup (`app/setup/`, V7.3)
 
-**What the owner decided (10 December 2026):** the setup window opens at start-up *whenever* a needed program (ffmpeg +
+**Decided (10 December 2026):** the setup window opens at start-up *whenever* a needed program (ffmpeg +
 ffprobe, yt-dlp, deno) is missing, not only the first time; nothing missing = no window. Settings → Programs has an
 Install button per missing program and Run setup again. Programs are installed per user into `programs` next to
 settings.json (no admin rights, no winget/Homebrew), not into the app's zip. English only; every text is in
@@ -81,7 +81,7 @@ mirror and checks (`install(..., replace=True)`); the old copy is only touched a
 started: it is renamed into `.setup-old-…`, the new one moves in, then the old one is deleted. If moving in fails, it is put
 back; if the app ends in between, the next start (`programs.put_back_unfinished`) puts it back. On Windows a yt-dlp folder in use (a download) cannot be renamed, so it is left alone and the message says so. Update
 first compares the version in the pinned download address with what the copy answers, and downloads nothing when it is the
-same. Copies the owner installed (PATH, or a path in Settings) are never changed.
+same. Copies the user installed (PATH, or a path in Settings) are never changed.
 After an install, a Settings path that no longer exists is cleared (and logged), so the new copy is used. Programs the
 app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp finds an app-installed deno.
 
@@ -94,12 +94,12 @@ app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp 
 | ffmpeg + ffprobe | Gyan's GitHub releases (`GyanD/codexffmpeg`, the copy winget uses) `ffmpeg-<version>-essentials_build.zip` (~119 MB; V7.35: first, much faster); if GitHub cannot be reached: the same file from gyan.dev (`ffmpeg-release-essentials.zip`, linked from ffmpeg.org) | ffmpeg.martin-riedl.de release `ffmpeg.zip` + `ffprobe.zip` (~29 MB each) | `<file>.sha256`; GitHub copy: the SHA-256 GitHub lists for the release file (same value); Mac also the code signature, team `KU3N25YGLU` |
 
 **gyan.dev turns GitHub's machines away** (every request answered "503 Service Unavailable", seen twice on 11
-December 2026; plain Apache, no Cloudflare), while the owner's home connection gets through. A friend on a VPN or a
-work network might be turned away too, and it was slow on the owner's PC. So since V7.35 the installer takes the
-build from Gyan's GitHub releases first (owner's decision, 11 December 2026), and gyan.dev only when GitHub cannot be
+December 2026; plain Apache, no Cloudflare), while a home connection gets through. Someone on a VPN or a
+work network might be turned away too, and it was slow when tried. So since V7.35 the installer takes the
+build from Gyan's GitHub releases first (11 December 2026), and gyan.dev only when GitHub cannot be
 reached (an HTTP error, no connection, a cut-off download; never after a wrong checksum). From GitHub: the GitHub API
 lists the release file (`ffmpeg-<version>-essentials_build.zip`) and its SHA-256, which equals gyan.dev's published one.
-The log says when this happens. Both ways were installed for real on the owner's PC (online tests).
+The log says when this happens. Both ways were installed for real on a Windows PC (online tests).
 
 **Mac ffmpeg research:** ffmpeg.org's only Mac link, evermeet.cx, has Intel builds only and its author says he does not
 plan Apple silicon ones (Intel programs need Rosetta, which a new Mac does not have and which needs an admin to install).
@@ -124,7 +124,7 @@ missing; `tests/test_packaging.py` checks the recipe. A new library in `requirem
 `recipe.LICENCE_LIBRARIES` (a test reminds you). Not shipped: Qt's own third-party notices (FreeType, libpng ...); the Qt wheels
 carry them only as large SBOM files (3.4 MB) in their `dist-info/sboms`, which are left out.
 
-**Trying it as a new user on Windows** (the owner's PC has all three programs on PATH, so normally no window opens):
+**Trying it as a new user on Windows** (when all three programs are on PATH, normally no window opens):
 quit the app (tray → Quit); in PowerShell run
 `Rename-Item "$env:APPDATA\Audio Multitool" "Audio Multitool (real)"`, then
 `$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"` and start the app from that same window
@@ -132,7 +132,7 @@ quit the app (tray → Quit); in PowerShell run
 in the project folder). Afterwards quit it, then
 `Rename-Item "$env:APPDATA\Audio Multitool" "Audio Multitool (setup test)"` and
 `Rename-Item "$env:APPDATA\Audio Multitool (real)" "Audio Multitool"`; move the test folder to the Recycle Bin by hand.
-On the owner's Mac Homebrew's programs are always found (`add_program_dirs`), so there the window only shows with
+On a Mac Homebrew's programs are always found (`add_program_dirs`), so there the window only shows with
 Run setup again; GitHub's "Setup downloads" workflow installs all three on a real Apple silicon Mac instead.
 
 **Tests:** `tests/test_setup.py` (fake downloads: lookup order, checksum formats, wrong checksum, cancel, a program
@@ -142,11 +142,11 @@ changes. `app/startcheck.py` also builds the setup window and counts the trusted
 
 ### 3.2 Self-update (`app/update/`, V7.45)
 
-**What the owner decided (11 December 2026):** an **Update** button in Settings → Updates, plus a quiet check at most
+**Decided (11 December 2026):** an **Update** button in Settings → Updates, plus a quiet check at most
 once a day a few seconds after start-up that shows a small note in the bottom bar. Only the packaged app updates
 itself; the source version says it is updated with git. English only; every text is in `app/update/texts.py`.
 
-**Shaky connections (V7.7, after the owner's first real update timed out):** `prepare.GitHub` tries the release list
+**Shaky connections (V7.7, after a first real update timed out):** `prepare.GitHub` tries the release list
 and the download twice more (after `RETRY_WAITS_S` 2 and 5 s; Cancel works while it waits) when the connection fails,
 is cut off or the server has a 5xx error; never for a 4xx answer. Each failed try writes a log line with the system's
 own text; the message shown is plain (`install.plain_reason`: timed out, address not found, dropped, refused, no
@@ -248,34 +248,24 @@ program (`sys.frozen`, set by PyInstaller).
 | `packager/check.py` | Starts a build (or the source version) with temporary settings and `AUDIO_MULTITOOL_CHECK`; fails if any module, tool page, numpy/scipy or Qt Multimedia did not load; times the start |
 | `app/startcheck.py` | Inside the app: writes that report once the window is up and quits (only when the variable is set) |
 | `packager/release.py` | Publishes the GitHub release of the version on `main` (section 5.1) |
-| `.github/workflows/build.yml` | Builds on `windows-latest` and `macos-latest` for every push to `main` or a `codex/` branch (not doc-only pushes) and on request (Actions → Build apps → Run workflow); keeps the downloads 30 days |
+| `.github/workflows/build.yml` | Builds on `windows-latest` and `macos-latest` for every push to `main` or any branch (not doc-only pushes) and on request (Actions → Build apps → Run workflow); keeps the downloads 30 days |
 
-### 5.1 Releases (owner's instructions, 11 December 2026)
+### 5.1 Releases
 
-**Release on request (changed 11 December 2026):** merging into `main` makes no release. A GitHub release `V<version>`
-is published only when the owner says "release", so several changes share one wait for builds and one release.
-Between releases they share **one upcoming version**: the first code change after a release raises the version and
-starts its CHANGELOG entry; later changes add lines to that entry and raise the number only for a bigger step (a
-+0.1 change after a +0.05 one makes it +0.1 over the last release). When `main` holds an unreleased version at the end
-of a turn, offer "Release now". The self-update (section 3.2) reads these releases, so the names and the zip layout
-below must not change.
+Merging into `main` makes no release: a GitHub release `V<version>` is published by hand, so several changes can share
+one. Between releases they share **one upcoming version** and one CHANGELOG entry. The self-update (section 3.2) reads
+these releases, so the names and the zip layout below must not change.
 
-1. **Branch:** commit, push. Small changes (one window, a text, a style): run only the affected test file locally and
-   look at it; the full local suite only for bigger or risky changes (playback, files, start-up, update,
-   `OutputGuard`). GitHub's Tests (Windows and macOS) and Build apps run on the push.
-2. **Wait without polling:** one background `gh run watch <id> --exit-status` per run; it wakes the session when it
-   ends. Read CI logs only when a run failed (then fix, push, wait again).
-3. **Merge** with `--no-ff` once both are green, push `main`.
-4. **Release (only when the owner says so):** `python packager/release.py <build-run-id>` with `main`'s newest Build
-   apps run (`gh run list -w "Build apps" -b main -L 1`). If it is still running, wait for it; it must be green and
-   built from `main`'s current files. If the last merge was a branch cut from the current `main`, that branch's green
-   Build apps run holds the same files and can be used at once. The script refuses a run built from different files (it compares git trees).
-   It downloads both apps (with retries: GitHub's connection sometimes drops), zips the Windows folder as
-   `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac zip as built, uses the
-   version's CHANGELOG entry as the notes, tags the target commit, publishes it as a normal release (the owner called
-   the app stable on 20 December 2026, from v.8.8.1; before that every release was a pre-release) and checks that the self-update finds the new version on both systems. Report only its last line.
-5. **Test record:** one short line per version in `docs/tests.md` (GitHub's counts; start-up time if measured);
-   long write-ups only for big changes.
+1. **Branch:** commit, push. GitHub's Tests (Windows and macOS) and Build apps run on the push.
+2. **Merge** with `--no-ff` once both are green, push `main`.
+3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
+   (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
+   merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
+   The script refuses a run built from different files (it compares git trees). It downloads both apps (with retries:
+   GitHub's connection sometimes drops), zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with
+   `Audio Multitool/` at the top, takes the Mac zip as built, uses the version's CHANGELOG entry as the notes, tags the
+   target commit, publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
+   version on both systems.
 
 **Building on your own computer** (not needed; GitHub does it): from the project folder,
 `.\.venv\Scripts\python.exe -m pip install -r packager\requirements-build.txt` then
@@ -300,7 +290,7 @@ Gatekeeper blocks the first start of a downloaded copy.
 **Windows:** the program is not signed either. Built on GitHub and downloaded with a browser, Windows SmartScreen may
 say "Windows protected your PC" on the first start: **More info → Run anyway**. Unblocking the downloaded zip first
 (right-click → Properties → Unblock) avoids it. Antivirus programs sometimes flag PyInstaller programs (false
-positives); none was seen with Windows Defender on the owner's PC (a local build), but a GitHub build was not tried.
+positives); none was seen with Windows Defender on a Windows PC (a local build), but a GitHub build was not tried.
 
 ## 7. Not checked automatically
 
@@ -313,4 +303,4 @@ positives); none was seen with Windows Defender on the owner's PC (a local build
   Windows only, from a local 7.45 build to a test 7.5 build: section 3.2), and a virus scanner other than Windows
   Defender holding the app's files during the swap.
 - The setup window on a really fresh PC or Mac (no programs anywhere), and a virus scanner's reaction to programs the
-  app downloaded. Real installs run on the owner's PC and on GitHub's machines (online tests), not on a friend's.
+  app downloaded. Real installs run on a Windows PC and on GitHub's machines (online tests).

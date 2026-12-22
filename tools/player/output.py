@@ -11,7 +11,7 @@ Three layers, so most of it can be tested without a sound card:
   and turns the Feeder's events into Qt signals for the page. The timer sleeps while there is nothing to
   do (stopped or paused, nothing queued: ``Feeder.try_sleep``) and a new command wakes it (V8.6.1).
 
-Phase 0 findings this follows (docs/player-roadmap.md): the sink is created, fed and freed on the sound
+Findings this follows: the sink is created, fed and freed on the sound
 thread; its state is polled (PySide6 6.12 cannot deliver ``stateChanged``); Qt keeps playing to a
 device after the system switched away from it, so the Feeder restarts the sink on the new default.
 

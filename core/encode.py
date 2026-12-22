@@ -1,4 +1,4 @@
-"""FFmpeg conversion engine (ported from audio-converter-codex/engine.py).
+"""FFmpeg conversion engine (ported from the older Audio Converter).
 
 Used by the Converter, the Apple/Spotify exports and the Audio Tools. Every
 output is built in a temporary workspace inside the output folder and published

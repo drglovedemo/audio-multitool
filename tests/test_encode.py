@@ -1,4 +1,4 @@
-"""Converter engine checks (ported from audio-converter-codex/verify.py)."""
+"""Converter engine checks (ported from the older Audio Converter)."""
 import threading
 import time
 from pathlib import Path

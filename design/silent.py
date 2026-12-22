@@ -3,7 +3,7 @@
 ``shots_qt.py`` draws on the normal Windows platform (so fonts look as in the app). There, Qt's Windows plugin plays the
 Windows alert sound whenever a scene shows a warning or information box (``PlaySoundW``, "SystemExclamation" etc.)
 and ``QApplication.beep()`` plays the default beep (``MessageBeep``). Running the pictures a few times in a row made the
-owner's PC ding every few seconds. ``mute()`` replaces those two Windows calls with "do nothing" **in this process
+PC ding every few seconds. ``mute()`` replaces those two Windows calls with "do nothing" **in this process
 only**; the app itself, other programs and the computer's sound settings are not touched. Mac and Linux: nothing to do.
 """
 from __future__ import annotations

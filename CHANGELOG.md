@@ -113,7 +113,7 @@ A full check of the whole app, and the repairs and additions that came out of it
   ("Windows default", or the speakers you chose), at the right end of the equalizer row, right under the volume. Click
   it to choose where the Player plays. A chosen output that is unplugged shows "(not connected)"; a very long name ends
   in "…" (point at the key for the whole name). Before, it was only a small speaker icon beside the volume.
-- **The app is now called stable** (owner's decision, 20 December 2026): releases from this one on are normal
+- **The app is now called stable:** releases from this one on are normal
   releases, no longer marked "pre-release" on GitHub. Updating works as before.
 
 ---
@@ -287,7 +287,7 @@ Windows PC while other work was running, so they swing a lot; the program counts
 - Unsaved cells are a little warmer in the dark look so they show up better.
 - The app icon (taskbar, Dock) stays the same in both looks.
 - **Not checked here:** the real look on Windows and on a Mac, a switch while a song plays, and the computer's own title
-  bar and native dialogs (what stays light on which system is in `docs/OWNER-CHECKS.md`).
+  bar and native dialogs.
 
 ## v.8.5.4 — 16 December 2026
 
@@ -304,8 +304,7 @@ Number boxes in Settings are clear and easy to hit, and the sidebar's green dot 
 
 A small tidy-up after the v.8.5.1 review.
 - Download page: the red "paste a link first" note goes back to the quiet look as soon as you type or paste a link.
-- Docs: a broken link in `docs/look-and-feel.md` fixed; `docs/OWNER-CHECKS.md` now has the checks for v.8.5.1 and v.8.5.2
-  (including the fast-clicking sidebar check); one over-long comment line reflowed.
+- Docs: a broken link in `docs/look-and-feel.md` fixed.
 - **Not checked here:** the note's change in the real window.
 
 ## v.8.5.2 — 16 December 2026
@@ -313,7 +312,7 @@ A small tidy-up after the v.8.5.1 review.
 Fix for a visual glitch on Windows.
 - Switching pages quickly in the left sidebar could leave the entry you had just left with a grey "mouse is on me"
   highlight. The sidebar now clears that highlight whenever a page is chosen and the mouse is not on that entry.
-- **Not checked here:** the fix with a real mouse; the owner should try fast clicking. Only a simulated lost "mouse left"
+- **Not checked here:** the fix with a real mouse. Only a simulated lost "mouse left"
   message was tested.
 
 ## v.8.5.1 — 16 December 2026
@@ -721,8 +720,7 @@ Faster first start when you double-click a song while the app is closed.
 
 No change to how the app works.
 
-- The project notes no longer mention the "max" effort level; they now say never to use it, matching your own rules.
-- ARCHITECTURE.md has a short "Start here" summary at the top, so a new chat can get oriented without reading all 2,000 lines.
+- ARCHITECTURE.md has a short "Start here" summary at the top, so a reader can get oriented without reading all 2,000 lines.
 
 ---
 
@@ -738,7 +736,7 @@ No change to how the app works.
 
 No change to how the app works.
 
-- Handoff prompts in the project notes now start with a HANDOFF line, and a task that arrives with it is never handed off again, so models can't keep passing a task back and forth.
+- Project notes updated.
 
 ---
 
@@ -746,7 +744,7 @@ No change to how the app works.
 
 No change to how the app works.
 
-- The cheaper-model rule in the project notes now works both ways: a cheaper model (Haiku or Sonnet) hands tasks that are too hard for it to Opus, with a ready-to-copy prompt.
+- Project notes updated.
 
 ---
 
@@ -754,7 +752,7 @@ No change to how the app works.
 
 No change to how the app works.
 
-- Project notes for Claude and Codex now say to hand easy tasks to a cheaper model (Haiku or Sonnet) with a ready-to-copy prompt, instead of doing them on Opus.
+- Project notes updated.
 
 ---
 
@@ -788,7 +786,7 @@ YouTube playlists and albums download about twice as fast.
 
 ## V6.3 — 7 December 2026
 
-- Project notes for Claude and Codex now say to choose how much effort to put into each task before starting it, and to say which level was picked. No change to the app.
+- Project notes updated. No change to the app.
 
 ---
 
@@ -843,7 +841,7 @@ Opening a song from Explorer or Finder while the app is already open is faster.
 
 ## V5.85 — 7 December 2026
 
-- Project notes for Claude and Codex now say to merge a change into `main` as soon as GitHub's tests pass, without asking. No change to the app.
+- Project notes updated. No change to the app.
 
 ---
 
@@ -1075,7 +1073,7 @@ This is the first part of the UI audit: easier to read, easier to use with the k
 
 - Setup now uses a private Python environment on Windows as well as Mac, with the correct double-click launcher and commands for each computer.
 - Corrected outdated Player roadmap notes and project instructions, and clarified how output copies, settings and command-line tools work.
-- Updated the architecture guide's file list and testing notes so a future session can pick up the project accurately. App features are unchanged.
+- Updated the architecture guide's file list and testing notes so the project is easier to pick up. App features are unchanged.
 
 ---
 

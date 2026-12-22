@@ -5,7 +5,7 @@
 <build-run-id> is a green **Build apps** run whose files are exactly the target's (default: ``origin/main``): the
 merge commit's own run, or the branch's run when ``main`` did not move (same files, so the same apps). It downloads
 both apps (with retries), zips the Windows folder with ``Audio Multitool/`` at the top (what the self-update expects),
-uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (a normal, stable release: the owner called the app stable on 20 December 2026) on the target and
+uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (a normal, stable release) on the target and
 checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off.
 Needs ``gh`` signed in. Not part of the app.
 """
