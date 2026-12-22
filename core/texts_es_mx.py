@@ -201,6 +201,9 @@ TAGS_GENRE_CODE = ('El género {value!r} no se puede guardar en este tipo de arc
                    'código y muestran {shown!r}. Escribe el género con palabras.')
 TAGS_COVER_TOO_BIG = ('Esta portada pesa {size} MB, y los archivos FLAC admiten portadas de hasta 16 MB. Elige una '
                       'imagen más pequeña.')
+TAGSAVE_GONE = '{name} ya no existe.'
+TAGSAVE_COVER = '{name}: falló la revisión de la portada (imágenes encontradas: {found}, esperadas: {expected}).'
+TAGSAVE_AUDIO = '{name}: el audio cambió al escribir las etiquetas, así que no se guardó nada.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'En cola', 'Running': 'En curso', 'Done': 'Listo', 'Failed': 'Falló',

@@ -197,6 +197,10 @@ TAGS_BPM_FORM = 'BPM must be a number such as 128 or 127.5, not {value!r}.'
 TAGS_GENRE_CODE = ('The genre {value!r} cannot be saved in this kind of file: players read it as a code and show '
                    '{shown!r}. Write the genre in words.')
 TAGS_COVER_TOO_BIG = 'This cover is {size} MB, and FLAC files take covers of up to 16 MB. Choose a smaller picture.'
+# saving them (core/tagsave.py: Library & Tags, BPM & Key)
+TAGSAVE_GONE = '{name} no longer exists.'
+TAGSAVE_COVER = '{name}: cover art check failed (pictures found: {found}, expected: {expected}).'
+TAGSAVE_AUDIO = '{name}: the audio changed while writing tags, so nothing was saved.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',
