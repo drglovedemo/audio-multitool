@@ -64,8 +64,8 @@ class Installs(QObject):
         job.changed.connect(self.progress)
         job.finished.connect(self._ended)
         self._jobs[unit] = job
+        self.changed.emit()             # first: a job that ends at once must have been seen running (Settings)
         job.start()
-        self.changed.emit()
         return job
 
     def cancel(self, unit: str) -> None:

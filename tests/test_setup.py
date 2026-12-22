@@ -755,6 +755,21 @@ def test_after_an_install_a_settings_path_that_is_gone_is_cleared(qtbot, empty_p
 
 
 @pytest.mark.gui
+def test_settings_notices_an_install_that_ends_at_once(qtbot, empty_path, windows_recipes, fake_install,
+                                                       isolated_settings, tmp_path, monkeypatch):
+    """The install may be over before ``Installs.start`` returns: Settings still reads the cleared path again."""
+    from core.jobs import Job
+    gone = str(tmp_path / 'old' / programs.file_name('ffmpeg'))
+    isolated_settings.set('tool_paths', {'ffmpeg': gone, 'ffprobe': '', 'yt-dlp': ''})
+    window = window_with(qtbot, 'yt-dlp', 'deno')
+    page = window.settings_page
+    assert page.paths['ffmpeg'].text() == gone
+    monkeypatch.setattr(Job, 'start', Job._run)             # the whole job runs inside start()
+    page.installs.start('ffmpeg')
+    assert isolated_settings.get('tool_paths')['ffmpeg'] == '' and page.paths['ffmpeg'].text() == ''
+
+
+@pytest.mark.gui
 def test_where_nothing_can_be_downloaded_the_window_says_how_to_install_by_hand(qtbot, empty_path, monkeypatch):
     monkeypatch.setattr(sources, '_recipes', lambda: {})
     window = window_with(qtbot, 'ffmpeg', 'ffprobe', 'yt-dlp')
