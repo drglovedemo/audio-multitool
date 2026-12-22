@@ -39,6 +39,8 @@ SURE_BEAT = 0.25         # how clearly the beat repeats (0..1)
 SURE_KEY_SCORE = 0.5     # match with the best key profile (correlation)
 SURE_KEY_MARGIN = 0.03   # lead over the second-best key
 
+MIX_WITHIN = 0.06        # two songs mix when their speeds are at most this far apart (also at half or double speed)
+
 MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS
 collect = media.collect
 
@@ -70,6 +72,25 @@ def camelot(tonic: int, minor: bool) -> str:
 def camelot_order(code: str) -> tuple[int, str]:
     """Sort key: 1A, 1B, 2A, 2B … 12B."""
     return (int(code[:-1]), code[-1]) if code else (99, '')
+
+
+def can_mix(result) -> bool:
+    """Does this Result have what ``mixes`` compares: a tempo and a key?"""
+    return result.bpm is not None and bool(result.camelot)
+
+
+def mixes(one, other) -> bool:
+    """Do two Results mix well? Keys: the same Camelot code, one step either way (12A–1A too) or the other letter of
+    the same number. Speeds: within MIX_WITHIN, also when one counts twice as fast (87 with 174)."""
+    if not can_mix(one) or not can_mix(other):
+        return False
+    (number, letter), (other_number, other_letter) = camelot_order(one.camelot), camelot_order(other.camelot)
+    steps = (number - other_number) % 12
+    if not (steps == 0 or (letter == other_letter and steps in (1, 11))):
+        return False
+    speeds = sorted((one.bpm, other.bpm))
+    ratio = speeds[1] / speeds[0]
+    return any(max(ratio / times, times / ratio) <= 1 + MIX_WITHIN for times in (1, 2))
 
 
 def bpm_text(bpm: float) -> str:

@@ -31,7 +31,7 @@ RANGE_TIP = ('Automatic shows each song at the speed it most likely feels like.\
 COLUMNS = ('File', 'BPM', 'Key', 'Camelot', 'Notes')
 LIST_NAME = 'BPM and key results'
 CAMELOT_TIP = ('DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number (8A–8B), mix '
-               'well.')
+               'well. Right-click a song to show only the songs that mix with it.')
 EMPTY_HINT = 'Add songs to analyze them automatically — or drop them on this window.'
 STATUS_WAITING = 'Waiting'
 STATUS_NOT_DONE = 'Not analyzed'
@@ -57,12 +57,24 @@ ANALYZE_TIP = ('Analyzes the selected songs, or every song that has no result ye
 PLAY_MENU = 'Play'
 ADD_TO_QUEUE = 'Add to queue'
 
+# ----- only the songs that mix with one song (the bar above the list) -----
+MIX_MENU = 'Show songs that mix with this'
+MIX_BAR = Plural('{count} song mixes with “{name}” ({code}, {bpm} BPM)',
+                 '{count} songs mix with “{name}” ({code}, {bpm} BPM)')
+MIX_NONE = 'No other song in the list mixes with “{name}” ({code}, {bpm} BPM).'
+MIX_TIP = ('Shown: songs with the same Camelot code, one step apart or on the same number, whose speed is within 6%\n'
+           '(also at half or double speed). Unsure results are included.')
+MIX_ALL = 'Show all'
+MIX_ALL_TIP = 'Show every song of the list again.'
+MIX_NEEDS = 'First click a song that has a BPM and a key, to see the songs that mix with it.'
+
 # ----- the note above the buttons (what Copy and CSV leave out) -----
 SONGS = Plural('{count} song', '{count} songs')
 SCOPE_FAILED = Plural('{count} that could not be analyzed', '{count} that could not be analyzed')
 SCOPE_UNFINISHED = '{count} not analyzed yet'
 SCOPE_AND = ' and '
 SCOPE_NOTE = 'Copy and CSV include the {songs} with a result; {left} {verb} left out.'
+SCOPE_SHOWN = Plural('Copy and CSV include only the {count} song shown.', 'Copy and CSV include only the {count} songs shown.')
 SCOPE_IS = 'is'
 SCOPE_ARE = 'are'
 
@@ -95,10 +107,12 @@ DETAILS_DONE = 'analyzed'
 SELECT_FIRST = 'Select the songs to play first.'
 COPIED = Plural('Copied {count} result', 'Copied {count} results')
 COPIED_LEFT = ' ({left} without a result left out)'
+COPIED_SHOWN = ' (only the songs shown)'
 COPIED_END = '. Paste them into a spreadsheet or document.'
 JOB_SAVE = 'Save BPM and key list'
 SAVED = Plural('Saved {count} result in “{name}” in {folder}.', 'Saved {count} results in “{name}” in {folder}.')
 SAVED_LEFT = ' {left} without a result left out.'
+SAVED_SHOWN = ' Only the songs shown are in it.'
 CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----

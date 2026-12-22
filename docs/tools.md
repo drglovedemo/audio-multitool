@@ -384,6 +384,13 @@ songs, or every song without a result. Unsure values are drawn in the dim colour
 error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
 (`show_row_details`, V4.1) shows the whole result and reason.
 
+**Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
+the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot
+code, one step (12–1 too) or the other letter of the same number, and speeds within `MIX_WITHIN` (6 %), also at half or
+double speed; unsure results count, songs without BPM or key don't. Folders with matches open, empty ones hide, and both
+go back with Show all. Play, Remove, Copy and CSV use only what is shown and say so. The bar follows a changed BPM range,
+a new analysis and removed songs; adding songs, Clear or removing the chosen song shows everything again.
+
 ### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of docs/player-roadmap.md)
 
 Plays songs, through a live 10-band equalizer (maths in `eq.py` phase 4, connected to playback and given a panel in phase 5, V3.65). **Playing only reads files**, so nothing here uses `OutputGuard`.

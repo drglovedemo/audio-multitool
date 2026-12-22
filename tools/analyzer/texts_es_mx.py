@@ -25,7 +25,7 @@ RANGE_TIP = ('Automático muestra cada canción a la velocidad con la que más p
 COLUMNS = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas')
 LIST_NAME = 'Resultados de BPM y tonalidad'
 CAMELOT_TIP = ('Código de tonalidad para DJ. Las canciones con el mismo código, a un paso (8A–9A) o con el mismo '
-               'número (8A–8B) se mezclan bien.')
+               'número (8A–8B) se mezclan bien. Haz clic derecho en una canción para ver solo las que se mezclan con ella.')
 EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas en esta ventana.'
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
@@ -52,12 +52,25 @@ ANALYZE_TIP = ('Analiza las canciones seleccionadas, o todas las que aún no tie
 PLAY_MENU = 'Reproducir'
 ADD_TO_QUEUE = 'Agregar a la cola'
 
+# ----- only the songs that mix with one song (the bar above the list) -----
+MIX_MENU = 'Mostrar canciones que se mezclan con esta'
+MIX_BAR = Plural('{count} canción se mezcla con “{name}” ({code}, {bpm} BPM)',
+                 '{count} canciones se mezclan con “{name}” ({code}, {bpm} BPM)')
+MIX_NONE = 'Ninguna otra canción de la lista se mezcla con “{name}” ({code}, {bpm} BPM).'
+MIX_TIP = ('Se muestran las canciones con el mismo código Camelot, a un paso o con el mismo número, y con una velocidad\n'
+           'a menos de 6% de diferencia (también a la mitad o al doble). Se incluyen los resultados dudosos.')
+MIX_ALL = 'Mostrar todas'
+MIX_ALL_TIP = 'Vuelve a mostrar todas las canciones de la lista.'
+MIX_NEEDS = 'Primero haz clic en una canción que tenga BPM y tonalidad para ver las que se mezclan con ella.'
+
 # ----- the note above the buttons (what Copy and CSV leave out) -----
 SONGS = Plural('{count} canción', '{count} canciones')
 SCOPE_FAILED = Plural('{count} que no se pudo analizar', '{count} que no se pudieron analizar')
 SCOPE_UNFINISHED = '{count} sin analizar'
 SCOPE_AND = ' y '
 SCOPE_NOTE = 'Copiar y CSV incluyen {songs} con resultado; {left} {verb} fuera.'
+SCOPE_SHOWN = Plural('Copiar y CSV incluyen solo {count} canción, la que se muestra.',
+                     'Copiar y CSV incluyen solo las {count} canciones que se muestran.')
 SCOPE_IS = 'queda'
 SCOPE_ARE = 'quedan'
 
@@ -91,11 +104,13 @@ DETAILS_DONE = 'analizada'
 SELECT_FIRST = 'Primero selecciona las canciones que quieres reproducir.'
 COPIED = Plural('Se copió {count} resultado', 'Se copiaron {count} resultados')
 COPIED_LEFT = ' (quedaron fuera {left} sin resultado)'
+COPIED_SHOWN = ' (solo las canciones que se muestran)'
 COPIED_END = '. Pégalos en una hoja de cálculo o un documento.'
 JOB_SAVE = 'Guardar la lista de BPM y tonalidad'
 SAVED = Plural('Se guardó {count} resultado en “{name}” dentro de {folder}.',
                'Se guardaron {count} resultados en “{name}” dentro de {folder}.')
 SAVED_LEFT = ' Quedaron fuera {left} sin resultado.'
+SAVED_SHOWN = ' Contiene solo las canciones que se muestran.'
 CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----
