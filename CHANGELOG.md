@@ -12,6 +12,66 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.10.0 — 22 December 2026
+
+A full check of the whole app, and the repairs and additions that came out of it. Nothing was taken away.
+
+**Your files are safer**
+- **Editing a song keeps everything else in it.** Changing one tag in an MP3 could silently drop others (sort order,
+  mood, release date, DJ data). Now every save is read back and compared, and a song that cannot be saved safely is left
+  alone with the reason. Several artists or genres stay separate; write them as "A; B".
+- **Save to original survives a crash or power cut** at any moment, and closing the app waits until the song is in place.
+  If something was interrupted earlier, the app tells you at the next start.
+- **Unsaved edits come back** after a crash, and closing offers to save them.
+- **Download never touches a file that was already there.** Two different songs with the same name are both kept.
+- The list of files the app made can no longer be lost when it is busy for a moment.
+
+**Download**
+- **Add links while others download**, cancel one link, and **Continue** what was cancelled or was unfinished when the app
+  closed. Links are found in ordinary pasted text. The playlist question comes once for all links.
+- **Tidy names and covers** (on by default, a tick on the page): "Artist - Song (Official Video)" becomes a clean artist and title.
+- Songs stand under their link in the playlist's order. Videos can be saved as best, up to 1080p or up to 720p.
+- Sites that only offer picture and sound together now work for audio too. Error messages say what to do; an old yt-dlp is
+  mentioned, with an Update button.
+
+**Library & Tags**
+- **Fast with thousands of songs selected**, and **Undo / Redo** (Ctrl+Z / Ctrl+Y) for edits.
+- **Names → Tidy names…** cleans titles and artists, showing every change first. **Names → Rename files…** names the files
+  the app made from their tags (never your own files).
+- **Find** (Ctrl+F) and a chooser: unsaved, no cover, no artist, no album.
+- Covers: paste, drop on the picture, crop to square, more picture types. Ctrl+Up / Ctrl+Down go to the next song.
+- BPM and key have their own boxes.
+
+**Convert**
+- **Tags and covers survive between all file types** (many were lost before).
+- **Better sound by default:** MP3 320, AAC 256, Opus 160 kbps instead of about 128. **The files are bigger**; choose a lower
+  number if you want them small. 24-bit music stays 24-bit in WAV and AIFF.
+- New: **Car or phone (MP3 320)** and **Keep album folders**. Clear messages for a full drive, files over 4 GB and chapters.
+- FLAC and WavPack also come out right with the newest FFmpeg.
+
+**BPM & Key**
+- **Save to tags** writes BPM and key into the songs, after showing what would change. BPM and key already in a song are shown.
+- **Slow songs are recognised much better** (hip-hop and reggaeton were often shown at double speed), and long mixes are heard
+  in ten places.
+- **Show songs that mix with this**, **Save playlist…**, and results are remembered, so a song is not measured twice.
+
+**Player**
+- **No gap between songs**, and with the equalizer flat the sound is passed on untouched.
+- **Opens with your last list**, paused where you left it (a switch in Settings turns this off).
+- Right-click a song: play next, move, edit tags, show the file. Undo after Remove and Clear. Find (Ctrl+F).
+- **Playlists** (`.m3u8`), a **sleep timer**, a mute button, and the keyboard's **media keys** on Windows.
+
+**The whole app**
+- **Reinstall and update yt-dlp, ffmpeg and deno** in Settings → Programs and setup.
+- The window remembers its size and place. **F1** shows all keyboard shortcuts.
+- Cancel answers at once instead of freezing the window. ffmpeg and yt-dlp no longer keep running if the app crashes.
+- If the app cannot start, it says why. Activity keeps a log you can open or copy.
+- **A damaged program file no longer closes the app** without a word (a fault in Windows itself, now avoided).
+- List headers stand over their columns, columns remember their width, and Japanese, Chinese and Korean titles look right.
+- "Send to" in the right-click menus of every page. Many Spanish texts are shorter and clearer.
+
+---
+
 ## v.8.9.0 — 21 December 2026
 
 - **Skins: five new looks for the whole app.** Besides the usual **Hi-fi silver** there are now **Monochrome** (black and
