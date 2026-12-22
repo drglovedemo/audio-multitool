@@ -141,6 +141,7 @@ LEFT_OVER_FORGET_CONFIRM = Plural('Forget {count} unfinished link? Songs that we
                                   'Forget {count} unfinished links? Songs that were saved stay.')
 LEFT_OVER_COVER = 'The album cover you had chosen was not kept: add it in Library & Tags.'
 AGAIN_CONTINUE_LEFT_MSG = 'Going on with the unfinished links…'
+LINKS_NOT_READ = 'Download: the file with the unfinished links is in use, so it is read again in a moment: {reason}'
 LINKS_NOT_KEPT = 'Download: the unfinished links could not be written to their file: {reason}'
 
 # ----- an old yt-dlp, mentioned after a failed download -----

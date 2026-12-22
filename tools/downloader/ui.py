@@ -119,6 +119,7 @@ class DownloaderTab(QWidget):
         self.saved_ids: dict[int, list[str]] = {}         # link index -> the archive names of the songs saved so far
         self.unfinished = UnfinishedFile(Path(ctx.settings.path).parent)    # links not finished, for the next start
         self._left_over: list[dict] | None = None         # those of the last time that nobody decided about; None: not read
+        self._left_over_busy = False                      # the file could not be read, and the log says so
         self._keep_timer = QTimer(self)
         self._keep_timer.setSingleShot(True)
         self._keep_timer.setInterval(KEEP_LINKS_MS)
@@ -402,6 +403,8 @@ class DownloaderTab(QWidget):
 
     def _keep_links(self):
         self._look_for_left_over()
+        if self._left_over is None:                 # what is in the file is not known yet: not written over
+            return
         self._keep_timer.stop()
         self.unfinished.write_later(self._entries(), lambda error: self.ctx.log(texts.LINKS_NOT_KEPT.format(reason=error)))
 
@@ -436,7 +439,14 @@ class DownloaderTab(QWidget):
     def _look_for_left_over(self):
         """Once, when the page is first shown (not while the app starts)."""
         if self._left_over is None:
-            self._left_over = self.unfinished.read()
+            try:
+                self._left_over = self.unfinished.read()
+            except OSError as error:                # in use for a moment: again soon
+                if not self._left_over_busy:
+                    self.ctx.log(texts.LINKS_NOT_READ.format(reason=error))
+                self._left_over_busy = True
+                self._keep_timer.start()
+                return
             self._offer_left_over()
 
     def _offer_left_over(self):
@@ -465,6 +475,8 @@ class DownloaderTab(QWidget):
         """The app closes: what is unfinished now is offered at the next start."""
         self._keep_timer.stop()
         self._keep_timer.blockSignals(True)         # (the downloads that are stopped now change nothing any more)
+        if self._left_over_busy:                    # one more try
+            self._look_for_left_over()
         if self._left_over is not None:
             try:
                 self.unfinished.write(self._entries())

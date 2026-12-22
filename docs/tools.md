@@ -55,7 +55,8 @@ link**: `Run.drop` for one that waits, else its own `LinkToken`, which the job's
 asked for (links, choices, archive names of the saved songs) of every link that runs, waits or was cancelled; written on a
 helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
 reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
-itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+itself. An album's chosen cover is not kept (the message says so); artwork is not remembered. A file that is in use when it
+should be read is read again a second later, and is neither written over nor removed until then.
 
 **An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
 is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
