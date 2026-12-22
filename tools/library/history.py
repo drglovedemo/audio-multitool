@@ -84,16 +84,18 @@ class History:
         self.undone.clear()
         last = self.done[-1] if self.done else None
         if group is not None and self._open and last is not None and last.group == group:
-            self._join(last, changes)
+            joined = self._join(last, changes)
         else:
             self.done.append(Step(what, changes, group, order, moved))
+            joined = True
         if self.done:
             self.done[-1].measure()
-        self._open = group is not None
+        self._open = group is not None and joined
         self._trim()
         return changed
 
-    def _join(self, step: Step, changes: dict):
+    def _join(self, step: Step, changes: dict) -> bool:
+        """False: everything in the step is back to what it was, so the step is gone (the next edit starts its own)."""
         for key, (track, slots) in changes.items():
             kept = step.changes.setdefault(key, (track, {}))[1]
             for slot, (old, new) in slots.items():
@@ -106,6 +108,8 @@ class History:
                 del step.changes[key]
         if not step.changes:
             self.done.remove(step)
+            return False
+        return True
 
     def _trim(self):
         del self.done[:-self.limit]
