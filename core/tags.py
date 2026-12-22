@@ -26,9 +26,10 @@ import mutagen
 from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
 from mutagen._util import resize_bytes
 
-from . import media, texts
+from . import media, soundbytes, texts
 from .errors import MultitoolError, TagError, file_problem
 from .safety import OutputGuard
+from .soundbytes import AIFF_TEXT, iff_chunks
 
 FIELDS = [
     ('title', 'Title'), ('artist', 'Artist'), ('album', 'Album'), ('album_artist', 'Album Artist'),
@@ -258,9 +259,6 @@ def _id3_of(audio, path: Path):
 
 # ---------- legacy text chunks (WAV LIST/INFO, AIFF NAME/AUTH/ANNO) ----------
 
-AIFF_TEXT = {b'NAME': 'title', b'AUTH': 'artist', b'ANNO': 'comment'}
-
-
 def _splice(handle, start: int, end: int, new: bytes):
     """Replace the bytes start..end of an open file, moving the rest without reading it all into memory."""
     resize_bytes(handle, end - start, len(new), start)
@@ -268,38 +266,14 @@ def _splice(handle, start: int, end: int, new: bytes):
     handle.write(new)
 
 
-def _iff_chunks(handle):
-    """(byte order, top-level chunks, file length) of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file; the
-    order is None for anything else. A chunk is (id, start, end, whole); only the headers are read. In a recording that
-    was cut off the last chunk claims more than the file has: it ends where the file ends and is not whole."""
-    length = os.fstat(handle.fileno()).st_size
-    handle.seek(0)
-    head = handle.read(12)
-    if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
-        order = '<I'
-    elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
-        order = '>I'
-    else:
-        return None, [], length
-    chunks, pos = [], 12
-    while pos + 8 <= length:
-        handle.seek(pos)
-        header = handle.read(8)
-        size = struct.unpack(order, header[4:])[0]
-        end = pos + 8 + size
-        chunks.append((header[:4], pos, min(end + (size & 1), length), end <= length))
-        pos = end + (size & 1)
-    return order, chunks, length
-
-
 def _mend_cut_off(path: Path):
     """Make the sizes in a cut-off WAV/AIFF copy say what is really there. Until then a tag written after the sound
     counts as sound (v.8.10.0). The sound itself is not touched."""
     with open(path, 'r+b') as handle:
-        order, chunks, length = _iff_chunks(handle)
-        if not chunks or chunks[-1][3] or chunks[-1][0] not in (b'data', b'SSND'):
+        order, chunks, length = iff_chunks(handle)
+        if not chunks or chunks[-1].whole or chunks[-1].id not in (b'data', b'SSND'):
             return
-        start = chunks[-1][1]
+        start = chunks[-1].start
         handle.seek(start + 4)
         handle.write(struct.pack(order, length - start - 8))
         if length & 1:
@@ -376,15 +350,16 @@ def strip_legacy_text(path: Path, gone=lambda field, text: True) -> bool:
     """Remove legacy text from a WAV/AIFF copy: all of it, or the entries ``gone`` says yes to. True if any was removed.
     Everything else in the file stays, also what comes after a damaged chunk (v.8.10.0)."""
     with open(path, 'r+b') as handle:
-        order, chunks, length = _iff_chunks(handle)
+        order, chunks, length = iff_chunks(handle)
         change = 0
-        for cid, start, end, whole in reversed(chunks):
+        for chunk in reversed(chunks):
+            cid, start, end = chunk.id, chunk.start, chunk.end
             handle.seek(start + 8)
-            if order == '<I' and cid == b'LIST' and whole and handle.read(4) == b'INFO':
+            if order == '<I' and cid == b'LIST' and chunk.whole and handle.read(4) == b'INFO':
                 body = handle.read(end - start - 12)
                 left = _info_left(body, gone)
                 new = b'LIST' + struct.pack('<I', len(left) + 4) + b'INFO' + left if left else b''
-            elif order == '>I' and cid in AIFF_TEXT and whole:
+            elif order == '>I' and cid in AIFF_TEXT and chunk.whole:
                 new = b'' if gone(AIFF_TEXT[cid], _decode(handle.read(end - start - 8))) else None
             else:
                 continue
@@ -412,10 +387,11 @@ def fits_id3(key: str, value: str) -> bool:
 # ---------- APEv2 tags in MP3 ----------
 
 def _read_ape(audio, path: Path):
-    """An MP3's APEv2 tag, or None (none there, or one that cannot be read)."""
-    region = media.ape_region(path) if isinstance(audio, mp3.MP3) else None
-    if region is None:
+    """An MP3's APEv2 tag, or None (none there, or one that cannot be read whole)."""
+    found = soundbytes.layout(path) if isinstance(audio, mp3.MP3) else None
+    if found is None or not found.ape_readable:
         return None
+    region = found.ape
     with open(path, 'rb') as handle:
         handle.seek(region[0])
         try:
@@ -871,6 +847,24 @@ def _refuse_losses(path: Path, wanted: dict, found: dict):
         raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
 
 
+def _refuse_doubts(path: Path, clear_all: bool):
+    """Before a write: no tag that may have sound in it is written over or removed (``soundbytes``)."""
+    try:
+        found = soundbytes.layout(path)
+    except OSError as error:
+        raise file_problem(error) or error
+    doubts = set(found.doubts) if found is not None else set()
+    if not clear_all and not _is_wavpack(path):
+        doubts.discard(soundbytes.APE)          # an edit leaves a damaged second tag of an MP3 where it is
+    if doubts:
+        raise TagError(texts.TAGS_MAY_BE_SOUND.format(name=path.name))
+
+
+def _is_wavpack(path: Path) -> bool:
+    with open(path, 'rb') as handle:
+        return handle.read(4) == b'wvpk'
+
+
 # ---------- writing ----------
 
 def _drop(tags, key):
@@ -1086,6 +1080,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
         cover = bytes(cover)
         image_mime(cover)
 
+    _refuse_doubts(path, clear_all)
     audio = _open(path)
     name, kind = _format_name(audio, path)
     for key in ('track', 'disc'):

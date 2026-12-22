@@ -186,6 +186,8 @@ ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el ar
 TAGS_UNREADABLE = 'No se pueden leer las etiquetas de {name}: {reason}'
 TAGS_NOT_AUDIO = '{name} no es un archivo de audio compatible.'
 TAGS_LOST = 'Se habrían perdido otras etiquetas de {name} ({tags}), así que no se guardó nada.'
+TAGS_MAY_BE_SOUND = ('Una etiqueta de {name} está dañada: dice ocupar más espacio del que necesita y ahí puede haber parte de la '
+                     'canción. El archivo se quedó como está, así que no se pierde sonido.')
 TAGS_NOT_WRITTEN = 'No se pudieron escribir las etiquetas en {name}: {reason}'
 TAGS_FIELD_NAMES = {'title': 'Título', 'artist': 'Artista', 'album': 'Álbum', 'album_artist': 'Artista del álbum',
                     'track': 'Pista', 'disc': 'Disco', 'date': 'Año', 'genre': 'Género', 'comment': 'Comentario',
