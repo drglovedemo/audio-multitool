@@ -69,6 +69,7 @@ class ActivityPanel(QWidget):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)
         manager.added.connect(self.add)
+        manager.removed.connect(self.remove)
         self.retheme = lambda: [self.update_job(job) for job in list(self.items)]    # row colours and signs
 
     def add(self, job: jobs_module.Job):
@@ -157,11 +158,15 @@ class ActivityPanel(QWidget):
         add_details_action(menu, lambda: self.show_details(item))
         menu.exec(self.tree.viewport().mapToGlobal(point))
 
+    def remove(self, job: jobs_module.Job):
+        item = self.items.pop(job, None)
+        if item is not None:
+            self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
+
     def clear_finished(self):
-        for job, item in list(self.items.items()):
+        for job in list(self.items):
             if not job.active:
-                self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
-                del self.items[job]
+                self.remove(job)
         self.manager.clear_finished()
 
 

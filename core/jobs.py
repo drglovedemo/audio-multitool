@@ -12,7 +12,7 @@ import traceback
 from collections import deque
 from datetime import datetime
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from . import applog, texts
 from .errors import Cancelled, MultitoolError, file_problem
@@ -20,6 +20,7 @@ from .proc import CancelToken
 
 QUEUED, RUNNING, DONE, FAILED, CANCELLED = 'Queued', 'Running', 'Done', 'Failed', 'Cancelled'
 KEPT_LINES = 500         # a job keeps its last log lines for its Details window (the whole log is in Activity → Log)
+KEPT_JOBS = 200          # finished jobs kept in the list; older ones leave it by themselves (v.8.10.0)
 _UNSET = object()
 
 
@@ -123,6 +124,7 @@ class Job(QObject):
 
 class JobManager(QObject):
     added = Signal(object)
+    removed = Signal(object)        # an old finished job left the list by itself (KEPT_JOBS)
 
     def __init__(self, log=None, parent=None):
         super().__init__(parent)
@@ -145,11 +147,21 @@ class JobManager(QObject):
             job.failed.connect(on_failed)
         if self.stopping:
             job.token.cancel()
+        job.finished.connect(lambda _result, job=job: QTimer.singleShot(0, self, lambda: self._let_go(job)))
         self.jobs.append(job)
         self.added.emit(job)
         if start:
             job.start()
         return job
+
+    def _let_go(self, job: Job):
+        """After everyone has had a finished job's answer (v.8.10.0): forget its work and its result, which can hold a
+        whole library, and take the oldest finished jobs off a long list. Its title, state and log lines stay."""
+        job.fn = job.result = None
+        finished = [j for j in self.jobs if not j.active]
+        for old in finished[:-KEPT_JOBS]:
+            self.jobs.remove(old)
+            self.removed.emit(old)
 
     def active(self, tool: str | None = None) -> list[Job]:
         return [j for j in self.jobs if j.active and (tool is None or j.tool == tool)]
