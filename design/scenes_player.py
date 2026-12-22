@@ -91,6 +91,8 @@ def _fill(window, temp, long_too=False):
     from tools.player import logic
     tab = _tab(window)
     folder = _make_songs(temp)
+    tab.finder.close_box()                      # (left by another scene, like the sleep timer)
+    tab.sleep.choose(None)
     tab.clear_list()
     paths = [folder] + ([temp / 'Single' / LONG[0]] if long_too else [])
     tracks, notes = logic.load_many(paths)
@@ -220,6 +222,19 @@ def player_find(window, temp):
     _player_page(window)
 
 
+def player_sleep(window, temp):
+    """A sleep timer is set: it shows at the right end of the status line."""
+    player_undo(window, temp)
+    _tab(window).sleep.choose('song')
+
+
+def player_sleep_menu(window, temp):
+    player_undo(window, temp)
+    tab = _tab(window)
+    tab.sleep.choose(30)
+    return tab.sleep.menu
+
+
 def player_more_menu(window, temp):
     player_undo(window, temp)
     tab = _tab(window)
@@ -282,6 +297,8 @@ SCENES = {
     'player-big-long': player_big_long,
     'player-undo': player_undo,
     'player-find': player_find,
+    'player-sleep': player_sleep,
+    'player-sleep-menu': player_sleep_menu,
     'player-list-menu': player_list_menu,
     'player-more-menu': player_more_menu,
     'dock-playing': dock_playing,

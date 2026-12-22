@@ -674,6 +674,11 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   for a list that only came back, and given back on stop, switch off and close. `WM_HOTKEY` → `titlebar.native_event` →
   `MainWindow.hot_key` → the page's `hot_key` → a moment later the same slots as the buttons. A key another program has is
   only logged. Not covered: buttons on Bluetooth headphones (they go through Windows' own media session).
+- **Sleep timer (v.8.10.0; `sleep.py`, `SleepTimer`; ⋯ → *Sleep timer*):** 15 / 30 / 45 / 60 minutes, or after this song. What is
+  set shows at the right end of the status line (moon icon); a click turns it off. Minutes: the last 20 s get softer, then
+  pause, then the volume is back (the engine takes orders in turn). The fade is `factor` in `send_volume()`, the one place that
+  tells the engine how loud to play; the slider and the saved volume never move. After this song: `_look_ahead` tells the
+  engine that nothing follows, and `_song_ended` holds the next song paused at its start (`_rest`). Not kept between starts.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

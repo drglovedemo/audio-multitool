@@ -40,6 +40,7 @@ from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
+from .sleep import SleepTimer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
@@ -354,6 +355,8 @@ class PlayerTab(QWidget):
         self.status_button.setProperty('inline', True)
         foot.addWidget(self.status_button)
         foot.addStretch()
+        self.sleep = SleepTimer(self)
+        foot.addWidget(self.sleep.button)
         self.status_button.setVisible(False)
         self._status_action = None
         layout.addLayout(foot)
@@ -419,6 +422,7 @@ class PlayerTab(QWidget):
         save = menu.addAction(texts.SAVE_LIST)
         save.setEnabled(bool(len(self.queue)))
         save.triggered.connect(lambda: self.ask_playlist_name())
+        menu.addMenu(self.sleep.menu)
         menu.addSeparator()
         undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
                               + f'\t{shortcut_text(UNDO_KEYS)}')
@@ -940,7 +944,7 @@ class PlayerTab(QWidget):
             if self._output_choice is not None:
                 self.audio.set_output(*self._output_choice)     # before the first Play: commands keep their order
             self.audio.list_outputs()                           # on the sound thread; the menu uses the answer
-            self.audio.set_volume(self.volume_slider.value() / 100)
+            self.send_volume()
             self._send_eq()
             QApplication.instance().aboutToQuit.connect(self.shutdown)
         return self.audio
@@ -1017,7 +1021,7 @@ class PlayerTab(QWidget):
         self.last_list.changed()
         if self.audio is None:
             return
-        track = self.queue.upcoming()
+        track = None if self.sleep.after_song else self.queue.upcoming()
         if track is not self._ahead:
             self._ahead = track
             self._ahead_token += 1
@@ -1212,10 +1216,19 @@ class PlayerTab(QWidget):
         if track is None or path != track.path or self._held is not None:
             return                              # an older song's end, arriving just after Next was pressed
         self._failures = 0                      # a song played right to its end: the run of failures is over
+        rest = self.sleep.song_over()
         if self.queue.song_ended() is None:
             self._list_over()
-            return
-        self._start()
+        elif rest:
+            self._rest()
+        else:
+            self._start()
+
+    def _rest(self):
+        """The sleep timer: the song is over and the next one waits, paused at its start."""
+        self._stop()
+        self._hold()
+        self._say(texts.SLEEP_PAUSED)
 
     def _list_over(self):
         self._position_changed(0.0)
@@ -1229,9 +1242,12 @@ class PlayerTab(QWidget):
             return                              # Next, a pick or Stop came just before
         told = self._ahead if token == self._ahead_token else None
         self._failures = 0
+        rest = self.sleep.song_over()           # (chosen in those last 40 ms)
         if self.queue.song_ended() is None:
             self._stop()
             self._list_over()
+        elif rest:
+            self._rest()
         elif self.queue.current is told:
             self._show_started()
         else:
@@ -1420,9 +1436,13 @@ class PlayerTab(QWidget):
         self._look_ahead()
 
     def _volume_changed(self, value: int):
-        if self.audio is not None:
-            self.audio.set_volume(value / 100)
+        self.send_volume()
         self._volume_timer.start()              # saved a moment after the slider stops moving
+
+    def send_volume(self):
+        """Tell the engine how loud to play: the slider, softer while the sleep timer ends."""
+        if self.audio is not None:
+            self.audio.set_volume(self.volume_slider.value() / 100 * self.sleep.factor)
 
     def _save_volume(self):
         logic.save_options(volume=self.volume_slider.value())
@@ -1487,6 +1507,7 @@ class PlayerTab(QWidget):
         self._save_volume()
         self._save_eq()
         self.last_list.close()
+        self.sleep.close()
         if self.media_keys is not None:
             self.media_keys.close()
             self.media_keys = None
