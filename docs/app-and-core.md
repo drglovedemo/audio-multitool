@@ -767,7 +767,8 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`
 and without a tool that did not load: `bus.offers` = `window.takes_files`, which builds no waiting page) and calls
 `send(target)`. The page picks its files and answers with `send_files(bus, target, paths)`: the sentence for its status line
-(sent, the busy tool's answer, files not found). In BPM & Key (selected songs) and Convert (finished files of the selected rows).
+(sent, the busy tool's answer, files not found, then the page's own `note`). In Library & Tags, BPM & Key and the Player: the
+selected songs; in Download and Convert: the finished files of the selected rows.
 
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`

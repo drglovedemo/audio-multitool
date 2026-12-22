@@ -24,6 +24,7 @@ from core.columns import Columns
 from core.details import add_details_action, add_details_key, show_details
 from core.flow import FlowRow
 from core.foldertree import folder_icon
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
@@ -2196,6 +2197,7 @@ class LibraryTab(QWidget):
         queue = QAction(texts.MENU_QUEUE, menu)
         queue.triggered.connect(lambda: self.play_selected(False))
         menu.addAction(queue)
+        add_send_menu(menu, self.ctx.bus, 'library', self.send_selected, enabled=not self.busy())
         menu.addSeparator()
         reveal = QAction(texts.MENU_REVEAL.format(manager=file_manager_name()), menu)
         reveal.triggered.connect(lambda: show_file(shown, self))
@@ -2442,23 +2444,30 @@ class LibraryTab(QWidget):
         self.status.setText(text)
 
     def send_to_convert(self):
-        """Send the selected tracks (or all) to Convert. Convert reads files on disk, so unsaved edits are never sent
-        silently: the person chooses to save them first or to send the saved files without them (UX-18)."""
-        tracks = self.wanted()
+        """The button: the selected songs, or all."""
+        self._hand_over(self.wanted(), 'converter')
+
+    def send_selected(self, target: str):
+        """The right-click menu's "Send to"."""
+        self._hand_over(self.selected(), target)
+
+    def _hand_over(self, tracks, target: str):
+        """Send these songs to another tool. It reads the files on disk, so unsaved edits are never sent silently: the
+        person chooses to save them first or to send the saved files without them (UX-18)."""
         unsaved = [t for t in tracks if t.changed]
         if unsaved:
-            answer = self.ask_unsaved_for_convert(len(unsaved))
+            answer = self.ask_unsaved_to_send(len(unsaved), target)
             if answer is None:
                 return
             if answer == 'save':
-                self.save(unsaved, then=lambda: self._send_to_convert(tracks, left_out=sum(t.changed for t in tracks)))
+                self.save(unsaved, then=lambda: self._send(tracks, target))
                 return
-        self._send_to_convert(tracks, left_out=len(unsaved))
+        self._send(tracks, target)
 
-    def ask_unsaved_for_convert(self, count: int) -> str | None:
+    def ask_unsaved_to_send(self, count: int, target: str) -> str | None:
         """'save', 'as_is' or None (cancel). A separate method so tests can answer it."""
         box = QMessageBox(QMessageBox.Icon.Question, texts.UNSAVED_EDITS_TITLE,
-                          texts.UNSAVED_FOR_CONVERT.format(count=count), parent=self)
+                          texts.UNSAVED_TO_SEND.format(count=count, tool=core_texts.SEND_TARGETS[target]), parent=self)
         save = box.addButton(texts.SAVE_AND_SEND, QMessageBox.ButtonRole.AcceptRole)
         as_is = box.addButton(texts.SEND_SAVED, QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
@@ -2466,12 +2475,10 @@ class LibraryTab(QWidget):
         box.exec()
         return {id(save): 'save', id(as_is): 'as_is'}.get(id(box.clickedButton()))
 
-    def _send_to_convert(self, tracks, left_out: int = 0):
-        refusal = self.ctx.bus.send('converter', [str(t.path) for t in tracks])
-        if refusal:
-            self.status.setText(refusal)
-        elif left_out:
-            self.status.setText(texts.SENT_TO_CONVERT.format(count=left_out, total=len(tracks)))
+    def _send(self, tracks, target: str):
+        left_out = sum(t.changed for t in tracks)
+        self.status.setText(send_files(self.ctx.bus, target, [t.path for t in tracks],
+                                       texts.EDITS_NOT_SENT.format(count=left_out) if left_out else ''))
 
     def has_unsaved(self) -> bool:
         """``can_close`` will ask: a window hidden in the tray comes forward first (v.8.10.0)."""

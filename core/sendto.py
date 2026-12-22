@@ -34,14 +34,18 @@ def add_send_menu(menu: QMenu, bus, here: str, send, *, enabled: bool = True) ->
     return submenu
 
 
-def send_files(bus, target: str, paths) -> str:
+def send_files(bus, target: str, paths, note: str = '') -> str:
     """Hand the files to ``target`` and switch to it. Returns the sentence for the sending page: what was sent, why the
-    tool took nothing (busy), and which files are not there any more (they are left out)."""
+    tool took nothing (busy), and which files are not there any more (they are left out). ``note``: what the page has to
+    add when the files were taken."""
     paths = [str(path) for path in paths]
     missing = [path for path in paths if not os.path.exists(path)]
     there = [path for path in paths if path not in missing]
     lost = missing_note(missing)
     if not there:
         return lost or texts.SEND_NOTHING
-    said = bus.send(target, there) or texts.SEND_SENT.format(count=len(there), tool=texts.SEND_TARGETS[target])
-    return f'{said} {lost}'.strip()
+    refusal = bus.send(target, there)
+    if refusal:
+        return refusal
+    said = texts.SEND_SENT.format(count=len(there), tool=texts.SEND_TARGETS[target])
+    return ' '.join(filter(None, (said, lost, note)))

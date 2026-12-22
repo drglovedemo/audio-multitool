@@ -349,18 +349,13 @@ SELECT_TO_PLAY = 'Primero selecciona las canciones que quieres reproducir.'
 PLAY_UNSAVED = Plural('Se reproduce el archivo guardado; no incluye {count} edición sin guardar.',
                       'Se reproduce el archivo guardado; no incluye {count} ediciones sin guardar.')
 UNSAVED_EDITS_TITLE = 'Ediciones sin guardar'
-UNSAVED_FOR_CONVERT = Plural('{count} de las canciones por convertir tiene ediciones sin guardar. Convertir '
-                             'trabaja con los archivos del disco, así que esas ediciones solo se incluyen si se '
-                             'guardan antes.',
-                             '{count} de las canciones por convertir tienen ediciones sin guardar. Convertir '
-                             'trabaja con los archivos del disco, así que esas ediciones solo se incluyen si se '
-                             'guardan antes.')
+UNSAVED_TO_SEND = Plural('{count} de las canciones por enviar tiene ediciones sin guardar. {tool} lee los archivos del '
+                         'disco: guarda antes las ediciones si quieres que se incluyan.',
+                         '{count} de las canciones por enviar tienen ediciones sin guardar. {tool} lee los archivos del '
+                         'disco: guarda antes las ediciones si quieres que se incluyan.')
 SAVE_AND_SEND = 'Guardar ediciones y enviar'
 SEND_SAVED = 'Enviar archivos guardados'
-SENT_TO_CONVERT = Plural('Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
-                         '{count} edición sin guardar.',
-                         'Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
-                         '{count} ediciones sin guardar.')
+EDITS_NOT_SENT = Plural('No incluye {count} edición sin guardar.', 'No incluye {count} ediciones sin guardar.')
 UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
 CLOSE_CONFIRM = Plural('{count} canción de Biblioteca y etiquetas tiene cambios sin guardar. ¿Guardarlos antes de '
                        'cerrar?\n\nAl guardar se crea una copia etiquetada en la carpeta Tagged; tu archivo se queda como '

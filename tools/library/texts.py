@@ -333,19 +333,18 @@ BOX_SPOTIFY_EXPLICIT = 'The Explicit tag was written, but Spotify won’t show a
 OPEN_EXPORT_FOLDER = 'Open export folder'
 OPEN_REPORT = 'Open report'
 
-# ----- Play, Send to Convert, closing -----
+# ----- Play, Send to, closing -----
 SELECT_TO_PLAY = 'Select the songs to play first.'
 PLAY_UNSAVED = Plural('It plays the saved file; {count} unsaved edit not included.',
                       'It plays the saved file; {count} unsaved edits not included.')
 UNSAVED_EDITS_TITLE = 'Unsaved edits'
-UNSAVED_FOR_CONVERT = Plural('{count} of the tracks to convert have unsaved edits. Convert works from the files on '
-                             'disk, so those edits are only included if they are saved first.',
-                             '{count} of the tracks to convert have unsaved edits. Convert works from the files on '
-                             'disk, so those edits are only included if they are saved first.')
+UNSAVED_TO_SEND = Plural('{count} of the songs to send has unsaved edits. {tool} reads the files on disk, so save the '
+                         'edits first if they should go along.',
+                         '{count} of the songs to send have unsaved edits. {tool} reads the files on disk, so save the '
+                         'edits first if they should go along.')
 SAVE_AND_SEND = 'Save edits and send'
 SEND_SAVED = 'Send saved files'
-SENT_TO_CONVERT = Plural('Files sent to Convert as they are on disk: {total}. {count} unsaved edit not included.',
-                         'Files sent to Convert as they are on disk: {total}. {count} unsaved edits not included.')
+EDITS_NOT_SENT = Plural('{count} unsaved edit not included.', '{count} unsaved edits not included.')
 UNSAVED_CHANGES_TITLE = 'Unsaved changes'
 CLOSE_CONFIRM = Plural('{count} song in Library & Tags has unsaved changes. Save them before closing?\n\nSaving puts a '
                        'tagged copy in the Tagged folder; your own file stays as it is.',

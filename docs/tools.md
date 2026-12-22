@@ -367,9 +367,9 @@ JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
   dropped on it) / Remove, Names ▾, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
   Save all changes, Export for ▾ Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
-  reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
+  reads files on disk, so when a song to send has unsaved edits `ask_unsaved_to_send` offers **Save edits and send**
   (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
-  were not included) or Cancel.
+  were not included) or Cancel. "Send to ▸" in the right-click menu asks the same (`_hand_over`, v.8.10.0).
   **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
   unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
   box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
@@ -859,7 +859,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
   Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
 - **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
-  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Show in Explorer/Finder, Remove; shown with `popup()`, never
+  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Send to ▸, Show in Explorer/Finder, Remove; shown with `popup()`, never
   `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
   moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
   its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move

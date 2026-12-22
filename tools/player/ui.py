@@ -24,6 +24,7 @@ from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
+from core.sendto import send_files
 from core.toolkit import Context
 from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
                           shortcut_text, show_file)
@@ -1508,6 +1509,10 @@ class PlayerTab(QWidget):
         refusal = self.ctx.bus.send('library', there)
         if refusal:
             self._say(refusal, error=True)
+
+    def send_selected(self, target: str):
+        """The right-click menu's "Send to"."""
+        self._say(send_files(self.ctx.bus, target, [track.path for track in self.selected_tracks()]))
 
     # ----- the sidebar's list of recent folders -----
     def sidebar_panel(self):

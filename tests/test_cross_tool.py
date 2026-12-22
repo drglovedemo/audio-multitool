@@ -85,11 +85,11 @@ def test_send_to_convert_never_drops_unsaved_edits_silently(qtbot, window, sourc
     sent = []
     window.bus.files.connect(lambda target, paths: sent.append(paths))
 
-    monkeypatch.setattr(library, 'ask_unsaved_for_convert', lambda count: None)        # Cancel
+    monkeypatch.setattr(library, 'ask_unsaved_to_send', lambda count, target: None)        # Cancel
     library.send_to_convert()
     assert sent == [] and track.changed
 
-    monkeypatch.setattr(library, 'ask_unsaved_for_convert', lambda count: 'as_is')     # Send saved files
+    monkeypatch.setattr(library, 'ask_unsaved_to_send', lambda count, target: 'as_is')     # Send saved files
     library.send_to_convert()
     qtbot.waitUntil(lambda: not converter.busy(), timeout=20000)
     assert sent[-1] == [str(sources / 'tone.flac')] and track.changed
@@ -97,7 +97,7 @@ def test_send_to_convert_never_drops_unsaved_edits_silently(qtbot, window, sourc
 
     converter.clear_list()
     window.show_tool('library')
-    monkeypatch.setattr(library, 'ask_unsaved_for_convert', lambda count: 'save')      # Save edits and send
+    monkeypatch.setattr(library, 'ask_unsaved_to_send', lambda count, target: 'save')      # Save edits and send
     library.send_to_convert()
     wait_library(qtbot, library)
     qtbot.waitUntil(lambda: len(sent) == 2, timeout=20000)
