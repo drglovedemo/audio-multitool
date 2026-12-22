@@ -1,0 +1,67 @@
+name: CI crash diagnosis
+on:
+  push:
+    branches: ['codex/ci-crash-diag*']
+permissions:
+  contents: read
+jobs:
+  calibrate:
+    runs-on: windows-latest
+    env: {QT_QPA_PLATFORM: offscreen, PYTHONUTF8: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version-file: '.python-version'}
+      - run: python -m pip install -q -r requirements-lock.txt
+      - name: codes
+        continue-on-error: true
+        run: |
+          foreach ($k in 'segv','abort','qfatal','thread') { foreach ($x in @(),@('-X','faulthandler')) {
+            $env:DIE=$k; python @x -m pytest -q ci_crash/test_calibrate.py 2>&1 | Select-Object -Last 12 | Out-String | Write-Host
+            Write-Host "== $k [$x] LASTEXITCODE $LASTEXITCODE hex $('{0:X8}' -f $LASTEXITCODE)" } }
+          exit 0
+      - name: how the runner shows a segv
+        continue-on-error: true
+        env: {DIE: segv}
+        run: python -m pytest -q ci_crash/test_calibrate.py
+      - name: how the runner shows a qfatal
+        continue-on-error: true
+        env: {DIE: qfatal}
+        run: python -m pytest -q ci_crash/test_calibrate.py
+  loop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env: {QT_QPA_PLATFORM: offscreen, PYTHONUTF8: '1', PYTHONUNBUFFERED: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version-file: '.python-version'}
+      - run: choco install ffmpeg yt-dlp -y --no-progress | Select-Object -Last 3
+      - run: python -m pip install -q -r requirements-lock.txt
+      - name: Crash dumps on
+        run: |
+          $k='HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\python.exe'
+          New-Item -Force $k | Out-Null; New-Item -Force -ItemType Directory C:\dumps | Out-Null
+          New-ItemProperty $k DumpFolder -Value C:\dumps -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty $k DumpType -Value 2 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty $k DumpCount -Value 5 -PropertyType DWord -Force | Out-Null
+          python --version
+      - name: Loop
+        run: python ci_crash/loop.py 1200 ${{ matrix.n > 6 && 4 || 1 }} tests/test_selftest.py tests/test_settings_page.py tests/test_setup.py ${{ matrix.n % 2 == 0 && '--no-qt-log' || '' }}
+      - name: Stacks
+        if: failure()
+        run: |
+          $ver=(python -c "import platform;print(platform.python_version())")
+          Get-ChildItem C:\dumps | Format-Table Name,Length
+          New-Item -Force -ItemType Directory C:\sym | Out-Null
+          try { Invoke-WebRequest "https://www.python.org/ftp/python/$ver/amd64/core_pdb.msi" -OutFile C:\sym\core.msi
+            Start-Process msiexec -Wait -ArgumentList '/a','C:\sym\core.msi','/qn','TARGETDIR=C:\sym\py' } catch { "no python symbols: $_" }
+          $cdb=(Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue).FullName
+          "cdb: $cdb"
+          foreach ($d in (Get-ChildItem C:\dumps\*.dmp | Select-Object -First 3)) {
+            "######## $($d.Name)"
+            & $cdb -z $d.FullName -y "C:\sym\py;srv*C:\sym\ms*https://msdl.microsoft.com/download/symbols" -c ".ecxr; kn 60; .exr -1; !analyze -v; ~*kn 25; q" 2>&1 | Select-Object -First 700 | Out-String -Width 220 | Write-Host }
