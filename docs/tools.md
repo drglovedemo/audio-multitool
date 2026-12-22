@@ -373,7 +373,8 @@ went, also after the output folder changed, UX-17), else the current Converted f
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
 **Capabilities** (a window listing the audio formats this ffmpeg can write and read, with a line saying what it is for,
 **Check FFmpeg again** and Close). The Audio column says "FLAC · 44.1 kHz · stereo · 16-bit" (`logic.describe`: no bit depth for
-lossy audio; "Stream 2" first only when a file has several). Delete removes the selected files (list focused, not busy). On construction it starts the "Check FFmpeg encoders"
+lossy audio; "Stream 2" first only when a file has several). Delete removes the selected files (list focused, not busy);
+afterwards nothing is selected, because Convert then means every file. On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
 (`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes.
 **V4.2:** each finished file reaches the page at once (`_Relay.output` → `_output_made`), so after **Cancel** its row keeps Play,

@@ -563,7 +563,7 @@ class ConverterTab(QWidget):
         if self._busy:                              # the Delete key: the button is dimmed too
             return
         gone = self.table.selected_payloads()
-        self.table.remove_and_go_on(gone)
+        self.table.remove_payloads(gone)
         ids = {id(item) for item in gone}
         self.items = [item for item in self.items if id(item) not in ids]
         self._set_enabled()

@@ -727,7 +727,6 @@ rows without changing which song a row represents. In the Player, each run of tr
 ### `core/intake.py` (v.8.10.0): around adding files
 `not_added(job)` (cancelled, or failed with the reason) for the status line; `show_skipped(page, skipped)` names the files left
 out (40 at most, then "…and N more") in a box that nothing waits for. Convert and BPM & Key; Library still has its own.
-`FolderTree.remove_and_go_on(payloads)` removes songs and selects the next one, so Delete can be pressed again.
 
 ### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
 `save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and

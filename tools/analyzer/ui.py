@@ -537,7 +537,7 @@ class AnalyzerTab(QWidget):
         gone = [self.entries[i] for i in self._selected_ids()]
         if self.mix_bar.entry in gone:
             self.mix_bar.show_all()
-        self.table.remove_and_go_on(gone)
+        self.table.remove_payloads(gone)
         for entry in gone:
             del self.entries[entry.id]
         self.mix_bar.refresh()

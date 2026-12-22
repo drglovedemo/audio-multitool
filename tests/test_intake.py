@@ -10,7 +10,6 @@ from PySide6.QtWidgets import QMessageBox
 from core import intake, texts
 from core.bus import Bus
 from core.errors import MultitoolError
-from core.foldertree import FolderTree
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
@@ -95,37 +94,13 @@ def test_the_delete_key_removes_the_selected_songs(qtbot, page, sources):
     page._set_busy(False)
     qtbot.keyClick(page.table, Qt.Key.Key_Delete)
     assert names(page) == ['tone.flac', 'tone.wav']
-    qtbot.keyClick(page.table, Qt.Key.Key_Delete)   # the next one is selected already
-    assert names(page) == ['tone.wav'] and (sources / 'tone.mp3').is_file()
+    assert page.table.selectedItems() == []         # so the main button means all that are left
+    assert page.start_button.text() in ('Convert 2 files', 'Analyze')       # (all of them have a result)
+    assert (sources / 'tone.mp3').is_file() and 'Delete' in page.remove_button.toolTip()
+    page.table.setCurrentItem(page.table.songs()[0])
     page.add_files_button.setFocus()
-    qtbot.keyClick(page.add_files_button, Qt.Key.Key_Delete)
-    assert names(page) == ['tone.wav'] and 'Delete' in page.remove_button.toolTip()
-
-
-@pytest.mark.gui
-def test_removing_goes_on_with_the_next_song_but_never_selects_a_folder(qtbot):
-    tree = FolderTree(['Name'], 'Songs')
-    qtbot.addWidget(tree)
-    group, songs = tree.group_for(Path('Album')), {}
-    for name, parent in (('a', group), ('b', group), ('c', None), ('d', None)):
-        songs[name] = [name]
-        tree.add_song([name], songs[name], parent)
-    group.setExpanded(True)
-
-    def chosen():
-        return [item.text(0) for item in tree.selectedItems()]
-
-    tree.remove_and_go_on([songs['b']])
-    assert chosen() == ['a']                        # the last of its folder: the one before it there
-    tree.song_for(songs['d']).setHidden(True)
-    tree.remove_and_go_on([songs['c']])
-    assert tree.currentItem() is tree.song_for(songs['a'])      # not the hidden one
-    tree.song_for(songs['d']).setHidden(False)
-    group.setExpanded(False)
-    tree.remove_and_go_on([songs['d']])
-    assert tree.currentItem() is group and chosen() == []
-    tree.remove_and_go_on([songs['a']])
-    assert tree.songs() == [] and tree.groups() == []
+    qtbot.keyClick(page.add_files_button, Qt.Key.Key_Delete)        # only the list's own key
+    assert names(page) == ['tone.flac', 'tone.wav']
 
 
 @pytest.mark.gui
