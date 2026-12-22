@@ -94,6 +94,17 @@ def main(argv=None) -> int:
     if handed_over:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
+    try:
+        return open_window(app, incoming, files, queue=queue, hidden=hidden)
+    except Exception:           # app.startfail says so and waits; a new start must not hand its songs to this copy
+        incoming.stop_listening()
+        raise
+
+
+def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -> int:
+    """Build and show the window and run it until the app closes."""
+    from . import single
+    from core import startlog
     single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
     use_language(app)
 
@@ -159,4 +170,5 @@ def main(argv=None) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    from app import startfail
+    sys.exit(startfail.run(main))

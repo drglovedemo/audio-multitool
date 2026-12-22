@@ -5,7 +5,9 @@
 
 ## 5. How the app starts
 
-`run.pyw` → `app.main.main()`:
+`run.pyw` → `app.startfail.run(app.main.main)`: a start that fails (a missing package, a damaged copy) writes
+`start-error.log` next to settings.json and shows the system's own message box with the likely fix (v.8.10.0,
+`app/startfail.py`, Python's own modules only; no box in the start-up check or off-screen). `app.main.main()`:
 
 0. **V5.95 (docs/performance-audit.md P1):** `handover.send(files)` (files = existing paths on the command line), before anything
    else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
@@ -456,7 +458,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/settings.py`
 - File: `%APPDATA%\Audio Multitool\settings.json` on Windows, `~/Library/Application Support/Audio
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
-  tests use this). Missing/broken file → defaults.
+  tests use this). Missing/broken file → defaults; a single value of the wrong kind → that setting's default
+  (v.8.10.0, `problem` kind `values`).
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
   `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
   settings files without a key simply get its default (`_merge`).

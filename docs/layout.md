@@ -39,6 +39,7 @@ audio-multitool/
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem
 │   │                        rows, the window's questions with icons
+│   ├── startfail.py         A start that fails: start-error.log and the system's message box (no Qt)
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are

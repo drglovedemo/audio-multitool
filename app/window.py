@@ -897,6 +897,9 @@ class MainWindow(QMainWindow):
             text = texts.SETTINGS_DAMAGED.format(name=kept.name)
         elif kind == 'damaged':
             text = texts.SETTINGS_DAMAGED_NOT_KEPT.format(name=self.settings.path.name)
+        elif kind == 'values':
+            text = texts.SETTINGS_WRONG_VALUES.format(names=detail)
+            self.settings.save()                # the file is right again: said once, not at every start
         else:
             text = texts.SETTINGS_UNREADABLE
         self.settings.problem = None

@@ -22,6 +22,17 @@ BUTTON_RESTART = 'Restart now'
 RESTART_TIP = 'Close Audio Multitool and open it again.'
 RESTART_FAILED = 'Audio Multitool could not open again by itself ({reason}). Open it again yourself.'
 
+# ----- the app could not start (app/startfail.py): a system message box, before any window -----
+START_FAILED_TITLE = 'Audio Multitool could not start'
+START_FAILED = 'Audio Multitool could not start.\n\nReason: {reason}'
+START_FIX_SOURCE = ('Something it needs is not installed. Open a terminal in the app’s folder ({folder}), run this line and '
+                    'start the app again:\n\n{command}')
+START_FIX_PACKAGED = ('A part of the app is missing or damaged (a virus scanner may have removed it). Download the app '
+                      'again and replace its folder:\n\n{page}')
+START_FIX_OTHER = ('Start it once more. If it fails again, one of your settings may be the cause: rename this file and the '
+                   'app starts with the standard settings:\n\n{settings}')
+START_LOG = 'The details, to show to whoever helps you with the app, are in:\n\n{log}'
+
 # ===== the Settings page =====
 GROUP_FILES = 'Files'
 GROUP_PROGRAMS = 'Programs'
@@ -223,6 +234,7 @@ SETTINGS_DAMAGED_NOT_KEPT = ('Your settings file was damaged and could not be se
 SETTINGS_UNREADABLE = ('Your settings file could not be read right now (another program may be using it), so '
                        'Audio Multitool started with the standard settings and will not save changes this time. '
                        'Close the app and open it again.')
+SETTINGS_WRONG_VALUES = 'Some settings had values that cannot be used, so their standard values are used: {names}.'
 SETTINGS_NOT_SAVED = ('Your settings could not be saved: another program may be using the settings file, or the disk is '
                       'full. They stay as you set them while the app is open, and saving is tried again with your next '
                       'change and when you close the app.')

@@ -64,6 +64,18 @@ def _same(old, new) -> bool:
         return False
 
 
+def _fits(standard, value) -> bool:
+    """Is ``value`` the kind of thing this setting holds? A number may be whole or not; a setting that is empty (None) as
+    standard takes anything."""
+    if standard is None:
+        return True
+    if isinstance(standard, bool) or isinstance(value, bool):
+        return isinstance(standard, bool) and isinstance(value, bool)
+    if isinstance(standard, (int, float)):
+        return isinstance(value, (int, float))
+    return isinstance(value, type(standard))
+
+
 def _merge(defaults, saved):
     result = copy.deepcopy(defaults)
     for key, value in saved.items():
@@ -92,7 +104,8 @@ class Settings:
     def load(self):
         """Read settings.json. A file that is damaged (not valid settings) is moved aside as
         ``settings.broken-<date>.json`` and the standard settings are used, so the next save does not destroy it;
-        ``problem`` then says what happened (the window shows it once). A file that cannot be read right now (in use,
+        ``problem`` then says what happened (the window shows it once), as it does for single values that cannot be
+        used (their standard values are used). A file that cannot be read right now (in use,
         no permission) is left as it is and is not written over during this run."""
         with self._lock:
             self.problem = None
@@ -114,7 +127,12 @@ class Settings:
                 self._data = copy.deepcopy(DEFAULTS)
                 self.problem = ('damaged', self._move_aside(), str(error))
                 return
-            self._data = _merge(DEFAULTS, saved)
+            # A value of the wrong kind (settings.json edited by hand, say) would stop the window from opening (v.8.10.0)
+            saved = {key: value for key, value in saved.items() if value is not None or DEFAULTS.get(key) is None}
+            wrong = [key for key, value in saved.items() if not _fits(DEFAULTS.get(key), value)]
+            self._data = _merge(DEFAULTS, {key: value for key, value in saved.items() if key not in wrong})
+            if wrong:
+                self.problem = ('values', None, ', '.join(wrong))
 
     def _move_aside(self) -> Path | None:
         """Keep a damaged settings file under a new name next to it; None if even that failed."""

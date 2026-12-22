@@ -19,6 +19,17 @@ BUTTON_RESTART = 'Reiniciar ahora'
 RESTART_TIP = 'Cierra Audio Multitool y lo vuelve a abrir.'
 RESTART_FAILED = 'Audio Multitool no pudo volver a abrirse solo ({reason}). Ábrelo tú de nuevo.'
 
+# ----- the app could not start (app/startfail.py): a system message box, before any window -----
+START_FAILED_TITLE = 'Audio Multitool no pudo iniciar'
+START_FAILED = 'Audio Multitool no pudo iniciar.\n\nMotivo: {reason}'
+START_FIX_SOURCE = ('Falta instalar algo que necesita. Abre una terminal en la carpeta de la app ({folder}), ejecuta esta '
+                    'línea y vuelve a abrir la app:\n\n{command}')
+START_FIX_PACKAGED = ('Una parte de la app falta o está dañada (quizá la quitó un antivirus). Descarga la app de nuevo y '
+                      'reemplaza su carpeta:\n\n{page}')
+START_FIX_OTHER = ('Ábrela una vez más. Si vuelve a fallar, quizá la causa sea uno de tus ajustes: cambia el nombre de este '
+                   'archivo y la app iniciará con los ajustes estándar:\n\n{settings}')
+START_LOG = 'Los detalles, para mostrárselos a quien te ayude con la app, están en:\n\n{log}'
+
 # ===== the Settings page =====
 GROUP_FILES = 'Archivos'
 GROUP_PROGRAMS = 'Programas'
@@ -225,6 +236,7 @@ SETTINGS_DAMAGED_NOT_KEPT = ('Tu archivo de ajustes estaba dañado y no se pudo 
 SETTINGS_UNREADABLE = ('Tu archivo de ajustes no se pudo leer en este momento (quizá otro programa lo está usando), '
                        'así que Audio Multitool inició con los ajustes estándar y esta vez no guardará cambios. '
                        'Cierra la app y ábrela de nuevo.')
+SETTINGS_WRONG_VALUES = 'Algunos ajustes tenían valores que no se pueden usar, así que se usan los estándar: {names}.'
 SETTINGS_NOT_SAVED = ('No se pudieron guardar tus ajustes: quizá otro programa está usando el archivo de ajustes o el disco '
                       'está lleno. Siguen como los dejaste mientras la app esté abierta, y se intentará guardarlos de '
                       'nuevo con tu próximo cambio y cuando cierres la app.')
