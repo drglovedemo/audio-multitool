@@ -7,14 +7,16 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QItemSelectionRange, QModelIndex,
-                            QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
-from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
+from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QIODevice, QItemSelection, QItemSelectionModel,
+                            QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
+from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImageReader, QKeySequence, QPainter,
+                           QPalette, QPen, QPixmap, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
 from core import icons, safety, system, tags, theme
+from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
@@ -568,6 +570,15 @@ class ChangedRowDelegate(RowDelegate):
             row_line(painter, option.rect)
             return
         super().paint(painter, option, index)
+
+
+def picture_size(image: bytes) -> tuple[int, int]:
+    """A picture's width and height, read from its first bytes only ((0, 0) if it is not one)."""
+    data = QByteArray(image)
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    size = QImageReader(buffer).size()
+    return max(0, size.width()), max(0, size.height())
 
 
 class CoverPreview(QLabel):
@@ -1448,19 +1459,67 @@ class LibraryTab(QWidget):
         self.status.setText(texts.CLEAR_META_QUEUED.format(count=len(chosen)))
 
     def set_cover(self):
-        chosen = self.selected()
-        if not chosen:
+        if not self.selected():
             return
-        path, _ = QFileDialog.getOpenFileName(self, texts.CHOOSE_COVER_ART, '', texts.COVER_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, texts.CHOOSE_COVER_ART, '', core_texts.IMAGES_FILTER)
         if not path:
             return
         try:
-            with self.editing(chosen, texts.COVER):
-                logic.set_cover(chosen, Path(path).read_bytes())
-        except (OSError, MultitoolError) as error:
+            image = Path(path).read_bytes()
+        except OSError as error:
             QMessageBox.warning(self, texts.COVER_ART_TITLE, str(error))
             return
-        self.update_cover(chosen)
+        self.use_cover(image)
+
+    def use_cover(self, image: bytes):
+        """Give the selected songs this picture, wherever it came from. JPEG and PNG go in as they are, anything else
+        becomes a JPEG; a very large one is offered to be made smaller, since every song gets its own copy of it."""
+        chosen = self.selected()
+        if not chosen:
+            return
+        if self.busy():
+            self.status.setText(busy_note(texts.TOOL_NAME))
+            return
+        side = None
+        if len(image) > logic.COVER_LARGE:
+            answer = self.ask_large_cover(image, len(chosen))
+            if answer is None:
+                return
+            side = logic.COVER_SIDE if answer == 'smaller' else None
+        if side is None and logic.cover_fits(image):
+            self._cover_made(chosen, image)
+            return
+        guard = self.ctx.guard()
+        self.job = self.ctx.jobs.submit(
+            texts.JOB_COVER, 'Library', lambda job: logic.make_cover(image, guard, side, job.token),
+            on_done=lambda made: self._cover_made(chosen, made))
+        self.set_busy(True)
+        self.status.setText(texts.PREPARING_COVER)
+
+    def ask_large_cover(self, image: bytes, count: int) -> str | None:
+        """'smaller', 'as_is' or None (cancel). A separate method so tests can answer it."""
+        width, height = picture_size(image)
+        box = QMessageBox(QMessageBox.Icon.Question, texts.LARGE_COVER_TITLE, texts.LARGE_COVER.format(
+            count=count, size=logic.size_text(len(image)), width=width, height=height, side=logic.COVER_SIDE), parent=self)
+        smaller = box.addButton(texts.MAKE_SMALLER, QMessageBox.ButtonRole.AcceptRole)
+        as_is = box.addButton(texts.USE_AS_IT_IS, QMessageBox.ButtonRole.ActionRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(smaller)
+        box.exec()
+        return {id(smaller): 'smaller', id(as_is): 'as_is'}.get(id(box.clickedButton()))
+
+    def _cover_made(self, chosen: list[logic.Track], image: bytes | None):
+        if self.busy():
+            self.set_busy(False)
+        if image is None:                           # cancelled, or not a picture
+            reason = self.job.error if self.job is not None else ''
+            self.status.setText(reason or texts.COVER_NOT_CHANGED)
+            if reason:
+                QMessageBox.warning(self, texts.COVER_ART_TITLE, reason)
+            return
+        with self.editing(chosen, texts.COVER):
+            logic.set_cover(chosen, image)
+        self.update_cover(self.selected())
         self.status.setText(texts.COVER_QUEUED.format(count=len(chosen)))
 
     def remove_cover(self):

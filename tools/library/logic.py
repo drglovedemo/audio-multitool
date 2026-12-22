@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from core import encode, media, parallel, proc, safety, tags
-from core.errors import Cancelled, ConversionError, MultitoolError, TagError
+from core.errors import Cancelled, ConversionError, MultitoolError, ProcessFailed, TagError
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
 
@@ -448,6 +448,8 @@ APPLE = ExportTarget('apple', 'Apple Music', safety.APPLE, 'm4a', 'aac', 'ipod',
 SPOTIFY = ExportTarget('spotify', 'Spotify', safety.SPOTIFY, 'mp3', 'libmp3lame', 'mp3', 320, 'mp3', 'export-spotify')
 TARGETS = {APPLE.key: APPLE, SPOTIFY.key: SPOTIFY}
 MP3_RATES = (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
+COVER_LARGE = 2 * 1024 * 1024     # bytes; a larger picture is offered to be made smaller before it goes into every song
+COVER_SIDE = 1400         # px; how large it is then: sharp on any screen
 COVER_MAX = 1000          # px; Spotify's mobile apps are reported to miss very large covers
 LENGTH_TOLERANCE = 0.1    # seconds of decoded audio allowed to differ after re-encoding
 
@@ -547,13 +549,42 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
         notes.append(f'Cover resized to {COVER_MAX}×{COVER_MAX}.')
     if square and mime == 'image/jpeg' and not filters:
         return image, notes
+    return _as_jpeg(source, workspace, filters, cancel), notes
+
+
+def _as_jpeg(source: Path, workspace: Path, filters: list[str], cancel=None) -> bytes:
     output = workspace / 'cover.jpg'
     args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-y', '-i', str(source)]
     if filters:
         args += ['-vf', ','.join(filters)]
     args += ['-frames:v', '1', '-q:v', '2', '-f', 'mjpeg', str(output)]
     proc.run(args, cancel=cancel)
-    return output.read_bytes(), notes
+    return output.read_bytes()
+
+
+def cover_fits(image: bytes) -> bool:
+    """True for the pictures every music file can hold as they are (JPEG, PNG)."""
+    try:
+        return bool(tags.image_mime(image))
+    except TagError:
+        return False
+
+
+def make_cover(image: bytes, guard: OutputGuard, side: int | None = None, cancel=None) -> bytes:
+    """Any picture as a JPEG cover, no wider or higher than ``side`` when given (slow: run it in the background)."""
+    with guard.workspace(safety.TAGGED) as workspace:
+        source = workspace / 'cover-in'
+        source.write_bytes(image)
+        filters = [f"scale=w='min({side},iw)':h='min({side},ih)':force_original_aspect_ratio=decrease"] if side else []
+        try:
+            return _as_jpeg(source, workspace, filters, cancel)
+        except (ProcessFailed, OSError) as error:
+            raise ConversionError(texts.COVER_UNREADABLE) from error
+
+
+def size_text(count: int) -> str:
+    """'4.1 MB', or '850 KB' below one megabyte."""
+    return f'{count / 1048576:.1f} MB' if count >= 1048576 else f'{max(1, round(count / 1024))} KB'
 
 
 class PreparedCovers:

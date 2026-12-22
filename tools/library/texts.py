@@ -105,7 +105,7 @@ KEEP_INDIVIDUAL_TIP = 'Keep individual values: put back each track’s own value
 COVER = 'Cover'
 NO_TRACK_SELECTED = 'No track selected'
 SET_COVER = 'Set…'
-SET_COVER_TIP = 'Choose a JPEG or PNG for the selected tracks.'
+SET_COVER_TIP = 'Choose a picture for the selected tracks (JPEG and PNG go in as they are, others become JPEG).'
 REMOVE_COVER = 'Remove'
 REMOVE_COVER_TIP = 'Remove the cover from the selected tracks.'
 READING_COVER = 'Reading the cover…'
@@ -197,8 +197,17 @@ CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected track?' + 
 CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Save to apply.',
                            'Metadata removal queued for {count} tracks. Click Save to apply.')
 CHOOSE_COVER_ART = 'Choose cover art'
-COVER_FILTER = 'Images (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Cover art'
+JOB_COVER = 'Prepare a cover'
+PREPARING_COVER = 'Preparing the cover…'
+COVER_NOT_CHANGED = 'The cover was not changed.'
+LARGE_COVER_TITLE = 'Large picture'
+LARGE_COVER = Plural('This picture is {size} ({width} × {height} pixels), and it is stored inside the song.\n\nMake it '
+                     'smaller first (at most {side} × {side}, still sharp on any screen)?',
+                     'This picture is {size} ({width} × {height} pixels), and it is stored inside each of the {count} '
+                     'songs.\n\nMake it smaller first (at most {side} × {side}, still sharp on any screen)?')
+MAKE_SMALLER = 'Make it smaller'
+USE_AS_IT_IS = 'Use it as it is'
 COVER_QUEUED = Plural('Cover queued for {count} track. Save (or export) to use it.',
                       'Cover queued for {count} tracks. Save (or export) to use it.')
 

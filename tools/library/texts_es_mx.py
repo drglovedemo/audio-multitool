@@ -98,7 +98,8 @@ KEEP_INDIVIDUAL_TIP = 'Conservar valores individuales: devuelve a cada canción 
 COVER = 'Portada'
 NO_TRACK_SELECTED = 'Ninguna canción seleccionada'
 SET_COVER = 'Elegir…'
-SET_COVER_TIP = 'Elige un JPEG o PNG para las canciones seleccionadas.'
+SET_COVER_TIP = ('Elige una imagen para las canciones seleccionadas (JPEG y PNG se usan tal cual; las demás se convierten '
+                 'a JPEG).')
 REMOVE_COVER = 'Quitar'
 REMOVE_COVER_TIP = 'Quita la portada de las canciones seleccionadas.'
 READING_COVER = 'Leyendo la portada…'
@@ -196,8 +197,18 @@ CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción se
 CLEAR_META_QUEUED = Plural('Borrado de metadatos pendiente para {count} canción. Haz clic en Guardar para aplicarlo.',
                            'Borrado de metadatos pendiente para {count} canciones. Haz clic en Guardar para aplicarlo.')
 CHOOSE_COVER_ART = 'Elegir portada'
-COVER_FILTER = 'Imágenes (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Portada'
+JOB_COVER = 'Preparar una portada'
+PREPARING_COVER = 'Preparando la portada…'
+COVER_NOT_CHANGED = 'La portada no cambió.'
+LARGE_COVER_TITLE = 'Imagen grande'
+LARGE_COVER = Plural('Esta imagen pesa {size} ({width} × {height} píxeles) y se guarda dentro de la canción.\n\n¿Hacerla '
+                     'más pequeña antes (máximo {side} × {side}, sigue nítida en cualquier pantalla)?',
+                     'Esta imagen pesa {size} ({width} × {height} píxeles) y se guarda dentro de cada una de las {count} '
+                     'canciones.\n\n¿Hacerla más pequeña antes (máximo {side} × {side}, sigue nítida en cualquier '
+                     'pantalla)?')
+MAKE_SMALLER = 'Hacerla más pequeña'
+USE_AS_IT_IS = 'Usarla tal cual'
 COVER_QUEUED = Plural('Portada pendiente para {count} canción. Guarda (o exporta) para usarla.',
                       'Portada pendiente para {count} canciones. Guarda (o exporta) para usarla.')
 
