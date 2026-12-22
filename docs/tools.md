@@ -323,7 +323,15 @@ goes over the network. Sources are only read; the only file written is an option
      onset curve, magnitudes at the tempo and its 2nd–4th multiples. Within 0.05 of a whole
      number → snapped (most produced music is at whole BPMs).
   4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
-     and inside 70–180 → shown as "Could also be …".
+     and inside 70–185 → shown as "Could also be …".
+  5. `_half_speed` (v.8.10.0): slow songs score best at double speed. The snare (heard in the middle and high sounds
+     at once, not in the low ones) plays every second beat; if its pattern repeats after four of the found beats and
+     hardly after two, and there is no kick on every beat, the found beat is half a beat: the half is shown (down to
+     `HALF_LOW`, 74 BPM) and the double goes into the note. Below 74 only the note says so (140 with a half-speed
+     snare is as often called 140 as 70). `tools/analyzer/tests/patterns.py` makes hundreds of songs of known tempo and
+     prints how often the right speed is shown; on 250 songs with random patterns, not used for tuning, slow songs
+     went from 31 to 68 of 100 right, and none of the 150 house, techno, rock and drum & bass songs changed.
+     Made-up songs only: not yet compared with real ones.
 - **Key** (`estimate_key → Key(tonic, minor, score, margin, runner_up, tuning_cents)`):
   STFT 16384/hop 4096 (1.35 Hz bins), 52–2000 Hz. `estimate_tuning`: weighted circular mean of
   the 60 strongest spectral peaks' offset from equal temperament (A = 440 Hz). `chroma`: bins

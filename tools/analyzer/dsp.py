@@ -36,7 +36,9 @@ BPM_LOW, BPM_HIGH = 50.0, 220.0
 PRIOR_CENTER, PRIOR_OCTAVES = 120.0, 1.0   # preference for tempos near 120 BPM (log-Gaussian)
 NO_BEAT = 0.1                              # beat repeats less clearly than this: no BPM
 ALSO_RATIO = 0.4                           # half/double tempo scoring this share of the winner → "could also be"
-ALSO_LOW, ALSO_HIGH = 70.0, 180.0          # … if it is a usual song tempo
+ALSO_LOW, ALSO_HIGH = 70.0, 185.0          # … if it is a usual song tempo
+HALF_LOW = 74.0                            # a song with a half-speed beat is shown at half speed down to this BPM
+SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _half_speed
 MIN_FLUX = 0.2                             # average onset strength below this: no beat at all
 
 # --- key settings ---
@@ -95,8 +97,8 @@ def _interp(values: np.ndarray, positions: np.ndarray) -> np.ndarray:
 
 # ---------------------------------------------------------------- tempo
 
-def onset_curve(signal: np.ndarray) -> np.ndarray:
-    """One value per frame (FPS per second): how much new sound starts, mean 0, std 1.
+def onset_curves(signal: np.ndarray) -> np.ndarray:
+    """(3 × frames, FPS per second) how much new sound starts in each of the ONSET_REGIONS: mean 0, std 1 (or all 0).
 
     Low (kick, bass), middle (snare, voices) and high sounds (hi-hats) each get an equal say.
     Otherwise hi-hats, which cover most of the bands, outvote the kick and snare that people
@@ -105,16 +107,22 @@ def onset_curve(signal: np.ndarray) -> np.ndarray:
     energy = np.concatenate([np.log1p(100.0 * (block @ bands.T)) for block in _spectra(signal, ONSET_SIZE, ONSET_HOP)])
     flux = np.maximum(np.diff(energy, axis=0), 0.0)
     if flux.sum(axis=1).mean() < MIN_FLUX:          # a steady tone or near-silence: nothing starts
-        return np.zeros(len(flux))
+        return np.zeros((len(ONSET_REGIONS), len(flux)))
     width = int(FPS * 0.5) | 1
-    curve = np.zeros(len(flux))
-    for low, high in ONSET_REGIONS:
+    curves = np.zeros((len(ONSET_REGIONS), len(flux)))
+    for curve, (low, high) in zip(curves, ONSET_REGIONS):
         part = flux[:, (centers >= low) & (centers < high)].sum(axis=1)
         # Remove slow loudness changes (half-second moving average), keep the peaks.
         part = np.maximum(part - np.convolve(part, np.ones(width) / width, mode='same'), 0.0)
         std = part.std()
         if std > 1e-9:
-            curve += (part - part.mean()) / std
+            curve[:] = (part - part.mean()) / std
+    return curves
+
+
+def _together(curves: np.ndarray) -> np.ndarray:
+    """The regions added up to one onset curve, mean 0, std 1."""
+    curve = curves.sum(axis=0)
     std = curve.std()
     return curve / std if std > 1e-9 else np.zeros_like(curve)
 
@@ -148,9 +156,33 @@ def _fourier_tempogram(curve: np.ndarray, bpms: np.ndarray) -> np.ndarray:
     return _interp(magnitude, bins)
 
 
+def _half_speed(curves: np.ndarray, bpm: float) -> bool:
+    """Is ``bpm`` really twice the beat, as hip-hop and reggaeton often look?
+
+    The snare tells: it plays on every second beat, so at the right speed its pattern repeats after two beats. If it
+    repeats after four and hardly after two, these are half beats. The snare is what is heard in the middle and the high
+    sounds at once and not in the low ones (hi-hats are only high; the kick is low). A kick on every one of these beats
+    (house, techno) says they are real beats. Tuned and checked on tools/analyzer/tests/patterns.py."""
+    low, middle, high = np.maximum(curves, 0.0)
+    snare = np.maximum(np.sqrt(middle * high) - low, 0.0)
+    beat = 60.0 * FPS / bpm
+
+    def again(curve, beats):            # how well the curve matches itself this many beats later
+        return float(_interp(curve, beats * beat + np.arange(-1.0, 1.1, 0.5)).max())
+
+    acf = _autocorrelation(np.convolve(snare - snare.mean(), [0.25, 0.5, 0.25], mode='same'))
+    two, four = again(acf, 2), again(acf, 4)
+    if four < SNARE_FLOOR or four < SNARE_LATER * two:
+        return False
+    acf = _autocorrelation(np.convolve(curves[0] + curves[1], [0.25, 0.5, 0.25], mode='same'))
+    one, two = again(acf, 1), again(acf, 2)
+    return not (one >= KICK_STEADY and one >= 0.9 * two)
+
+
 def estimate_tempo(signal: np.ndarray) -> Tempo:
     """The tempo in BPM (50–220), refined to 0.01 BPM; whole numbers when within 0.05."""
-    curve = onset_curve(signal)
+    curves = onset_curves(signal)
+    curve = _together(curves)
     if not curve.any():
         return Tempo(None, 0.0, None)
     bpms = np.arange(BPM_LOW, BPM_HIGH + 0.25, 0.25)
@@ -185,6 +217,13 @@ def estimate_tempo(signal: np.ndarray) -> Tempo:
             rival = float(_interp(score, np.array([(other - BPM_LOW) / 0.25]))[0])
             if rival >= ALSO_RATIO * score[best]:
                 alternative = other
+    # Slow songs often score best at double speed. Below HALF_LOW only the note says so: 140 with a half-speed beat is
+    # as often called 140 (trap) as 70.
+    if bpm / 2 >= BPM_LOW and _half_speed(curves, bpm):
+        alternative = bpm / 2
+        if alternative >= HALF_LOW:
+            bpm, alternative = alternative, bpm
+            strength = float(_interp(repeat, np.array([(bpm - BPM_LOW) / 0.25]))[0])
     return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None)
 
 
