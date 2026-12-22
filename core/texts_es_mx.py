@@ -126,6 +126,23 @@ ENCODE_LOSSY_TO_LOSSLESS = ('De formato con pérdida a sin pérdida conserva la 
                             'detalle que ya se perdió.')
 ENCODE_REJECTED = 'FFmpeg rechazó este códec/contenedor o esta configuración. {error}'
 ENCODE_COVER_FAILED = 'No se pudo copiar la portada; se convertirá solo el audio.'
+ENCODE_TAGS_LOST = 'No se conservó: {names}.'
+ENCODE_TAGS_FAILED = 'No se pudieron escribir las etiquetas, así que no se guardó nada. {error}'
+ENCODE_TAGS_DAMAGED = 'Al escribir las etiquetas cambió el audio, así que no se guardó nada.'
+TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album artist': 'artista del álbum',
+             'track': 'número de pista', 'disc': 'número de disco', 'year': 'año', 'genre': 'género',
+             'comment': 'comentario', 'key': 'tonalidad', 'explicit': 'marca de explícito', 'composer': 'compositor',
+             'label': 'sello', 'remixer': 'remezclador', 'conductor': 'director de orquesta', 'lyricist': 'letrista',
+             'lyrics': 'letra', 'synced lyrics': 'letra sincronizada', 'copyright': 'derechos de autor',
+             'grouping': 'agrupación', 'subtitle': 'subtítulo', 'mood': 'ambiente', 'language': 'idioma',
+             'original date': 'fecha original', 'encoded by': 'codificado por', 'compilation': 'marca de compilación',
+             'title sort': 'orden de clasificación', 'artist sort': 'orden de clasificación',
+             'album sort': 'orden de clasificación', 'album artist sort': 'orden de clasificación',
+             'composer sort': 'orden de clasificación', 'sort order': 'orden de clasificación', 'rating': 'calificación',
+             'play count': 'número de reproducciones', 'description': 'descripción', 'web link': 'enlace web',
+             'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
+             'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
+             'extra pictures': 'imágenes adicionales'}
 ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key}={requested}; produjo {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'frecuencia de muestreo', 'channels': 'canales'}

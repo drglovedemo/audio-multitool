@@ -555,7 +555,8 @@ rows without changing which song a row represents. In the Player, each run of tr
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
   encoder, muxer, extension), `QUALITY` ranges, `BITRATE` encoders, `LOSSLESS`, `UNSAFE`
-  muxers (never offered), `COVER_MUXERS`.
+  muxers (never offered), `COVER_MUXERS`, `MUXER_ARGS` (AIFF needs `-write_id3v2 1` for its tags and cover).
+- `file_tags_from`: Ogg/Opus keep their tags on the audio stream, everything else on the file.
 - `Engine(ffmpeg, ffprobe)`: `discover()` lists encoders/muxers/decoders from ffmpeg;
   `presets()`, `encoder_help()`, `validate(settings)`, `convert(...)` (workspace → ffmpeg →
   checks → `finalize`, with `publish()` for `NameOrder`).
@@ -574,6 +575,21 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
 
+### `core/tagcopy.py` (tags across file types, v.8.10.0)
+- `read(path, info, stream) → Tags`: the source's tags under neutral names (`fields` = `tags.FIELDS`, `more` = the table
+  `MORE`: composer, label, ISRC, remixer, lyrics, sort names…, `custom` = free-text tags by their own name, `pictures`,
+  `other` = what only that family holds, by friendly name). Files mutagen can't open (videos) or whose tag is damaged:
+  ffprobe's list, through the same names. Never raises for a bad tag.
+- `write(path, tags, muxer) → names not kept`: over what FFmpeg wrote into the finished temporary file. **Same family**
+  (ID3: MP3, WAV, AIFF; MP4; Vorbis: FLAC, Ogg, Opus; APE: WavPack; ASF): every tag as it is (POPM, Serato's GEOB…), except
+  what describes the old encoding (`_FRAMES_OF_THE_FILE`, iTunSMPB). **Other family:** written under that family's own names.
+  New ID3 tags are v2.3 (`tags.make_v23`), a copied v2.4 tag stays v2.4. The result is read back and compared; what is
+  missing or different is returned.
+- `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
+  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"), or a **warning** when the file replaces an
+  original. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+- A tagged file costs two more short ffprobe runs than before; an untagged one none.
+
 ### `core/tags.py` (mutagen)
 - One field table for all formats: `FIELDS` = title, artist, album, album_artist, track,
   disc, date, genre, comment, bpm, key, explicit (+ cover handled separately).
@@ -582,7 +598,7 @@ rows without changing which song a row represents. In the Player, each run of tr
   written) from `TXXX:BPM`, `TXXX:INITIALKEY` and Vorbis `TBPM`, `TKEY`, `KEY`, which older conversions left. `bpm_text`
   is the one way a tempo is written ("127.5", never "127.50"); `bpm_number` / `whole_bpm` for comparing and rounding.
 - Format families: **ID3** (MP3, WAV, AIFF, ADTS AAC), **MP4** atoms (M4A/MP4/M4B),
-  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA). Plus old WAV `LIST/INFO` and AIFF
+  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA), **APEv2** (WavPack, v.8.10.0). Plus old WAV `LIST/INFO` and AIFF
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
 - `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.

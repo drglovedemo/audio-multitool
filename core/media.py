@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -195,6 +196,9 @@ def stated_length(path, stream_index: int | None = None, cancel=None) -> float |
     return _stated(info, stream_index)
 
 
+_PACKET = re.compile(r'^[^,\n]*,SHA256:[0-9a-fA-F]{64}', re.M)
+
+
 def packet_fingerprint(path, cancel=None) -> str:
     """SHA-256 over every compressed audio packet (data hash + duration), in order.
 
@@ -206,8 +210,9 @@ def packet_fingerprint(path, cancel=None) -> str:
                        '-of', 'csv=p=0', str(path)], cancel=cancel, check=False)
     if result.returncode:
         raise MediaError(texts.MEDIA_NO_PACKETS_READ.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
-    # Keep only duration + data hash: ffprobe appends side data (e.g. Ogg tag updates) after them.
-    lines = [','.join(line.split(',')[:2]) for line in result.stdout.splitlines() if line.strip()]
+    # Keep only duration + data hash: ffprobe appends side data after them (an Ogg file's tags, whose own lines, such as
+    # lyrics, are not packets).
+    lines = _PACKET.findall(result.stdout)
     if not lines:
         raise MediaError(texts.MEDIA_NO_PACKETS.format(name=Path(path).name))
     return hashlib.sha256('\n'.join(lines).encode()).hexdigest()
@@ -215,25 +220,12 @@ def packet_fingerprint(path, cancel=None) -> str:
 
 def decoded_samples(path, cancel=None) -> int:
     """Number of audio samples after decoding (includes gapless trimming)."""
-    result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a:0', '-show_frames',
-                       '-show_entries', 'frame=nb_samples', '-of', 'csv=p=0', str(path)],
-                      cancel=cancel, check=False)
-    if result.returncode:
-        raise MediaError(texts.MEDIA_NO_DECODE.format(name=Path(path).name, reason=result.stderr.strip()[-300:]))
-    total = 0
-    for line in result.stdout.splitlines():
-        # Only the first value: ffprobe appends side data, e.g. "1024,AVReplayGain" for files with ReplayGain.
-        line = line.strip().split(',')[0]
-        if line.isdigit():
-            total += int(line)
-    if total <= 0:
-        raise MediaError(texts.MEDIA_NO_DECODED.format(name=Path(path).name))
-    return total
+    return decoded_audio(path, cancel)[0]
 
 
 def decoded_audio(path, cancel=None) -> tuple[int, dict]:
-    """``decoded_samples`` and the first audio stream's facts (codec_name, sample_rate, channels, bit depth) in one ffprobe run
-    instead of a ``probe`` plus a ``decoded_samples`` (V8.6.1). The whole stream is still decoded; it fails the same
+    """The number of samples and the first audio stream's facts (codec_name, sample_rate, channels, bit depth) in one
+    ffprobe run instead of a ``probe`` and a decoding of its own (V8.6.1). The whole stream is still decoded; it fails the same
     ways: unreadable file, no audio stream, nothing decoded."""
     result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a:0',
                        '-show_entries', 'stream=index,codec_type,codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample:frame=nb_samples',

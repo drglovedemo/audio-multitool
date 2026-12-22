@@ -127,6 +127,22 @@ ENCODE_NO_COVER = 'Cover art is not supported for this container; the audio will
 ENCODE_LOSSY_TO_LOSSLESS = 'Lossy → lossless keeps the current quality; it cannot restore detail that was already lost.'
 ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {error}'
 ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
+ENCODE_TAGS_LOST = 'Not kept: {names}.'
+ENCODE_TAGS_FAILED = 'The tags could not be written, so nothing was saved. {error}'
+ENCODE_TAGS_DAMAGED = 'Writing the tags changed the audio, so nothing was saved.'
+# The tags named in ENCODE_TAGS_LOST (core/tagcopy.py); one that is not here is shown by its own name.
+TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album artist': 'album artist', 'track': 'track number',
+             'disc': 'disc number', 'year': 'year', 'genre': 'genre', 'comment': 'comment', 'key': 'key',
+             'explicit': 'explicit mark', 'composer': 'composer', 'label': 'label', 'remixer': 'remixer',
+             'conductor': 'conductor', 'lyricist': 'lyricist', 'lyrics': 'lyrics', 'synced lyrics': 'synced lyrics',
+             'copyright': 'copyright', 'grouping': 'grouping', 'subtitle': 'subtitle', 'mood': 'mood',
+             'language': 'language', 'original date': 'original date', 'encoded by': 'encoded by',
+             'compilation': 'compilation mark', 'title sort': 'sort order', 'artist sort': 'sort order',
+             'album sort': 'sort order', 'album artist sort': 'sort order', 'composer sort': 'sort order',
+             'sort order': 'sort order', 'rating': 'rating', 'play count': 'play count', 'description': 'description',
+             'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
+             'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
+             'extra pictures': 'extra pictures'}
 ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key}={requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note

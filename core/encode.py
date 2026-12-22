@@ -14,8 +14,8 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import media, proc, texts
-from .errors import Cancelled, ConversionError, ProcessFailed
+from . import media, proc, tagcopy, texts
+from .errors import Cancelled, ConversionError, ProcessFailed, TagError
 from .safety import OutputGuard
 
 PRESETS = {
@@ -39,6 +39,8 @@ UNSAFE = set('dash hls hds segment stream_segment ssegment smoothstreaming webm_
 COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska', 'aiff'}
 # What a file type needs beyond FFmpeg's defaults: without its ID3 tag an AIFF holds only a title and a comment.
 MUXER_ARGS = {'aiff': ['-write_id3v2', '1']}
+# An MP4's facts about itself, which FFmpeg would hand on as if they were the song's tags.
+NOT_TAGS = ('major_brand', 'minor_version', 'compatible_brands')
 # Seconds the converted audio may be shorter than the length the source file states. A damaged source
 # decodes short (the decoder skips what it can't read), so the output is shorter than the file says.
 SHORTER_TOLERANCE = 0.5
@@ -168,6 +170,22 @@ class Engine:
                 raise ConversionError(texts.ENCODE_QUALITY_RANGE.format(
                     encoder=s.encoder, limits=limits or texts.ENCODE_NOT_AVAILABLE_LIMITS))
 
+    @staticmethod
+    def _carry_tags(made: Path, song_tags: tagcopy.Tags, muxer: str, cancel) -> list[str]:
+        """Write the source's tags and pictures into the finished file; the names of those it cannot hold."""
+        if not song_tags:
+            return []
+        if not tagcopy.writable(muxer):
+            return tagcopy.write(made, song_tags, muxer, cancel)
+        before = media.audio_fingerprint(made, cancel)
+        try:
+            lost = tagcopy.write(made, song_tags, muxer, cancel)
+        except TagError as error:
+            raise ConversionError(texts.ENCODE_TAGS_FAILED.format(error=error)) from error
+        if media.audio_fingerprint(made, cancel) != before:
+            raise ConversionError(texts.ENCODE_TAGS_DAMAGED)
+        return lost
+
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
                 warning=None, log=lambda line: None, cancel=None, publish=nullcontext,
@@ -204,6 +222,7 @@ class Engine:
                 raise ConversionError(texts.ENCODE_STREAM_GONE)
         self.validate(s)
 
+        song_tags = tagcopy.read(source, data, stream)
         codec_args = ['-c:a', s.encoder]
         help_text = self.encoder_help(s.encoder)
         match = re.search(r'Supported sample rates:\s*([^\n]+)', help_text)
@@ -226,13 +245,14 @@ class Engine:
 
         base = [self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'warning', '-n',
                 '-protocol_whitelist', 'file,pipe', '-i', str(source), '-map', f'0:{stream["index"]}',
-                '-map_metadata', file_tags_from(data, stream['index']), '-map_metadata:s:a:0', f'0:s:{stream["index"]}']
+                '-map_metadata', file_tags_from(data, stream['index']), '-map_metadata:s:a:0', f'0:s:{stream["index"]}',
+                *(part for name in NOT_TAGS for part in ('-metadata', name + '='))]
         covers = media.cover_streams(data)
-        art = []
+        art, no_cover = [], ''       # why FFmpeg leaves the cover out (tagcopy may still write it)
         if covers and s.muxer in COVER_MUXERS:
             art = ['-map', f'0:{covers[0]["index"]}', '-c:v', 'copy', '-disposition:v:0', 'attached_pic']
         elif covers:
-            notice(texts.ENCODE_NO_COVER)
+            no_cover = texts.ENCODE_NO_COVER
         if is_lossless(s.encoder) and not is_lossless(stream.get('codec_name')):
             notice(texts.ENCODE_LOSSY_TO_LOSSLESS)
 
@@ -254,7 +274,7 @@ class Engine:
                     raise Cancelled() from error
                 if not art:
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error)) from error
-                notice(texts.ENCODE_COVER_FAILED)
+                no_cover = texts.ENCODE_COVER_FAILED
                 partial.unlink(missing_ok=True)
                 art = []
                 progress(0.0)
@@ -266,6 +286,13 @@ class Engine:
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error2)) from error2
             if cancel is not None and cancel.cancelled:
                 raise Cancelled()
+            lost = self._carry_tags(partial, song_tags, s.muxer, cancel)
+            if no_cover and (tagcopy.COVER in lost or not song_tags.pictures):
+                notice(no_cover)
+                lost = [name for name in lost if name != tagcopy.COVER]
+            if lost:        # worth more than a note when this file takes the original's place
+                (warning if replaces else notice)(texts.ENCODE_TAGS_LOST.format(
+                    names=', '.join(dict.fromkeys(texts.TAG_NAMES.get(name, name) for name in lost))))
             if not probed.current(source):      # the source changed while converting: compare with it as it is now
                 probed = media.probe_source(source, cancel=cancel)
             # The result must read back as audio; when the source states its length, the result is decoded whole

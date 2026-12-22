@@ -2,7 +2,7 @@
 import pytest
 
 from conftest import ffmpeg, snapshot
-from core import media, safety
+from core import media, safety, tags
 from core.errors import Cancelled, ConversionError
 from core.proc import CancelToken
 from tools.converter import logic, texts
@@ -105,7 +105,11 @@ def test_cover_art_kept_or_reported(engine, sources, tmp_path, guard):
     statuses = {}
     [wav] = logic.convert_many([item], logic.build_settings(logic.Choice(preset='WAV / PCM')), guard, engine=engine,
                                on_status=lambda i, text: statuses.__setitem__(i, text))
-    assert wav and 'Cover art is not supported' in statuses[0]
+    assert tags.read_tags(wav).cover_count == 1 and 'Cover' not in statuses[0]      # v.8.10.0: a WAV holds one too
+    ac3 = logic.build_settings(logic.Choice(preset=logic.ADVANCED, encoder='ac3', muxer='ac3', extension='ac3'))
+    [out] = logic.convert_many([item], ac3, guard, engine=engine,
+                               on_status=lambda i, text: statuses.__setitem__(i, text))
+    assert out and 'Cover art is not supported' in statuses[0]
 
 
 def test_advanced_encoder_and_rejections(engine, sources, guard):

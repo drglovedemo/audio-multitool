@@ -217,3 +217,38 @@ def test_real_samples_round_trip(samples, guard, fixture_dir):
         checked += 1
     assert checked >= 5
     assert snapshot(samples) == before
+
+
+@pytest.mark.parametrize('fmt', ['ogg', 'opus'])
+def test_a_comment_of_several_lines_does_not_look_like_changed_audio(sources, guard, fmt):
+    """ffprobe repeats an Ogg file's tags among its packets: their lines were counted as audio, so saving was refused."""
+    copy = tagged_copy(guard, sources / f'tone.{fmt}')
+    audio, samples = media.audio_fingerprint(copy), media.decoded_samples(copy)
+    tags.write_tags(copy, guard, {'comment': 'first\n4096\nthird'})
+    assert media.audio_fingerprint(copy) == audio and media.decoded_samples(copy) == samples
+
+
+def test_wavpack_files_can_be_tagged(tmp_path, guard):
+    """v.8.10.0: Convert makes them and offers "Send to Library", which refused them."""
+    from conftest import make_tone
+    source = make_tone(tmp_path / 'tone.wv', extra=['-c:a', 'wavpack'], metadata={'title': 'T'})
+    copy = tagged_copy(guard, source)
+    audio_before = media.audio_fingerprint(copy)
+    changes = {'album_artist': 'Various', 'track': '2/12', 'bpm': '127.5', 'key': '8A', 'explicit': 'Explicit', 'date': '2020'}
+    cover = b'\x89PNG\r\n\x1a\n' + b'0' * 20
+    result = tags.write_tags(copy, guard, changes, cover=cover)
+    assert tags.same_fields({**{k: '' for k in tags.FIELD_KEYS}, 'title': 'T', **changes}, result.fields) == []
+    assert tags.read_cover(copy) == (cover, 'image/png') and tags.other_tags(copy) == []
+    assert media.audio_fingerprint(copy) == audio_before
+    cleared = tags.write_tags(copy, guard, clear_all=True)
+    assert not any(cleared.fields.values()) and cleared.cover_count == 0
+
+
+def test_saving_an_id3v23_file_keeps_its_sort_names(sources, guard):
+    from mutagen import id3
+    copy = tagged_copy(guard, sources / 'tone.mp3')
+    frames = id3.ID3(copy)
+    frames.add(id3.TSOP(encoding=1, text=['Fixture, The']))
+    frames.save(v2_version=3)
+    tags.write_tags(copy, guard, {'title': 'New'})
+    assert str(id3.ID3(copy)['TSOP']) == 'Fixture, The'
