@@ -35,6 +35,7 @@ SAME_IN_SPANISH = {
     'tools.downloader.texts.YTDLP_SAYS',    # only the program's name and its own line
     'tools.library.texts.SKIP_REASON',      # only the name and the system's reason, in brackets
     'core.texts.COVER_CROPPED_END',         # only the full stop
+    'tools.converter.texts.STREAM_CHANNELS[1]',     # mono
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
     'tools.player.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
     'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same
@@ -45,6 +46,7 @@ SAME_IN_SPANISH = {
     "tools.library.texts.FIELD_LABELS['bpm']",
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
+    "tools.analyzer.texts.TAGS_DIFFER['bpm']",     # "BPM 120 → 128"
     'tools.analyzer.texts.CSV_HEADER[1]',
     'tools.analyzer.texts.CSV_HEADER[3]',
     'tools.analyzer.texts.DETAILS_SUMMARY', # only the song's name and what happened to it

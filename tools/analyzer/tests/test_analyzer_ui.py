@@ -173,5 +173,6 @@ def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, tab, songs
     pair = [songs / 'Masse.wav', songs / 'Maße.wav']
     for path in pair:
         path.write_bytes((songs / 'b.wav').read_bytes())
-        tab._loaded(([path], [], {}))
+        tab.accept_files([path])
+        wait(qtbot, tab)
     assert [e.path for e in tab.entries.values()] == pair

@@ -13,7 +13,7 @@ from mutagen.flac import FLAC
 
 from conftest import FORMATS, ffmpeg, snapshot
 from core import media, safety, tags
-from core.errors import MultitoolError, TagError
+from core.errors import TagError
 from core.proc import CancelToken
 from tools.library import logic, texts
 
@@ -557,11 +557,8 @@ def test_a_change_by_another_program_during_the_save_is_not_overwritten(sources,
         other.save()
         return real(path, cancel)
     monkeypatch.setattr(media, 'audio_fingerprint', meanwhile)
-    with pytest.raises(MultitoolError, match='changed by another program'):
-        logic.save_track(mine, guard)
-    assert tags.read_tags(first.path).fields['title'] == 'Corrected'
-    again = logic.save_track(mine, guard)                         # tried once more: both changes, in a copy
-    assert not again.in_place and (again.fields['title'], again.fields['genre']) == ('Corrected', 'Rock')
+    copy = logic.save_track(mine, guard)                          # the edit goes into a copy of its own
+    assert not copy.in_place and copy.path != first.path and copy.fields['genre'] == 'Rock'
     assert tags.read_tags(first.path).fields['title'] == 'Corrected'
 
 

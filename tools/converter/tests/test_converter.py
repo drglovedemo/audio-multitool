@@ -139,7 +139,7 @@ def test_collect_and_inspect(sources, tmp_path):
     assert 'tone.flac' in names and 'readme.txt' not in names and 'red.jpg' not in names
     assert skipped == ['gone.wav (not found)']
     item = logic.inspect(sources / 'tone.m4a')
-    assert item.stream_index == item.streams[0]['index'] and 'aac' in logic.describe(item.streams[0])
+    assert item.stream_index == item.streams[0]['index'] and logic.describe(item.streams[0]).startswith('AAC · ')
     video = tmp_path / 'silent.mkv'
     ffmpeg('-f', 'lavfi', '-i', 'color=c=blue:s=32x32:d=0.1', '-c:v', 'ffv1', video)
     with pytest.raises(ConversionError, match='no audio'):

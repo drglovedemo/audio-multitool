@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces its older, still waiting run (Mac machines are scarce). Every run on main stays.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.run_id || 'latest' }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     name: Tests (${{ matrix.os }})
@@ -24,9 +29,9 @@ jobs:
       QT_QPA_PLATFORM: offscreen          # no screen on the test machines
       PYTHONUTF8: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version-file: '.python-version'   # the one Python version for the PC, the Mac and here
 

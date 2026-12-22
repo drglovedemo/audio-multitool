@@ -25,6 +25,7 @@ from core.errors import Cancelled, ConversionError, MultitoolError, ProcessFaile
 from core.folders import natural_key
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
+from core.tagsave import Saved, save_song
 
 from . import texts
 
@@ -370,27 +371,6 @@ def preview_cover(track: Track) -> tuple[bytes | None, str]:
 
 # ---------- saving ----------
 
-@dataclass
-class Saved:
-    path: Path              # where the tagged file now is
-    in_place: bool          # True: a file this app made was updated; False: a new copy in Tagged\
-    fields: dict
-    cover_count: int
-    format: str
-    replaced: safety.Replaced | None = None     # "Save to original": the owner's file was changed (old version where)
-
-
-def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: bool, label: str):
-    if want_cover is None or (clear_all and want_cover is KEEP):
-        expected = 0
-    elif want_cover is KEEP:
-        expected = before_count
-    else:
-        expected = 1
-    if after.cover_count != expected:
-        raise TagError(texts.COVER_CHECK_FAILED.format(name=label, found=after.cover_count, expected=expected))
-
-
 PATH_MAX = 240            # characters: Windows and many programs refuse paths near 260
 
 
@@ -417,53 +397,11 @@ def tagged_parts(track: Track, added: Path | None, guard: OutputGuard) -> list[s
 
 def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext,
                log=lambda line: None, to_original: bool = False, parts=()) -> Saved:
-    """Write the track's edits. Files this app created are updated in place; anything else
-    (your library) is copied into Tagged\\ first, so the original is never opened for writing.
-    A file the app made but that changed since (another program edited it) counts as "anything else".
-    ``parts``: folders inside Tagged\\ a new copy goes into (``tagged_parts``).
-    ``to_original`` ("Save to original"): the edited copy replaces the file itself, after every check below, through
-    ``OutputGuard.replace_original`` (the old version goes to the Recycle Bin), also when the file is one the app
-    made (it is then listed again as the app's, with its new contents)."""
-    source = track.path.resolve()
-    if not source.is_file():
-        raise TagError(texts.NO_LONGER_EXISTS.format(name=source.name))
-    made_by_app = guard.is_own(source)
-    own = made_by_app and not to_original
-    if own and not guard.unchanged_since_recorded(source, cancel):
-        log(f'{source.name} was changed by another program after the app made it, so it is not replaced: '
-            f'a new copy is saved in {safety.TAGGED} instead.')
-        own = False
-    changes = track.changes()
-    with guard.workspace(safety.TAGGED) as workspace:
-        if to_original or own:              # both replace the file itself, so exactly this version of it
-            temp, stamp = guard.copy_original_in(source, workspace, cancel)
-        else:
-            temp = guard.copy_in(source, workspace, cancel)
-        before = tags.read_tags(temp)
-        audio_before = media.audio_fingerprint(temp, cancel)
-        after = tags.write_tags(temp, guard, changes, cover=track.cover, clear_all=track.clear_all)
-        problems = tags.same_fields(tags.expected_fields(before.fields, changes, track.clear_all,
-                                                          before.can_explicit), after.fields)
-        if problems:
-            raise TagError(f'{source.name}: ' + '; '.join(problems))
-        _check_cover(after, track.cover, before.cover_count, track.clear_all, source.name)
-        if media.audio_fingerprint(temp, cancel) != audio_before:
-            raise TagError(texts.AUDIO_CHANGED.format(name=source.name))
-        if cancel is not None and cancel.cancelled:
-            raise Cancelled()
-        replaced = None
-        if own:
-            target = guard.replace_own(temp, source, loaded=stamp.sha256, source=source, kind='tag')
-        elif to_original:
-            replaced = guard.replace_original(temp, stamp, kind='tag', cancel=cancel)
-            target = replaced.path
-            if made_by_app:
-                guard.record(target, source=source, kind='tag')     # still the app's file, with its new contents
-        else:
-            with publish():
-                target = guard.finalize(temp, guard.folder(safety.TAGGED, *parts), source.name, source=source,
-                                        kind='tag', cancel=cancel)
-    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced)
+    """Write the track's edits (``core.tagsave.save_song``): a copy in Tagged\\, the app's own file updated in place, or
+    with ``to_original`` ("Save to original") the file itself. ``parts``: folders inside Tagged\\ a new copy goes into
+    (``tagged_parts``)."""
+    return save_song(track.path, track.changes(), guard, cover=track.cover, clear_all=track.clear_all, cancel=cancel,
+                     publish=publish, log=log, to_original=to_original, parts=parts)
 
 
 def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambda line: None,

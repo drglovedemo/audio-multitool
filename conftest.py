@@ -90,7 +90,18 @@ def pytest_runtest_teardown(item):
             job.token.cancel()                  # closing the window would do the same
     for thread in threads:
         thread.join(2)
-    return (yield)
+    result = yield
+    _delete_closed_windows()
+    return result
+
+
+def _delete_closed_windows():
+    """pytest-qt closes a test's windows and asks Qt to delete them, but Qt waits for the next event loop. Until then each
+    one is styled again with every theme switch, which made later tests several times slower (v.8.10.0)."""
+    widgets = sys.modules.get('PySide6.QtWidgets')
+    if widgets is not None and widgets.QApplication.instance() is not None:
+        from PySide6.QtCore import QCoreApplication, QEvent
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 class FakeRegistry:

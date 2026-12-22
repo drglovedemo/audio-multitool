@@ -391,9 +391,6 @@ PREVIEW_NOT_CARRIED = 'Not carried over (no place for them in the export): {list
 PREVIEW_SONGS = Plural('{name} ({count} song)', '{name} ({count} songs)')
 
 # ----- messages logic.py raises (shown in the status line, the results box or Details) -----
-NO_LONGER_EXISTS = '{name} no longer exists.'
-COVER_CHECK_FAILED = '{name}: cover art check failed (pictures found: {found}, expected: {expected}).'
-AUDIO_CHANGED = '{name}: the audio changed while writing tags, so nothing was saved.'
 COVER_UNREADABLE = 'The cover image could not be read.'
 NO_AUDIO_STREAM = '{name}: no audio stream found.'
 WRONG_CODEC = '{name}: output is {found}, not {expected}.'

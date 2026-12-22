@@ -409,9 +409,6 @@ PREVIEW_NOT_CARRIED = 'No se conservan (no tienen lugar en la exportación): {li
 PREVIEW_SONGS = Plural('{name} ({count} canción)', '{name} ({count} canciones)')
 
 # ----- messages logic.py raises -----
-NO_LONGER_EXISTS = '{name} ya no existe.'
-COVER_CHECK_FAILED = '{name}: falló la revisión de la portada (imágenes encontradas: {found}, esperadas: {expected}).'
-AUDIO_CHANGED = '{name}: el audio cambió al escribir las etiquetas, así que no se guardó nada.'
 COVER_UNREADABLE = 'No se pudo leer la imagen de la portada.'
 NO_AUDIO_STREAM = '{name}: no se encontró ninguna pista de audio.'
 WRONG_CODEC = '{name}: la salida es {found}, no {expected}.'

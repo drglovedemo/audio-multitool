@@ -46,8 +46,10 @@ EDITED = 'Edited'
 REPORTS = 'Reports'
 ARTWORK = 'Artwork'
 ALBUMS = 'Albums'
+PLAYLISTS = 'Playlists'
 ORIGINALS = 'Originals backup'      # old versions of changed originals that could not go to the Recycle Bin
-SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, ORIGINALS)
+SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPORTS, ARTWORK, ALBUMS, PLAYLISTS,
+              ORIGINALS)
 
 MANIFEST = '.multitool-manifest.json'
 CHANGES_LOG = '.multitool-changes.jsonl'   # every change to a file outside the app's own (one JSON object per line)
@@ -122,6 +124,10 @@ def file_sha256(path, cancel=None) -> str:
                 raise Cancelled()
             digest.update(block)
     return digest.hexdigest()
+
+
+class ChangedMeanwhile(FileProblem):
+    """``replace_own``: the file no longer holds what the new version was made from. Nothing was changed."""
 
 
 @dataclass(frozen=True)
@@ -497,7 +503,7 @@ class OutputGuard:
                 now, after = file_sha256(target), os.stat(target)
                 if now != recorded or now != (loaded or recorded) \
                         or (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-                    raise FileProblem(texts.ORIGINAL_CHANGED.format(name=target.name))
+                    raise ChangedMeanwhile(texts.ORIGINAL_CHANGED.format(name=target.name))
                 os.replace(temp, target)
         self._remember(target, sha, source=source, kind=kind)       # replaced: from here on nothing fails
         return target
