@@ -79,6 +79,10 @@ EDITED_TIP = 'Editado, sin guardar todavía'
 EDITED_NAME = ', editado, sin guardar'
 MULTIPLE_NAME = ', varios valores'
 NEXT_SONG_TIP = '{next} / {previous}: el mismo campo de la canción siguiente / anterior.'
+KEY_NEXT_SONG = 'Canción siguiente, mismo campo (al editar)'
+KEY_PREVIOUS_SONG = 'Canción anterior, mismo campo (al editar)'
+KEY_MOVE_UP = 'Subir las canciones seleccionadas (Reordenar)'
+KEY_MOVE_DOWN = 'Bajar las canciones seleccionadas (Reordenar)'
 LAST_SONG = 'Es la última canción de la lista.'
 FIRST_SONG = 'Es la primera canción de la lista.'
 UNDO = 'Deshacer'
@@ -194,6 +198,9 @@ CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (
 
 # ----- editing -----
 BAD_NUMBER = '{field} debe verse como 3 o 3/12. Así no se puede guardar.'
+NUMBER_TOO_LARGE = '{field} puede ser {most} como máximo en este tipo de archivo.'
+BAD_GENRE = ('Escribe el género con palabras: los reproductores leen “{value}” como el código de otro género, así que no '
+             'se puede guardar.')
 BAD_YEAR = '{field} debe verse como 2024 o 2024-05-31. Así no se puede guardar.'
 FIELD_REMOVED = Plural('{field}: se quitará de {count} canción cuando guardes.',
                        '{field}: se quitará de {count} canciones cuando guardes.')

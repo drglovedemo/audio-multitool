@@ -401,7 +401,7 @@ class TrackModel(QAbstractItemModel):
 class TrackView(QTreeView):
     """The list of tracks. In reorder mode, tracks can be dragged (or moved with Alt+Up/Down) inside their folder."""
     move_requested = Signal(int)          # place (in the model's ``tracks``) the selected tracks should land before
-    step_requested = Signal(int)          # -1 up, +1 down
+
 
     def __init__(self):
         super().__init__()
@@ -471,12 +471,6 @@ class TrackView(QTreeView):
         opened = [t for group in model.groups() if self.isExpanded(model.index_of(group)) for t in group.tracks]
         self.select_nodes([*model.nodes, *opened])
 
-    def keyPressEvent(self, event):
-        if self.reorder and event.modifiers() & Qt.KeyboardModifier.AltModifier and \
-                event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            self.step_requested.emit(-1 if event.key() == Qt.Key.Key_Up else 1)
-            return
-        super().keyPressEvent(event)
 
     def mousePressEvent(self, event):
         self._press = None
@@ -673,6 +667,7 @@ class FieldEdit(QLineEdit):
             self.redo_asked.emit()
         elif event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up) and \
                 event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier == Qt.KeyboardModifier.ControlModifier:
+            # (the page has these as shortcuts too, for the list of keys; on a Mac the box gets them first)
             self.song_asked.emit(1 if event.key() == Qt.Key.Key_Down else -1)
         else:
             super().keyPressEvent(event)
@@ -820,7 +815,12 @@ class LibraryTab(QWidget):
         self.view.selectionModel().selectionChanged.connect(self.update_editor)
         self.view.doubleClicked.connect(self._double_clicked)
         self.view.move_requested.connect(self.move_selected_to)
-        self.view.step_requested.connect(self.move_selected_by)
+        self.reorder_keys = [
+            add_shortcut(self.view, 'Alt+Up', lambda: self.move_selected_by(-1), what=texts.KEY_MOVE_UP),
+            add_shortcut(self.view, 'Alt+Down', lambda: self.move_selected_by(1), what=texts.KEY_MOVE_DOWN)]
+        for shortcut in self.reorder_keys:          # only in the list, and only in reorder mode
+            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+            shortcut.setEnabled(False)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.context_menu)
         EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
@@ -849,7 +849,10 @@ class LibraryTab(QWidget):
         self.redo_button.setAccessibleName(texts.REDO)
         add_shortcut(self, 'Ctrl+Z', self.undo, shown_on=self.undo_button)
         add_shortcut(self, 'Ctrl+Y', self.redo, shown_on=self.redo_button)
-        add_shortcut(self, 'Ctrl+Shift+Z', self.redo)
+        add_shortcut(self, 'Ctrl+Shift+Z', self.redo, what=texts.REDO)
+        for keys, step, what in (('Ctrl+Down', 1, texts.KEY_NEXT_SONG), ('Ctrl+Up', -1, texts.KEY_PREVIOUS_SONG)):
+            next_song = add_shortcut(editor, keys, lambda step=step: self._edit_next_here(step), what=what)
+            next_song.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)     # in the list they are Qt's own
         self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
                                     icon='number')
         self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='revert')
@@ -1244,6 +1247,8 @@ class LibraryTab(QWidget):
     def toggle_reorder(self):
         on = self.reorder_button.isChecked()
         self.view.reorder = on
+        for shortcut in self.reorder_keys:
+            shortcut.setEnabled(on)
         self.view.setSortingEnabled(not on)
         if on:
             self.view.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
@@ -1628,6 +1633,11 @@ class LibraryTab(QWidget):
         if not problem and not text and edited:
             problem = texts.FIELD_REMOVED.format(field=texts.FIELD_LABELS[key], count=len(edited))
         self._say_while_typing(problem)
+
+    def _edit_next_here(self, step: int):
+        key = next((key for key, box in self.boxes.items() if box.hasFocus()), None)
+        if key is not None:
+            self.edit_next(step, key)
 
     def edit_next(self, step: int, key: str):
         """Ctrl+Down / Ctrl+Up in a box: choose the next or previous song of the list and stay in the same box."""

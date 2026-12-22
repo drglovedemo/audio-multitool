@@ -86,6 +86,10 @@ EDITED_TIP = 'Edited, not saved yet'
 EDITED_NAME = ', edited, not saved'             # screen readers, after the field's name
 MULTIPLE_NAME = ', multiple values'
 NEXT_SONG_TIP = '{next} / {previous}: the same box of the next / previous song.'
+KEY_NEXT_SONG = 'Next song, same box (while editing)'       # these four: the list of shortcuts (F1)
+KEY_PREVIOUS_SONG = 'Previous song, same box (while editing)'
+KEY_MOVE_UP = 'Move the selected songs up (Reorder)'
+KEY_MOVE_DOWN = 'Move the selected songs down (Reorder)'
 LAST_SONG = 'This is the last song in the list.'
 FIRST_SONG = 'This is the first song in the list.'
 UNDO = 'Undo'
@@ -195,6 +199,8 @@ CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the t
 
 # ----- editing -----
 BAD_NUMBER = '{field} must look like 3 or 3/12. It cannot be saved like this.'
+NUMBER_TOO_LARGE = '{field} can be {most} at most in this kind of file.'
+BAD_GENRE = 'Write the genre in words: players read “{value}” as the code of another genre, so it cannot be saved.'
 BAD_YEAR = '{field} must look like 2024 or 2024-05-31. It cannot be saved like this.'
 FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.',
                        '{field} will be removed from {count} songs when you save.')

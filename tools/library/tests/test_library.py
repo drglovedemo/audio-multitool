@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from mutagen import id3, mp4
+from mutagen.flac import FLAC
 
 from conftest import FORMATS, ffmpeg, snapshot
 from core import media, safety, tags
@@ -314,7 +315,7 @@ def test_export_uses_unsaved_edits_and_cleared_metadata(sources, guard):
 
 
 @pytest.mark.parametrize('value, number, year', [
-    ('A1', '', ''), ('1 of 12', '1/12', ''), ('3/12', '3/12', ''), ('99999', '', ''), ('', '', ''), ('07', '07', '')])
+    ('A1', '', ''), ('1 of 12', '1/12', ''), ('3/12', '3/12', ''), ('99999', '', ''), ('', '', ''), ('07', '07', ''), ('-3', '', '')])
 def test_odd_track_numbers_are_simplified_for_an_export(value, number, year):
     for target in (logic.APPLE, logic.SPOTIFY):
         fields, notes = logic.export_fields({'track': value, 'title': 'T'}, target)
@@ -336,6 +337,40 @@ def test_a_plain_date_is_shown_and_exported_with_dashes(sources, guard):
     assert [logic.shown_date(v) for v in ('2024', '20241399', '123456789', '')] == ['2024', '20241399', '123456789', '']
     exported = logic.export_track(song, logic.APPLE, guard)
     assert tags.read_tags(exported.path).fields['date'] == '2024-05-31' and not exported.notes
+
+
+def test_what_the_editor_says_about_a_value():
+    mp3, m4a = fake('a.mp3'), fake('b.m4a')
+    m4a.kind = 'mp4'
+    assert logic.value_problem('genre', '80', [mp3]) and not logic.value_problem('genre', '80', [mp3], finished=False)
+    assert not logic.value_problem('genre', '80', [m4a]) and not logic.value_problem('genre', '80s; Rock', [mp3, m4a])
+    assert logic.value_problem('track', '70000', [mp3, m4a]) and not logic.value_problem('track', '70000', [mp3])
+
+
+def test_a_genre_that_is_a_code_no_longer_stops_a_spotify_export(sources, guard):
+    song = track(sources / 'tone.flac', genre='80')
+    [spotify], report = logic.export_many([song], logic.SPOTIFY, guard)
+    assert not spotify.error and tags.read_tags(spotify.path).fields['genre'] == ''
+    assert 'Genre "80" left out' in report.read_text('utf-8')
+    assert tags.read_tags(logic.export_track(song, logic.APPLE, guard).path).fields['genre'] == '80'
+
+
+def test_several_artists_are_edited_together_and_stay_separate(sources, guard):
+    """Songs with several artists in the file show "A; B"; editing them with others keeps them apart in their file."""
+    file = FLAC(sources / 'tone.flac')
+    file['artist'] = ['A', 'B']
+    file.save()
+    several, one = logic.load_track(sources / 'tone.flac'), logic.load_track(sources / 'tone.mp3')
+    logic.apply_edit([one], 'artist', 'A; B', {})
+    assert logic.shared_value([several, one], 'artist') == 'A; B' and not several.changed
+    logic.apply_edit([several, one], 'artist', 'A;B; C', {})
+    for song in (several, one):
+        logic.apply_saved(song, logic.save_track(song, guard))
+        assert not song.changed
+    assert FLAC(several.path)['artist'] == ['A', 'B', 'C'] and several.current['artist'] == 'A; B; C'
+    assert one.current['artist'] == 'A;B; C'                 # one text before, one text after
+    logic.apply_edit([several, one], 'artist', '', {})
+    assert logic.save_track(several, guard).fields['artist'] == ''
 
 
 def test_a_vinyl_number_and_an_unknown_year_no_longer_stop_an_export(sources, guard):

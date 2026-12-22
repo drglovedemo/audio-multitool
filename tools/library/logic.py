@@ -242,10 +242,17 @@ def value_problem(key: str, value: str, tracks: list[Track], finished: bool = Tr
     """Why this value of a field could not be saved in these songs ('' = it can), so the editor says it while the
     person types instead of only after Save. While typing (``finished=False``) a value that is only begun ("3/", "20")
     is not a problem yet."""
+    id3 = any(track.kind == 'id3' for track in tracks)
+    if key == 'genre' and finished and value.strip() and id3 and not tags.fits_id3('genre', value.strip()):
+        return texts.BAD_GENRE.format(value=value.strip())          # players read "80" as the code of another genre
     try:
         if key in ('track', 'disc'):
-            tags.split_number(value)
-        elif key == 'date' and any(track.kind == 'id3' for track in tracks):    # the other kinds take any text
+            numbers = tags.split_number(value)
+            if min(numbers) < 0:
+                raise TagError(value)
+            if max(numbers) > NUMBER_MAX and any(track.kind == 'mp4' for track in tracks):
+                return texts.NUMBER_TOO_LARGE.format(field=texts.FIELD_LABELS[key], most=NUMBER_MAX)
+        elif key == 'date' and id3:                                 # the other kinds take any text
             tags.id3_date(value)
     except TagError:
         if finished or not (_YEAR_BEGUN if key == 'date' else _NUMBER_BEGUN).fullmatch(value):
@@ -261,7 +268,8 @@ def export_fields(fields: dict, target: 'ExportTarget') -> tuple[dict, list[str]
     for key in ('track', 'disc'):
         value = fields.get(key, '')
         try:
-            usable = max(tags.split_number(value)) <= NUMBER_MAX
+            numbers = tags.split_number(value)
+            usable = min(numbers) >= 0 and max(numbers) <= NUMBER_MAX
         except TagError:
             usable = False
         if not usable:
@@ -276,6 +284,9 @@ def export_fields(fields: dict, target: 'ExportTarget') -> tuple[dict, list[str]
             found = re.search(r'(?<!\d)(1[89]\d\d|20\d\d)(?!\d)', value)
             fields['date'] = found[1] if found else ''
             notes.append(_changed_note('date', value, fields['date']))
+        if fields.get('genre') and not tags.fits_id3('genre', fields['genre']):
+            notes.append(f'Genre "{fields["genre"]}" left out: players read it as the code of another genre.')
+            fields['genre'] = ''
     return {key: value for key, value in fields.items() if value}, notes
 
 

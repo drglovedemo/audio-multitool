@@ -111,3 +111,19 @@ def test_ctrl_down_and_up_go_from_song_to_song_in_the_same_box(qtbot, tab):
     assert chosen(tab) == ['a1', 'a2'] and tab.status.text() == texts.FIRST_SONG
     tab.undo()                                                      # each song's title is an edit of its own
     assert [t.current['title'] for t in by(tab, 'a3', 'x')] == ['New', 'x']
+
+
+def test_alt_down_moves_songs_only_while_reordering(qtbot, tab):
+    tab.window().activateWindow()
+    qtbot.waitUntil(tab.isActiveWindow, timeout=5000)
+    tab.view.setFocus()
+    tab.view.select_nodes(by(tab, 'a1'))
+    qtbot.keyClick(tab.view, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
+    assert [t.path.stem for t in tab.model.tracks][:3] == ['a1', 'a2', 'a3']
+    tab.reorder_button.click()
+    tab.view.setFocus()
+    tab.view.select_nodes(by(tab, 'a1'))                            # (a plain arrow key until now: it chose a2)
+    qtbot.keyClick(tab.view, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
+    assert [t.path.stem for t in tab.model.tracks][:3] == ['a2', 'a1', 'a3'] and chosen(tab) == ['a1']
+    qtbot.keyClick(tab.view, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+    assert [t.path.stem for t in tab.model.tracks][:3] == ['a1', 'a2', 'a3']
