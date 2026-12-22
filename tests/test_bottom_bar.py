@@ -89,3 +89,33 @@ def test_the_words_can_still_be_copied(qtbot, window, monkeypatch):
     from PySide6.QtGui import QContextMenuEvent
     window.bottom_bar.text.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(5, 5), QPoint(5, 5)))
     assert copied == [LONG]
+
+
+@pytest.mark.parametrize('width', [750, 1070, 1700])
+@pytest.mark.parametrize('in_language', ['en', 'es-MX'], indirect=True)
+def test_nothing_in_the_strip_is_cut_by_its_neighbour(qtbot, qapp, in_language, width):
+    """960 px wide in Spanish, a job running and a new version out: "Nueva versión 8.11." and "1 en cur" were cut off."""
+    from app.activity import BottomBar
+    from app.update import texts as update_texts
+    manager = jobs.JobManager()
+    bar = BottomBar(manager)
+    qtbot.addWidget(bar)
+    bar.resize(width, bar.height())
+    bar.show()
+    note = update_texts.NOTE_AVAILABLE.format(version='8.11.0')
+    bar.show_note(note, 'tip')
+    assert bar.note.text() == note                                      # room enough while nothing runs
+    job = manager.submit('Read song names', 'Download', lambda job: None, start=False)
+    job.state, job.progress = jobs.RUNNING, 0
+    bar.refresh()
+    qapp.processEvents()
+    parts = [bar.text, bar.bar, bar.percent, bar.note, bar.button]
+    for left, right in zip(parts, parts[1:]):
+        assert left.geometry().right() < right.geometry().left()
+    assert bar.button.geometry().right() <= bar.width() and bar.text.width() >= 60
+    for button in (bar.note, bar.button):
+        assert button.width() >= button.sizeHint().width()
+    assert bar.note.accessibleName() == note and (width < 1000 or bar.bar.width() == 180)
+    job.state = jobs.DONE
+    bar.refresh()
+    assert bar.note.text() == note                                      # its words are back

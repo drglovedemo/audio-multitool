@@ -260,6 +260,8 @@ class ActivityDrawer(QFrame):
 
 
 HEIGHT = 28                     # px: the status strip (the style tile's display strip)
+BAR_WIDTH, BAR_SMALL = 180, 60  # px: the running job's progress bar; the least it gets in a narrow window
+WORDS_ROOM = 150                # px the job's own words keep while there is something else that can give way
 
 
 class StatusText(QLabel):
@@ -335,6 +337,7 @@ class BottomBar(QFrame):
         self._message_after = None
         self._message_serial = 0            # counts show_message calls, so the same words twice are announced twice
         self._announced = None
+        self._note, self._room_for = '', None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 0, 6, 0)
         layout.setSpacing(8)
@@ -367,7 +370,7 @@ class BottomBar(QFrame):
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
         self.bar.setTextVisible(False)
-        self.bar.setFixedWidth(180)
+        self.bar.setFixedWidth(BAR_WIDTH)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
         self.percent = label('', 'percent')
@@ -389,10 +392,33 @@ class BottomBar(QFrame):
 
     def show_note(self, text: str, tip: str = ''):
         """The note button ('' hides it); pressing it emits ``note_clicked``."""
-        self.note.setText(text)
+        self._note = text
         self.note.setToolTip(tip)
         self.note.setAccessibleName(text)
         self.note.setVisible(bool(text))
+        self._make_room()
+
+    def _make_room(self):
+        """In a narrow window the running job's bar gets shorter first, then the note keeps only its icon (its tooltip
+        says the rest): no word in the strip is ever cut off by its neighbour (v.8.10.0)."""
+        busy, note = not self.bar.isHidden(), bool(self._note)
+        key = (self.width(), self._note, self.button.text(), busy, len(self.percent.text()), theme.skin().key)
+        if key == self._room_for:
+            return
+        self._room_for = key
+        self.note.setText(self._note)
+        margins = self.layout().contentsMargins()
+        taken = margins.left() + margins.right() + WORDS_ROOM + self.button.sizeHint().width() + 6 * self.layout().spacing()
+        room = self.width() - taken - self.dot.width() - (self.percent.sizeHint().width() if busy else 0)
+        if note and self.note.sizeHint().width() + (BAR_SMALL if busy else 0) > room:
+            self.note.setText('')
+        if note:
+            room -= self.note.sizeHint().width()
+        self.bar.setFixedWidth(max(BAR_SMALL, min(BAR_WIDTH, room)))
+
+    def resizeEvent(self, event):                   # noqa: N802
+        super().resizeEvent(event)
+        self._make_room()
 
     def _watch(self, job):
         job.changed.connect(self.refresh)
@@ -483,6 +509,7 @@ class BottomBar(QFrame):
                 self._announce(('message', self._message_serial))
         self.sign.setVisible(self.text.property('role') == 'error' and bool(self.text.text()))
         self._show_button(opened)
+        self._make_room()
 
     def _announce(self, key):
         """Tell a screen reader about a finished job or a new message, once. Progress while a job runs is never

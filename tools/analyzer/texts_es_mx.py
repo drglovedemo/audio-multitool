@@ -142,8 +142,8 @@ TAGS_KEY_STYLE = 'Escribir la tonalidad como'
 TAGS_UNSURE = Plural('Incluir resultados dudosos ({count} canción)', 'Incluir resultados dudosos ({count} canciones)')
 TAGS_UNSURE_TIP = ('Desactivado: no se escribe el BPM o la tonalidad que la lista marca como dudosos. El dato seguro de los '
                    'dos sí se escribe.')
-TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canción)',
-                      'Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canciones)')
+TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canción)',
+                      'Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canciones)')
 TAGS_REPLACE_TIP = 'Desactivado: se queda el BPM o la tonalidad que la canción ya tiene; solo se agrega lo que falta.'
 TAGS_DIFFER_NAME = 'Lo que ahora es distinto en las etiquetas'
 TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'tonalidad {old} → {new}'}
