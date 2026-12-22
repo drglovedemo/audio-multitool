@@ -51,6 +51,12 @@ def _ogg_fallback():
 _ogg_fallback()
 
 
+if os.name == 'nt' and os.environ.get('GITHUB_ACTIONS'):
+    # GitHub's machines switch crash dumps off for the programs they start; tests.yml prints a dump's stack. No boxes (1).
+    import ctypes
+    ctypes.windll.kernel32.SetErrorMode(0x0001)
+
+
 def pytest_addoption(parser):
     parser.addoption('--online', action='store_true', help='also run tests that use the internet')
 
