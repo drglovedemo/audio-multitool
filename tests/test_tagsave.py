@@ -66,3 +66,29 @@ def test_an_app_file_changed_by_another_program_during_the_save_is_not_replaced(
     saved = tagsave.save_song(made, {'title': 'Second'}, guard, log=log.append)
     assert made.read_bytes() == theirs and saved.path != made and not saved.in_place
     assert tags.read_tags(saved.path).fields['title'] == 'Second' and 'changed by another program' in log[0]
+
+
+def test_a_second_copy_of_the_app_that_saved_the_same_song_is_not_undone(sources, guard, monkeypatch):
+    """It also wrote its version on the list, so the list alone does not show that this one is out of date."""
+    made = tagsave.save_song(sources / 'tone.mp3', {'title': 'First'}, guard).path
+    real = tags.write_tags
+
+    def meanwhile(*args, **more):
+        monkeypatch.setattr(tags, 'write_tags', real)
+        tagsave.save_song(made, {'artist': 'From the other window'}, safety.OutputGuard(guard.root))
+        return real(*args, **more)
+
+    monkeypatch.setattr(tags, 'write_tags', meanwhile)
+    saved = tagsave.save_song(made, {'title': 'Second'}, guard)
+    assert saved.path != made and tags.read_tags(made).fields['artist'] == 'From the other window'
+    assert tags.read_tags(saved.path).fields['title'] == 'Second'
+
+
+def test_a_song_whose_tag_may_hold_sound_is_refused(sources, guard, bin_):
+    data = bytearray((sources / 'tone.mp3').read_bytes())
+    data[8] += 60                                       # the tag says it is 7680 bytes longer than it is
+    (sources / 'odd.mp3').write_bytes(data)
+    for to_original in (False, True):
+        with pytest.raises(TagError, match='part of the song may be in there'):
+            tagsave.save_song(sources / 'odd.mp3', {'bpm': '128'}, guard, to_original=to_original)
+    assert (sources / 'odd.mp3').read_bytes() == data and bin_ == []

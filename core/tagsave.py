@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import media, safety, tags, texts
 from .errors import Cancelled, TagError
-from .safety import OutputGuard
+from .safety import ChangedMeanwhile, OutputGuard
 from .tags import KEEP
 
 
@@ -54,16 +54,16 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
         raise TagError(texts.TAGSAVE_GONE.format(name=source.name))
     made_by_app = guard.is_own(source)
 
-    def still_ours() -> bool:
-        if guard.unchanged_since_recorded(source, cancel):
-            return True
+    def not_ours():
         log(f'{source.name} was changed by another program after the app made it, so it is not replaced: '
             f'a new copy is saved in {safety.TAGGED} instead.')
-        return False
 
-    own = made_by_app and not to_original and still_ours()
+    own = made_by_app and not to_original
+    if own and not guard.unchanged_since_recorded(source, cancel):
+        own = False
+        not_ours()
     with guard.workspace(safety.TAGGED) as workspace:
-        if to_original:
+        if to_original or own:              # both replace the file itself, so exactly this version of it
             temp, stamp = guard.copy_original_in(source, workspace, cancel)
         else:
             temp = guard.copy_in(source, workspace, cancel)
@@ -80,16 +80,19 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
             raise TagError(texts.TAGSAVE_AUDIO.format(name=source.name))
         if cancel is not None and cancel.cancelled:
             raise Cancelled()
-        replaced = None
-        own = own and still_ours()          # again: the checks above take a while
+        replaced = target = None
         if own:
-            target = guard.replace_own(temp, source, source=source, kind='tag')
-        elif to_original:
+            try:
+                target = guard.replace_own(temp, source, loaded=stamp.sha256, source=source, kind='tag')
+            except ChangedMeanwhile:        # looked at again right before: the checks above take a while
+                own = False
+                not_ours()
+        if to_original:
             replaced = guard.replace_original(temp, stamp, kind='tag', cancel=cancel)
             target = replaced.path
             if made_by_app:
                 guard.record(target, source=source, kind='tag')     # still the app's file, with its new contents
-        else:
+        elif target is None:
             with publish():
                 target = guard.finalize(temp, guard.folder(safety.TAGGED, *parts), source.name, source=source,
                                         kind='tag', cancel=cancel)

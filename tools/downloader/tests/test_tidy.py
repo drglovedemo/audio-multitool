@@ -166,3 +166,16 @@ def test_the_page_has_the_choice_and_remembers_it(qtbot, isolated_settings, monk
     assert asked == [True, False] and make_tab().tidy.isChecked() is False
     tab.mode_switch.buttons['video'].click()
     assert not tab.tidy.isEnabled()                         # songs only
+
+
+def test_a_song_that_cannot_get_its_tidied_name_keeps_the_old_one(guard, song, monkeypatch):
+    """A virus scanner holds the new file for a moment, and only its name was to change."""
+    path, logged = song('720x720'), []
+
+    def held(self, target):
+        raise PermissionError(13, 'in use', str(self))
+    monkeypatch.setattr(tidy.Path, 'rename', held)
+    info = {'title': 'One: Two', 'uploader': 'Someone'}
+    monkeypatch.setattr(tidy, 'names', lambda info: tidy.Tidied('Someone', 'One', {}, True))
+    assert tidy.tidy_song(path, info, guard, log=logged.append) == path
+    assert path.is_file() and 'in use' in logged[0]

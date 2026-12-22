@@ -85,9 +85,9 @@ def tidy_song(path: Path, info: dict, guard: safety.OutputGuard, *, prefix: str 
     tidied = names(info)
     cover = cover and is_music_video(info)
     target = path.with_name(safety.safe_filename(file_name(tidied, prefix, path.suffix))) if tidied.renamed else path
-    if not (cover or tidied.changes):
-        return path.rename(target)
     try:
+        if not (cover or tidied.changes):
+            return path.rename(target)
         folder = guard.check(path.parent / 'tidy')
         folder.mkdir()
         copy = guard.copy_in(path, folder)

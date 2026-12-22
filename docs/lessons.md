@@ -24,6 +24,8 @@
   never by "the last row" (a batch 3 test did, and failed now and then).
 - **yt-dlp "already downloaded"/archive messages** must be recognized (`_ARCHIVE_SKIP`,
   `_EXISTS`), or rows look like "100%, 0 downloaded" with no explanation.
+- **A fingerprint is only as good as what it leaves out** (v.8.10.0): skipping "the tag" by the size the tag claims hid sound
+  that was written over. What is left out must be proven to be a tag (`core/soundbytes.py`).
 - **MP3 fingerprints** hash the bytes between ID3v2 and ID3v1 rather than ffprobe packets,
   because a cut-off last frame can overlap the ID3v1 tag.
 - **Spotify doesn't show an Explicit badge for local files**, even though the tag is written

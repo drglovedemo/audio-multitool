@@ -382,3 +382,49 @@ def test_the_window_fits_and_only_shows_choices_that_matter(qtbot, in_language, 
     assert not plain.unsure.isVisible() and not plain.replace.isVisible() and not plain.differs.isVisible()
     assert full.unsure.isVisible() and full.replace.isVisible() and full.differs.isVisible() and full.problems.isVisible()
     assert texts.TAGS_ROUNDED in full.notes.text() and '.jpg' in full.problems.text()
+
+
+# ---------- the same last-moment checks as Library & Tags (v.8.10.0) ----------
+
+def test_what_somebody_else_saves_at_that_moment_is_never_lost(sources, guard, monkeypatch, bin_):
+    made = saved([(song(sources / 'tone.mp3'), {'bpm': '120'})], guard)[0].saved.path
+    real = tags.write_tags
+
+    def meanwhile(*args, **more):
+        monkeypatch.setattr(tags, 'write_tags', real)
+        with guard.workspace('Made') as workspace:
+            copy = guard.copy_in(target, workspace)
+            real(copy, guard, {'title': 'Corrected'})
+            target.write_bytes(copy.read_bytes())
+        return real(*args, **more)
+
+    target = made                                       # a file the app made: the edit becomes a new copy
+    monkeypatch.setattr(tags, 'write_tags', meanwhile)
+    [done] = saved([(song(made), {'bpm': '128'})], guard).values()
+    assert done.saved.path != made and tags.read_tags(made).fields['title'] == 'Corrected'
+    assert values(done.saved.path)[0] == '128'
+
+    target = sources / 'tone.flac'                      # the owner's own file: refused, with the reason
+    monkeypatch.setattr(tags, 'write_tags', meanwhile)
+    [problem] = saved([(song(target), {'bpm': '128'})], guard, to_original=True).values()
+    assert isinstance(problem, MultitoolError) and 'changed by another program' in str(problem)
+    assert tags.read_tags(target).fields['title'] == 'Corrected' and values(target)[0] != '128' and bin_ == []
+
+
+def test_a_song_whose_tag_may_hold_sound_is_left_alone(sources, guard, bin_):
+    path = sources / 'odd.mp3'
+    data = bytearray((sources / 'tone.mp3').read_bytes())
+    data[8] += 60
+    path.write_bytes(data)
+    [problem] = saved([(song(path), {'bpm': '128'})], guard, to_original=True).values()
+    assert isinstance(problem, MultitoolError) and 'part of the song may be in there' in str(problem)
+    assert path.read_bytes() == data and bin_ == []
+
+
+def test_a_tag_that_cannot_be_read_survives_the_bpm(sources, guard):
+    path = sources / 'tone.wav'
+    entry = b'IART' + (8).to_bytes(4, 'little') + b'\x83X\x81[\x83p\x81['       # Japanese, in the old encoding
+    data = path.read_bytes() + b'LIST' + (len(entry) + 4).to_bytes(4, 'little') + b'INFO' + entry
+    path.write_bytes(data[:4] + (len(data) - 8).to_bytes(4, 'little') + data[8:])
+    [done] = saved([(song(path), {'bpm': '128'})], guard).values()
+    assert values(done.saved.path)[0] == '128' and entry in done.saved.path.read_bytes()

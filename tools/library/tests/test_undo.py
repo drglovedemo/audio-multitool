@@ -57,6 +57,17 @@ def test_typing_in_one_box_is_one_step_until_it_is_closed():
     assert history.done == []
 
 
+def test_an_edit_after_one_that_was_typed_back_never_joins_an_older_step():
+    history, a, b = History(), song('a'), song('b')
+    edit(history, [a], 'genre', 'Rock', group='genre')
+    history.close()                                                 # another song is selected
+    for text in ('x', '', 'y'):
+        edit(history, [b], 'genre', text, group='genre')
+    assert len(history.done) == 2
+    history.undo()
+    assert (a.current['genre'], b.current['genre']) == ('Rock', '')
+
+
 def test_the_history_is_bounded_in_steps_and_in_pictures():
     history, a = History(steps=3, room=5000), song('a')
     for number in range(10):

@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import proc, texts
+from . import proc, soundbytes, texts
 from .errors import MediaError
 from .safety import WORKSPACE_PREFIX
 
@@ -68,12 +68,30 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
+class Places:
+    """Files (with something about each) found again by their place, also when it is written with other capitals."""
+
+    def __init__(self, files=()):
+        self._alike: dict[str, list[tuple]] = {}
+        for path, value in files:
+            self.add(path, value)
+
+    def add(self, path, value=True):
+        self._alike.setdefault(str(path).casefold(), []).append((path, value))
+
+    def get(self, path):
+        return next((value for other, value in self._alike.get(str(path).casefold(), ()) if _same_file(path, other)), None)
+
+    def __contains__(self, path) -> bool:
+        return self.get(path) is not None
+
+
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:
     """Files as given, plus media files inside folders (recursively).
 
     If supplied, ``folder_of`` records which added folder supplied each resolved file.
     """
-    files, skipped, seen = [], [], {}
+    files, skipped, seen = [], [], Places()
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
@@ -84,9 +102,8 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
             skipped.append(texts.MEDIA_NOT_FOUND.format(name=path.name))
             continue
         for resolved in found:
-            alike = seen.setdefault(str(resolved).casefold(), [])
-            if not any(_same_file(resolved, other) for other in alike):
-                alike.append(resolved)
+            if resolved not in seen:
+                seen.add(resolved)
                 files.append(resolved)
                 if folder_of is not None and folder is not None:
                     folder_of[resolved] = folder
@@ -223,12 +240,12 @@ _PACKET = re.compile(r'^[^,\n]*,SHA256:[0-9a-fA-F]{64}', re.M)
 
 
 def packet_fingerprint(path, cancel=None) -> str:
-    """SHA-256 over every compressed audio packet (data hash + duration), in order.
+    """SHA-256 over every compressed audio packet of every audio track (data hash + duration), in order.
 
     Two files with the same fingerprint contain exactly the same audio, whatever
     their tags. Used to prove tag edits never touched the audio.
     """
-    result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a:0', '-show_packets',
+    result = proc.run([proc.exe('ffprobe'), '-v', 'error', '-select_streams', 'a', '-show_packets',
                        '-show_entries', 'packet=data_hash,duration', '-show_data_hash', 'sha256',
                        '-of', 'csv=p=0', str(path)], cancel=cancel, check=False)
     if result.returncode:
@@ -285,37 +302,11 @@ def _after_id3(handle) -> int:
         start += 10 + length + (10 if header[5] & 0x10 else 0)
 
 
-def _mp3_audio_region(path) -> tuple[int, int]:
-    """Byte range of an MP3's audio: after leading ID3v2 tag(s), before a trailing ID3v1 tag."""
-    start, end = 0, Path(path).stat().st_size
-    with open(path, 'rb') as handle:
-        start = _after_id3(handle)
-        if end - start >= 128:
-            handle.seek(end - 128)
-            if handle.read(3) == b'TAG':
-                end -= 128
-    return start, max(start, end)
-
-
 def ape_region(path) -> tuple[int, int] | None:
-    """Byte range of an MP3's APEv2 tag (at the end, before ID3v1 and Lyrics3), or None. v.8.10.0"""
-    start, end = _mp3_audio_region(path)
-    with open(path, 'rb') as handle:
-        def at(position, count):
-            if position < start:
-                return b''
-            handle.seek(position)
-            return handle.read(count)
-        if at(end - 9, 9) == b'LYRICS200' and at(end - 15, 6).isdigit():
-            end -= 15 + int(at(end - 15, 6))
-        footer = at(end - 32, 32)
-        if len(footer) < 32 or footer[:8] != b'APETAGEX':
-            return None
-        size, flags = int.from_bytes(footer[12:16], 'little'), int.from_bytes(footer[20:24], 'little')
-        first = end - size                          # the size counts the footer, not the header
-        if flags >> 31 and at(first - 32, 8) == b'APETAGEX':
-            first -= 32
-        return (first, end) if size >= 32 and first >= start else None
+    """Byte range of an MP3's APEv2 tag (at the end, before ID3v1 and Lyrics3), or None: there is none, or it cannot be
+    told from the sound (``soundbytes``). v.8.10.0"""
+    found = soundbytes.layout(path)
+    return found.ape if found is not None else None
 
 
 def container(path) -> str | None:
@@ -351,27 +342,14 @@ def container(path) -> str | None:
 def audio_fingerprint(path, cancel=None) -> str:
     """Proof that a file's audio is unchanged, whatever happened to its tags.
 
-    MP3: SHA-256 of the exact audio bytes between the ID3v2 and ID3v1 tags, without an
-    APEv2 tag (a cut-off last frame can overlap ID3v1, which ffprobe would count as audio).
-    Everything else: the compressed packet fingerprint. The contents decide which, not the name.
+    MP3: SHA-256 of the exact bytes that are not certainly a tag (a cut-off last frame can overlap ID3v1, which ffprobe
+    would count as audio). Everything else: the compressed packet fingerprint, and for AAC, FLAC, WAV, AIFF and WavPack
+    those bytes as well: ffprobe skips whatever a damaged tag claims to be (``soundbytes``, v.8.10.0). The contents
+    decide which, not the name.
     """
     kind = container(path)
-    if kind != 'mp3' and (kind is not None or Path(path).suffix.lower() != '.mp3'):
-        return 'packets:' + packet_fingerprint(path, cancel)
-    start, end = _mp3_audio_region(path)
-    ape = ape_region(path) or (end, end)
-    digest = hashlib.sha256()
-    with open(path, 'rb') as handle:
-        for first, last in ((start, ape[0]), (ape[1], end)):
-            handle.seek(first)
-            remaining = last - first
-            while remaining > 0:
-                if cancel is not None and cancel.cancelled:
-                    from .errors import Cancelled
-                    raise Cancelled()
-                block = handle.read(min(remaining, 1024 * 1024))
-                if not block:
-                    break
-                digest.update(block)
-                remaining -= len(block)
-    return 'mp3bytes:' + digest.hexdigest()
+    found = soundbytes.layout(path)
+    if found is not None and (kind == 'mp3' or kind is None and Path(path).suffix.lower() == '.mp3'):
+        return 'mp3bytes:' + soundbytes.digest(path, found, cancel)
+    packets = 'packets:' + packet_fingerprint(path, cancel)
+    return packets if found is None else packets + ':' + soundbytes.digest(path, found, cancel)

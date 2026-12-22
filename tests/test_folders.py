@@ -299,3 +299,16 @@ def test_player_import_keeps_nested_albums_and_removes_only_selected_branch(qtbo
     player.remove_selected()
     assert [track.path for track in player.queue.tracks] == [root / name for name in names[1:]]
     assert player.table.groups()[0].text(0) == 'Music  ·  2 songs'
+
+
+def test_a_listed_file_is_found_by_its_place_not_by_letters_that_look_alike(tmp_path):
+    for name in ('Masse.mp3', 'Maße.mp3'):
+        (tmp_path / name).write_bytes(b'x')
+    listed = media.Places([(tmp_path / 'Masse.mp3', 'first')])
+    assert listed.get(tmp_path / 'Masse.mp3') == 'first' and tmp_path / 'Masse.mp3' in listed
+    assert listed.get(tmp_path / 'Maße.mp3') is None and tmp_path / 'Maße.mp3' not in listed
+    listed.add(tmp_path / 'Maße.mp3', 'second')
+    assert (listed.get(tmp_path / 'Maße.mp3'), listed.get(tmp_path / 'Masse.mp3')) == ('second', 'first')
+    if (tmp_path / 'MASSE.mp3').exists():               # a drive that does not tell capitals apart
+        assert listed.get(tmp_path / 'MASSE.mp3') == 'first'
+    assert media.Places([(tmp_path / 'gone.mp3', 1)]).get(tmp_path / 'gone.mp3') == 1

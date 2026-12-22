@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import os
+import queue
 import re
 import struct
 import threading
@@ -589,13 +590,13 @@ class OutputParser:
         elif line.startswith('MT_FILE '):
             path = self._json(line)
             item = self._item()
+            self.current = None                 # what comes from now on is about another song
             if isinstance(path, str) and path:
                 if self.save is not None:
                     self.save(item, Path(path))
                 else:
                     self._saved(item, Path(path))
                 self.on_update(item)
-            self.current = None
         else:
             if place := _ITEM_OF.search(line):
                 self.place = self._playlist_place(int(place[1]), int(place[2]))
@@ -633,7 +634,8 @@ class OutputParser:
             message = friendly_error(line)
             self.result.errors.append(message)
             item = self.current
-            if item is None or item.status in (texts.STATUS_DONE,):
+            other = item is not None and self._about_another(line, item)
+            if item is None or item.status in (texts.STATUS_DONE,) or other:
                 subject = self._error_subject(line)
                 item = Item(id=subject, title=subject, status=texts.STATUS_FAILED, **self.place)
                 self.result.items.append(item)
@@ -641,13 +643,20 @@ class OutputParser:
             item.error = message
             item.progress = 0.0
             self.on_update(item)
-            self.current = None
+            if not other:
+                self.current = None
 
     def _saved(self, item: Item, path: Path):
         item.file = str(path)
         item.status = texts.STATUS_DONE
         item.progress = 100.0
         self.result.files.append(path)
+
+    @staticmethod
+    def _about_another(line: str, item: Item) -> bool:
+        """Does the error name a song (``[youtube] ID:``) that is certainly not this one?"""
+        named = re.match(r'ERROR:\s*\[[^\]]+\]\s*([^:\s]+):', line)
+        return bool(named and item.id and item.id not in named[1] and named[1] not in item.id)
 
     @staticmethod
     def _error_subject(line: str) -> str:
@@ -713,6 +722,39 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
     return result
 
 
+@contextmanager
+def _in_order(parser: OutputParser):
+    """(on_stdout, on_stderr) for ``proc.stream``: a helper thread hands the lines to ``parser`` one by one, in the order
+    they came. yt-dlp goes on while a finished song is tidied and saved, and an error it reports meanwhile is about a
+    later song. At the end (also after Cancel) every line that came is dealt with first: a finished song is saved."""
+    lines, faults = queue.SimpleQueue(), []
+
+    def work():
+        while (entry := lines.get()) is not None:
+            if faults:
+                continue
+            handle, line = entry
+            try:
+                handle(line)
+            except BaseException as error:      # raised again below, in the download's own thread
+                faults.append(error)
+
+    def on_stdout(line):
+        if faults:                              # stops yt-dlp
+            raise faults[0]
+        lines.put((parser.stdout, line))
+
+    helper = threading.Thread(target=work, name='yt-dlp output', daemon=True)
+    helper.start()
+    try:
+        yield on_stdout, lambda line: lines.put((parser.stderr, line))
+    finally:
+        lines.put(None)
+        helper.join()
+    if faults:
+        raise faults[0]
+
+
 def _in_playlist_order(result: Result):
     """Parts end in any order; Play and Send to Library take the songs as the playlist has them."""
     number = {item.file: item.playlist_index for item in result.items if item.file and item.playlist_index}
@@ -766,8 +808,8 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
         try:
-            with SLOTS.use(cancel):
-                result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+            with SLOTS.use(cancel), _in_order(parser) as (on_stdout, on_stderr):
+                result.exit_code = proc.stream(args, on_stdout=on_stdout, on_stderr=on_stderr, cancel=cancel)
         except Cancelled:
             raise Stopped(result) from None
     return result
@@ -1223,7 +1265,7 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
     (tags as asked, the cover there, the audio untouched) and only then swapped in."""
     path = guard.check(path)
     with guard.workspace(safety.ALBUMS) as workspace:
-        temp = guard.copy_in(path, workspace, cancel)
+        temp, stamp = guard.copy_original_in(path, workspace, cancel)
         before = tags.read_tags(temp)
         audio_before = media.audio_fingerprint(temp, cancel)
         after = tags.write_tags(temp, guard, changes, cover=tags.KEEP if cover is None else cover)
@@ -1237,7 +1279,7 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
             raise TagError(texts.AUDIO_CHANGED)
         if cancel is not None:
             cancel.check()
-        guard.replace_own(temp, path, source=source, kind='album')
+        guard.replace_own(temp, path, loaded=stamp.sha256, source=source, kind='album')
     return after
 
 

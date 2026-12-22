@@ -545,6 +545,23 @@ def test_own_file_changed_by_another_program_is_not_replaced(sources, guard):
     assert len(log) == 1 and 'changed by another program' in log[0]
 
 
+def test_a_change_by_another_program_during_the_save_is_not_overwritten(sources, guard, monkeypatch):
+    first = logic.save_track(track(sources / 'tone.mp3', title='Mine'), guard)
+    mine = track(first.path, genre='Rock')
+    real = media.audio_fingerprint
+
+    def meanwhile(path, cancel=None):
+        monkeypatch.setattr(media, 'audio_fingerprint', real)
+        other = id3.ID3(str(first.path))
+        other.add(id3.TIT2(encoding=3, text=['Corrected']))
+        other.save()
+        return real(path, cancel)
+    monkeypatch.setattr(media, 'audio_fingerprint', meanwhile)
+    copy = logic.save_track(mine, guard)                          # the edit goes into a copy of its own
+    assert not copy.in_place and copy.path != first.path and copy.fields['genre'] == 'Rock'
+    assert tags.read_tags(first.path).fields['title'] == 'Corrected'
+
+
 # ---------- V3.2: tags outside the app's fields are listed, not copied ----------
 
 EXTRA = {'lyrics': 'la la la', 'composer': 'Someone', 'REPLAYGAIN_TRACK_GAIN': '-3.2 dB'}

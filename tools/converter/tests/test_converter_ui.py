@@ -199,3 +199,12 @@ def test_a_long_error_is_readable_in_details_without_hovering(qtbot, tab, source
     assert dialog.summary.text().startswith('tone.wav: Failed')
     assert isinstance(dialog, details.DetailsDialog)
     dialog.close()
+
+
+def test_files_with_names_that_only_look_alike_are_both_listed(qtbot, tab, sources):
+    pair = [sources / 'Masse.mp3', sources / 'Maße.mp3']
+    for path in pair:
+        path.write_bytes((sources / 'tone.mp3').read_bytes())
+        tab.load([path])
+        wait(qtbot, tab)
+    assert [i.path for i in tab.items] == pair

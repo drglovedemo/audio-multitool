@@ -396,7 +396,7 @@ def with_info(source, target, *entries):
     sound = data[data.index(b'data'):]
     body = b'INFO'
     for name, text in entries:
-        raw = text.encode() + b'\0'
+        raw = (text if isinstance(text, bytes) else text.encode()) + b'\0'
         body += name + len(raw).to_bytes(4, 'little') + raw + b'\0' * (len(raw) & 1)
     rest = b'WAVE' + data[start:end] + b'LIST' + len(body).to_bytes(4, 'little') + body + sound
     target.write_bytes(b'RIFF' + len(rest).to_bytes(4, 'little') + rest)
@@ -451,6 +451,96 @@ def test_a_second_aiff_note_stays(sources, guard):
         assert tags.write_tags(path, guard, {'title': title}).fields == {**before, 'title': title}
     assert path.read_bytes().count(b'second') == 1 and media.audio_fingerprint(path) == prints
     assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
+
+
+# Old programs wrote these chunks in the computer's own language. What cannot be read for sure is never removed.
+JAPANESE = 'スーパースター'.encode('shift_jis')           # not cp1252 either: shown as nothing
+RUSSIAN = 'Привет'.encode('cp1251')                     # read as cp1252, it is shown garbled
+
+
+@pytest.mark.parametrize('raw, shown', [(JAPANESE, ''), (RUSSIAN, 'Ïðèâåò'), ('Łódź ťuk'.encode('cp1250'), '')])
+@pytest.mark.parametrize('fmt', ['wav', 'aiff'])
+def test_old_text_in_another_alphabet_stays_when_something_else_is_edited(sources, guard, tmp_path, fmt, raw, shown):
+    if fmt == 'wav':
+        path = in_output(guard, with_info(sources / 'tone.wav', tmp_path / 'old.wav', (b'INAM', raw), (b'IART', 'Band')))
+    else:
+        path = in_output(guard, sources / 'tone.aiff')
+        chunk = b'NAME' + len(raw).to_bytes(4, 'big') + raw + b'\0' * (len(raw) & 1)
+        data = path.read_bytes()
+        data = data[:12] + chunk + data[12:]
+        path.write_bytes(data[:4] + (len(data) - 8).to_bytes(4, 'big') + data[8:])
+    prints = media.audio_fingerprint(path)
+    assert tags.read_tags(path).fields['title'] == shown
+    for artist in ('One', 'Two'):
+        after = tags.write_tags(path, guard, {'artist': artist})
+        assert (after.fields['title'], after.fields['artist']) == (shown, artist)
+        assert raw in path.read_bytes()
+    assert tags.write_tags(path, guard, {'title': 'Typed'}).fields['title'] == 'Typed'
+    assert (raw in path.read_bytes()) == (not shown)            # the owner never saw it: not removed either
+    tags.write_tags(path, guard, clear_all=True)
+    assert raw not in path.read_bytes() and media.audio_fingerprint(path) == prints
+
+
+def test_a_second_note_the_owner_never_saw_stays_when_the_first_is_edited(sources, guard):
+    path = in_output(guard, sources / 'tone.aiff')
+    data = path.read_bytes()
+    notes = b''.join(b'ANNO' + len(text).to_bytes(4, 'big') + text for text in (b'first ', b'second'))
+    path.write_bytes(data[:4] + (len(data) - 8 + len(notes)).to_bytes(4, 'big') + data[8:12] + notes + data[12:])
+    assert tags.write_tags(path, guard, {'comment': 'mine'}).fields['comment'] == 'mine'
+    assert b'second' in path.read_bytes() and b'first ' not in path.read_bytes()
+
+
+def test_a_damaged_old_text_chunk_loses_nothing(sources, guard, tmp_path):
+    """An entry whose size is too large covers the ones behind it."""
+    made = with_info(sources / 'tone.wav', tmp_path / 'old.wav', (b'INAM', 'Song'), (b'ICOP', '(c) me'), (b'IENG', 'engineer'))
+    data = made.read_bytes()
+    at = data.index(b'INAM') + 4
+    made.write_bytes(data[:at] + (len('Song') + 1 + 20).to_bytes(4, 'little') + data[at + 4:])
+    path = in_output(guard, made)
+    assert tags.write_tags(path, guard, {'artist': 'New'}).fields['title'] == 'Song'
+    assert b'(c) me' in path.read_bytes() and b'engineer' in path.read_bytes()
+
+
+@pytest.mark.parametrize('version', [3, 4])
+def test_an_id3_frame_that_cannot_be_read_stays(sources, guard, version):
+    """The title says it is Unicode and is not: it is shown as nothing, and was gone after any edit."""
+    old, odd = (('12345678'.encode('utf-16-le'), b'\0\xd8' * 8) if version == 3 else (b'12345678', b'M\xfcller\xfc!'))
+    path = in_output(guard, sources / 'tone.mp3')
+    id3_tag(path, id3.TPE1(encoding=3, text=['Band']), id3.TIT2(encoding=3, text=['12345678']), version=version)
+    path.write_bytes(path.read_bytes().replace(old, odd))
+    prints = media.audio_fingerprint(path)
+    assert tags.read_tags(path).fields['title'] == ''
+    for album in ('One', 'Two'):
+        assert tags.write_tags(path, guard, {'album': album}).fields['album'] == album
+        assert odd in path.read_bytes()
+    assert tags.write_tags(path, guard, {'title': 'Typed'}).fields['title'] == 'Typed'
+    assert odd not in path.read_bytes() and media.audio_fingerprint(path) == prints
+
+
+@pytest.mark.parametrize('fmt', ['flac', 'ogg', 'opus'])
+def test_vorbis_text_that_is_not_unicode_is_never_overwritten(sources, guard, fmt):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    file = mutagen.File(path)
+    file.tags['COMPOSER'], file.tags['TITLE'] = 'Already \ufffd', '12345678'
+    file.save()
+    assert tags.write_tags(path, guard, {'album': 'Fine'}).fields['album'] == 'Fine'    # that sign was really in there
+    data = path.read_bytes()
+    page = data.rindex(b'OggS', 0, data.index(b'12345678')) if fmt != 'flac' else None
+    data = data.replace(b'12345678', b'M\xfcller\xfc!')
+    if page is not None:                                        # an Ogg page has a checksum over itself
+        size = 27 + data[page + 26] + sum(data[page + 27:page + 27 + data[page + 26]])
+        block = data[page:page + 22] + b'\0' * 4 + data[page + 26:page + size]
+        check = 0
+        for byte in block:
+            check ^= byte << 24
+            for _ in range(8):
+                check = (check << 1 ^ (0x04C11DB7 if check & 0x80000000 else 0)) & 0xFFFFFFFF
+        data = data[:page] + block[:22] + check.to_bytes(4, 'little') + block[26:] + data[page + size:]
+    path.write_bytes(data)
+    with pytest.raises(TagError, match='title'):
+        tags.write_tags(path, guard, {'album': 'New'})
+    assert path.read_bytes() == data
+    assert tags.write_tags(path, guard, {'title': 'Müller'}).fields['title'] == 'Müller'
 
 
 # ---------- APEv2 tags in MP3 (core-12, LIBRARY-11) ----------
