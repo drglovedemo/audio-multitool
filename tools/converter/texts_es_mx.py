@@ -12,14 +12,14 @@ DESCRIPTION = ('Convierte audio (o el audio de un video) a MP3, AAC, FLAC, WAV, 
 ADD_FILES = 'Agregar archivos…'
 ADD_FOLDER = 'Agregar carpeta…'
 REMOVE = 'Quitar'
-REMOVE_TIP = 'Quita de la lista los archivos seleccionados.'
+REMOVE_TIP = 'Quita de la lista los archivos seleccionados (tecla Supr). No se borra nada.'
 CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 CAPABILITIES = 'Capacidades'
-CAPABILITIES_TIP = 'Todos los codificadores de audio y contenedores que ofrece tu FFmpeg.'
+CAPABILITIES_TIP = 'Todos los formatos de audio que tu FFmpeg puede escribir y leer.'
 
 # ----- the list -----
-COLUMNS = ('Archivo de origen', 'Flujo de audio', 'Estado / salida')
+COLUMNS = ('Archivo de origen', 'Sonido', 'Estado / salida')
 LIST_NAME = 'Archivos por convertir'
 EMPTY_HINT = 'Agrega archivos de audio o video para convertir, o suéltalos en esta ventana.'
 ADD_FILES_TITLE = 'Agregar archivos de audio o video'
@@ -28,6 +28,12 @@ ADD_FOLDER_TITLE = 'Agregar los archivos de audio de esta carpeta (y sus subcarp
 STREAM_PROMPT = 'Este archivo tiene varios flujos de audio. Convertir:'
 STREAM_NAME = 'Flujo de audio por convertir'
 STREAM_MORE = '  (+{count} más)'
+STREAM_NUMBER = 'Flujo {number}'
+STREAM_UNKNOWN = 'formato desconocido'
+STREAM_CHANNELS = {1: 'mono', 2: 'estéreo'}
+STREAM_CHANNELS_MORE = '{count} canales'
+STREAM_BITS = '{bits} bits'
+STREAM_FLOAT = '{bits} bits flotante'
 
 # ----- the format strip -----
 FORMAT_NAME = 'Formato de salida'
@@ -113,18 +119,18 @@ ADD_TO_QUEUE = 'Agregar a la cola'
 # ----- FFmpeg -----
 JOB_CHECK = 'Revisar los codificadores de FFmpeg'
 FFMPEG_NOT_CHECKED = ('No se pudo revisar FFmpeg. Pon su ruta en Configuración y presiona Revisar FFmpeg otra vez.')
-CAPABILITIES_TITLE = 'Capacidades de FFmpeg instalado'
+CAPABILITIES_TITLE = 'Lo que puede hacer tu FFmpeg'
+CAPABILITIES_NOTE = 'Todos los formatos que el FFmpeg de esta computadora puede escribir y leer. Solo hace falta para la opción Avanzado.'
 CAPABILITIES_AGAIN_TIP = 'Úsalo después de cambiar las rutas de los programas en Configuración.'
-CAPS_ENCODERS = 'Codificadores de audio'
+CAPS_ENCODERS = 'Codificadores de audio (lo que puede escribir)'
 CAPS_CONTAINERS = 'Contenedores de archivo (no todos aceptan todos los códecs)'
-CAPS_DECODERS = 'Decodificadores instalados'
+CAPS_DECODERS = 'Decodificadores de audio (lo que puede leer)'
 
 # ----- adding files -----
 JOB_INSPECT = Plural('Revisar {count} elemento', 'Revisar {count} elementos')
 INSPECTED = 'Revisados {done} de {total}'
 ADDED_FILES = Plural('Se agregó {count} archivo', 'Se agregaron {count} archivos')
 IN_LIST = ' {count} en la lista.'
-SKIPPED_TITLE = 'Archivos omitidos'
 NO_AUDIO = '{name} no tiene flujo de audio.'
 SKIP_NOT_FOUND = '{name} (no encontrado)'
 

@@ -6,13 +6,15 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import threading
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import media, parallel, safety, settings
-from core.encode import BITRATE, BITRATE_RANGE, PRESETS, QUALITY, EncodeSettings, Engine
+from core.encode import (BITRATE, BITRATE_RANGE, PRESETS, QUALITY, EncodeSettings, Engine, bit_depth,
+                         is_lossless)
 from core.errors import Cancelled, ConversionError, MultitoolError, explain
 from core.safety import OutputGuard
 
@@ -253,14 +255,30 @@ class Item:
     made_folders: bool = False      # whether ``output`` was made with "Keep album folders"
 
 
-def describe(stream: dict) -> str:
-    depth = stream.get('bits_per_raw_sample') or stream.get('sample_fmt') or '?'
+CODEC_NAMES = {'opus': 'Opus', 'vorbis': 'Vorbis', 'wavpack': 'WavPack', 'wmav1': 'WMA', 'wmav2': 'WMA', 'wmapro': 'WMA Pro',
+               'wmalossless': 'WMA Lossless', 'ape': "Monkey's Audio", 'ac3': 'AC-3', 'eac3': 'E-AC-3', 'truehd': 'TrueHD'}
+
+
+def describe(stream: dict, number: int | None = None) -> str:
+    """An audio stream in plain words: "FLAC · 44.1 kHz · stereo · 16-bit" (a lossy one has no bit depth of its own).
+    ``number``: said first ("Stream 2"), for a file with several."""
+    codec = stream.get('codec_name') or ''
+    name = CODEC_NAMES.get(codec) or ('PCM' if codec.startswith('pcm_') else 'DSD' if codec.startswith('dsd_')
+                                      else codec.upper())
+    parts = [texts.STREAM_NUMBER.format(number=number) if number else '', name or texts.STREAM_UNKNOWN]
+    if str(stream.get('sample_rate') or '').isdigit():
+        parts.append(f'{int(stream["sample_rate"]) / 1000:g} kHz')
+    if channels := stream.get('channels'):
+        parts.append({6: '5.1', 8: '7.1'}.get(channels) or texts.STREAM_CHANNELS.get(channels)
+                     or texts.STREAM_CHANNELS_MORE.format(count=channels))
+    depth = bit_depth(stream) if is_lossless(codec) else None
+    if depth and depth > 1:                                     # (DSD has 1 bit: its name says it)
+        parts.append((texts.STREAM_FLOAT if (stream.get('sample_fmt') or '').startswith(('flt', 'dbl')) else
+                      texts.STREAM_BITS).format(bits=depth))
     language = (stream.get('tags') or {}).get('language', '')
-    parts = [f'#{stream["index"]}: {stream.get("codec_name", "?")}', f'{stream.get("sample_rate", "?")} Hz',
-             f'{stream.get("channels", "?")} ch', str(depth)]
     if language and language != 'und':
         parts.append(language)
-    return ' • '.join(parts)
+    return ' · '.join(filter(None, parts))
 
 
 def inspect(path) -> Item:
@@ -413,7 +431,9 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
 
 
 def capabilities_text(engine: Engine) -> str:
+    decoders = re.findall(r'^\s*A[.A-Z]{5}\s+(?!=)(\S+)\s+(.+)$', engine.decoders, re.M)      # the audio ones
     return (texts.CAPS_ENCODERS + '\n' + '\n'.join(f'  {k}: {v}' for k, v in sorted(engine.encoders.items()))
             + '\n\n' + texts.CAPS_CONTAINERS + '\n'
             + '\n'.join(f'  {k}: {v}' for k, v in sorted(engine.muxers.items()))
-            + '\n\n' + texts.CAPS_DECODERS + '\n' + engine.decoders)
+            + '\n\n' + texts.CAPS_DECODERS + '\n'
+            + '\n'.join(f'  {name}: {what}' for name, what in sorted(decoders)))

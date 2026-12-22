@@ -87,7 +87,10 @@ audio-multitool/
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
 │   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
+│   ├── intake.py            Messages around adding files: cancelled, failed, files left out
+│   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
+│   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
 │   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)
@@ -114,7 +117,7 @@ audio-multitool/
 │   │                        recovery.py (unsaved edits kept in case of a crash), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),

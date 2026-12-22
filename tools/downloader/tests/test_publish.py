@@ -158,14 +158,17 @@ def test_a_song_that_could_not_be_saved_has_failed_and_is_not_in_the_history(gua
 
 
 def test_a_song_saved_but_not_listed_is_not_a_failure(guard, two_songs, monkeypatch):
-    def damaged(*args, **kw):
-        raise FileProblem('The list is damaged.')
-    monkeypatch.setattr(safety.OutputGuard, '_save_list', damaged)
-    logged = []
-    monkeypatch.setattr(safety, 'note', logged.append)      # (the guard itself sees to this since the file safety round)
+    """The list cannot be changed just now (locked, drive full): the song is saved all the same, and listed later."""
+    saving = safety.OutputGuard._save_list
+
+    def locked(*args, **kw):
+        raise FileProblem('The list is locked.')
+    monkeypatch.setattr(safety.OutputGuard, '_save_list', locked)
     result = logic.download(logic.Request(LIVE_A), guard)
     assert [p.name for p in result.files] == ['Channel - Live Set.m4a'] and not result.errors
-    assert any('will be added to it later' in line for line in logged)
+    monkeypatch.setattr(safety.OutputGuard, '_save_list', saving)
+    listed = safety.OutputGuard(guard.root)
+    assert listed.is_own(result.files[0])
 
 
 def test_a_playlist_with_two_songs_of_one_name_and_one_listed_twice(guard, monkeypatch, sounds):

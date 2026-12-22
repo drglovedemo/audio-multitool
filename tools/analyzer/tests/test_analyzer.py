@@ -118,18 +118,18 @@ def test_a_long_mix_is_heard_at_several_places(tmp_path, synth, monkeypatch):
     samples, places = logic.decode(path)
     assert len(samples) == 40 * synth.RATE and places == 5        # never more in memory than a long file's start was
 
-    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 0.0)      # its length is unknown: the start, as before
+    monkeypatch.setattr(logic, 'song_length', lambda path, cancel=None: 0.0)      # its length is unknown: the start, as before
     result = logic.analyze(path)
     assert (result.bpm, result.places, result.partial) == (120.0, 0, True)
-    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 9000.0)   # shorter than it says: the start, too
+    monkeypatch.setattr(logic, 'song_length', lambda path, cancel=None: 9000.0)   # shorter than it says: the start, too
     assert logic.analyze(path).places == 0
 
 
 def test_the_length_of_a_file_is_known_before_it_is_read(library, fixture_dir, monkeypatch):
     asked = []
     monkeypatch.setattr(logic.media, 'probe', lambda path, **_: asked.append(path) or {'format': {'duration': '7'}})
-    assert logic._length(library / 'e major 110.mp3') == pytest.approx(20, abs=0.2) and not asked     # every song: fast
-    assert logic._length(fixture_dir / 'red.jpg') == 7 and len(asked) == 1
+    assert logic.song_length(library / 'e major 110.mp3') == pytest.approx(20, abs=0.2) and not asked     # every song: fast
+    assert logic.song_length(fixture_dir / 'red.jpg') == 7 and len(asked) == 1
 
 
 def test_cancel(tmp_path, synth):
