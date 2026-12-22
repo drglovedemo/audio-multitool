@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from core import links, motion, safety, theme
+from core import links, motion, proc, programs, safety, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, any_file_problem, explain
@@ -121,6 +121,7 @@ class DownloaderTab(QWidget):
         self._keep_timer.setSingleShot(True)
         self._keep_timer.setInterval(KEEP_LINKS_MS)
         self._keep_timer.timeout.connect(self._keep_links)
+        self._hint_ytdlp = True                           # an old yt-dlp is mentioned after a failure (until updated)
         self._next: list[int] = []                        # links for which the running job was just too late
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
@@ -212,6 +213,9 @@ class DownloaderTab(QWidget):
         self.left_over = Notice(self.continue_left_over, texts.LEFT_OVER_CONTINUE, texts.LEFT_OVER_CONTINUE_TIP,
                                 'downloader', self.forget_left_over, texts.LEFT_OVER_FORGET, texts.LEFT_OVER_FORGET_TIP)
         layout.addWidget(self.left_over)
+        self.old_ytdlp = Notice(self.update_ytdlp, texts.UPDATE_YTDLP, texts.UPDATE_YTDLP_TIP, 'refresh',
+                                self._stop_ytdlp_hint, texts.NOT_NOW, texts.OLD_YTDLP_NOT_NOW_TIP)
+        layout.addWidget(self.old_ytdlp)
 
         self.table = QTableWidget(0, len(texts.COLUMNS) + 1)
         self.url_rows = rows.RowMap(self.table, lambda index: index, own=True)          # url index -> table row
@@ -810,6 +814,9 @@ class DownloaderTab(QWidget):
             text += f' {self.job.error.splitlines()[0]}'
         if counts['failed'] or state == 'Failed':
             text += texts.RIGHT_CLICK_FOR_DETAILS
+            errors = [error for index in self.run_links if index in self.results for error in self.results[index].errors]
+            if self._hint_ytdlp and logic.update_may_help(errors):
+                self._look_at_ytdlp()
         self._say(text, error=bool(counts['failed'] or state == 'Failed') and not counts['saved'])
 
     def _mark_cancelled(self):
@@ -1118,17 +1125,52 @@ class DownloaderTab(QWidget):
             if refusal:
                 self._say(refusal, error=True)
 
+    # ----- an old yt-dlp (its version is a date) -----
+    def _look_at_ytdlp(self):
+        """After a failed download: when yt-dlp is old, say so. Its version is asked for only when none was noted."""
+        version = programs.seen_version('yt-dlp')
+        if version is not None:
+            self._mention_old_ytdlp(version)
+            return
+
+        def done(found):
+            if found:
+                programs.note_version('yt-dlp', found)
+                self._mention_old_ytdlp(found)
+        if programs.find('yt-dlp') is not None:
+            self.ctx.jobs.submit(texts.JOB_YTDLP_AGE, 'Download', lambda job: proc.version('yt-dlp'), on_done=done,
+                                 on_failed=self.ctx.log, ask_before_close=False)
+
+    def _mention_old_ytdlp(self, version: str):
+        days = programs.age_days(version)
+        if self._hint_ytdlp and days is not None and days >= programs.OLD_DAYS:
+            self.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(days)), version)
+
+    def _stop_ytdlp_hint(self):
+        self._hint_ytdlp = False
+        self.old_ytdlp.say('')
+
     def update_ytdlp(self):
+        if self.running:            # its files cannot be replaced while it works
+            self._say(texts.WAIT_FOR_DOWNLOADS)
+            return
+        self.old_ytdlp.do_button.setEnabled(False)
+
         def work(job):
             job.report(None, texts.UPDATING_YTDLP)
             return logic.update_ytdlp(log=job.log, cancel=job.token)
 
         def done(message):
-            if message:
+            self.old_ytdlp.do_button.setEnabled(True)
+            if message:                     # (None after Cancel)
+                self._stop_ytdlp_hint()
                 self._say(texts.YTDLP_SAYS.format(message=message))
 
-        self.ctx.jobs.submit(texts.JOB_UPDATE_YTDLP, 'Download', work, on_done=done,
-                             on_failed=lambda error: self._say(error, error=True))
+        def failed(error):
+            self.old_ytdlp.do_button.setEnabled(True)
+            self._say(error, error=True)
+
+        self.ctx.jobs.submit(texts.JOB_UPDATE_YTDLP, 'Download', work, on_done=done, on_failed=failed)
 
     def can_close(self) -> bool:
         return True

@@ -136,6 +136,11 @@ LEFT_OVER_COVER = 'The album cover you had chosen was not kept: add it in Librar
 AGAIN_CONTINUE_LEFT_MSG = 'Going on with the unfinished links…'
 LINKS_NOT_KEPT = 'Download: the unfinished links could not be written to their file: {reason}'
 
+# ----- an old yt-dlp, mentioned after a failed download -----
+OLD_YTDLP = 'yt-dlp, the program that downloads, is {age}. An update may solve what just failed.'
+NOT_NOW = 'Not now'
+OLD_YTDLP_NOT_NOW_TIP = 'Do not mention it again until the app is started the next time.'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
 MSG_DOWNLOADING = 'Downloading…'
@@ -152,6 +157,7 @@ MSG_ALBUM = 'Downloading the album “{name}”…'
 JOB_ARTWORK = Plural('Artwork for {count} link', 'Artwork for {count} links')
 MSG_ARTWORK = 'Getting artwork…'
 JOB_UPDATE_YTDLP = 'Update yt-dlp'
+JOB_YTDLP_AGE = 'Check how old yt-dlp is'
 JOB_PROGRESS = '{number} of {total}: {url}'
 JOB_LINKS_FINISHED = Plural('{finished} of {count} link finished', '{finished} of {count} links finished')
 

@@ -19,3 +19,4 @@ def yt_dlp_stand_in(monkeypatch):
                 return 'yt-dlp'
             raise
     monkeypatch.setattr(proc, 'exe', exe)
+    monkeypatch.setattr(proc, 'version', lambda name: '')        # a failed download asks how old yt-dlp is

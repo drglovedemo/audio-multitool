@@ -287,6 +287,15 @@ def download_empty(window, temp):
     _downloader(window)
 
 
+def download_offers(window, temp):
+    """The two quiet lines above the list: links left over from the last time, and an old yt-dlp after a failure."""
+    from core import programs
+    from tools.downloader import texts
+    tab = _downloader(window)
+    tab.left_over.say(texts.LEFT_OVER.format(count=3))
+    tab.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(200)))
+
+
 def download_links(window, temp):
     """Links pasted, nothing downloaded yet."""
     tab = _downloader(window)
@@ -372,6 +381,7 @@ SCENES = {
     'bpm-mix': bpm_mix,
     'download-empty': download_empty,
     'download-links': download_links,
+    'download-offers': download_offers,
     'download-options': download_options,
     'download-album': download_album,
     'download-paste-error': download_paste_error,

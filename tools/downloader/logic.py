@@ -383,6 +383,17 @@ def friendly_error(line: str) -> str:
     return text[:200] or texts.ERROR_FALLBACK
 
 
+# Problems a newer yt-dlp may solve; the words are in messages that friendly_error passes on as they are.
+_UPDATE_HELPS = ('bot', 'format', 'http403', 'unsupported', 'unavailable', 'network')
+_OLD_YTDLP = re.compile(r'unable to extract|signature|nsig|report this issue|latest version', re.I)
+
+
+def update_may_help(errors) -> bool:
+    """Whether one of these messages can come from a yt-dlp that is too old (a private video never does)."""
+    known = [texts.ERRORS[key].format(setting=texts.BROWSER_SETTING) for key in _UPDATE_HELPS] + [texts.UNREADABLE]
+    return any(_OLD_YTDLP.search(error) or any(text in error for text in known) for error in errors)
+
+
 def _reading_problem(line: str, known: list[str]) -> str:
     """The plain message for a problem in yt-dlp's output while it only reads a link, or ''. A sign-in problem can come as
     a plain Python error line and is often printed twice: it is one problem (``known``: the messages so far)."""

@@ -130,6 +130,11 @@ LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agré
 AGAIN_CONTINUE_LEFT_MSG = 'Siguiendo con los enlaces sin terminar…'
 LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en su archivo: {reason}'
 
+# ----- an old yt-dlp, mentioned after a failed download -----
+OLD_YTDLP = 'yt-dlp, el programa que descarga, es {age}. Actualizarlo puede resolver lo que acaba de fallar.'
+NOT_NOW = 'Ahora no'
+OLD_YTDLP_NOT_NOW_TIP = 'No lo menciona otra vez hasta la próxima vez que se abra la app.'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Descargar {count} enlace', 'Descargar {count} enlaces')
 MSG_DOWNLOADING = 'Descargando…'
@@ -146,6 +151,7 @@ MSG_ALBUM = 'Descargando el álbum “{name}”…'
 JOB_ARTWORK = Plural('Portadas de {count} enlace', 'Portadas de {count} enlaces')
 MSG_ARTWORK = 'Obteniendo portadas…'
 JOB_UPDATE_YTDLP = 'Actualizar yt-dlp'
+JOB_YTDLP_AGE = 'Ver qué tan viejo es yt-dlp'
 JOB_PROGRESS = '{number} de {total}: {url}'
 JOB_LINKS_FINISHED = Plural('{finished} de {count} enlace terminado', '{finished} de {count} enlaces terminados')
 
