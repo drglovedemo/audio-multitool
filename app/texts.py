@@ -73,6 +73,9 @@ DENO_FOUND_NAME = 'deno: found'
 DENO_MISSING_NAME = 'deno: not found. {text}'
 PROGRAMS_MISSING = 'Missing or not working: {names}'
 PROGRAMS_ALL_FOUND = 'All four found'
+PROGRAMS_OLD = 'All four found. yt-dlp is {age}: update it if downloads fail.'
+VERSION_NEWEST = '{version} · newest version'       # yt-dlp's version is its release date (v.8.10.0)
+VERSION_AGE_ELSEWHERE = '{version} · {age}. Update it on the Download page: More options → Update yt-dlp'
 
 # ----- Downloads -----
 SIGN_IN = 'Use sign-in from browser'
@@ -182,8 +185,21 @@ LOG_TESTS_RUNNING_ONLINE = 'Running tests: {suite} (with online tests)'
 LOG_TESTS_FINISHED = 'Tests finished: {summary}'
 
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+CLOSE_ACTIVITY = 'Close Activity'
+FULLSCREEN = 'Fullscreen, on or off'
+
+# ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
+SHORTCUTS = 'Keyboard shortcuts'
+SHORTCUTS_SETTING_NOTE = 'Every key you can use, page by page. {key} opens the list from anywhere.'
+SHORTCUTS_SHOW = 'Show shortcuts'
+SHORTCUTS_NOTE = 'A page’s shortcuts work while that page is open.'
+SHORTCUTS_COLUMNS = ('What it does', 'Keys')
+SHORTCUTS_EVERYWHERE = 'Everywhere'
+
 ACTIVITY = 'Activity'
 ACTIVITY_TIP = 'Show every job and the technical log.'
+MESSAGE_TIP = 'Click to open Activity.'             # the bottom bar's words (v.8.10.0)
+COPY_MESSAGE = 'Copy message'
 ACTIVITY_RUNNING = 'Activity · {count} running'
 ACTIVITY_SHOWN = ', shown'                          # said after the button's name by a screen reader
 ACTIVITY_HIDDEN = ', hidden'

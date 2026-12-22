@@ -83,7 +83,7 @@ def show_details(parent: QWidget | None, title: str, summary: str, details: str 
 
 def add_details_key(view: QWidget, slot):
     """⌘I / Ctrl+I while ``view`` (a list) or something inside it has the focus: Details of its current row."""
-    shortcut = add_shortcut(view, KEYS, slot)
+    shortcut = add_shortcut(view, KEYS, slot, what=texts.DETAILS_KEY)
     shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
     return shortcut
 

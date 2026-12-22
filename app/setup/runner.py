@@ -13,6 +13,8 @@ from core.toolkit import Context
 from . import sources, texts
 
 TOOL = 'Setup'          # the jobs' tool name in Activity
+# What the app can do for a program now (``Installs.offer``); '' = nothing
+INSTALL, REINSTALL, UPDATE = 'install', 'reinstall', 'update'
 
 
 def missing_programs(unit: str) -> list[str]:
@@ -33,15 +35,45 @@ def broken_path(program: str) -> str:
 
 
 class Installs(QObject):
-    """``progress``: a running install moved on; ``changed``: one started or ended (look at every program again)."""
+    """``progress``: a running install moved on; ``changed``: one started or ended (look at every program again);
+    ``checked``: the list of programs that do not start changed (v.8.10.0)."""
     progress = Signal()
     changed = Signal()
+    checked = Signal()
 
     def __init__(self, ctx: Context, parent=None):
         super().__init__(parent)
         self.ctx = ctx
         self._jobs: dict[str, Job] = {}
+        self.broken: set[str] = set()       # programs that are there but did not start when Settings last checked them
+        self.newest: set[str] = set()       # programs that were the newest version when this run of the app got them
 
+    def set_broken(self, names) -> None:
+        """Settings' program check: these programs are there but do not start."""
+        broken = set(names)
+        if broken != self.broken:
+            self.broken = broken
+            self.checked.emit()
+
+    def offer(self, program: str) -> str:
+        """What the app can do for a program: INSTALL one that is missing, REINSTALL a copy of its own that does not
+        start, or UPDATE its own copy (yt-dlp: any copy found by itself, because an old one stops working). A path set
+        in Settings that works or not is the owner's choice and left alone. Fast: nothing is started."""
+        if not can_install(sources.unit_of(program)):
+            return ''
+        if programs.find(program) is None:
+            return INSTALL
+        if (settings.current().get('tool_paths') or {}).get(program):
+            return ''
+        own = programs.installed(program) is not None
+        if program in self.broken:
+            return REINSTALL if own else INSTALL
+        return UPDATE if own or program == 'yt-dlp' else ''
+
+    def needed(self, unit: str) -> list[str]:
+        """The group's programs that have to be installed (again) before they work."""
+        missing = missing_programs(unit)
+        return [name for name in sources.UNITS[unit] if name in missing or name in self.broken and self.offer(name)]
     def job(self, unit: str) -> Job | None:
         """The group's latest install job (running or ended), if there was one."""
         return self._jobs.get(unit)
@@ -50,22 +82,30 @@ class Installs(QObject):
         job = self._jobs.get(unit)
         return job is not None and job.active
 
-    def start(self, unit: str) -> Job:
-        """Install the group's missing programs in the background (a running install is returned as it is)."""
+    def start(self, unit: str, update: bool = False) -> Job:
+        """Install the group's missing and broken programs in the background, or with ``update`` get the newest version
+        of the ones the app may update (a running install is returned as it is). The app's own copy is only replaced by
+        a new one that was downloaded, checked and started first (``install``)."""
         if self.running(unit):
             return self._jobs[unit]
+        # A program whose path in Settings is gone may still have its own copy here: that one is not downloaded again
+        wanted = [name for name in self.needed(unit) if name in self.broken or programs.installed(name) is None]
+        if update:
+            wanted = [name for name in sources.UNITS[unit] if name in wanted or self.offer(name) == UPDATE]
 
         def work(job):
             from . import install            # loaded only now: it brings the internet and zip code along
-            wanted = [name for name in missing_programs(unit) if programs.installed(name) is None]
-            return install.install(unit, only=wanted, cancel=job.token, report=job.report, log=job.log)
+            return install.install(unit, only=wanted, replace=True, newest=update, cancel=job.token, report=job.report,
+                                   log=job.log)
 
-        job = self.ctx.jobs.submit(texts.JOB_TITLE.format(unit=texts.UNIT_NAMES[unit]), TOOL, work, start=False)
+        title = texts.JOB_TITLE_UPDATE if update else texts.JOB_TITLE
+        job = self.ctx.jobs.submit(title.format(unit=texts.UNIT_NAMES[unit]), TOOL, work, start=False)
+        job.setup_programs = wanted
         job.changed.connect(self.progress)
         job.finished.connect(self._ended)
         self._jobs[unit] = job
+        self.changed.emit()         # before it starts: one that ends at once must have been seen running (v.8.10.0)
         job.start()
-        self.changed.emit()
         return job
 
     def cancel(self, unit: str) -> None:
@@ -81,6 +121,8 @@ class Installs(QObject):
                 continue
             job.setup_handled = True
             if job.state == DONE:
+                self.broken -= set(job.setup_programs)
+                self.newest |= set(job.setup_programs)
                 self._clear_broken_paths(unit)
         self.changed.emit()
 

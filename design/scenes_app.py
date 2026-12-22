@@ -124,6 +124,20 @@ def settings_missing(window, temp):
     page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 40)
 
 
+def settings_programs(window, temp):
+    """The app's own copies (v.8.10.0): an old yt-dlp with Update, a deno that does not start with Reinstall."""
+    from core import programs
+    for name in ('yt-dlp', 'deno'):             # stand-in files in the pictures' own programs folder, never started
+        path = programs.folder() / programs.file_name(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'')
+        path.chmod(0o755)
+    page = _settings(window, {**ALL_FOUND, 'yt-dlp': (True, '2025.10.22'),
+                              'deno': (False, 'Cannot start deno.exe: the file is damaged and cannot be opened')})
+    _settle()
+    page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 60)
+
+
 def settings_advanced(window, temp):
     """Advanced → Run tests folded out after a failed run; the updates row offering a new version."""
     from app.update import releases, runner
@@ -208,14 +222,14 @@ def bar_busy(window, temp):
 
 
 def bar_states(window, temp):
-    """The status strip in three states, stacked: Ready, busy without a percentage, an error."""
+    """The status strip in four states, stacked: Ready, busy without a percentage, an error, one too long."""
     from PySide6.QtWidgets import QVBoxLayout, QWidget
     from app.activity import BottomBar
     from core.jobs import JobManager
     _reset(window)
     holder = QWidget()
     holder.setObjectName('Page')
-    holder.resize(900, 140)
+    holder.resize(900, 176)
     column = QVBoxLayout(holder)
     column.setContentsMargins(0, 8, 0, 8)
     column.setSpacing(8)
@@ -229,7 +243,10 @@ def bar_states(window, temp):
     job.changed.emit()
     failed = BottomBar(JobManager())
     failed.show_message('Missing: yt-dlp, deno. Install them in Settings → Programs.', error=True)
-    for bar in (idle, busy, failed):
+    long = BottomBar(JobManager())              # cut off with "…" (v.8.10.0)
+    long.show_message('Your settings file was damaged, so Audio Multitool started with the standard settings. The old '
+                      'file was kept as “settings.broken-20261222-031500.json” in the same folder.', error=True)
+    for bar in (idle, busy, failed, long):
         column.addWidget(bar)
     _hidden(holder).show()
     window._bars = holder
@@ -391,6 +408,14 @@ def title_bar(window, temp):
     return Shot()
 
 
+def shortcuts(window, temp):
+    """The list of keyboard shortcuts (F1, v.8.10.0), built hidden and photographed."""
+    from app import keys_window
+    window._shortcuts = _hidden(keys_window.ShortcutsDialog(window, keys_window.groups(window)))
+    window._shortcuts.show()
+    return window._shortcuts
+
+
 SCENES = {
     'app-settings-top': settings_top,
     'app-settings-folded': settings_folded,
@@ -412,4 +437,6 @@ SCENES = {
     'app-setup-all-found': setup_all_found,
     'app-tool-error': tool_error,
     'app-title-bar': title_bar,
+    'app-settings-programs': settings_programs,
+    'app-shortcuts': shortcuts,
 }
