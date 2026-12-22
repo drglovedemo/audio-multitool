@@ -22,7 +22,7 @@ from pathlib import Path
 import mutagen
 from mutagen import aac, aiff, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
 
-from . import texts
+from . import media, texts
 from .errors import MultitoolError, TagError, file_problem
 from .safety import OutputGuard
 
@@ -161,11 +161,19 @@ def _damage_explained(read):
     return wrapped
 
 
+_BY_CONTENT = {'mp3': mp3.MP3, 'aac': aac.AAC, 'flac': flac.FLAC, 'wav': wave.WAVE, 'aiff': aiff.AIFF,
+               'mp4': mp4.MP4, 'wma': asf.ASF,
+               'ogg': functools.partial(mutagen.File, options=[oggvorbis.OggVorbis, oggopus.OggOpus, oggflac.OggFLAC])}
+
+
 @_damage_explained
 def _open(path: Path):
     try:
-        # Raw AAC with an ID3 tag in front would be mistaken for MP3 by auto-detection.
-        audio = aac.AAC(path) if path.suffix.lower() == '.aac' else mutagen.File(path)
+        # What the file really is decides, not its name (an M4A named .mp3 is common in downloads, v.8.10.0). Without
+        # a clear answer the name does: raw AAC with an ID3 tag in front would be mistaken for MP3 by auto-detection.
+        reader = _BY_CONTENT.get(media.container(path)) or (
+            aac.AAC if path.suffix.lower() == '.aac' else mutagen.File)
+        audio = reader(path)
     except mutagen.MutagenError as error:
         raise TagError(texts.TAGS_UNREADABLE.format(name=path.name, reason=error)) from error
     if audio is None:

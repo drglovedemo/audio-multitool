@@ -258,18 +258,23 @@ def decoded_audio(path, cancel=None) -> tuple[int, dict]:
     return total, stream
 
 
+def _after_id3(handle) -> int:
+    """Where the leading ID3v2 tag(s) of an open file end (0 when there are none)."""
+    start = 0
+    while True:
+        handle.seek(start)
+        header = handle.read(10)
+        if len(header) < 10 or header[:3] != b'ID3':
+            return start
+        length = (header[6] << 21) | (header[7] << 14) | (header[8] << 7) | header[9]
+        start += 10 + length + (10 if header[5] & 0x10 else 0)
+
+
 def _mp3_audio_region(path) -> tuple[int, int]:
     """Byte range of an MP3's audio: after leading ID3v2 tag(s), before a trailing ID3v1 tag."""
-    size = Path(path).stat().st_size
-    start, end = 0, size
+    start, end = 0, Path(path).stat().st_size
     with open(path, 'rb') as handle:
-        while True:
-            handle.seek(start)
-            header = handle.read(10)
-            if len(header) < 10 or header[:3] != b'ID3':
-                break
-            length = (header[6] << 21) | (header[7] << 14) | (header[8] << 7) | header[9]
-            start += 10 + length + (10 if header[5] & 0x10 else 0)
+        start = _after_id3(handle)
         if end - start >= 128:
             handle.seek(end - 128)
             if handle.read(3) == b'TAG':
@@ -277,14 +282,45 @@ def _mp3_audio_region(path) -> tuple[int, int]:
     return start, max(start, end)
 
 
+def container(path) -> str | None:
+    """What an audio file really is, from its first bytes and not its name (v.8.10.0): 'mp3', 'aac', 'flac', 'wav',
+    'aiff', 'ogg' (Vorbis, Opus…), 'mp4', 'wma', or None when they do not say (then the name decides, as before)."""
+    with open(path, 'rb') as handle:
+        start = _after_id3(handle)
+        handle.seek(start)
+        head = handle.read(16)
+        if head[:4] == b'fLaC':
+            return 'flac'
+        if len(head) >= 10 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0:
+            if head[1] & 0xF6 == 0xF0:              # raw AAC: the next frame must start where this one says it ends
+                length = (head[3] & 3) << 11 | head[4] << 3 | head[5] >> 5
+                handle.seek(start + length)
+                following = handle.read(2)
+                return 'aac' if length > 7 and following[:1] in (b'', b'\xff') else None
+            if head[1] & 0x18 != 0x08 and head[1] & 0x06 and head[2] & 0xF0 != 0xF0 and head[2] & 0x0C != 0x0C:
+                return 'mp3'
+    if start:
+        return None
+    if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
+        return 'wav'
+    if head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
+        return 'aiff'
+    if head[:4] == b'OggS':
+        return 'ogg'
+    if head[4:8] == b'ftyp':
+        return 'mp4'
+    return 'wma' if head == bytes.fromhex('3026b2758e66cf11a6d900aa0062ce6c') else None
+
+
 def audio_fingerprint(path, cancel=None) -> str:
     """Proof that a file's audio is unchanged, whatever happened to its tags.
 
     MP3: SHA-256 of the exact audio bytes between the ID3v2 and ID3v1 tags (a
     cut-off last frame can overlap ID3v1, which ffprobe would count as audio).
-    Everything else: the compressed packet fingerprint.
+    Everything else: the compressed packet fingerprint. The contents decide which, not the name.
     """
-    if Path(path).suffix.lower() != '.mp3':
+    kind = container(path)
+    if kind != 'mp3' and (kind is not None or Path(path).suffix.lower() != '.mp3'):
         return 'packets:' + packet_fingerprint(path, cancel)
     start, end = _mp3_audio_region(path)
     digest = hashlib.sha256()
