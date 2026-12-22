@@ -13,7 +13,9 @@
   dark and the removed line above Activity's tabs differ. 20 pages looked at in the five new skins, light and dark, and
   reviewed by a second reviewer who saw only the pictures; its findings were fixed or are listed in `docs/skins.md`. Not
   covered: a real Mac, a real window with the mouse, high-DPI screens, the packaged app.
-  GitHub on the branch: Windows and Mac tests and app builds green. **Still open:** on GitHub's Windows machines the test
+  Released 21 December 2026 from `main` (b5445e5). GitHub: Windows **1815 passed, 18 skipped**; Mac **1814 passed, 24
+  skipped**; app builds and setup downloads green on both. The owner tried all skins on Windows and approved them; no
+  errors when switching. **Still open:** on GitHub's Windows machines the test
   program now and then dies without a message in `tests/test_setup.py` (older than the skins). One cause was removed
   (`conftest.py`), but 2 of 265 repeats still died, both inside
   `test_after_an_install_a_settings_path_that_is_gone_is_cleared`; before it was 2 of about 75. Not seen on the owner's PC.
