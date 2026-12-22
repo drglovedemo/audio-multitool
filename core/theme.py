@@ -332,7 +332,7 @@ QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
    buttons) */
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: {r}px;
-    color: {p['text']}; padding: 6px 4px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
+    color: {p['text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
     /* little room on the right: "Biblioteca y etiquetas" in the open page's bolder letters just fits */
 QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
@@ -496,7 +496,7 @@ QPushButton[role="primary"]:focus {{ border: 2px solid {p['teal']}; padding: 3px
 QPushButton[role="icon"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
 QPushButton[role="segment"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
 QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px 3px 12px; }}
-QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 3px 5px 9px; }}
+QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 0 5px 9px; }}
 QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['teal']}; padding: 1px; }}
 QCheckBox:focus {{ border: 1px solid {p['teal']}; }}
 /* a split main button (widgets.SplitButton: Download + its menu): one key, a thin light line between the halves */

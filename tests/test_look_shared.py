@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QTextLayout
+from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter, QRegion, QTextLayout
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import (QMessageBox, QPushButton, QStyle, QStyleOptionViewItem, QTableWidget, QTableWidgetItem,
-                               QTreeWidget, QTreeWidgetItem)
+from PySide6.QtWidgets import (QMessageBox, QPushButton, QStyle, QStyleOptionButton, QStyleOptionViewItem, QTableWidget,
+                               QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QWidget)
 
 from core import fonts, icons, language, settings, skins, theme, widgets
 from core.columns import Columns, share
@@ -314,15 +314,31 @@ def test_the_sidebars_names_fit_in_spanish(qtbot, look):
         qtbot.addWidget(window)
         window.resize(1280, 800)
         window.show()
+        # the hidden test screen counts 96 dots per inch, a real Mac 72: there the words measure a third too wide
+        too_big = theme.FONT_SCALE * window.logicalDpiY() / 96
+        item = next(button for button in window.tabs.buttons if 'Biblioteca' in button.text())      # the longest
+        item.setChecked(True)
+        less = 400 - item.width()
+        item.setFixedWidth(400)             # drawn with room to spare: how much does the name need?
+        cut = {}
         for name in skins.NAMES:
-            if name == 'mono':
-                continue            # its typewriter letters need 192 px of 150: only a shorter name helps
             theme.apply('light', skin=name)
-            for item in window.tabs.buttons:
-                item.setChecked(True)
-                item.ensurePolished()
-                room = item.width() - (10 + 1 + item.iconSize().width() + 4) - (4 + 1)
-                assert item.fontMetrics().horizontalAdvance(item.text()) <= room, (name, item.text())
+            # (measured as drawn: the button's own fontMetrics are the lighter letters of a page that is not open)
+            option = QStyleOptionButton()
+            item.initStyleOption(option)
+            inside = item.style().subElementRect(QStyle.SubElement.SE_PushButtonContents, option, item)
+            start = inside.left() + item.iconSize().width() + 4         # (4: Qt's own gap after the icon)
+            room = inside.right() + 1 - less - start
+            picture = QImage(item.size(), QImage.Format.Format_RGB32)
+            picture.fill(QColor('#ff00ff'))
+            item.render(picture, QPoint(), QRegion(), QWidget.RenderFlag.DrawChildren)     # (without a background)
+            last = max(x for x in range(start, 394) for y in range(8, item.height() - 8)
+                       if picture.pixel(x, y) != picture.pixel(390, y))
+            need = (last - start + 1) / too_big
+            if need > room:
+                cut[name] = f'{need:.0f} px of {room}'
+        cut.pop('mono', None)               # its typewriter letters need about 190 px: only a shorter name helps
+        assert cut == {}
     finally:
         language.use(language.ENGLISH)
         theme.apply('light', skin='silver')
