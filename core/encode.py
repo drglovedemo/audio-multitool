@@ -99,6 +99,26 @@ def pcm_keeping_depth(encoder: str, stream: dict) -> str:
     return f'pcm_s{16 if depth <= 16 else 24 if depth <= 24 else 32}{order}'
 
 
+def block_size(encoder: str, rate, channels: int) -> int:
+    """How many samples FLAC and WavPack put in one block, as FFmpeg itself always chose it (0: nothing to set).
+
+    FFmpeg from 2026 on makes every block as long as the first piece of sound it gets, and an MP3 starts with a very
+    short one: WavPack refused it ("invalid block size"), FLAC would come out in tiny blocks, a bigger file.
+    """
+    if not rate or not channels:
+        return 0
+    if encoder == 'flac':
+        return max((n for n in (576, 1152, 2048, 2304, 4096, 4608, 8192, 16384, 32768) if n <= rate * 105 // 1000), default=576)
+    if encoder != 'wavpack':
+        return 0
+    size = rate if rate % 2 else rate // 2
+    while size * channels > 150000:
+        size //= 2
+    while size * channels < 40000:
+        size *= 2
+    return size
+
+
 def pcm_bytes(encoder: str, rate: int | None, channels: int, seconds: float) -> int:
     """The size of uncompressed audio (``pcm_s24le``...), 0 when the encoder is not a plain PCM one."""
     bits = re.match(r'pcm_[suf](8|16|24|32|64)', encoder)
@@ -316,6 +336,8 @@ class Engine:
             codec_args += ['-b:a', f'{s.bitrate}k']
         if s.quality is not None:
             codec_args += ['-q:a', str(s.quality)]
+        if size := block_size(s.encoder, rate, s.channels or int(stream.get('channels') or 0)):
+            codec_args += ['-af', f'aresample={rate},asetnsamples=n={size}:p=0']
         depth_before = bit_depth(stream)
         if s.encoder.startswith('pcm_s16') and ((depth_before or 99) > 16 or rate != int(stream.get('sample_rate') or 0)):
             # Fewer bits: a little noise instead of distortion in the quietest parts.
