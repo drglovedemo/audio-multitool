@@ -22,7 +22,7 @@ from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import focus, launch, registry, texts, titlebar, tray
+from . import focus, launch, lostsongs, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -294,6 +294,7 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    songs_lost = Signal(object)             # lostsongs.find()'s answer, when there is anything to say
     _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
 
     def __init__(self, lazy: bool = False, first: str | None = None):
@@ -323,6 +324,7 @@ class MainWindow(QMainWindow):
         self._warmed_up = False             # warm_up() done (V6.05)
         self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
         self._language_when_shown = False   # a hidden start: ask for the language once the window shows (v.8.4.0)
+        self._lost_when_shown: list | None = None       # the same for songs that are not in their place (v.8.10.0)
 
         central = QWidget()
         page(central)
@@ -444,6 +446,7 @@ class MainWindow(QMainWindow):
         self.bottom_bar.note_clicked.connect(self.show_updates)
         self.show_update_note()
         QTimer.singleShot(1500, self.sweep_temp_folders)
+        self.songs_lost.connect(self.tell_lost_songs)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
         self.tray = None
         self._started_hidden = False
@@ -963,6 +966,8 @@ class MainWindow(QMainWindow):
         if self._language_when_shown:
             self._language_when_shown = False
             QTimer.singleShot(SETUP_AFTER_SHOW_MS, self._offer_language)
+        if self._lost_when_shown:
+            QTimer.singleShot(SETUP_AFTER_SHOW_MS, lambda: self.tell_lost_songs(self._lost_when_shown))
 
     def _offer_language(self):
         if language.saved(self.settings) is None and self.isVisible():
@@ -986,8 +991,9 @@ class MainWindow(QMainWindow):
         return True
 
     def sweep_temp_folders(self):
-        """Delete temp folders a crash or force-quit left in the output folder, in the background
-        (the event loop runs this only once the window is up, so start-up stays fast)."""
+        """Delete temp folders a crash or force-quit left in the output folder, then look for a song it left without a
+        file in its place (``lostsongs``), in the background (the event loop runs this only once the window is up, so
+        start-up stays fast)."""
         guard, sink = safety.current_guard(), self.sink
 
         def write(text):
@@ -1001,12 +1007,33 @@ class MainWindow(QMainWindow):
                 removed = guard.sweep_workspaces()
             except Exception:
                 write('Clean-up of old temporary folders failed:\n' + traceback.format_exc())
-                return
+                removed = []
             if removed:
                 write(f'Removed {len(removed)} temporary folder(s) left behind by an earlier crash or '
                       'force-quit: ' + ', '.join(str(path.relative_to(guard.root)) for path in removed))
+            try:
+                lost = lostsongs.find(guard)
+            except Exception:
+                write('Looking for songs left without a file in their place failed:\n' + traceback.format_exc())
+                return
+            if lost:
+                try:
+                    self.songs_lost.emit(lost)
+                except RuntimeError:     # the window was closed meanwhile
+                    pass
 
         threading.Thread(target=work, name='sweep-temp-folders', daemon=True).start()
+
+    def tell_lost_songs(self, lost: list | None):
+        """Say which songs are not in their place and where both versions are; hidden in the tray, once it is shown."""
+        if not self.isVisible():
+            self._lost_when_shown = lost
+            return None
+        self._lost_when_shown = None
+        if not lost:
+            return None
+        self.sink.write(f'{lostsongs.summary(lost)}\n{lostsongs.details(lost)}')
+        return lostsongs.show(self, lost)
 
     def warm_up(self):
         """Let each tool get ready for its first use once the window is up (V6.05): a tool may have ``warm_up()``

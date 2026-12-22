@@ -391,6 +391,20 @@ def title_bar(window, temp):
     return Shot()
 
 
+def lost_song(window, temp):
+    """What is said when the app was stopped while replacing a song (app/lostsongs.py)."""
+    from app import lostsongs
+    from core.details import DetailsDialog
+    _reset(window)
+    lost = [{'path': r'C:\Music\Khruangbin\Maria También.mp3', 'new_version': r'C:\Music\Khruangbin\.multitool-8316e076.mp3',
+             'backup': None}]
+    real, DetailsDialog.open = DetailsDialog.open, lambda dialog: _hidden(dialog).show()
+    try:
+        return lostsongs.show(window, lost)
+    finally:
+        DetailsDialog.open = real
+
+
 SCENES = {
     'app-settings-top': settings_top,
     'app-settings-folded': settings_folded,
@@ -412,4 +426,5 @@ SCENES = {
     'app-setup-all-found': setup_all_found,
     'app-tool-error': tool_error,
     'app-title-bar': title_bar,
+    'app-lost-song': lost_song,
 }

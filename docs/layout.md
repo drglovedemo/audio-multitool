@@ -41,6 +41,7 @@ audio-multitool/
 │   │                        rows, the window's questions with icons
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()

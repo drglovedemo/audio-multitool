@@ -227,6 +227,17 @@ FILES_NO_TOOL = 'That tool is not available, so the files were not added.'
 FILES_NOT_ADDED = 'The files could not be added (the technical log under Activity says why).'
 PLAYER_UNAVAILABLE_SONG = 'The Player is not available, so the song cannot be played.'
 PLAYER_UNAVAILABLE_SONGS = 'The Player is not available, so the songs cannot be played.'
+# A song the app was replacing when it was stopped (app/lostsongs.py)
+LOST_TITLE = 'A song is not in its folder'
+LOST_SUMMARY = Plural('“{name}” is missing from its folder.', '{count} songs are missing from their folders.')
+LOST_WHY = ('Audio Multitool was stopped (a crash, a power cut…) while it was putting a changed version in place of the '
+            'original. The app has moved nothing since; here is where each version is.')
+LOST_SONG = ('{name}\n{folder}\n\nOld version, as it was before:\n{old}\n\n'
+             'New version, with the changes, under a temporary name:\n{new}')
+LOST_OLD_IN_BIN = 'Look in the Recycle Bin (Trash on a Mac)'
+LOST_WHAT_NOW = ('To get a song back, rename its new version to the song’s own name, or copy the old version into its '
+                 'folder. This message comes back at every start until the song is in its folder again. If you have '
+                 'already sorted it out another way, delete the file with the temporary name.')
 CLOSE_QUESTION = Plural('{count} job is still running. Cancel it and close?',
                         '{count} jobs are still running. Cancel them and close?')
 UNEXPECTED_ERROR = 'Unexpected error: {error} (details under Activity → Log)'

@@ -61,7 +61,8 @@
      `offer_setup()` themselves still answer at once (Settings installs, tests).
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
-     logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
+     logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
+     `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
 4b. **V6.05 (docs/performance-audit.md P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
    use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
@@ -164,6 +165,13 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 - **`ToolError`**: page shown instead of a tool that failed to import or construct.
 - **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
 - **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
+
+### `app/lostsongs.py` (v.8.10.0): a song the app was replacing when it was stopped
+- `OutputGuard.lost_originals()` lists the "started" lines of the list of changes with no end, whose file is missing while its
+  folder is there and the new version still has its hidden name. `find(guard)` (background thread, after the sweep) waits up
+  to `SETTLE_S` when one began just now: another copy of the app may still be closing. `show` opens a Details window with
+  the song's name, its folder and where both versions are (also written to the log), at every start until the song is back.
+  Hidden in the tray, it waits until the window is shown (`MainWindow.tell_lost_songs`). It never moves a file.
 
 ### `app/registry.py`
 - `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports

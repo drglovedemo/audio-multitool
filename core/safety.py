@@ -585,23 +585,47 @@ class OutputGuard:
             with open(self.root / CHANGES_LOG, 'a', encoding='utf-8', newline='\n') as log:
                 log.write(json.dumps(entry, ensure_ascii=False) + '\n')
 
-    def changes(self) -> list[dict]:
-        """Every change to the owner's files, newest first (lines that cannot be read are skipped). A replacement
-        shows once, as its "done" line (an "undone" one, when it was refused or put back, shows nothing); a "started"
-        line without either (the app stopped halfway) shows too: it says
-        where the backup and the new version are."""
+    def _read_changes(self) -> list[dict]:
+        """The lines of the list of changes, oldest first (those that cannot be read are skipped)."""
         try:
-            lines = (self.root / CHANGES_LOG).read_text('utf-8').splitlines()
+            lines = (self.root / CHANGES_LOG).read_bytes().split(b'\n')
         except OSError:
             return []
         found = []
         for line in lines:
             try:
-                entry = json.loads(line)
-            except ValueError:
+                entry = json.loads(line.decode('utf-8'))
+            except ValueError:                  # includes bad text encoding: a line cut off by a crash
                 continue
             if isinstance(entry, dict):
                 found.append(entry)
+        return found
+
+    def lost_originals(self) -> list[dict]:
+        """The owner's files that a stopped app left without a file in their place (v.8.10.0): a "started" line, nothing
+        about that file finished since, the file missing, and its new version still under the hidden name beside it. (With
+        the new version gone from there it was moved into place, and the owner moved the file later.) Files on a drive
+        that is not connected are left out: nothing can be said about them. Only reads."""
+        started = {}
+        for entry in self._read_changes():
+            path = entry.get('path')
+            if not isinstance(path, str):
+                continue
+            if entry.get('step') == 'started' and isinstance(entry.get('new_version'), str):
+                started[path] = entry
+            elif entry.get('step') in ('done', 'undone'):
+                started.pop(path, None)
+        return [entry for path, entry in started.items()
+                if os.path.isdir(os.path.dirname(path)) and not os.path.lexists(path)
+                and os.path.isfile(entry['new_version'])]
+
+    def changes(self) -> list[dict]:
+        """Every change to the owner's files, newest first (lines that cannot be read are skipped). A replacement
+        shows once, as its "done" line (an "undone" one, when it was refused or put back, shows nothing); a "started"
+        line without either (the app stopped halfway) shows too: it says
+        where the backup and the new version are."""
+        found = self._read_changes()
+
         def same(a, b):                     # one change: same id (lines from before ids: same file)
             return a.get('id') == b.get('id') if a.get('id') or b.get('id') else a.get('path') == b.get('path')
 
