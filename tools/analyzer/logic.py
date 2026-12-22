@@ -81,6 +81,8 @@ class Result:
     path: Path
     bpm: float | None = None
     bpm_alternative: float | None = None
+    bpm_slowest: float | None = None    # with bpm_fastest: the parts of the song, when its tempo changes
+    bpm_fastest: float | None = None
     beat_strength: float = 0.0
     key: str = ''                   # e.g. "A minor"; empty: no pitched sound
     camelot: str = ''
@@ -93,7 +95,12 @@ class Result:
 
     @property
     def bpm_sure(self) -> bool:
-        return self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
+        return (self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
+                and not self.bpm_changes)
+
+    @property
+    def bpm_changes(self) -> bool:
+        return self.bpm_slowest is not None and self.bpm_fastest is not None
 
     @property
     def key_sure(self) -> bool:
@@ -111,6 +118,8 @@ class Result:
             notes.append(texts.NOTE_ALSO_BPM.format(bpm=bpm_text(self.bpm_alternative)))
         elif self.beat_strength < SURE_BEAT:
             notes.append(texts.NOTE_WEAK_BEAT)
+        if self.bpm is not None and self.bpm_changes:
+            notes.append(texts.NOTE_BPM_CHANGES.format(low=bpm_text(self.bpm_slowest), high=bpm_text(self.bpm_fastest)))
         if not self.key:
             notes.append(texts.NOTE_NO_KEY)
         elif not self.key_sure:
@@ -192,7 +201,11 @@ def in_range(result: Result, bpm_range: str) -> Result:
         alternative = round(fold(alternative, *span), 2)
         if abs(alternative - bpm) < 0.5:
             alternative = None
-    return replace(result, bpm=bpm, bpm_alternative=alternative)
+    if not result.bpm_changes:
+        return replace(result, bpm=bpm, bpm_alternative=alternative)
+    factor = bpm / result.bpm
+    return replace(result, bpm=bpm, bpm_alternative=alternative, bpm_slowest=round(result.bpm_slowest * factor, 1),
+                   bpm_fastest=round(result.bpm_fastest * factor, 1))
 
 
 def analyze_samples(path: Path, samples) -> Result:
@@ -208,6 +221,8 @@ def analyze_samples(path: Path, samples) -> Result:
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
                     key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
                     seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5)
+    if tempo.changes:
+        result.bpm_slowest, result.bpm_fastest = tempo.changes
     if key.tonic is not None:
         result.key, result.camelot = key_name(key.tonic, key.minor), camelot(key.tonic, key.minor)
         if key.runner_up is not None:

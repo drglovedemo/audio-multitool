@@ -95,6 +95,7 @@ CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')
 NOTE_NO_BEAT = 'No se encontró un ritmo constante'
 NOTE_ALSO_BPM = 'También podría ser {bpm} BPM'
 NOTE_WEAK_BEAT = 'Ritmo débil: el BPM puede estar mal'
+NOTE_BPM_CHANGES = 'El tempo cambia ({low}–{high} BPM)'
 NOTE_NO_KEY = 'Sin tonalidad clara'
 NOTE_KEY_UNSURE_ALSO = 'Tonalidad dudosa, también podría ser {key}'
 NOTE_KEY_UNSURE = 'Tonalidad dudosa'

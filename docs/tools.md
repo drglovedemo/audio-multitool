@@ -332,6 +332,10 @@ goes over the network. Sources are only read; the only file written is an option
      prints how often the right speed is shown; on 250 songs with random patterns, not used for tuning, slow songs
      went from 31 to 68 of 100 right, and none of the 150 house, techno, rock and drum & bass songs changed.
      Made-up songs only: not yet compared with real ones.
+  6. `_changes` (v.8.10.0): a song of a minute or more is heard in 3–8 parts of at least 20 s; each finds its own
+     tempo within 10 % of the song's (parts without a clear beat, and one that agrees with no neighbour, have no say).
+     Fastest 2.5 % above the slowest → `Tempo.changes`, the note "Tempo changes (118–130 BPM)", an unsure BPM, and the
+     middle part's tempo as the BPM. A jump of more than 10 % is not seen.
 - **Key** (`estimate_key → Key(tonic, minor, score, margin, runner_up, tuning_cents)`):
   STFT 16384/hop 4096 (1.35 Hz bins), 52–2000 Hz. `estimate_tuning`: weighted circular mean of
   the 60 strongest spectral peaks' offset from equal temperament (A = 440 Hz). `chroma`: bins

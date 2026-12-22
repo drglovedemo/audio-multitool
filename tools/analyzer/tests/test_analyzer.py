@@ -90,6 +90,13 @@ def test_notes_say_when_unsure(tmp_path):
     assert weak.notes() == ['Weak beat: BPM may be off', 'Only the first 10 minutes were analyzed']
 
 
+def test_a_changing_tempo_is_noted_and_not_sure(tmp_path):
+    result = logic.Result(path=tmp_path / 'x', bpm=124.0, bpm_slowest=118.0, bpm_fastest=130.2, beat_strength=0.9,
+                          key='C major', key_score=0.8, key_margin=0.2)
+    assert result.notes() == ['Tempo changes (118–130.2 BPM)'] and not result.bpm_sure
+    assert logic.in_range(result, '60–120').notes() == ['Tempo changes (59–65.1 BPM)']
+
+
 def test_long_files_are_cut(tmp_path, synth, monkeypatch):
     monkeypatch.setattr(logic, 'MAX_SECONDS', 6)
     path = synth.write_wav(tmp_path / 'long.wav', synth.song('A minor', 128, 10))

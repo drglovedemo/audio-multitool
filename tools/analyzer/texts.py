@@ -100,6 +100,7 @@ CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')
 NOTE_NO_BEAT = 'No steady beat found'
 NOTE_ALSO_BPM = 'Could also be {bpm} BPM'
 NOTE_WEAK_BEAT = 'Weak beat: BPM may be off'
+NOTE_BPM_CHANGES = 'Tempo changes ({low}–{high} BPM)'
 NOTE_NO_KEY = 'No clear key'
 NOTE_KEY_UNSURE_ALSO = 'Key unsure, could also be {key}'
 NOTE_KEY_UNSURE = 'Key unsure'
