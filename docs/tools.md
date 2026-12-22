@@ -385,7 +385,8 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   plays) then goes to the first song added since, or starts the play order again (v.8.10.0). **Shuffle** keeps a separate random play order (`play_order()`) in which every
   song comes once per round; the shown list never moves; turning it on or picking a song starts a new
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
-  with the song that just played. A `random.Random` can be passed in (tests).
+  with the song that just played. `upcoming()` (v.8.10.0) names the song `song_ended()` would go to, without going there; the
+  next shuffled round is made then and kept (`_next_round`), so the answer holds. A `random.Random` can be passed in (tests).
 
 **`eq_presets.py`** (plain data, no numpy/scipy): `BANDS` (the standard ten), `MAX_GAIN`, `MIN_BANDS`/`MAX_BANDS` (3/20), `MIN_FREQ`/`MAX_FREQ` (20 Hz/20 kHz), `MAX_BAND_SHARE`, `PRESETS`, `CUSTOM`. V5.0 helpers: `parse_frequency(text)` (whole Hz from `62`, `62 Hz`, `1.5k`, `1500`, `1.5 kHz`, `1,5k`; a `ValueError` with a plain sentence otherwise, `FREQUENCY_HELP`), `frequency_short` (`1.5k`, the box) / `frequency_name` (`1.5 kHz`), `interpolate(freqs, gains, at)` (straight lines on a log-frequency scale, ends held), `preset_gains(name, freqs)` (exactly the preset on the standard ten, else its curve at those frequencies, rounded), `preset_for(gains, freqs)`, `free_frequency(freqs)` (the log-middle of the widest gap, two significant figures), `usable_on(rate, freqs)`. `eq.py` re-exports `BANDS`, `MAX_GAIN`, `PRESETS`, `MAX_BAND_SHARE`. It exists so the page can read them when the window opens without loading scipy (a test checks that `eq_presets` and `eq_ui` load neither numpy nor scipy).
 
@@ -442,7 +443,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 left out at 0). Always float32 stereo; ffmpeg resamples to the output's own rate.
 `Decoder(path, rate, start)`: `start()` runs ffmpeg through `proc.stream_bytes` on a thread and keeps up
 to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes)` never waits and
-returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
+returns whole frames (`FRAME_BYTES` = 8). `decoded` once ffmpeg ended without an error (sound may still wait), `finished` once ffmpeg ended and everything was read; `error`
 then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
 ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs `stop()` on a helper thread
 (`player-decoder-stop`) and returns it: the tree kill (`taskkill /T /F`, ~240 ms on Windows) stalled the sound thread at
@@ -459,11 +460,22 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 
 **`output.py`:**
 - `Feeder` (no Qt) is the playing logic. Commands arrive from any thread through `post(command, *args)`
-  (`play(path, start)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
+  (`play(path, start)`, `next(path, token)`, `pause`, `resume`, `seek`, `volume` 0–1, `eq(gains, on)`, `stop`, `devices_changed`,
   `close(done_event)`); `tick()` (every `TICK_MS` = 5 ms on the sound thread, while there is something to do) carries them out, looks at the outputs if a
   change is due (see below) and tops the sink up. A `MultitoolError` from any of these stops playback with its message (`_safely`). Events go out through `notify(kind, value)`: `state` (`stopped`, `connecting`,
   `playing`, `paused`), `position` (every `POSITION_EVERY` = 0.1 s, and at every start, seek and end),
-  `ended` (path), `error` (a message for the user), `device` (name of the output being opened), `format`.
+  `ended` (path), `joined` (token), `error` (a message for the user), `device` (name of the output being opened), `format`.
+- **Songs without a gap (v.8.10.0):** the page says what follows with `next(path, token)` (`AudioOutput.set_next`). Once the
+  playing song is fully decoded (at most `BUFFER_SECONDS` before its end) `_prepare_next` starts the next one's decoder
+  (`_ahead`), and when the last sample was read `_join` writes the new sound straight after it: same sink, same equalizer
+  with its filters still ringing, same sample rate (every decoder resamples to the sink's). `_join_at` marks the place in
+  the sink; when it has been **heard** `_joined_heard` starts the new song's time and sends `joined(token)`, with no
+  `ended` and no state change. Until then the song is still the old one: a seek, pause, output change or stop there behaves
+  as anywhere else (decoders dropped, `_next` kept, so it joins again). A changed `next` drops a decoder already started.
+  A next song that fails before giving sound is dropped quietly: the old song sends `ended`, the page plays the next one and
+  gets the reason. One that is only slow takes over when the old song is over and starts as soon as it has sound.
+  Measured with ffmpeg on cut tones: WAV/FLAC exact to the sample, MP3, Ogg and Opus no jump; M4A/AAC files carry up to
+  ~40 ms of padding at their end that ffmpeg does not remove. Tests: `tests/test_gapless.py`.
 - **V5.0:** the `eq` command is `eq(gains, on, freqs=None, limiter=True)` (None = the standard ten); the Feeder keeps `_eq_freqs`
   and `_eq_limiter` too and calls `set_bands` + `set_limiter(on and limiter)` on the running equalizer. Turning the EQ on mid-song
   starts the bands flat and ramps toward the selected gains and limiter setting; turning it off ramps the bands to 0 and the limiter out, and the
@@ -649,6 +661,11 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   to it (`_place()`), so fast or held presses all count, and older positions still on their way are left out, so the bar
   never jumps back (v.8.10.0). Play/Pause while connecting pauses as soon as the output is open. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
   and the bar returns to 0:00.
+- **What follows (v.8.10.0):** `_look_ahead()` tells the engine the queue's `upcoming()` song; it is called after every start and
+  after everything that changes the list, shuffle or repeat (**call it after any new way of changing the queue**; it only
+  sends when the answer changed). `_song_joined(token)` moves the queue on. Numbers up to `_stale_token` are about an
+  earlier song (Next, a pick or Stop came just before) and ignored; an older number than the last one sent means the queue
+  changed while the join was already in the output (its last 40 ms), so the right song is started instead.
 - **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names **the current** song
   (it starts with `“<current file name>”`, as the decoder's messages do) that song is marked (`track.problem`, cleared once
   it is heard after all), and the next one starts; if

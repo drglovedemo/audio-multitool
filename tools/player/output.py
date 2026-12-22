@@ -21,6 +21,12 @@ is missing the system default is used, with a plain note, and the Player moves b
 (the choice is never forgotten). No choice (``id`` None) follows the system default exactly as before. The list of
 outputs is read here too (``post('outputs')``, then again after every change), never on the window's thread.
 
+Songs follow each other without a gap (v.8.10.0, ``post('next', path, token)``): the page says what plays after this song.
+Once this one is fully decoded the next one's decoder starts, and its sound is written straight after the last sample, into
+the same sink and through the same equalizer (every decoder already uses the sink's rate). When the last sample has been
+*heard* a ``joined`` event with the token tells the page. Until then every command still means the song being heard. A next
+song that cannot be decoded is dropped quietly: the song then ends the old way (``ended``) and the page's Play says why.
+
 When the output goes wrong (phase 6) the Feeder never just stops: an output that reports an error or
 stops taking sound is reopened at the same place, and when no output can be opened playback is
 **held**: paused, with the song and the place kept and no sink open, so Play carries on later.
@@ -149,6 +155,10 @@ class Feeder:
         self._decoder: stream.Decoder | None = None
         self._stopping: list[threading.Thread] = []   # old decoders being stopped off this thread; close waits (V8.6.1)
         self._path = None
+        self._next = None               # (path, token): what plays after this song without a gap, or None
+        self._ahead: stream.Decoder | None = None       # the next song's decoder, started once this song is decoded
+        self._join_at = None            # sink bytes written when the next song's sound began (not heard yet), or None
+        self._joining = None            # (path, token) of that song, while _join_at is set
         self._pending = b''             # converted sound the sink did not take yet
         self._written = 0               # sink bytes written since the song (or seek) started
         self._was_idle = False
@@ -180,7 +190,7 @@ class Feeder:
 
     # --- commands (any thread) -----------------------------------------------------------------
     def post(self, command: str, *args):
-        """Queue a command for the sound thread: play(path, start), pause, resume, seek(seconds),
+        """Queue a command for the sound thread: play(path, start), next(path or None, token), pause, resume, seek(seconds),
         volume(0..1), eq(gains, on[, freqs, limiter]), output(id or None, name), outputs, stop, devices_changed, close.
         Wakes the sound thread if it was sleeping."""
         with self._wake_lock:
@@ -235,7 +245,7 @@ class Feeder:
             self._fail(str(error))
 
     def _do_play(self, path, start=0.0):
-        self._seek_wanted = None
+        self._seek_wanted = self._next = None
         self._stop_decoder()
         if self.state == PAUSED and self._sink:
             self._sink.resume()
@@ -243,6 +253,15 @@ class Feeder:
         self._recoveries = 0
         self._ensure_sink()
         self._begin(start)
+
+    def _do_next(self, path=None, token=0):
+        """What plays after this song, joined to it without a gap (None: nothing, the song just ends). Sent again whenever
+        that changes; ``play`` forgets it. If the join is already in the sink it is too late: ``joined`` then carries the
+        old token, and the page starts the right song."""
+        if self._ahead is not None and (self._next is None or path != self._next[0]):
+            self._let_go(self._ahead)
+            self._ahead = None
+        self._next = (path, token) if path is not None else None
 
     def _do_pause(self):
         if self.state == PLAYING and self._sink:
@@ -331,7 +350,7 @@ class Feeder:
             raise MultitoolError(texts.NO_SCIPY) from None
 
     def _do_stop(self):
-        self._seek_wanted = None
+        self._seek_wanted = self._next = None
         self._stop_decoder()
         self._close_sink()
         self._path = None
@@ -548,6 +567,7 @@ class Feeder:
             self._set_state(PLAYING)
 
     def _feed(self):
+        self._prepare_next()
         sink, fmt, decoder = self._sink, self._format, self._decoder
         error = sink.error()
         if error:
@@ -565,6 +585,11 @@ class Feeder:
             if not self._pending:
                 want = free // fmt.frame_bytes * stream.FRAME_BYTES
                 data = decoder.read(want)
+                if not data and self._may_join():
+                    data = self._ahead.read(want)
+                    if data:
+                        self._join()
+                        decoder = self._decoder
                 if not data:
                     break
                 self._read += len(data)
@@ -585,10 +610,15 @@ class Feeder:
         elif buffered > 0 and sink.state() != 'suspended' and now - self._progress_at > STALL_SECONDS:
             self._recover(f'The sound output {self._device.name} stopped taking sound.')
             return
+        if self._join_at is not None and self._seek_wanted is None and self._written - buffered >= self._join_at:
+            played = self._joined_heard(buffered)
         if self._seek_wanted is not None:
             return                              # the place is already the one asked for; ``tick`` goes there in a moment
         self._set_position(self._start + played / fmt.bytes_per_second)
         if decoder.finished and not self._pending and (buffered <= 0 or sink.state() == 'idle'):
+            if self._join_at is not None:       # idle with a last bit the output never counts as played
+                self._joined_heard(0)
+                return
             if decoder.error:
                 details = getattr(decoder, 'details', '')
                 if details:
@@ -598,10 +628,45 @@ class Feeder:
             if self._start == 0 and self._read == 0:
                 self._fail(texts.EMPTY.format(name=Path(str(self._path)).name))
                 return
+            if self._may_join() and not self._ahead.finished:
+                self._join()                    # the next song is late (a slow drive): it starts as soon as it has sound
+                self._joined_heard(0)
+                return
             self._set_position(self.position, force=True)
             self._stop_decoder()
             self._set_state(STOPPED)
             self.notify('ended', self._path)
+
+    def _prepare_next(self):
+        """Start decoding the next song once this one is fully decoded (at most a second of it is still to be heard)."""
+        if self._next is not None and self._ahead is None and self._join_at is None and self._decoder.decoded:
+            self._ahead = self._make_decoder(self._next[0], self._format.rate, 0.0).start()
+
+    def _may_join(self) -> bool:
+        """This song was read to its end without a problem and the next one is being decoded. Not while a seek waits
+        (it goes back into this song), and not for a song that gave no sound at all (that is an error)."""
+        return (self._ahead is not None and self._decoder.finished and not self._decoder.error
+                and self._seek_wanted is None and (self._start > 0 or self._read > 0))
+
+    def _join(self):
+        """The next song's sound follows in the sink from here on. The equalizer carries on: its filters are still
+        ringing with the end of this song. The song being heard stays this one until ``_joined_heard``."""
+        self._let_go(self._decoder)
+        self._decoder, self._ahead = self._ahead, None
+        self._join_at, self._joining = self._written, self._next
+        self._read = 0
+
+    def _joined_heard(self, buffered) -> int:
+        """The song before has been heard to its last sample: count from the start of the new one and tell the page.
+        Returns the sink bytes of the new song heard so far."""
+        path, token = self._joining
+        self._written -= self._join_at
+        self._played = played = max(0, self._written - buffered)
+        self._progress_at = self._clock()
+        self._path, self._start, self._next, self._join_at = path, 0.0, None, None
+        self.notify('joined', token)
+        self._set_position(played / self._format.bytes_per_second, force=True)
+        return played
 
     def _eq_target(self):
         return self._eq_gains if self._eq_on else (0.0,) * len(self._eq_freqs)
@@ -644,25 +709,30 @@ class Feeder:
             self.notify('state', state)
 
     def _fail(self, message):
-        self._seek_wanted = None
+        self._seek_wanted = self._next = None
         self._stop_decoder()
         self._set_state(STOPPED)
         self.notify('error', message)
 
     def _stop_decoder(self):
-        """Drop the decoder. A real one is stopped on a helper thread (``stop_in_background``: the process-tree kill
-        takes ~240 ms on Windows); ``_do_close`` waits for those. Decoders without it (the tests' stand-ins) stop here."""
-        if self._decoder is not None:
-            decoder, self._decoder = self._decoder, None
-            later = getattr(decoder, 'stop_in_background', None)
-            if later is None:
-                decoder.stop()
-            else:
-                self._stopping = [thread for thread in self._stopping if thread.is_alive()]
-                self._stopping.append(later())
+        """Drop the decoder, and the next song's if it was started (``_next`` stays: it is started again in time)."""
+        for decoder in (self._decoder, self._ahead):
+            if decoder is not None:
+                self._let_go(decoder)
+        self._decoder = self._ahead = self._join_at = None
         self._eq = None
         self._eq_waiting = False
         self._pending = b''
+
+    def _let_go(self, decoder):
+        """Stop a decoder. A real one is stopped on a helper thread (``stop_in_background``: the process-tree kill
+        takes ~240 ms on Windows); ``_do_close`` waits for those. Decoders without it (the tests' stand-ins) stop here."""
+        later = getattr(decoder, 'stop_in_background', None)
+        if later is None:
+            decoder.stop()
+        else:
+            self._stopping = [thread for thread in self._stopping if thread.is_alive()]
+            self._stopping.append(later())
 
     def _close_sink(self):
         if self._sink is not None:
@@ -825,11 +895,12 @@ class _SoundThreadWorker(QObject):
 
 
 class AudioOutput(QObject):
-    """Plays one song at a time on a sound thread of its own. Commands return at once; what happens
+    """Plays songs on a sound thread of its own. Commands return at once; what happens
     arrives as signals on the GUI thread. Call ``close()`` before the window goes away."""
     state_changed = Signal(str)          # STOPPED, CONNECTING, PLAYING, PAUSED
     position_changed = Signal(float)     # seconds, about 10 times a second while playing
-    ended = Signal(object)               # the path that played to its end
+    ended = Signal(object)               # the path that played to its end, with nothing joined to it
+    joined = Signal(int)                 # the song before ended and the one given to ``set_next`` plays (its token)
     error = Signal(str)                  # a message for the user; playback has stopped, or is held (paused)
     device_changed = Signal(str)         # name of the output being opened
     rate_changed = Signal(int)           # the sample rate of the output that was opened (V5.0: bands too high are off)
@@ -873,6 +944,11 @@ class AudioOutput(QObject):
     def play(self, path, start: float = 0.0):
         self._feeder.post('play', path, start)
 
+    def set_next(self, path, token: int):
+        """What plays after the current song without a gap (``path`` None: nothing). Give it again after every change;
+        ``play`` forgets it. ``joined(token)`` says when it has taken over."""
+        self._feeder.post('next', path, token)
+
     def pause(self):
         self._feeder.post('pause')
 
@@ -915,7 +991,7 @@ class AudioOutput(QObject):
         if kind == 'format':
             self.rate_changed.emit(int(value.rate))
             return
-        signal = {'state': self.state_changed, 'position': self.position_changed, 'ended': self.ended,
+        signal = {'state': self.state_changed, 'position': self.position_changed, 'ended': self.ended, 'joined': self.joined,
                   'error': self.error, 'device': self.device_changed, 'outputs': self.outputs_listed}.get(kind)
         if signal is not None:
             signal.emit(value)

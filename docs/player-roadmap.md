@@ -275,9 +275,10 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 Each is its own small branch. Order of usefulness: saved playlists (a small file next to
 settings.json, never in the output folder); media keys / Now Playing on Mac; loudness matching
-(equal volume between songs); a level meter; gapless playback; crossfade.
+(equal volume between songs); a level meter; crossfade.
 
-**Done:** the **mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
+**Done:** **gapless playback** (v.8.10.0, `docs/tools.md` 8.5 "Songs without a gap"; the output buffer stays 40 ms). The
+**mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
 design in `docs/design.md` ("Mini player"), details in `docs/tools.md` section 8.5.
 
 ---

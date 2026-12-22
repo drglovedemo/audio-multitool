@@ -126,6 +126,9 @@ class PlayerTab(QWidget):
         self.mini = None                    # the mini player, built the first time it is opened (V7.55)
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
+        self._ahead = None                  # the song the engine was told follows this one without a gap
+        self._ahead_token = 0               # its number: one more each time the engine is told
+        self._stale_token = 0               # an answer about this number or a lower one is about an earlier song
         self._asked: float | None = None    # the place last asked for (a start or a seek), until the engine is there
         self._folder_rows = []
         self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
@@ -491,6 +494,7 @@ class PlayerTab(QWidget):
             group.setExpanded(group.folder in self._open_folders)
         self._mark_folders()
         self._update_buttons()
+        self._look_ahead()
 
     def _show_added(self, before, tracks):
         """Show songs just put in the queue (``before``: the list as it was). Songs that went in at the end get rows
@@ -518,6 +522,7 @@ class PlayerTab(QWidget):
             group.setExpanded(group.folder in self._open_folders)
         self._mark_folders()
         self._update_buttons()
+        self._look_ahead()
 
     def _add_rows(self, tracks):
         """Add song rows (and the folder rows they need) at the end of the list, carrying on from ``_tail``: the
@@ -708,6 +713,7 @@ class PlayerTab(QWidget):
         self._mark_folders()
         self._tail = self._find_tail()
         self._update_buttons()
+        self._look_ahead()
 
     def _as_redrawn(self) -> bool:
         """Are the rows left after a removal arranged as ``_refill`` would arrange them? Not when two runs of songs from
@@ -765,6 +771,7 @@ class PlayerTab(QWidget):
             self.audio.state_changed.connect(self._state_changed)
             self.audio.position_changed.connect(self._engine_position)
             self.audio.ended.connect(self._song_ended)
+            self.audio.joined.connect(self._song_joined)
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
             self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
@@ -811,11 +818,29 @@ class PlayerTab(QWidget):
         audio = self._ensure_output()
         audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
         audio.play(track.path, start)
+        self._show_started(start)
         self._asked = start
-        self._show_now_playing(track)
+
+    def _show_started(self, start: float = 0.0):
+        """The queue's current song has begun: show it, and tell the engine what comes after it."""
+        self._ahead, self._stale_token = None, self._ahead_token
+        self._asked = None
+        self._show_now_playing(self.queue.current)
         self._position_changed(start)
         self._mark_playing()
         self._update_buttons()
+        self._look_ahead()
+
+    def _look_ahead(self):
+        """Tell the engine which song follows the one playing, so it can join them without a gap (v.8.10.0). Called
+        after everything that may change that: another song, the list, shuffle, repeat."""
+        if self.audio is None:
+            return
+        track = self.queue.upcoming()
+        if track is not self._ahead:
+            self._ahead = track
+            self._ahead_token += 1
+            self.audio.set_next(track.path if track is not None else None, self._ahead_token)
 
     def toggle_play(self):
         if not len(self.queue):
@@ -869,6 +894,7 @@ class PlayerTab(QWidget):
         return self.audio.position if self.audio is not None else 0.0
 
     def _stop(self):
+        self._ahead, self._stale_token = None, self._ahead_token
         self._asked = None
         if self.audio is not None:
             self.audio.stop()
@@ -987,11 +1013,29 @@ class PlayerTab(QWidget):
             return                              # an older song's end, arriving just after Next was pressed
         self._failures = 0                      # a song played right to its end: the run of failures is over
         if self.queue.song_ended() is None:
-            self._position_changed(0.0)
-            self._say('')
-            self._update_buttons()
+            self._list_over()
             return
         self._start()
+
+    def _list_over(self):
+        self._position_changed(0.0)
+        self._say('')
+        self._update_buttons()
+
+    def _song_joined(self, token: int):
+        """A song ended and the engine went straight on to the one it was told (``_look_ahead``). If something else
+        should play by now (the list, shuffle or repeat changed in its last 40 ms), that starts instead."""
+        if token <= self._stale_token:
+            return                              # Next, a pick or Stop came just before
+        told = self._ahead if token == self._ahead_token else None
+        self._failures = 0
+        if self.queue.song_ended() is None:
+            self._stop()
+            self._list_over()
+        elif self.queue.current is told:
+            self._show_started()
+        else:
+            self._start()
 
     def _error(self, message: str):
         self._asked = None
@@ -1153,12 +1197,14 @@ class PlayerTab(QWidget):
         self.queue.set_shuffle(not self.queue.shuffle)
         logic.save_options(shuffle=self.queue.shuffle)
         self._update_buttons()
+        self._look_ahead()
 
     def cycle_repeat(self):
         modes = logic.REPEAT_MODES
         self.queue.set_repeat(modes[(modes.index(self.queue.repeat) + 1) % len(modes)])
         logic.save_options(repeat=self.queue.repeat)
         self._update_buttons()
+        self._look_ahead()
 
     def _volume_changed(self, value: int):
         if self.audio is not None:
