@@ -455,14 +455,29 @@ class OutputGuard:
         return target
 
     def rename_own(self, path, filename: str, *, source=None, kind: str = '') -> Path:
-        """Give a file this app created a new name in the same folder (never replacing anything)."""
+        """Give a file this app created a new name in the same folder (never replacing anything). If another program has
+        it open, it keeps the old name (as well): said in the log, not a failure."""
         path = self.check(path)
         if not self.is_own(path):
             raise UnsafePath(f'Refusing to rename a file this app did not create: {path}')
-        if safe_filename(filename) == path.name:
+        name = safe_filename(filename)
+        if name == path.name:
             return path
+        renamed = path.with_name(name)
+        if name.casefold() == path.name.casefold() and renamed.exists() and os.path.samefile(renamed, path):
+            try:                            # only the capitals differ: the name is "taken" by the file itself
+                os.rename(path, renamed)
+            except OSError as error:
+                note(f'{path.name} could not be renamed to {name} ({error}).')
+                return path
+            self.record(renamed, source=source, kind=kind)
+            return renamed
         target = self.finalize(path, path.parent, filename, source=source, kind=kind)
-        path.unlink()
+        try:
+            path.unlink()
+        except OSError as error:
+            note(f'{target.name} was made, but its old name {path.name} could not be removed ({error}).')
+            return target
         self._change_list({self._key(path): None})
         return target
 

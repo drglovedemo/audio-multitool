@@ -514,3 +514,34 @@ def test_a_temporary_file_that_stays_open_is_not_a_failure(tmp_path):
     other.close()
     assert len(guard.sweep_workspaces(now=time.time() + 2 * safety.STALE_AFTER)) == 2       # cleaned up later
     assert [p.name for p in (guard.root / safety.TAGGED).iterdir()] == ['song.mp3']
+
+
+# ---------- renaming one of the app's own files ----------
+
+def test_a_new_name_that_differs_only_in_capitals_is_a_real_rename(tmp_path):
+    guard = OutputGuard(tmp_path / 'Out')
+    made = make(guard, 'song.jpg')
+    renamed = guard.rename_own(made, 'Song.jpg')
+    assert renamed.name == 'Song.jpg' and [p.name for p in made.parent.iterdir()] == ['Song.jpg']
+    assert guard.is_own(renamed) and guard.unchanged_since_recorded(renamed)
+    if os.name == 'nt':
+        assert [Path(e['path']).name for e in guard.entries()] == ['Song.jpg']
+
+
+def test_a_file_in_use_keeps_its_old_name_too_and_is_not_a_failure(tmp_path, monkeypatch, notes):
+    guard = OutputGuard(tmp_path / 'Out')
+    made = make(guard, 'old.jpg')
+    real = safety.Path.unlink
+
+    def in_use(path, *args, **kwargs):
+        if path.name == 'old.jpg':
+            raise PermissionError(errno.EACCES, 'in use', str(path))
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(safety.Path, 'unlink', in_use)
+    renamed = guard.rename_own(made, 'fresh.jpg')
+    assert renamed.name == 'fresh.jpg' and renamed.exists()
+    assert guard.is_own(renamed) and guard.is_own(made)             # both are there, both are the app's
+    assert any('old.jpg' in note for note in notes)
+    monkeypatch.setattr(safety.os, 'rename', lambda *a: (_ for _ in ()).throw(PermissionError(errno.EACCES, 'in use')))
+    assert guard.rename_own(renamed, 'Fresh.jpg') == renamed and renamed.exists()
