@@ -12,12 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [before, after, boxonly]
-        n: [1, 2, 3, 4, 5, 6]
-        exclude:
-          - {code: boxonly, n: 4}
-          - {code: boxonly, n: 5}
-          - {code: boxonly, n: 6}
+        code: [after]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     env: {QT_QPA_PLATFORM: offscreen, PYTHONUTF8: '1', PYTHONUNBUFFERED: '1'}
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +25,7 @@ jobs:
       - name: The fix
         if: matrix.code == 'after'
         run: |
-          git checkout origin/codex/ci-crash-fix -- core tests conftest.py
+          git checkout origin/codex/ci-crash-fix -- app core tests conftest.py
           git status --short
       - name: Only the error-box setting
         if: matrix.code == 'boxonly'
@@ -41,5 +37,12 @@ jobs:
         run: python -c "import ctypes; print('ERRORMODE', hex(ctypes.windll.kernel32.GetErrorMode()))"
       - name: Hammer
         run: python ci_crash/hammer.py
+      - name: The new test fails without the ordering fix
+        if: matrix.n == 1
+        run: |
+          git checkout HEAD -- app/setup/runner.py
+          python -m pytest -q tests/test_setup.py -k ends_at_once 2>&1 | Select-Object -Last 4
+          "OLDORDER exit $LASTEXITCODE"
+          git checkout origin/codex/ci-crash-fix -- app/setup/runner.py
       - name: Loop
         run: python ci_crash/loop.py 1200 4 -m gui tests/test_setup.py
