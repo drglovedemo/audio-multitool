@@ -163,6 +163,14 @@ class DownloaderTab(QWidget):
         self.rule.setToolTip(texts.FORMAT_NAME)
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
         options.addWidget(self.rule)
+        self.quality = QComboBox()                  # in the format's place while Video is chosen
+        self.quality.setAccessibleName(texts.QUALITY_NAME)
+        self.quality.setToolTip(texts.QUALITY_TIP)
+        for key in logic.VIDEO_QUALITY:
+            self.quality.addItem(texts.VIDEO_QUALITIES[key], key)
+        self.quality.setCurrentIndex(max(0, self.quality.findData(opts['video_quality'])))
+        self.quality.currentIndexChanged.connect(lambda: logic.save_options(video_quality=self.quality.currentData()))
+        options.addWidget(self.quality)
         self.more_button = FoldButton(texts.MORE_OPTIONS, self.toggle_more, texts.MORE_OPTIONS_TIP)
         options.addWidget(self.more_button)
         options.add_stretch()
@@ -303,7 +311,8 @@ class DownloaderTab(QWidget):
 
     def _mode_changed(self):
         audio = self.mode_switch.value() == 'audio'
-        self.rule.setEnabled(audio)
+        self.rule.setVisible(audio)
+        self.quality.setVisible(not audio)
         self.tidy.setEnabled(audio)
         logic.save_options(mode='audio' if audio else 'video')
 
@@ -359,7 +368,7 @@ class DownloaderTab(QWidget):
         requests = {}                               # the same playlist or video behind two links: once
         for url in urls:
             request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
-                                    tidy=self.tidy.isChecked())
+                                    quality=self.quality.currentData(), tidy=self.tidy.isChecked())
             requests.setdefault(logic.asked_for(request), request)
         new = self._not_under_way(requests.values())
         left = self._take_links()

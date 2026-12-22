@@ -20,6 +20,9 @@ PASTE_TIP = 'Paste links from the clipboard.'
 MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
+QUALITY_NAME = 'Video quality'
+QUALITY_TIP = 'The largest picture a video may have. Smaller ones download faster and take less space.'
+VIDEO_QUALITIES = {'best': 'Best quality', '1080': 'Up to 1080p', '720': 'Up to 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
                'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}

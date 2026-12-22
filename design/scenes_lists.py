@@ -296,6 +296,13 @@ def download_offers(window, temp):
     tab.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(200)))
 
 
+def download_video(window, temp):
+    """Video chosen: the quality limit stands where the audio format was."""
+    tab = _downloader(window)
+    tab.mode_switch.buttons['video'].click()
+    tab.quality.setCurrentIndex(1)
+
+
 def download_links(window, temp):
     """Links pasted, nothing downloaded yet."""
     tab = _downloader(window)
@@ -381,6 +388,7 @@ SCENES = {
     'bpm-mix': bpm_mix,
     'download-empty': download_empty,
     'download-links': download_links,
+    'download-video': download_video,
     'download-offers': download_offers,
     'download-options': download_options,
     'download-album': download_album,

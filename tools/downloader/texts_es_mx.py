@@ -13,6 +13,9 @@ PASTE_TIP = 'Pega los enlaces del portapapeles.'
 MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Formato de audio'
+QUALITY_NAME = 'Calidad del video'
+QUALITY_TIP = 'El tamaño de imagen más grande que puede tener un video. Los más chicos se descargan más rápido y ocupan menos.'
+VIDEO_QUALITIES = {'best': 'La mejor calidad', '1080': 'Hasta 1080p', '720': 'Hasta 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
                'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}

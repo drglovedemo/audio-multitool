@@ -21,7 +21,7 @@ TRIES = 5
 
 
 # What an entry holds of a request: what the page asks for (never a folder or a name for the files).
-REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy')
+REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy', 'quality')
 ALBUM = ('name', 'audio_rule', 'tidy', 'only')
 
 
@@ -45,8 +45,8 @@ def request_of(entry) -> logic.Request | logic.Album | None:
             request = logic.Request(**{name: entry[name] for name in REQUEST if name in entry})
             request.done = tuple(request.done)
             links = [request.url]
-            fits = (request.mode in ('audio', 'video') and all(isinstance(song, str) for song in request.done)
-                    and request.playlist in (None, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL))
+            fits = (request.mode in ('audio', 'video') and request.quality in logic.VIDEO_QUALITY
+                    and all(isinstance(song, str) for song in request.done) and request.playlist in (None, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL))
         web = all(isinstance(link, str) and link.lower().startswith(('http://', 'https://')) for link in links)
         return request if web and fits and request.audio_rule in logic.AUDIO_RULES else None
     except (TypeError, KeyError):

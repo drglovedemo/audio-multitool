@@ -41,6 +41,9 @@ AUDIO_RULES = {
     'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
 }
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
+# The most lines a video may have; a video that is only offered larger is still downloaded, in its smallest size. The
+# language stays first, as in yt-dlp's own order, or a dubbed copy could win.
+VIDEO_QUALITY = {'best': [], '1080': ['-S', 'lang,res:1080'], '720': ['-S', 'lang,res:720']}
 # Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.
 CONCURRENT_FRAGMENTS = 4
 # File names: very long ones are cut (Windows and Mac allow 255 characters, and yt-dlp adds its own endings while it
@@ -52,7 +55,7 @@ AUDIO_TEMPLATE = f'{PLAYLIST_NAME}/{ARTIST_NAME}{TITLE_NAME}.%(ext)s'
 VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
-DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
+DEFAULTS = {'video_quality': 'best', 'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
             'more_open': False, 'tidy': True}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
@@ -188,6 +191,7 @@ class Request:
     # Songs already downloaded by an earlier run of this request (yt-dlp archive lines, "youtube dQw4w9WgXcQ"): a retry
     # leaves exactly these out, without using the long-term download history.
     done: tuple[str, ...] = ()
+    quality: str = 'best'               # of a video: a key of VIDEO_QUALITY
     tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
 
 
@@ -258,7 +262,9 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args += AUDIO_RULES[request.audio_rule]
         template = request.template or AUDIO_TEMPLATE
     else:
-        args += VIDEO_ARGS
+        if request.quality not in VIDEO_QUALITY:
+            raise MultitoolError(f'Unknown video quality {request.quality!r}')
+        args += [*VIDEO_ARGS, *VIDEO_QUALITY[request.quality]]
         template = request.template or VIDEO_TEMPLATE
     args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS), '--embed-metadata']
     if request.thumbnail:

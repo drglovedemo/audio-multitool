@@ -102,7 +102,8 @@ def cancellable(tmp_path, started, asked):
             on_update(item)
             if name == 'two' and not request.done:
                 started.set()
-                cancel._event.wait(10)
+                while not cancel.cancelled:
+                    time.sleep(0.01)
                 raise logic.Stopped(result)
             path = tmp_path / f'{name}.m4a'
             path.write_bytes(b'song')
