@@ -407,3 +407,24 @@ def test_edits_that_can_be_joined():
     assert recovery.joined(entry(title=''), entry(title='B')) is None                   # emptied is an edit too
     assert recovery.joined(entry(cover='removed'), entry(cover='new')) is None
     assert recovery.joined(entry(clear=True, title=''), entry(genre='B')) is None
+
+
+def test_a_renamed_file_takes_its_waiting_edits_along(qtbot, page, sources, isolated_settings, monkeypatch):
+    guard = current_guard()
+    copy = guard.folder('Tagged') / 'Old name.mp3'
+    copy.write_bytes((sources / 'tone.mp3').read_bytes())
+    entry = recovery.entry_of(logic.load_track(copy), None)
+    entry['current']['title'] = 'Evening work'
+    recovery.RecoveryFile(isolated_settings.path.parent).write([entry])
+    tab = page()
+    tab.load([copy])
+    ready(qtbot, tab)
+    [track] = tab.model.tracks
+    new = copy.with_name('New name.mp3')
+    copy.rename(new)
+    tab._renamed([(track, new.name)], [(copy, new.name)], [new])
+    assert [e['path'] for e in tab._left_behind] == [str(new)]
+    qtbot.waitUntil(lambda: [e['path'] for e in tab.recovery.read()] == [str(new)], timeout=5000)
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert [t.current['title'] for t in tab.model.tracks] == ['Evening work'] and tab.recovery_strip.isHidden()

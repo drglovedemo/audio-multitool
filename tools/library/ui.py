@@ -2045,6 +2045,10 @@ class LibraryTab(QWidget):
         for track in self.model.tracks:                 # an edited copy knows the file it was made from
             if track.source is not None:
                 track.source = new_path.get(rename.key_of(track.source), track.source)
+        self._look_for_left_behind()
+        for entry in self._left_behind or []:           # and so do the edits a crash left, still waiting in the offer
+            for what in ('path', 'source'):
+                entry[what] = str(new_path.get(rename.key_of(entry[what]), entry[what]))
         self.history.forget(tracks)
         self._edits_changed()
         self.set_busy(False)

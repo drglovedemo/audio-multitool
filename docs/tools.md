@@ -302,7 +302,8 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
 saved before the crash (in the file itself or in a copy in Tagged, `saved_copies`; only a clear yes counts). Edits that were
 not brought back (drive not connected, tags changed) stay in the file and in the offer until the owner forgets them, and a
 file that cannot be read just now is never written over. Edits of one song from two crashes are both kept and come back as
-one (`joined`); where they contradict each other the newer ones come back and the older ones stay in the offer.
+one (`joined`); where they contradict each other the newer ones come back and the older ones stay in the offer. "Rename files…" gives waiting
+edits the new name too.
 
 **`tidy.py`, `tidy_ui.py`** (v.8.10.0): **Names ▾ → Tidy names…** for the selected songs, or all shown. `propose(fields,
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
