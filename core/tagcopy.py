@@ -8,6 +8,9 @@ file under that file type's own names (``write``), over what FFmpeg put there:
   doesn't know (ratings, cue points of DJ programs), except those that describe the old file's encoding;
 - another family: the app's own fields, the tags in ``MORE``, free-text tags under their own name, and the pictures.
 
+Text that cannot be read (an old letter set, a title that names the wrong one) is never guessed at: the same family gets
+its bytes as they are, for another one it counts as not kept (``Tags.odd``).
+
 ``write`` reads the result back and returns what is missing or different, so the owner is told. A source or a result
 this module cannot open keeps what FFmpeg copied, compared the same way.
 """
@@ -20,6 +23,7 @@ from pathlib import Path
 
 import mutagen
 from mutagen import aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
+from mutagen._vorbis import VCommentDict
 
 from . import media, tags
 from .errors import MultitoolError, TagError
@@ -72,6 +76,7 @@ _MAX_FLAC_PICTURE = 16 * 1024 * 1024 - 64 * 1024     # a FLAC block holds just u
 
 COVER = 'cover art'         # names used in the "not kept" note (core.texts.TAG_NAMES has the Spanish ones)
 MORE_PICTURES = 'extra pictures'
+SECOND_TAG = 'second tag'
 
 # Container (FFmpeg's muxer) → the classes of file ``write`` may touch there.
 _WRITABLE = {'mp3': mp3.MP3, 'wav': wave.WAVE, 'aiff': aiff.AIFF, 'ipod': mp4.MP4, 'mp4': mp4.MP4, 'flac': flac.FLAC,
@@ -97,18 +102,26 @@ class Tags:
     pictures: list[Picture] = field(default_factory=list)
     other: list[str] = field(default_factory=list)          # what only the same family can hold, by friendly name
     lost: list[str] = field(default_factory=list)           # what no converted file keeps (a FLAC's cue sheet)
+    odd: list[str] = field(default_factory=list)            # text that cannot be read, by friendly name: in ``raw``
+    old_text: list[bytes] = field(default_factory=list)     # such text in a WAV's or AIFF's old text chunks, as stored
     raw: object = None                                      # mutagen's own tags as stored, for the same family
     version: int = 0                                        # ID3v2.3 or v2.4, as ``raw`` is
     opus: bool = False                                      # its loudness tags count from Opus's own reference
+    listed: bool = False                                    # being filled from ffprobe's list, with its sign for
+                                                            # every letter that could not be read
 
     def __bool__(self):
         return bool(any(self.fields.values()) or self.more or self.custom or self.pictures or self.other or self.lost
-                    or getattr(self.raw, 'unknown_frames', None))
+                    or self.odd or getattr(self.raw, 'unknown_frames', None))
 
     def add(self, name: str, value, *, only_missing: bool = False):
         """One free-text tag: a field, one of MORE, or a tag of its own. ``only_missing``: known names only fill gaps."""
         value = str(value).strip('\x00')
         lower = name.lower()
+        if self.listed and '\ufffd' in value:
+            if not (_ALIASES.get(lower) and (self.fields.get(_ALIASES[lower]) or self.more.get(_ALIASES[lower]))):
+                self.add_odd(name)
+            return
         if lower.startswith('lyrics-'):                     # FFmpeg's name for lyrics with a language
             lower = 'lyrics'
         if not value.strip():
@@ -143,6 +156,11 @@ class Tags:
         if name and name not in self.other:
             self.other.append(name)
 
+    def add_odd(self, key: str):
+        name = _name_of(key)
+        if name and name not in self.odd:
+            self.odd.append(name)
+
 
 def _friendly(key: str) -> str | None:
     if 'serato' in key.lower():
@@ -152,6 +170,26 @@ def _friendly(key: str) -> str | None:
     if key in special:
         return special[key]
     return 'web link' if re.fullmatch(r'W[A-Z]{3}', key) else tags._other_name(key)
+
+
+_FIELD_ATOMS = {**{atom: key for key, atom in tags.MP4_KEYS.items()}, 'trkn': 'track', 'disk': 'disc', tags.MP4_BPM: 'bpm'}
+
+
+def _name_of(key: str) -> str | None:
+    """The friendly name of any stored tag, the app's own fields too (None: it only describes the file)."""
+    if key in id3.Frames_2_2:
+        key = id3.Frames_2_2[key].__base__.__name__
+    if key.startswith(tags.MP4_FREEFORM):
+        key = key[len(tags.MP4_FREEFORM):]
+    if key in _FRAMES_OF_THE_FILE or key.lower() in _NAMES_OF_THE_FILE or _CHAPTER.match(key):
+        return None
+    if key in ('APIC', 'covr'):
+        return COVER
+    known = {'COMM': 'comment'}.get(key) or _FIELD_ATOMS.get(key) or _ATOMS.get(key) or _ALIASES.get(
+        key.lower()) or _TOTALS.get(key.lower())
+    if known in tags.LABELS:
+        return 'BPM' if known == 'bpm' else tags.LABELS[known].lower()
+    return known or _friendly(key)
 
 
 # ---------- reading ----------
@@ -168,13 +206,16 @@ def read(path, info: dict | None = None, stream: dict | None = None) -> Tags:
         found = _read_file(path)
     except (MultitoolError, mutagen.MutagenError, ValueError, KeyError, IndexError, TypeError):
         found = None
-    if found is None:
-        found = Tags()
+    old = media.container(path) in ('wav', 'aiff')
+    only_missing = found is not None                                # broadcast details, copyright... of a WAV
+    if found is None or old:
+        found = found or Tags()
+        found.listed = True
         for name, value in listed.items():
-            found.add(name, value)
-    elif media.container(path) in ('wav', 'aiff'):                  # broadcast details, copyright... of a WAV
-        for name, value in listed.items():
-            found.add(name, value, only_missing=True)
+            found.add(name, value, only_missing=only_missing)
+        found.listed = False
+    if old and found.odd:
+        found.old_text = tags.unreadable_legacy_text(path)
     return found
 
 
@@ -182,12 +223,21 @@ def _read_file(path: Path) -> Tags | None:
     audio = tags._open(path)
     _name, kind = tags._format_name(audio, path)        # a TagError for what the app cannot tag
     raw = tags._id3_of(audio, path) if kind == 'id3' else audio.tags
-    tagged = bool(raw or getattr(raw, 'unknown_frames', None))
     found = Tags(kind=kind, raw=raw, opus=isinstance(audio, oggopus.OggOpus))
+    if kind == 'vorbis' and raw:
+        _set_odd_aside(audio, path, found)
+    if kind == 'id3' and raw is not None:
+        for frame in [*raw.unknown_frames, *tags._unreadable_frames(path)]:
+            found.add_odd(bytes(frame[:3 if raw.version[1] == 2 else 4]).rstrip(b'\0').decode('latin-1'))
+    for atom in getattr(raw, '_failed_atoms', ()):      # of an M4A
+        found.add_odd(atom)
+    tagged = bool(raw or found.odd or getattr(raw, 'unknown_frames', None))
     found.fields = tags.fields_of(audio, kind, path, raw)[0]
     ape = tags._read_ape(audio, path)                   # an MP3's second tag, for what the first one does not say
+    if ape is None and isinstance(audio, mp3.MP3) and media.ape_region(path) is not None:
+        found.lost.append(SECOND_TAG)
     pictures = getattr(audio, 'pictures', None)
-    if not tagged and not ape and not pictures and not any(found.fields.values()):
+    if not tagged and not ape and not pictures and not found.lost and not any(found.fields.values()):
         return None
     if tagged:
         _READERS[kind](raw, found)
@@ -205,6 +255,27 @@ def _read_file(path: Path) -> Tags | None:
     if getattr(audio, 'cuesheet', None):
         found.lost.append('cue sheet')
     return found
+
+
+def _set_odd_aside(audio, path: Path, found: Tags):
+    """Split what a FLAC, Ogg or Opus file says: ``audio.tags`` keeps the entries that can be read, ``found.raw`` has
+    every one of them, the others as the bytes they are."""
+    if not any('\ufffd' in value or '?' in name for name, value in audio.tags):
+        return
+    entries = tags.stored_text(audio, path)
+    odd = [entry for entry in entries if any(isinstance(part, tags.StoredText) for part in entry)]
+    if odd:
+        found.raw = VCommentDict()
+        found.raw.extend(entries)
+        audio.tags[:] = [entry for entry in entries if entry not in odd]
+        for name, _value in odd:
+            found.add_odd(name)
+
+
+def _odd_entries(raw) -> list[tuple[bytes, bytes]]:
+    """The entries of FLAC or Ogg tags that cannot be read, as stored."""
+    return [(name.encode(), value.encode()) for name, value in raw or ()
+            if isinstance(name, tags.StoredText) or isinstance(value, tags.StoredText)]
 
 
 def _read_id3(raw, found: Tags):
@@ -339,7 +410,7 @@ def write(path, source: Tags, muxer: str, cancel=None) -> list[str]:
         result = Tags(pictures=[Picture(b'')] * len(media.cover_streams(info)))
         for name, value in (_ogg_or_file_tags(info)).items():
             result.add(name, value)
-        return missing(source, result, same=False)
+        return missing(source, result, same=False) + source.odd
     _name, kind = tags._format_name(audio, path)
     same = source.kind == kind
     try:
@@ -352,7 +423,20 @@ def write(path, source: Tags, muxer: str, cancel=None) -> list[str]:
             raise error.args[0] from error
         raise TagError(str(error)) from error
     result = _read_file(path) or Tags()
-    return list(dict.fromkeys(missing(source, result, same) + unread))
+    return list(dict.fromkeys(missing(source, result, same) + unread + _odd_missing(source, result, same, path)))
+
+
+def _odd_missing(source: Tags, result: Tags, same: bool, path: Path) -> list[str]:
+    """The friendly names of the source's unreadable text, unless the result at ``path`` holds the same bytes."""
+    if source.kind == 'vorbis' and same:
+        kept = set(_odd_entries(source.raw)) <= set(_odd_entries(result.raw))
+    elif media.container(path) in ('wav', 'aiff') and (source.old_text or source.kind == 'vorbis'):
+        # Their old text chunks may hold any letters: FFmpeg put the bytes there as they are.
+        stored = source.old_text or [value for _name, value in _odd_entries(source.raw)]
+        kept = set(stored) <= set(tags.unreadable_legacy_text(path))
+    else:                                       # ``_save`` compared the frames and atoms that were copied
+        kept = same and source.raw is not None and not source.old_text
+    return [] if kept else source.odd
 
 
 def _ogg_or_file_tags(info: dict) -> dict:
@@ -449,6 +533,7 @@ def _write_mp4(audio, source: Tags, same: bool):
     made = {key: value for key, value in audio.tags.items()
             if key == '\xa9too' or (key == 'covr' and not source.pictures)}
     audio.tags.clear()
+    getattr(audio.tags, '_failed_atoms', {}).clear()    # text FFmpeg copied that is not Unicode, as an M4A's must be
     audio.tags.update(made)
     if same:
         for atom, values in source.raw.items():

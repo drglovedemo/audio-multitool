@@ -194,11 +194,14 @@ TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album arti
              'sort order': 'sort order', 'rating': 'rating', 'play count': 'play count', 'description': 'description',
              'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
              'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
-             'extra pictures': 'extra pictures'}
+             'extra pictures': 'extra pictures', 'chapters': 'chapters',
+             'second tag': 'an old second tag (APEv2)'}
 ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
+ENCODE_NOT_REPLACED = ('Your original was not replaced, because the new file does not hold everything in it (missing: {what}). '
+                       'The new file is beside it: {name}.')
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
 # ----- tags (core/tags.py): messages that reach Library & Tags and Download -----

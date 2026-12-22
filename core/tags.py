@@ -25,6 +25,8 @@ from pathlib import Path
 import mutagen
 from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
 from mutagen._util import resize_bytes
+from mutagen._vorbis import is_valid_key
+from mutagen.ogg import OggPage
 
 from . import media, soundbytes, texts
 from .errors import MultitoolError, TagError, file_problem
@@ -312,12 +314,32 @@ def _decode(raw: bytes) -> str:
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
-    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3).
+    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3)."""
+    found = {}
+    for name, raw in _legacy_entries(path):
+        key = RIFF_INFO.get(name) or AIFF_TEXT.get(name)
+        if key and key not in found:
+            found[key] = _decode(raw)
+    return {k: v for k, v in found.items() if v}
+
+
+def unreadable_legacy_text(path: Path) -> list[bytes]:
+    """The old text entries of a WAV or AIFF file that are not Unicode, as stored."""
+    found = []
+    for _name, raw in _legacy_entries(path):
+        try:
+            raw.decode('utf-8')
+        except UnicodeDecodeError:
+            found.append(raw.rstrip(b'\0'))
+    return found
+
+
+def _legacy_entries(path: Path):
+    """(chunk id, contents) of every old text entry, also those the app has no field for.
 
     Only the chunk headers and the (small) text chunks are read, not the audio, so
     loading a folder of large WAV/AIFF files doesn't read every file in full.
     """
-    found = {}
     with open(path, 'rb') as handle:
         head = handle.read(12)
         if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
@@ -325,7 +347,7 @@ def read_legacy_text(path: Path) -> dict[str, str]:
         elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
             order = '>I'
         else:
-            return {}
+            return
         length = os.fstat(handle.fileno()).st_size
         pos = 12
         while pos + 8 <= length:
@@ -340,16 +362,12 @@ def read_legacy_text(path: Path) -> dict[str, str]:
                 body = handle.read(size - 4)
                 at = 0
                 while at + 8 <= len(body):
-                    sub = body[at:at + 4]
                     sub_size = struct.unpack('<I', body[at + 4:at + 8])[0]
-                    key = RIFF_INFO.get(sub)
-                    if key and key not in found:
-                        found[key] = _decode(body[at + 8:at + 8 + sub_size])
+                    yield body[at:at + 4], body[at + 8:at + 8 + sub_size]
                     at += 8 + sub_size + (sub_size & 1)
-            elif order == '>I' and cid in AIFF_TEXT and AIFF_TEXT[cid] not in found:
-                found[AIFF_TEXT[cid]] = _decode(handle.read(size))
+            elif order == '>I' and cid in (*AIFF_TEXT, b'(c) '):
+                yield cid, handle.read(size)
             pos = end + (size & 1)
-    return {k: v for k, v in found.items() if v}
 
 
 def _info_left(body: bytes, gone) -> bytes:
@@ -924,14 +942,76 @@ def _refuse_losses(path: Path, wanted: dict, found: dict):
         raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
 
 
+class StoredText(str):
+    """FLAC or Ogg text that is not Unicode: it reads as mutagen shows it, with a sign for every letter that cannot be
+    read, and is written as the bytes it was (``stored``)."""
+    stored: bytes
+
+    def __new__(cls, stored: bytes, shown: str | None = None):
+        made = super().__new__(cls, stored.decode('utf-8', 'replace') if shown is None else shown)
+        made.stored = stored
+        return made
+
+    def encode(self, *_args) -> bytes:
+        return self.stored
+
+
+def _comment_block(audio, path: Path) -> bytes:
+    """The Vorbis comments of an opened FLAC, Ogg or Opus file as stored."""
+    with open(path, 'rb') as handle:
+        if isinstance(audio, flac.FLAC):
+            handle.seek(media._after_id3(handle) + 4)
+            last = False
+            while not last:
+                head = handle.read(4)
+                last, size = bool(head[0] & 0x80), int.from_bytes(head[1:4])
+                if head[0] & 0x7F == 4:
+                    return handle.read(size)
+                handle.seek(size, 1)
+            return b''
+        prefix = {oggvorbis.OggVorbis: b'\x03vorbis', oggopus.OggOpus: b'OpusTags'}.get(type(audio), b'')
+        pages = []
+        while not pages or not (pages[-1].complete or len(pages[-1].packets) > 1):
+            page = OggPage(handle)              # EOFError at the end of the file: no comments found
+            if page.serial == audio.info.serial and (pages or not page.first):
+                pages.append(page)
+        packet = OggPage.to_packets(pages)[0]
+        return packet[len(prefix) or 4:]        # Ogg FLAC: a block header
+
+
+def stored_text(audio, path: Path) -> list[tuple[str, str]]:
+    """The entries of an opened FLAC, Ogg or Opus file as mutagen has them, each name and value that it could not read
+    as a ``StoredText``."""
+    data, found = _comment_block(audio, path), []
+    if len(data) < 4:
+        return list(audio.tags or [])
+    at = 4 + int.from_bytes(data[:4], 'little')             # after the name of the program that wrote them
+    count, at = int.from_bytes(data[at:at + 4], 'little'), at + 4
+    for number in range(count):
+        size = int.from_bytes(data[at:at + 4], 'little')
+        entry, at = data[at + 4:at + 4 + size], at + 4 + size
+        raw_name, sign, raw_value = entry.partition(b'=')
+        if not sign:
+            raw_name, raw_value = f'unknown{number}'.encode(), entry
+        name = raw_name.decode('utf-8', 'replace').encode('ascii', 'replace').decode('ascii')
+        value = raw_value.decode('utf-8', 'replace')
+        if is_valid_key(name):
+            found.append((name if name.encode() == raw_name else StoredText(raw_name, name),
+                          value if value.encode() == raw_value else StoredText(raw_value, value)))
+    if found != list(audio.tags or []):         # not the text mutagen read: nothing is known for sure
+        raise TagError(f'{path.name}: the comments could not be read twice alike.')
+    return found
+
+
 def _refuse_odd_text(path: Path, tags):
     """FLAC and Ogg text that is not Unicode is read with a sign in place of every letter it cannot read, and saving
     would write those signs over the owner's text. Not when the sign itself is in the file, or the field is edited."""
-    odd = [(key, value) for key, value in tags if '\ufffd' in key + value]
+    odd = [(key, value) for key, value in tags if '\ufffd' in value or '?' in key]
     if not odd:
         return
     data = path.read_bytes()
-    lost = dict.fromkeys(key.lower() for key, value in odd if value.encode() not in data)
+    lost = dict.fromkeys(key.lower() for key, value in odd if value.encode() not in data
+                         or '?' in key and key.encode() + b'=' not in data)
     if lost:
         raise TagError(texts.TAGS_ODD_TEXT.format(name=path.name, tags=', '.join(lost)))
 

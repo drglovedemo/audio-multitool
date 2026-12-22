@@ -67,6 +67,10 @@ def replaces_source(source, extension: str, stem: str | None = None) -> bool:
     return f'{stem or source.stem}.{extension}'.casefold() == source.name.casefold()
 
 
+def _named(lost: list[str]) -> str:
+    return ', '.join(dict.fromkeys(texts.TAG_NAMES.get(name, name) for name in lost))
+
+
 def is_lossless(codec: str | None) -> bool:
     codec = codec or ''
     return codec in LOSSLESS or codec.startswith(('pcm_', 'dsd_'))
@@ -288,14 +292,20 @@ class Engine:
         (``OutputGuard.publish_beside``, never replacing a file), or, when it has the source's own name (same
         file type), takes the source's place (``OutputGuard.replace_original``: the old version goes to the Recycle Bin;
         refused if the source changed while it was converted). ``may_replace=False``: never that; the file goes beside
-        it as "name (1).ext" (the same source twice in one batch).
+        it as "name (1).ext" (the same source twice in one batch). The same when the result holds less than the source (a
+        tag, the chapters...): the original stays, and one ``warning`` says what the new file lacks.
         ``folders``: folder names under ``subfolder`` the result goes into (Convert's "Keep album folders"); made only
         when the result is ready, so a failed or cancelled album leaves none behind. Not used with ``beside``."""
         warning = warning or notice
         source = Path(source).resolve()
         stem = Path(filename).stem if filename else source.stem
         replaces = beside and may_replace and replaces_source(source, s.extension, stem)
-        loss = warning if replaces else notice      # worth more than a note when this file takes the original's place
+        less: list[str] = []                # what the source has and the result has not: names in ``texts.TAG_NAMES``
+
+        def loss(text: str, *names: str):
+            less.extend(names)
+            if not replaces:                # else one sentence at the end names them all
+                notice(text)
         stamp = guard.stamp_original(source, cancel) if replaces else None
         if probed is None or not probed.current(source):
             probed = media.probe_source(source, cancel=cancel)
@@ -345,9 +355,13 @@ class Engine:
         if s.encoder in self.experimental:
             codec_args += ['-strict', '-2']
 
+        file_tags, stream_tags = file_tags_from(data, stream['index']), f'0:s:{stream["index"]}'
+        if song_tags.odd and tagcopy.writable(s.muxer) and s.muxer not in ('wav', 'aiff'):
+            # FFmpeg would copy text that cannot be read into tags that must be Unicode; a WavPack's cannot be opened then.
+            file_tags = stream_tags = '-1'
         base = [self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'warning', '-n',
                 '-protocol_whitelist', 'file,pipe', '-i', str(source), '-map', f'0:{stream["index"]}',
-                '-map_metadata', file_tags_from(data, stream['index']), '-map_metadata:s:a:0', f'0:s:{stream["index"]}',
+                '-map_metadata', file_tags, '-map_metadata:s:a:0', stream_tags,
                 *(part for name in NOT_TAGS for part in ('-metadata', name + '='))]
         covers = media.cover_streams(data)
         art, no_cover = [], ''       # why FFmpeg leaves the cover out (tagcopy may still write it)
@@ -375,7 +389,7 @@ class Engine:
             notice(texts.ENCODE_RF64)
         if data.get('chapters') and not (s.muxer in CHAPTER_MUXERS or s.encoder == 'libopus'
                                          or tagcopy.keeps_chapters(song_tags, s.muxer)):
-            loss(texts.ENCODE_NO_CHAPTERS)
+            loss(texts.ENCODE_NO_CHAPTERS, 'chapters')
 
         def command(path, cover_args=()):
             return base + list(cover_args) + codec_args + ['-f', s.muxer, *muxer_args, str(path)]
@@ -415,11 +429,10 @@ class Engine:
                 raise Cancelled()
             lost = self._carry_tags(partial, song_tags, s.muxer, cancel)
             if no_cover and (tagcopy.COVER in lost or not song_tags.pictures):
-                loss(no_cover)
+                loss(no_cover, tagcopy.COVER)
                 lost = [name for name in lost if name != tagcopy.COVER]
             if lost:
-                loss(texts.ENCODE_TAGS_LOST.format(
-                    names=', '.join(dict.fromkeys(texts.TAG_NAMES.get(name, name) for name in lost))))
+                loss(texts.ENCODE_TAGS_LOST.format(names=_named(lost)), *lost)
             if not probed.current(source):      # the source changed while converting: compare with it as it is now
                 probed = media.probe_source(source, cancel=cancel)
             # The result must read back as audio; when the source states its length, the result is decoded whole
@@ -445,7 +458,7 @@ class Engine:
                 if stated - made > SHORTER_TOLERANCE:
                     warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
             with publish():
-                if replaces:
+                if replaces and not less:
                     output = guard.replace_original(partial, stamp, kind='convert', cancel=cancel).path
                 elif beside:
                     output = guard.publish_beside(partial, source, f'{stem}.{s.extension}', kind='convert',
@@ -453,5 +466,7 @@ class Engine:
                 else:
                     output = guard.finalize(partial, guard.folder(subfolder, *folders), f'{stem}.{s.extension}',
                                             source=source, kind='convert', cancel=cancel)
+        if replaces and less:
+            warning(texts.ENCODE_NOT_REPLACED.format(what=_named(less), name=output.name))
         progress(100.0)
         return output

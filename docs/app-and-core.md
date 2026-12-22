@@ -705,7 +705,10 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `read(path, info, stream) → Tags`: the source's tags under neutral names (`fields` = `tags.FIELDS`, `more` = the table
   `MORE`: composer, label, ISRC, remixer, lyrics, sort names…, `custom` = free-text tags by their own name, `pictures`,
   `other` = what only that family holds, by friendly name). Files mutagen can't open (videos) or whose tag is damaged:
-  ffprobe's list, through the same names. Never raises for a bad tag.
+  ffprobe's list, through the same names. Never raises for a bad tag. **Text that cannot be read** (not Unicode, a frame in
+  the wrong encoding) goes into no field: `odd` names it and `raw` keeps its bytes (`tags.StoredText` for FLAC, Ogg, Opus).
+  The same family gets the bytes as they are, and so do a WAV's and AIFF's old text chunks; elsewhere it counts as not kept,
+  and FFmpeg may not copy it either (`Engine.convert`: `-map_metadata -1`).
 - `write(path, tags, muxer) → names not kept`: over what FFmpeg wrote into the finished temporary file. **Same family**
   (ID3: MP3, WAV, AIFF; MP4; Vorbis: FLAC, Ogg, Opus; APE: WavPack; ASF): every tag as it is (POPM, Serato's GEOB…), except
   what describes the old encoding (`_FRAMES_OF_THE_FILE`, iTunSMPB). **Other family:** written under that family's own names.
@@ -713,8 +716,9 @@ rows without changing which song a row represents. In the Player, each run of tr
   `core/tags.py` (`_open`, `_raw_id3`, `_convert_id3`, `_contents`, `_lost`). The result is read back and compared, unknown
   tags included; what is missing or different is returned.
 - `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
-  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"), or a **warning** when the file replaces an
-  original. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"). "Convert next to originals" then does
+  **not replace the original**: the new file goes beside it as "name (1)" and one warning says what it lacks
+  (`ENCODE_NOT_REPLACED`). FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
 - A tagged file costs two more short ffprobe runs than before; an untagged one none.
 
 ### `core/tags.py` (mutagen)
