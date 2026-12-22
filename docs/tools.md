@@ -139,7 +139,9 @@ Tests: `test_publish.py`.
   album window says: new songs are added, songs already there are left untouched) as
   `01 - Artist - Title.ext`, several at a time, ignoring the history, then tags each song
   (album, track n/total, album artist = the shared artist or "Various Artists", cover)
-  on a copy, verifies, and swaps it in.
+  on a copy, verifies, and swaps it in. **Names (v.8.10.0):** SoundCloud lists a set's tracks after the fifth only as numbers;
+  those show as "Track 6 (reading its name…)" (`AlbumTrack.named` False) and `read_names` fills them in while the window is
+  open, without holding up Download album.
 
 **Run summary and Details (V4.1, UX-09):** `logic.run_summary(saved, skipped, failed, artwork=, unfinished=)` is the line
 shown when a run ends ("8 downloaded, 2 failed, 3 skipped (downloaded before)."; "Nothing downloaded: 2 failed." when nothing

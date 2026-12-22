@@ -48,6 +48,41 @@ def test_list_tracks_reads_a_set(monkeypatch):
     assert listing.errors == ['Not found (404)']
 
 
+NUMBER = 'https://api-v2.soundcloud.com/tracks/{}'
+
+
+def test_tracks_listed_only_as_a_number_get_their_names_read(monkeypatch):
+    """v.8.10.0: SoundCloud names only the first five tracks of a set; the rest showed as "46364310"."""
+    commands = []
+
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        commands.append(args)
+        for url in args[args.index('--') + 1:]:
+            number = url.rsplit('/', 1)[-1]
+            if number == '103':
+                on_stderr('ERROR: [soundcloud] 103: Not found')
+                continue
+            on_stdout(json.dumps({'id': number, 'title': f'Song {number}', 'uploader': 'Forss', 'duration': 60,
+                                  'webpage_url': f'https://soundcloud.com/forss/{number}'}))
+        return 1
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    infos = [{'url': 'https://soundcloud.com/forss/city-ports', 'playlist_index': 1}]
+    infos += [{'url': NUMBER.format(100 + n), 'playlist_index': n} for n in range(2, 8)]
+    tracks = [logic.album_track(info, SET) for info in infos]
+    assert [(t.title, t.named) for t in tracks][:3] == [('city ports', True), ('Track 2', False), ('Track 3', False)]
+    found = {}
+    logic.read_names(tracks, on_name=lambda track, new: found.__setitem__(track.title, new))
+    assert sorted(found) == ['Track 2', 'Track 4', 'Track 5', 'Track 6', 'Track 7']      # one could not be read
+    new = found['Track 2']
+    assert (new.title, new.artist, new.url, new.named) == ('Song 102', 'Forss', NUMBER.format(102), True)
+    assert len(commands) == 3 and all('-j' in c and '--ignore-errors' in c for c in commands)      # shared out, not six
+    assert sorted(u for c in commands for u in c[c.index('--') + 1:]) == [NUMBER.format(100 + n) for n in range(2, 8)]
+    commands.clear()
+    logic.read_names(tracks[:1])
+    assert not commands
+
+
 def test_list_album_keeps_link_order_and_removes_repeats(monkeypatch):
     def fake_list(url, *, playlist=None, log=None, cancel=None):
         if 'broken' in url:
@@ -301,6 +336,34 @@ def test_album_dialog(qtbot, tab, fixture_dir):
     assert (made.name, [t.title for t in made.tracks]) == ('Best of', ['one', 'three']) and made.cover
     dialog._check_all(False)
     assert not dialog.ok_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_album_dialog_fills_in_the_missing_names(qtbot, tab, in_language):
+    import threading
+    from tools.downloader import texts
+    from tools.downloader.album_ui import AlbumDialog
+    go = threading.Event()
+
+    def listing(urls, **kw):
+        infos = [{'url': NUMBER.format(n), 'playlist_index': n} for n in (1, 2)]
+        return [logic.Listing(urls[0], 'Set', [logic.album_track(info, SET) for info in infos])]
+
+    def namer(tracks, *, on_name, log, cancel):
+        go.wait(10)
+        on_name(tracks[0], logic.AlbumTrack(tracks[0].url, 'Dictum', 'Forss', 219))
+
+    dialog = AlbumDialog(tab, tab.ctx, [SET], lister=listing, namer=namer)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.tracks.count() == 2, timeout=10000)
+    unnamed = texts.TRACK_UNNAMED.format(number=2)
+    assert dialog.tracks.item(1).text() == '02   ' + texts.TRACK_NAME_LOADING.format(title=unnamed)
+    assert dialog.ok_button.isEnabled()                     # nothing has to wait for the names
+    dialog.tracks.setCurrentRow(1)
+    dialog._move(-1)                                        # the order may change meanwhile
+    go.set()
+    qtbot.waitUntil(lambda: dialog.names_job is None, timeout=10000)
+    assert [dialog.tracks.item(r).text() for r in range(2)] == ['01   ' + unnamed, '02   Dictum — Forss  (3:39)']
 
 
 @pytest.mark.gui

@@ -197,6 +197,9 @@ AUDIO_FORMAT_LINE = 'Formato de audio: {rule}'
 DOWNLOAD_ALBUM = 'Descargar álbum'
 TRACKS_SELECTED = Plural('{count} de {total} canción seleccionada', '{count} de {total} canciones seleccionadas')
 SAVED_IN = 'Se guarda en {path}'
+TRACK_UNNAMED = 'Canción {number}'
+TRACK_NAME_LOADING = '{title} (leyendo su nombre…)'
+READING_NAMES_JOB = 'Leer nombres de canciones'
 ALBUM_FOLDER_EXISTS = '  ·  Esta carpeta de álbum ya existe: las canciones nuevas se agregan, no se reemplaza nada.'
 EACH_ALBUM_FOLDER = 'Cada álbum tiene su propia carpeta en {path}'
 

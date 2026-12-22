@@ -203,6 +203,9 @@ AUDIO_FORMAT_LINE = 'Audio format: {rule}'
 DOWNLOAD_ALBUM = 'Download album'
 TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
 SAVED_IN = 'Saved in {path}'
+TRACK_UNNAMED = 'Track {number}'                         # the site listed it without a name
+TRACK_NAME_LOADING = '{title} (reading its name…)'
+READING_NAMES_JOB = 'Read track names'
 ALBUM_FOLDER_EXISTS = '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
 EACH_ALBUM_FOLDER = 'Each album gets its own folder in {path}'
 

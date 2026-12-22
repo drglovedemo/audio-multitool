@@ -943,6 +943,7 @@ class AlbumTrack:
     artist: str = ''
     duration: float | None = None
     source: str = ''                    # the link it was found in (a set, a playlist, or the track itself)
+    named: bool = True                  # False: the site listed only a number (see ``read_names``)
 
 
 @dataclass
@@ -980,9 +981,53 @@ def album_track(info: dict, source: str) -> AlbumTrack | None:
     if not re.match(r'https?://', url, re.I):
         return None
     duration = info.get('duration')
-    return AlbumTrack(url=url, title=str(info.get('title') or '') or title_from_link(url),
+    title = str(info.get('title') or '')
+    named = bool(title) or not _track_number(url)
+    if not named:
+        title = texts.TRACK_UNNAMED.format(number=info.get('playlist_index') or _track_number(url))
+    return AlbumTrack(url=url, title=title or title_from_link(url), named=named,
                       artist=str(info.get('artist') or info.get('uploader') or info.get('channel') or ''),
                       duration=float(duration) if isinstance(duration, (int, float)) else None, source=source)
+
+
+def _track_number(url: str) -> str:
+    """The number a link ends in when that is all it says: SoundCloud lists the tracks of a set after the fifth as
+    "api-v2.soundcloud.com/tracks/46364310", without a title. '' for a link with a name in it."""
+    last = urlparse(url).path.rstrip('/').rsplit('/', 1)[-1]
+    return last if last.isdigit() else ''
+
+
+def read_names(tracks: list[AlbumTrack], *, on_name=lambda track, found: None, log=lambda line: None, cancel=None):
+    """Read the tracks the site listed only as a number: ``on_name(track, found)`` for each, ``found`` being the same
+    track with its title, artist and length (the tracks themselves are not changed). Nothing is downloaded. The tracks
+    are shared out over at most "Downloads at once" yt-dlp programs, so a big set does not start one per track."""
+    waiting = [track for track in tracks if not track.named]
+    groups = [waiting[start::parallel.download_workers()] for start in range(parallel.download_workers())]
+
+    def read(_index, group):
+        by_number = {_track_number(track.url): track for track in group}
+
+        def stdout(line: str):
+            line = ANSI.sub('', line).strip()
+            try:
+                info = json.loads(line) if line.startswith('{') else {}
+            except ValueError:
+                return
+            track = by_number.get(str(info.get('id')))
+            if track is not None and info.get('title'):
+                found = album_track({**info, 'webpage_url': track.url}, track.source)
+                on_name(track, found)
+
+        with SLOTS.use(cancel):
+            proc.stream([*_ytdlp(), '--ignore-errors', '--ignore-no-formats-error', '-j', '--',
+                         *(track.url for track in group)], on_stdout=stdout,
+                        on_stderr=lambda line: log(hide_cookies(ANSI.sub('', line))), cancel=cancel)
+
+    outcomes = parallel.run_all(read, [group for group in groups if group], workers=parallel.download_workers(),
+                                cancel=cancel)
+    for outcome in outcomes:
+        if isinstance(outcome, MultitoolError) and not isinstance(outcome, Cancelled):
+            log(f'Some track names could not be read: {outcome}')
 
 
 def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None, cancel=None) -> Listing:
