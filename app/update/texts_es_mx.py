@@ -28,7 +28,7 @@ STATUS_AVAILABLE = 'Hay una versión {version} disponible.'
 STATUS_CHECK_FAILED = 'No se pudo buscar actualizaciones: {reason}'
 STATUS_CANCELLED = 'Actualización cancelada. No se cambió nada.'
 STATUS_FAILED = 'La actualización se detuvo y no se cambió nada: {reason}'
-STATUS_READY = 'La versión {version} está descargada y probada. Reinicia Audio Multitool para terminar de actualizar.'
+STATUS_READY = 'La versión {version} está descargada y probada. Presiona Reiniciar ahora para terminar de actualizar.'
 STATUS_UPDATED = 'Se actualizó de la versión {old} a la {new}.'
 STATUS_NOT_FINISHED = 'La actualización a la versión {new} no terminó: {reason}'
 WHEN = '{day} de {month}, {time}'
@@ -42,7 +42,7 @@ STEP_DOWNLOADING_SIZE_UNKNOWN = 'Descargando… {done} MB'
 STEP_CHECKING = 'Revisando la descarga…'
 STEP_UNPACKING = 'Descomprimiendo…'
 STEP_TESTING = 'Probando la versión nueva…'
-STEP_READY = 'Lista: reinicia para terminar'
+STEP_READY = 'Lista: presiona Reiniciar ahora para terminar'
 
 # ----- the restart question -----
 RESTART_TITLE = 'Actualización lista'
@@ -52,11 +52,11 @@ RESTART_QUESTION = ('La versión {version} está descargada y probada. ¿Reinici
 BUTTON_LATER = 'Más tarde'
 
 # ----- the bottom bar -----
-NOTE_AVAILABLE = 'Actualización disponible: {version}. Configuración → Actualizaciones'
-NOTE_READY = 'Actualización {version} lista: reinicia para terminar. Configuración → Actualizaciones'
+NOTE_AVAILABLE = 'Nueva versión {version}'
+NOTE_READY = 'La versión {version} está lista'
 NOTE_UPDATED = 'Actualizado a {version}'
-NOTE_NOT_FINISHED = 'La actualización a {version} no terminó. Configuración → Actualizaciones'
-NOTE_TIP = 'Abrir Configuración → Actualizaciones.'
+NOTE_NOT_FINISHED = 'Actualización a {version} sin terminar'
+NOTE_TIP = 'Abre Configuración → Actualizaciones.'
 
 # ----- why an update cannot start or stopped -----
 NOT_WRITABLE = ('Audio Multitool no puede reemplazarse a sí mismo en {folder} ({reason}). Mejor descarga la versión '
@@ -113,6 +113,11 @@ LOG_CHECKSUM_OK = '{file}: la suma de verificación coincide ({sha256})'
 LOG_SIGNATURE_OK = 'La firma de la versión nueva es válida.'
 LOG_TEST_OK = 'La versión {version} arrancó y cargó {modules} partes en un arranque de prueba ({seconds:.1f} s).'
 LOG_READY = 'La versión {version} está lista en {folder}.'
+LOG_READY_EARLIER = 'Actualizaciones: la versión {version} ya se había descargado y probado; está lista en {folder}.'
+LOG_READY_CHANGED = ('Actualizaciones: la versión {version} ya estaba lista en {folder}, pero sus archivos ya no son los que '
+                     'se probaron, así que no se usa.')
+LOG_NOT_REMEMBERED = ('Actualizaciones: no se pudo anotar que esta versión está lista ({reason}); la próxima vez se '
+                      'descarga de nuevo.')
 LOG_HELPER = ('Se inició el paso final ({script}); reemplaza {folder} en cuanto Audio Multitool se cierre.')
 LOG_RESULT = 'Actualización de {old} a {new}: {message}'
 LOG_HELPER_LINE = '  {line}'

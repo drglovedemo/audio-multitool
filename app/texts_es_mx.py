@@ -19,6 +19,17 @@ BUTTON_RESTART = 'Reiniciar ahora'
 RESTART_TIP = 'Cierra Audio Multitool y lo vuelve a abrir.'
 RESTART_FAILED = 'Audio Multitool no pudo volver a abrirse solo ({reason}). Ábrelo tú de nuevo.'
 
+# ----- the app could not start (app/startfail.py): a system message box, before any window -----
+START_FAILED_TITLE = 'Audio Multitool no pudo iniciar'
+START_FAILED = 'Audio Multitool no pudo iniciar.\n\nMotivo: {reason}'
+START_FIX_SOURCE = ('Falta instalar algo que necesita. Abre una terminal en la carpeta de la app ({folder}), ejecuta esta '
+                    'línea y vuelve a abrir la app:\n\n{command}')
+START_FIX_PACKAGED = ('Una parte de la app falta o está dañada (quizá la quitó un antivirus). Descarga la app de nuevo y '
+                      'reemplaza su carpeta:\n\n{page}')
+START_FIX_OTHER = ('Ábrela una vez más. Si vuelve a fallar, quizá la causa sea uno de tus ajustes: cambia el nombre de este '
+                   'archivo y la app iniciará con los ajustes estándar:\n\n{settings}')
+START_LOG = 'Los detalles, para mostrárselos a quien te ayude con la app, están en:\n\n{log}'
+
 # ===== the Settings page =====
 GROUP_FILES = 'Archivos'
 GROUP_PROGRAMS = 'Programas'
@@ -28,7 +39,8 @@ GROUP_ADVANCED = 'Avanzado'
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
-OUTPUT_FOLDER_NOTE = 'Todo lo que crea la app va a esta carpeta. Tus originales nunca se cambian.'
+OUTPUT_FOLDER_NOTE = ('Todo lo que crea la app va a esta carpeta. Tus originales no cambian, a menos que elijas “Guardar en el '
+                      'original” o “Convertir junto a los originales”.')
 BUTTON_OPEN = 'Abrir'
 OPEN_NAME = 'Abrir la carpeta de salida'
 BUTTON_CHOOSE = 'Elegir…'
@@ -70,6 +82,9 @@ DENO_FOUND_NAME = 'deno: encontrado'
 DENO_MISSING_NAME = 'deno: no encontrado. {text}'
 PROGRAMS_MISSING = 'Faltan o no funcionan: {names}'
 PROGRAMS_ALL_FOUND = 'Se encontraron los cuatro'
+PROGRAMS_OLD = 'Se encontraron los cuatro. yt-dlp es {age}: actualízalo si fallan las descargas.'
+VERSION_NEWEST = '{version} · versión más nueva'
+VERSION_AGE_ELSEWHERE = '{version} · {age}. Actualízalo en la página Descargar: Más opciones → Actualizar yt-dlp'
 
 # ----- Downloads -----
 SIGN_IN = 'Usar la sesión del navegador'
@@ -106,6 +121,13 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
 BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
                       'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
+REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
+REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
+                    'Finder siguen sonando de inmediato. Apagado: el Reproductor empieza vacío y su lista no se guarda.')
+MEDIA_KEYS = 'Usar las teclas multimedia del teclado para el Reproductor'
+MEDIA_KEYS_NOTE = ('Reproducir/Pausa, Siguiente y Anterior controlan el Reproductor mientras tiene una canción sonando o en '
+                   'pausa, también cuando otro programa está al frente. Mientras tanto, otros programas de música no '
+                   'reciben esas teclas.')
 TRAY = 'El botón Cerrar deja la app abierta en la bandeja'
 TRAY_NOTE = ('La ventana se oculta en vez de cerrarse, así que las canciones que abras después suenan de inmediato. Haz '
              'clic en el ícono de la bandeja para mostrarla; elige Salir en su menú para cerrar la app.')
@@ -116,6 +138,8 @@ START_WITH_WINDOWS_NOTE = ('Se abre oculta en la bandeja cuando inicias sesión 
 START_READ_FAILED = 'No se pudo leer la lista de inicio de Windows: {error}'
 START_MOVED = ('Iniciar con Windows se configuró para otra copia de la app o de Python. Apágalo y vuelve a encenderlo '
                'para usar esta.')
+START_SWITCHED_OFF = ('Está desactivado en el Administrador de tareas → Aplicaciones de arranque, así que Windows no lo '
+                      'inicia. Actívalo ahí para usarlo.')
 START_CHANGE_FAILED = 'No se pudo cambiar la lista de inicio de Windows: {error}'
 OPEN_WITH = 'Abrir archivos de audio con Audio Multitool'
 BUTTON_REMOVE = 'Quitar'
@@ -184,9 +208,24 @@ LOG_TESTS_RUNNING_ONLINE = 'Ejecutando pruebas: {suite} (con pruebas en línea)'
 LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'
 
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+CLOSE_ACTIVITY = 'Cerrar Actividad'
+FULLSCREEN = 'Activar o quitar la pantalla completa'
+
+# ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
+SHORTCUTS = 'Atajos de teclado'
+SHORTCUTS_SETTING_NOTE = 'Todas las teclas que puedes usar, página por página. {key} abre la lista desde cualquier lugar.'
+SHORTCUTS_SHOW = 'Mostrar atajos'
+SHORTCUTS_NOTE = 'Los atajos de una página funcionan mientras esa página está abierta.'
+SHORTCUTS_COLUMNS = ('Qué hace', 'Teclas')
+SHORTCUTS_EVERYWHERE = 'En toda la app'
+
 ACTIVITY = 'Actividad'
 ACTIVITY_TIP = 'Muestra todos los trabajos y el registro técnico.'
+MESSAGE_TIP = 'Haz clic para abrir Actividad.'
+COPY_MESSAGE = 'Copiar mensaje'
 ACTIVITY_RUNNING = 'Actividad · {count} en curso'
+ACTIVITY_WAITING = 'Actividad · {count} en espera'
+ACTIVITY_BOTH = 'Actividad · {running} de {count} en curso'
 ACTIVITY_SHOWN = ', mostrada'
 ACTIVITY_HIDDEN = ', oculta'
 TAB_JOBS = 'Trabajos'
@@ -194,6 +233,15 @@ TAB_LOG = 'Registro'
 JOBS_COLUMNS = ('Trabajo', 'Estado', 'Progreso')
 JOBS_NAME = 'Trabajos'
 LOG_NAME = 'Registro técnico'
+LOG_COPY = 'Copiar'
+LOG_COPY_TIP = 'Copia todo el registro, para pegarlo en otro lugar.'
+LOG_COPY_NAME = 'Copiar el registro'
+LOG_COPIED = 'Copiado'
+LOG_OPEN = 'Abrir archivo'
+LOG_OPEN_TIP = ('Abre el archivo del registro. También tiene las líneas de las veces anteriores, con su fecha, y se queda en '
+                'esta computadora ({path}).')
+LOG_OPEN_NAME = 'Abrir el archivo del registro'
+LOG_NO_FILE = 'Todavía no hay archivo de registro.'
 JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca y etiquetas', 'Convert': 'Convertir',
              'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor'}
 JOB_TOOLTIP = '{tool}: {title}'
@@ -218,17 +266,32 @@ NAV_MORE_NAME = '{title}: {what}'
 READY = 'Listo'
 # Problemas con el archivo de ajustes (core.settings.Settings.problem), se muestran una vez después de iniciar
 SETTINGS_DAMAGED = ('Tu archivo de ajustes estaba dañado, así que Audio Multitool inició con los ajustes estándar. '
-                    'El archivo anterior se guardó como «{name}» en la misma carpeta.')
+                    'El archivo anterior se guardó como “{name}” en la misma carpeta.')
 SETTINGS_DAMAGED_NOT_KEPT = ('Tu archivo de ajustes estaba dañado y no se pudo apartar, así que Audio Multitool inició '
                              'con los ajustes estándar y esta vez no guardará cambios. Cierra la app y revisa el '
-                             'archivo «{name}».')
+                             'archivo “{name}”.')
 SETTINGS_UNREADABLE = ('Tu archivo de ajustes no se pudo leer en este momento (quizá otro programa lo está usando), '
                        'así que Audio Multitool inició con los ajustes estándar y esta vez no guardará cambios. '
                        'Cierra la app y ábrela de nuevo.')
+SETTINGS_WRONG_VALUES = 'Algunos ajustes tenían valores que no se pueden usar, así que se usan los estándar: {names}.'
+SETTINGS_NOT_SAVED = ('No se pudieron guardar tus ajustes: quizá otro programa está usando el archivo de ajustes o el disco '
+                      'está lleno. Siguen como los dejaste mientras la app esté abierta, y se intentará guardarlos de '
+                      'nuevo con tu próximo cambio y cuando cierres la app.')
 FILES_NO_TOOL = 'Esa herramienta no está disponible, así que no se agregaron los archivos.'
 FILES_NOT_ADDED = 'No se pudieron agregar los archivos (el registro técnico en Actividad dice por qué).'
 PLAYER_UNAVAILABLE_SONG = 'El Reproductor no está disponible, así que no se puede reproducir la canción.'
 PLAYER_UNAVAILABLE_SONGS = 'El Reproductor no está disponible, así que no se pueden reproducir las canciones.'
+# Una canción que la app estaba reemplazando cuando se detuvo (app/lostsongs.py)
+LOST_TITLE = 'Una canción no está en su carpeta'
+LOST_SUMMARY = Plural('“{name}” no está en su carpeta.', '{count} canciones no están en sus carpetas.')
+LOST_WHY = ('Audio Multitool se detuvo (una falla, un corte de luz…) mientras ponía una versión modificada en lugar del '
+            'original. La app no ha movido nada desde entonces; aquí está cada versión.')
+LOST_SONG = ('{name}\n{folder}\n\nVersión anterior, como estaba antes:\n{old}\n\n'
+             'Versión nueva, con los cambios y un nombre temporal:\n{new}')
+LOST_OLD_IN_BIN = 'Búscala en la Papelera de reciclaje (Papelera en Mac)'
+LOST_WHAT_NOW = ('Para recuperar una canción, cambia el nombre de su versión nueva por el nombre de la canción, o copia la '
+                 'versión anterior a su carpeta. Este mensaje vuelve a salir cada vez que abres la app hasta que la canción '
+                 'esté de nuevo en su carpeta. Si ya lo resolviste de otra forma, borra el archivo con el nombre temporal.')
 CLOSE_QUESTION = Plural('Todavía hay {count} trabajo en curso. ¿Cancelarlo y cerrar?',
                         'Todavía hay {count} trabajos en curso. ¿Cancelarlos y cerrar?')
 UNEXPECTED_ERROR = 'Error inesperado: {error} (detalles en Actividad → Registro)'

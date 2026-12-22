@@ -15,13 +15,13 @@ from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.settings import STATUS_BAR
+from core.settings import MEDIA_KEYS, REOPEN_LIST, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, focus, rightclick, selftest, texts, tray
+from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
 from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
@@ -37,14 +37,15 @@ TABLE_HEIGHT = 220         # px: the list of created files when folded out
 
 
 def program_report() -> dict[str, tuple[bool, str]]:
-    """Version (or error) of every external program, plus whether deno is installed.
+    """Version (or error) of every external program.
 
     Each program is started at the same time: yt-dlp alone can take a second or more
     to answer (it unpacks itself on every start), so this never runs on the GUI thread.
     """
     def one(name):
         try:
-            return name, (True, proc.version(name)[:70])
+            version = proc.version(name)[:70]
+            return name, (True, version.removeprefix('deno ').split(' (')[0])     # "deno 2.5.4 (stable, …)"
         except ToolNotFound:    # the row's own Install and Browse… buttons are right beside this text
             installable = setup_runner.can_install(setup_sources.unit_of(name))
             text = texts.NOT_FOUND_INSTALL if installable else texts.NOT_FOUND_BROWSE
@@ -52,15 +53,21 @@ def program_report() -> dict[str, tuple[bool, str]]:
         except MultitoolError as error:
             return name, (False, str(error))
 
-    with ThreadPoolExecutor(max_workers=len(proc.TOOLS)) as pool:
-        report = dict(pool.map(one, proc.TOOLS))
-    report['deno'] = (programs.find('deno') is not None, '')
-    return report
+    if programs.find('deno') is None:           # its row has words of its own for this
+        return {**_together(one, proc.TOOLS), 'deno': (False, '')}
+    return _together(one, programs.NEEDED)
+
+
+def _together(one, names) -> dict:
+    with ThreadPoolExecutor(max_workers=len(names)) as pool:
+        return dict(pool.map(one, names))
 
 
 class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
     restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
+
+    shortcuts_wanted = Signal()                 # the list of keyboard shortcuts (v.8.10.0): the window shows it
 
     def __init__(self, ctx: Context, parent=None):
         super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
@@ -120,9 +127,11 @@ class SettingsPage(QWidget):
         # What a change means, or why a typed folder cannot be used (UX-17)
         self.output_note = row.add_below(StatusLabel())
         self.output_note.setVisible(False)
-        # Files created by the app (folded: the list fills when the page is first shown)
+        # Files created by the app (folded: the list fills when it is opened, and again only when it changed)
         self.created_count = label('', 'dim', True)
         self.created_row = files.add(FoldRow(texts.CREATED, self.created_count))
+        self.created_row.opening.connect(self.refresh)
+        self._listed = None                     # what the table shows: (output folder, its entries)
         self.table = QTableWidget(0, 4)
         self.table.setAccessibleName(texts.CREATED)
         self.table.setHorizontalHeaderLabels(list(texts.CREATED_COLUMNS))
@@ -160,12 +169,7 @@ class SettingsPage(QWidget):
         # Install (V7.3): shown for a program that is missing and that this computer can download.
         self.install_buttons = {}
         for name in programs.NEEDED:
-            unit = setup_sources.unit_of(name)
-            install = button(setup_texts.BUTTON_INSTALL, lambda _=False, u=unit: self.press_install(u), icon='install')
-            recipe = setup_sources.recipe(unit)
-            if recipe is not None:
-                install.setToolTip(setup_texts.INSTALL_TIP.format(unit=setup_texts.UNIT_NAMES[unit],
-                                                                  publisher=setup_sources.shown(recipe.publisher)))
+            install = button(setup_texts.BUTTON_INSTALL, lambda _=False, n=name: self.press_install(n), icon='install')
             self.install_buttons[name] = install
         for name in proc.TOOLS:
             edit = QLineEdit(configured.get(name, ''))
@@ -251,6 +255,9 @@ class SettingsPage(QWidget):
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
         app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
                                  self.status_bar))
+        self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
+        app_group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
+                                 self.shortcuts_button))
         # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
         self.skins = SkinPicker(ctx.settings)
         self.skins.setMaximumWidth(600)         # small pictures are enough: the row stays below half a window
@@ -298,6 +305,17 @@ class SettingsPage(QWidget):
         self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
         self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
         app_group.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
+        # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
+        self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
+        self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
+        self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
+        app_group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
+        # The keyboard's media keys (v.8.10.0, tools/player/mediakeys.py; on unless switched off, Windows only)
+        self.media_keys = Switch(checked=ctx.settings.get(MEDIA_KEYS) is not False)
+        self.media_keys.setAccessibleName(texts.MEDIA_KEYS)
+        self.media_keys.toggled.connect(lambda on: self.ctx.settings.set(MEDIA_KEYS, on))
+        self.media_keys_row = app_group.add(SettingRow(texts.MEDIA_KEYS, texts.MEDIA_KEYS_NOTE, self.media_keys))
+        self.media_keys_row.setVisible(system.IS_WINDOWS)
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
@@ -418,49 +436,96 @@ class SettingsPage(QWidget):
     def show_programs(self, number: int, report: dict):
         if number != self._check_number:        # an older check finished after a newer one started
             return
+        self.installs.set_broken(name for name in programs.NEEDED
+                                 if not report[name][0] and programs.find(name) is not None)
+        old = ''                                # yt-dlp's age in words, when it is worth an update
         for name in proc.TOOLS:
             ok, text = report[name]
+            role = 'ok' if ok else 'error'
+            if ok:
+                programs.note_version(name, text)
+            if ok and name == 'yt-dlp':
+                text, old = self._with_age(text)
+                role = 'warning' if old else 'ok'
             self.status[name].setText(text)
             self.status[name].setAccessibleName((texts.FOUND_NAME if ok else texts.PROBLEM_NAME).format(name=name,
                                                                                                          text=text))
-            set_role(self.status[name], 'ok' if ok else 'error')
+            set_role(self.status[name], role)
             set_problem(self.program_rows[name], not ok)
-        found = report['deno'][0]
-        hint = (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
-                setup_texts.DENO_MISSING_MANUAL.format(command=system.DENO_INSTALL))
-        self.deno.setText(setup_texts.DENO_FOUND if found else hint)
+        found, text = report['deno']
+        if found:
+            programs.note_version('deno', text)
+            self.deno.setText(setup_texts.DENO_VERSION.format(version=text) if text else setup_texts.DENO_FOUND)
+        else:
+            self.deno.setText(text or (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
+                                       setup_texts.DENO_MISSING_MANUAL.format(command=system.DENO_INSTALL)))
         self.deno.setAccessibleName(texts.DENO_FOUND_NAME if found else
+                                    texts.PROBLEM_NAME.format(name='deno', text=text) if text else
                                     texts.DENO_MISSING_NAME.format(text=self.deno.text()))
         set_role(self.deno, 'ok' if found else 'error')
         set_problem(self.program_rows['deno'], not found)
         self.show_install_buttons()
         # The summary row (redesign step 4): "All four found", or what's missing; then it folds out by itself.
         missing = [name for name in proc.TOOLS if not report[name][0]] + ([] if found else ['deno'])
-        self.programs_summary.setText(texts.PROGRAMS_MISSING.format(names=', '.join(missing)) if missing
-                                      else texts.PROGRAMS_ALL_FOUND)
-        set_role(self.programs_summary, 'error' if missing else 'ok')
+        self.programs_summary.setText(texts.PROGRAMS_MISSING.format(names=', '.join(missing)) if missing else
+                                      texts.PROGRAMS_OLD.format(age=old) if old else texts.PROGRAMS_ALL_FOUND)
+        set_role(self.programs_summary, 'error' if missing else 'warning' if old else 'ok')
         if missing:
             self.programs_row.set_open(True)
 
+    def _with_age(self, version: str) -> tuple[str, str]:
+        """yt-dlp's version with its age in words (v.8.10.0), and that age when it is old enough to say so (never for
+        a copy that just turned out to be the newest one there is)."""
+        days = programs.age_days(version)
+        if 'yt-dlp' in self.installs.newest:
+            return texts.VERSION_NEWEST.format(version=version), ''
+        if days is None:
+            return version, ''
+        age = programs.age_text(days)
+        old = days >= programs.OLD_DAYS
+        if old and self.installs.offer('yt-dlp') != setup_runner.UPDATE:
+            return texts.VERSION_AGE_ELSEWHERE.format(version=version, age=age), age
+        return f'{version} · {age}', age if old else ''
+
     # ----- installing programs (V7.3) -----
     def show_install_buttons(self):
-        """Install next to each missing program this computer can download; Cancel while its group installs."""
+        """Install next to each missing program this computer can download, Reinstall next to a copy of the app's own
+        that does not start, Update next to one that works (v.8.10.0; ffmpeg and ffprobe come together, so one Update
+        for both); Cancel while its group installs."""
+        updating = set()
         for name, install in self.install_buttons.items():
             unit = setup_sources.unit_of(name)
-            running = self.installs.running(unit)
-            wanted = running or (setup_runner.can_install(unit) and programs.find(name) is None)
-            install.setVisible(wanted)
-            text = setup_texts.BUTTON_CANCEL if running else setup_texts.BUTTON_INSTALL
+            offer = 'cancel' if self.installs.running(unit) else self.installs.offer(name)
+            if offer == setup_runner.UPDATE and (unit in updating or self.installs.needed(unit)):
+                offer = ''
+            install.setVisible(bool(offer))
+            if not offer:
+                continue
+            text, icon, name_text, tip = {
+                'cancel': (setup_texts.BUTTON_CANCEL, 'close', setup_texts.CANCEL_NAME, ''),
+                setup_runner.INSTALL: (setup_texts.BUTTON_INSTALL, 'install', setup_texts.INSTALL_NAME,
+                                       setup_texts.INSTALL_TIP),
+                setup_runner.REINSTALL: (setup_texts.BUTTON_REINSTALL, 'refresh', setup_texts.REINSTALL_NAME,
+                                         setup_texts.REINSTALL_TIP),
+                setup_runner.UPDATE: (setup_texts.BUTTON_UPDATE, 'install', setup_texts.UPDATE_NAME,
+                                      setup_texts.UPDATE_TIP if programs.installed(name)
+                                      else setup_texts.UPDATE_OTHER_TIP)}[offer]
+            shown = setup_texts.UNIT_NAMES[unit]
+            if offer == setup_runner.UPDATE:
+                updating.add(unit)
+            recipe = setup_sources.recipe(unit)
             install.setText(text)
-            set_icon(install, 'close' if running else 'install')
-            name_text = setup_texts.CANCEL_NAME if running else setup_texts.INSTALL_NAME
-            install.setAccessibleName(name_text.format(unit=name))
+            set_icon(install, icon)
+            install.setAccessibleName(name_text.format(unit=shown if offer == setup_runner.UPDATE else name))
+            install.setToolTip(tip.format(unit=shown, publisher=setup_sources.shown(recipe.publisher))
+                               if tip and recipe else '')
 
-    def press_install(self, unit: str):
+    def press_install(self, name: str):
+        unit = setup_sources.unit_of(name)
         if self.installs.running(unit):
             self.installs.cancel(unit)
         else:
-            self.installs.start(unit)
+            self.installs.start(unit, update=self.installs.offer(name) == setup_runner.UPDATE)
 
     def _installs_changed(self):
         """An install started or ended: update the buttons; after an end, check the programs again (a path that no
@@ -578,6 +643,19 @@ class SettingsPage(QWidget):
         self.start_with_windows.setChecked(state != 'off')
         if state == 'moved':
             self.start_note.setText(texts.START_MOVED)
+        self._show_switched_off()
+
+    def _show_switched_off(self):
+        """Says so when Windows itself has the start switched off (Task Manager; v.8.10.0). Never changes that."""
+        try:
+            off = self.start_with_windows.isChecked() and autostart.switched_off_in_windows()
+        except OSError:
+            return                              # nothing to say: the list itself is read, and reported, separately
+        set_role(self.start_note, 'warning' if off or self.start_note.text() == texts.START_MOVED else 'dim')
+        if off:
+            self.start_note.setText(texts.START_SWITCHED_OFF)
+        elif self.start_note.text() == texts.START_SWITCHED_OFF:
+            self.start_note.setText('')
 
     def set_start_with_windows(self, on: bool):
         try:
@@ -587,7 +665,8 @@ class SettingsPage(QWidget):
             self.start_note.setVisible(True)
             return
         self.start_note.setText('')
-        self.start_note.setVisible(False)
+        self._show_switched_off()
+        self.start_note.setVisible(bool(self.start_note.text()))
 
     def set_up_open_with(self):
         self.open_with_setup.setEnabled(False)
@@ -659,6 +738,9 @@ class SettingsPage(QWidget):
         entries = guard.entries()
         count = len(entries)
         self.created_count.setText(texts.CREATED_COUNT.format(count=count) if count else texts.CREATED_NONE)
+        if not self.created_row.is_open() or self._listed == (guard.root, entries):
+            return                              # ~120 ms at 5,000 files, on every visit to this page
+        self._listed = (guard.root, entries)
         self.table.setRowCount(len(entries))
         for row, entry in enumerate(entries):
             values = [entry.get('time', '').replace('T', ' '), entry.get('kind', ''), entry.get('path', ''),
@@ -679,4 +761,6 @@ class SettingsPage(QWidget):
         super().showEvent(event)
         if not self._checked_once:
             self.check_programs()
+        self._show_switched_off()                  # it may have been changed in Task Manager meanwhile
+        self.start_note.setVisible(bool(self.start_note.text()))
         self.refresh()

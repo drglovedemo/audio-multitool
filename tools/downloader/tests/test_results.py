@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 
 from core import details
+from core import texts as core_texts
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -38,7 +39,7 @@ def test_run_summary_never_makes_failures_look_like_success():
 def test_sign_in_problems_are_recognised_by_the_setting_they_name(in_language):
     messages = [logic.cookie_error(f'{first} {second}') for first, second, _key in logic.COOKIE_ERRORS]
     assert len(messages) == 6 and all(logic.is_sign_in_problem(message) for message in messages)
-    assert not logic.is_sign_in_problem(texts.ERRORS['private'])
+    assert not logic.is_sign_in_problem(texts.ERRORS['drm'])      # private, age… name the setting too (v.8.10.0)
 
 
 @pytest.fixture
@@ -185,6 +186,42 @@ def test_send_uses_only_rows_in_the_list_and_clear_resets_it(qtbot, tab, monkeyp
 
 
 @pytest.mark.gui
+def test_the_right_click_menu_sends_the_files_of_the_selected_rows(qtbot, tab, monkeypatch, tmp_path):
+    """"Send to" (core/sendto.py, PRODUCT-4): on a link's row and on a song's; a row without a file offers nothing."""
+    def fake(request, guard, on_update, **kw):
+        if request.url.endswith('bad'):
+            return logic.Result(request.url, errors=['Private video'])
+        path = tmp_path / f'{request.url[-1]}.m4a'
+        path.write_bytes(b'song')
+        on_update(logic.Item(id=request.url, title=request.url[-1], status='Done', progress=100.0, file=str(path)))
+        return logic.Result(request.url, files=[path])
+
+    shown, sent = [], []
+
+    class Menu(QMenu):
+        def exec(self, *_):
+            shown.append(next((a.menu() for a in self.actions() if a.text() == core_texts.SEND_TO), None))
+
+    monkeypatch.setattr(logic, 'download', fake)
+    monkeypatch.setattr(ui, 'QMenu', Menu)
+    run(qtbot, tab, ['https://site/a', 'https://site/b', 'https://site/bad'])
+    tab.ctx.bus.files.connect(lambda target, paths: sent.append((target, paths)))
+    song = next(r for r in tab.rows.values()
+                if tab.table.item(r, 5).data(Qt.ItemDataRole.UserRole) == str(tmp_path / 'b.m4a'))
+    for row in (song, tab.url_rows[0], tab.url_rows[2]):
+        tab.table.selectRow(row)
+        tab._context_menu(tab.table.visualItemRect(tab.table.item(row, 0)).center())
+    assert shown[2] is None                                             # the failed link
+    assert [a.text() for a in shown[0].actions()] == ['BPM && Key', 'Convert', 'Library && Tags']
+    tab.table.selectRow(song)
+    shown[0].actions()[0].trigger()
+    tab.table.selectRow(tab.url_rows[0])
+    shown[1].actions()[1].trigger()
+    assert sent == [('analyzer', [str(tmp_path / 'b.m4a')]), ('converter', [str(tmp_path / 'a.m4a')])]
+    assert tab.summary.text() == 'Sent 1 file to Convert.'
+
+
+@pytest.mark.gui
 def test_clear_list_is_greyed_out_while_downloading_and_a_busy_library_is_reported(qtbot, tab, monkeypatch, tmp_path):
     import threading
     release = threading.Event()
@@ -213,7 +250,8 @@ def test_the_summary_statuses_and_errors_follow_the_language(in_language):
     assert summary == ('8 downloaded, 2 failed, 3 skipped (downloaded before).' if in_language == 'en'
                        else '8 descargadas, 2 fallidas, 3 omitidas (ya descargadas antes).')
     assert logic.Item().status == texts.STATUS_WAITING
-    assert logic.friendly_error('ERROR: [youtube] x: Private video') == texts.ERRORS['private']
+    assert logic.friendly_error('ERROR: [youtube] x: Private video') == texts.ERRORS['private'].format(
+        setting=texts.BROWSER_SETTING)
     assert texts.STATUS_SKIPPED_HISTORY.startswith(texts.STATUS_SKIPPED)
     assert texts.STATUS_DONE_SET_COVER.startswith(texts.STATUS_DONE) and texts.STATUS_SAME_COVER_AS.startswith(texts.STATUS_SAME_COVER)
     assert logic.run_summary(1, 0, 1) == texts.SUMMARY_DOWNLOADED.format(count=1) + ', ' + texts.SUMMARY_FAILED.format(count=1) + '.'

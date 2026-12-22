@@ -25,17 +25,22 @@ PUBLISHERS = {"Gyan's GitHub releases": 'Gyan en GitHub', 'yt-dlp on GitHub': 'y
 STATUS_FOUND = 'Encontrado'
 STATUS_INSTALLED = 'Instalado'
 STATUS_MISSING = 'No encontrado'
+STATUS_BROKEN = 'Encontrado, pero no arranca.'
 STATUS_MISSING_MANUAL = 'No encontrado. {manual}'
 STATUS_WAITING = 'Iniciando…'
 STATUS_CANCELLED = 'Cancelado'
 ALL_READY = 'Todos los programas están listos.'
 BUTTON_INSTALL = 'Instalar'
+BUTTON_REINSTALL = 'Reinstalar'
+BUTTON_UPDATE = 'Actualizar'
 BUTTON_TRY_AGAIN = 'Reintentar'
 BUTTON_CANCEL = 'Cancelar'
 BUTTON_INSTALL_ALL = 'Instalar todos'
 BUTTON_CONTINUE = 'Continuar'
 CONTINUE_TIP = 'Cierra esta ventana. Las instalaciones en curso siguen; Actividad las muestra.'
 INSTALL_NAME = 'Instalar {unit}'
+REINSTALL_NAME = 'Reinstalar {unit}'
+UPDATE_NAME = 'Actualizar {unit}'
 CANCEL_NAME = 'Cancelar la instalación de {unit}'
 PROGRESS_NAME = 'Avance de {unit}'
 
@@ -45,6 +50,7 @@ MANUAL_OTHER = 'Instálalo con el gestor de paquetes de esta computadora.'
 
 # ----- progress -----
 JOB_TITLE = 'Instalar {unit}'
+JOB_TITLE_UPDATE = 'Actualizar {unit}'
 STATUS_DOWNLOADING = 'Descargando… {done} de {total} MB'
 STATUS_DOWNLOADING_SIZE_UNKNOWN = 'Descargando… {done} MB'
 STATUS_CHECKING = 'Revisando la descarga…'
@@ -55,11 +61,20 @@ STATUS_PLACING = 'Instalando…'
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
 RUN_SETUP_AGAIN_TIP = 'Elige el idioma y el tema, mira qué programas se encontraron e instala los que faltan.'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
+REINSTALL_TIP = ('Descarga {unit} de {publisher} otra vez. La copia que no funciona se reemplaza cuando la nueva ya está '
+                 'revisada.')
+UPDATE_TIP = ('Consigue la versión más nueva de {unit} de {publisher}. La copia propia de la app se reemplaza cuando la '
+              'nueva ya está descargada y revisada.')
+UPDATE_OTHER_TIP = ('Descarga la versión más nueva de {unit} de {publisher} a la carpeta de programas propia de la app. '
+                    'La app usa entonces esa copia; la que ya está en esta computadora no cambia.')
+DENO_VERSION = '{version} · ayuda a yt-dlp con YouTube'
 DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
 DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'
 DENO_MISSING_MANUAL = 'deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
 BAR_MISSING = Plural('Falta: {names}. Instálalo en Configuración → Programas.',
                      'Faltan: {names}. Instálalos en Configuración → Programas.')
+BAR_BROKEN = Plural('{names} no arranca. Instálalo de nuevo en Configuración → Programas.',
+                    '{names} no arrancan. Instálalos de nuevo en Configuración → Programas.')
 
 # ----- why an install failed -----
 NOT_HERE = 'Audio Multitool no puede instalar {unit} en esta computadora. {manual}'
@@ -84,6 +99,10 @@ BAD_SIGNATURE = '{program} no está firmado por quien lo publica, así que no se
 DOES_NOT_RUN = '{program} se descargó pero no arranca en esta computadora, así que no se instaló: {output}'
 NO_RELEASE_FILE = ('{publisher} no tiene un único archivo de versión con un nombre como {pattern}, así que no se '
                    'descargó nada.')
+BUSY = ('{program} se está usando en este momento, así que se dejó como estaba. Espera a que terminen las descargas e '
+        'inténtalo de nuevo.')
+UPDATED = 'La versión más nueva de {unit} ya quedó instalada.'
+ALREADY_NEWEST = 'La versión más nueva de {unit} ya está instalada.'
 ALREADY_THERE = '{program} ya está en la carpeta de programas de la app ({folder}); se dejó como estaba.'
 
 # ----- Activity → Log -----
@@ -92,6 +111,9 @@ LOG_CHECKSUM_OK = '{file}: la suma de verificación coincide ({sha256})'
 LOG_SIGNATURE_OK = '{program}: firmado por quien lo publica (equipo {team})'
 LOG_RUNS = '{program} arranca: {version}'
 LOG_PLACED = 'Se instaló {program} en {folder}'
+LOG_ALREADY_NEWEST = '{program} ya es la versión más nueva: {version}'
+LOG_NOT_PUT_BACK = ('No se pudo regresar la copia anterior de {program} a su lugar ({reason}). Está en {folder}; '
+                    'presiona Instalar para conseguir una nueva.')
 REASON_HTTP = 'error {code}'
 REASON_CERTIFICATE = 'no se pudo comprobar su certificado'
 REASON_CUT_OFF = 'la descarga se detuvo antes de terminar'

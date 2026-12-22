@@ -2,7 +2,8 @@
 
 Programs are always started directly (never through a shell), without a console
 window, with UTF-8 text. Cancelling kills the whole process tree, so a yt-dlp
-download also stops the ffmpeg it started.
+download also stops the ffmpeg it started. On Windows they also end when the app
+does, however it ends (``core.winjob``, v.8.10.0).
 """
 from __future__ import annotations
 
@@ -15,13 +16,27 @@ import threading
 from pathlib import Path
 
 from . import programs, settings, texts
-from .errors import Cancelled, ProcessFailed, ToolMissing, ToolNotFound
+from .errors import Cancelled, ProcessFailed, TooSlow, ToolMissing, ToolNotFound
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 # Start every program with no console window (Windows) or as the leader of its own process group
 # (Mac), so that cancelling can stop the program together with everything it started.
 _POPEN_EXTRA = {'creationflags': NO_WINDOW} if os.name == 'nt' else {'start_new_session': True}
+KILL_IS_SLOW = os.name == 'nt'      # taskkill (about 0.3 s), for programs without a job object; a Mac sends one signal
 TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
+
+
+def _no_system_boxes():
+    """A damaged program file must be an error the app reports, not a Windows box ("Unsupported 16-Bit Application")
+    that also holds the job until someone presses OK (v.8.10.0). Programs started from here inherit the setting."""
+    if os.name == 'nt':
+        import ctypes
+        fail_critical_errors = 0x0001               # SEM_FAILCRITICALERRORS: hand the error back to the caller
+        kernel = ctypes.windll.kernel32
+        kernel.SetErrorMode(kernel.GetErrorMode() | fail_critical_errors)
+
+
+_no_system_boxes()
 
 
 _found: dict[tuple, str] = {}
@@ -63,18 +78,29 @@ def exe(name: str) -> str:
 
 
 def kill_tree(process: subprocess.Popen):
+    """End a program and everything it started. At once for programs started here; for others Windows' ``taskkill`` takes
+    about 0.3 s."""
+    job = getattr(process, 'job', None)
+    if job is not None and job.kill():
+        return
     if process.poll() is not None:
         return
     if os.name == 'nt':
-        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
-                       capture_output=True, creationflags=NO_WINDOW)
+        try:
+            subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                           capture_output=True, creationflags=NO_WINDOW, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass                            # at least the program itself is ended below
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)      # the program and everything it started
         except (ProcessLookupError, PermissionError):
             pass
     if process.poll() is None:
-        process.kill()
+        try:
+            process.kill()
+        except PermissionError:             # it is ending at this very moment
+            pass
 
 
 class CancelToken:
@@ -90,11 +116,21 @@ class CancelToken:
         return self._event.is_set()
 
     def cancel(self):
+        """Stop everything, without waiting: Cancel and closing the window call this on the window's own thread.
+
+        A program that starts meanwhile is stopped by ``attach``: the mark is set first, and attach adds first and looks
+        at the mark after, so one of the two always sees it."""
         self._event.set()
         with self._lock:
             processes = list(self._processes)
         for process in processes:
-            kill_tree(process)
+            job = getattr(process, 'job', None)
+            if job is not None and job.kill():
+                continue
+            if KILL_IS_SLOW:                # each on a thread of its own; not daemons: the app ends only after them
+                threading.Thread(target=kill_tree, args=(process,), name='stop-program', daemon=False).start()
+            else:
+                kill_tree(process)
 
     def check(self):
         if self._event.is_set():
@@ -127,17 +163,74 @@ def _env():
     return env
 
 
+def is_damaged_exe(path) -> bool:
+    """Windows: an ``.exe`` file that is not a Windows program (no "MZ" and "PE" marks), e.g. a broken download.
+    Starting two of those at the same moment can end the whole app without a message: Windows takes them for 16-bit
+    programs, and its own code for that is not safe on two threads (docs/lessons.md). What cannot be read here
+    is left for Windows to judge."""
+    if os.name != 'nt' or not str(path).lower().endswith('.exe'):
+        return False
+    try:
+        with open(path, 'rb') as file:
+            head = file.read(64)
+            if len(head) < 64 or head[:2] != b'MZ':
+                return True
+            file.seek(int.from_bytes(head[60:64], 'little'))
+            return file.read(4) != b'PE\0\0'
+    except OSError:
+        return False
+
+
+def _start(args: list[str], **options) -> subprocess.Popen:
+    """Start a program with its output on pipes; ToolMissing when it cannot be started. ``_let_go`` when it is over."""
+    if is_damaged_exe(args[0]):
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=texts.NOT_A_PROGRAM))
+    options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(), **options)
+    try:
+        process = _start_in_job(args, options) if os.name == 'nt' else None
+        return process or subprocess.Popen(args, **options, **_POPEN_EXTRA)
+    except OSError as error:
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+
+
+def _start_in_job(args: list[str], options: dict) -> subprocess.Popen | None:
+    """Windows: the program in a job object of its own, so that it and everything it starts can be ended at once and end
+    with the app. It is started paused and only runs once it is in the job, so it cannot start anything outside it.
+    None: Windows refused, start it the plain way."""
+    from . import winjob
+    job = winjob.Job.new()
+    if job is None:
+        return None
+    try:
+        process = subprocess.Popen(args, creationflags=NO_WINDOW | winjob.CREATE_SUSPENDED, **options)
+    except BaseException:
+        job.release()
+        raise
+    if job.add(process):
+        process.job = job
+    else:
+        job.release()                       # it runs without one; kill_tree then asks taskkill
+    if winjob.resume(process):
+        return process
+    process.kill()
+    process.communicate()
+    _let_go(process)
+    return None
+
+
+def _let_go(process: subprocess.Popen):
+    job = getattr(process, 'job', None)
+    if job is not None:
+        job.release()
+
+
 def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None,
         check: bool = True, text: bool = True) -> subprocess.CompletedProcess:
     """Run a program to completion and return its decoded output (``text=False``: stdout as bytes)."""
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args)
     if cancel:
         cancel.attach(process)
     try:
@@ -145,8 +238,11 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
     except subprocess.TimeoutExpired:
         kill_tree(process)
         process.communicate()
-        raise ProcessFailed(texts.TOO_SLOW.format(program=Path(args[0]).stem, seconds=timeout))
+        raise TooSlow(texts.TOO_SLOW.format(program=Path(args[0]).stem, seconds=timeout))
     finally:
+        if process.poll() is None:
+            kill_tree(process)
+        _let_go(process)
         if cancel:
             cancel.detach(process)
     result = subprocess.CompletedProcess(args, process.returncode,
@@ -167,12 +263,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), cwd=cwd, **_POPEN_EXTRA,
-                                   text=True, encoding='utf-8', errors='replace', bufsize=1)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args, cwd=cwd, text=True, encoding='utf-8', errors='replace', bufsize=1)
     if cancel:
         cancel.attach(process)
 
@@ -194,6 +285,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
         reader.join(timeout=5)
         process.stdout.close()
         process.stderr.close()
+        _let_go(process)
         if cancel:
             cancel.detach(process)
     if cancel:
@@ -214,11 +306,7 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args)
     if cancel:
         cancel.attach(process)
 
@@ -244,6 +332,7 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
         reader.join(timeout=5)
         process.stdout.close()
         process.stderr.close()
+        _let_go(process)
         if cancel:
             cancel.detach(process)
     if cancel:

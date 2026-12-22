@@ -14,7 +14,8 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from .lucide import LUCIDE
 
 # Icons made of open lines: filling them would draw odd shapes (Tag desk fills its coloured icons, core/skins/tagger.py)
-OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'refresh', 'activity', 'close', 'remove',
+OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'redo', 'revert', 'refresh', 'activity',
+               'close', 'remove',
                'plus', 'shuffle', 'repeat', 'repeat_one', 'chevron_down', 'chevron_right', 'chevron_up', 'list_view',
                'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external'}
 STROKE = 1.75           # one stroke width for every icon (Lucide draws 2 on a 24 grid; 1.75 suits 16-18 px)
@@ -31,12 +32,12 @@ def svg(key: str, colour: str, stroke: float = STROKE, fill: float = 0.0) -> byt
 
 
 @lru_cache(maxsize=512)
-def _render(key: str, colour: str, size: int, ratio: int, stroke: float, fill: float) -> QPixmap | None:
+def _render(key: str, colour: str, size: int, ratio: int, stroke: float, fill: float, gap: int) -> QPixmap | None:
     data = svg(key, colour, stroke, fill)
     if data is None:
         return None
     from PySide6.QtSvg import QSvgRenderer          # only when the first icon is drawn
-    pixmap = QPixmap(size * ratio, size * ratio)
+    pixmap = QPixmap((size + gap) * ratio, size * ratio)
     pixmap.setDevicePixelRatio(ratio)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -46,23 +47,26 @@ def _render(key: str, colour: str, size: int, ratio: int, stroke: float, fill: f
     return pixmap
 
 
-def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:
-    """The icon for ``key`` in one colour, sharp on high-resolution screens (None if there is no such icon)."""
+def line_icon(key: str, colour: str, size: int = 18, gap: int = 0) -> QPixmap | None:
+    """The icon for ``key`` in one colour, sharp on high-resolution screens (None if there is no such icon). ``gap``:
+    empty px added on its right."""
     from . import theme
     skin, colour = theme.skin(), QColor(colour).name()
     fill = skin.icon_fill if colour == theme.icon_colour(key, '') else 0.0      # only icons with a colour of their own
-    return _render(key, colour, size, 2, skin.stroke, fill)
+    return _render(key, colour, size, 2, skin.stroke, fill, gap)
 
 
-def icon(key: str, colour: str, size: int = 16, disabled: str | None = None, checked: str | None = None) -> QIcon:
+def icon(key: str, colour: str, size: int = 16, disabled: str | None = None, checked: str | None = None,
+         gap: int = 0) -> QIcon:
     """A QIcon for a button: ``colour`` normally, ``disabled`` (default: the palette's disabled text) when the button
-    is disabled, ``checked`` when a checkable button is on."""
+    is disabled, ``checked`` when a checkable button is on. ``gap``: empty px between the icon and the button's words (Qt
+    itself leaves only 2); the button's icon size is then ``size + gap`` by ``size``."""
     from . import theme
     result = QIcon()
-    normal = line_icon(key, colour, size)
+    normal = line_icon(key, colour, size, gap)
     if normal is None:
         return result
     result.addPixmap(normal, QIcon.Mode.Normal, QIcon.State.Off)
-    result.addPixmap(line_icon(key, disabled or theme.PALETTE['faint'], size), QIcon.Mode.Disabled)
-    result.addPixmap(line_icon(key, checked or colour, size), QIcon.Mode.Normal, QIcon.State.On)
+    result.addPixmap(line_icon(key, disabled or theme.PALETTE['faint'], size, gap), QIcon.Mode.Disabled)
+    result.addPixmap(line_icon(key, checked or colour, size, gap), QIcon.Mode.Normal, QIcon.State.On)
     return result

@@ -267,8 +267,9 @@ def test_settings_has_the_picker_and_switches_the_open_window(qtbot, qapp, windo
     window.settings_page.skins.choose('playlist')
     qapp.processEvents()
     assert isolated_settings.get('skin') == 'playlist'
-    ground = window.grab().toImage().pixelColor(600, 590)
-    assert ground.name() in (theme.PALETTE['vfd_glass'], theme.PALETTE['background'])
+    picture = window.grab().toImage()                        # one pixel could be a letter of the status bar's message
+    row = [picture.pixelColor(x, 590).name() for x in range(300, picture.width() - 4, 3)]
+    assert max(set(row), key=row.count) in (theme.PALETTE['vfd_glass'], theme.PALETTE['background'])
     window.settings_page.set_appearance('dark')             # Appearance keeps the skin
     assert theme.skin().key == 'playlist' and theme.is_dark()
 

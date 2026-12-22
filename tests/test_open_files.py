@@ -94,11 +94,12 @@ def test_a_copy_delayed_before_handover_queues_its_file(qtbot, name, tmp_path):
     code = ('import sys; from pathlib import Path; from PySide6.QtCore import QCoreApplication; '
             'app = QCoreApplication([]); from app import single; Path(sys.argv[1]).touch(); '
             'input(); sys.exit(0 if single.claim(["late.mp3"])[0] else 1)')
+    clicked = time.time()                       # both songs were opened now, however long this copy takes to load
     with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as copy:
         try:
             qtbot.waitUntil(marker.exists, timeout=15000)
-            incoming.add(['first.mp3'])
+            incoming.add(['first.mp3'], started=clicked)
             qtbot.waitUntil(lambda: len(batches) == 1)
             copy.stdin.write(b'go\n')
             copy.stdin.flush()
@@ -263,6 +264,12 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     window.open_paths([str(p) for p in songs])
     assert window.played == [([str(p) for p in songs], False)]         # a new selection: the first plays, the rest queue
     assert window.tabs.currentWidget() is window.tool_widgets['player'] and window.sent == []
+    window.played.clear()
+    lists = [tmp_path / 'Mix.m3u8', tmp_path / 'old.M3U']               # playlists play too (v.8.10.0)
+    for path in lists:
+        path.write_bytes(b'x')
+    window.open_paths([str(p) for p in lists])
+    assert window.played == [([str(p) for p in lists], False)] and window.sent == []
     window.played.clear()
     window.open_paths([str(video), str(folder)])
     assert window.played == [] and window.sent == [('library', [str(video), str(folder)])]

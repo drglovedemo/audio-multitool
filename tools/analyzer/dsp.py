@@ -36,7 +36,13 @@ BPM_LOW, BPM_HIGH = 50.0, 220.0
 PRIOR_CENTER, PRIOR_OCTAVES = 120.0, 1.0   # preference for tempos near 120 BPM (log-Gaussian)
 NO_BEAT = 0.1                              # beat repeats less clearly than this: no BPM
 ALSO_RATIO = 0.4                           # half/double tempo scoring this share of the winner → "could also be"
-ALSO_LOW, ALSO_HIGH = 70.0, 180.0          # … if it is a usual song tempo
+ALSO_LOW, ALSO_HIGH = 70.0, 185.0          # … if it is a usual song tempo
+HALF_LOW = 74.0                            # a song with a half-speed beat is shown at half speed down to this BPM
+SNARE_FLOOR, SNARE_LATER, KICK_STEADY = 0.35, 2.0, 0.5         # see _half_speed
+PART_SECONDS, MOST_PARTS = 20.0, 8         # a song is heard in 3 to 8 parts to see if its tempo changes …
+CHANGE_WITHIN = 0.10                       # … by up to this share
+CHANGE_SHOWN = 0.025                       # fastest part this much faster than the slowest: the tempo changes
+PART_BEAT = 0.25                           # a part whose beat repeats less clearly has no say (a breakdown)
 MIN_FLUX = 0.2                             # average onset strength below this: no beat at all
 
 # --- key settings ---
@@ -53,6 +59,7 @@ class Tempo:
     bpm: float | None          # None: no steady beat
     strength: float            # 0..1, how clearly the beat repeats
     alternative: float | None  # half or double tempo that scored almost as well
+    changes: tuple[float, float] | None = None     # slowest and fastest part, when the tempo is not steady
 
 
 @dataclass
@@ -93,10 +100,15 @@ def _interp(values: np.ndarray, positions: np.ndarray) -> np.ndarray:
     return np.interp(positions, np.arange(len(values)), values, right=0.0)
 
 
+def _snapped(bpm: float) -> float:
+    """Most produced music is at a whole number of BPM."""
+    return float(round(bpm)) if abs(bpm - round(bpm)) < 0.05 else bpm
+
+
 # ---------------------------------------------------------------- tempo
 
-def onset_curve(signal: np.ndarray) -> np.ndarray:
-    """One value per frame (FPS per second): how much new sound starts, mean 0, std 1.
+def onset_curves(signal: np.ndarray) -> np.ndarray:
+    """(3 × frames, FPS per second) how much new sound starts in each of the ONSET_REGIONS: mean 0, std 1 (or all 0).
 
     Low (kick, bass), middle (snare, voices) and high sounds (hi-hats) each get an equal say.
     Otherwise hi-hats, which cover most of the bands, outvote the kick and snare that people
@@ -105,16 +117,22 @@ def onset_curve(signal: np.ndarray) -> np.ndarray:
     energy = np.concatenate([np.log1p(100.0 * (block @ bands.T)) for block in _spectra(signal, ONSET_SIZE, ONSET_HOP)])
     flux = np.maximum(np.diff(energy, axis=0), 0.0)
     if flux.sum(axis=1).mean() < MIN_FLUX:          # a steady tone or near-silence: nothing starts
-        return np.zeros(len(flux))
+        return np.zeros((len(ONSET_REGIONS), len(flux)))
     width = int(FPS * 0.5) | 1
-    curve = np.zeros(len(flux))
-    for low, high in ONSET_REGIONS:
+    curves = np.zeros((len(ONSET_REGIONS), len(flux)))
+    for curve, (low, high) in zip(curves, ONSET_REGIONS):
         part = flux[:, (centers >= low) & (centers < high)].sum(axis=1)
         # Remove slow loudness changes (half-second moving average), keep the peaks.
         part = np.maximum(part - np.convolve(part, np.ones(width) / width, mode='same'), 0.0)
         std = part.std()
         if std > 1e-9:
-            curve += (part - part.mean()) / std
+            curve[:] = (part - part.mean()) / std
+    return curves
+
+
+def _together(curves: np.ndarray) -> np.ndarray:
+    """The regions added up to one onset curve, mean 0, std 1."""
+    curve = curves.sum(axis=0)
     std = curve.std()
     return curve / std if std > 1e-9 else np.zeros_like(curve)
 
@@ -126,10 +144,9 @@ def _autocorrelation(curve: np.ndarray) -> np.ndarray:
     return acf / acf[0] if acf[0] > 0 else np.zeros(n)
 
 
-def _pulse(curve: np.ndarray, bpms: np.ndarray, harmonics: int = 4) -> np.ndarray:
+def _pulse(curve: np.ndarray, bpms: np.ndarray, harmonics: int = 4, size: int = 1 << 20) -> np.ndarray:
     """How strongly the whole curve repeats at each tempo (Fourier magnitude + its multiples).
     One long zero-padded FFT gives 0.005 BPM steps (enough for songs up to ~3 hours)."""
-    size = 1 << 20
     magnitude = np.abs(np.fft.rfft(curve[:size], size))
     total = np.zeros(len(bpms))
     for k in range(1, harmonics + 1):
@@ -148,9 +165,55 @@ def _fourier_tempogram(curve: np.ndarray, bpms: np.ndarray) -> np.ndarray:
     return _interp(magnitude, bins)
 
 
+def _half_speed(curves: np.ndarray, bpm: float) -> bool:
+    """Is ``bpm`` really twice the beat, as hip-hop and reggaeton often look?
+
+    The snare tells: it plays on every second beat, so at the right speed its pattern repeats after two beats. If it
+    repeats after four and hardly after two, these are half beats. The snare is what is heard in the middle and the high
+    sounds at once and not in the low ones (hi-hats are only high; the kick is low). A kick on every one of these beats
+    (house, techno) says they are real beats. Tuned and checked on tools/analyzer/tests/patterns.py."""
+    low, middle, high = np.maximum(curves, 0.0)
+    snare = np.maximum(np.sqrt(middle * high) - low, 0.0)
+    beat = 60.0 * FPS / bpm
+
+    def again(curve, beats):            # how well the curve matches itself this many beats later
+        return float(_interp(curve, beats * beat + np.arange(-1.0, 1.1, 0.5)).max())
+
+    acf = _autocorrelation(np.convolve(snare - snare.mean(), [0.25, 0.5, 0.25], mode='same'))
+    two, four = again(acf, 2), again(acf, 4)
+    if four < SNARE_FLOOR or four < SNARE_LATER * two:
+        return False
+    acf = _autocorrelation(np.convolve(curves[0] + curves[1], [0.25, 0.5, 0.25], mode='same'))
+    one, two = again(acf, 1), again(acf, 2)
+    return not (one >= KICK_STEADY and one >= 0.9 * two)
+
+
+def _changes(curve: np.ndarray, bpm: float) -> tuple[float, float, float] | None:
+    """The slowest, the middle and the fastest tempo, when the parts of a song disagree clearly; None for a steady
+    song. Only changes of up to CHANGE_WITHIN are seen."""
+    count = min(int(len(curve) / FPS // PART_SECONDS), MOST_PARTS)
+    if count < 3:
+        return None
+    near = np.arange(bpm * (1 - CHANGE_WITHIN), bpm * (1 + CHANGE_WITHIN), 0.02)
+    tempos = []
+    for part in np.array_split(curve, count):
+        peak = int(np.argmax(_pulse(part, near, size=1 << 17)))
+        acf = _autocorrelation(np.convolve(part, [0.25, 0.5, 0.25], mode='same'))
+        clear = float(_interp(acf, 60.0 * FPS / near[peak] + np.arange(-1.0, 1.1, 0.5)).max()) >= PART_BEAT
+        tempos.append(float(near[peak]) if clear and 0 < peak < len(near) - 1 else None)
+    # One odd part is a mistake; a real change shows in two parts next to each other (or runs through all of them).
+    agreed = [tempo for number, tempo in enumerate(tempos) if tempo is not None and any(
+        other is not None and abs(other / tempo - 1) < CHANGE_SHOWN
+        for other in tempos[max(0, number - 1):number] + tempos[number + 1:number + 2])]
+    if len(agreed) < 3 or max(agreed) / min(agreed) - 1 < CHANGE_SHOWN:
+        return None
+    return min(agreed), sorted(agreed)[len(agreed) // 2], max(agreed)
+
+
 def estimate_tempo(signal: np.ndarray) -> Tempo:
     """The tempo in BPM (50–220), refined to 0.01 BPM; whole numbers when within 0.05."""
-    curve = onset_curve(signal)
+    curves = onset_curves(signal)
+    curve = _together(curves)
     if not curve.any():
         return Tempo(None, 0.0, None)
     bpms = np.arange(BPM_LOW, BPM_HIGH + 0.25, 0.25)
@@ -175,8 +238,7 @@ def estimate_tempo(signal: np.ndarray) -> Tempo:
     pulse = _pulse(curve, fine)
     peak = int(np.argmax(pulse))
     bpm = float(fine[peak]) if 0 < peak < len(fine) - 1 else float(coarse)
-    if abs(bpm - round(bpm)) < 0.05:
-        bpm = float(round(bpm))
+    bpm = _snapped(bpm)
 
     # Half or double the tempo, if it scored nearly as well and is a usual song tempo.
     alternative = None
@@ -185,7 +247,46 @@ def estimate_tempo(signal: np.ndarray) -> Tempo:
             rival = float(_interp(score, np.array([(other - BPM_LOW) / 0.25]))[0])
             if rival >= ALSO_RATIO * score[best]:
                 alternative = other
-    return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None)
+    # Slow songs often score best at double speed. Below HALF_LOW only the note says so: 140 with a half-speed beat is
+    # as often called 140 (trap) as 70.
+    if bpm / 2 >= BPM_LOW and _half_speed(curves, bpm):
+        alternative = bpm / 2
+        if alternative >= HALF_LOW:
+            bpm, alternative = alternative, bpm
+            strength = float(_interp(repeat, np.array([(bpm - BPM_LOW) / 0.25]))[0])
+    changes = _changes(curve, bpm)
+    if changes:             # the whole song's best fit may be a tempo that is played nowhere: show the middle part's
+        slowest, middle, fastest = changes
+        alternative = alternative and _snapped(middle) * alternative / bpm
+        bpm, changes = _snapped(middle), (round(slowest, 1), round(fastest, 1))
+    return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None, changes)
+
+
+def _octaves_apart(bpm: float, other: float) -> int:
+    """How many times ``other`` must be doubled (or, below 0, halved) to come closest to ``bpm``."""
+    return round(np.log2(bpm / other))
+
+
+def estimate_mix_tempo(signal: np.ndarray, places: int) -> Tempo:
+    """The tempo of a long mix heard at several places (equal pieces of ``signal``, one after the other): the one most
+    places agree on, and the slowest and fastest of all places when they differ."""
+    found = [tempo for tempo in map(estimate_tempo, np.array_split(signal, places)) if tempo.bpm is not None]
+    clear = [tempo for tempo in found if tempo.strength >= PART_BEAT]
+    if not clear:
+        return max(found, key=lambda tempo: tempo.strength, default=Tempo(None, 0.0, None))
+
+    def agreeing(one):
+        return [t for t in clear if abs(t.bpm * 2.0 ** _octaves_apart(one.bpm, t.bpm) / one.bpm - 1) < 0.03]
+
+    group = max(map(agreeing, clear), key=len)
+    same_speed = max(([t for t in group if _octaves_apart(one.bpm, t.bpm) == 0] for one in group), key=len)
+    chosen = sorted(same_speed, key=lambda tempo: tempo.bpm)[len(same_speed) // 2]
+    ratios = [t.bpm * 2.0 ** _octaves_apart(chosen.bpm, t.bpm) / chosen.bpm for t in clear]
+    # A place at 3/4 or 4/3 of the tempo is far more often misheard than really that much slower or faster.
+    ratios = [ratio for ratio in ratios if min(abs(ratio / odd - 1) for odd in (3 / 4, 4 / 3)) > 0.02]
+    slowest, fastest = min(ratios) * chosen.bpm, max(ratios) * chosen.bpm
+    changes = (round(slowest, 1), round(fastest, 1)) if fastest / slowest - 1 >= CHANGE_SHOWN else None
+    return Tempo(chosen.bpm, chosen.strength, chosen.alternative, changes)
 
 
 # ---------------------------------------------------------------- key

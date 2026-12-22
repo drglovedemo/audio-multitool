@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+from mutagen import id3
 from PySide6.QtWidgets import QMessageBox
 
 from conftest import FORMATS, snapshot
@@ -118,7 +119,7 @@ def test_the_button_asks_first_and_no_changes_nothing(qtbot, tab, sources, bin_,
     tab.update_editor()
     assert tab.save_original_button.isEnabled()
     tab.save_original_button.click()
-    assert asked and asked[0][0] == texts.SAVE_ORIGINAL_TITLE and '1 of your own files' in asked[0][1]
+    assert asked and asked[0][0] == texts.SAVE_ORIGINAL_TITLE and 'into your own file, not into a copy' in asked[0][1]
     assert snapshot(sources) == before and bin_ == [] and tab.model.tracks[0].changed
 
 
@@ -140,6 +141,56 @@ def test_yes_saves_into_the_originals_and_says_where_the_old_ones_are(qtbot, tab
 
 
 @pytest.mark.gui
+def test_after_an_ordinary_save_it_says_that_the_copy_is_written(qtbot, tab, sources, bin_, monkeypatch, in_language):
+    """The row stands for the copy in Tagged then: neither the question nor the result may speak of the original."""
+    asked = []
+    monkeypatch.setattr(ui, 'confirm', lambda parent, title, text, **k: asked.append((title, text)) or True)
+    before = snapshot(sources)
+    loaded(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac'])
+    copied, untouched = tab.model.tracks
+    copied.current['title'] = 'One'
+    tab.save([copied])
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+
+    def save_to_original():
+        tab.view.selectAll()
+        tab.update_editor()
+        tab.save_original_button.click()
+        qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+
+    copied.current['title'] = 'Two'
+    save_to_original()
+    assert asked == [(texts.SAVE_ORIGINAL_OWN_TITLE, texts.SAVE_ORIGINAL_OWN.format(count=1, folder=safety.TAGGED)
+                      + texts.SAVE_ORIGINAL_OWN_CONFIRM.format(count=1))]
+    assert snapshot(sources) == before and tags.read_tags(copied.path).fields['title'] == 'Two'
+    assert copied.status == texts.STATUS_SAVED_TAGGED
+    assert tab.status.text() == (texts.SAVE_ORIGINAL_SONGS.format(count=1, done=1, failed=0)
+                                 + texts.SAVE_ORIGINAL_OWN_SAVED.format(count=1, folder=safety.TAGGED)
+                                 + texts.SAVE_ORIGINAL_IN_BIN.format(count=1))
+    copied.current['title'] = untouched.current['title'] = 'Three'          # both kinds at once
+    save_to_original()
+    assert asked[1] == (texts.SAVE_ORIGINAL_TITLE, texts.SAVE_ORIGINAL_OWN.format(count=1, folder=safety.TAGGED)
+                        + '\n\n' + texts.SAVE_ORIGINAL_CONFIRM.format(count=1))
+    assert untouched.status == texts.STATUS_SAVED_ORIGINAL and copied.status == texts.STATUS_SAVED_TAGGED
+    assert tags.read_tags(sources / 'tone.flac').fields['title'] == 'Three' and len(bin_) == 3
+    assert tab.status.text().startswith(texts.SAVE_ORIGINAL_SONGS.format(count=2, done=2, failed=0)
+                                        + texts.SAVE_ORIGINAL_OWN_SAVED.format(count=1, folder=safety.TAGGED))
+
+
+@pytest.mark.gui
+def test_a_cancelled_save_to_original_does_not_claim_a_copy_was_an_original(qtbot, tab, sources, guard, bin_):
+    loaded(qtbot, tab, [sources / 'tone.mp3'])
+    track = tab.model.tracks[0]
+    track.current['title'] = 'One'
+    logic.apply_saved(track, logic.save_track(track, guard))
+    track.current['title'] = 'Two'
+    saved = logic.save_track(track, guard, to_original=True)
+    tab._saved([(track, track.snapshot())], None, [saved], to_original=True)
+    assert tab.status.text() == (texts.SAVE_STOPPED.format(count=1)
+                                 + texts.SAVE_ORIGINAL_OWN_SAVED.format(count=1, folder=safety.TAGGED))
+
+
+@pytest.mark.gui
 def test_the_normal_saves_never_touch_the_originals(qtbot, tab, sources, bin_, monkeypatch):
     monkeypatch.setattr(ui, 'confirm', lambda *a, **k: pytest.fail('the normal saves never ask this'))
     before = snapshot(sources)
@@ -154,3 +205,27 @@ def test_the_normal_saves_never_touch_the_originals(qtbot, tab, sources, bin_, m
     qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
     assert snapshot(sources) == before and bin_ == []
     assert all(t.status == texts.STATUS_SAVED_TAGGED for t in tab.model.tracks)
+
+
+# ---------- odd files through the whole save (v.8.10.0) ----------
+
+@pytest.mark.parametrize('to_original', [False, True])
+def test_unusual_files_are_saved_with_everything_in_them(sources, guard, bin_, to_original):
+    """An M4A named .mp3 and an ID3v2.3 MP3 with two artists and a sort order pass every check of save_track."""
+    misnamed = sources / 'really m4a.mp3'
+    misnamed.write_bytes((sources / 'tone.m4a').read_bytes())
+    tag = id3.ID3()
+    for frame in (id3.TPE1(encoding=1, text=['A', 'B']), id3.TSOP(encoding=1, text=['sorted']),
+                  id3.TIT2(encoding=1, text=['Old'])):
+        tag.add(frame)
+    tag.save(sources / 'tone.mp3', v2_version=3, v23_sep=None)
+    for path in (misnamed, sources / 'tone.mp3'):
+        audio = media.audio_fingerprint(path)
+        track = logic.load_track(path)
+        artist = track.current['artist']
+        track.current['title'] = 'New'
+        saved = logic.save_track(track, guard, to_original=to_original)
+        assert (saved.fields['title'], saved.fields['artist']) == ('New', artist)
+        assert media.audio_fingerprint(saved.path) == audio
+    written = id3.ID3(saved.path, translate=False)
+    assert written['TPE1'].text == ['A', 'B'] and written['TSOP'].text == ['sorted'] and written.version[1] == 3

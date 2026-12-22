@@ -105,6 +105,9 @@ class UpdatesBox(SettingRow):
         can_update = offer and state != runner.READY and not updates.blocked
         self.update_button.setVisible(can_update)
         self.update_button.setText(texts.BUTTON_CANCEL if running else texts.BUTTON_UPDATE)
+        role = None if running else 'primary'           # Cancel is no page's main button
+        if self.update_button.property('role') != role:
+            set_role(self.update_button, role)
         set_icon(self.update_button, 'close' if running else 'install')
         self.update_button.setAccessibleName(texts.CANCEL_NAME if running else
                                              texts.UPDATE_NAME.format(version=release.version if release else ''))
@@ -112,7 +115,6 @@ class UpdatesBox(SettingRow):
         self.bar.setVisible(running)
         self.releases_button.setVisible(updates.blocked)
         self.actions.setVisible(can_update or state == runner.READY or running or updates.blocked)
-
 
     def _fit_notes(self, size):
         """As tall as the notes need, up to ``NOTES_HEIGHT`` (then they scroll)."""

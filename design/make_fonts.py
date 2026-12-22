@@ -4,7 +4,7 @@
     download from github.com/google/fonts/tree/main/ofl: schibstedgrotesk, doto, redhatmono (the .ttf and OFL.txt)
     python design/make_fonts.py      (run where fontsrc/ holds those folders; writes fontout/)
 
-Then copy fontout/*.ttf to assets/fonts and each OFL.txt as OFL-<name>.txt.
+Then copy fontout/*.ttf to assets/fonts and each OFL.txt as OFL-<name>.txt, and run design/doto_dots.py.
 """
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer

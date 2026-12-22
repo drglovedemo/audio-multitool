@@ -94,6 +94,10 @@ class TitleBar(QWidget):
             window.showFullScreen()
         motion.fade_in(window.centralWidget(), key='fullscreen')
 
+    def was_maximized(self) -> bool:
+        """In fullscreen: whether the window behind it was maximized."""
+        return self._was_maximized
+
     def _window_command(self, command: int, fallback: Callable[[], None]):
         """Use the same Windows command as the system menu so Windows can animate it."""
         if QApplication.platformName() == 'windows' and self.window_.isVisible():
@@ -202,6 +206,7 @@ class _Mover(QObject):
 WM_NCHITTEST = 0x0084
 WM_NCRBUTTONDOWN, WM_NCRBUTTONUP = 0x00A4, 0x00A5
 WM_SYSCOMMAND, SC_MOUSEMENU = 0x0112, 0xF090
+WM_HOTKEY = 0x0312
 SC_MINIMIZE, SC_MAXIMIZE, SC_RESTORE = 0xF020, 0xF030, 0xF120
 HT = {'caption': 2, 'top': 12, 'topleft': 13, 'topright': 14}
 GWL_STYLE = -16
@@ -335,6 +340,8 @@ def native_event(window: QMainWindow, kind, message) -> tuple[bool, int]:
         return False, 0
     from ctypes import c_short, wintypes
     msg = wintypes.MSG.from_address(int(message))
+    if msg.message == WM_HOTKEY:            # a media key the Player asked for (tools/player/mediakeys.py)
+        return window.hot_key(int(msg.wParam)), 0
     if msg.wParam == HT['caption']:
         if msg.message == WM_NCRBUTTONDOWN:
             return True, 0

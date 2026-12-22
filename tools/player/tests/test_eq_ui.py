@@ -7,8 +7,9 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
-from core import settings
-from tools.player import ui, eq_presets, eq_ui, logic, texts
+from core import fonts, settings, theme
+from core.style import AppStyle
+from tools.player import eq, ui, eq_presets, eq_ui, logic, texts
 
 from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
 
@@ -190,6 +191,7 @@ def test_remembered_gains_are_made_whole_and_kept_within_12_db():
 
 
 def test_the_sound_engine_gets_the_sliders_when_it_starts_and_when_they_move(qtbot, make_tab):   # noqa: F811
+    eq.load_filters()                       # as the app does early; on a busy computer it can take over ten seconds
     tab = make_tab(seconds=30.0, speed=1.0)
     tab.eq_panel.set_state(BASS_BOOST, True)                       # as if loaded from the settings
     fill(tab, 'a.mp3')
@@ -430,7 +432,20 @@ def test_edit_tags_big_view_and_mini_player_are_quiet_and_level_with_the_title(t
         assert abs(widget.mapTo(tab, QPoint(0, 0)).y() - title) <= 8, widget.text()
 
 
-def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(panel):
+@pytest.fixture
+def look(qapp):
+    """The app's own style and style sheet: without them every button has another width."""
+    before = qapp.style().name()
+    fonts.load()
+    qapp.setStyle(AppStyle())
+    theme.apply('light', skin='silver')
+    yield
+    theme.plain()
+    qapp.setStyle(before)
+
+
+def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(look, panel):
+    panel.ensurePolished()
     panel.resize(900, 300)
     assert panel._arrange() and not panel.divider.isHidden()
     row = sum(panel._tool_widths()) + 4 * panel._tools.spacing() + 2 * eq_ui.PANEL_MARGIN

@@ -9,10 +9,10 @@ from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 from core import icons, theme
+from core.widgets import box_icon
 
 ICON = 14                   # px: a status line's icon
 GAP = 6                     # px between the icon and the words
-BOX_ICON = 28               # px: a question's icon
 # role → (icon, palette colour): a meaning is never colour alone, the icon goes with the coloured words
 ROLE_ICONS = {'ok': ('check', 'ok'), 'error': ('error', 'danger'), 'warning': ('warning', 'warning')}
 
@@ -91,13 +91,6 @@ def set_problem(row: QWidget, problem: bool):
         row.setProperty('problem', problem)
         row.style().unpolish(row)
         row.style().polish(row)
-
-
-def box_icon(box: QMessageBox, key: str, colour: str = 'text'):
-    """A Lucide icon on a message box instead of the system's (one icon set in the whole app)."""
-    pixmap = icons.line_icon(key, theme.PALETTE[colour], BOX_ICON)
-    if pixmap is not None:
-        box.setIconPixmap(pixmap)
 
 
 def ask(parent, title: str, text: str, default_no: bool = True) -> bool:

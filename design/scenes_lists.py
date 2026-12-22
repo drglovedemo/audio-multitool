@@ -89,6 +89,8 @@ def _library(window, temp):
     tab = window.tool_widgets['library']
     window.show_tool('library')
     tab.set_busy(False)
+    tab._left_behind = []                           # (library_recovery pretends some)
+    tab._show_left_behind()
     tab.can_close = lambda: True                    # the pretend edits must not ask "Close anyway?" at the end
     if len(tab.model.tracks) != len(SONGS):
         tab.model.remove(list(tab.model.tracks))
@@ -129,7 +131,7 @@ def library_edits(window, temp):
     tab.refresh()
     _select(tab, [8, 9, 10])
     tab.view.scrollToBottom()
-    tab.status.setText('Read 12 songs. 12 in the list.')
+    tab.status.setText('Read 12 songs')
 
 
 def library_one(window, temp):
@@ -150,6 +152,80 @@ def library_saving(window, temp):
     _select(tab, [0, 1, 2, 3, 4, 5])
     tab.set_busy(True)
     tab.status.setText(texts.SAVING.format(count=6))
+
+
+# A few songs as they come from the internet: (title, artist)
+MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('Lady and Man [HD]', 'Khruangbin - Topic'),
+         ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
+
+
+def _export_window(window, temp, key):
+    from PySide6.QtCore import Qt
+    from tools.library import logic
+    from tools.library.export_ui import ExportDialog
+    tab = _library(window, temp)
+    _edit(tab, [0, 1], 'album', 'Con Todo El Mundo (Deluxe)')
+    dialog = ExportDialog(tab, tab.ctx, logic.TARGETS[key], list(tab.model.tracks), names='track_title')
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_export(window, temp):
+    """The Export for Apple Music window: unsaved edits, names from tags."""
+    return _export_window(window, temp, 'apple')
+
+
+def library_export_spotify(window, temp):
+    return _export_window(window, temp, 'spotify')
+
+
+def library_rename(window, temp):
+    """The Rename files… window: new names, one taken, an original, one without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library import rename
+    from tools.library.rename_ui import RenameDialog
+    tab = _library(window, temp)
+    songs = list(tab.model.tracks)
+    seen = rename.Look({rename.key_of(song.path): {} for song in songs[1:]},
+                       {rename.key_of(song.path.parent): set() for song in songs}, set())
+    rename.look = lambda _paths, _guard: seen           # (the pictures' songs are on no list)
+    dialog = RenameDialog(tab, tab.ctx, songs, 'track_artist_title')
+    dialog._looked(seen)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_find(window, temp):
+    """Some songs hidden by Find: the counts and the buttons say so."""
+    tab = library_edits(window, temp) or window.tool_widgets['library']
+    tab.find_bar.box.setText('nujabes')
+    tab.find_bar._now()
+
+
+def library_tidy(window, temp):
+    """The Tidy names… window: extras, a channel's name, a guess (no tick), a song without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library.tidy_ui import TidyDialog
+    tab = _library(window, temp)
+    chosen = [tab.model.tracks[row] for row in (0, 1, 7, 6, 9)]
+    for track, (title, artist) in zip(chosen, MESSY):
+        track.current.update(title=title, artist=artist)
+    dialog = TidyDialog(tab, list(tab.model.tracks))
+    for name in ('capitals', 'album_artist', 'number', 'totals'):
+        dialog.switches[name].setChecked(True)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_recovery(window, temp):
+    """The offer after a crash: 12 songs had unsaved edits, some with a new cover."""
+    tab = _library(window, temp)
+    tab._left_behind = [{'path': str(n), 'cover': 'new'} for n in range(12)]
+    tab._show_left_behind()
+    _select(tab, [7])
 
 
 # ---------- Convert ----------
@@ -204,6 +280,19 @@ def convert_done(window, temp):
     tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
 
 
+def convert_capabilities(window, temp):
+    """What this computer's FFmpeg can write and read."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog
+    tab = _converter(window, temp)
+    shown = QDialog.open
+    QDialog.open = lambda dialog: (dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen), shown(dialog))
+    try:
+        return tab.show_capabilities()
+    finally:
+        QDialog.open = shown
+
+
 # ---------- BPM & Key ----------
 
 BPM_ROWS = [('Khruangbin - Maria También.flac', 98.0, 'A minor', '8A', True),
@@ -248,6 +337,49 @@ def bpm_key(window, temp):
     tab.status.setText(texts.ANALYZED.format(count=6) + texts.ANALYZED_FAILED.format(count=1))
 
 
+def bpm_from_tags(window, temp):
+    """Songs just added: the BPM and key their own tags hold, dim, before the app's own result."""
+    from tools.analyzer import tagging
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    for entry, bpm, key in zip(tab.entries.values(), ('98', '112', '', '84.5', '', '90'), ('Am', '8B', 'Em', '', '', '7A')):
+        entry.result, entry.error, entry.in_tags = None, '', tagging.InTags(bpm, key)
+    tab._queued = set()
+    tab._refresh_rows()
+    tab._set_enabled()
+    tab.status.setText('')
+
+
+def bpm_save_tags(window, temp):
+    """Save to tags with every kind of note: replaced values, unsure ones, a song that cannot be saved."""
+    from PySide6.QtCore import Qt
+    from tools.analyzer import tag_window, tagging
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    songs = [tagging.Song(entry.path, entry.result, tab.shown_result(entry), None, tagging.InTags(bpm, key, 'mp4'))
+             for entry, bpm, key in zip([e for e in tab.entries.values() if e.result],
+                                        ('98', '', '61', '', '', '120'), ('Am', '', 'Em', '', '', 'C'))]
+    songs[1].problem = tag_window.texts.TAGS_CHANGED
+    dialog = tag_window.TagWindow(tab, songs)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.replace.setChecked(True)
+    dialog.show()
+    return dialog
+
+
+def bpm_mix(window, temp):
+    """Only the songs that mix with one song (v.8.10.0), a changing tempo and a long mix in the notes."""
+    from tools.analyzer import logic
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    entries = list(tab.entries.values())
+    for entry, bpm, code, more in ((entries[0], 118.0, '9B', {'bpm_slowest': 115.0, 'bpm_fastest': 121.4}),
+                                   (entries[1], 58.5, '10B', {'partial': True, 'places': 10})):
+        tab._show_result(entry.id, logic.Result(entry.path, bpm=bpm, beat_strength=0.9, key='G major', camelot=code,
+                                                key_score=0.9, key_margin=0.9, **more))
+    tab.mix_bar.show_for(next(entry for entry in entries if entry.path.name == LONG_NAME))
+
+
 # ---------- Download ----------
 
 def _downloader(window):
@@ -255,8 +387,41 @@ def _downloader(window):
     window.show_tool('downloader')
     tab._set_busy(False)
     tab.clear_list()
+    tab.left_over.say('')
+    tab.old_ytdlp.say('')
+    tab.mode_switch.buttons['audio'].click()
     tab.urls.clear()
     return tab
+
+
+def download_empty(window, temp):
+    """Nothing pasted yet: the empty list says what to do first."""
+    _downloader(window)
+
+
+def download_offers(window, temp):
+    """The two quiet lines above the list: links left over from the last time, and an old yt-dlp after a failure."""
+    from core import programs
+    from tools.downloader import texts
+    tab = _downloader(window)
+    tab.left_over.say(texts.LEFT_OVER.format(count=3))
+    tab.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(200)))
+
+
+def download_video(window, temp):
+    """Video chosen: the quality limit stands where the audio format was."""
+    tab = _downloader(window)
+    tab.mode_switch.buttons['video'].click()
+    tab.quality.setCurrentIndex(1)
+
+
+def download_clipboard(window, temp):
+    """A link on the clipboard and an empty box: the box offers it."""
+    from PySide6.QtGui import QGuiApplication
+    tab = _downloader(window)
+    QGuiApplication.clipboard().setText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A&list=PLkhruangbin-con-todo-el-mundo')
+    tab._offer_clipboard()
+    QGuiApplication.clipboard().clear()
 
 
 def download_links(window, temp):
@@ -265,6 +430,32 @@ def download_links(window, temp):
     tab.urls.setPlainText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A\n'
                           'https://soundcloud.com/bonobo/kerala\n'
                           'https://nujabes.bandcamp.com/album/modal-soul')
+
+
+def download_options(window, temp):
+    """More options unfolded, with the longest rule chosen."""
+    tab = _downloader(window)
+    tab.rule.setCurrentIndex(tab.rule.findData('original'))
+    tab.set_more_open(True)
+
+
+def download_album(window, temp):
+    """Download as album: a SoundCloud set whose later tracks came without a name, still being read."""
+    import time
+    from PySide6.QtCore import Qt
+    from tools.downloader import logic
+    from tools.downloader.album_ui import AlbumDialog
+    link = 'https://soundcloud.com/bonobo/sets/migration'
+    numbers = [f'https://api-v2.soundcloud.com/tracks/{n}' for n in (46364310, 48030532, 48031525)]
+    infos = [{'title': title, 'url': f'{link}/{title}', 'uploader': 'Bonobo', 'duration': 300}
+             for title in ('Migration', 'Break Apart', 'Outlier')]
+    infos += [{'url': url, 'playlist_index': n} for n, url in enumerate(numbers, 4)]
+    tab = _downloader(window)
+    listing = logic.Listing(link, 'Migration', [logic.album_track(info, link) for info in infos])
+    dialog = AlbumDialog(tab, tab.ctx, [link], lister=lambda *a, **kw: [listing], namer=lambda *a, **kw: time.sleep(3))
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
 
 
 def download_paste_error(window, temp):
@@ -311,10 +502,26 @@ SCENES = {
     'library-edits': library_edits,
     'library-one': library_one,
     'library-saving': library_saving,
+    'library-recovery': library_recovery,
+    'library-tidy': library_tidy,
+    'library-rename': library_rename,
+    'library-export': library_export,
+    'library-export-spotify': library_export_spotify,
+    'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,
+    'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,
+    'bpm-from-tags': bpm_from_tags,
+    'bpm-save-tags': bpm_save_tags,
+    'bpm-mix': bpm_mix,
+    'download-empty': download_empty,
+    'download-clipboard': download_clipboard,
     'download-links': download_links,
+    'download-video': download_video,
+    'download-offers': download_offers,
+    'download-options': download_options,
+    'download-album': download_album,
     'download-paste-error': download_paste_error,
     'download-running': download_running,
 }

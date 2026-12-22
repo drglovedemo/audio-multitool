@@ -9,6 +9,7 @@ from core.errors import Cancelled
 from tools.downloader import logic, texts
 
 ZOO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+BOT = texts.ERRORS['bot'].format(setting=texts.BROWSER_SETTING)
 
 
 def test_parse_urls():
@@ -31,29 +32,47 @@ def args_for(request, tmp_path):
 
 def test_audio_rules(tmp_path):
     default = args_for(logic.Request(ZOO), tmp_path)
-    assert default[default.index('-f') + 1] == 'ba[ext=m4a]/ba'
-    assert default[default.index('--audio-format') + 1] == 'm4a>best/mp3'
-    assert default[default.index('-o') + 1] == logic.AUDIO_TEMPLATE
+    assert default[default.index('-f') + 1] == 'ba[ext=m4a]/ba/b'
+    assert default[default.index('--audio-format') + 1] == 'm4a>best/mp4>m4a/mp3'       # an MP4's AAC is taken out as it is
+    assert default[default.index('-o') + 1] == logic.SONG_FOLDER + logic.AUDIO_TEMPLATE       # a folder per song
     assert default[-2:] == ['--', ZOO]
     original = args_for(logic.Request(ZOO, audio_rule='original'), tmp_path)
-    assert '--audio-format' not in original and '-x' in original
+    # nothing is re-encoded, except that WAV/AIFF, which yt-dlp cannot give a cover, become FLAC (the same sound)
+    assert original[original.index('--audio-format') + 1] == 'wav>flac/aiff>flac/aif>flac/best' and '-x' in original
     mp3 = args_for(logic.Request(ZOO, audio_rule='mp3'), tmp_path)
     assert mp3[mp3.index('--audio-format') + 1] == 'mp3'
     for args in (default, original, mp3):
+        assert args[args.index('-f') + 1].endswith('ba/b')       # v.8.10.0: sites without a separate sound track
         for flag in ('--embed-metadata', '--embed-thumbnail', '--no-overwrites', '--no-post-overwrites'):
             assert flag in args
         assert args[args.index('--download-archive') + 1] == str(tmp_path / 'a.txt')
         assert f'home:{tmp_path / "home"}' in args and f'temp:{tmp_path / "temp"}' in args
 
 
+def test_a_personal_ytdlp_settings_file_is_ignored(guard, monkeypatch):
+    commands = []
+    monkeypatch.setattr(logic.proc, 'stream', lambda args, **kw: commands.append(args) or 0)
+    logic.download(logic.Request(ZOO), guard)
+    logic.list_tracks(ZOO)
+    logic.artwork('https://soundcloud.com/a/b', guard)
+    assert len(commands) == 3 and all(args[1] == '--ignore-config' for args in commands)
+
+
 def test_video_and_playlist_flags(tmp_path):
     video = args_for(logic.Request(ZOO, mode='video'), tmp_path)
     assert '--merge-output-format' in video and '-x' not in video
-    assert video[video.index('-o') + 1] == logic.VIDEO_TEMPLATE
+    assert video[video.index('-o') + 1] == logic.SONG_FOLDER + logic.VIDEO_TEMPLATE
     assert '--no-playlist' in args_for(logic.Request(ZOO, playlist=logic.PLAYLIST_VIDEO), tmp_path)
     assert '--yes-playlist' in args_for(logic.Request(ZOO, playlist=logic.PLAYLIST_ALL), tmp_path)
     with pytest.raises(Exception):
         args_for(logic.Request(ZOO, audio_rule='nope'), tmp_path)
+
+
+def test_file_names_have_a_limit_and_never_name_a_missing_artist():
+    """The templates' meaning was checked with the real yt-dlp: 80 + 140 characters, and "Title.m4a" without an artist."""
+    for template in (logic.AUDIO_TEMPLATE, logic.VIDEO_TEMPLATE):
+        assert '%(title).140s' in template and 'uploader&{:.80} - |)s' in template and '|.).150s/' in template
+    assert logic.ALBUM_FILE == logic.AUDIO_TEMPLATE.split('/')[1]
 
 
 def test_merge_archives_reads_sources_only(tmp_path):
@@ -107,19 +126,46 @@ def test_output_parser():
     assert result.files == [Path('C:\\Out\\jawed - Me at the zoo.m4a')]
     assert result.skipped == 2 and result.items[1].status.startswith('Skipped')
     assert result.items[2].title == 'sixbill - house on it (cade + zuko)' and result.items[2].id == '2279638496'
-    assert result.items[3].status == 'Failed' and result.items[3].error == 'Private video'
-    assert result.errors == ['Private video']
+    assert result.items[3].status == 'Failed' and result.items[3].error.startswith('Private video')
+    assert result.errors == [result.items[3].error] and logic.is_sign_in_problem(result.errors[0])
     assert any(u.progress == 25 for u in updates) or True
 
 
 @pytest.mark.parametrize('line, expected', [
     ('ERROR: [soundcloud] 1: This track is not available', 'Unavailable'),
     ('ERROR: [generic] Unsupported URL: https://example.com', 'This link or site is not supported'),
-    ('ERROR: [youtube] x: Sign in to confirm you\'re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
+    ('ERROR: [youtube] x: Sign in to confirm you\'re not a bot', BOT),
     ('ERROR: \x1b[0;31msomething odd\x1b[0m', 'something odd'),
 ])
 def test_friendly_errors(line, expected):
     assert logic.friendly_error(line) == expected
+
+
+@pytest.mark.parametrize('line, key', [
+    ("[youtube] a: Video unavailable. This content isn't available, try again later. The current session has been "
+     'rate-limited by YouTube for up to an hour.', 'rate'),
+    ('[youtube] a: Unable to download API page: HTTP Error 429: Too Many Requests', 'rate'),
+    ('[youtube] a: This live event will begin in 3 hours.', 'upcoming'),
+    ('[youtube] a: Premieres in 2 hours', 'upcoming'),
+    ('[youtube] a: The uploader has not made this video available in your country', 'geo'),
+    ('[x] a: This video is only available for registered users. Use --cookies for the authentication', 'login'),
+    ('[youtube] a: Private video. Sign in if you have been granted access. Use --cookies', 'private'),
+    ('[youtube:tab] PLx: YouTube said: The playlist does not exist.', 'no_playlist'),
+    ('unable to write data: [Errno 28] No space left on device', 'disk'),
+    ('Postprocessing: ffprobe and ffmpeg not found. Please install', 'ffmpeg'),
+    ('You have requested merging of multiple formats but ffmpeg is not installed.', 'ffmpeg'),
+    ('[site] a: This video is DRM protected', 'drm'),
+    ('[youtube] a: This video is only available to Music Premium members', 'premium'),
+    ('[generic] Unsupported URL: https://site/premium-drm', 'unsupported'),
+])
+def test_errors_say_what_is_really_wrong(line, key, in_language):
+    assert logic.friendly_error('ERROR: ' + line) == texts.ERRORS[key].format(setting=texts.BROWSER_SETTING)
+
+
+def test_an_id_or_link_is_not_read_as_the_problem():
+    assert logic.friendly_error('ERROR: [youtube] xDrM1234567: Odd thing') == '[youtube] xDrM1234567: Odd thing'
+    assert 'DRM' not in logic.friendly_error('ERROR: [x] a: Odd thing at https://site/drm-premium')[:12]
+    assert logic.friendly_error('ERROR: [x] a: Odd at https://site/a-drm-b/premium').startswith('[x] a: Odd')
 
 
 def test_download_records_files_in_output(guard, monkeypatch, fixture_dir):
@@ -166,8 +212,8 @@ def test_tab_runs_queue(qtbot, monkeypatch, isolated_settings):
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     texts = [tab.table.item(r, 0).text() for r in range(tab.table.rowCount())]
-    assert texts[0] == ZOO and any('Song' in t for t in texts)
-    assert tab.table.item(0, 1).text().startswith('0 downloaded')
+    assert texts == ['Song', 'Song'] and ZOO in tab.table.item(0, 0).toolTip()      # one song: the link's own row names it
+    assert tab.table.item(0, 1).text() == 'Done'
 
 
 @pytest.mark.online
@@ -325,7 +371,7 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     tab.urls.setPlainText('https://soundcloud.com/a/b')
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
-    assert tab.table.item(0, 1).text() == '0 downloaded, 1 downloaded before'
+    assert tab.table.item(0, 1).text() == 'Skipped: downloaded before'
     tab.download_again(0)
     qtbot.waitUntil(lambda: len(seen) == 2 and tab.start_button.isEnabled(), timeout=10000)
     assert seen == [(True, False), (False, True)]      # again: no history, a new copy if the file is there
@@ -451,7 +497,7 @@ def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_setti
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     assert tab.job.state == 'Done'
-    assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['1 downloaded'] * 3
+    assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['Done'] * 3
     assert len(tab.link_files) == 3 and tab.send_button.text() == 'Send all to Library (1)'   # the same file 3 times
 
 
@@ -520,7 +566,7 @@ def test_failed_download_still_records_finished_files(guard, monkeypatch, fixtur
 
     monkeypatch.setattr(logic.proc, 'stream', fake_ytdlp(fixture_dir, fails))
     result = logic.download(logic.Request(ZOO), guard)
-    assert result.errors == ['Private video'] and guard.is_own(result.files[0])
+    assert len(result.errors) == 1 and result.errors[0].startswith('Private video') and guard.is_own(result.files[0])
 
 
 def test_cancelled_album_still_records_finished_files(guard, monkeypatch, fixture_dir):
@@ -585,9 +631,9 @@ def test_success_without_any_recognised_output_is_explained(guard, monkeypatch, 
 
 
 @pytest.mark.parametrize('line, expected', [
-    ('ERROR: [youtube] x: Sign in to confirm you’re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
-    ('ERROR: [youtube] x: Sign in to confirm you‘re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
-    ('ERROR: [youtube] x: Sign in to confirm your age', 'Age-restricted (needs a signed-in account)'),
+    ('ERROR: [youtube] x: Sign in to confirm you’re not a bot', BOT),
+    ('ERROR: [youtube] x: Sign in to confirm you‘re not a bot', BOT),
+    ('ERROR: [youtube] x: Sign in to confirm your age', texts.ERRORS['age'].format(setting=texts.BROWSER_SETTING)),
 ])
 def test_curly_apostrophes_are_matched(line, expected):
     assert logic.friendly_error(line) == expected
@@ -610,6 +656,41 @@ def test_cookies_from_browser_only_when_chosen(tmp_path, isolated_settings):
     isolated_settings.set('cookies_browser', 'netscape')                 # not a browser this computer offers
     args = logic.build_command(logic.Request(ZOO), tmp_path, tmp_path, ytdlp='yt-dlp', ffmpeg='ffmpeg')
     assert '--cookies-from-browser' not in args
+
+
+def test_a_stream_that_is_on_now_is_not_downloaded_and_says_so(monkeypatch, guard):
+    """v.8.10.0: a 24/7 radio downloaded for ever. The line is what yt-dlp 2026.12.12 prints (it ends with exit code 0)."""
+    def stream(args, on_stdout=None, **kw):
+        assert args[args.index('--match-filters') + 1] == '!is_live' and args.index('!is_live') < args.index('--')
+        on_stdout('[download] 24/7: radio (lofi) 2026-12-22 04:02 does not pass filter (!is_live), skipping ..')
+        return 0
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    result = logic.download(logic.Request(ZOO), guard)
+    [item] = result.items
+    assert (item.title, item.status) == ('24/7: radio (lofi)', texts.STATUS_FAILED)
+    assert result.errors == [item.error] == [texts.ERRORS['live']]
+    assert not result.files and not list(guard.folder('Downloads').iterdir())
+
+
+def test_the_sign_in_is_used_for_reading_a_link_too(monkeypatch, isolated_settings, guard):
+    """v.8.10.0: listing a private playlist (Download as album) and artwork, not only the download itself."""
+    commands, logged = [], []
+
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        commands.append(args)
+        on_stderr('[debug] Cookie: SID=secret')
+        on_stdout('Set-Cookie: secret')
+        on_stderr('ERROR: Could not copy Chrome cookie database.')
+        on_stderr('yt_dlp.utils.DownloadError: Could not copy Chrome cookie database.')
+        return 1
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    isolated_settings.set('cookies_browser', 'firefox')
+    listing = logic.list_tracks(ZOO, log=logged.append)
+    art = logic.artwork('https://soundcloud.com/a/b', guard, log=logged.append)
+    for args in commands:
+        assert args[args.index('--cookies-from-browser') + 1] == 'firefox' and args.index('firefox') < args.index('--')
+    assert len(commands) == 2 and not [line for line in logged if 'secret' in line]
+    assert len(listing.errors) == len(art.errors) == 1 and logic.is_sign_in_problem(listing.errors[0])
 
 
 @pytest.mark.parametrize('line, words', [
@@ -719,3 +800,22 @@ def test_cancel_marks_unfinished_rows_cancelled(qtbot, monkeypatch, isolated_set
     assert statuses == ['Cancelled', 'Done', 'Cancelled', 'Cancelled']
     from tools.downloader.progress import BAR_ROLE
     assert tab.table.item(3, 2).data(BAR_ROLE) == 0               # no endless "busy" bar (it had no number yet)
+
+
+@pytest.mark.gui
+def test_lines_without_a_link_stay_in_the_box_and_are_named(qtbot, monkeypatch, isolated_settings, in_language):
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+    asked = []
+    monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: asked.append(request.url) or logic.Result('u'))
+    tab = DownloaderTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(tab)
+    tab.urls.setPlainText('that song by Bonobo\nwww.youtube.com/watch?v=abc\nanother one')
+    tab.start()
+    assert tab.urls.toPlainText() == 'that song by Bonobo\nanother one'
+    assert tab.summary.text() == f'{texts.MSG_DOWNLOADING} {texts.LINES_WITHOUT_LINK.format(count=2)}'
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert asked == ['https://www.youtube.com/watch?v=abc']

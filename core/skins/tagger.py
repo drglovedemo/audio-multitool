@@ -61,7 +61,7 @@ QPushButton[role="segment"] {{ border-color: {outline}; }}
 QPushButton:disabled, QPushButton[role="segment"]:disabled {{ border-color: {p['border']}; }}
 QPushButton[role="ghost"]:disabled, QPushButton[role="icon"]:disabled {{ border-color: transparent; }}
 QFrame#NavMarker {{ border: 1px solid {picked}; }}
-QPushButton[nav="true"] {{ font-weight: 400; padding: 5px 10px; }}
+QPushButton[nav="true"] {{ font-weight: 400; padding: 5px 4px 5px 10px; }}
 QHeaderView, QHeaderView::section {{ background: {'#33302a' if dark else '#ebeadb'}; font-weight: 400; }}
 QHeaderView::section {{ border-bottom: 2px solid {'#575343' if dark else '#cbc7b8'};
     border-right: 1px solid {p['border']}; }}

@@ -35,12 +35,16 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
 │   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── keys_window.py       F1: the list of every keyboard shortcut, page by page (v.8.10.0)
+│   ├── placement.py         Where the window opens: size, place, maximized, last page (v.8.10.0)
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem
 │   │                        rows, the window's questions with icons
+│   ├── startfail.py         A start that fails: start-error.log and the system's message box (no Qt)
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
@@ -73,13 +77,23 @@ audio-multitool/
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
+│   ├── winjob.py            Windows job objects: started programs end at once, and with the app (used by proc only)
 │   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
+│   ├── applog.py            The log on disk (activity.log, crash.log next to settings.json), written by its own thread
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
+│   ├── links.py             Finding web links in pasted text; which links are the same thing
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
+│   ├── soundbytes.py        which bytes of a file are proven tags; everything else counts as sound
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
-│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
+│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
+│   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
+│   ├── intake.py            Messages around adding files: cancelled, failed, files left out
+│   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
+│   ├── tidynames.py         Rules for cleaning names from the internet (Download and Library)
+│   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
+│   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
 │   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)
@@ -98,19 +112,27 @@ audio-multitool/
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window), run.py (the
+│   │                        links that download now, a list that can grow), unfinished.py (links kept for the next start),
+│   │                        large.py (counts the songs of a playlist or channel before it starts),
+│   │                        rows.py and columns.py (the list's rows and widths), notice.py (a quiet offer above the list),
+│   │                        publish.py (songs into the output folder, never over a file), tidy.py (Tidy names and covers),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
+│   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
+│   │                        recovery.py (unsaved edits kept in case of a crash), tidy.py + tidy_ui.py (Tidy names…), rename.py +
+│   │                        rename_ui.py (file names from tags), find.py (Find and the chooser), narrow.py (button rows that stay on
+│   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
-                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
-                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
+│                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
-│                            Player's own style rules, from PALETTE); tests/ has a fake sound card
+│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,
+│                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card
 │                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
@@ -128,7 +150,10 @@ audio-multitool/
                              test_small_fixes.py (Mac menu-name failure is logged, workflows read-only),
                              test_speed_round.py (v.8.6.1 speed-ups keep the old behaviour: key guard, FlowRow, settings),
                              test_packaging.py also checks the library licence texts; Player look: tools/player/tests/test_look.py;
-                             Download paste notes: tools/downloader/tests/test_paste_errors.py
+                             Download paste notes: tools/downloader/tests/test_paste_errors.py;
+                             v.8.10.0: test_program_repair.py (Reinstall and Update of the app's own programs, yt-dlp's
+                             age), test_bottom_bar.py (cut-off messages), test_placement.py (where the window opens),
+                             test_keys_window.py (F1's list; every shortcut has words)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.

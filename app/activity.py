@@ -1,19 +1,25 @@
 """Bottom bar (what is happening now), the Activity drawer (every job, any tool) and the technical log."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QIcon
-from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
-                               QProgressBar, QPushButton, QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem,
-                               QVBoxLayout, QWidget)
+import html
+from datetime import datetime
 
-from core import icons
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (QAccessible, QAccessibleEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
+                           QPainter)
+from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPlainTextEdit,
+                               QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
+
+from core import applog, icons
 from core import jobs as jobs_module
 from core import motion, theme
 from core import texts as core_texts
+from core.columns import Columns
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
-from core.widgets import add_shortcut, button, label, set_role, tab_focus
+from core.settings import config_path
+from core.widgets import add_shortcut, button, label, set_role, show_file, tab_focus
 
 from . import texts
 
@@ -50,22 +56,20 @@ class ActivityPanel(QWidget):
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
         header = self.tree.header()
-        header.setStretchLastSection(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.tree.setColumnWidth(0, 300)
-        for column, width in ((2, 150), (3, 86)):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-            self.tree.setColumnWidth(column, width)
+        self.columns = Columns(self.tree, [*texts.JOBS_COLUMNS, ''], keys=['Job', 'Status', 'Progress', 'Cancel'],
+                               key=('activity', 'hidden_columns'), widths={0: 180, 2: 150, 3: 86}, fixed=(2, 3), fill=1,
+                               weights={0: 1, 1: 1.4})
         layout.addWidget(self.tree)
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
         for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
-            add_shortcut(self.tree, keys, self.show_details).setContext(Qt.ShortcutContext.WidgetShortcut)
+            add_shortcut(self.tree, keys, self.show_details, what=core_texts.DETAILS_KEY).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
         add_details_key(self.tree, self.show_details)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)
         manager.added.connect(self.add)
+        manager.removed.connect(self.remove)
         self.retheme = lambda: [self.update_job(job) for job in list(self.items)]    # row colours and signs
 
     def add(self, job: jobs_module.Job):
@@ -87,7 +91,13 @@ class ActivityPanel(QWidget):
         cancel.setAccessibleName(texts.JOB_CANCEL_NAME.format(title=job.title))
         cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
+        policy = cancel.sizePolicy()            # hidden, it keeps its room: every row is as high as the newest one's, and
+        policy.setRetainSizeWhenHidden(True)    # low rows cut the other buttons off or put them beside the wrong job
+        cancel.setSizePolicy(policy)
         cancel.clicked.connect(job.cancel)
+        keep = cancel.sizePolicy()              # every row is as high as the first one: a finished job on top, without
+        keep.setRetainSizeWhenHidden(True)      # its Cancel, made the rows below too low for theirs
+        cancel.setSizePolicy(keep)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
         # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
         holder = QWidget()
@@ -106,6 +116,7 @@ class ActivityPanel(QWidget):
         state = _state(job.state)
         status = state if not job.message else texts.JOB_STATUS.format(state=state, message=job.message)
         try:
+            item.setText(0, job.title)          # (links added to a running download change it)
             item.setText(1, status)
         except RuntimeError:        # the window was closed while the job was still finishing
             self.items.pop(job, None)
@@ -117,6 +128,7 @@ class ActivityPanel(QWidget):
         holder = self.tree.itemWidget(item, 2)
         bar = holder.findChild(QProgressBar) if holder else None
         if bar is not None:
+            bar.setVisible(job.state != jobs_module.FAILED)     # (its last value says nothing)
             if job.progress is None and job.active:
                 bar.setRange(0, 0)          # busy indicator
             else:
@@ -154,11 +166,15 @@ class ActivityPanel(QWidget):
         add_details_action(menu, lambda: self.show_details(item))
         menu.exec(self.tree.viewport().mapToGlobal(point))
 
+    def remove(self, job: jobs_module.Job):
+        item = self.items.pop(job, None)
+        if item is not None:
+            self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
+
     def clear_finished(self):
-        for job, item in list(self.items.items()):
+        for job in list(self.items):
             if not job.active:
-                self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
-                del self.items[job]
+                self.remove(job)
         self.manager.clear_finished()
 
 
@@ -173,7 +189,7 @@ class LogView(QPlainTextEdit):
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
 
     def append_line(self, text: str):
-        self.appendPlainText(text)
+        self.appendPlainText(f'{datetime.now():%H:%M:%S}  {text}')
 
 
 class ActivityDrawer(QFrame):
@@ -202,12 +218,40 @@ class ActivityDrawer(QFrame):
         cancel_all.setAccessibleName(texts.CANCEL_ALL_NAME)
         clear = button(texts.CLEAR_FINISHED, self.panel.clear_finished, 'ghost', icon='clear')
         clear.setAccessibleName(texts.CLEAR_FINISHED_NAME)
+        # The log's own two, only while the log is shown (v.8.10.0)
+        self.log_view = log_view
+        self.copy_log = button(texts.LOG_COPY, self.copy_the_log, 'ghost', texts.LOG_COPY_TIP, icon='copy')
+        self.copy_log.setAccessibleName(texts.LOG_COPY_NAME)
+        self.open_log = button(texts.LOG_OPEN, self.open_the_log, 'ghost',
+                               texts.LOG_OPEN_TIP.format(path=config_path().with_name(applog.LOG)), icon='open_window')
+        self.open_log.setAccessibleName(texts.LOG_OPEN_NAME)
+        for key in (self.copy_log, self.open_log):
+            corner_box.addWidget(key)
+            key.setVisible(False)
         corner_box.addWidget(cancel_all)
         corner_box.addWidget(clear)
         tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
+        tabs.currentChanged.connect(self._tab_changed)
         layout.addWidget(tabs)
         # Backwards-compatible names
         self.tree = self.panel.tree
+
+    def _tab_changed(self, index: int):
+        on_log = self.tabs.widget(index) is self.log_view
+        for key in (self.copy_log, self.open_log):
+            key.setVisible(on_log)
+
+    def copy_the_log(self):
+        QGuiApplication.clipboard().setText(self.log_view.toPlainText())
+        self.copy_log.setText(texts.LOG_COPIED)
+        QTimer.singleShot(2000, self.copy_log, lambda: self.copy_log.setText(texts.LOG_COPY))
+
+    def open_the_log(self):
+        path = applog.file()
+        if path is None:
+            self.log_view.append_line(texts.LOG_NO_FILE)
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            show_file(path, self)               # nothing opens .log files here: show where it is
 
     def focus_content(self):
         """Put the keyboard focus on what the open tab shows (the job list or the log)."""
@@ -216,15 +260,71 @@ class ActivityDrawer(QFrame):
 
 
 HEIGHT = 28                     # px: the status strip (the style tile's display strip)
+BAR_WIDTH, BAR_SMALL = 180, 60  # px: the running job's progress bar; the least it gets in a narrow window
+WORDS_ROOM = 150                # px the job's own words keep while there is something else that can give way
+
+
+class StatusText(QLabel):
+    """The strip's words on one line (v.8.10.0): too long for the room, they end in "…" and the tooltip has all of them.
+    ``text()`` and screen readers always give the whole message; only what is painted is shortened. A click opens
+    Activity; a right-click offers Copy."""
+    clicked = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def is_cut(self) -> bool:
+        return self.fontMetrics().horizontalAdvance(self._line()) > self.contentsRect().width()
+
+    def _line(self) -> str:
+        return ' '.join(self.text().split())
+
+    def shown_text(self) -> str:
+        return self.fontMetrics().elidedText(self._line(), Qt.TextElideMode.ElideRight, self.contentsRect().width())
+
+    def tip(self) -> str:
+        """The whole message when it is cut off (as rich text, so a long one wraps), and what a click does."""
+        whole = f'<p>{html.escape(self.text())}</p>' if self.is_cut() else ''
+        return f'{whole}<p>{html.escape(texts.MESSAGE_TIP)}</p>'
+
+    def paintEvent(self, _event):                   # noqa: N802 (Qt's name)
+        painter = QPainter(self)
+        self.style().drawItemText(painter, self.contentsRect(), int(Qt.AlignmentFlag.AlignLeft
+                                  | Qt.AlignmentFlag.AlignVCenter), self.palette(), self.isEnabled(),
+                                  self.shown_text(), self.foregroundRole())
+        painter.end()
+
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:     # made when asked for: the words change with every progress report
+            if self.text():
+                QToolTip.showText(event.globalPos(), self.tip(), self)
+            return True
+        return super().event(event)
+
+    def mouseReleaseEvent(self, event):             # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+    def contextMenuEvent(self, event):              # noqa: N802
+        if not self.text():
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction(texts.COPY_MESSAGE, lambda text=self.text(): QGuiApplication.clipboard().setText(text))
+        menu.popup(event.globalPos())
 
 
 class BottomBar(QFrame):
     """The running job or latest status message, update note and Activity toggle. ``announced`` gives each new message
     or finished job once (words and role), so the pop-up can show it while the bar is off (Settings → Status bar).
     v.8.5.0: one of the two display strips (dark glass, phosphor dot-matrix words); a problem shows the error sign and
-    its words in the strip's alert colour; Activity has its icon and is lit (outlined) while the drawer is open."""
+    its words in the strip's alert colour; Activity has its icon and is lit (outlined) while the drawer is open.
+    ``message_clicked`` (v.8.10.0): the words were clicked; it carries the job they are about, or None."""
     toggle = Signal()
     note_clicked = Signal()
+    message_clicked = Signal(object)
     announced = Signal(str, str)
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
@@ -237,6 +337,7 @@ class BottomBar(QFrame):
         self._message_after = None
         self._message_serial = 0            # counts show_message calls, so the same words twice are announced twice
         self._announced = None
+        self._note, self._room_for = '', None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 0, 6, 0)
         layout.setSpacing(8)
@@ -258,7 +359,10 @@ class BottomBar(QFrame):
         self.sign.setFixedSize(14, 14)
         layout.addWidget(self.sign)
         self.sign.setVisible(False)             # only once it is in the bar (docs/lessons.md)
-        self.text = label('', 'dim')
+        self.text = StatusText()
+        self.text.setProperty('role', 'dim')
+        self.text.clicked.connect(lambda: self.message_clicked.emit(self.job))
+        self.job = None                         # the job the words are about
         # The job or message line gives way first when the window is narrow (it never pushes the buttons off).
         self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.text.setMinimumWidth(60)
@@ -266,7 +370,7 @@ class BottomBar(QFrame):
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
         self.bar.setTextVisible(False)
-        self.bar.setFixedWidth(180)
+        self.bar.setFixedWidth(BAR_WIDTH)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
         self.percent = label('', 'percent')
@@ -288,10 +392,33 @@ class BottomBar(QFrame):
 
     def show_note(self, text: str, tip: str = ''):
         """The note button ('' hides it); pressing it emits ``note_clicked``."""
-        self.note.setText(text)
+        self._note = text
         self.note.setToolTip(tip)
         self.note.setAccessibleName(text)
         self.note.setVisible(bool(text))
+        self._make_room()
+
+    def _make_room(self):
+        """In a narrow window the running job's bar gets shorter first, then the note keeps only its icon (its tooltip
+        says the rest): no word in the strip is ever cut off by its neighbour (v.8.10.0)."""
+        busy, note = not self.bar.isHidden(), bool(self._note)
+        key = (self.width(), self._note, self.button.text(), busy, len(self.percent.text()), theme.skin().key)
+        if key == self._room_for:
+            return
+        self._room_for = key
+        self.note.setText(self._note)
+        margins = self.layout().contentsMargins()
+        taken = margins.left() + margins.right() + WORDS_ROOM + self.button.sizeHint().width() + 6 * self.layout().spacing()
+        room = self.width() - taken - self.dot.width() - (self.percent.sizeHint().width() if busy else 0)
+        if note and self.note.sizeHint().width() + (BAR_SMALL if busy else 0) > room:
+            self.note.setText('')
+        if note:
+            room -= self.note.sizeHint().width()
+        self.bar.setFixedWidth(max(BAR_SMALL, min(BAR_WIDTH, room)))
+
+    def resizeEvent(self, event):                   # noqa: N802
+        super().resizeEvent(event)
+        self._make_room()
 
     def _watch(self, job):
         job.changed.connect(self.refresh)
@@ -334,15 +461,21 @@ class BottomBar(QFrame):
             set_role(self.text, role)
 
     def _button_text(self) -> str:
-        running = len(self.manager.active())
-        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
+        active = self.manager.active()
+        running = sum(job.state == jobs_module.RUNNING for job in active)
+        if 0 < running < len(active):
+            return texts.ACTIVITY_BOTH.format(running=running, count=len(active))
+        if active:
+            return (texts.ACTIVITY_RUNNING if running else texts.ACTIVITY_WAITING).format(count=len(active))
+        return texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
         opened = self._opened
         if active:
             self._clear_dot()
-            job = active[-1]
+            job = next((j for j in reversed(active) if j.state == jobs_module.RUNNING), active[-1])   # not one that waits
+            self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
             self._text_role('dim')
@@ -360,6 +493,7 @@ class BottomBar(QFrame):
             last = self._last_finished()
             if last is self._message_after:
                 last = None
+            self.job = last if last is not None and (last.state == jobs_module.FAILED or last.message) else None
             if last is not None and last.state == jobs_module.FAILED:
                 self.text.setText(texts.JOB_FAILED_LINE.format(title=last.title, message=last.message))
                 self._text_role('error')
@@ -375,6 +509,7 @@ class BottomBar(QFrame):
                 self._announce(('message', self._message_serial))
         self.sign.setVisible(self.text.property('role') == 'error' and bool(self.text.text()))
         self._show_button(opened)
+        self._make_room()
 
     def _announce(self, key):
         """Tell a screen reader about a finished job or a new message, once. Progress while a job runs is never

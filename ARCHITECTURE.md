@@ -4,7 +4,7 @@ How the app is organized, so a new chat, AI session or computer can pick up the 
 **Keep it current and short (about 300 lines):** update it in the same commit as any change it describes; put long
 material (details, research, test history, lessons) in `docs/` and link it. The map of `docs/` is in section 17.
 
-Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event filters, pages built in place).
+Last updated: v.8.10.0 (22 December 2026; findings of the full audit: `docs/AUDIT-2026-12-22.md`).
 
 ---
 
@@ -39,21 +39,15 @@ Last updated: v.8.6.1 (17 December 2026; speed round: no application-wide event 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". The owner is not a
 programmer and uses the app on Windows and a MacBook: write UI text, changelog entries and explanations in plain language.
 
-**Languages (v.8.4.0):** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the
-source and fallback) with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is
-built. Every page is translated: setup window, Settings, updates, `core` messages, sidebar, window buttons, the five tools,
-Activity, the bottom bar, the window's messages and the tray menu. Not translated on purpose: OutputGuard's messages (`core/safety.py`),
-log lines and anything for development (stays English). Approach, how-to, glossary and the history of the sessions:
-`docs/translation.md`.
+**Languages:** English and Spanish (Mexico). Owner-facing texts live in `texts.py` modules (English, the source and fallback)
+with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is built. Log lines and
+anything for development stay English. How-to and glossary: `docs/translation.md`.
 
-**External programs:** `ffmpeg`/`ffprobe`; `yt-dlp` (since v.8.6.2 setup installs the Windows folder build into `programs\yt-dlp\`,
-~0.65 s per start against ~2.2 s for the one-file exe, which is still found if already there; never run it on the GUI
-thread or at start-up); `deno` (yt-dlp needs it for YouTube; the app only checks it
-exists). Found in this order (`core/proc.exe`): a path set in Settings, the app's own `programs` folder (section 10),
-PATH. None is bundled; when one is missing the **setup window** (`app/setup/`, V7.3) installs it from its publisher into
-that folder (`docs/packaging.md` section 3.1). **Python packages**
-(`requirements.txt` says what and why; `requirements-lock.txt` pins the exact tested versions and is what gets installed):
-PySide6, mutagen, numpy (imported lazily), scipy (Player EQ only, never at start-up); tests: pytest, pytest-qt.
+**External programs:** `ffmpeg`/`ffprobe`, `yt-dlp` (never run it on the GUI thread or during start-up) and `deno` (yt-dlp needs
+it for YouTube). Found in this order (`core/proc.exe`): a path set in Settings, the app's own `programs` folder (section 10),
+PATH. None is bundled: the **setup window** (`app/setup/`) installs a missing one from its publisher, and Settings reinstalls
+or updates them (`docs/packaging.md` 3.1). **Python packages:** `requirements.txt` says what and why, `requirements-lock.txt`
+pins the exact versions: PySide6, mutagen, numpy (imported lazily), scipy (Player EQ only); tests: pytest, pytest-qt.
 **One Python version** for both computers and GitHub: `.python-version` (3.15). Each system uses its own project `.venv`.
 
 ---
@@ -88,16 +82,18 @@ audio-multitool/
 ├── app/                     The window: main.py, window.py, titlebar.py, registry.py (finds tools), activity.py,
 │   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), launch.py, startcheck.py, shortcut.py, texts*.py,
-│   │                        parts.py (shared look parts: status lines with icons, error block, questions)
+│   │                        parts.py (shared look parts), placement.py (window size and last page),
+│   │                        keys_window.py (F1), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
-├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), proc,
-│                            programs, jobs, media, encode, tags, bus, toolkit, theme/style/widgets/motion, fonts,
-│                            skins/ (one file per skin) + skinpicker (its cards),
-│                            icons/lucide (Lucide icons), language, texts*
+├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
+│                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
+│                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
+│                            intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
+│                            skins/ (one file per skin) + skinpicker, icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
-│                            texts*.py, tests/. The Player has more files (stream, output, eq, mini, dock...)
+│                            texts*.py, tests/, and a file per larger part (list: docs/layout.md)
 ├── tests/                   Tests for app/ and core/ (window, jobs, safety, tags, setup, update, language, layout...)
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
 ├── assets/fonts/, icons/,   The app's own fonts (OFL, licences beside them; the skins' in fonts/skins), the drop-down arrow
@@ -123,26 +119,26 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 
 1. **Source files are never changed.** Loaded files are only read; edits go to a copy in the output folder.
    **One exception, asked for file by file (v.8.8.0):** Library's "Save to original" (after a question) goes through
-   `OutputGuard.copy_original_in` + `replace_original` only: refused if the file changed since it was loaded (size,
-   time, SHA-256) or is read-only; a backup copy goes into `Originals backup` first; the new version is staged as a
-   hidden file beside the original and checked; the original goes to the Recycle Bin / Trash (`move_to_trash`, Qt),
-   then the new version is renamed into its place; any failure puts the old version back. The backup copy is removed
-   only when the old version is found byte for byte in the Recycle Bin (on a Mac the Trash usually cannot be read, so
-   it stays).
+   `OutputGuard.copy_original_in` + `replace_original` only: refused if the file changed since it was loaded or is
+   read-only; backup copy first; the new version is staged beside the original and checked; the original goes to the
+   Recycle Bin / Trash, then the new version takes its place; any failure, also a crash at any step, puts the old version
+   back or is finished at the next start. BPM & Key's "Save to original" uses the same path (`core/tagsave.py`).
    Convert's "next to originals" uses `publish_beside` (rule 3 still holds), and for a file already in the target
-   format `stamp_original` + `replace_original`. Both are logged in `.multitool-changes.jsonl`.
+   format `stamp_original` + `replace_original`, only when nothing would be lost (`ENCODE_NOT_REPLACED`). Both are logged in `.multitool-changes.jsonl`.
 2. **Every media, artwork and report write goes through `core.safety.OutputGuard`**, inside the output folder
    (`OutputGuard.check` raises `UnsafePath`). Settings, history, launchers and installed programs use their own
    locations (section 10).
-   yt-dlp writes downloads itself, but only into folders the guard gave it (`-P home:`/`-P temp:`, `--no-overwrites`).
+   yt-dlp writes only into a temp folder of the guard (`-P`); `tools/downloader/publish.py` publishes the songs.
 3. **Nothing is overwritten.** A taken name becomes `name (1).ext` (`finalize`). Only a file the app itself created (in
-   the manifest, SHA-256 unchanged) may be replaced (`replace_own`).
+   the manifest, SHA-256 unchanged) may be replaced (`replace_own`) or renamed (`rename_own`); it is checked again right
+   before the swap, and two running copies of the app take turns. yt-dlp's results go through `finalize` too.
 4. **Every published file is recorded** in `<output>/.multitool-manifest.json` (SHA-256, source, kind); Settings → "Files
-   created by the app" shows it. Downloads are recorded after yt-dlp reports them, also when cancelled or failed.
+   created by the app" shows it. When the list is busy or the drive is full, the entry waits in a small file beside it and joins the list later.
 5. **Build in a temp folder, then publish** (`guard.workspace(...)`, hidden `.multitool-xxxx`, deleted afterwards;
    leftovers swept after start-up).
-6. **Verify after writing.** Tags read back as asked, cover right, **audio fingerprint unchanged**; exports check length.
-   If a check fails, nothing is saved.
+6. **Verify after writing.** Tags read back as asked, every other tag still there, cover right, **audio fingerprint
+   unchanged** (only bytes proven to be a tag are left out of it: `core/soundbytes.py`); exports check length. If a check
+   fails, or the app cannot be sure, nothing is saved and the owner is told why.
 7. **Tools never import each other** (they use `core.bus.Bus`). A tool that fails to load shows an error page; the
    others keep working.
 8. **Errors the owner reads are `MultitoolError`**, written in plain language. Expected file problems (disk full, access
@@ -163,18 +159,11 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   `Directory`) that run `run.pyw --queue "%1"`; the copy hands the item over with `"queue": true`, `single.Incoming`
   gathers a selection (`queued` signal) and `MainWindow.queue_paths` → Player `queue_files` appends without playing.
 - **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
-  `QApplication`, claim the single copy (`single`), choose the language (`use_language`: saved, else the computer's),
-  build `MainWindow` (tools found by `registry`, Settings last), show it. **v.8.6.2:** only the page shown first is built
-  before `show()` (the Player when songs were opened); the other tool pages wait as empty pages and are built one per
-  event-loop turn right after (`build_rest`; after the first sound when songs were opened), or at once when clicked or
-  sent files (`tool_widget`). Tests and screenshots build every page at once (`MainWindow()`; `build_all()`).
-  After the window is up: check programs (200 ms, on a thread), open the setup window if no language was chosen yet (language step
-  first) or a program is missing (250 ms; a hidden start asks for the language once the window is first shown),
-  sweep temp folders (1.5 s), warm up the Player's sound thread; self-update (packaged app): confirm a
-  just-finished update at once, then the quiet once-a-day check 5 s later on a thread.
-  Started with songs: `ffmpeg -version` runs in the background before Qt loads (wakes a cold FFmpeg early), and
-  `core/startlog.py` writes each step's time to `startup-times.log` once the first sound plays.
-  Whole start ~0.36 s on the Mac; on Windows (v.8.6.1, offscreen) ~0.69 s to the first paint. Step-by-step and timings: `docs/app-and-core.md`.
+  `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
+  it. Only the page shown first is built before `show()`; the others are built one per event-loop turn right after, or at once
+  when clicked or sent files (`tool_widget`); tests build every page at once (`build_all()`). After the window is up: check
+  programs (one whose file changed is also tried, 3 s later), the setup window if needed, sweep temp folders, warm up the Player's sound thread, the quiet once-a-day update
+  check. ~0.36 s on the Mac, ~0.7 s on Windows. Step by step and timings: `docs/app-and-core.md` 5.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
@@ -184,11 +173,12 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
   the title area (`app/titlebar.py`); a language change needs **Restart now**. Full text: `docs/app-and-core.md` 5.1.
 - **Playback:** the Player decodes with ffmpeg on a decoder thread per song and plays on its own long-lived sound thread
-  (not a Job); the EQ runs in that path. The sound thread ticks every 5 ms only while something plays and sleeps when
-  stopped or paused; an old song's ffmpeg is stopped on a helper thread, and closing waits for it (V8.6.1). It plays on
-  the system default output, or on one the owner chose with the output key at the end of the equalizer row (v.8.8.0, labelled since v.8.8.1; a missing one falls back
-  to the default until it returns; the list is read on the sound thread). Details: `docs/tools.md` section 8.5 and
-  `docs/player-roadmap.md`.
+  (not a Job); the EQ runs in that path (flat EQ: the samples pass untouched). The next song is decoded ahead and joined without
+  a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the
+  system default output or the one chosen (a missing one falls back until it returns). `tools/player/remember.py` keeps the
+  list for the next start. Details: `docs/tools.md` 8.5 and `docs/player-roadmap.md`.
+- **Closing:** `MainWindow.quit_app`/`close_again`: pages may refuse (unsaved edits: save, forget, stay), a song being swapped
+  is waited for; ffmpeg and yt-dlp end with the app, also after a crash (`core/winjob.py`, Windows).
 
 ---
 
@@ -215,9 +205,9 @@ Deliberate design decisions. Don't break them without the owner agreeing.
 | Settings | `%APPDATA%\Audio Multitool\settings.json` (Windows), `~/Library/Application Support/Audio Multitool/settings.json` (Mac). `cookies_browser` holds only a browser name, never sign-in data; `language`: `en`, `es-MX`, or `null` until chosen (v.8.4.0); `skin`: a key of `core/skins` (v.8.9.0) |
 | (settings problems) | A damaged `settings.json` is moved to `settings.broken-<date>.json` beside it and the standard settings are used; the window says so once (`Settings.problem`, `MainWindow.report_settings_problem`). A file that cannot be read right now is left alone and not written over during that run |
 | Download history | `download-archive.txt`, `video-archive.txt` next to settings.json |
-| Start-up times | `startup-times.log` next to settings.json: one line per start with songs (each step's seconds), last 30 |
+| Beside settings.json | `startup-times.log`; `activity.log` (+ `.old`), `crash.log`, `start-error.log`; `unfinished-downloads.json` (links and choices not finished); `library-unsaved.json` (edits not saved, for after a crash); `player-list.json` (+ `-earlier`); `bpm-key-results.json` |
 | Installed programs | `programs\` next to settings.json (`core/programs.py`): ffmpeg, ffprobe, yt-dlp (Windows: a `yt-dlp` folder, v.8.6.2), deno installed by the setup window; `.setup-*` temporary folders while installing (leftovers over 24 h deleted by the next install). Tests use their own (it follows `AUDIO_MULTITOOL_CONFIG`) |
-| Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports` |
+| Output folder | Default `~/Music/Audio Multitool`; subfolders `Downloads`, `Videos`, `Albums`, `Artwork`, `Tagged`, `Converted`, `Apple Export\<name>`, `Spotify Export\<name>`, `Reports`, `Playlists` |
 | Manifest | `<output>\.multitool-manifest.json` (a damaged one is kept as `.multitool-manifest.broken-<time>.json`) |
 | Changes to the owner's files | `<output>\.multitool-changes.jsonl` (one line per replaced original or file made beside one, v.8.8.0; `OutputGuard.changes()` reads it, skipping damaged lines); old versions that could not go to the Recycle Bin: `<output>\Originals backup` |
 | Temp work folders | `<output>\<subfolder>\.multitool-*` (deleted after each job; leftovers over 24 h swept after start-up) |
@@ -236,22 +226,16 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
   "Hi-fi silver" is the default. `theme.apply(mode, skin=key)` switches live. Fonts and corner sizes come from the skin: write
   `theme.RADIUS`, never import the value; words in list rows use `theme.LIST_TEXT` / `LIST_DIM`. How to add one, sources and
   rules: `docs/skins.md`. Tests: `tests/test_skins.py`.
-- **Light and dark (v.8.6.0):** `core/theme.py` holds both palettes (`LIGHT`, `DARK`, same role names, tested) and one live
-  `PALETTE` dict that `theme.apply(mode)` refills in place (`system`/`light`/`dark`; Settings → App → Appearance, setting
-  `appearance`, default `system`; Qt's `colorSchemeChanged` is followed while it is `system`). `apply` sets the body font
-  (`theme.app_font()`, the application's font, not a sheet rule) and Qt's palette, takes the app style sheet off and sets the
-  rebuilt one (twice as cheap as changing it in place: Qt restyles each widget twice instead of ~10 times; visible windows
-  stop drawing meanwhile), maps palette colours stored in list items to the new palette, calls `retheme()` on every widget
-  that has one, and emits `theme.signals.changed`. Every sheet change gives menus, lists and tooltips the platform's fonts
-  again; `core/style.py` calls `theme.hold_font()` when Qt installs the style, before widgets are restyled (v.8.6.1). Rule: never copy a colour at import; read `PALETTE[...]` (or
-  `theme.TEXT` etc., looked up live) when you build or paint, and for anything made from colours that a style sheet cannot
-  reach (icons, a widget's own sheet) use `theme.bind(widget, build)`, which runs `build` now and on every switch. The app
-  icon always uses the light palette. `design/shots_qt.py --skin mono --mode dark --lang es` takes the hidden pictures.
+- **Light and dark (v.8.6.0):** one live `PALETTE` dict (`core/theme.py`) that `theme.apply(mode)` refills in place (setting
+  `appearance`: system, light, dark) and that restyles the open window. Rule: never copy a colour at import; read `PALETTE[...]`
+  (or `theme.TEXT` etc.) when you build or paint; for anything a style sheet cannot reach (icons, a widget's own sheet) use
+  `theme.bind(widget, build)`, which runs `build` now and on every switch. How a switch works, and why the sheet is taken
+  off first: `docs/look-and-feel.md`. `design/shots_qt.py --skin mono --mode dark --lang es` takes the hidden pictures.
+- **Lists:** column widths, header alignment and remembering them come from `core/columns.py`; never set them by hand.
 - Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
-- **Number boxes (v.8.5.4):** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (round − / + buttons around the number,
-  same calls as a QSpinBox; looks in `theme.py`, role "stepper"; `tests/test_stepper.py`).
+- **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
 - **Every button (owner's rule, 11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
 - **Hidden screenshots:** `python design/shots_qt.py` (`design/scenes*.py`). Full notes: `docs/look-and-feel.md`; research: `docs/design.md`.
@@ -260,12 +244,10 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 
 ## 12. Tests
 
-- `python -m pytest -q` (about 3 minutes on Windows); Settings → Advanced → Run tests runs the same suites with plain-language
+- `python -m pytest -q` (about 4 minutes on GitHub's Windows); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
-- Latest full local run: top of `docs/tests.md`. Newer tests: `tests/test_small_fixes.py`, `tools/player/tests/test_look.py`
-  (the Player's style sheet has no raw `px`/`pt` or font names), `tools/downloader/tests/test_paste_errors.py`, and in
-  `tests/test_packaging.py` the licence checks. A hanging test usually means a modal dialog
-  opened in the hidden window. On Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
+- Latest full run: top of `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window. On
+  Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
 - Not covered by automatic tests: real sound output by ear, real downloads through the page (online tests only with
   `--online`), the look of the app (checked by eye), a real double-click start of the packaged app (GitHub only starts
   it off-screen; `docs/packaging.md` section 7). Full history and known flaky cases: `docs/tests.md`.
@@ -281,14 +263,10 @@ The app has no secrets (no API keys or passwords); never commit the owner's file
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new `codex/` branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`) and push
   without asking; never merge a red run. Doc-only changes merge without waiting for the run.
-- **The repository is public on purpose** (owner's decision, 12 December 2026): GitHub gives public projects unlimited
-  Actions testing time, and a private one ran out of minutes after a big day's work. Self-update also reads the releases
-  list without signing in. So: **never commit secrets or personal data** (`.gitignore` covers `.env`, `HANDOFF.md`;
-  no email, user names or home paths in files or commit messages; commits use the GitHub no-reply address).
-  Licence: **GPL-3.0-or-later** (`LICENSE`; `THIRD-PARTY-NOTICES.md`; both are shipped inside the packaged app by
-  `packager/recipe.py` `licence_datas()`, and each library's own licence text by `library_licence_datas()`; the build
-  stops if one is missing). **A library added to `requirements.txt` must also go into `recipe.LICENCE_LIBRARIES`**
-  (a test enforces it). mutagen is GPL-2.0-or-later, which is why the app is GPL.
+- **The repository is public on purpose** (owner's decision, 12 December 2026): **never commit secrets or personal data** (no
+  email, user names or home paths in files or commit messages; commits use the GitHub no-reply address). Licence:
+  **GPL-3.0-or-later** (`LICENSE`, `THIRD-PARTY-NOTICES.md`, both shipped inside the packaged app; mutagen requires it). **A
+  library added to `requirements.txt` must also go into `recipe.LICENCE_LIBRARIES`** (a test enforces it).
 - **Releases:** only when the owner says "release": `packager/release.py` publishes `V<version>` from `main`'s newest
   green Build apps run with the same files. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
@@ -334,6 +312,7 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/look-and-feel.md](docs/look-and-feel.md) | 11 full look-and-feel notes: colours, buttons, icon, motion, main window frame |
 | [docs/skins.md](docs/skins.md) | The six skins: sources, how switching works, adding or removing one |
 | [docs/design.md](docs/design.md) | 11 theme, style roles, design research, Player/EQ direction, motion |
+| [docs/AUDIT-2026-12-22.md](docs/AUDIT-2026-12-22.md) | The full audit: 171 findings and their state, what changed on purpose, open decisions |
 | [docs/tests.md](docs/tests.md) | 12 every recorded test run, what was and wasn't checked |
 | [docs/platforms.md](docs/platforms.md) | 15 full Windows/macOS table and Mac notes |
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |

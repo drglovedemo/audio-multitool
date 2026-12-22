@@ -12,6 +12,8 @@
   animate); since v.8.2.0 text, drop-down and number boxes fade their outline the same way. All of it is off with Reduce
   Motion or the Animations setting (``core.motion``).
 - **Rounded tooltips (v.8.2.0).** Qt's tooltip window gets a see-through background, like the menus.
+- **List cells and message boxes (v.8.10.0).** The words of a list's cells stand under their header's words, and message
+  boxes show the app's own signs.
 
 Installed once by ``app.main`` (``app.setStyle(AppStyle())``); the style sheet (``core.theme.QSS``) sits on top and
 leaves these parts to it because its ``::indicator`` rules only give a size. Without this style (tests that only set the style
@@ -20,16 +22,19 @@ sheet) Qt draws its own check boxes: nothing breaks.
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QLabel, QLineEdit,
-                               QMenu, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QTabBar, QToolButton)
+                               QMenu, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
+                               QTableView, QToolButton, QTreeView)
 
-from . import motion, theme
+from . import icons, motion, theme
+from .widgets import BOX_ICON, BOX_SIGNS, CELL_PAD
 
 BOX = 16            # px: the check box, as in the style tile (its size is set in the style sheet: a Python pixelMetric
                     # here would be asked thousands of times while the window is built, costing start-up time)
 CHECK_MS = 100      # the box fills and the mark draws in
+_BOX_SIGNS = {QStyle.StandardPixmap[f'SP_MessageBox{kind.title()}']: sign for kind, sign in BOX_SIGNS.items()}
 MARK = ((0.22, 0.52), (0.42, 0.72), (0.79, 0.29))      # the check mark's three points, as parts of the box
 
 
@@ -101,6 +106,33 @@ class AppStyle(QProxyStyle):
 
     def __init__(self):
         super().__init__('Fusion')
+
+    # ---- lists: words 8 px in from both sides of their cell, under the header's (v.8.10.0) ----
+
+    def drawControl(self, element, option, painter, widget=None):
+        if (element == QStyle.ControlElement.CE_ItemViewItem and isinstance(widget, (QTableView, QTreeView))
+                and not option.features & QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator):
+            # (a cell with a check box stays as it is: Qt works out by itself where a click on the box counts)
+            super().drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, option, painter, widget)
+            inside = QStyleOptionViewItem(option)
+            inside.rect = option.rect.adjusted(CELL_PAD, 0, -CELL_PAD, 0)
+            super().drawControl(element, inside, painter, widget)
+            return
+        super().drawControl(element, option, painter, widget)
+
+    # ---- message boxes: the app's own signs instead of Qt's glossy ones (v.8.10.0) ----
+
+    def standardIcon(self, kind, option=None, widget=None):
+        sign = _BOX_SIGNS.get(kind)
+        if sign is None:
+            return super().standardIcon(kind, option, widget)
+        key, colour = sign
+        sharp = widget.devicePixelRatioF() if widget is not None else 1.0
+        size = round(BOX_ICON * sharp)              # exactly BOX_ICON px: Qt would stretch a larger picture to its own 48
+        pixmap = icons.line_icon(key, theme.PALETTE[colour], BOX_ICON).scaled(
+            size, size, mode=Qt.TransformationMode.SmoothTransformation)
+        pixmap.setDevicePixelRatio(sharp)
+        return QIcon(pixmap)
 
     # ---- check boxes ----
 

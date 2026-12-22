@@ -13,7 +13,7 @@ Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file sh
   `settings.current().section/update_section('<tool>')`.
 - **Add a tag field:** `tags.FIELDS` + the per-format key maps + read/apply functions + library `COLUMNS`/`FIELD_ORDER`
   and a cell in `LibraryTab.editor_cells` +
-  tests in `tests/test_tags.py`.
+  tests in `tests/test_tags.py`. A tag that is only carried along when converting: one line in `core/tagcopy.py` `MORE`.
 - **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
   `tests/test_controls.py`) and update the measured values in `docs/design.md`.
 - **Measure speed:** `perf/bench.py` and `perf/open_timing/` (see `docs/performance-audit.md`).

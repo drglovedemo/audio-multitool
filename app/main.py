@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 WARM_UP_MS = 1000               # after start-up, when the Player gets its sound engine ready (see MainWindow.warm_up)
 STARTLOG_GIVE_UP_MS = 60_000    # a start with songs that has not played after this long still gets its line in the log
+TRY_PROGRAMS_MS = 3000         # after start-up, when programs whose file changed are tried (MainWindow.try_programs)
 SETUP_MS = 250                  # after start-up, when the setup window opens if a program is missing (V7.3)
 
 
@@ -54,6 +55,33 @@ def use_language(app):
     return translator
 
 
+def start_log():
+    """Activity → Log also goes into a file from now on (core/applog.py), beginning with what is running where."""
+    import platform
+
+    import core
+    from core import applog, settings
+
+    from . import launch
+    applog.start(settings.config_path().parent)
+    kind = 'packaged' if launch.packaged() else 'source'
+    applog.write(f'===== Audio Multitool {core.shown_version()} started ({kind}, Python {platform.python_version()}, '
+                 f'{sys.platform}) =====')
+
+
+def leave(code: int, window) -> int:
+    """The event loop ended. Wait for the jobs here too: a sign-out or Cmd+Q ends it without closing a window that is
+    hidden in the tray (closing the window already waited; then this returns at once). A job that is still running after
+    that hangs, and Python would wait for its worker threads for ever: end the program without them."""
+    ended = window.finish_work()
+    from core import applog
+    applog.write('Closed.' if ended else 'Closed; a job that no longer answered was ended.')
+    applog.stop()
+    if not ended:
+        os._exit(code)
+    return code
+
+
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
@@ -85,6 +113,18 @@ def main(argv=None) -> int:
     if handed_over:
         return 0
     incoming = single.Incoming(server, held=True)    # nothing is handed on before the window exists
+    try:
+        return open_window(app, incoming, files, queue=queue, hidden=hidden)
+    except Exception:           # app.startfail says so and waits; a new start must not hand its songs to this copy
+        incoming.stop_listening()
+        raise
+
+
+def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -> int:
+    """Build and show the window and run it until the app closes."""
+    from . import single
+    from core import startlog
+    start_log()
     single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
     use_language(app)
 
@@ -105,8 +145,8 @@ def main(argv=None) -> int:
     theme.apply(settings.current().get('appearance') or 'system', skin=settings.current().get('skin') or '')
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
-    from core import media
-    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS for f in files)
+    from core import media, playlist
+    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES for f in files)
     # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
     window = MainWindow(lazy=True, first='player' if songs or (queue and files) else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)
@@ -143,11 +183,13 @@ def main(argv=None) -> int:
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
             # Settings → Programs offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, window.offer_setup_when_checked)
+        QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
         QTimer.singleShot(0, window.settings_page.updates.startup)
-    return app.exec()
+    return leave(app.exec(), window)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    from app import startfail
+    sys.exit(startfail.run(main))

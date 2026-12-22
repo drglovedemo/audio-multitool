@@ -4,7 +4,7 @@ import shutil
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
-from conftest import ffmpeg, snapshot
+from conftest import ffmpeg, snapshot, two_look_alikes
 from core import media, safety
 from core.bus import Bus
 from core.jobs import JobManager
@@ -54,6 +54,25 @@ def test_presets_drive_the_form(tab):
     assert logic.options()['preset'] == logic.ADVANCED
 
 
+def test_each_format_remembers_its_own_bitrate(qtbot, tab):
+    choose(tab.preset, 'MP3')
+    assert (tab.mode.currentText(), tab.amount.text()) == (logic.BITRATE_MODE, '320')
+    tab.amount.setText('256')
+    tab.amount.textEdited.emit('256')
+    choose(tab.preset, 'Opus')
+    assert tab.amount.text() == '160'
+    choose(tab.mode, logic.DEFAULT)
+    choose(tab.preset, 'MP3')
+    assert (tab.mode.currentText(), tab.amount.text()) == (logic.BITRATE_MODE, '256')
+    choose(tab.mode, logic.QUALITY_MODE)
+    assert tab.amount.text() == '0'                             # not the bitrate's number
+    choose(tab.mode, logic.BITRATE_MODE)
+    assert tab.amount.text() == '256'
+    again = logic.options()
+    assert logic.rate_for(again['rates'], 'MP3', 'libmp3lame') == (logic.BITRATE_MODE, '256')
+    assert logic.rate_for(again['rates'], 'Opus', 'libopus')[0] == logic.DEFAULT      # still a choice
+
+
 def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_path):
     before = snapshot(sources)
     multi = tmp_path / 'two.mka'
@@ -85,6 +104,19 @@ def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_pa
     tab.ctx.bus.files.connect(lambda target, paths: received.append((target, paths)))
     tab.send_to_library()
     assert received and received[0][0] == 'library' and len(received[0][1]) == 2
+
+
+def test_many_finished_files_do_not_redo_the_buttons_one_by_one(qtbot, tab, sources, monkeypatch):
+    tab.load([sources / 'tone.flac'])
+    wait(qtbot, tab)
+    calls = []
+    real = tab.result_paths
+    monkeypatch.setattr(tab, 'result_paths', lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(200):
+        tab._output_made((tab.items[0], None, False), sources / 'tone.flac')
+    assert not calls
+    qtbot.waitUntil(lambda: tab.send_button.isEnabled(), timeout=2000)
+    assert len(calls) == 1
 
 
 def test_bad_combination_is_reported_per_file(qtbot, tab, sources):
@@ -167,3 +199,11 @@ def test_a_long_error_is_readable_in_details_without_hovering(qtbot, tab, source
     assert dialog.summary.text().startswith('tone.wav: Failed')
     assert isinstance(dialog, details.DetailsDialog)
     dialog.close()
+
+
+def test_files_with_names_that_only_look_alike_are_both_listed(qtbot, tab, sources):
+    pair = two_look_alikes(sources, (sources / 'tone.mp3').read_bytes())
+    for path in pair:
+        tab.load([path])
+        wait(qtbot, tab)
+    assert [i.path for i in tab.items] == pair

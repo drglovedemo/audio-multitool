@@ -13,26 +13,29 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, language, media, motion, programs, safety, settings, startlog, theme
+from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, theme
 from core.bus import Bus
-from core.errors import MultitoolError
+from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import focus, launch, registry, texts, titlebar, tray
+from . import focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
-from .setup import texts as setup_texts
+from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
 
 
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
+CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
+SWAP_WAIT_S = 45                # this long while a song is being replaced (an update's helper waits 60 s for the app to close)
+SETTLED_MS = 700                # after the window is first shown: it has its real place on the screen (app/placement.py)
 BUILD_AFTER_SONG_MS = 3000      # a start with songs builds the other pages after the first sound, or after this long
 
 
@@ -48,10 +51,15 @@ def default_size() -> tuple[int, int]:
 
 
 class LogSink(QObject):
-    """Thread-safe log: any thread may call write(); lines are shown on the GUI thread."""
+    """Thread-safe log: any thread may call write(); lines go to the log file and are shown on the GUI thread."""
     line = Signal(str)
 
     def write(self, text: str):
+        applog.write(str(text))         # the file first: it also hears what comes after the window is gone
+        self.show(text)
+
+    def show(self, text: str):
+        """Only the Log tab: a job's lines (``Job.log`` writes them into the file itself)."""
         self.line.emit(str(text))
 
 
@@ -292,12 +300,16 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    programs_tried = Signal(object, object)     # programs that started: {name: version}; the ones that did not: [name]
+    settings_not_saved = Signal(str)        # saving settings.json keeps failing (any thread): the reason
+    songs_lost = Signal(object)             # lostsongs.find()'s answer, when there is anything to say
     _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
 
     def __init__(self, lazy: bool = False, first: str | None = None):
         """``lazy`` (v.8.6.2, only ``app.main``): only the page shown first is built now (``first``, a tool id; else
-        the first in the sidebar); the others wait as empty pages until ``build_rest()`` builds them one per turn of the
-        event loop, or until they are needed. Without it (tests, screenshots) every page is built at once."""
+        the page open last time, ``app/placement.py``, or the first in the sidebar); the others wait as empty pages until
+        ``build_rest()`` builds them one per turn of the event loop, or until they are needed. Without it (tests,
+        screenshots) every page is built at once."""
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
         self.setWindowIcon(app_icon())
@@ -310,17 +322,23 @@ class MainWindow(QMainWindow):
         self.sink.line.connect(self.log_view.append_line)
         safety.set_log(self.sink.write)
         self.settings = settings.current()
+        self.settings_not_saved.connect(self.tell_settings_not_saved)
+        self.settings.save_failed = self._settings_failed
         self.bus = Bus()
-        self.jobs = JobManager(log=self.sink.write)
+        self.jobs = JobManager(log=self.sink.show)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
         self._waiting: dict[str, tuple] = {}            # tool id → (spec, empty page in its place)
-        self._lazy, self._first = lazy, first
+        # Only the real start opens on the page of last time (not the tests and pictures); never Settings, which starts
+        # every program to ask for its version when it is shown
+        self._lazy, self._first = lazy, first or (placement.last_page(self.settings) if lazy else None)
+        self._last_tool: str | None = None
         self.player_panel = None
         self._warmed_up = False             # warm_up() done (V6.05)
         self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
         self._language_when_shown = False   # a hidden start: ask for the language once the window shows (v.8.4.0)
+        self._lost_when_shown: list | None = None       # the same for songs that are not in their place (v.8.10.0)
 
         central = QWidget()
         page(central)
@@ -375,18 +393,23 @@ class MainWindow(QMainWindow):
         self.drawer = ActivityDrawer(self.jobs, self.log_view, open_settings=lambda: self.show_tool('settings'))
         self.drawer.setVisible(False)
         self._focus_before_drawer = None        # where the focus was when Activity opened (keyboard users only)
-        add_shortcut(self.drawer, 'Escape', self.toggle_drawer).setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        add_shortcut(self.drawer, 'Escape', self.toggle_drawer, what=texts.CLOSE_ACTIVITY).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.split.addWidget(self.drawer)
         self.split.setStretchFactor(0, 1)
         self._drawer_sized = False
         self._drawer_open = False
         self._drawer_height = ActivityDrawer.HEIGHT
+        self.split.splitterMoved.connect(self._drawer_dragged)
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
+        self.bottom_bar.message_clicked.connect(self.show_message_in_activity)
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
         titlebar.install(self, self.title_bar, (brand_area,))
+        self.placement = placement.Placement(self, self.settings, MINIMUM_SIZE)
+        self.placement.restore()
         # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
         self.popup = MessagePopup(central)
         self.popup.activity.connect(self.open_drawer)
@@ -396,6 +419,7 @@ class MainWindow(QMainWindow):
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.fade_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
+        self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')
         self.tabs.before_open = self._build_at
         self.load_tools()
@@ -424,6 +448,7 @@ class MainWindow(QMainWindow):
             self._connect_player()
         self._sound_started.connect(lambda: QTimer.singleShot(0, self.build_rest))
         self.bus.receiver = self.route_files
+        self.bus.offers = self.takes_files
         self.bus.play.connect(self.route_play)
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
         # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
@@ -431,8 +456,11 @@ class MainWindow(QMainWindow):
         self._setup_when_checked = False                # offer_setup_when_checked() came before the answer
         self.programs_checked.connect(self._programs_known)
         QTimer.singleShot(200, self.check_programs_in_background)
+        self.programs_tried.connect(self._programs_started)
         self.settings_page.installs.changed.connect(self.check_programs)
+        self.ctx.update_program = self.settings_page.installs.update
         self.settings_page.restart_wanted.connect(self.restart_app)
+        self.settings_page.shortcuts_wanted.connect(self.show_shortcuts)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
         self.update_question = None
         updates = self.settings_page.updates
@@ -442,10 +470,12 @@ class MainWindow(QMainWindow):
         self.bottom_bar.note_clicked.connect(self.show_updates)
         self.show_update_note()
         QTimer.singleShot(1500, self.sweep_temp_folders)
+        self.songs_lost.connect(self.tell_lost_songs)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
         self.tray = None
         self._started_hidden = False
         self._quitting = False
+        self._again = None                      # what was being done when a page asked to save first: see close_again
         self.ctx.settings.on_change(lambda key: self.update_tray() if key == tray.SETTING else None)
         self.update_tray()
         self.ctx.settings.on_change(lambda key: self.apply_status_bar() if key == settings.STATUS_BAR else None)
@@ -573,17 +603,28 @@ class MainWindow(QMainWindow):
                 return []
         return entries
 
+    def _note_tool(self, index: int):
+        """Remember the tool page shown, for the next start."""
+        self._last_tool = self.stack.widget(index).property('tool_id') or self._last_tool
+
     def _add_shortcuts(self):
-        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac)."""
+        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac);
+        F1: the list of all shortcuts."""
         settings_index = self.tabs.count() - 1
         pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(5, settings_index))] + [(f'Ctrl+{settings_index + 1}', settings_index)]
         for keys, index in pairs:
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
-        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button)
+        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button,
+                     what=texts.ACTIVITY)
         if titlebar.IS_WINDOWS:
-            add_shortcut(self, 'F11', self.title_bar.toggle_fullscreen).setAutoRepeat(False)
+            add_shortcut(self, 'F11', self.title_bar.toggle_fullscreen, what=texts.FULLSCREEN).setAutoRepeat(False)
+        add_shortcut(self, keys_window.KEY, self.show_shortcuts, what=texts.SHORTCUTS).setAutoRepeat(False)
         self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
+
+    def show_shortcuts(self):
+        """F1, or Settings → App (v.8.10.0): every keyboard shortcut, page by page."""
+        keys_window.show(self)
 
     # ----- status bar or pop-up messages (redesign step 4) -----
     def status_bar_on(self) -> bool:
@@ -600,10 +641,23 @@ class MainWindow(QMainWindow):
         if not self.status_bar_on():
             self.popup.show_message(text, role)
 
+    def _drawer_dragged(self, *_):
+        """The line above Activity was dragged: that height is kept for the next start too (``placement``)."""
+        self.placement.activity = self.split.sizes()[1]
+
     def open_drawer(self):
         """The pop-up's Activity button: opens Activity (it never closes it)."""
         if not self._drawer_open:
             self.toggle_drawer()
+
+    def show_message_in_activity(self, job=None):
+        """The bottom bar's words were clicked (v.8.10.0): open Activity, on the job they are about if there is one."""
+        self.open_drawer()
+        item = self.drawer.panel.items.get(job)
+        if item is not None:
+            self.drawer.tabs.setCurrentWidget(self.drawer.panel)
+            self.drawer.tree.setCurrentItem(item)
+            self.drawer.tree.scrollToItem(item)
 
     def _build_page(self, cls):
         """A page built straight inside the page stack when it takes a ``parent`` (v.8.6.1). A page built on its own
@@ -628,6 +682,10 @@ class MainWindow(QMainWindow):
         widget = self.settings_page if tool_id == 'settings' else self.tool_widget(tool_id)
         if widget is not None:
             self.tabs.setCurrentWidget(widget)
+
+    def takes_files(self, target: str) -> bool:
+        """Whether files can be sent to this tool: it loaded, or its page is still to be built."""
+        return target in self._waiting or hasattr(self.tool_widgets.get(target), 'accept_files')
 
     def route_files(self, target: str, paths: list) -> str | None:
         """Hand files to a tool (the Bus's ``receiver``). Returns None when it took them, else the plain reason
@@ -687,11 +745,12 @@ class MainWindow(QMainWindow):
 
     def open_paths(self, paths: list, more: bool = False):
         """Files the computer asked the app to open (Explorer/Finder "Open with", a double-click once the app is the
-        default, or ``run.pyw file …``), already in order. Audio files go to the Player, which comes to the front: the
-        first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
+        default, or ``run.pyw file …``), already in order. Audio files and playlists go to the Player, which comes to the
+        front: the first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
         as before V5.1. ``more`` (V5.3): the rest of the same selection, arriving late; it joins the queue without
         interrupting."""
-        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS and Path(p).is_file()]
+        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES
+                 and Path(p).is_file()]
         other = [p for p in paths if p not in audio]
         names = ', '.join(Path(p).name for p in paths[:5]) + (' …' if len(paths) > 5 else '')
         self.sink.write(f'Asked to open {len(paths)} item(s): {names}')
@@ -746,13 +805,20 @@ class MainWindow(QMainWindow):
         else:
             self.close()
 
-    def quit_app(self):
-        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs."""
+    def close_again(self):
+        """A page saved its edits after the close question: go on with what was asked, e.g. a restart, not just closing."""
+        (self._again or self.quit_app)()
+
+    def quit_app(self, again=None) -> bool:
+        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs.
+        False: the owner chose to stay (a window hidden in the tray is never visible, so only this answer tells)."""
         self._quitting = True
+        self._again = again
         try:
-            if self.jobs.active():
+            unsaved = [getattr(widget, 'has_unsaved', None) for widget in self.tool_widgets.values()]
+            if self.jobs.active() or any(check() for check in unsaved if check is not None):
                 self.bring_forward()            # the question must be seen
-            self.close()
+            return self.close()
         finally:
             self._quitting = False
 
@@ -780,10 +846,12 @@ class MainWindow(QMainWindow):
         now = self.split.sizes()[1] if self.drawer.isVisible() else 0
         total = sum(self.split.sizes())
         if opening:
-            if not self._drawer_sized:          # first opening: 240 px, or less on a small window
+            if not self._drawer_sized:          # first opening: as tall as it was dragged last time, else 240 px, or
+                                                # less on a small window
                 self._drawer_sized = True
                 room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
-                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+                wanted = self.placement.activity or min(ActivityDrawer.HEIGHT, total * 2 // 5)
+                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(wanted, room))
             target = self._drawer_height
             self.drawer.setVisible(True)
         else:
@@ -815,7 +883,8 @@ class MainWindow(QMainWindow):
 
     # ----- drag and drop (files, folders or web links) -----
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls() or event.mimeData().hasText():
+        """Files and links. Text without a link is refused at once (the mouse shows it), not taken and forgotten."""
+        if event.mimeData().hasUrls() or links.find(event.mimeData().text()).urls:
             event.acceptProposedAction()
 
     def dropEvent(self, event):
@@ -824,7 +893,7 @@ class MainWindow(QMainWindow):
         for url in data.urls():
             (local if url.isLocalFile() else web).append(url.toLocalFile() if url.isLocalFile() else url.toString())
         if not data.hasUrls() and data.hasText():
-            web = [line.strip() for line in data.text().splitlines() if line.strip().startswith('http')]
+            web = links.find(data.text()).urls
         current = self.tabs.currentWidget()
         refusals = []
         if web:
@@ -849,6 +918,7 @@ class MainWindow(QMainWindow):
         opens the setup window if ``offer_setup_when_checked`` asked for it."""
         def work():
             try:
+                programs.put_back_unfinished(applog.write)  # before looking: an update cut off left it aside
                 missing = programs.missing()
             except Exception:                       # never lose the answer: the window then checks itself
                 missing = None
@@ -870,9 +940,46 @@ class MainWindow(QMainWindow):
             self._setup_when_checked = False
             self.offer_setup(missing)
 
+    def try_programs(self):
+        """A little after a real start (``app.main``; v.8.10.0): start every program whose file changed since it last
+        worked, in the background, so one that is there but does not start is noticed before it is needed. Normally none
+        has changed and nothing is started. One that is only slow to answer is asked again at the next start."""
+        def work():
+            worked, broken = {}, []
+            for name in programs.NEEDED:
+                if programs.find(name) is None or programs.seen_version(name) is not None:
+                    continue
+                try:
+                    worked[name] = proc.version(name)
+                except TooSlow:
+                    pass
+                except MultitoolError as error:
+                    broken.append(name)
+                    applog.write(f'{name} does not start: {error}')
+            try:
+                self.programs_tried.emit(worked, broken)
+            except RuntimeError:                    # the window was closed meanwhile
+                pass
+        threading.Thread(target=work, name='try-programs', daemon=True).start()
+
+    def _programs_started(self, worked: dict, broken: list):
+        for name, version in worked.items():
+            programs.note_version(name, version)
+        installs = self.settings_page.installs
+        broken = [name for name in broken if not installs.running(setup_sources.unit_of(name))]
+        if not broken:
+            return
+        installs.set_broken(installs.broken | set(broken))
+        self.check_programs()
+        # the same window as for a missing program, not while the app sits in the tray
+        if self.isVisible() and any(installs.offer(name) for name in broken):
+            self.settings_page.open_setup(language_step=False)
+
     def _show_programs(self, missing):
         if missing:
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(count=len(missing), names=', '.join(missing)), error=True)
+        elif broken := [name for name in programs.NEEDED if name in self.settings_page.installs.broken]:
+            self.bottom_bar.show_message(setup_texts.BAR_BROKEN.format(count=len(broken), names=', '.join(broken)), error=True)
         else:
             self.bottom_bar.show_message(texts.READY, announce=False)
 
@@ -887,18 +994,32 @@ class MainWindow(QMainWindow):
             text = texts.SETTINGS_DAMAGED.format(name=kept.name)
         elif kind == 'damaged':
             text = texts.SETTINGS_DAMAGED_NOT_KEPT.format(name=self.settings.path.name)
+        elif kind == 'values':
+            text = texts.SETTINGS_WRONG_VALUES.format(names=detail)
+            self.settings.save()                # the file is right again: said once, not at every start
         else:
             text = texts.SETTINGS_UNREADABLE
         self.settings.problem = None
         self.bottom_bar.show_message(text, error=True)
         self.sink.write(f'{text} ({detail})')
 
+    def _settings_failed(self, error):          # on the settings' own thread
+        try:
+            self.settings_not_saved.emit(str(error))
+        except RuntimeError:                    # the window was closed meanwhile
+            pass
+
+    def tell_settings_not_saved(self, reason: str):
+        """Saving settings.json keeps failing (core.settings.save): said once, until a save works again."""
+        self.bottom_bar.show_message(texts.SETTINGS_NOT_SAVED, error=True)
+        self.sink.write(f'{texts.SETTINGS_NOT_SAVED} ({reason})')
+
     # ----- self-update (V7.45) -----
     def show_update_note(self):
         note = self.settings_page.updates.note
         self.bottom_bar.show_note(note, update_texts.NOTE_TIP)
         if note and note != self._popped_note and not self.status_bar_on():     # once, while the bar is off
-            self.popup.show_message(note)
+            self.popup.show_message(f'{note}. {update_texts.NOTE_TIP}')
         self._popped_note = note
 
     def show_updates(self):
@@ -922,8 +1043,7 @@ class MainWindow(QMainWindow):
             updates.finish_failed(str(error))
             self.show_updates()
             return False
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app(again=self.restart_for_update):
             updates.abort_finish(helper)
             return False
         self._quit_application()
@@ -956,11 +1076,24 @@ class MainWindow(QMainWindow):
         setup window's language step opens once the window is first shown, if no language was chosen meanwhile."""
         self._language_when_shown = True
 
+    def hideEvent(self, event):     # noqa: N802 (Qt's name)
+        """The window closes or goes to the tray (minimizing comes from the system: ``spontaneous``)."""
+        super().hideEvent(event)
+        if not event.spontaneous():
+            maximized = self.title_bar.was_maximized() if self.isFullScreen() else self.isMaximized()
+            try:
+                self.placement.save(self._last_tool, maximized)
+            except OSError as problem:
+                self.sink.write(f'The window\'s place could not be saved: {problem}')
+
     def showEvent(self, event):     # noqa: N802 (Qt's name)
         super().showEvent(event)
+        QTimer.singleShot(SETTLED_MS, self, self.placement.settled)
         if self._language_when_shown:
             self._language_when_shown = False
             QTimer.singleShot(SETUP_AFTER_SHOW_MS, self._offer_language)
+        if self._lost_when_shown:
+            QTimer.singleShot(SETUP_AFTER_SHOW_MS, lambda: self.tell_lost_songs(self._lost_when_shown))
 
     def _offer_language(self):
         if language.saved(self.settings) is None and self.isVisible():
@@ -971,8 +1104,7 @@ class MainWindow(QMainWindow):
         """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
         jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
         after all, nothing happens."""
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app(again=self.restart_app):
             return False
         if self.listener is not None:
             self.listener.stop_listening()          # else the new copy would hand its start back to this one
@@ -984,8 +1116,9 @@ class MainWindow(QMainWindow):
         return True
 
     def sweep_temp_folders(self):
-        """Delete temp folders a crash or force-quit left in the output folder, in the background
-        (the event loop runs this only once the window is up, so start-up stays fast)."""
+        """Delete temp folders a crash or force-quit left in the output folder, then look for a song it left without a
+        file in its place (``lostsongs``), in the background (the event loop runs this only once the window is up, so
+        start-up stays fast)."""
         guard, sink = safety.current_guard(), self.sink
 
         def write(text):
@@ -999,12 +1132,33 @@ class MainWindow(QMainWindow):
                 removed = guard.sweep_workspaces()
             except Exception:
                 write('Clean-up of old temporary folders failed:\n' + traceback.format_exc())
-                return
+                removed = []
             if removed:
                 write(f'Removed {len(removed)} temporary folder(s) left behind by an earlier crash or '
                       'force-quit: ' + ', '.join(str(path.relative_to(guard.root)) for path in removed))
+            try:
+                lost = lostsongs.find(guard)
+            except Exception:
+                write('Looking for songs left without a file in their place failed:\n' + traceback.format_exc())
+                return
+            if lost:
+                try:
+                    self.songs_lost.emit(lost)
+                except RuntimeError:     # the window was closed meanwhile
+                    pass
 
         threading.Thread(target=work, name='sweep-temp-folders', daemon=True).start()
+
+    def tell_lost_songs(self, lost: list | None):
+        """Say which songs are not in their place and where both versions are; hidden in the tray, once it is shown."""
+        if not self.isVisible():
+            self._lost_when_shown = lost
+            return None
+        self._lost_when_shown = None
+        if not lost:
+            return None
+        self.sink.write(f'{lostsongs.summary(lost)}\n{lostsongs.details(lost)}')
+        return lostsongs.show(self, lost)
 
     def warm_up(self):
         """Let each tool get ready for its first use once the window is up (V6.05): a tool may have ``warm_up()``
@@ -1023,17 +1177,44 @@ class MainWindow(QMainWindow):
             except Exception:
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
 
+    def hot_key(self, number: int) -> bool:
+        """A key Windows gives this window from anywhere (v.8.10.0): the tool that asked for it gets it."""
+        return any(widget.hot_key(number) for widget in self.tool_widgets.values() if hasattr(widget, 'hot_key'))
+
     def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
         return titlebar.native_event(self, kind, message)
+
+    def finish_work(self) -> bool:
+        """Closing for good (v.8.10.0): cancel the jobs and wait until they have ended, so a song that is just being
+        replaced ("Save to original") is never left between its old and its new version. Not for ever: a job that hangs
+        is given up after ``CLOSE_WAIT_S`` (``SWAP_WAIT_S`` while a song is being replaced). False: something still
+        runs. Another start of the app opens a copy of its own meanwhile instead of waiting for this one."""
+        if self.listener is not None:
+            self.listener.stop_listening()
+        ended = self.jobs.stop(CLOSE_WAIT_S, SWAP_WAIT_S, safety.swap_running)
+        if not self.settings.flush():
+            self.sink.write('The last changes to the settings could not be saved.')
+        return ended
+
+    def _anyway(self, step, *, otherwise=None):
+        """One step of closing. A step that fails is logged and the rest still happens: else the app would stay open with
+        its window hidden (v.8.10.0)."""
+        try:
+            return step()
+        except Exception:
+            self.sink.write('A step of closing the app failed:\n' + traceback.format_exc())
+            return otherwise
 
     def closeEvent(self, event):
         if self.hides_on_close(event.spontaneous()):
             event.ignore()
             self.hide()
             return
+        if not self._quitting:
+            self._again = None
         for widget in self.tool_widgets.values():
             check = getattr(widget, 'can_close', None)
-            if check and not check():
+            if check and not self._anyway(check, otherwise=True):
                 event.ignore()
                 return
         active = [job for job in self.jobs.active() if job.ask_before_close]
@@ -1041,21 +1222,34 @@ class MainWindow(QMainWindow):
                                   texts.CLOSE_QUESTION.format(count=len(active))):
             event.ignore()
             return
-        self.jobs.cancel_all()
+        self.hide()                             # gone for the owner at once; what follows may take a moment
         for widget in self.tool_widgets.values():       # e.g. the Player stops its sound and ffmpeg
             stop = getattr(widget, 'shutdown', None)
             if stop:
-                stop()
+                self._anyway(stop)
+        tray_icon, self.tray = self.tray, None
+        if tray_icon is not None:
+            self._anyway(tray_icon.remove)
+        self._anyway(self.finish_work)
         event.accept()
-        if self.tray is not None:               # with a tray the app does not end by itself when its window closes
-            self.tray.remove()
-            self.tray = None
+        if tray_icon is not None:               # with a tray the app does not end by itself when its window closes
             QApplication.instance().quit()
 
 
 def install_excepthook(window: MainWindow):
-    """Unexpected errors in the window are logged instead of closing the app."""
+    """Unexpected errors in the window, and in plain background threads (v.8.10.0), are logged instead of closing the app
+    or getting lost."""
     def hook(kind, value, tb):
         window.sink.write(''.join(traceback.format_exception(kind, value, tb)))
         window.bottom_bar.show_message(texts.UNEXPECTED_ERROR.format(error=value), error=True)
     sys.excepthook = hook
+
+    def thread_hook(args):
+        if args.exc_type is SystemExit:
+            return
+        details = ''.join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        try:
+            window.sink.write(f'Unexpected error in the background ({args.thread.name if args.thread else "?"}):\n{details}')
+        except RuntimeError:                    # the window is gone; the log file has it
+            pass
+    threading.excepthook = thread_hook

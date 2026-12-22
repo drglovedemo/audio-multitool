@@ -3,7 +3,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from conftest import snapshot
+from conftest import snapshot, two_look_alikes
 from core import safety
 from core.bus import Bus
 from core.jobs import JobManager
@@ -96,6 +96,29 @@ def test_analyze_again_remove_and_clear(qtbot, tab, songs):
     assert tab.table.topLevelItemCount() == 0 and not tab.copy_button.isEnabled()
 
 
+def test_songs_known_from_before_show_their_result_at_once(qtbot, tab, songs, monkeypatch):
+    """PRODUCT-10: after Clear (or a restart) the same songs are not analyzed again, unless they are selected."""
+    tab.accept_files([songs / 'a.wav'])
+    wait(qtbot, tab)
+    done = []
+    real = logic.analyze
+    monkeypatch.setattr(logic, 'analyze', lambda path, **k: done.append(path.name) or real(path, **k))
+    tab.clear_list()
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    assert done == ['b.wav'] and column(tab, ui.BPM) == ['128', '110']
+    assert tab.status.text() == 'Analyzed 1 song. 1 was known from before.'
+    tab.clear_list()
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    assert done == ['b.wav'] and column(tab, ui.CAMELOT) == ['8A', '12B']
+    assert tab.status.text().startswith('These 2 songs were analyzed before')
+    tab.table.setCurrentItem(tab.table.songs()[0])
+    tab.start()
+    wait(qtbot, tab)
+    assert done == ['b.wav', 'a.wav'] and tab.status.text() == 'Analyzed 1 song.'
+
+
 def test_play_sends_the_selected_songs_to_the_player(qtbot, tab, songs):
     tab.accept_files([songs / 'b.wav', songs / 'a.wav'])
     wait(qtbot, tab)
@@ -144,3 +167,11 @@ def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, 
     assert tab.start_button.text() == 'Analyze 1 selected song'
     tab.copy_results()
     assert tab.status.text().startswith('Copied 1 result (1 without a result left out)')
+
+
+def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, tab, songs):
+    pair = two_look_alikes(songs, (songs / 'b.wav').read_bytes(), '.wav')
+    for path in pair:
+        tab.accept_files([path])
+        wait(qtbot, tab)
+    assert [e.path for e in tab.entries.values()] == pair

@@ -24,7 +24,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from core import motion, theme
-from core.widgets import RowDelegate, row_line
+from core.widgets import CELL_PAD, RowDelegate, row_line
 
 PERIOD = 0.9                    # s: one rise (or fall)
 OFFSETS = (0.0, 0.3, 0.6)       # s: how far each bar is ahead
@@ -172,6 +172,7 @@ class LevelDelegate(RowDelegate):
         widget = option.widget
         style = widget.style() if widget else QApplication.style()
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        opt.rect = option.rect.adjusted(CELL_PAD, 0, -CELL_PAD, 0)      # where core.style draws a list cell's words
         room = QRectF(style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, widget))
         paint_marks(painter, room, heights(self.clock.seconds), theme.PALETTE['playing'])
         row_line(painter, option.rect)

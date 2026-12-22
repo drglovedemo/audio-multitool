@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app import texts as app_texts
 from app.setup import install, runner, sources, texts
 from core import programs, proc, system
 from core.errors import Cancelled, ToolMissing
@@ -27,7 +28,7 @@ PINNED = 'https://example.test/v9/tools-9.zip'
 
 
 def make_program(path: Path, text: str = 'program') -> Path:
-    """A stand-in program file (never started: the version check is replaced in these tests)."""
+    """A stand-in program file. The pages' own checks try to start it; core.proc refuses it on Windows."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode())
     if not system.IS_WINDOWS:
@@ -181,7 +182,8 @@ def test_programs_the_app_starts_find_the_programs_folder_first(empty_path):
     assert proc._env()['PATH'].split(os.pathsep) == [str(programs.folder()), str(empty_path)]
 
 
-def test_update_ytdlp_updates_the_apps_own_copy(empty_path, monkeypatch):
+def test_update_ytdlp_lets_a_spare_copy_update_itself(empty_path, monkeypatch):
+    """v.8.10.0: never the copy in use (it was started itself before)."""
     from tools.downloader import logic
     copy = make_program(own('yt-dlp'))
     started = []
@@ -193,7 +195,9 @@ def test_update_ytdlp_updates_the_apps_own_copy(empty_path, monkeypatch):
         return 0
     monkeypatch.setattr(proc, 'stream', fake_stream)
     assert logic.update_ytdlp() == 'yt-dlp is up to date (2030.01.01)'
-    assert started == [[str(copy), '-U']]
+    (program, option), = started
+    assert option == '-U' and Path(program).name == copy.name and Path(program).parent.parent == copy.parent
+    assert copy.read_bytes() == b'program' and leftovers() == [copy.name]
 
 
 # ---------- checksums ----------
@@ -609,6 +613,8 @@ def fake_install(monkeypatch):
             cancel.check()
         return [make_program(own(name)) for name in (only or sources.UNITS[unit])]
     monkeypatch.setattr(install, 'install', fake)
+    # The stand-ins cannot start: they answer Settings' question for their version here, else it would call them broken
+    monkeypatch.setattr(proc, 'version', lambda name: proc.exe(name) and f'{name} 1.0')
     return behaviour, calls
 
 
@@ -674,6 +680,8 @@ def test_install_all_starts_every_missing_group(qtbot, empty_path, windows_recip
     for unit in ('ffmpeg', 'yt-dlp'):
         finished(qtbot, setup.installs, unit)
     assert sorted(calls) == [('ffmpeg', ['ffmpeg', 'ffprobe']), ('yt-dlp', ['yt-dlp'])]
+    page = window.settings_page                 # Settings asks the new copies for their version after an install
+    qtbot.waitUntil(lambda: page.programs_summary.text() not in ('', app_texts.CHECKING), timeout=15000)
     assert programs.missing() == [] and not setup.install_all.isVisible()
 
 
@@ -725,13 +733,14 @@ def test_settings_offers_install_for_missing_programs_and_run_setup_again(qtbot,
     qtbot.addWidget(page)                       # not shown: showing it would start the stand-in programs
     page.show_programs(page._check_number, {'ffmpeg': (True, '9.1'), 'ffprobe': (True, '9.1'),
                                             'yt-dlp': (False, 'not found'), 'deno': (False, '')})
-    visible = {name for name, b in page.install_buttons.items() if not b.isHidden()}
-    assert visible == {'yt-dlp', 'deno'}
+    visible = {name: b.text() for name, b in page.install_buttons.items() if not b.isHidden()}
+    # (v.8.10.0: the app's own ffmpeg can be updated, one button for it and ffprobe)
+    assert visible == {'ffmpeg': texts.BUTTON_UPDATE, 'yt-dlp': texts.BUTTON_INSTALL, 'deno': texts.BUTTON_INSTALL}
     assert page.deno.text() == texts.DENO_MISSING_INSTALL
     assert page.install_buttons['deno'].accessibleName() == 'Install deno'
     page.install_buttons['deno'].click()
     finished(qtbot, page.installs, 'deno')
-    assert page.install_buttons['deno'].isHidden()
+    assert page.install_buttons['deno'].text() == texts.BUTTON_UPDATE       # installed: only Update is left
     setup = page.open_setup()
     assert setup.isVisible() and page.open_setup() is setup            # one window, shown again
     assert setup.rows['deno'].status.text() == texts.STATUS_INSTALLED
@@ -752,6 +761,21 @@ def test_after_an_install_a_settings_path_that_is_gone_is_cleared(qtbot, empty_p
     assert window.settings_page.paths['ffmpeg'].text() == ''
     qtbot.waitUntil(lambda: any('no longer exists' in line for line in window.log_view.toPlainText().splitlines()),
                     timeout=5000)
+
+
+@pytest.mark.gui
+def test_settings_notices_an_install_that_ends_at_once(qtbot, empty_path, windows_recipes, fake_install,
+                                                       isolated_settings, tmp_path, monkeypatch):
+    """The install may be over before ``Installs.start`` returns: Settings still reads the cleared path again."""
+    from core.jobs import Job
+    gone = str(tmp_path / 'old' / programs.file_name('ffmpeg'))
+    isolated_settings.set('tool_paths', {'ffmpeg': gone, 'ffprobe': '', 'yt-dlp': ''})
+    window = window_with(qtbot, 'yt-dlp', 'deno')
+    page = window.settings_page
+    assert page.paths['ffmpeg'].text() == gone
+    monkeypatch.setattr(Job, 'start', Job._run)             # the whole job runs inside start()
+    page.installs.start('ffmpeg')
+    assert isolated_settings.get('tool_paths')['ffmpeg'] == '' and page.paths['ffmpeg'].text() == ''
 
 
 @pytest.mark.gui

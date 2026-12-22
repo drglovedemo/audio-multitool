@@ -28,17 +28,22 @@ PUBLISHERS = {"Gyan's GitHub releases": "Gyan's GitHub releases", 'yt-dlp on Git
 STATUS_FOUND = 'Found'
 STATUS_INSTALLED = 'Installed'
 STATUS_MISSING = 'Not found'
+STATUS_BROKEN = 'Found, but it does not start.'
 STATUS_MISSING_MANUAL = 'Not found. {manual}'
 STATUS_WAITING = 'Starting…'
 STATUS_CANCELLED = 'Cancelled'
 ALL_READY = 'All programs are ready.'
 BUTTON_INSTALL = 'Install'
+BUTTON_REINSTALL = 'Reinstall'                     # a copy that is there but does not start (v.8.10.0)
+BUTTON_UPDATE = 'Update'                            # get the newest version (v.8.10.0)
 BUTTON_TRY_AGAIN = 'Try again'
 BUTTON_CANCEL = 'Cancel'
 BUTTON_INSTALL_ALL = 'Install all'
 BUTTON_CONTINUE = 'Continue'
 CONTINUE_TIP = 'Close this window. Installs that are running carry on; Activity shows them.'
 INSTALL_NAME = 'Install {unit}'                    # screen-reader names of the buttons
+REINSTALL_NAME = 'Reinstall {unit}'
+UPDATE_NAME = 'Update {unit}'
 CANCEL_NAME = 'Cancel installing {unit}'
 PROGRESS_NAME = '{unit} progress'
 
@@ -48,6 +53,7 @@ MANUAL_OTHER = 'Install it with this computer\'s package manager.'
 
 # ----- progress (shown in the window, Settings and Activity) -----
 JOB_TITLE = 'Install {unit}'
+JOB_TITLE_UPDATE = 'Update {unit}'
 STATUS_DOWNLOADING = 'Downloading… {done} of {total} MB'
 STATUS_DOWNLOADING_SIZE_UNKNOWN = 'Downloading… {done} MB'
 STATUS_CHECKING = 'Checking the download…'
@@ -58,11 +64,20 @@ STATUS_PLACING = 'Installing…'
 RUN_SETUP_AGAIN = 'Run setup again'
 RUN_SETUP_AGAIN_TIP = 'Choose the language and the skin, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
+REINSTALL_TIP = ('Download {unit} from {publisher} again. The copy that does not work is replaced once the new one is '
+                 'checked.')
+UPDATE_TIP = ('Get the newest {unit} from {publisher}. The app\'s own copy is replaced once the new one is downloaded and '
+              'checked.')
+UPDATE_OTHER_TIP = ('Get the newest {unit} from {publisher} into the app\'s own programs folder. The app then uses that '
+                    'copy; the one already on this computer is not changed.')
+DENO_VERSION = '{version} · helps yt-dlp with YouTube'
 DENO_FOUND = 'deno found (helps yt-dlp with YouTube)'
 DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Install.'
 DENO_MISSING_MANUAL = 'deno not found: YouTube downloads may fail. Install it with: {command}'
 BAR_MISSING = Plural('Missing: {names}. Install it in Settings → Programs.',
                      'Missing: {names}. Install them in Settings → Programs.')   # count = how many are missing
+BAR_BROKEN = Plural('{names} does not start. Install it again in Settings → Programs.',
+                    '{names} do not start. Install them again in Settings → Programs.')   # count = how many (v.8.10.0)
 
 # ----- why an install failed (nothing is left behind in any of these cases) -----
 NOT_HERE = 'Audio Multitool cannot install {unit} on this computer. {manual}'
@@ -86,6 +101,10 @@ ARCHIVE_TWICE = '{file} is in it more than once'
 BAD_SIGNATURE = '{program} is not signed by its publisher, so it was not installed.'
 DOES_NOT_RUN = '{program} was downloaded but does not start on this computer, so it was not installed: {output}'
 NO_RELEASE_FILE = '{publisher} has no single release file named like {pattern}, so nothing was downloaded.'
+BUSY = ('{program} is being used right now, so it was left as it is. Wait until the downloads have finished, then try '
+        'again.')
+UPDATED = 'The newest {unit} is installed now.'
+ALREADY_NEWEST = 'The newest {unit} is already installed.'
 ALREADY_THERE = '{program} is already in the app\'s programs folder ({folder}); it was left as it is.'
 
 # ----- Activity → Log -----
@@ -94,6 +113,8 @@ LOG_CHECKSUM_OK = '{file}: checksum matches ({sha256})'
 LOG_SIGNATURE_OK = '{program}: signed by the publisher (team {team})'
 LOG_RUNS = '{program} starts: {version}'
 LOG_PLACED = 'Installed {program} in {folder}'
+LOG_ALREADY_NEWEST = '{program} is already the newest version: {version}'
+LOG_NOT_PUT_BACK = 'The old {program} could not be put back ({reason}). It is in {folder}; press Install for a new one.'
 REASON_HTTP = 'error {code}'                       # short reasons, for the log line below
 REASON_CERTIFICATE = 'its certificate could not be checked'
 REASON_CUT_OFF = 'the download stopped before the end'

@@ -17,11 +17,14 @@ def main(argv=None) -> int:
     parser.add_argument('--video', action='store_true', help='download MP4 video instead of audio')
     parser.add_argument('--format', default=logic.options()['format'], choices=list(logic.AUDIO_RULES))
     parser.add_argument('--playlist', choices=['video', 'playlist'], help='for video links inside a playlist')
+    parser.add_argument('--tidy', action=argparse.BooleanOptionalAction, default=logic.options()['tidy'],
+                        help='correct names, release date and cover of songs (as "Tidy names and covers" in the app)')
     args = parser.parse_args(argv)
     guard = current_guard()
 
     def one(_number, url):
-        request = logic.Request(url, 'video' if args.video else 'audio', args.format, args.playlist)
+        request = logic.Request(url, 'video' if args.video else 'audio', args.format, args.playlist,
+                                tidy=args.tidy)
         result = logic.download(request, guard, log=lambda line: None,
                                 on_update=lambda item: print(f'  {item.status:<28} {item.title}', flush=True)
                                 if item.status in ('Done', 'Failed') or item.status.startswith('Skipped') else None)

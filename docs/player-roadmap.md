@@ -159,6 +159,7 @@ position and length. The first real listening check waits for phase 2.
       30 s / Home), and Enter plays the focused song.
 - [x] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
       the old queue at start-up (nothing slow at start-up, and files may have moved).
+  (Changed in v.8.10.0: the list comes back, paused, read in the background after the window is up; docs/tools.md 8.5.)
 - [x] **Never blocks the window:** all decoding and output on background threads. Closing the
       window stops playback and kills ffmpeg (`closeEvent`, `can_close` not needed).
 - [x] **Start-up stays fast:** `scipy`, `QtMultimedia` and the sound code are imported on the first
@@ -275,9 +276,10 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 Each is its own small branch. Order of usefulness: saved playlists (a small file next to
 settings.json, never in the output folder); media keys / Now Playing on Mac; loudness matching
-(equal volume between songs); a level meter; gapless playback; crossfade.
+(equal volume between songs); a level meter; crossfade.
 
-**Done:** the **mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
+**Done:** **gapless playback** (v.8.10.0, `docs/tools.md` 8.5 "Songs without a gap"; the output buffer stays 40 ms). The
+**mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
 design in `docs/design.md` ("Mini player"), details in `docs/tools.md` section 8.5.
 
 ---
@@ -392,7 +394,7 @@ passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so 
 - **Preamp:** overlapping bands add up: every band at +12 dB is a curve that peaks at +18.4 dB, so the preamp is taken from
   the combined curve, not from the biggest single slider. With one band boosted it is exactly minus that boost.
 - **Limiter:** soft (tanh) above -1 dBFS, never above 0.99. It changes only samples louder than -1 dBFS, so with a flat EQ
-  most songs pass bit for bit.
+  most songs pass bit for bit. (v.8.10.0: only while the bands boost; a flat EQ now passes every song bit for bit.)
 - **Speed (Mac):** ~1 ms per second of 48 kHz stereo with every band on (~1.3 ms with a change in it); flat: ~0.07 ms.
   Far below the phase 0 one-band prototype's 8-12 ms per second (one `sosfilt` call for all bands, as predicted).
 - **For phase 5:** the EQ takes `(frames, 2)` float arrays; the Feeder has bytes, so `np.frombuffer(data, '<f4').reshape(-1, 2)`

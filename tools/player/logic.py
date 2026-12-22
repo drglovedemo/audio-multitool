@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import math
 import random
+import re
+import unicodedata
 from dataclasses import dataclass
+from functools import cached_property
+from itertools import groupby
 from pathlib import Path
 
-from core import media, parallel, settings, tags
-from core.errors import MultitoolError
+from core import media, parallel, playlist, settings, tags
+from core.errors import Cancelled, MultitoolError
 
 from . import texts
 from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MAX_OWN, MIN_BANDS, MIN_FREQ, check_name
@@ -31,6 +35,25 @@ class PlayerTrack:
     length: float | None = None     # seconds; None when the file does not say
     has_cover: bool = False
     folder: Path | None = None      # the folder it was added through (the list shows that folder as one row)
+    problem: str = ''               # why it could not be played ('': nothing known to be wrong)
+
+    @cached_property
+    def find_text(self) -> str:
+        """What the Find box looks in: title, artist, album and file name, without accents or capitals."""
+        return folded('\n'.join((self.title, self.artist, self.album, self.path.name)))
+
+
+_ACCENTS = re.compile(r'[\u0300-\u036f]')     # what NFKD splits off a letter
+# Letters that are not a plain letter plus an accent, and the apostrophes and dashes nobody types
+_ALIKE = str.maketrans({'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'æ': 'ae', 'œ': 'oe', 'ı': 'i',
+                        '’': "'", '‘': "'", 'ʼ': "'", '“': '"', '”': '"', '–': '-', '—': '-'})
+
+
+def folded(text: str) -> str:
+    """The text for finding: "Beyoncé", "BEYONCE" and "beyonce" are the same."""
+    if text.isascii():
+        return text.lower()
+    return _ACCENTS.sub('', unicodedata.normalize('NFKD', text)).casefold().translate(_ALIKE)
 
 
 def load_track(path, cancel=None) -> PlayerTrack:
@@ -193,17 +216,35 @@ def save_custom_presets(presets) -> None:
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:
-    """Songs for files and folders (media files inside folders, recursively), in the order given; a song
+    """Songs for files, folders (media files inside folders, recursively) and playlists, in the order given; a song
     found inside a folder remembers that folder (``folder``). Returns the songs and plain-language notes
     about what could not be added."""
-    folder_of = {}
-    files, notes = media.collect(paths, folder_of=folder_of)
+    files, folders, notes = [], [], []      # ``folders``: the folder each file was found in, or None
+    for is_list, group in groupby(paths, lambda path: playlist.is_playlist(path) and not Path(path).is_dir()):
+        if is_list:
+            for path in group:
+                try:
+                    listed = playlist.read(path, cancel)
+                except Cancelled:
+                    raise
+                except MultitoolError as error:
+                    notes.append(str(error))
+                    continue
+                files += listed.files       # (a song that is in the playlist twice plays twice)
+                folders += [None] * len(listed.files)
+                notes += listed.notes(Path(path).name)
+        else:
+            folder_of = {}
+            found, missing = media.collect(group, folder_of=folder_of)
+            files += found
+            folders += [folder_of.get(path) for path in found]
+            notes += missing
     outcomes = parallel.run_all(lambda _i, path: load_track(path, cancel), files,
                                 workers=parallel.file_workers(), cancel=cancel)
     tracks = []
-    for path, outcome in zip(files, outcomes):
+    for path, folder, outcome in zip(files, folders, outcomes):
         if isinstance(outcome, PlayerTrack):
-            outcome.folder = folder_of.get(path)
+            outcome.folder = folder
             tracks.append(outcome)
         elif isinstance(outcome, MultitoolError):
             notes.append(texts.NOTE_CANNOT_PLAY.format(name=path.name, reason=str(outcome).splitlines()[0][:120]))
@@ -254,6 +295,8 @@ class Queue:
         self._gap: tuple[PlayerTrack | None, PlayerTrack | None] = (None, None)   # around a removed current song
         self.shuffle = False
         self.repeat = REPEAT_OFF
+        self._round = None          # the next shuffled round once ``upcoming`` has looked into it (see there)
+        self.finished = False       # the last song has ended and nothing was picked since (see ``resume``)
 
     # --- reading -------------------------------------------------------------------------------
     def __len__(self) -> int:
@@ -290,6 +333,13 @@ class Queue:
         if self.shuffle:
             self._scatter(tracks)
 
+    def put_first(self, tracks) -> None:
+        """Put songs before all the others (the last list coming back a moment after new songs were added)."""
+        tracks = list(tracks)
+        self._tracks[:0] = tracks
+        if self.shuffle:
+            self._scatter(tracks)
+
     def play_next(self, tracks) -> None:
         """Insert songs right after the one playing (or at the start) in the list. The first of them plays next; with
         shuffle on the others join the songs still to come at random places (v.8.7.2; before, they came next in list
@@ -303,6 +353,52 @@ class Queue:
             at = 0 if here is None else here + 1
             self._shuffled.insert(at, tracks[0])
             self._scatter(tracks[1:], after=tracks[0])
+
+    def bring_next(self, tracks) -> None:
+        """Songs already in the list play right after the current one, in this order. With shuffle on only the shuffled
+        order changes; the list stays as it is."""
+        tracks = [t for t in tracks if t is not self._current]
+        if not tracks:
+            return
+        chosen = {id(t) for t in tracks}
+        order = self._shuffled if self.shuffle else self._tracks
+        before, after = self._gap
+        if self._current is not None:
+            at = self._index(self._current, order) + 1
+        elif after is not None:                 # the playing song was removed: Next goes on with this one
+            at = self._index(after, order)
+        else:
+            at = self._index(before, order) + 1 if before is not None else 0
+        order[:] = ([t for t in order[:at] if id(t) not in chosen] + tracks
+                    + [t for t in order[at:] if id(t) not in chosen])
+        if self._current is None:
+            self._gap = (before, tracks[0])
+
+    def reorder(self, tracks) -> None:
+        """Give the list this order (the same songs). The shuffled order stays as it is."""
+        tracks = list(tracks)
+        if len(tracks) != len(self._tracks) or {id(t) for t in tracks} != {id(t) for t in self._tracks}:
+            raise ValueError('reorder needs exactly the songs in the list')
+        self._tracks = tracks
+
+    def put_back(self, before, gone) -> None:
+        """Undo a removal: ``gone`` come back, each after the song it followed in ``before`` (the list as it was) that is
+        still there, so whatever changed since then stays."""
+        gone_ids, here = {id(t) for t in gone}, {id(t) for t in self._tracks}
+        after, mark = {}, None                  # the song in the list -> the ones that belong after it
+        for track in before:
+            if id(track) in here:
+                mark = id(track)
+            elif id(track) in gone_ids:
+                after.setdefault(mark, []).append(track)
+        back = [t for group in after.values() for t in group]
+        tracks = after.get(None, [])
+        for track in self._tracks:
+            tracks.append(track)
+            tracks += after.get(id(track), [])
+        self._tracks = tracks
+        if self.shuffle:
+            self._scatter(back)
 
     def remove(self, indexes) -> bool:
         """Remove the songs at these list positions. Returns True if the playing song was one of them:
@@ -324,15 +420,17 @@ class Queue:
     def move(self, indexes, to: int) -> list[int]:
         """Move the songs at these positions so they sit together before position ``to`` (counted
         before the move; ``len`` = the end). Returns their new positions. Play order is unchanged."""
-        rows = sorted({i for i in indexes if 0 <= i < len(self._tracks)})
+        chosen = {i for i in indexes if 0 <= i < len(self._tracks)}
+        rows = sorted(chosen)
         moving = [self._tracks[i] for i in rows]
         to = max(0, min(to, len(self._tracks))) - sum(1 for i in rows if i < to)
-        rest = [t for i, t in enumerate(self._tracks) if i not in rows]
+        rest = [t for i, t in enumerate(self._tracks) if i not in chosen]
         self._tracks = rest[:to] + moving + rest[to:]
         return list(range(to, to + len(moving)))
 
     def clear(self) -> None:
         self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
+        self.finished = False
 
     def add_to_group(self, group, new, key) -> None:
         """Songs that belong with ``group`` (songs opened together from Explorer that arrived in parts, V5.3): put them
@@ -361,14 +459,14 @@ class Queue:
         """Shuffle on: a new random order with the playing song first. Off: the list order again."""
         self.shuffle = bool(on)
         if self.shuffle:
-            self._reshuffle(first=self._current)
+            self._shuffled = self._random_order(first=self._current)
 
     def set_repeat(self, mode: str) -> None:
         if mode not in REPEAT_MODES:
             raise ValueError(f'unknown repeat mode {mode!r}')
         self.repeat = mode
 
-    def _reshuffle(self, first=None, avoid=None):
+    def _random_order(self, first=None, avoid=None) -> list[PlayerTrack]:
         """A new random order (``first`` at its start). ``avoid``: the song that just played (a repeat-all round):
         it never comes first again. Of the orders tried, the first one without a list step is kept (else the one
         with the fewest)."""
@@ -385,7 +483,7 @@ class Queue:
                 best, fewest = list(rest), steps
             if not steps:
                 break
-        self._shuffled = ([first] if first is not None else []) + best
+        return ([first] if first is not None else []) + best
 
     def _positions(self) -> dict[int, int]:
         return {id(t): i for i, t in enumerate(self._tracks)}
@@ -418,9 +516,9 @@ class Queue:
     def select(self, index: int) -> PlayerTrack:
         """The user picked a song (double-click). With shuffle on, a new round starts from it."""
         track = self._tracks[index]
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         if self.shuffle:
-            self._reshuffle(first=track)
+            self._shuffled = self._random_order(first=track)
         return track
 
     def next(self) -> int | None:
@@ -444,9 +542,32 @@ class Queue:
         """Past the last song: start again with repeat all; otherwise None (the playing song stays current)."""
         if self.repeat != REPEAT_ALL:
             return None
+        return self._new_round()
+
+    def _new_round(self) -> int:
         if self.shuffle:
-            self._reshuffle(avoid=self._current)
+            self._shuffled = self._next_round()
+            self._round = None
         return self._set(self.play_order()[0])
+
+    def _next_round(self) -> list[PlayerTrack]:
+        """The shuffled order of the round after this one. Asked again with the same list and playing song, the same
+        order comes back, so the song ``upcoming`` named really is the next one."""
+        if self._round is None or self._round[0] is not self._current or self._round[1] != self._tracks:
+            self._round = (self._current, list(self._tracks), self._random_order(avoid=self._current))
+        return list(self._round[2])
+
+    def upcoming(self) -> PlayerTrack | None:
+        """The song ``song_ended`` would go to as things are now, without going there; None at the end."""
+        if self._current is None or self.repeat == REPEAT_ONE:
+            return self._current
+        order = self._shuffled if self.shuffle else self._tracks
+        here = self._index(self._current, order)
+        if here + 1 < len(order):
+            return order[here + 1]
+        if self.repeat != REPEAT_ALL:
+            return None
+        return self._next_round()[0] if self.shuffle else order[0]
 
     def previous(self) -> int | None:
         """Go to the song before (the Previous button). Returns its list position, or None at the
@@ -465,8 +586,18 @@ class Queue:
         """The playing song reached its end: what plays now (the same song with repeat one)."""
         if self.repeat == REPEAT_ONE and self._current is not None:
             return self.current_index
-        return self.next()
+        index = self.next()
+        self.finished = index is None
+        return index
+
+    def resume(self) -> int | None:
+        """Play was pressed while nothing plays: the current song, but once the list has ended the first song added
+        after it, or else the whole play order again. Returns its list position (None: the list is empty)."""
+        if self._current is not None and not self.finished:
+            return self.current_index
+        index = self.next()
+        return index if index is not None or not self._tracks else self._new_round()
 
     def _set(self, track) -> int | None:
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         return self._index(track)

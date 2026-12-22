@@ -54,6 +54,8 @@ def test_each_preset_shows_only_the_controls_that_apply(qtbot, convert):
     choose(convert.preset, 'WAV / PCM')
     assert shown(convert) == {'preset', 'bits', 'rate', 'channels'}
     choose(convert.preset, 'MP3')
+    assert shown(convert) == {'preset', 'mode', 'amount', 'rate', 'channels'}      # v.8.10.0: starts at 320 kbps
+    choose(convert.mode, converter_logic.DEFAULT)
     assert shown(convert) == {'preset', 'mode', 'rate', 'channels'}          # the encoder default needs no number
     choose(convert.mode, converter_logic.BITRATE_MODE)
     assert shown(convert) == {'preset', 'mode', 'amount', 'rate', 'channels'}
@@ -117,6 +119,21 @@ def test_output_folder_checks(tmp_path):
     new = tmp_path / 'New output' / 'Inside'
     assert safety.check_output_folder(str(new) + os.sep) == (new, '')           # made when first used
     assert not new.exists()
+
+
+def test_output_folder_problems_are_in_the_apps_language(tmp_path, monkeypatch):
+    from core import language
+    afile = tmp_path / 'notes.txt'
+    afile.write_bytes(b'x')
+    try:
+        language.use(language.SPANISH)
+        assert safety.check_output_folder('')[1].startswith('Escribe una carpeta')
+        assert safety.check_output_folder('Music/Out')[1].startswith('Escribe la ruta completa')
+        assert safety.check_output_folder(str(afile))[1] == '“notes.txt” es un archivo, no una carpeta.'
+        monkeypatch.setattr(safety.os, 'access', lambda *a, **k: False)
+        assert safety.check_output_folder(str(tmp_path / 'New'))[1].startswith('Esta app no tiene permiso')
+    finally:
+        language.use(language.ENGLISH)
 
 
 def test_a_typed_folder_is_checked_and_the_change_explained(qtbot, window, isolated_settings, tmp_path):

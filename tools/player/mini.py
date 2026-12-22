@@ -5,7 +5,7 @@ It is only a second face of the Player page (``PlayerTab``): every control calls
 redraws itself from the page's ``shown`` and ``position_shown`` signals, so the two never disagree. It is built the
 first time it is opened (nothing at start-up) and then kept, hidden, until the app closes.
 
-It is a window of its own, without a parent, so it stays while the main window is minimised or hidden in the tray.
+It is a window of its own, without a parent, so it stays while the main window is minimized or hidden in the tray.
 ``Qt.Tool`` keeps it off the taskbar and the Dock; on a Mac a tool window would hide whenever another app is in front,
 which ``WA_MacAlwaysShowToolWindow`` turns off. Where it was is remembered (the Player option ``mini_pos``).
 
@@ -84,15 +84,17 @@ class MiniPlayer(CompactPlayer):
         seek.addWidget(self.total_label)
         outer.addLayout(seek)
 
-        add_shortcut(self, 'Space', tab.toggle_play)
-        add_shortcut(self, 'Left', lambda: tab.skip(-SKIP_SECONDS))
-        add_shortcut(self, 'Right', lambda: tab.skip(SKIP_SECONDS))
-        add_shortcut(self, 'Ctrl+Left', tab.previous)
-        add_shortcut(self, 'Ctrl+Right', tab.next)
-        add_shortcut(self, 'Up', lambda: self.volume_slider.setValue(self.volume_slider.value() + VOLUME_STEP))
-        add_shortcut(self, 'Down', lambda: self.volume_slider.setValue(self.volume_slider.value() - VOLUME_STEP))
-        add_shortcut(self, 'Escape', self.close)
-        add_shortcut(self, tab.MINI_KEYS, self.close)
+        add_shortcut(self, 'Space', tab.toggle_play, what=T.KEY_PLAY)
+        add_shortcut(self, 'Left', lambda: tab.skip(-SKIP_SECONDS), what=T.KEY_BACK.format(seconds=SKIP_SECONDS))
+        add_shortcut(self, 'Right', lambda: tab.skip(SKIP_SECONDS), what=T.KEY_FORWARD.format(seconds=SKIP_SECONDS))
+        add_shortcut(self, 'Ctrl+Left', tab.previous, what=T.PREVIOUS)
+        add_shortcut(self, 'Ctrl+Right', tab.next, what=T.NEXT)
+        add_shortcut(self, 'Up', lambda: self.volume_slider.setValue(self.volume_slider.value() + VOLUME_STEP),
+                     what=T.KEY_LOUDER)
+        add_shortcut(self, 'Down', lambda: self.volume_slider.setValue(self.volume_slider.value() - VOLUME_STEP),
+                     what=T.KEY_QUIETER)
+        add_shortcut(self, 'Escape', self.close, what=T.CLOSE)
+        add_shortcut(self, tab.MINI_KEYS, self.close, what=T.CLOSE)
         self.previous_button.setToolTip(self._tip(T.PREVIOUS, 'Ctrl+Left'))
         self.next_button.setToolTip(self._tip(T.NEXT, 'Ctrl+Right'))
         self.full_button.setToolTip(self._tip(T.FULL_WINDOW, tab.MINI_KEYS))
@@ -148,7 +150,7 @@ class MiniPlayer(CompactPlayer):
         self.total_label.setText(logic.time_text(track.length) if track else '')
         if track is None:
             self.elapsed_label.setText('0:00')
-        self.play_button.setToolTip(self._tip(self.play_button.accessibleName(), 'Space'))
+        self.play_button.setToolTip(self._tip(self.play_button.accessibleName(), shortcut_text('Space')))
 
     def _position(self, seconds):
         super()._position(seconds)
