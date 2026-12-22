@@ -5,15 +5,20 @@ import threading
 from dataclasses import dataclass
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
+from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+                               QSizePolicy, QVBoxLayout)
 
 from core import safety
 from core.album_form import CoverPicker
+from core.flow import FlowRow
 from core.toolkit import Context
 from core.widgets import button, label
 
 from . import logic, texts
 from .rename_ui import pattern_box
+
+
+COVER_SIZE = 88             # px: smaller than in Download's album window, so more songs are in sight
 
 
 @dataclass
@@ -30,6 +35,37 @@ def track_text(track: logic.Track) -> str:
     title = (track.current.get('title') or '').strip() or track.path.stem
     artist = (track.current.get('artist') or '').strip()
     return title + (f' — {artist}' if artist else '')
+
+
+class PathLine(QLabel):
+    """One line with a path in it: when there is no room, the middle of the path goes, never its folder's name at the end
+    (a wrapped path broke after "C:"). ``text()`` and the tooltip have all of it."""
+
+    def __init__(self):
+        super().__init__()
+        self.setProperty('role', 'dim')
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self._parts = ('', '', '')
+
+    def say(self, words: str, path, after: str = ''):
+        """``words`` holds ``{path}``."""
+        before, rest = words.split('{path}')
+        self._parts = (before, str(path), rest + after)
+        self.setToolTip(str(path))
+        self.setAccessibleName(self.text())
+        self._fit()
+
+    def text(self) -> str:
+        return ''.join(self._parts)
+
+    def resizeEvent(self, event):       # noqa: N802 (Qt's name)
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self):
+        before, path, after = self._parts
+        room = self.width() - self.fontMetrics().horizontalAdvance(before + after) - 4
+        self.setText(before + self.fontMetrics().elidedText(path, Qt.TextElideMode.ElideMiddle, max(60, room)) + after)
 
 
 class _FactsRelay(QObject):
@@ -57,7 +93,7 @@ class ExportDialog(QDialog):
         self.name.setPlaceholderText(texts.NAME_PLACEHOLDER)
         self.name.textChanged.connect(lambda _text: self._update())
         layout.addWidget(self.name)
-        self.where = label('', 'dim', wrap=True)
+        self.where = PathLine()
         layout.addWidget(self.where)
         self.album_note = label('', 'dim', wrap=True)
         layout.addWidget(self.album_note)
@@ -89,33 +125,30 @@ class ExportDialog(QDialog):
         self.tracks.itemChanged.connect(lambda _item: self._update())
         layout.addWidget(self.tracks, 1)
 
-        self.cover_picker = CoverPicker(texts.COVER_OPTIONAL, texts.COVER_NOTES[target.key], square=target.key == 'spotify')
+        self.cover_picker = CoverPicker(texts.COVER_OPTIONAL, texts.COVER_NOTES[target.key],
+                                        square=target.key == 'spotify', size=COVER_SIZE)
         layout.addWidget(self.cover_picker)
         self.square = QCheckBox(texts.SQUARE_COVERS)
         self.square.setToolTip(texts.SQUARE_COVERS_TIP)
         self.square.toggled.connect(lambda on: self.cover_picker.set_square(on, None))
         self.square.setVisible(target.key == 'apple')               # Spotify's covers are always square
         self.square.setChecked(square and target.key == 'apple')
-        layout.addWidget(self.square)
 
         self.explicit = QCheckBox(texts.MARK_EXPLICIT)
         self.explicit.setChecked(explicit)
         self.explicit.setToolTip(texts.EXPLICIT_TIPS[target.key])
-        layout.addWidget(self.explicit)
-        layout.addWidget(label(texts.EXPLICIT_TIPS[target.key], 'dim', wrap=True))
-
-        naming = QHBoxLayout()
-        naming.setSpacing(8)
+        # Every choice on one line where there is room; the tooltips explain them.
+        choices = FlowRow(spacing=12)
         self.name_files = QCheckBox(texts.NAME_FROM_TAGS)
         self.name_files.setToolTip(texts.NAME_FROM_TAGS_TIP)
         self.name_files.setChecked(bool(names))
         self.pattern = pattern_box(names or pattern)
         self.pattern.setEnabled(bool(names))
         self.name_files.toggled.connect(self.pattern.setEnabled)
-        naming.addWidget(self.name_files)
-        naming.addWidget(self.pattern)
-        naming.addStretch(1)
-        layout.addLayout(naming)
+        for widget in (self.explicit, self.square, self.name_files, self.pattern):
+            choices.addWidget(widget)
+        layout.addLayout(choices)
+        layout.addWidget(label(texts.EXPLICIT_NOTES[target.key], 'dim', wrap=True))
 
         # Before anything is written: which files keep their audio as it is, and which tags are not carried over.
         self.preview = label(texts.CHECKING_FILES, 'dim', wrap=True)
@@ -126,7 +159,8 @@ class ExportDialog(QDialog):
         layout.addWidget(self.save_note)
 
         bottom = QHBoxLayout()
-        bottom.addWidget(label(texts.FORMAT_LINE.format(format=texts.FORMATS[target.key]), 'dim', wrap=True), 1)
+        self.hint = label('', 'dim', wrap=True)              # the format, or what is still missing before Export wakes up
+        bottom.addWidget(self.hint, 1)
         bottom.addWidget(button(texts.CANCEL, self.reject, 'ghost'))
         self.ok_button = button(texts.EXPORT_BUTTON.format(target=target.name), self.accept, 'primary')
         self.ok_button.setDefault(True)
@@ -175,12 +209,10 @@ class ExportDialog(QDialog):
         parent = guard.root / self.target.subfolder
         if name:
             free = guard.free_name(parent, name)
-            text = texts.SAVED_IN.format(path=parent / free)
-            if free != safety.safe_filename(name, 'Untitled'):
-                text += texts.SAVED_IN_EXISTS.format(name=name)
-            self.where.setText(text)
+            taken = free != safety.safe_filename(name, 'Untitled')
+            self.where.say(texts.SAVED_IN, parent / free, texts.SAVED_IN_EXISTS.format(name=name) if taken else '')
         else:
-            self.where.setText(texts.EVERY_EXPORT.format(parent=parent))
+            self.where.say(texts.EVERY_EXPORT, parent)
         blank = sum(not (t.current.get('album') or '').strip() for t in chosen)
         self.album_note.setText(texts.NO_ALBUM_TAG.format(count=blank) if blank and name else '')
         self.album_note.setVisible(bool(blank and name))
@@ -194,6 +226,9 @@ class ExportDialog(QDialog):
         self.ok_button.setText(texts.SAVE_AND_EXPORT if unsaved
                                else texts.EXPORT_BUTTON.format(target=self.target.name))
         self.ok_button.setEnabled(bool(name) and bool(chosen))
+        self.hint.setText(texts.TYPE_A_NAME if not name else texts.TICK_A_SONG if not chosen
+                          else texts.FORMATS_SHORT[self.target.key])
+        self.hint.setToolTip(texts.FORMAT_LINE.format(format=texts.FORMATS[self.target.key]))
 
     def choice(self) -> ExportChoice:
         return ExportChoice(self.name.text().strip(), self.selected_tracks(), self.cover_picker.cover,

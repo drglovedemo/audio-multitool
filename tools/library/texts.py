@@ -452,8 +452,8 @@ FORMAT_LINE = 'Format: {format}'
 EXPORT_BUTTON = 'Export for {target}'
 SAVE_AND_EXPORT = 'Save edits and export'
 SAVED_IN = 'Saved in a new folder: {path}'
-SAVED_IN_EXISTS = '  (“{name}” already exists, so a new folder is made next to it)'
-EVERY_EXPORT = 'Every export gets its own new folder in {parent}'
+SAVED_IN_EXISTS = '  (“{name}” already exists)'
+EVERY_EXPORT = 'Every export gets its own new folder in {path}'
 NO_ALBUM_TAG = Plural('{count} song has no Album tag: it gets this name as its album.',
                       '{count} songs have no Album tag: they get this name as their album.')
 _TICKED_REST = ('(into “{folder}”, or the app’s own copy) when you export; unticked tracks are not saved. Cancel '
@@ -464,6 +464,11 @@ FORMATS = {
     'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
     'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
 }
+FORMATS_SHORT = {'apple': 'AAC 256 kbps (.m4a)', 'spotify': 'MP3 320 kbps'}
+TYPE_A_NAME = 'Type a folder name to export.'
+TICK_A_SONG = 'Tick at least one song to export.'
+EXPLICIT_NOTES = {'apple': 'Explicit: unticked, each song keeps its own. Apple Music shows the E badge.',
+                  'spotify': 'Explicit: unticked, each song keeps its own. Spotify shows no E badge for local files.'}
 COVER_NOTES = {
     'apple': 'Embedded in every exported song. Without one, each song keeps its own cover.',
     'spotify': 'Embedded in every exported song, cropped to a centred square of at most 1000 px. '

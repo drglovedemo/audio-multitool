@@ -18,14 +18,15 @@ class CoverPicker(QFrame):
     """A card with a cover preview and Choose / Remove buttons. ``cover`` is the image's bytes, or None.
 
     ``square=True`` (Spotify export): the preview shows the centred square the export will crop to, and says so
-    (``limit``: the largest side it writes, None for any; ``set_square`` changes both later).
+    (``limit``: the largest side it writes, None for any; ``set_square`` changes both later). ``size``: the preview's
+    height and width in pixels.
     A file that cannot be read or is not an image is refused with a message, and the preview keeps showing the cover
     that is still chosen (UX-19), so what you see is always what is used."""
 
     changed = Signal()
 
     def __init__(self, title: str, note: str, parent=None, *, square: bool = False,
-                 limit: int | None = SQUARE_MAX):
+                 limit: int | None = SQUARE_MAX, size: int = COVER_SIZE):
         super().__init__(parent)
         self.cover: bytes | None = None
         self.square, self.limit = square, limit
@@ -36,7 +37,8 @@ class CoverPicker(QFrame):
         self.preview = QLabel(texts.NO_COVER)
         self.preview.setAccessibleName(texts.NO_COVER_NAME.format(title=title))
         self.title = title
-        self.preview.setFixedSize(COVER_SIZE, COVER_SIZE)
+        self.size_shown = size
+        self.preview.setFixedSize(size, size)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         row.addWidget(self.preview)
         side = QVBoxLayout()
@@ -102,7 +104,7 @@ class CoverPicker(QFrame):
                        else texts.COVER_CROPPED_END))
         elif self.square and self.limit and side > self.limit:
             crop = texts.COVER_MADE.format(limit=self.limit, width=width, height=height)
-        self.preview.setPixmap(shown.scaled(COVER_SIZE, COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
+        self.preview.setPixmap(shown.scaled(self.size_shown, self.size_shown, Qt.AspectRatioMode.KeepAspectRatio,
                                             Qt.TransformationMode.SmoothTransformation))
         self.preview.setToolTip(f'{width}×{height}')
         self.preview.setAccessibleName(texts.COVER_CHOSEN_NAME.format(title=self.title, width=width, height=height)

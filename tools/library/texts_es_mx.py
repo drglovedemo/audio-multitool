@@ -475,8 +475,8 @@ FORMAT_LINE = 'Formato: {format}'
 EXPORT_BUTTON = 'Exportar para {target}'
 SAVE_AND_EXPORT = 'Guardar ediciones y exportar'
 SAVED_IN = 'Se guardará en una carpeta nueva: {path}'
-SAVED_IN_EXISTS = '  (“{name}” ya existe, así que se crea una carpeta nueva junto a ella)'
-EVERY_EXPORT = 'Cada exportación tiene su propia carpeta nueva en {parent}'
+SAVED_IN_EXISTS = '  (“{name}” ya existe)'
+EVERY_EXPORT = 'Cada exportación tiene su propia carpeta nueva en {path}'
 NO_ALBUM_TAG = Plural('{count} canción no tiene etiqueta de álbum: recibe este nombre como álbum.',
                       '{count} canciones no tienen etiqueta de álbum: reciben este nombre como álbum.')
 _TICKED_REST = ('(en “{folder}”, o en la copia propia de la app) al exportar; las canciones sin marcar no se '
@@ -488,6 +488,12 @@ FORMATS = {
     'spotify': 'MP3 de 320 kbps, etiquetas ID3v2.3, una portada cuadrada (los archivos MP3 se copian sin '
                'recodificar)',
 }
+FORMATS_SHORT = {'apple': 'AAC de 256 kbps (.m4a)', 'spotify': 'MP3 de 320 kbps'}
+TYPE_A_NAME = 'Escribe un nombre de carpeta para exportar.'
+TICK_A_SONG = 'Marca al menos una canción para exportar.'
+EXPLICIT_NOTES = {'apple': 'Explícito: sin marcar, cada canción conserva el suyo. Apple Music muestra la insignia E.',
+                  'spotify': 'Explícito: sin marcar, cada canción conserva el suyo. Spotify no muestra la insignia E en '
+                             'archivos locales.'}
 COVER_NOTES = {
     'apple': 'Se incrusta en cada canción exportada. Sin portada, cada canción conserva la suya.',
     'spotify': 'Se incrusta en cada canción exportada, recortada a un cuadrado central de máximo 1000 px. '
