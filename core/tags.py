@@ -12,6 +12,9 @@ callers copy the source into a workspace first, then edit the copy.
 from __future__ import annotations
 
 import base64
+import functools
+import io
+import math
 import os
 import re
 import struct
@@ -19,9 +22,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import mutagen
-from mutagen import aac, aiff, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
+from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
+from mutagen._util import resize_bytes
 
-from .errors import TagError
+from . import media, texts
+from .errors import MultitoolError, TagError, file_problem
 from .safety import OutputGuard
 
 FIELDS = [
@@ -73,6 +78,11 @@ ASF_KEYS = {'title': 'Title', 'artist': 'Author', 'album': 'WM/AlbumTitle', 'alb
             'track': 'WM/TrackNumber', 'disc': 'WM/PartOfSet', 'date': 'WM/Year', 'genre': 'WM/Genre',
             'comment': 'Description'}
 
+# APEv2: a second tag at the end of some older MP3s (mp3gain writes one too)
+APE_KEYS = {'title': ['Title'], 'artist': ['Artist'], 'album': ['Album'],
+            'album_artist': ['Album Artist', 'AlbumArtist'], 'track': ['Track'], 'disc': ['Disc', 'Discnumber'],
+            'date': ['Year', 'Date'], 'genre': ['Genre'], 'comment': ['Comment']}
+
 # RIFF INFO chunk ids (some WAV files carry tags here instead of, or as well as, ID3)
 RIFF_INFO = {b'INAM': 'title', b'IART': 'artist', b'IPRD': 'album', b'ICRD': 'date', b'IGNR': 'genre',
              b'ICMT': 'comment', b'ITRK': 'track', b'IPRT': 'track'}
@@ -102,7 +112,7 @@ def image_mime(data: bytes) -> str:
         return 'image/jpeg'
     if data[:8] == b'\x89PNG\r\n\x1a\n':
         return 'image/png'
-    raise TagError('Cover art must be a JPEG or PNG image.')
+    raise TagError(texts.TAGS_COVER_TYPE)
 
 
 def split_number(value: str) -> tuple[int, int]:
@@ -118,7 +128,7 @@ def split_number(value: str) -> tuple[int, int]:
             return (int(parts[0]) if parts[0] else 0), int(parts[1])
     except ValueError:
         pass
-    raise TagError(f'Track/disc must look like 3 or 3/12, not {value!r}.')
+    raise TagError(texts.TAGS_NUMBER_FORM.format(value=value))
 
 
 _ID3_DATE = re.compile(r'\d{4}(-\d{2}(-\d{2}([T ]\d{2}(:\d{2}(:\d{2})?)?)?)?)?')
@@ -134,7 +144,7 @@ def id3_date(value: str) -> str:
     year = re.match(r'\s*(\d{4})', value)
     if year:
         return year[1]
-    raise TagError(f'Year must look like 2024 or 2024-05-31, not {value!r}.')
+    raise TagError(texts.TAGS_YEAR_FORM.format(value=value))
 
 
 def join_number(number: int, total: int) -> str:
@@ -143,14 +153,39 @@ def join_number(number: int, total: int) -> str:
     return f'{number}/{total}' if total else str(number)
 
 
+def _damage_explained(read):
+    """A damaged file makes mutagen raise anything (KeyError, struct.error…): it becomes a TagError naming the file, so
+    one bad file never stops a whole folder (v.8.10.0)."""
+    @functools.wraps(read)
+    def wrapped(path, *args, **kwargs):
+        try:
+            return read(path, *args, **kwargs)
+        except MultitoolError:
+            raise
+        except Exception as error:
+            problem = file_problem(error) if isinstance(error, OSError) else None
+            raise problem or TagError(texts.TAGS_UNREADABLE.format(
+                name=Path(path).name, reason=f'{type(error).__name__}: {error}')) from error
+    return wrapped
+
+
+_BY_CONTENT = {'mp3': mp3.MP3, 'aac': aac.AAC, 'flac': flac.FLAC, 'wav': wave.WAVE, 'aiff': aiff.AIFF,
+               'mp4': mp4.MP4, 'wma': asf.ASF,
+               'ogg': functools.partial(mutagen.File, options=[oggvorbis.OggVorbis, oggopus.OggOpus, oggflac.OggFLAC])}
+
+
+@_damage_explained
 def _open(path: Path):
     try:
-        # Raw AAC with an ID3 tag in front would be mistaken for MP3 by auto-detection.
-        audio = aac.AAC(path) if path.suffix.lower() == '.aac' else mutagen.File(path)
+        # What the file really is decides, not its name (an M4A named .mp3 is common in downloads, v.8.10.0). Without
+        # a clear answer the name does: raw AAC with an ID3 tag in front would be mistaken for MP3 by auto-detection.
+        reader = _BY_CONTENT.get(media.container(path)) or (
+            aac.AAC if path.suffix.lower() == '.aac' else mutagen.File)
+        audio = reader(path)
     except mutagen.MutagenError as error:
-        raise TagError(f'Cannot read tags of {path.name}: {error}') from error
+        raise TagError(texts.TAGS_UNREADABLE.format(name=path.name, reason=error)) from error
     if audio is None:
-        raise TagError(f'{path.name} is not a supported audio file.')
+        raise TagError(texts.TAGS_NOT_AUDIO.format(name=path.name))
     return audio
 
 
@@ -186,24 +221,52 @@ def _id3_of(audio, path: Path):
 AIFF_TEXT = {b'NAME': 'title', b'AUTH': 'artist', b'ANNO': 'comment'}
 
 
-def _iff_chunks(data: bytes):
-    """Top-level chunks of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file."""
-    if data[:4] == b'RIFF' and data[8:12] == b'WAVE':
+def _splice(handle, start: int, end: int, new: bytes):
+    """Replace the bytes start..end of an open file, moving the rest without reading it all into memory."""
+    resize_bytes(handle, end - start, len(new), start)
+    handle.seek(start)
+    handle.write(new)
+
+
+def _iff_chunks(handle):
+    """(byte order, top-level chunks, file length) of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file; the
+    order is None for anything else. A chunk is (id, start, end, whole); only the headers are read. In a recording that
+    was cut off the last chunk claims more than the file has: it ends where the file ends and is not whole."""
+    length = os.fstat(handle.fileno()).st_size
+    handle.seek(0)
+    head = handle.read(12)
+    if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
         order = '<I'
-    elif data[:4] == b'FORM' and data[8:12] in (b'AIFF', b'AIFC'):
+    elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
         order = '>I'
     else:
-        return None, []
+        return None, [], length
     chunks, pos = [], 12
-    while pos + 8 <= len(data):
-        cid = data[pos:pos + 4]
-        size = struct.unpack(order, data[pos + 4:pos + 8])[0]
+    while pos + 8 <= length:
+        handle.seek(pos)
+        header = handle.read(8)
+        size = struct.unpack(order, header[4:])[0]
         end = pos + 8 + size
-        if end > len(data):
-            break
-        chunks.append((cid, pos, end + (size & 1)))
+        chunks.append((header[:4], pos, min(end + (size & 1), length), end <= length))
         pos = end + (size & 1)
-    return order, chunks
+    return order, chunks, length
+
+
+def _mend_cut_off(path: Path):
+    """Make the sizes in a cut-off WAV/AIFF copy say what is really there. Until then a tag written after the sound
+    counts as sound (v.8.10.0). The sound itself is not touched."""
+    with open(path, 'r+b') as handle:
+        order, chunks, length = _iff_chunks(handle)
+        if not chunks or chunks[-1][3] or chunks[-1][0] not in (b'data', b'SSND'):
+            return
+        start = chunks[-1][1]
+        handle.seek(start + 4)
+        handle.write(struct.pack(order, length - start - 8))
+        if length & 1:
+            handle.seek(length)
+            handle.write(b'\x00')
+        handle.seek(4)
+        handle.write(struct.pack(order, length + (length & 1) - 8))
 
 
 def _decode(raw: bytes) -> str:
@@ -214,12 +277,6 @@ def _decode(raw: bytes) -> str:
         except UnicodeDecodeError:
             continue
     return ''
-
-
-def _is_legacy(data: bytes, order: str, cid: bytes, start: int) -> bool:
-    if order == '<I':
-        return cid == b'LIST' and data[start + 8:start + 12] == b'INFO'
-    return cid in AIFF_TEXT
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
@@ -263,16 +320,106 @@ def read_legacy_text(path: Path) -> dict[str, str]:
     return {k: v for k, v in found.items() if v}
 
 
-def strip_legacy_text(path: Path) -> bool:
-    """Remove legacy text chunks from a WAV/AIFF copy. Returns True if any were removed."""
-    data = path.read_bytes()
-    order, chunks = _iff_chunks(data)
-    keep = [(cid, s, e) for cid, s, e in chunks if not _is_legacy(data, order, cid, s)]
-    if order is None or len(keep) == len(chunks):
+def _info_left(body: bytes, gone) -> bytes:
+    """The entries of a LIST/INFO chunk that stay: those ``gone(field, text)`` says no to (field None: not one of ours)."""
+    left, at = b'', 0
+    while at + 8 <= len(body):
+        size = struct.unpack('<I', body[at + 4:at + 8])[0]
+        entry = body[at:at + 8 + size + (size & 1)]
+        if not gone(RIFF_INFO.get(entry[:4]), _decode(entry[8:8 + size])):
+            left += entry + b'\x00' * (len(entry) & 1)
+        at += 8 + size + (size & 1)
+    return left
+
+
+def strip_legacy_text(path: Path, gone=lambda field, text: True) -> bool:
+    """Remove legacy text from a WAV/AIFF copy: all of it, or the entries ``gone`` says yes to. True if any was removed.
+    Everything else in the file stays, also what comes after a damaged chunk (v.8.10.0)."""
+    with open(path, 'r+b') as handle:
+        order, chunks, length = _iff_chunks(handle)
+        change = 0
+        for cid, start, end, whole in reversed(chunks):
+            handle.seek(start + 8)
+            if order == '<I' and cid == b'LIST' and whole and handle.read(4) == b'INFO':
+                body = handle.read(end - start - 12)
+                left = _info_left(body, gone)
+                new = b'LIST' + struct.pack('<I', len(left) + 4) + b'INFO' + left if left else b''
+            elif order == '>I' and cid in AIFF_TEXT and whole:
+                new = b'' if gone(AIFF_TEXT[cid], _decode(handle.read(end - start - 8))) else None
+            else:
+                continue
+            if new is not None and len(new) < end - start:
+                _splice(handle, start, end, new)
+                change += len(new) - (end - start)
+        if change:
+            handle.seek(4)
+            size = struct.unpack(order, handle.read(4))[0]
+            handle.seek(4)
+            handle.write(struct.pack(order, min(size, length - 8) + change))
+    return bool(change)
+
+
+def _fits_id3(key: str, value: str) -> bool:
+    """Whether ID3 can hold this old text (not a year like 'unknown', nor a genre it would read as a number code)."""
+    if key == 'genre':
+        return '; '.join(id3.TCON(encoding=3, text=[value]).genres) == value
+    try:
+        return key != 'date' or bool(id3_date(value))
+    except TagError:
         return False
-    body = data[8:12] + b''.join(data[s:e] for _, s, e in keep)
-    path.write_bytes(data[:4] + struct.pack(order, len(body)) + body)
-    return True
+
+
+# ---------- APEv2 tags in MP3 ----------
+
+def _read_ape(audio, path: Path):
+    """An MP3's APEv2 tag, or None (none there, or one that cannot be read)."""
+    region = media.ape_region(path) if isinstance(audio, mp3.MP3) else None
+    if region is None:
+        return None
+    with open(path, 'rb') as handle:
+        handle.seek(region[0])
+        try:
+            return apev2.APEv2(io.BytesIO(handle.read(region[1] - region[0])))
+        except Exception:               # damaged: left alone, the song itself is fine
+            return None
+
+
+def _ape_fields(ape) -> dict[str, str]:
+    """The app's fields found in an APEv2 tag; only used where the ID3 tag says nothing."""
+    found = {}
+    for key, names in APE_KEYS.items() if ape is not None else ():
+        for name in names:
+            if name in ape and isinstance(ape[name], apev2.APETextValue) and not found.get(key):
+                found[key] = _first_text(list(ape[name]))
+    return {key: value for key, value in found.items() if value}
+
+
+def _apply_ape(ape, changes: dict) -> bool:
+    """Edit the fields the APEv2 tag already has, so no player shows the old text; it gets no new ones."""
+    changed = False
+    for key, value in changes.items():
+        present = [name for name in APE_KEYS.get(key, ()) if name in ape]
+        for name in present:
+            stored = list(ape[name]) if isinstance(ape[name], apev2.APETextValue) else None
+            del ape[name]
+            if value and name == present[0]:
+                ape[name] = _values(key, value, stored)
+        changed = changed or bool(present)
+    return changed
+
+
+def _ape_contents(ape) -> dict:
+    return {key.lower(): (value.kind, value.value) for key, value in (ape or {}).items()}
+
+
+def _write_ape(path: Path, ape):
+    """Put the edited APEv2 tag in the place of the old one (None or an empty one removes it)."""
+    start, end = media.ape_region(path)
+    new = io.BytesIO()
+    if ape:
+        ape.save(new)
+    with open(path, 'r+b') as handle:
+        _splice(handle, start, end, new.getvalue())
 
 
 # ---------- ASF picture structure ----------
@@ -308,6 +455,13 @@ def _first_text(values) -> str:
     return '; '.join(unique)
 
 
+def _comment_frames(tags) -> tuple[list, list]:
+    """The frames shown as Comment: plain COMM frames, English first, and ffmpeg's own TXXX:comment (what yt-dlp's MP3s
+    have), which only counts without the others."""
+    plain = sorted((frame for frame in tags.getall('COMM') if frame.desc == ''), key=lambda f: f.lang != 'eng')
+    return plain, [frame for frame in tags.getall('TXXX') if frame.desc.lower() == 'comment']
+
+
 def _read_id3(tags, fields):
     if tags is None:
         return 0
@@ -319,10 +473,9 @@ def _read_id3(tags, fields):
             fields[key] = '; '.join(frame.genres)
         else:
             fields[key] = _first_text(frame.text)
-    comments = [f for f in tags.getall('COMM') if f.desc == '']
-    if comments:
-        comments.sort(key=lambda f: f.lang != 'eng')
-        fields['comment'] = _first_text(comments[0].text)
+    plain, ffmpeg = _comment_frames(tags)
+    for frame in plain[:1] + ffmpeg:
+        fields['comment'] = fields['comment'] or _first_text(frame.text)
     advisory = tags.getall('TXXX:' + ADVISORY)
     if advisory:
         fields['explicit'] = {'1': 'Explicit', '4': 'Explicit', '2': 'Clean'}.get(_first_text(advisory[0].text).strip(), '')
@@ -375,6 +528,7 @@ def _read_asf(tags, fields):
     return len(tags.get('WM/Picture', []))
 
 
+@_damage_explained
 def read_tags(path) -> TagInfo:
     path = Path(path)
     audio = _open(path)
@@ -386,9 +540,9 @@ def read_tags(path) -> TagInfo:
         covers = _read_id3(tags, fields)
         if tags is not None:
             version = tags.version[1]
-        if name in ('WAV', 'AIFF'):
-            for key, value in read_legacy_text(path).items():
-                fields[key] = fields[key] or value
+        older = read_legacy_text(path) if name in ('WAV', 'AIFF') else _ape_fields(_read_ape(audio, path))
+        for key, value in older.items():
+            fields[key] = fields[key] or value
     elif kind == 'mp4':
         covers = _read_mp4(audio.tags, fields)
     elif kind == 'vorbis':
@@ -408,6 +562,7 @@ def read_tags(path) -> TagInfo:
     )
 
 
+@_damage_explained
 def read_cover(path) -> tuple[bytes, str] | None:
     """The front cover (or the first picture) as (image bytes, mime type)."""
     path = Path(path)
@@ -498,6 +653,7 @@ def _other_name(key: str) -> str | None:
     return _OTHER_NAMES.get(lower, key)
 
 
+@_damage_explained
 def other_tags(path) -> list[str]:
     """Friendly names of the tags in a file that the app doesn't edit or export (lyrics, composer,
     ReplayGain…), each once, in alphabetical order. The ten FIELDS and the cover are not listed."""
@@ -513,7 +669,7 @@ def other_tags(path) -> list[str]:
             if frame_id in handled or (frame_id == 'COMM' and frame.desc == ''):
                 continue
             if frame_id in ('TXXX', 'COMM', 'WXXX'):
-                if frame.desc.upper() == ADVISORY:
+                if frame.desc.upper() == ADVISORY or (frame_id, frame.desc.lower()) == ('TXXX', 'comment'):
                     continue
                 keys.append(frame.desc or frame_id)
             elif frame_id.startswith('W'):
@@ -528,6 +684,9 @@ def other_tags(path) -> list[str]:
     elif kind == 'vorbis':
         handled = {name.lower() for names in (*VORBIS_KEYS.values(), *VORBIS_TOTALS.values())
                    for name in names} | {name.lower() for name in VORBIS_PICTURE_KEYS}
+        present = {key.lower() for key in (audio.tags or {}).keys()}
+        if 'comment' in present:                    # then DESCRIPTION is a tag of its own, not the comment
+            handled.discard('description')
         for key in (audio.tags or {}).keys():
             if key.lower() not in handled:
                 keys.append(key)
@@ -544,6 +703,88 @@ def other_tags(path) -> list[str]:
     return sorted(names, key=str.casefold)
 
 
+# ---------- nothing else may be lost (v.8.10.0) ----------
+
+# ID3 frames that have another name or form in the other version, so a conversion replaces them on purpose.
+_CONVERTED = {'TDRC', 'TYER', 'TDAT', 'TIME', 'TDOR', 'TORY', 'TIPL', 'TMCL', 'IPLS', 'TCON'}
+_ID3V22_NAMES = {'TDS': 'TDES', 'TCT': 'TCAT', 'TKW': 'TKWD', 'TID': 'TGID', 'WFD': 'WFED', 'PCS': 'PCST'}   # iTunes
+
+
+def _raw_id3(audio, path: Path, version: int):
+    """The file opened again with its ID3 frames exactly as stored: (audio, tags). mutagen's normal reading translates
+    them to ID3v2.4, and translating back to v2.3 deletes sort orders, mood, RVA2, release dates and more."""
+    options = {'translate': False, 'v2_version': version}
+    if isinstance(audio, aac.AAC):
+        return audio, id3.ID3(path, **options)
+    raw = type(audio)(path, **options)
+    return raw, raw.tags
+
+
+def _convert_id3(tags: id3.ID3, version: int):
+    """Turn the tag into ID3v2.3 or v2.4 without losing the frames mutagen would drop."""
+    stored = list(tags.values())
+    if version == 3:
+        tags.update_to_v23()
+    else:
+        tags.update_to_v24()
+    for frame in stored:
+        if frame.FrameID not in _CONVERTED and frame.HashKey not in tags:
+            tags.add(frame)
+    # Frames mutagen does not know can only be written back in the version they came from: keep them as private data.
+    old = tags._unknown_v2_version
+    if old != version:
+        for raw in tags.unknown_frames:
+            name = raw[:3 if old == 2 else 4].decode('ascii', 'replace')
+            body = bytes(raw[6 if old == 2 else 10:])
+            known = _ID3V22_NAMES.get(name) if old == 2 else None
+            tags.add(id3.Frames[known]._fromData(tags._header, 0, body) if known
+                     else id3.PRIV(owner=f'ID3v2.{old} {name}', data=body))
+        tags.unknown_frames = []
+
+
+def _id3_contents(tags) -> dict:
+    found = {}
+    for key, frame in tags.items():
+        # Not compared: the text encoding (v2.3 has no UTF-8) and a picture's type name ('JPG' in old tags).
+        values = {name: value for name, value in vars(frame).items()
+                  if name != 'encoding' and (name, frame.FrameID) != ('mime', 'APIC')}
+        if isinstance(frame, id3.TextFrame):
+            if not str(frame):
+                continue                            # an empty text is not written, and says nothing
+            values['text'] = [str(text) for text in frame.text]
+            while values['text'][-1] == '':
+                values['text'].pop()
+        if 'sub_frames' in values:
+            values['sub_frames'] = _id3_contents(values['sub_frames'])
+        found[key] = values
+    for raw in tags.unknown_frames:
+        found[raw[:4].decode('ascii', 'replace') + ' ' + bytes(raw[10:]).hex()] = True
+    return found
+
+
+def _contents(audio, kind: str) -> dict:
+    """Everything the tags of an opened file (not ID3) hold, also what the app does not know."""
+    tags = audio.tags
+    if kind == 'mp4':
+        return {**{key: list(value) if isinstance(value, list) else value for key, value in tags.items()},
+                **{key: value for key, value in getattr(tags, '_failed_atoms', {}).items() if key not in tags}}
+    if kind == 'asf':
+        return {key: [value.value for value in values] for key, values in tags.as_dict().items()}
+    found = {key.lower(): list(tags[key]) for key in tags.keys()}
+    if isinstance(audio, flac.FLAC):
+        found['pictures'] = [picture.write() for picture in audio.pictures]
+        found['other blocks'] = [block.write() for block in audio.metadata_blocks if not isinstance(
+            block, (flac.StreamInfo, flac.VCFLACDict, flac.Picture, flac.Padding, flac.SeekTable))]
+    return found
+
+
+def _refuse_losses(path: Path, wanted: dict, found: dict):
+    """The check after every write: everything that should be in the file is, also what the owner cannot see here."""
+    lost = [re.sub(r'[^ -~]', '', key[:40]) for key, value in wanted.items() if found.get(key) != value]
+    if lost:
+        raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
+
+
 # ---------- writing ----------
 
 def _drop(tags, key):
@@ -551,12 +792,36 @@ def _drop(tags, key):
         del tags[key]
 
 
-def _apply_id3(tags: id3.ID3, changes: dict, cover):
+SEVERAL = ('artist', 'album_artist', 'genre')     # fields a file can hold several separate values of
+
+
+def _parts(value: str) -> list[str]:
+    return list(dict.fromkeys(part.strip() for part in value.split(';') if part.strip()))
+
+
+def _values(key: str, value: str, stored) -> list[str]:
+    """What to write for one field. Where the file has several artists (shown as 'A; B'), an edit such as 'A; B; C'
+    keeps them separate; a field with one value stays one text, whatever it contains (v.8.10.0)."""
+    if key in SEVERAL and len({str(text) for text in stored or () if str(text)}) > 1:
+        return _parts(value) or [value]
+    return [value]
+
+
+def _id3_date_frames(value: str, version: int) -> list:
+    """The frames that hold a date: TDRC in ID3v2.4, TYER (and TDAT, TIME) in v2.3."""
+    tag = id3.ID3Tags()
+    tag.add(id3.TDRC(encoding=3, text=[value]))
+    if version == 3:
+        tag.update_to_v23()
+    return list(tag.values())
+
+
+def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
     for key, value in changes.items():
         if key == 'comment':
-            for frame in [f for f in tags.getall('COMM') if f.desc == '']:
-                tags.delall('COMM:' + frame.desc + ':' + frame.lang)
-            tags.delall('COMM::eng')
+            plain, ffmpeg = _comment_frames(tags)
+            for frame in (plain[:1] if value else plain) + ffmpeg:      # a comment in another language stays
+                _drop(tags, frame.HashKey)
             if value:
                 tags.add(id3.COMM(encoding=3, lang='eng', desc='', text=[value]))
         elif key == 'explicit':
@@ -565,13 +830,19 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover):
                 tags.add(id3.TXXX(encoding=3, desc=ADVISORY, text=['1' if value == 'Explicit' else '2']))
         else:
             frame_id = ID3_FRAMES[key]
+            old = tags.get(frame_id)
+            stored = old.genres if frame_id == 'TCON' and old else getattr(old, 'text', None)
             tags.delall(frame_id)
             if frame_id == 'TDRC':
-                tags.delall('TYER')
-                tags.delall('TDAT')
-                value = id3_date(value)
-            if value:
-                tags.add(getattr(id3, frame_id)(encoding=3, text=[value]))
+                for old in ('TYER', 'TDAT', 'TIME'):
+                    tags.delall(old)
+                for frame in _id3_date_frames(id3_date(value), version) if value else ():
+                    tags.add(frame)
+            elif value:
+                frame = getattr(id3, frame_id)(encoding=3, text=_values(key, value, stored))
+                if frame_id == 'TCON' and frame.genres != frame.text:       # '80' would come out as 'Folk'
+                    raise TagError(texts.TAGS_GENRE_CODE.format(value=value, shown='; '.join(frame.genres)))
+                tags.add(frame)
     if cover is not KEEP:
         tags.delall('APIC')
         if cover is not None:
@@ -584,9 +855,10 @@ def _apply_mp4(tags, changes: dict, cover):
             atom = MP4_KEYS[key]
             if key == 'genre':
                 _drop(tags, 'gnre')
+            values = _values(key, value, tags.get(atom))
             _drop(tags, atom)
             if value:
-                tags[atom] = [value]
+                tags[atom] = values
         elif key in ('track', 'disc'):
             atom = 'trkn' if key == 'track' else 'disk'
             _drop(tags, atom)
@@ -607,7 +879,11 @@ def _apply_mp4(tags, changes: dict, cover):
 def _apply_vorbis(audio, changes: dict, cover):
     tags = audio.tags
     for key, value in changes.items():
-        for name in VORBIS_KEYS[key]:
+        values = _values(key, value, next((tags[name] for name in VORBIS_KEYS[key] if name in tags), None))
+        # A COMMENT with a separate DESCRIPTION beside it: only the comment is edited (v.8.10.0). An emptied one stays as
+        # an empty entry, or the description would be shown as the comment.
+        both = key == 'comment' and all(name in tags for name in VORBIS_KEYS[key])
+        for name in VORBIS_KEYS[key][:1 if both else None]:
             _drop(tags, name)
         if key in VORBIS_TOTALS:
             for name in VORBIS_TOTALS[key]:
@@ -620,8 +896,8 @@ def _apply_vorbis(audio, changes: dict, cover):
         elif key == 'explicit':
             if value:
                 tags[ADVISORY] = ['1' if value == 'Explicit' else '2']
-        elif value:
-            tags[VORBIS_KEYS[key][0]] = [value]
+        elif value or both:
+            tags[VORBIS_KEYS[key][0]] = values
     if cover is not KEEP:
         for name in VORBIS_PICTURE_KEYS:
             _drop(tags, name)
@@ -634,6 +910,8 @@ def _apply_vorbis(audio, changes: dict, cover):
             picture.desc = 'Cover'
             picture.data = cover
             if isinstance(audio, flac.FLAC):
+                if len(picture.write()) >= 1 << 24:         # the most a FLAC block can hold
+                    raise TagError(texts.TAGS_COVER_TOO_BIG.format(size=math.ceil(len(cover) / (1 << 20))))
                 audio.add_picture(picture)
             else:
                 tags['METADATA_BLOCK_PICTURE'] = [base64.b64encode(picture.write()).decode('ascii')]
@@ -644,9 +922,10 @@ def _apply_asf(tags, changes: dict, cover):
         if key == 'explicit':
             continue
         name = ASF_KEYS[key]
+        values = _values(key, value, tags.get(name))
         _drop(tags, name)
         if value:
-            tags[name] = [value]
+            tags[name] = values
     if cover is not KEEP:
         _drop(tags, 'WM/Picture')
         if cover is not None:
@@ -663,7 +942,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     id3_version: 3 or 4 for ID3 formats; default keeps the file's version (new tags get 2.3).
     """
     path = guard.check(path)
-    changes = dict(changes or {})
+    changes = {key: (value or '').strip() for key, value in (changes or {}).items()}
     unknown = set(changes) - set(FIELD_KEYS)
     if unknown:
         raise TagError(f'Unknown tag fields: {sorted(unknown)}')
@@ -678,19 +957,42 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
 
     audio = _open(path)
     name, kind = _format_name(audio, path)
+    for key in ('track', 'disc'):
+        numbers = split_number(changes.get(key, ''))
+        if min(numbers) < 0 or kind == 'mp4' and max(numbers) > 65535:
+            raise TagError(texts.TAGS_NUMBER_RANGE.format(value=changes[key]))
 
     if kind == 'id3' and name in ('WAV', 'AIFF'):
-        # Fold WAV INFO / AIFF text chunks into ID3 so the file ends up with one consistent tag set.
-        info = read_legacy_text(path)
-        if info and strip_legacy_text(path):
-            if not clear_all:
-                current = read_tags(path).fields
-                for key, value in info.items():
-                    if key not in changes and not current.get(key):
-                        changes[key] = value
-            audio = _open(path)
+        # Fold WAV INFO / AIFF text chunks into ID3 so the file ends up with one consistent tag set. What ID3 cannot
+        # hold, or what says something else, stays where it is (v.8.10.0).
+        _mend_cut_off(path)
+        if clear_all:
+            strip_legacy_text(path)
+        else:
+            current = {key: '' for key in FIELD_KEYS}
+            _read_id3(audio.tags, current)
+            folded = {key: value for key, value in read_legacy_text(path).items()
+                      if key not in changes and not current[key] and _fits_id3(key, value)}
+            current.update(folded)
+            strip_legacy_text(path, lambda key, text: key in changes or key is not None and text == current[key])
+            changes = {**folded, **changes}
+        audio = _open(path)
 
+    ape = None
     try:
+        if name == 'MP3' and media.ape_region(path) is not None:
+            ape = _read_ape(audio, path)
+            if clear_all:
+                _write_ape(path, None)
+                ape = None
+            elif ape is not None:
+                if _apply_ape(ape, changes):
+                    _write_ape(path, ape)
+                # Most players look at ID3 only once there is one: the other fields must be in it too.
+                current = {key: '' for key in FIELD_KEYS}
+                _read_id3(audio.tags, current)
+                changes = {**{key: value for key, value in _ape_fields(ape).items()
+                              if key not in changes and not current[key] and _fits_id3(key, value)}, **changes}
         if kind == 'id3':
             if isinstance(audio, aac.AAC):
                 tags = _adts_id3(path)
@@ -704,23 +1006,34 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 else:
                     original = audio.tags.version[1]
                 tags = audio.tags
+            version = id3_version or (4 if original == 4 else 3)
+            if original is not None:
+                audio, tags = _raw_id3(audio, path, version)
             if clear_all:
                 tags.clear()
-            _apply_id3(tags, changes, None if clear_all and cover is KEEP else cover)
-            version = id3_version or (4 if original == 4 else 3)
-            if version == 3:
-                tags.update_to_v23()
+                tags.unknown_frames = []
+            _apply_id3(tags, changes, None if clear_all and cover is KEEP else cover, version)
+            wanted = _id3_contents(tags)
+            if original != version:
+                stored = {frame.HashKey for frame in tags.values() if frame.FrameID not in _CONVERTED}
+                _convert_id3(tags, version)
+                wanted = _id3_contents(tags) | {key: value for key, value in wanted.items() if key in stored}
+            # v23_sep=None: several artists in an ID3v2.3 tag stay separate instead of becoming 'A/B' (v.8.10.0).
             if isinstance(audio, aac.AAC):
-                tags.save(path, v2_version=version, v1=0 if clear_all else 1)
+                tags.save(path, v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
             elif isinstance(audio, mp3.MP3):
-                audio.save(v2_version=version, v1=0 if clear_all else 1)
+                audio.save(v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
             else:
-                audio.save(v2_version=version)
+                audio.save(v2_version=version, v23_sep=None)
+            _, written = _raw_id3(audio, path, version)
+            _refuse_losses(path, wanted, _id3_contents(written))
+            _refuse_losses(path, _ape_contents(ape), _ape_contents(_read_ape(audio, path)))
         else:
             if audio.tags is None:
                 audio.add_tags()
             if clear_all:
                 audio.tags.clear()
+                getattr(audio.tags, '_failed_atoms', {}).clear()     # MP4 atoms mutagen could not read
                 if isinstance(audio, flac.FLAC):
                     audio.clear_pictures()
             effective_cover = None if clear_all and cover is KEEP else cover
@@ -730,11 +1043,13 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 _apply_vorbis(audio, changes, effective_cover)
             else:
                 _apply_asf(audio.tags, changes, effective_cover)
+            wanted = _contents(audio, kind)
             audio.save()
+            _refuse_losses(path, wanted, _contents(_open(path), kind))
     except TagError:
         raise
     except Exception as error:
-        raise TagError(f'Could not write tags to {path.name}: {error}') from error
+        raise TagError(texts.TAGS_NOT_WRITTEN.format(name=path.name, reason=error)) from error
     return read_tags(path)
 
 
@@ -748,7 +1063,8 @@ def expected_fields(before: dict, changes: dict, clear_all: bool, can_explicit: 
 
 
 def same_fields(expected: dict, actual: dict) -> list[str]:
-    """Differences between expected and actual tag values (track numbers compared numerically)."""
+    """Differences between expected and actual tag values (track numbers compared numerically, several artists or
+    genres one by one: 'A;B' is 'A; B')."""
     problems = []
     for key in FIELD_KEYS:
         want, got = (expected.get(key) or '').strip(), (actual.get(key) or '').strip()
@@ -762,6 +1078,6 @@ def same_fields(expected: dict, actual: dict) -> list[str]:
             dw, dg = re.sub(r'\D', '', want), re.sub(r'\D', '', got)
             if len(dw) >= 4 and len(dg) >= 4 and (dw.startswith(dg) or dg.startswith(dw)):
                 continue
-        if want != got:
-            problems.append(f'{LABELS[key]} came out as {got!r} instead of {want!r}')
+        if want != got and not (key in SEVERAL and _parts(want) == _parts(got)):
+            problems.append(texts.TAGS_CAME_OUT.format(field=texts.TAGS_FIELD_NAMES[key], got=got, want=want))
     return problems

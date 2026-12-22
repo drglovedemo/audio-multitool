@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+from mutagen import id3
 from PySide6.QtWidgets import QMessageBox
 
 from conftest import FORMATS, snapshot
@@ -154,3 +155,27 @@ def test_the_normal_saves_never_touch_the_originals(qtbot, tab, sources, bin_, m
     qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
     assert snapshot(sources) == before and bin_ == []
     assert all(t.status == texts.STATUS_SAVED_TAGGED for t in tab.model.tracks)
+
+
+# ---------- odd files through the whole save (v.8.10.0) ----------
+
+@pytest.mark.parametrize('to_original', [False, True])
+def test_unusual_files_are_saved_with_everything_in_them(sources, guard, bin_, to_original):
+    """An M4A named .mp3 and an ID3v2.3 MP3 with two artists and a sort order pass every check of save_track."""
+    misnamed = sources / 'really m4a.mp3'
+    misnamed.write_bytes((sources / 'tone.m4a').read_bytes())
+    tag = id3.ID3()
+    for frame in (id3.TPE1(encoding=1, text=['A', 'B']), id3.TSOP(encoding=1, text=['sorted']),
+                  id3.TIT2(encoding=1, text=['Old'])):
+        tag.add(frame)
+    tag.save(sources / 'tone.mp3', v2_version=3, v23_sep=None)
+    for path in (misnamed, sources / 'tone.mp3'):
+        audio = media.audio_fingerprint(path)
+        track = logic.load_track(path)
+        artist = track.current['artist']
+        track.current['title'] = 'New'
+        saved = logic.save_track(track, guard, to_original=to_original)
+        assert (saved.fields['title'], saved.fields['artist']) == ('New', artist)
+        assert media.audio_fingerprint(saved.path) == audio
+    written = id3.ID3(saved.path, translate=False)
+    assert written['TPE1'].text == ['A', 'B'] and written['TSOP'].text == ['sorted'] and written.version[1] == 3

@@ -540,8 +540,10 @@ as `stated_length` without another run; `current(path)` = size and change time u
 `decoded_audio(path) → (samples, stream)` (v.8.6.1: the full decode and the first audio stream's codec, rate and channels in
 one ffprobe run; fails like `probe` + `decoded_samples` would),
 `packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
-hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
-**prove tag edits didn't touch the audio**.
+hash of the exact bytes between ID3v2 and ID3v1, without an APEv2 tag; otherwise packet fingerprint; the contents
+decide which, not the file name, v.8.10.0). Used to **prove tag edits didn't touch the audio**.
+`container(path)` (v.8.10.0): what a file really is from its first bytes ('mp3', 'aac', 'flac', 'wav', 'aiff', 'ogg',
+'mp4', 'wma'; None = the name decides). `ape_region(path)`: where an MP3's APEv2 tag is.
 
 ### `core/folders.py` and `core/foldertree.py`
 
@@ -584,7 +586,24 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
 - `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
   inside the output folder (`guard.check`). Empty value = remove that tag.
-- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers).
+- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers, several artists one by one).
+- **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
+  (`_raw_id3`, mutagen's `translate=False`): v2.3 stays v2.3 with its sort orders, mood, RVA2, release dates… (mutagen's own
+  `update_to_v23` deletes those). Only v2.2 and brand-new tags are converted (`_convert_id3`, to v2.3; frames v2.3 has no
+  name for become PRIV frames). After every write, in every format, `_refuse_losses` reads the file again and compares
+  **all** its tags, also unknown ones, with what should be there; a difference is a `TagError` and nothing is saved.
+  Exception: ID3 frames too damaged for mutagen to read are still dropped without a message.
+- **Several values (v.8.10.0):** shown as `A; B`. ID3v2.3 is saved with `v23_sep=None`, so they stay separate. When artist,
+  album artist or genre held several values, an edit is split at `;` again (`_values`); one value stays one text.
+- **The contents decide, not the name (v.8.10.0):** `_open` picks the reader by `media.container`, so an M4A named .mp3 can
+  be tagged. Any error mutagen raises on a damaged file becomes a `TagError` naming it (`_damage_explained`).
+- **Comment:** COMM with no description, English first; without one, ffmpeg's `TXXX:comment` (what yt-dlp's MP3s have). In
+  FLAC/Ogg/Opus a DESCRIPTION beside a COMMENT is a tag of its own and is kept.
+- **WAV/AIFF text chunks:** folded into ID3 on the first edit. Entries ID3 cannot hold (year "unknown", genre "12"), that
+  say something else than ID3, or that the app does not know (copyright, engineer) stay in the chunk. A WAV cut off while
+  recording first gets correct sizes in its headers (`_mend_cut_off`; only in the copy, the sound is not touched).
+- **APEv2 in MP3** (`APE_KEYS`): used for fields ID3 leaves empty; an edit also changes the APE items that exist, and copies
+  its other fields into ID3; ReplayGain/mp3gain items stay; Clear all removes the whole tag.
 - `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
   cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
   each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
