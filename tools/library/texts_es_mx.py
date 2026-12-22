@@ -342,8 +342,11 @@ JOB_BRING_BACK = 'Recuperar cambios sin guardar'
 WHAT_BROUGHT_BACK = 'Cambios recuperados'
 BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía no están guardados.',
                       'Se recuperaron los cambios de {count} canciones. Todavía no están guardados.')
-NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: su archivo cambió o ya no está.',
-                          '{count} canciones quedaron fuera: sus archivos cambiaron o ya no están.')
+NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.',
+                          '{count} canciones quedaron fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.')
+NOT_REACHED = Plural('{count} canción no se puede leer ahora. ¿Está conectada su unidad? Sus cambios siguen aquí: inténtalo más tarde.',
+                     '{count} canciones no se pueden leer ahora. ¿Está conectada su unidad? Sus cambios siguen aquí: inténtalo más tarde.')
+EDITS_NOT_READ = 'Biblioteca: el archivo de recuperación está en uso, así que se leerá de nuevo en un momento: {reason}'
 EDITS_NOT_KEPT = 'Biblioteca: no se pudieron escribir los cambios sin guardar en el archivo de recuperación: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----

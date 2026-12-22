@@ -326,8 +326,11 @@ JOB_BRING_BACK = 'Bring back unsaved edits'
 WHAT_BROUGHT_BACK = 'Edits brought back'
 BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not saved yet.',
                       'Brought back the edits of {count} songs. They are not saved yet.')
-NOT_BROUGHT_BACK = Plural('{count} song was left out: its file changed or is gone.',
-                          '{count} songs were left out: their files changed or are gone.')
+NOT_BROUGHT_BACK = Plural('{count} song was left out: its tags changed since. Its edits stay here until you forget them.',
+                          '{count} songs were left out: their tags changed since. Their edits stay here until you forget them.')
+NOT_REACHED = Plural('{count} song cannot be read now. Is its drive connected? Its edits stay here: try again later.',
+                     '{count} songs cannot be read now. Is their drive connected? Their edits stay here: try again later.')
+EDITS_NOT_READ = 'Library: the recovery file is in use, so it is read again in a moment: {reason}'
 EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recovery file: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----

@@ -716,6 +716,7 @@ class LibraryTab(QWidget):
         self.history = History()      # every unsaved edit goes through ``editing``, so all of them can be undone
         self.next_tip = texts.NEXT_SONG_TIP.format(next=shortcut_text('Ctrl+Down'), previous=shortcut_text('Ctrl+Up'))
         self.recovery = RecoveryFile(Path(ctx.settings.path).parent)    # unsaved edits, in case the app crashes
+        self._recovery_busy = False                 # it could not be read, and the log says so
         self._left_behind: list[dict] | None = None   # what a crash left there; None = not looked yet (``showEvent``)
         self._keep_timer = QTimer(self, singleShot=True, interval=KEEP_EDITS_MS)
         self._keep_timer.timeout.connect(self._keep_edits)
@@ -1351,6 +1352,8 @@ class LibraryTab(QWidget):
 
     def _keep_edits(self):
         self._look_for_left_behind()
+        if self._left_behind is None:               # what is in the file is not known yet: not written over
+            return
         self.recovery.write_later(self._entries(), lambda error: self.ctx.log(texts.EDITS_NOT_KEPT.format(reason=error)))
 
     def _entries(self) -> list[dict]:
@@ -1367,7 +1370,14 @@ class LibraryTab(QWidget):
     def _look_for_left_behind(self):
         """Once, when the page is first shown (not while the app starts)."""
         if self._left_behind is None:
-            self._left_behind = self.recovery.read()
+            try:
+                self._left_behind = self.recovery.read()
+            except OSError as error:                # in use for a moment: again soon
+                if not self._recovery_busy:
+                    self.ctx.log(texts.EDITS_NOT_READ.format(reason=error))
+                self._recovery_busy = True
+                self._keep_timer.start()
+                return
             self._show_left_behind()
 
     def _show_left_behind(self):
@@ -1390,7 +1400,7 @@ class LibraryTab(QWidget):
                 job.token.check()
                 job.report(number / len(entries) * 100)
                 track = listed.get(entry['path'].casefold())
-                found.append(track if track is not None else recovery.find(entry))
+                found.append((track, '') if track is not None else recovery.find(entry))
             return found
 
         self.job = self.ctx.jobs.submit(texts.JOB_BRING_BACK, 'Library', work,
@@ -1404,23 +1414,29 @@ class LibraryTab(QWidget):
             self.status.setText('')
             return
         here = {id(track) for track in listed.values()}
-        pairs = [(entry, track) for entry, track in zip(entries, found) if track is not None
-                 and not track.changed and recovery.fits(entry, track)]       # never over newer edits
+        pairs, left, missing = [], [], 0
+        for entry, (track, why) in zip(entries, found):
+            if track is not None and not track.changed and recovery.fits(entry, track):     # never over newer edits
+                pairs.append((entry, track))
+            else:                                   # they stay in the offer: only the owner forgets them
+                left.append(entry)
+                missing += why == recovery.NOT_REACHED
         by_folder: dict[str, list] = {}
         for entry, track in pairs:
             if id(track) not in here:
                 by_folder.setdefault(entry['folder'], []).append(track)
         for folder, tracks in by_folder.items():
             self.model.add(tracks, Path(folder) if folder else None)
-        self._left_behind = []
+        self._left_behind = left
         self._show_left_behind()
         with self.editing([track for _, track in pairs], texts.WHAT_BROUGHT_BACK):
             for entry, track in pairs:
                 recovery.bring_back(entry, track)
         self._edits_changed()                       # also when nothing could be brought back
         self.update_editor()
-        self.status.setText(texts.BROUGHT_BACK.format(count=len(pairs)) + (
-            ' ' + texts.NOT_BROUGHT_BACK.format(count=len(entries) - len(pairs)) if len(pairs) < len(entries) else ''))
+        said = ((texts.BROUGHT_BACK, len(pairs)), (texts.NOT_REACHED, missing),
+                (texts.NOT_BROUGHT_BACK, len(left) - missing))
+        self.status.setText(' '.join(text.format(count=count) for text, count in said if count))
 
     def forget_edits(self):
         if confirm(self, texts.FORGET_EDITS_TITLE, texts.FORGET_EDITS_CONFIRM.format(count=len(self._left_behind))):

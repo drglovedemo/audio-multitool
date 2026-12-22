@@ -3,7 +3,8 @@
 The file sits beside settings.json and only holds text: which song, its tags as read and as edited. It is written on
 a helper thread a moment after an edit (``write_later``) and removed when nothing is unsaved or the app closes
 normally. New cover pictures are not kept (they can be large). Edits are only brought back to a song whose tags are
-still the ones they were made on (``find``). It never touches a music file.
+still the ones they were made on (``find``); the others stay in the file until the owner forgets them: the drive may only
+be unplugged. It never touches a music file.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from core.tags import FIELD_KEYS, KEEP
 from . import logic
 
 NAME = 'library-unsaved.json'
+NOT_REACHED, CHANGED = 'not reached', 'changed'         # why edits were not brought back (``find``)
 
 
 def entry_of(track: logic.Track, folder: Path | None) -> dict:
@@ -41,10 +43,11 @@ class RecoveryFile:
         self._newest = 0
 
     def read(self) -> list[dict]:
-        """The edits a session that did not close normally left behind ([] when there are none)."""
+        """The edits a session that did not close normally left behind ([] when there are none). OSError when the file
+        is there and cannot be read just now: nothing may be written over it then."""
         try:
             found = json.loads(self.path.read_text('utf-8'))
-        except (OSError, ValueError):
+        except (FileNotFoundError, ValueError):
             return []
         return [entry for entry in found if _usable(entry)] if isinstance(found, list) else []
 
@@ -76,15 +79,15 @@ class RecoveryFile:
             os.replace(temp, self.path)
 
 
-def find(entry: dict) -> logic.Track | None:
-    """The song these edits belong to, read again (without the edits), or None when it is gone or its tags are no
-    longer the ones the edits were made on."""
+def find(entry: dict) -> tuple[logic.Track | None, str]:
+    """(the song these edits belong to, read again without the edits; '') or (None, why not): NOT_REACHED when it cannot
+    be read now, CHANGED when its tags are no longer the ones the edits were made on."""
     try:
         track = logic.load_track(entry['path'])
     except (MultitoolError, OSError):
-        return None
+        return None, NOT_REACHED
     track.source = Path(entry['source'])
-    return track if fits(entry, track) else None
+    return (track, '') if fits(entry, track) else (None, CHANGED)
 
 
 def fits(entry: dict, track: logic.Track) -> bool:

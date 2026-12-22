@@ -76,6 +76,66 @@ def test_a_file_that_changed_since_keeps_its_own_tags(qtbot, page, sources):
     assert tab.model.tracks == [] and texts.NOT_BROUGHT_BACK.format(count=1) in tab.status.text()
 
 
+def test_edits_of_a_drive_that_is_not_there_wait_for_it(qtbot, page, sources):
+    _crashed, track = edited(qtbot, page, sources)
+    away = sources.with_name('unplugged')
+    sources.rename(away)
+    tab = page()
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert tab.model.tracks == [] and tab.status.text() == texts.NOT_REACHED.format(count=1)
+    assert not tab.recovery_strip.isHidden()
+    qtbot.wait(100)                                         # longer than KEEP_EDITS_MS: the file is not removed
+    tab.shutdown()
+    away.rename(sources)
+    later = page()
+    later.bring_back_edits()
+    ready(qtbot, later)
+    assert [t.current['title'] for t in later.model.tracks] == ['Evening work'] and later.recovery_strip.isHidden()
+
+
+def test_only_the_edits_that_came_back_leave_the_offer(qtbot, page, sources, monkeypatch):
+    first, _track = edited(qtbot, page, sources)
+    first.view.selectAll()
+    first.genre_preset('Rock')
+    qtbot.waitUntil(lambda: len(first.recovery.read()) > 1, timeout=5000)
+    count = len(first.recovery.read())
+    (sources / 'tone.flac').unlink()
+    tab = page()
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert len(tab.model.tracks) == count - 1 and [e['path'][-9:] for e in tab._left_behind] == ['tone.flac']
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: True)
+    tab.forget_button.click()
+    qtbot.waitUntil(lambda: len(tab.recovery.read()) == count - 1, timeout=5000)
+    assert tab.recovery_strip.isHidden()
+
+
+def test_a_recovery_file_that_is_busy_is_never_written_over(qtbot, page, sources, monkeypatch):
+    edited(qtbot, page, sources)
+    real, busy = recovery.Path.read_text, [True]
+
+    def read_text(self, *args, **kwargs):
+        if self.name == recovery.NAME and busy[0]:
+            raise PermissionError(13, 'in use', str(self))
+        return real(self, *args, **kwargs)
+    monkeypatch.setattr(recovery.Path, 'read_text', read_text)
+    tab = page()
+    tab.load([sources / 'tone.flac'])
+    ready(qtbot, tab)
+    tab.view.selectAll()
+    tab.genre_preset('Rock')
+    qtbot.wait(150)
+    kept = json.loads(tab.recovery.path.read_bytes())
+    assert [e['current']['title'] for e in kept] == ['Evening work']
+    closing = page()
+    closing.shutdown()
+    assert tab.recovery.path.exists()
+    busy[0] = False                                         # a moment later: both are kept, and the offer appears
+    qtbot.waitUntil(lambda: len(tab.recovery.read()) == 2, timeout=5000)
+    assert not tab.recovery_strip.isHidden()
+
+
 def test_an_offer_nobody_answered_stays_and_forget_removes_it(qtbot, page, sources, monkeypatch):
     edited(qtbot, page, sources)
     second = page()
