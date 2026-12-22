@@ -15,7 +15,8 @@ install already moved in are taken out again. Messages are in ``app.setup.texts`
 
 v.8.10.0, ``replace``: the app's own copy may give way to the new one (a broken copy, or a newer version). It is only
 touched after step 6: it is set aside in a ``.setup-old-…`` folder, the new one moves in, and only then is the old one
-deleted. If moving in fails, the old copy is put back. ``newest``: nothing is downloaded when the app's own copy already
+deleted. If moving in fails, the old copy is put back; if the app ends right there, the next start puts it back
+(``core.programs.put_back_unfinished``). ``newest``: nothing is downloaded when the app's own copy already
 is the version the publisher offers.
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ MAX_BYTES = 400 * 1024 * 1024       # far above any of these downloads (ffmpeg f
 MAX_TEXT = 1024 * 1024              # checksum files are a few kB
 RUN_TIMEOUT_S = 120                 # a first start can be slow while a virus scanner looks at the new program
 WORK_PREFIX = '.setup-'
-OLD_PREFIX = WORK_PREFIX + 'old-'     # the app's own copies set aside while their new ones move in (``_Aside``)
+OLD_PREFIX = programs.OLD_PREFIX    # the app's own copies set aside while their new ones move in (``_Aside``)
 STALE_S = 24 * 3600                 # temporary folders left by a crash are deleted by a later install after this
 USER_AGENT = 'Audio-Multitool-setup'
 HEX64 = re.compile(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])')
@@ -320,6 +321,8 @@ def _sweep(target: Path) -> None:
     for leftover in target.glob(WORK_PREFIX + '*'):
         try:
             if leftover.is_dir() and now - leftover.stat().st_mtime > STALE_S:
+                if leftover.name.startswith(OLD_PREFIX):
+                    programs.put_back(leftover)
                 _remove_tree(leftover)
         except OSError:
             pass
@@ -394,8 +397,15 @@ class _Aside:
         self.drop()
 
     def drop(self) -> None:
-        if self.folder is not None:
-            _remove_tree(self.folder)
+        """Delete what is left. Renamed first: half deleted, it must never pass for a copy that can go back."""
+        if self.folder is None:
+            return
+        done = self.folder.with_name(self.folder.name.replace(OLD_PREFIX, WORK_PREFIX + 'done-'))
+        try:
+            os.rename(self.folder, done)
+        except OSError:
+            done = self.folder
+        _remove_tree(done)
 
 
 # ---------- installing ----------

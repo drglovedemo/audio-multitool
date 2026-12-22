@@ -442,8 +442,9 @@ class SettingsPage(QWidget):
         for name in proc.TOOLS:
             ok, text = report[name]
             role = 'ok' if ok else 'error'
-            if ok and name == 'yt-dlp':
+            if ok:
                 programs.note_version(name, text)
+            if ok and name == 'yt-dlp':
                 text, old = self._with_age(text)
                 role = 'warning' if old else 'ok'
             self.status[name].setText(text)
@@ -453,6 +454,7 @@ class SettingsPage(QWidget):
             set_problem(self.program_rows[name], not ok)
         found, text = report['deno']
         if found:
+            programs.note_version('deno', text)
             self.deno.setText(setup_texts.DENO_VERSION.format(version=text) if text else setup_texts.DENO_FOUND)
         else:
             self.deno.setText(text or (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else

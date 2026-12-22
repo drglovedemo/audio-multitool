@@ -59,7 +59,11 @@
      opened with the app and froze the window 100-300 ms (bench "player: longest window freeze while adding":
      ~130 → ~16 ms). The answer then shows any settings problem (after "Ready", was a 400 ms timer) and, when
      `app.main`'s `offer_setup_when_checked` (250 ms) came first, opens the setup window. `check_programs()` and
-     `offer_setup()` themselves still answer at once (Settings installs, tests).
+     `offer_setup()` themselves still answer at once (Settings installs, tests). First of all, `programs.put_back_unfinished`
+     returns an old copy that an update cut off left aside.
+   - `app.main`, 3 s after the window: `try_programs()` (v.8.10.0) starts, on a thread, each program whose file changed since
+     it last worked (`programs.seen_version` is None); usually none. One that does not start is named in the bottom bar and
+     opens the setup window (Reinstall); one that is only slow (`TooSlow`) is asked again at the next start.
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
@@ -135,7 +139,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
-    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller (kept for the next start, v.8.10.0: `placement.activity`). It opens at
     `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
@@ -392,7 +396,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   one moves in; put back on failure); `_is_version` (`newest=True`: skip the download when the copy already is the offered
   version); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
 - `runner.py`: `Installs` (QObject): `offer(program)` = what can be done for a program (`INSTALL`, `REINSTALL`, `UPDATE` or
-  ''), `needed(unit)`, `broken` (set by Settings' program check, signal `checked`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
@@ -466,7 +470,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/toolkit.py`
 - `ToolSpec(id, title, order, widget, description)`: frozen dataclass a tool declares in
   `tool.py`. `widget` is `'module:Class'`, imported lazily by the registry.
-- `Context(settings, jobs, bus, log, guard)`: handed to every tool widget. `guard` is a
+- `Context(settings, jobs, bus, log, guard, update_program=None)`: handed to every tool widget. `guard` is a
   function (`safety.current_guard`) so it always follows the current output folder.
 
 ### `core/errors.py`

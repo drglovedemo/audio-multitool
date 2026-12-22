@@ -20,7 +20,8 @@ A tool page can implement:
 ### 8.1 Download (`tools/downloader`)
 
 **Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`.
+`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`,
+`playlist_file` (off).
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -56,6 +57,17 @@ asked for (links, choices, archive names of the saved songs) of every link that 
 helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
 reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
 itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+
+**Very many songs (`large.py`, v.8.10.0).** Before a YouTube playlist or channel or a SoundCloud profile or set starts, a job
+counts its songs (yt-dlp's quick list; songs in the history do not count; it stops at 1,000). Links with more than 200 are
+asked about in one question: all, only the other links, or Cancel, which puts the links back into the box. Songs, videos and
+other sites start at once. A link that cannot be counted downloads without a question. It is a second question after "just the
+video or the whole playlist?", because only that answer says what to count; "again" and Continue never ask.
+
+**Playlist file (v.8.10.0).** More options → **Save a playlist file (.m3u8) too** (off): when a link that is a playlist ends,
+`publish.save_playlist` writes its songs in order, also those an earlier download saved, to "Playlists" (`core/playlist.py`,
+through the guard, never over another file). A problem with it shows in the summary line and never costs a song. Not for a link
+that was cancelled, nor for Download as album.
 
 **An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
 is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
@@ -161,7 +173,10 @@ Tests: `test_publish.py`.
   yt-dlp's output format has probably changed.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
   in a workspace and saves every finished song at once (`Publisher`, above); albums use `download` per track.
-- `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
+- Update yt-dlp (v.8.10.0): `Context.update_program` first, the app's own installer (`docs/packaging.md` 3.1). Only for a
+  path the owner set in Settings, or a system without downloads, `update_ytdlp()`: `yt-dlp -U` on a spare copy beside it,
+  which must start before it takes the old one's place in one step (a folder build updates itself in place and cannot be
+  cancelled), with a pip-update fallback when the executable's shebang
   identifies its Python; otherwise a plain message gives the manual update command (see section 15).
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
   track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest
@@ -307,6 +322,8 @@ file that cannot be read just now is never written over.
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
 "VEVO"; the rules Download uses too are in `core/tidynames.py`), "Artist - Title" split, empty tags filled from the file's
 name (`from_file_name`; "99 Problems" and "7 rings" are no track numbers), capitals (off at first), find and replace.
+Also off at first: the Artist into an empty Album artist, and `number_albums` (1, 2, 3… per album and disc in the list's
+order, with totals as a choice; not while Find hides songs). Number tracks still counts the selected rows straight through.
 `Proposal.sure` is False when the Artist tag says somebody else: that row starts without a tick. The window
 (`TidyDialog`) shows before and after and changes nothing; the page makes the ticked rows one undoable, unsaved edit.
 A title is never left empty; versions (Live, Remaster, Remix) are never taken for a title.
@@ -325,6 +342,8 @@ updated.
 row. "The selected songs (or all)" is `LibraryTab.wanted()` = never a hidden song; only Save all changes saves hidden
 ones, and its button and tooltip say how many. A song edited out of the match stays until the next search. Adding songs,
 undoing a hidden song's edit and bringing edits back end the search. Reorder and Number tracks are off meanwhile.
+"Failed" is `Track.failed` (the last save); "Same title" is `same_titles` (extras like "(Official Video)" do
+not count, "(Live)" does). The choices' words stay short: the box is as wide as the longest, and the page must fit 960 px.
 
 **`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
 words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,

@@ -213,7 +213,8 @@ def library_tidy(window, temp):
     for track, (title, artist) in zip(chosen, MESSY):
         track.current.update(title=title, artist=artist)
     dialog = TidyDialog(tab, list(tab.model.tracks))
-    dialog.switches['capitals'].setChecked(True)
+    for name in ('capitals', 'album_artist', 'number', 'totals'):
+        dialog.switches[name].setChecked(True)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     dialog.show()
     return dialog

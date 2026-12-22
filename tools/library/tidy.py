@@ -11,7 +11,11 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from core import tags
+from core.errors import TagError
 from core.tidynames import WIDE, clean_title, main_artist, plain, without_topic
+
+from . import logic
 
 TEXT_FIELDS = ('title', 'artist', 'album', 'album_artist', 'genre', 'comment')      # where find and replace works
 _DASH = re.compile(r'\s+[-–—]\s+')
@@ -39,6 +43,9 @@ class Options:
     split: bool = True              # "Artist - Title" in the title
     fill: bool = True               # empty tags from the file's name
     capitals: bool = False          # NAMES IN CAPITALS or in small letters
+    album_artist: bool = False      # an empty Album artist gets the Artist
+    number: bool = False            # 1, 2, 3… per album and disc (``number_albums``) …
+    totals: bool = False            # … as 3/12
     find: str = ''
     replace: str = ''
     where: tuple[str, ...] = ('title',)
@@ -166,4 +173,29 @@ def propose(fields: dict[str, str], stem: str, options: Options) -> Proposal:
     if options.capitals:
         for key in ('title', 'artist', 'album', 'album_artist'):
             new[key] = capitals(new.get(key) or '')
+    if options.album_artist and not get('album_artist'):
+        new['album_artist'] = get('artist')
     return Proposal({key: value for key, value in new.items() if value != (fields.get(key) or '')}, sure)
+
+
+def number_albums(songs: list[tuple[logic.Track, Proposal]], totals: bool) -> None:
+    """Add track numbers to the proposals: every album (album artist, album, disc) 1, 2, 3… in the order given, with the
+    number of its songs behind them (``totals``) or the total they have. Songs without an album are left alone. Albums are
+    told apart by the album artist they have now, so a compilation whose songs only now get one stays together."""
+    albums: dict[tuple, list[tuple[logic.Track, Proposal]]] = {}
+    for track, proposal in songs:
+        artist, album, _disc = logic.album_key(track)
+        if album.strip():
+            disc = logic.disc_number({**track.current, **proposal.changes})
+            albums.setdefault((artist.strip(), album.strip(), disc), []).append((track, proposal))
+    for album in albums.values():
+        for number, (track, proposal) in enumerate(album, 1):
+            now = track.current.get('track') or ''
+            wanted = (number, len(album) if totals else logic.track_total(now))
+            try:
+                same = tuple(tags.split_number(now)) == wanted          # "01/12" is 1/12
+            except TagError:
+                same = False
+            proposal.changes.pop('track', None)
+            if not same:
+                proposal.changes['track'] = tags.join_number(*wanted)

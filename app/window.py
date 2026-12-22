@@ -13,9 +13,9 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, links, media, motion, playlist, programs, safety, settings, startlog, theme
+from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, theme
 from core.bus import Bus
-from core.errors import MultitoolError
+from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
@@ -26,7 +26,7 @@ from . import focus, keys_window, launch, lostsongs, placement, registry, texts,
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
-from .setup import texts as setup_texts
+from .setup import sources as setup_sources, texts as setup_texts
 from .update import texts as update_texts
 
 
@@ -300,6 +300,7 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    programs_tried = Signal(object, object)     # programs that started: {name: version}; the ones that did not: [name]
     settings_not_saved = Signal(str)        # saving settings.json keeps failing (any thread): the reason
     songs_lost = Signal(object)             # lostsongs.find()'s answer, when there is anything to say
     _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
@@ -399,6 +400,7 @@ class MainWindow(QMainWindow):
         self._drawer_sized = False
         self._drawer_open = False
         self._drawer_height = ActivityDrawer.HEIGHT
+        self.split.splitterMoved.connect(self._drawer_dragged)
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         self.bottom_bar.message_clicked.connect(self.show_message_in_activity)
@@ -454,7 +456,9 @@ class MainWindow(QMainWindow):
         self._setup_when_checked = False                # offer_setup_when_checked() came before the answer
         self.programs_checked.connect(self._programs_known)
         QTimer.singleShot(200, self.check_programs_in_background)
+        self.programs_tried.connect(self._programs_started)
         self.settings_page.installs.changed.connect(self.check_programs)
+        self.ctx.update_program = self.settings_page.installs.update
         self.settings_page.restart_wanted.connect(self.restart_app)
         self.settings_page.shortcuts_wanted.connect(self.show_shortcuts)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
@@ -636,6 +640,10 @@ class MainWindow(QMainWindow):
     def _pop_up_message(self, text: str, role: str):
         if not self.status_bar_on():
             self.popup.show_message(text, role)
+
+    def _drawer_dragged(self, *_):
+        """The line above Activity was dragged: that height is kept for the next start too (``placement``)."""
+        self.placement.activity = self.split.sizes()[1]
 
     def open_drawer(self):
         """The pop-up's Activity button: opens Activity (it never closes it)."""
@@ -838,10 +846,12 @@ class MainWindow(QMainWindow):
         now = self.split.sizes()[1] if self.drawer.isVisible() else 0
         total = sum(self.split.sizes())
         if opening:
-            if not self._drawer_sized:          # first opening: 240 px, or less on a small window
+            if not self._drawer_sized:          # first opening: as tall as it was dragged last time, else 240 px, or
+                                                # less on a small window
                 self._drawer_sized = True
                 room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
-                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+                wanted = self.placement.activity or min(ActivityDrawer.HEIGHT, total * 2 // 5)
+                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(wanted, room))
             target = self._drawer_height
             self.drawer.setVisible(True)
         else:
@@ -908,6 +918,7 @@ class MainWindow(QMainWindow):
         opens the setup window if ``offer_setup_when_checked`` asked for it."""
         def work():
             try:
+                programs.put_back_unfinished(applog.write)  # before looking: an update cut off left it aside
                 missing = programs.missing()
             except Exception:                       # never lose the answer: the window then checks itself
                 missing = None
@@ -929,9 +940,46 @@ class MainWindow(QMainWindow):
             self._setup_when_checked = False
             self.offer_setup(missing)
 
+    def try_programs(self):
+        """A little after a real start (``app.main``; v.8.10.0): start every program whose file changed since it last
+        worked, in the background, so one that is there but does not start is noticed before it is needed. Normally none
+        has changed and nothing is started. One that is only slow to answer is asked again at the next start."""
+        def work():
+            worked, broken = {}, []
+            for name in programs.NEEDED:
+                if programs.find(name) is None or programs.seen_version(name) is not None:
+                    continue
+                try:
+                    worked[name] = proc.version(name)
+                except TooSlow:
+                    pass
+                except MultitoolError as error:
+                    broken.append(name)
+                    applog.write(f'{name} does not start: {error}')
+            try:
+                self.programs_tried.emit(worked, broken)
+            except RuntimeError:                    # the window was closed meanwhile
+                pass
+        threading.Thread(target=work, name='try-programs', daemon=True).start()
+
+    def _programs_started(self, worked: dict, broken: list):
+        for name, version in worked.items():
+            programs.note_version(name, version)
+        installs = self.settings_page.installs
+        broken = [name for name in broken if not installs.running(setup_sources.unit_of(name))]
+        if not broken:
+            return
+        installs.set_broken(installs.broken | set(broken))
+        self.check_programs()
+        # the same window as for a missing program, not while the app sits in the tray
+        if self.isVisible() and any(installs.offer(name) for name in broken):
+            self.settings_page.open_setup(language_step=False)
+
     def _show_programs(self, missing):
         if missing:
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(count=len(missing), names=', '.join(missing)), error=True)
+        elif broken := [name for name in programs.NEEDED if name in self.settings_page.installs.broken]:
+            self.bottom_bar.show_message(setup_texts.BAR_BROKEN.format(count=len(broken), names=', '.join(broken)), error=True)
         else:
             self.bottom_bar.show_message(texts.READY, announce=False)
 

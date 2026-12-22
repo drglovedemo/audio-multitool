@@ -68,8 +68,10 @@ FIND_TIP = ('Título, artista, álbum o nombre del archivo. Deben estar todas la
 FIND_CLOSE = 'Cerrar la búsqueda y mostrar todas las canciones'
 FIND_TO_LIST = 'Buscar: ir a las canciones encontradas'
 FIND_KIND = 'Qué canciones mostrar'
-FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'no_cover': 'Sin portada', 'no_artist': 'Sin artista',
-              'no_album': 'Sin álbum'}
+FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'failed': 'Fallaron', 'no_cover': 'Sin portada',
+              'no_artist': 'Sin artista', 'no_album': 'Sin álbum', 'same_title': 'Mismo título'}
+FIND_KIND_TIPS = {'failed': 'Canciones que no se pudieron guardar la última vez.',
+                  'same_title': 'Varias canciones con el mismo título: quizá la misma dos veces.'}
 FIND_NOTHING = 'Ninguna canción coincide. Esc las muestra todas otra vez.'
 WITH_COUNT = '{words}: {count}'
 HIDDEN_UNSAVED = Plural('{count} de ellas no se ve ahora.', '{count} de ellas no se ven ahora.')
@@ -83,7 +85,7 @@ NAMES = 'Nombres'
 NAMES_TIP = 'Arregla los nombres de las canciones seleccionadas (o de todas) o los de sus archivos.'
 TIDY_NAMES = 'Arreglar nombres…'
 TIDY_NAMES_TIP = ('Quita “(Official Video)” y cosas así de los títulos, llena las etiquetas vacías con el nombre del '
-                  'archivo, busca y reemplaza palabras. Antes ves cada cambio.')
+                  'archivo, busca y reemplaza palabras, completa Artista álbum y numera álbumes. Antes ves cada cambio.')
 RENAME_FILES = 'Renombrar archivos…'
 RENAME_FILES_TIP = 'Da a los archivos que hizo esta app un nombre según sus etiquetas. Antes ves cada nombre nuevo.'
 NUMBER_TRACKS = 'Numerar pistas'
@@ -384,14 +386,22 @@ EDITS_NOT_KEPT = 'Biblioteca: no se pudieron escribir los cambios sin guardar en
 # ----- the Tidy names… window (tidy_ui.py) -----
 TIDY_WINDOW_TITLE = 'Arreglar nombres'
 TIDY_SWITCHES = {'extras': 'Quitar lo que sobra', 'split': 'Separar “Artista - Título”',
-                 'fill': 'Llenar etiquetas vacías con el nombre del archivo', 'capitals': 'Corregir mayúsculas'}
+                 'fill': 'Llenar etiquetas vacías con el nombre del archivo', 'capitals': 'Corregir mayúsculas',
+                 'album_artist': 'Artista en Artista álbum vacío', 'number': 'Numerar cada álbum',
+                 'totals': 'Con totales (3/12)'}
 TIDY_SWITCH_TIPS = {
     'extras': ('Se quitan “(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” y los espacios dobles. Live, remix, remaster y '
                'feat. se quedan.'),
     'split': 'Cuando el título dice “Artista - Título”, cada parte va a su propio campo.',
     'fill': ('Las canciones sin título, artista o número de pista reciben lo que dice el nombre de su archivo. Las etiquetas '
              'que ya dicen algo se quedan.'),
-    'capitals': 'Los NOMBRES EN MAYÚSCULAS y los nombres en minúsculas quedan Escritos Así.'}
+    'capitals': 'Los NOMBRES EN MAYÚSCULAS y los nombres en minúsculas quedan Escritos Así.',
+    'album_artist': ('Las canciones sin Artista álbum reciben ahí su Artista. No lo uses con un recopilatorio: cada canción '
+                     'parecería de otro álbum.'),
+    'number': ('Las canciones de cada álbum y disco se numeran como pista 1, 2, 3… en el orden de la lista. Las canciones sin '
+               'álbum conservan su número.'),
+    'totals': 'También escribe cuántas canciones del álbum o disco hay en esta ventana: 3/12.'}
+TIDY_NUMBER_FINDING = 'No se puede mientras Buscar oculta canciones: quedarían fuera de la cuenta.'
 FIND_WORDS = 'Buscar'
 REPLACE_WORDS = 'Reemplazar con'
 REPLACE_WHERE = 'Dónde buscar y reemplazar'

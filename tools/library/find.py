@@ -11,11 +11,12 @@ import unicodedata
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QWidget
 
+from core.tidynames import clean_title, plain
 from core.widgets import add_shortcut, button, set_icon
 
 from . import logic, texts
 
-KINDS = ('all', 'unsaved', 'no_cover', 'no_artist', 'no_album')
+KINDS = ('all', 'unsaved', 'failed', 'no_cover', 'no_artist', 'no_album', 'same_title')
 TYPING_MS = 150             # the list follows this long after the last letter
 BOX_WIDTH = 200             # px
 
@@ -26,11 +27,29 @@ def folded(text: str) -> str:
     return ''.join(c for c in letters if not unicodedata.combining(c))
 
 
-def matches(track: logic.Track, words: list[str], kind: str) -> bool:
-    """Is this song one of the ``kind`` asked for, and is every word (``folded``) in its title, artist, album or file
-    name?"""
+def same_titles(tracks: list[logic.Track]) -> set[int]:
+    """id() of every song whose title another one has too, maybe the same song twice. "(Official Video)" and the like do
+    not count, "(Live)" does (``core.tidynames``); songs without a title are never the same."""
+    by_title: dict[str, list[int]] = {}
+    for track in tracks:
+        title = clean_title(track.current.get('title') or '')
+        by_title.setdefault(plain(title) or folded(title.strip()), []).append(id(track))
+    by_title.pop('', None)
+    return {one for ids in by_title.values() if len(ids) > 1 for one in ids}
+
+
+def found(tracks: list[logic.Track], words: list[str], kind: str) -> list[logic.Track]:
+    """The songs of the list that ``matches``."""
+    same = same_titles(tracks) if kind == 'same_title' else ()
+    return [track for track in tracks if matches(track, words, kind, same)]
+
+
+def matches(track: logic.Track, words: list[str], kind: str, same=()) -> bool:
+    """Is this song one of the ``kind`` asked for (``same``: ``same_titles`` of the list), and is every word (``folded``)
+    in its title, artist, album or file name?"""
     current = track.current
-    if kind == 'unsaved' and not track.changed or kind == 'no_cover' and logic.has_cover(track) \
+    if kind == 'same_title' and id(track) not in same or kind == 'failed' and not track.failed \
+            or kind == 'unsaved' and not track.changed or kind == 'no_cover' and logic.has_cover(track) \
             or kind == 'no_artist' and (current.get('artist') or '').strip() \
             or kind == 'no_album' and (current.get('album') or '').strip():
         return False
@@ -62,6 +81,8 @@ class FindBar(QWidget):
         self.kind.setToolTip(texts.FIND_KIND)
         for key in KINDS:
             self.kind.addItem(texts.FIND_KINDS[key], key)
+        for key, tip in texts.FIND_KIND_TIPS.items():           # (the words stay short: a wider box needs a wider window)
+            self.kind.setItemData(self.kind.findData(key), tip, Qt.ItemDataRole.ToolTipRole)
         row.addWidget(self.kind)
         self.close_button = button('', self.clear, 'icon', texts.FIND_CLOSE)
         set_icon(self.close_button, 'close')

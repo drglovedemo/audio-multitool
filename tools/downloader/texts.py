@@ -47,6 +47,9 @@ TIDY = 'Tidy names and covers'
 TIDY_TIP = ('Songs only: takes the artist out of titles such as “Artist - Song” when it is the channel’s own name, removes\n'
             '“(Official Video)”, “[HD]” and the like (never remix, live, feat. or remaster), uses the release date when the\n'
             'site knows it, and crops the wide picture of YouTube music videos to a square cover. The sound is not touched.')
+PLAYLIST_FILE = 'Save a playlist file (.m3u8) too'
+PLAYLIST_FILE_TIP = ('For playlists, sets and channels: also saves their songs, in order, as a playlist file in the “Playlists”\n'
+                     'folder. The Player and most other music programs can open it.')
 ARTWORK_BUTTON = 'Get SoundCloud artwork…'
 ARTWORK_BUTTON_TIP = 'Saves only the full-size cover art (no audio) into the “Artwork” folder.'
 UPDATE_YTDLP = 'Update yt-dlp'
@@ -120,6 +123,19 @@ PLAYLIST_EACH = 'Ask for each'
 PLAYLIST_JUST_VIDEO = 'Just this video'
 PLAYLIST_WHOLE = 'Whole playlist'
 PLAYLIST_REMEMBER = 'Remember my choice'
+COUNTING = 'Counting the songs…'                        # of playlists and channels, before they start (large.py)
+COUNT_FAILED = 'The songs of {url} could not be counted, so they download without a question: {reason}'
+COUNT_CANCELLED = 'Not started. The links are back in the box.'
+JOB_COUNT = Plural('Count the songs of {count} link', 'Count the songs of {count} links')
+PLAYLIST_FILE_SAVED = 'Playlist file: {name}, in {folder}.'     # follows the summary line
+PLAYLIST_FILE_FAILED = 'The playlist file could not be saved: {reason}'
+LARGE_TITLE = 'Many songs'
+LARGE_ASK = Plural('This link would download more than {most} files:\n\n{lines}\n\nDownload them all?',
+                   '{count} links would each download more than {most} files:\n\n{lines}\n\nDownload them all?')
+LARGE_LINE = '{files} files: {url}'
+LARGE_LINE_OVER = 'more than {files} files: {url}'
+LARGE_ALL = 'Download all'
+LARGE_OTHERS = 'Only the other links'
 PASTE_FIRST = 'Paste at least one link (starting with http).'
 PASTE_ALBUM_FIRST = 'Paste the album’s links first: a set, a playlist or single songs.'
 PASTE_SOUNDCLOUD_FIRST = 'Paste a SoundCloud link first.'

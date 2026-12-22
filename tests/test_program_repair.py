@@ -6,18 +6,19 @@ settings folder. Nothing here uses the internet or starts a real program.
 """
 import datetime
 import os
+import shutil
 from pathlib import Path
 
 import pytest
 
 from app.setup import install, runner, sources, texts
 from core import programs, proc, settings, system
-from core.errors import Cancelled
+from core.errors import Cancelled, ProcessFailed, TooSlow
 from core.jobs import DONE
 # (fixtures and helpers of the setup tests; the fixtures are used by name)
 from tests.test_setup import (FFMPEG_ZIP, LATEST, PINNED, FakeWeb, a_zip, empty_path, ffmpeg_web,  # noqa: F401
                               fake_install, finished, folder_web, leftovers, make_program, own, recipes, sha,
-                              windows_recipes)
+                              window_with, windows_recipes)
 
 EXE = programs.file_name('yt-dlp')
 
@@ -292,3 +293,141 @@ def test_the_program_check_asks_deno_for_its_version_too(monkeypatch):
     assert settings_page.program_report()['deno'] == (True, '2.5.4')
     monkeypatch.setattr(programs, 'find', lambda name: None)
     assert settings_page.program_report()['deno'] == (False, '')
+
+
+# ---------- an update cut off at any step ----------
+
+@pytest.mark.parametrize('step', ['testing', 'placing', 'dropping', 'deleting'])
+def test_after_a_crash_at_any_step_a_whole_copy_is_there_at_the_next_start(recipes, empty_path, monkeypatch, tmp_path, step):  # noqa: F811
+    """The programs folder is copied as it is at that step: what a crash right there leaves behind."""
+    old_folder()
+    left = tmp_path / 'after the crash' / programs.FOLDER_NAME
+
+    def look_first(owner, name):
+        real = getattr(owner, name)
+
+        def looking(*args, **kwargs):
+            if not left.exists():
+                shutil.copytree(programs.folder(), left)
+            return real(*args, **kwargs)
+        monkeypatch.setattr(owner, name, looking)
+    if step == 'deleting':                  # half of the old copy is gone already
+        def half(folder):
+            if (folder / 'yt-dlp' / EXE).exists() and not left.exists():
+                (folder / 'yt-dlp' / EXE).unlink()
+                shutil.copytree(programs.folder(), left)
+        monkeypatch.setattr(install, '_remove_tree', half)
+    else:
+        look_first(*{'testing': (install, 'check_runs'), 'placing': (install, '_place'),
+                     'dropping': (install._Aside, 'drop')}[step])
+    install.install('yt-dlp', web=new_folder_web(monkeypatch), replace=True)
+    monkeypatch.setattr(programs, 'folder', lambda: left)
+    assert (left / 'yt-dlp').exists() is (step != 'placing')        # between the two renames there is none
+    lines = []
+    programs.put_back_unfinished(lines.append)
+    new = step in ('dropping', 'deleting')
+    assert (left / 'yt-dlp' / EXE).read_bytes() == (b'new yt-dlp' if new else b'old')
+    assert [p.name for p in (left / 'yt-dlp' / '_internal').iterdir()] == ['base.zip' if new else 'old.zip']
+    assert len(lines) == (step == 'placing')
+
+
+def test_a_half_deleted_old_copy_never_goes_back(recipes, empty_path, monkeypatch):    # noqa: F811
+    old_folder()
+    monkeypatch.setattr(install, '_remove_tree', lambda folder: None)       # nothing is deleted: only its new name counts
+    home, = install.install('yt-dlp', web=new_folder_web(monkeypatch), replace=True)
+    home.rename(home.with_name('gone'))
+    programs.put_back_unfinished()
+    assert not home.exists()
+
+
+def test_a_leftover_old_copy_goes_back_before_leftovers_are_swept(empty_path):    # noqa: F811
+    kept = make_program(programs.folder() / f'{install.OLD_PREFIX}x' / EXE, 'old')
+    long_ago = 1_600_000_000
+    os.utime(kept.parent, (long_ago, long_ago))
+    install._sweep(programs.folder())
+    assert leftovers() == [EXE] and own('yt-dlp').read_bytes() == b'old'
+
+
+# ---------- there, but it does not start: noticed after start-up ----------
+
+@pytest.fixture
+def window(qtbot, empty_path, windows_recipes, monkeypatch):    # noqa: F811
+    """A window with stand-in programs; ``started`` lists the ones asked for their version, ``bad`` says how one fails."""
+    window = window_with(qtbot, *programs.NEEDED)
+    window.started, window.bad = [], {}
+
+    def version(name):
+        window.started.append(name)
+        if name in window.bad:
+            raise window.bad[name]
+        return '1.0'
+    monkeypatch.setattr(proc, 'version', version)
+    window.show()
+    return window
+
+
+def tried(qtbot, window) -> list[str]:
+    window.started.clear()
+    with qtbot.waitSignal(window.programs_tried, timeout=5000):
+        window.try_programs()
+    return list(window.started)
+
+
+@pytest.mark.gui
+def test_only_a_program_whose_file_changed_is_started(qtbot, window):
+    assert tried(qtbot, window) == list(programs.NEEDED)
+    assert tried(qtbot, window) == []                           # all of them worked, and nothing changed since
+    make_program(own('yt-dlp'), 'another one')
+    assert tried(qtbot, window) == ['yt-dlp']
+    assert window.settings_page.setup_window is None and not window.settings_page.installs.broken
+
+
+@pytest.mark.gui
+def test_a_program_that_does_not_start_is_offered_again(qtbot, window, fake_install, monkeypatch):    # noqa: F811
+    bad = {'yt-dlp': ProcessFailed('exit code 1')}
+
+    def version(name):
+        if name in bad:
+            raise bad[name]
+        return '1.0'
+    monkeypatch.setattr(proc, 'version', version)       # (fake_install has an answer of its own)
+    with qtbot.waitSignal(window.programs_tried, timeout=5000):
+        window.try_programs()
+    assert 'yt-dlp does not start' in window.bottom_bar.text.text()
+    row = window.settings_page.setup_window.rows['yt-dlp']
+    assert row.status.text() == texts.STATUS_BROKEN and row.action.text() == texts.BUTTON_REINSTALL
+    bad.clear()
+    row.action.click()
+    finished(qtbot, window.settings_page.installs, 'yt-dlp')
+    window.check_programs()
+    assert 'does not start' not in window.bottom_bar.text.text()
+
+
+@pytest.mark.gui
+def test_a_slow_program_is_not_called_broken(qtbot, window):
+    window.bad['ffmpeg'] = TooSlow('no answer')
+    assert 'ffmpeg' in tried(qtbot, window)
+    assert not window.settings_page.installs.broken and window.settings_page.setup_window is None
+    assert tried(qtbot, window) == ['ffmpeg']                   # asked again at the next start
+
+
+# ---------- Update from the Download page ----------
+
+@pytest.mark.gui
+def test_the_download_pages_update_is_the_settings_one(qtbot, window, fake_install):    # noqa: F811
+    behaviour, calls = fake_install
+    said = []
+    assert window.ctx.update_program('yt-dlp', lambda *answer: said.append(answer))
+    qtbot.waitUntil(lambda: bool(said), timeout=5000)
+    assert calls == [('yt-dlp', ['yt-dlp'])] and said == [(texts.UPDATED.format(unit='yt-dlp'), False)]
+    behaviour['yt-dlp'] = 'fail'
+    window.ctx.update_program('yt-dlp', lambda *answer: said.append(answer))
+    qtbot.waitUntil(lambda: len(said) == 2, timeout=5000)
+    assert said[1][1] is True and 'example.test' in said[1][0]
+    behaviour['yt-dlp'] = 'wait'
+    window.ctx.update_program('yt-dlp', lambda *answer: said.append(answer))
+    window.settings_page.installs.cancel('yt-dlp')
+    qtbot.waitUntil(lambda: len(said) == 3, timeout=5000)
+    assert said[2] == ('', False)
+    settings.current().set('tool_paths', {'yt-dlp': str(own('yt-dlp'))})
+    assert not window.ctx.update_program('yt-dlp', said.append)         # a path the owner set: his own copy
