@@ -13,6 +13,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import queue
 import re
 import struct
 import threading
@@ -534,13 +535,13 @@ class OutputParser:
         elif line.startswith('MT_FILE '):
             path = self._json(line)
             item = self._item()
+            self.current = None                 # what comes from now on is about another song
             if isinstance(path, str) and path:
                 if self.save is not None:
                     self.save(item, Path(path))
                 else:
                     self._saved(item, Path(path))
                 self.on_update(item)
-            self.current = None
         else:
             skip = _ARCHIVE_SKIP.search(line)
             if skip and self.retry:             # left out on purpose: it was finished by the run being retried
@@ -580,20 +581,28 @@ class OutputParser:
             message = friendly_error(line)
             self.result.errors.append(message)
             item = self.current
-            if item is None or item.status in (texts.STATUS_DONE,):
+            other = item is not None and self._about_another(line, item)
+            if item is None or item.status in (texts.STATUS_DONE,) or other:
                 item = Item(title=self._error_subject(line), status=texts.STATUS_FAILED)
                 self.result.items.append(item)
             item.status = texts.STATUS_FAILED
             item.error = message
             item.progress = 0.0
             self.on_update(item)
-            self.current = None
+            if not other:
+                self.current = None
 
     def _saved(self, item: Item, path: Path):
         item.file = str(path)
         item.status = texts.STATUS_DONE
         item.progress = 100.0
         self.result.files.append(path)
+
+    @staticmethod
+    def _about_another(line: str, item: Item) -> bool:
+        """Does the error name a song (``[youtube] ID:``) that is certainly not this one?"""
+        named = re.match(r'ERROR:\s*\[[^\]]+\]\s*([^:\s]+):', line)
+        return bool(named and item.id and item.id not in named[1] and named[1] not in item.id)
 
     @staticmethod
     def _error_subject(line: str) -> str:
@@ -655,6 +664,39 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
     return result
 
 
+@contextmanager
+def _in_order(parser: OutputParser):
+    """(on_stdout, on_stderr) for ``proc.stream``: a helper thread hands the lines to ``parser`` one by one, in the order
+    they came. yt-dlp goes on while a finished song is tidied and saved, and an error it reports meanwhile is about a
+    later song. At the end (also after Cancel) every line that came is dealt with first: a finished song is saved."""
+    lines, faults = queue.SimpleQueue(), []
+
+    def work():
+        while (entry := lines.get()) is not None:
+            if faults:
+                continue
+            handle, line = entry
+            try:
+                handle(line)
+            except BaseException as error:      # raised again below, in the download's own thread
+                faults.append(error)
+
+    def on_stdout(line):
+        if faults:                              # stops yt-dlp
+            raise faults[0]
+        lines.put((parser.stdout, line))
+
+    helper = threading.Thread(target=work, name='yt-dlp output', daemon=True)
+    helper.start()
+    try:
+        yield on_stdout, lambda line: lines.put((parser.stderr, line))
+    finally:
+        lines.put(None)
+        helper.join()
+    if faults:
+        raise faults[0]
+
+
 def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, home: Path, archive: Path,
                    items: str | None, on_update, log, cancel) -> Result:
     """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder."""
@@ -701,8 +743,8 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
         parser = OutputParser(result, on_update, log, retry=retry, save=save)
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
-        with SLOTS.use(cancel):
-            result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+        with SLOTS.use(cancel), _in_order(parser) as (on_stdout, on_stderr):
+            result.exit_code = proc.stream(args, on_stdout=on_stdout, on_stderr=on_stderr, cancel=cancel)
     return result
 
 
