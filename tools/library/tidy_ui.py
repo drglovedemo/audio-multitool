@@ -14,11 +14,13 @@ from core.widgets import EmptyState, RowDelegate, button, label, style_table
 from . import logic, texts, tidy
 
 TITLE_NOW, TITLE_NEW, ARTIST_NOW, ARTIST_NEW, OTHERS = range(5)
+OTHERS_WIDTH, OTHERS_WIDE = 130, 270      # px; wide once a track number and an album artist can stand there
 TYPING_MS = 200                 # the list follows the find and replace boxes this long after the last letter
 
 
 class TidyDialog(QDialog):
-    def __init__(self, parent, tracks: list[logic.Track]):
+    def __init__(self, parent, tracks: list[logic.Track], *, all_shown: bool = True):
+        """``all_shown``: False while Find hides songs, when numbering would leave them out."""
         super().__init__(parent)
         self.songs = list(tracks)
         self.proposals: dict[int, tidy.Proposal] = {}       # id(track) -> what would change
@@ -31,13 +33,19 @@ class TidyDialog(QDialog):
 
         switches = FlowRow(spacing=16)
         self.switches = {}
-        for name, on in (('extras', True), ('split', True), ('fill', True), ('capitals', False)):
+        for name, on in (('extras', True), ('split', True), ('fill', True), ('capitals', False),
+                         ('album_artist', False), ('number', False), ('totals', False)):
             box = self.switches[name] = QCheckBox(texts.TIDY_SWITCHES[name])
             box.setToolTip(texts.TIDY_SWITCH_TIPS[name])
             box.setChecked(on)
             box.toggled.connect(lambda _on: self.look())
             switches.addWidget(box)
         layout.addLayout(switches)
+        self.switches['number'].setEnabled(all_shown)
+        if not all_shown:
+            self.switches['number'].setToolTip(texts.TIDY_NUMBER_FINDING)
+        self.switches['totals'].setEnabled(False)
+        self.switches['number'].toggled.connect(self.switches['totals'].setEnabled)
 
         row = QHBoxLayout()
         row.setSpacing(8)
@@ -76,7 +84,7 @@ class TidyDialog(QDialog):
         for column in range(OTHERS):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(OTHERS, QHeaderView.ResizeMode.Interactive)
-        self.list.setColumnWidth(OTHERS, 130)
+        self.list.setColumnWidth(OTHERS, OTHERS_WIDTH)
         self.empty = EmptyState(self.list, texts.TIDY_NOTHING, 'check')
         self.list.itemChanged.connect(self._ticked)
         layout.addWidget(self.list, 1)
@@ -108,11 +116,15 @@ class TidyDialog(QDialog):
         self._typing.stop()
         options, rows = self.options(), []
         self.proposals = {}
-        for track in self.songs:
-            proposal = tidy.propose(track.current, track.path.stem, options)
+        proposed = [(track, tidy.propose(track.current, track.path.stem, options)) for track in self.songs]
+        if options.number:
+            tidy.number_albums(proposed, options.totals)
+        for track, proposal in proposed:
             if proposal.changes:
                 self.proposals[id(track)] = proposal
                 rows.append(self._row(track, proposal))
+        if (options.album_artist or options.number) and self.list.columnWidth(OTHERS) < OTHERS_WIDE:
+            self.list.setColumnWidth(OTHERS, OTHERS_WIDE)
         blocked = self.list.blockSignals(True)
         self.list.clear()
         self.list.addTopLevelItems(rows)
@@ -122,8 +134,9 @@ class TidyDialog(QDialog):
 
     def _row(self, track: logic.Track, proposal: tidy.Proposal) -> QTreeWidgetItem:
         now, new = track.current, proposal.changes
-        others = '  ·  '.join(f'{texts.FIELD_LABELS[key]}: {value or texts.NONE_TEXT}'
-                              for key, value in new.items() if key not in ('title', 'artist'))
+        others = '  ·  '.join(f'{texts.FIELD_LABELS[key]}: {new[key] or texts.NONE_TEXT}'         # the short ones first
+                              for key in sorted(new, key=lambda key: key not in ('track', 'disc'))
+                              if key not in ('title', 'artist'))
         cells = [now.get('title', '') or texts.NO_TITLE.format(name=track.path.name), new.get('title', ''),
                  now.get('artist', ''), new.get('artist', ''), others]
         for column, key in ((TITLE_NEW, 'title'), (ARTIST_NEW, 'artist')):

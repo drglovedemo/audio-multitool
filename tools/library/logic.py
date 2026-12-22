@@ -144,14 +144,14 @@ def track_order(track: Track) -> float:
     return float(match[1]) if match else math.inf
 
 
-def disc_number(track: Track) -> int:
-    match = _LEADING.match(track.current.get('disc') or '')
+def disc_number(fields: dict) -> int:
+    match = _LEADING.match(fields.get('disc') or '')
     return int(match[1]) if match else 1
 
 
 def album_key(track: Track) -> tuple:
     return ((track.current.get('album_artist') or '').casefold(), (track.current.get('album') or '').casefold(),
-            disc_number(track))
+            disc_number(track.current))
 
 
 def album_order(tracks: list[Track]) -> list[Track]:
@@ -162,9 +162,9 @@ def album_order(tracks: list[Track]) -> list[Track]:
 def column_key(column: str):
     """Sort key for a table column ('file', 'format' or a tag field). Numbers sort as numbers."""
     if column == 'track':               # disc 1 from its first to its last song, then disc 2
-        return lambda t: (track_order(t) == math.inf, disc_number(t), track_order(t), natural_key(t.path))
+        return lambda t: (track_order(t) == math.inf, disc_number(t.current), track_order(t), natural_key(t.path))
     if column == 'disc':
-        return lambda t: (disc_number(t), track_order(t))
+        return lambda t: (disc_number(t.current), track_order(t))
     if column == 'bpm':
         return lambda t: tags.bpm_number(t.current.get('bpm')) or math.inf      # songs without one last
     if column == 'file':

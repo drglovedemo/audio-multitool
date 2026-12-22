@@ -92,7 +92,7 @@ NAMES = 'Names'                                 # the menu with Tidy names… an
 NAMES_TIP = 'Tidy the names of the selected songs (or all), or name their files.'
 TIDY_NAMES = 'Tidy names…'
 TIDY_NAMES_TIP = ('Takes “(Official Video)” and the like out of titles, fills empty tags from the file’s name, finds and '
-                  'replaces words. You see every change first.')
+                  'replaces words, fills in Album artist and numbers albums. You see every change first.')
 RENAME_FILES = 'Rename files…'
 RENAME_FILES_TIP = 'Gives the files this app made names from their tags. You see every new name first.'
 NUMBER_TRACKS = 'Number tracks'
@@ -382,12 +382,19 @@ EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recover
 # ----- the Tidy names… window (tidy_ui.py) -----
 TIDY_WINDOW_TITLE = 'Tidy names'
 TIDY_SWITCHES = {'extras': 'Remove extras', 'split': 'Split “Artist - Title”', 'fill': 'Fill empty tags from the file name',
-                 'capitals': 'Fix capitals'}
+                 'capitals': 'Fix capitals', 'album_artist': 'Artist into empty Album artist',
+                 'number': 'Number each album', 'totals': 'With totals (3/12)'}
 TIDY_SWITCH_TIPS = {
     'extras': '“(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” and double spaces go. Live, remix, remaster and feat. stay.',
     'split': 'When the title says “Artist - Title”, each part goes into its own field.',
     'fill': 'Songs without a title, artist or track number get what their file name says. Tags that say something stay.',
-    'capitals': 'NAMES IN CAPITALS and names in small letters become Names Like This.'}
+    'capitals': 'NAMES IN CAPITALS and names in small letters become Names Like This.',
+    'album_artist': ('Songs without an Album artist get their Artist there too. Not for a compilation: each of its songs '
+                     'would seem to be from another album.'),
+    'number': ('The songs of every album and disc become track 1, 2, 3… in the order of the list. Songs without an album '
+               'keep their number.'),
+    'totals': 'Also write how many songs of the album or disc are in this window: 3/12.'}
+TIDY_NUMBER_FINDING = 'Not while Find hides songs: they would be left out of the count.'
 FIND_WORDS = 'Find'
 REPLACE_WORDS = 'Replace with'
 REPLACE_WHERE = 'Where to find and replace'

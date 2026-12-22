@@ -1981,7 +1981,7 @@ class LibraryTab(QWidget):
         songs = self.wanted()
         if not songs or self.busy():
             return
-        dialog = TidyDialog(self, songs)
+        dialog = TidyDialog(self, songs, all_shown=not self.finding)
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         chosen = dialog.chosen() if accepted else []
         dialog.deleteLater()

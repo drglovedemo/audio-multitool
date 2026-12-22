@@ -309,6 +309,8 @@ file that cannot be read just now is never written over.
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
 "VEVO"; the rules Download uses too are in `core/tidynames.py`), "Artist - Title" split, empty tags filled from the file's
 name (`from_file_name`; "99 Problems" and "7 rings" are no track numbers), capitals (off at first), find and replace.
+Also off at first: the Artist into an empty Album artist, and `number_albums` (1, 2, 3… per album and disc in the list's
+order, with totals as a choice; not while Find hides songs). Number tracks still counts the selected rows straight through.
 `Proposal.sure` is False when the Artist tag says somebody else: that row starts without a tick. The window
 (`TidyDialog`) shows before and after and changes nothing; the page makes the ticked rows one undoable, unsaved edit.
 A title is never left empty; versions (Live, Remaster, Remix) are never taken for a title.
