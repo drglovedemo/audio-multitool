@@ -117,6 +117,7 @@ NOTHING_TO_UNDO = 'No hay nada que deshacer: todos los cambios están guardados 
 NOTHING_TO_REDO = 'No hay nada que rehacer.'
 WHAT_NUMBERS = 'Números de pista'
 WHAT_ORDER = 'Orden'
+WHAT_CROP = 'Recortar en cuadrado'
 WHAT_TIDY = 'Arreglar nombres'
 CLEAR_FIELD = 'Quitar este campo'
 CLEAR_FIELD_TIP = 'Quita este campo de todas las canciones seleccionadas.'
@@ -132,6 +133,12 @@ SET_COVER_TIP = ('Elige una imagen para las canciones seleccionadas (JPEG y PNG 
                  'a JPEG).')
 REMOVE_COVER = 'Quitar'
 REMOVE_COVER_TIP = 'Quita la portada de las canciones seleccionadas.'
+COVER_MORE = 'Pegar o recortar la portada'
+PASTE_COVER = 'Pegar imagen'
+PASTE_COVER_TIP = 'La imagen que copiaste será la portada de las canciones seleccionadas. En la lista: {keys}.'
+KEY_PASTE_COVER = 'Pegar una imagen copiada como portada'
+CROP_COVER = 'Recortar en cuadrado'
+CROP_COVER_TIP = 'Corta los lados (o arriba y abajo) de una portada que no es cuadrada.'
 READING_COVER = 'Leyendo la portada…'
 COVER_REMOVED_CAPTION = 'Se quitará la portada'
 COVER_NEW_CAPTION = 'Portada nueva (sin guardar)'
@@ -244,6 +251,14 @@ CLEAR_META_QUEUED = Plural('Borrado de metadatos pendiente para {count} canción
                            'Borrado de metadatos pendiente para {count} canciones. Haz clic en Guardar para aplicarlo.')
 CHOOSE_COVER_ART = 'Elegir portada'
 COVER_ART_TITLE = 'Portada'
+SELECT_FOR_COVER = 'Primero selecciona las canciones que llevarán la imagen.'
+NO_PICTURE_COPIED = 'No hay ninguna imagen para pegar. Copia una primero.'
+NO_PICTURE_DROPPED = 'No se pudo usar esa imagen. Guárdala como archivo y suelta aquí el archivo.'
+PICTURE_UNREADABLE = 'No se pudo leer la imagen: {reason}'
+JOB_CROP = Plural('Recortar la portada de {count} canción', 'Recortar las portadas de {count} canciones')
+CROPPED = Plural('Se recortó la portada de {count} canción. Guarda (o exporta) para usarla.',
+                 'Se recortaron las portadas de {count} canciones. Guarda (o exporta) para usarlas.')
+NOTHING_TO_CROP = 'Nada que recortar: ninguna canción seleccionada tiene una portada que no sea cuadrada.'
 JOB_COVER = 'Preparar una portada'
 PREPARING_COVER = 'Preparando la portada…'
 COVER_NOT_CHANGED = 'La portada no cambió.'
@@ -434,6 +449,8 @@ RENAME_LEFT = Plural('Se detuvo: {count} archivo conserva su nombre.', 'Se detuv
 RENAME_BOTH = Plural('{count} sigue también con su nombre anterior: otro programa lo tiene abierto.',
                      '{count} siguen también con su nombre anterior: otro programa los tiene abiertos.')
 RENAME_NOT = Plural('No se pudo renombrar {count} archivo.', 'No se pudieron renombrar {count} archivos.')
+SQUARE_COVERS = 'Recortar las portadas en cuadrado'
+SQUARE_COVERS_TIP = 'Las imágenes anchas, como las de los videos, se recortan al cuadrado del centro. Solo en los archivos exportados.'
 NAME_FROM_TAGS = 'Nombrar los archivos según sus etiquetas'
 NAME_FROM_TAGS_TIP = 'Una canción sin las etiquetas necesarias conserva el nombre de su archivo.'
 

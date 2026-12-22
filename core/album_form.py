@@ -17,16 +17,18 @@ SQUARE_MAX = 1000     # px: the largest square cover a Spotify export writes (li
 class CoverPicker(QFrame):
     """A card with a cover preview and Choose / Remove buttons. ``cover`` is the image's bytes, or None.
 
-    ``square=True`` (Spotify export): the preview shows the centred square the export will crop to, and says so.
+    ``square=True`` (Spotify export): the preview shows the centred square the export will crop to, and says so
+    (``limit``: the largest side it writes, None for any; ``set_square`` changes both later).
     A file that cannot be read or is not an image is refused with a message, and the preview keeps showing the cover
     that is still chosen (UX-19), so what you see is always what is used."""
 
     changed = Signal()
 
-    def __init__(self, title: str, note: str, parent=None, *, square: bool = False):
+    def __init__(self, title: str, note: str, parent=None, *, square: bool = False,
+                 limit: int | None = SQUARE_MAX):
         super().__init__(parent)
         self.cover: bytes | None = None
-        self.square = square
+        self.square, self.limit = square, limit
         self.setProperty('role', 'card')
         row = QHBoxLayout(self)
         row.setContentsMargins(12, 10, 12, 10)
@@ -82,6 +84,13 @@ class CoverPicker(QFrame):
         self.changed.emit()
         return True
 
+    def set_square(self, on: bool, limit: int | None = SQUARE_MAX):
+        """Will the cover be cut to a square? The preview follows (v.8.10.0: the tick in the Apple Music window)."""
+        self.square, self.limit = on, limit
+        pixmap = QPixmap()
+        if self.cover is not None and pixmap.loadFromData(self.cover):
+            self._show(pixmap)
+
     def _show(self, pixmap: QPixmap):
         width, height = pixmap.width(), pixmap.height()
         shown, crop = pixmap, ''
@@ -89,10 +98,10 @@ class CoverPicker(QFrame):
         if self.square and width != height:
             shown = pixmap.copy((width - side) // 2, (height - side) // 2, side, side)
             crop = (texts.COVER_CROPPED.format(side=side, width=width, height=height)
-                    + (texts.COVER_CROPPED_THEN.format(limit=SQUARE_MAX) if side > SQUARE_MAX
+                    + (texts.COVER_CROPPED_THEN.format(limit=self.limit) if self.limit and side > self.limit
                        else texts.COVER_CROPPED_END))
-        elif self.square and side > SQUARE_MAX:
-            crop = texts.COVER_MADE.format(limit=SQUARE_MAX, width=width, height=height)
+        elif self.square and self.limit and side > self.limit:
+            crop = texts.COVER_MADE.format(limit=self.limit, width=width, height=height)
         self.preview.setPixmap(shown.scaled(COVER_SIZE, COVER_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
                                             Qt.TransformationMode.SmoothTransformation))
         self.preview.setToolTip(f'{width}×{height}')

@@ -23,6 +23,7 @@ class ExportChoice:
     cover: bytes | None
     explicit: bool
     names: str = ''             # name the files from their tags: a pattern of ``rename.PATTERNS``
+    square: bool = False        # crop covers that are not square (Apple Music; Spotify's always are)
 
 
 def track_text(track: logic.Track) -> str:
@@ -37,7 +38,7 @@ class _FactsRelay(QObject):
 
 class ExportDialog(QDialog):
     def __init__(self, parent, ctx: Context, target: logic.ExportTarget, tracks: list, *, explicit: bool = False,
-                 names: str = '', pattern: str = ''):
+                 names: str = '', pattern: str = '', square: bool = False):
         super().__init__(parent)
         self.ctx = ctx
         self.target = target
@@ -90,6 +91,12 @@ class ExportDialog(QDialog):
 
         self.cover_picker = CoverPicker(texts.COVER_OPTIONAL, texts.COVER_NOTES[target.key], square=target.key == 'spotify')
         layout.addWidget(self.cover_picker)
+        self.square = QCheckBox(texts.SQUARE_COVERS)
+        self.square.setToolTip(texts.SQUARE_COVERS_TIP)
+        self.square.toggled.connect(lambda on: self.cover_picker.set_square(on, None))
+        self.square.setVisible(target.key == 'apple')               # Spotify's covers are always square
+        self.square.setChecked(square and target.key == 'apple')
+        layout.addWidget(self.square)
 
         self.explicit = QCheckBox(texts.MARK_EXPLICIT)
         self.explicit.setChecked(explicit)
@@ -190,4 +197,5 @@ class ExportDialog(QDialog):
 
     def choice(self) -> ExportChoice:
         return ExportChoice(self.name.text().strip(), self.selected_tracks(), self.cover_picker.cover,
-                            self.explicit.isChecked(), self.pattern.currentData() if self.name_files.isChecked() else '')
+                            self.explicit.isChecked(), self.pattern.currentData() if self.name_files.isChecked() else '',
+                            self.square.isChecked())

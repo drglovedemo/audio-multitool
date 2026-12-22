@@ -159,6 +159,27 @@ MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('L
          ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
 
 
+def _export_window(window, temp, key):
+    from PySide6.QtCore import Qt
+    from tools.library import logic
+    from tools.library.export_ui import ExportDialog
+    tab = _library(window, temp)
+    _edit(tab, [0, 1], 'album', 'Con Todo El Mundo (Deluxe)')
+    dialog = ExportDialog(tab, tab.ctx, logic.TARGETS[key], list(tab.model.tracks), names='track_title')
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_export(window, temp):
+    """The Export for Apple Music window: unsaved edits, names from tags."""
+    return _export_window(window, temp, 'apple')
+
+
+def library_export_spotify(window, temp):
+    return _export_window(window, temp, 'spotify')
+
+
 def library_rename(window, temp):
     """The Rename files… window: new names, one taken, an original, one without tags."""
     from PySide6.QtCore import Qt
@@ -407,6 +428,8 @@ SCENES = {
     'library-recovery': library_recovery,
     'library-tidy': library_tidy,
     'library-rename': library_rename,
+    'library-export': library_export,
+    'library-export-spotify': library_export_spotify,
     'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,

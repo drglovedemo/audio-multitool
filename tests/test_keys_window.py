@@ -51,6 +51,7 @@ def test_the_list_goes_page_by_page(window):
                                        'Move the selected songs up (Reorder)': shortcut_text('Alt+Up'),
                                        'Move the selected songs down (Reorder)': shortcut_text('Alt+Down'),
                                        'Details of the selected row': shortcut_text('Ctrl+I'),
+                                       'Paste a copied picture as the cover': shortcut_text('Ctrl+V'),
                                        'Find in the list': shortcut_text('Ctrl+F'),
                                        'Find: go to the songs found': shortcut_text('Down'),
                                        'Close Find and show every song': shortcut_text('Escape')}

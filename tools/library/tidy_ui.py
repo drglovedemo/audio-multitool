@@ -124,7 +124,8 @@ class TidyDialog(QDialog):
         now, new = track.current, proposal.changes
         others = '  ·  '.join(f'{texts.FIELD_LABELS[key]}: {value or texts.NONE_TEXT}'
                               for key, value in new.items() if key not in ('title', 'artist'))
-        cells = [now.get('title', '') or texts.NO_TITLE.format(name=track.path.name), new.get('title', ''), now.get('artist', ''), new.get('artist', ''), others]
+        cells = [now.get('title', '') or texts.NO_TITLE.format(name=track.path.name), new.get('title', ''),
+                 now.get('artist', ''), new.get('artist', ''), others]
         for column, key in ((TITLE_NEW, 'title'), (ARTIST_NEW, 'artist')):
             if key in new and not new[key]:
                 cells[column] = texts.NONE_TEXT

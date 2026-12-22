@@ -123,6 +123,7 @@ NOTHING_TO_UNDO = 'Nothing to undo: every edit is saved or already undone.'
 NOTHING_TO_REDO = 'Nothing to redo.'
 WHAT_NUMBERS = 'Track numbers'                  # {what} of UNDONE and REDONE, besides the fields' names
 WHAT_ORDER = 'Order'
+WHAT_CROP = 'Crop to square'
 WHAT_TIDY = 'Tidy names'
 CLEAR_FIELD = 'Remove this field'
 CLEAR_FIELD_TIP = 'Remove this field from all the selected songs.'
@@ -137,6 +138,12 @@ SET_COVER = 'Set…'
 SET_COVER_TIP = 'Choose a picture for the selected tracks (JPEG and PNG go in as they are, others become JPEG).'
 REMOVE_COVER = 'Remove'
 REMOVE_COVER_TIP = 'Remove the cover from the selected tracks.'
+COVER_MORE = 'Paste or crop the cover'
+PASTE_COVER = 'Paste picture'
+PASTE_COVER_TIP = 'A picture you copied becomes the cover of the selected tracks. In the list: {keys}.'
+KEY_PASTE_COVER = 'Paste a copied picture as the cover'
+CROP_COVER = 'Crop to square'
+CROP_COVER_TIP = 'Cuts the left and right (or top and bottom) off a cover that is not square.'
 READING_COVER = 'Reading the cover…'
 COVER_REMOVED_CAPTION = 'Cover will be removed'
 COVER_NEW_CAPTION = 'New cover (unsaved)'
@@ -241,6 +248,14 @@ CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Sav
                            'Metadata removal queued for {count} tracks. Click Save to apply.')
 CHOOSE_COVER_ART = 'Choose cover art'
 COVER_ART_TITLE = 'Cover art'
+SELECT_FOR_COVER = 'Select the songs that get the picture first.'
+NO_PICTURE_COPIED = 'There is no picture to paste. Copy one first.'
+NO_PICTURE_DROPPED = 'That picture could not be used. Save it as a file and drop the file.'
+PICTURE_UNREADABLE = 'The picture could not be read: {reason}'
+JOB_CROP = Plural('Crop the cover of {count} song', 'Crop the covers of {count} songs')
+CROPPED = Plural('Cropped the cover of {count} song. Save (or export) to use it.',
+                 'Cropped the covers of {count} songs. Save (or export) to use them.')
+NOTHING_TO_CROP = 'Nothing to crop: no selected song has a cover that is not square.'
 JOB_COVER = 'Prepare a cover'
 PREPARING_COVER = 'Preparing the cover…'
 COVER_NOT_CHANGED = 'The cover was not changed.'
@@ -412,6 +427,8 @@ RENAME_LEFT = Plural('Stopped: {count} file keeps its name.', 'Stopped: {count} 
 RENAME_BOTH = Plural('{count} is still there under its old name too: another program has it open.',
                      '{count} are still there under their old names too: another program has them open.')
 RENAME_NOT = Plural('{count} file could not be renamed.', '{count} files could not be renamed.')
+SQUARE_COVERS = 'Crop covers to a square'
+SQUARE_COVERS_TIP = 'Wide pictures, as videos have them, are cut to the square in their middle. Only in the exported files.'
 NAME_FROM_TAGS = 'Name files from tags'
 NAME_FROM_TAGS_TIP = 'A song without the tags it needs keeps its own file’s name.'
 

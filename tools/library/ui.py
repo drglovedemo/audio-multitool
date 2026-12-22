@@ -26,8 +26,8 @@ from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
-                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label, page,
-                          row_line, set_icon, set_role, shortcut_text, show_file, style_table)
+                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
+                          page, row_line, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -35,6 +35,7 @@ from .find import FindBar, matches
 from .history import History
 from .narrow import OneLine
 from .recovery import RecoveryFile, entry_of
+from .pictures import has_picture, picture_in
 from .rename_ui import RenameDialog
 from .tidy_ui import TidyDialog
 
@@ -706,10 +707,26 @@ class CoverPreview(QLabel):
     """The cover beside the editor's fields (style tile): the picture on the field shade, or, without one, a flat
     faceplate square with a disc (its text, "No cover" or "…", is for screen readers: the caption under it says it)."""
 
+    picture_dropped = Signal(object)            # what was dropped on it (QMimeData), when it holds a picture
+
     def __init__(self):
         super().__init__()
         self.setFixedSize(COVER_SIZE, COVER_SIZE)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setAcceptDrops(True)
+        self.can_drop = lambda: True
+
+    def dragEnterEvent(self, event):    # noqa: N802 (Qt's name)
+        if self.can_drop() and has_picture(event.mimeData()):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+        else:
+            event.ignore()                      # songs dropped here are added, as anywhere else in the window
+
+    def dropEvent(self, event):         # noqa: N802 (Qt's name)
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+        self.picture_dropped.emit(event.mimeData())
 
     def paintEvent(self, event):     # noqa: N802 (Qt's name)
         from PySide6.QtCore import QPointF, QRectF
@@ -962,6 +979,7 @@ class LibraryTab(QWidget):
         self.rename_action = self.names_button.add_action(texts.RENAME_FILES, self.rename_files, texts.RENAME_FILES_TIP)
         self.name_pattern = 'artist_title'      # chosen in the rename or export window, remembered for the next one
         self.export_names = ''                  # the same while exports are named from tags
+        self.square_covers = False              # and the tick for square covers in the Apple Music window
         self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
                                     icon='number')
         self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='revert')
@@ -1063,9 +1081,26 @@ class LibraryTab(QWidget):
         cover_buttons.setSpacing(4)
         self.cover_button = button(texts.SET_COVER, self.set_cover, None, texts.SET_COVER_TIP)
         self.remove_cover_button = button(texts.REMOVE_COVER, self.remove_cover, None, texts.REMOVE_COVER_TIP)
-        for widget in (self.cover_button, self.remove_cover_button):
-            widget.setStyleSheet('QPushButton { padding: 4px 8px; } QPushButton:focus { padding: 3px 7px; }')
-            cover_buttons.addWidget(widget, 1)
+        self.remove_cover_small = button('', self.remove_cover, None, f'{texts.REMOVE_COVER}\n{texts.REMOVE_COVER_TIP}',
+                                         icon='trash')      # in place of the other on a narrow page
+        self.remove_cover_small.setAccessibleName(texts.REMOVE_COVER)
+        self.cover_more = MenuButton('', tip=texts.COVER_MORE)
+        self.cover_more.add_action(texts.PASTE_COVER, self.paste_cover, texts.PASTE_COVER_TIP.format(
+            keys=shortcut_text('Ctrl+V')))
+        self.cover_more.add_action(texts.CROP_COVER, self.crop_cover, texts.CROP_COVER_TIP)
+        paste = add_shortcut(self.view, 'Ctrl+V', self.paste_cover, what=texts.KEY_PASTE_COVER)
+        paste.setContext(Qt.ShortcutContext.WidgetShortcut)         # only in the list: boxes paste words
+        for widget, share in ((self.cover_button, 1), (self.cover_more, 0), (self.remove_cover_button, 1),
+                              (self.remove_cover_small, 0)):
+            side = 8 if share else 4
+            widget.setStyleSheet(f'QPushButton {{ padding: 4px {side}px; }} '
+                                 f'QPushButton:focus {{ padding: 3px {side - 1}px; }}')
+            cover_buttons.addWidget(widget, share)
+        self.cover_preview.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.cover_preview.customContextMenuRequested.connect(
+            lambda point: self.cover_more.isEnabled() and self.cover_more.menu.popup(self.cover_preview.mapToGlobal(point)))
+        self.cover_preview.can_drop = lambda: not self.busy() and bool(self.selected())
+        self.cover_preview.picture_dropped.connect(lambda mime: self._use_picture_in(mime, texts.NO_PICTURE_DROPPED))
         cover_box.addLayout(cover_buttons)
         self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # (its width: ``_fit_page``)
         cover_box.addWidget(self.cover_caption)
@@ -1712,7 +1747,7 @@ class LibraryTab(QWidget):
             self.explicit_box.addItem(texts.NOT_APPLICABLE_WMA)
         self.explicit_box.setEnabled(has and bool(able))
         for widget in (self.revert_button, self.clear_meta_button,
-                       self.cover_button, self.remove_cover_button):
+                       self.cover_button, self.cover_more, self.remove_cover_button, self.remove_cover_small):
             widget.setEnabled(has)
         self.loading = False
         self._mark_edited(chosen)
@@ -1810,6 +1845,8 @@ class LibraryTab(QWidget):
         if narrow != self._narrow:
             self._narrow = narrow
             self.editor_layout.setSpacing(16 if narrow else 24)
+            self.remove_cover_button.setVisible(not narrow)
+            self.remove_cover_small.setVisible(narrow)
             for col, width in self._name_widths.items():
                 self.editor_grid.setColumnMinimumWidth(col, width if narrow else max(width, LABEL_WIDTH))
             self.editor_grid.setColumnMinimumWidth(2, 4 if narrow else 16)      # between the two columns of fields
@@ -2033,6 +2070,55 @@ class LibraryTab(QWidget):
             return
         self.use_cover(image)
 
+    def paste_cover(self):
+        """Ctrl+V in the list, or Paste under the cover: the picture that was copied goes to the selected songs."""
+        if not self.selected():
+            self.status.setText(texts.SELECT_FOR_COVER)
+            return
+        self._use_picture_in(self.copied(), texts.NO_PICTURE_COPIED)
+
+    @staticmethod
+    def copied():
+        """What was copied last. A separate method so tests need no real clipboard."""
+        return QApplication.clipboard().mimeData()
+
+    def _use_picture_in(self, mime, without: str):
+        try:
+            image = picture_in(mime)
+        except OSError as error:
+            self.status.setText(texts.PICTURE_UNREADABLE.format(reason=error.strerror or error))
+            return
+        if image is None:
+            self.status.setText(without)
+        else:                                       # a moment later: a drop must not wait for a question about its size
+            QTimer.singleShot(0, lambda: self.use_cover(image))
+
+    def crop_cover(self):
+        """Cut each selected song's cover to the square in its middle: unsaved edits, like any other new cover."""
+        chosen = self.selected()
+        if not chosen or self.busy():
+            return
+        copies, guard = [track.snapshot() for track in chosen], self.ctx.guard()
+        self.job = self.ctx.jobs.submit(texts.JOB_CROP.format(count=len(chosen)), 'Library',
+                                        lambda job: logic.crop_covers(copies, guard, job.token),
+                                        on_done=lambda made: self._cropped(chosen, made))
+        self.set_busy(True)
+        self.status.setText(texts.PREPARING_COVER)
+
+    def _cropped(self, chosen: list[logic.Track], made):
+        self.set_busy(False)
+        if made is None:                            # cancelled or failed
+            self.status.setText((self.job.error if self.job is not None else '') or texts.COVER_NOT_CHANGED)
+            return
+        cut = [(track, image) for track, image in zip(chosen, made) if isinstance(image, bytes)]
+        failed = [str(one) for one in made if isinstance(one, Exception)]
+        with self.editing([track for track, _image in cut], texts.WHAT_CROP):
+            for track, image in cut:
+                logic.set_cover([track], image)
+        self.update_cover(self.selected())
+        said = texts.CROPPED.format(count=len(cut)) if cut else texts.NOTHING_TO_CROP if not failed else ''
+        self.status.setText(' '.join([said, *failed[:3]]).strip())
+
     def use_cover(self, image: bytes):
         """Give the selected songs this picture, wherever it came from. JPEG and PNG go in as they are, anything else
         becomes a JPEG; a very large one is offered to be made smaller, since every song gets its own copy of it."""
@@ -2246,7 +2332,7 @@ class LibraryTab(QWidget):
             self.status.setText(texts.ADD_FILES_FIRST)
             return
         dialog = ExportDialog(self, self.ctx, target, tracks, explicit=self.explicit_choice,
-                              names=self.export_names, pattern=self.name_pattern)
+                              names=self.export_names, pattern=self.name_pattern, square=self.square_covers)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             unsaved = sum(t.changed for t in tracks)
             self.status.setText(texts.EXPORT_CANCELLED_EDITS.format(target=target.name, count=unsaved) if unsaved
@@ -2255,6 +2341,7 @@ class LibraryTab(QWidget):
         choice = dialog.choice()
         self.explicit_choice = choice.explicit
         self.export_names, self.name_pattern = choice.names, choice.names or self.name_pattern
+        self.square_covers = choice.square if target is logic.APPLE else self.square_covers
         changed = [t for t in choice.tracks if t.changed]
         if changed:     # save just these; a file that cannot be saved is named and left out (save asks first)
             self.save(changed, then=lambda: self._export_saved(target, choice))
@@ -2278,7 +2365,7 @@ class LibraryTab(QWidget):
             results, path = logic.export_many(copies, target, guard, explicit=choice.explicit, cancel=job.token,
                                               log=job.log, report=report, progress=lambda p: job.report(p),
                                               folder_name=choice.name, album=choice.name, cover=choice.cover,
-                                              names=choice.names)
+                                              names=choice.names, square=choice.square)
             failed = sum(bool(r.error) for r in results)
             job.report(100, (texts.EXPORT_DONE_FAILED if failed else texts.EXPORT_DONE).format(
                 count=len(results) - failed, failed=failed))

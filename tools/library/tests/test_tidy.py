@@ -107,7 +107,8 @@ def test_each_switch_alone():
 @pytest.mark.parametrize('text, wanted', [
     ('DAFT PUNK', 'Daft Punk'), ('one more time', 'One More Time'), ("DON'T STOP (LIVE)", "Don't Stop (Live)"),
     ('DJ SHADOW', 'DJ Shadow'), ('ROCKY IV', 'Rocky IV'), ('CORAZÓN ESPINADO', 'Corazón Espinado'),
-    ('FEATHER (FEAT. CISE STARR)', 'Feather (feat. Cise Starr)'), ('ABBA', 'ABBA'), ('MGMT', 'MGMT'), ('One more Time', 'One more Time'), ('deadmau5', 'Deadmau5'),
+    ('FEATHER (FEAT. CISE STARR)', 'Feather (feat. Cise Starr)'), ('ABBA', 'ABBA'), ('MGMT', 'MGMT'),
+    ('One more Time', 'One more Time'), ('deadmau5', 'Deadmau5'),
     ('誰', '誰'), ('', ''), ('1979', '1979'),
 ])
 def test_capitals(text, wanted):
