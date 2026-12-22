@@ -5,6 +5,14 @@
 
 ## 12. Tests
 
+- v.8.10.0 (22 December 2026): audit and improvements (`codex/night-polish`, see `docs/AUDIT-2026-12-22.md`). Windows, local,
+  headless, in 12 parts, 5 at a time and at low priority: **3487 passed, 26 skipped**, no failures (be7466a changes only one test after that
+  run). GitHub on the branch (be7466a): Windows **3488 passed, 25 skipped**; Mac **3434 passed, 84 skipped**; app builds green on
+  both. The Mac found only wrong assumptions in tests (two look-alike names are one file there, message boxes have no title).
+  Tests that failed on a busy computer were made independent of its speed, not repeated until green.
+  Three hostile reviews of the code that writes music (567 tag writes, 200 lossless conversions compared sample by sample).
+  Looked at with hidden pictures: 9 pages in English light 1280×800, Spanish dark 960×600 and Spanish in Pocket 1280×800.
+  Not covered: listed in section 5 of the audit.
 - v.8.10.0, the silent death of the Windows test run (22 December 2026, `codex/ci-crash-fix`): cause and rules in `docs/lessons.md`
   ("Never let Windows start a damaged `.exe`"). Found with crash dumps from GitHub: in both dumps read, two threads were in
   the same Windows function. New `tests/test_damaged_programs.py` (19) and one test in `tests/test_setup.py`. Repeats on GitHub
