@@ -24,7 +24,7 @@ AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
                'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}
 MORE_OPTIONS = 'More options'
-MORE_OPTIONS_TIP = ('Playlist links, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '
+MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '
                     'start failing).')
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
@@ -36,6 +36,10 @@ PLAYLIST_NAME = 'Playlist links'
 PLAYLIST_CHOICES = {'ask': 'Playlist links: ask', 'video': 'Playlist links: just the video',
                     'playlist': 'Playlist links: whole playlist'}
 PLAYLIST_TIP = 'What to do with a video link that is also part of a playlist (…&list=…).'
+TIDY = 'Tidy names and covers'
+TIDY_TIP = ('Songs only: takes the artist out of titles such as “Artist - Song” when it is the channel’s own name, removes\n'
+            '“(Official Video)”, “[HD]” and the like (never remix, live, feat. or remaster), uses the release date when the\n'
+            'site knows it, and crops the wide picture of YouTube music videos to a square cover. The sound is not touched.')
 ARTWORK_BUTTON = 'Get SoundCloud artwork…'
 ARTWORK_BUTTON_TIP = 'Saves only the full-size cover art (no audio) into the “Artwork” folder.'
 UPDATE_YTDLP = 'Update yt-dlp'

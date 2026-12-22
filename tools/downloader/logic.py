@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlparse
 from core import media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
-from . import texts
+from . import texts, tidy
 from .publish import SONG_FOLDER, Publisher, add_to_history, copy_history, from_link
 
 TOOL_ID = 'downloader'
@@ -52,13 +52,13 @@ VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
 DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
-            'more_open': False}
+            'more_open': False, 'tidy': True}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')
 PP_TEMPLATE = 'postprocess:MT_PP %(progress.{status,postprocessor})j'
-ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,artist,playlist_title,playlist_index,n_entries,playlist_count,'
-              'webpage_url,extractor_key})j')
+ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,channel,artist,track,release_date,release_year,categories,'
+              'playlist_title,playlist_index,n_entries,playlist_count,webpage_url,extractor_key})j')
 # YouTube playlists (PL…) and albums (OLAK5uy_…) keep their order, so a playlist can be downloaded in parts at the same
 # time (V6.4): part k takes songs k, k+W, k+2W… Mixes (RD…) change each time they are opened, channels can gain a song
 # meanwhile, and other sites are left alone: those download in one go, as before.
@@ -192,6 +192,7 @@ class Request:
     # Songs already downloaded by an earlier run of this request (yt-dlp archive lines, "youtube dQw4w9WgXcQ"): a retry
     # leaves exactly these out, without using the long-term download history.
     done: tuple[str, ...] = ()
+    tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
 
 
 def finished_songs(result: Result) -> list[str]:
@@ -433,6 +434,7 @@ class Item:
     playlist_index: int | None = None
     n_entries: int | None = None
     link: str = ''                      # the song's own page
+    info: dict = field(default_factory=dict, repr=False)    # what yt-dlp said about it (ITEM_PRINT)
     archive_id: str = ''                # how yt-dlp's archive names it ("youtube dQw4w9WgXcQ"); '' if not known
 
 
@@ -498,7 +500,7 @@ class OutputParser:
             self.current = Item(id=ident, title=str(data.get('title') or data.get('id') or ''),
                                 status=texts.STATUS_DOWNLOADING, playlist_index=data.get('playlist_index'),
                                 n_entries=data.get('playlist_count') or data.get('n_entries'),
-                                link=str(data.get('webpage_url') or ''),
+                                link=str(data.get('webpage_url') or ''), info=data,
                                 archive_id=f'{key.lower()} {ident}' if key and ident else '')
             self.result.items.append(self.current)
             self.on_update(self.current)
@@ -666,8 +668,12 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
 
         def save(item: Item, path: Path):
             """A song yt-dlp finished: into the real folder, and only then into the history."""
+            untidied = path.name
             try:
-                saved = publisher.save(path, item.link, item.id)
+                if request.tidy and request.mode == 'audio' and path.is_file():
+                    prefix = (request.template or '').removesuffix(ALBUM_FILE)              # an album's "01 - "
+                    path = tidy.tidy_song(path, item.info, guard, prefix=prefix, cover=request.thumbnail, log=log)
+                saved = publisher.save(path, item.link, item.id, untidied=untidied)
             except (MultitoolError, OSError, ValueError) as error:
                 item.status, item.progress = texts.STATUS_FAILED, 0.0
                 item.error = texts.NOT_SAVED.format(error=explain(error) or error)
@@ -961,6 +967,7 @@ class Album:
     tracks: list[AlbumTrack]            # in album order
     audio_rule: str = 'm4a_else_mp3'
     cover: bytes | None = None          # embedded in every song; None keeps each song's own artwork
+    tidy: bool = False                  # as in Request
     only: tuple[int, ...] = ()          # a retry: just the tracks with these numbers; () = all
 
 
@@ -1209,7 +1216,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             update(item)
             return Result(track.url, items=[item], skipped=1)
         request = Request(track.url, 'audio', album.audio_rule, PLAYLIST_VIDEO, use_history=False, folder=folder,
-                          template=prefix + ALBUM_FILE, thumbnail=cover is None)
+                          template=prefix + ALBUM_FILE, thumbnail=cover is None, tidy=album.tidy)
         return download(request, guard, on_update=update, log=log, cancel=cancel)
 
     outcomes = parallel.run_all(fetch, wanted, workers=parallel.download_workers(), cancel=cancel)

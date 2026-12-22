@@ -56,6 +56,14 @@ be saved has failed (`NOT_SAVED`), never "Done". **The history** works on a copy
 exists. Price: when the history is missing, songs already in the folder are downloaded once more, then dropped and
 remembered. **Albums** use the same path (without the history); a reused album folder keeps its songs untouched, and a track
 that is there already under its number is not even downloaded (`_in_album`). Only files saved by this run get album tags.
+**Tidy names and covers (`tidy.py`, v.8.10.0; More options, on at first; `Request.tidy`/`Album.tidy`, CLI `--no-tidy`).** Songs
+only, on a copy in the temp folder before `Publisher.save`; every tag is read back and the sound compared, and any problem leaves
+the song as it came. Only what is certain: the artist comes out of "Artist - Title" when the channel (or the site's artist) has that
+name; brackets go only when every word in them is advertising ("Official Video", "HD", "Lyrics"), so remix, live, feat. and
+remaster stay; a release date the site gives replaces the upload date; a 16:9 cover is cropped to its middle square only for
+YouTube videos in the Music category. An album's chosen cover is left alone. A song saved earlier under its untidied name is still
+recognised (`save(untidied=)`).
+
 **Album retry (v.8.10.0):** `Result.missing` holds the numbers of the tracks that did not make it; Retry failed (button and
 right-click) runs `retry_album(album, result)`: the same album with `Album.only`, so numbers and total stay. The page keeps the
 `Album` in `requests` like a `Request`; `ui.fetch` runs either. Cancel still tags the songs that were finished (tagging never

@@ -267,6 +267,32 @@ def download_links(window, temp):
                           'https://nujabes.bandcamp.com/album/modal-soul')
 
 
+def download_options(window, temp):
+    """More options unfolded, with the longest rule chosen."""
+    tab = _downloader(window)
+    tab.rule.setCurrentIndex(tab.rule.findData('original'))
+    tab.set_more_open(True)
+
+
+def download_album(window, temp):
+    """Download as album: a SoundCloud set whose later tracks came without a name, still being read."""
+    import time
+    from PySide6.QtCore import Qt
+    from tools.downloader import logic
+    from tools.downloader.album_ui import AlbumDialog
+    link = 'https://soundcloud.com/bonobo/sets/migration'
+    numbers = [f'https://api-v2.soundcloud.com/tracks/{n}' for n in (46364310, 48030532, 48031525)]
+    infos = [{'title': title, 'url': f'{link}/{title}', 'uploader': 'Bonobo', 'duration': 300}
+             for title in ('Migration', 'Break Apart', 'Outlier')]
+    infos += [{'url': url, 'playlist_index': n} for n, url in enumerate(numbers, 4)]
+    tab = _downloader(window)
+    listing = logic.Listing(link, 'Migration', [logic.album_track(info, link) for info in infos])
+    dialog = AlbumDialog(tab, tab.ctx, [link], lister=lambda *a, **kw: [listing], namer=lambda *a, **kw: time.sleep(3))
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
 def download_paste_error(window, temp):
     """Download pressed with no link in the box: the note is red (the error style)."""
     tab = _downloader(window)
@@ -315,6 +341,8 @@ SCENES = {
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
     'download-links': download_links,
+    'download-options': download_options,
+    'download-album': download_album,
     'download-paste-error': download_paste_error,
     'download-running': download_running,
 }

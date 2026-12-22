@@ -177,6 +177,11 @@ class DownloaderTab(QWidget):
         self.update_button = button(texts.UPDATE_YTDLP, self.update_ytdlp, 'ghost', texts.UPDATE_YTDLP_TIP,
                                     icon='refresh')
         more.addWidget(self.update_button)
+        self.tidy = QCheckBox(texts.TIDY)
+        self.tidy.setToolTip(texts.TIDY_TIP)
+        self.tidy.setChecked(bool(opts['tidy']))
+        self.tidy.toggled.connect(lambda on: logic.save_options(tidy=on))
+        more.addWidget(self.tidy)
         layout.addWidget(self.more_panel)
         self._more_open = bool(opts['more_open'])
         self.more_panel.setVisible(self._more_open)
@@ -265,6 +270,7 @@ class DownloaderTab(QWidget):
     def _mode_changed(self):
         audio = self.mode_switch.value() == 'audio'
         self.rule.setEnabled(audio)
+        self.tidy.setEnabled(audio)
         logic.save_options(mode='audio' if audio else 'video')
 
     # ----- running -----
@@ -306,7 +312,7 @@ class DownloaderTab(QWidget):
                 playlist = self._playlist_choice(url)
             except KeyError:
                 return
-            requests.append(logic.Request(url, mode, self.rule.currentData(), playlist))
+            requests.append(logic.Request(url, mode, self.rule.currentData(), playlist, tidy=self.tidy.isChecked()))
         self.urls.clear()
         self._run(urls, requests, fetch, texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING)
 
@@ -471,7 +477,7 @@ class DownloaderTab(QWidget):
                              audio_rule=self.rule.currentData())
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        album = dialog.album()
+        album = dataclasses.replace(dialog.album(), tidy=self.tidy.isChecked())
         self.urls.clear()
         self._run([album.name], [album], fetch, texts.JOB_ALBUM.format(name=album.name, count=len(album.tracks)),
                   texts.MSG_ALBUM.format(name=album.name))

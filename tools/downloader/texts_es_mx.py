@@ -17,7 +17,7 @@ AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
                'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}
 MORE_OPTIONS = 'Más opciones'
-MORE_OPTIONS_TIP = ('Enlaces de listas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '
+MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '
                     'descargas empiecen a fallar de pronto).')
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
@@ -29,6 +29,10 @@ PLAYLIST_NAME = 'Enlaces de listas'
 PLAYLIST_CHOICES = {'ask': 'Enlaces de listas: preguntar', 'video': 'Enlaces de listas: solo el video',
                     'playlist': 'Enlaces de listas: toda la lista'}
 PLAYLIST_TIP = 'Qué hacer con el enlace de un video que además es parte de una lista (…&list=…).'
+TIDY = 'Arreglar nombres y portadas'
+TIDY_TIP = ('Solo canciones: saca al artista de títulos como “Artista - Canción” cuando es el nombre del propio canal, quita\n'
+            '“(Official Video)”, “[HD]” y parecidos (nunca remix, live, feat. ni remaster), usa la fecha de lanzamiento si\n'
+            'el sitio la sabe y recorta la imagen ancha de los videos musicales de YouTube a una portada cuadrada. El sonido no se toca.')
 ARTWORK_BUTTON = 'Obtener portadas de SoundCloud…'
 ARTWORK_BUTTON_TIP = 'Guarda solo la portada en tamaño completo (sin audio) en la carpeta “Artwork”.'
 UPDATE_YTDLP = 'Actualizar yt-dlp'

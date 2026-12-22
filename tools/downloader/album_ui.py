@@ -158,6 +158,7 @@ class AlbumDialog(QDialog):
             self.names_job = self.ctx.jobs.submit(
                 texts.READING_NAMES_JOB, 'Download', lambda job: self.namer(
                     tracks, on_name=self.relay.named.emit, log=job.log, cancel=job.token), on_done=self._names_read,
+                on_failed=self._names_read,
                 ask_before_close=False)
         self._update()
 

@@ -367,6 +367,19 @@ def test_album_dialog_fills_in_the_missing_names(qtbot, tab, in_language):
 
 
 @pytest.mark.gui
+def test_album_dialog_stops_waiting_when_the_names_cannot_be_read(qtbot, tab):
+    from tools.downloader.album_ui import AlbumDialog
+
+    def broken(tracks, **kw):
+        raise MultitoolError('yt-dlp is missing')
+    track = logic.album_track({'url': NUMBER.format(6), 'playlist_index': 6}, SET)
+    dialog = AlbumDialog(tab, tab.ctx, [SET], lister=lambda *a, **kw: [logic.Listing(SET, 'Set', [track])], namer=broken)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.tracks.count() == 1 and dialog.names_job is None, timeout=10000)
+    assert dialog.tracks.item(0).text() == '01   Track 6'
+
+
+@pytest.mark.gui
 def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     from tools.downloader import ui
     seen = []

@@ -38,9 +38,10 @@ class Publisher:
         self.always_new = always_new        # an "again" download: a song that is already there gets a new copy
         self._saved = set()                 # (folder, link, id) of the songs this run saved
 
-    def save(self, path: Path, link: str = '', ident: str = '') -> Path | None:
+    def save(self, path: Path, link: str = '', ident: str = '', *, untidied: str = '') -> Path | None:
         """Move a finished song into the real folder (playlist subfolders kept) and record it. Returns where it is, or
-        None when the song is there already. ``link``/``ident``: the song's own page and id on the site."""
+        None when the song is there already. ``link``/``ident``: the song's own page and id on the site.
+        ``untidied``: its name before its names were tidied; it may be there under that one."""
         if not path.is_file():
             raise MultitoolError(texts.FINISHED_FILE_GONE.format(name=path.name))
         inside = path.relative_to(self.fresh).parts
@@ -51,7 +52,9 @@ class Publisher:
         with _publishing:
             if (link or ident) and (folder, link, ident) in self._saved:        # listed twice in one playlist
                 return None
-            target = self._free_place(path, folder, link, ident)
+            target = self._free_place(path, path.name, folder, link, ident)
+            if untidied not in ('', path.name) and self._free_place(path, untidied, folder, link, ident) is None:
+                target = None
             if target is None:
                 self.log(f'{path.name} is already there; it was left as it is.')
                 return None
@@ -65,9 +68,9 @@ class Publisher:
             pass                            # goes with the temp folder
         return saved
 
-    def _free_place(self, path: Path, folder: Path, link: str, ident: str) -> Path | None:
+    def _free_place(self, path: Path, name: str, folder: Path, link: str, ident: str) -> Path | None:
         """The first free name, "name (1)"… when taken; None if one of the files with that name is this very song."""
-        name = safety.safe_filename(path.name)
+        name = safety.safe_filename(name)
         stem, suffix, number = Path(name).stem, Path(name).suffix, 0
         while os.path.lexists(target := folder / (f'{stem} ({number}){suffix}' if number else name)):
             if not self.always_new and self._same_song(target, path, link, ident):
