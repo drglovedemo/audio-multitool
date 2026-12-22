@@ -73,6 +73,8 @@ DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fall
 DENO_MISSING_MANUAL = 'deno no encontrado: las descargas de YouTube pueden fallar. Instálalo con: {command}'
 BAR_MISSING = Plural('Falta: {names}. Instálalo en Configuración → Programas.',
                      'Faltan: {names}. Instálalos en Configuración → Programas.')
+BAR_BROKEN = Plural('{names} no arranca. Instálalo de nuevo en Configuración → Programas.',
+                    '{names} no arrancan. Instálalos de nuevo en Configuración → Programas.')
 
 # ----- why an install failed -----
 NOT_HERE = 'Audio Multitool no puede instalar {unit} en esta computadora. {manual}'
@@ -99,6 +101,7 @@ NO_RELEASE_FILE = ('{publisher} no tiene un único archivo de versión con un no
                    'descargó nada.')
 BUSY = ('{program} se está usando en este momento, así que se dejó como estaba. Espera a que terminen las descargas e '
         'inténtalo de nuevo.')
+UPDATED = 'La versión más nueva de {unit} ya quedó instalada.'
 ALREADY_NEWEST = 'La versión más nueva de {unit} ya está instalada.'
 ALREADY_THERE = '{program} ya está en la carpeta de programas de la app ({folder}); se dejó como estaba.'
 

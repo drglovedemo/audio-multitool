@@ -30,7 +30,7 @@ EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas e
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
 FROM_TAGS = 'datos de sus etiquetas'
-FROM_TAGS_TIP = 'De las etiquetas de la canción; la aplicación no lo ha analizado.'
+FROM_TAGS_TIP = 'Viene de las etiquetas de la canción; la app no la ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
 
 # ----- the buttons under the list -----
@@ -107,7 +107,7 @@ ALL_KNOWN = Plural('Esta canción ya se había analizado; se muestra su resultad
                    'Estas {count} canciones ya se habían analizado; se muestran sus resultados. Selecciona canciones y '
                    'presiona Analizar para repetirlas.')
 NOT_REMEMBERED = 'Los resultados se muestran, pero no se pudieron recordar para la próxima vez: {reason}'
-ANALYZED_FAILED = ' {count} no se pudieron leer; mira Notas.'
+ANALYZED_FAILED = ' No se pudieron leer: {count}; mira Notas.'
 
 # ----- the Details window and the results -----
 DETAILS_TITLE = 'Detalles de BPM y tonalidad'
@@ -142,8 +142,8 @@ TAGS_KEY_STYLE = 'Escribir la tonalidad como'
 TAGS_UNSURE = Plural('Incluir resultados dudosos ({count} canción)', 'Incluir resultados dudosos ({count} canciones)')
 TAGS_UNSURE_TIP = ('Desactivado: no se escribe el BPM o la tonalidad que la lista marca como dudosos. El dato seguro de los '
                    'dos sí se escribe.')
-TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canción)',
-                      'Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canciones)')
+TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canción)',
+                      'Reemplazar el BPM o la tonalidad que ya hay, si es distinto ({count} canciones)')
 TAGS_REPLACE_TIP = 'Desactivado: se queda el BPM o la tonalidad que la canción ya tiene; solo se agrega lo que falta.'
 TAGS_DIFFER_NAME = 'Lo que ahora es distinto en las etiquetas'
 TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'tonalidad {old} → {new}'}
@@ -152,7 +152,7 @@ TAGS_SAME = Plural('{count} canción ya tiene exactamente esto en sus etiquetas.
 TAGS_ROUNDED = 'Los archivos M4A solo guardan BPM enteros: ahí 127.5 se vuelve 128.'
 TAGS_PROBLEMS = Plural('{count} canción no se puede guardar: {first}',
                        '{count} canciones no se pueden guardar. La primera: {first}')
-TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la aplicación se actualizan en su lugar. Tus '
+TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la app se actualizan en su lugar. Tus '
               'originales no cambian, a menos que elijas “Guardar en el original”.')
 TAGS_SAVE = Plural('Guardar {count} canción', 'Guardar {count} canciones')
 TAGS_ORIGINAL = 'Guardar en el original'
@@ -165,16 +165,16 @@ TAGS_ORIGINAL_CONFIRM = Plural(
     'de reciclaje (Papelera en Mac), de donde la puedes recuperar.\n\n¿Cambiar este archivo?',
     'El BPM y la tonalidad se van a escribir en {count} archivos tuyos, no en copias. Las versiones anteriores van a la '
     'Papelera de reciclaje (Papelera en Mac), de donde las puedes recuperar.\n\n¿Cambiar estos {count} archivos?')
-TAGS_OWN_TITLE = '¿Actualizar archivos que hizo la aplicación?'
+TAGS_OWN_TITLE = '¿Actualizar archivos que hizo la app?'
 TAGS_OWN = Plural(
-    '{count} de estas canciones es un archivo que hizo la aplicación, como una copia en “{folder}”. El BPM y la tonalidad se '
+    '{count} de estas canciones es un archivo que hizo la app, como una copia en “{folder}”. El BPM y la tonalidad se '
     'escriben en ese archivo; si salió de un original tuyo, el original se queda como está.',
-    '{count} de estas canciones son archivos que hizo la aplicación, como las copias en “{folder}”. El BPM y la tonalidad '
+    '{count} de estas canciones son archivos que hizo la app, como las copias en “{folder}”. El BPM y la tonalidad '
     'se escriben en esos archivos; si salieron de originales tuyos, los originales se quedan como están.')
 TAGS_OWN_CONFIRM = Plural(
     ' La versión anterior va a la Papelera de reciclaje (Papelera en Mac).\n\n¿Actualizar este archivo?',
     ' Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac).\n\n¿Actualizar estos {count} archivos?')
-TAGS_NO_PLACE = 'la aplicación no puede escribir etiquetas en archivos {kind}'
+TAGS_NO_PLACE = 'la app no puede escribir etiquetas en archivos {kind}'
 TAGS_CHANGED = 'el archivo o sus etiquetas cambiaron después del análisis. Analízala otra vez y luego guarda'
 
 # ----- Save to tags: while saving and after -----
@@ -186,14 +186,13 @@ TAGS_JOB_SAVE = Plural('Guardar el BPM y la tonalidad de {count} canción',
 TAGS_PROGRESS = 'Guardadas {done} de {total}: {name}'
 TAGS_SAVING = Plural('Guardando el BPM y la tonalidad de {count} canción…',
                      'Guardando el BPM y la tonalidad de {count} canciones…')
-TAGS_SAVED = Plural('Se guardaron {done} de {count} canción en “{folder}” (o se actualizó el archivo de la aplicación).',
-                    'Se guardaron {done} de {count} canciones en “{folder}” (o se actualizaron los archivos de la aplicación).')
-TAGS_SAVED_ORIGINAL = Plural('Se guardaron {done} de {count} archivo original.',
-                             'Se guardaron {done} de {count} archivos originales.')
-TAGS_SAVED_SONGS = Plural('Se guardaron {done} de {count} canción.', 'Se guardaron {done} de {count} canciones.')
+TAGS_SAVED = Plural('Guardadas en “{folder}”: {done} de {count} (o se actualizó el archivo de la app).',
+                    'Guardadas en “{folder}”: {done} de {count} (o se actualizaron los archivos de la app).')
+TAGS_SAVED_ORIGINAL = Plural('Originales guardados: {done} de {count}.', 'Originales guardados: {done} de {count}.')
+TAGS_SAVED_SONGS = Plural('Canciones guardadas: {done} de {count}.', 'Canciones guardadas: {done} de {count}.')
 TAGS_OWN_SAVED = Plural(
-    ' {count} se guardó en el archivo que hizo la aplicación (como una copia en “{folder}”), no en un original.',
-    ' {count} se guardaron en los archivos que hizo la aplicación (como las copias en “{folder}”), no en originales.')
+    ' {count} se guardó en el archivo que hizo la app (como una copia en “{folder}”), no en un original.',
+    ' {count} se guardaron en los archivos que hizo la app (como las copias en “{folder}”), no en originales.')
 TAGS_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje (Papelera en Mac).',
                      ' {count} versiones anteriores están en la Papelera de reciclaje (Papelera en Mac).')
 TAGS_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se conserva en “{folder}”, en la '
@@ -206,7 +205,7 @@ TAGS_STOPPED = 'Se detuvo el guardado. '
 NOTE_SAVED = 'Guardada en “{folder}”'
 NOTE_UPDATED = 'Guardada en sus etiquetas'
 NOTE_SAVED_ORIGINAL = 'Guardada en el original'
-NOTE_SAVED_OWN = 'Guardada en el archivo de la aplicación'
+NOTE_SAVED_OWN = 'Guardada en el archivo de la app'
 NOTE_NOT_SAVED = 'No se guardó: {reason}'
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----
@@ -223,7 +222,7 @@ RESULT_DONE = 'Listo'
 
 # ----- problems with a file -----
 NUMPY_MISSING = ('BPM y tonalidad necesita el paquete numpy, que no está instalado. Abre una terminal en la carpeta '
-                 'de la aplicación y ejecuta:  python -m pip install -r requirements.txt')
+                 'de la app y ejecuta:  python -m pip install -r requirements-lock.txt')
 NOT_FOUND = 'No encontrado: {path}'
 NO_AUDIO = 'Este archivo no tiene audio.'
 FFMPEG_CANT_READ = 'FFmpeg no pudo leer este archivo. {detail}'

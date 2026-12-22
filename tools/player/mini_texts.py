@@ -5,7 +5,7 @@ from core import language
 WINDOW_TITLE = 'Mini player'             # not shown (no title bar, V7.65): screen readers and the system
 OPEN = 'Mini player'                     # the button next to Big view in the Player
 OPEN_TIP = 'A small window with the song and its controls that stays on top of other windows, also while this window ' \
-           'is minimised or in the tray.'
+           'is minimized or in the tray.'
 NOTHING = 'Nothing playing'
 COVER = 'Cover of the song playing'
 SONG = 'Song playing'

@@ -1,6 +1,7 @@
 """Finished jobs do not pile up in memory in a long session (v.8.10.0)."""
 import gc
 import weakref
+from types import SimpleNamespace
 
 import pytest
 
@@ -32,6 +33,17 @@ def test_a_finished_job_lets_go_of_its_result_after_everyone_had_it(qtbot):
     gc.collect()
     assert seen[0]() is None and kept() is None and job.result is None
     assert job.state == DONE and job.lines() == ['read it'] and manager.jobs == [job]      # Details still work
+
+
+def test_a_result_is_kept_while_the_job_still_tells_others_that_it_finished(qtbot):
+    """On a busy computer the first listener was served, and the result forgotten, before the last one was told."""
+    manager, telling = JobManager(), [True]
+    job = manager.submit('Read', 'Library', lambda job: None, start=False)
+    job.state, job.result, job.thread = DONE, 'songs', SimpleNamespace(is_alive=lambda: telling[0])
+    manager._let_go(job)
+    assert job.result == 'songs'
+    telling[0] = False
+    qtbot.waitUntil(lambda: job.result is None and job.fn is None, timeout=5000)
 
 
 def test_only_the_newest_finished_jobs_stay_in_activity(qtbot, monkeypatch):

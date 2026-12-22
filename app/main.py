@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 WARM_UP_MS = 1000               # after start-up, when the Player gets its sound engine ready (see MainWindow.warm_up)
 STARTLOG_GIVE_UP_MS = 60_000    # a start with songs that has not played after this long still gets its line in the log
+TRY_PROGRAMS_MS = 3000         # after start-up, when programs whose file changed are tried (MainWindow.try_programs)
 SETUP_MS = 250                  # after start-up, when the setup window opens if a program is missing (V7.3)
 
 
@@ -182,6 +183,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
             # Settings → Programs offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, window.offer_setup_when_checked)
+        QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
         QTimer.singleShot(0, window.settings_page.updates.startup)

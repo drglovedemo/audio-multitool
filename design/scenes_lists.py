@@ -131,7 +131,7 @@ def library_edits(window, temp):
     tab.refresh()
     _select(tab, [8, 9, 10])
     tab.view.scrollToBottom()
-    tab.status.setText('Read 12 songs. 12 in the list.')
+    tab.status.setText('Read 12 songs')
 
 
 def library_one(window, temp):
@@ -213,7 +213,8 @@ def library_tidy(window, temp):
     for track, (title, artist) in zip(chosen, MESSY):
         track.current.update(title=title, artist=artist)
     dialog = TidyDialog(tab, list(tab.model.tracks))
-    dialog.switches['capitals'].setChecked(True)
+    for name in ('capitals', 'album_artist', 'number', 'totals'):
+        dialog.switches[name].setChecked(True)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     dialog.show()
     return dialog

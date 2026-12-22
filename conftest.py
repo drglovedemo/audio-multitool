@@ -160,6 +160,18 @@ def isolated_settings(tmp_path, monkeypatch):
         language.use(language.ENGLISH)
 
 
+def two_look_alikes(folder: Path, content: bytes, suffix='.mp3') -> list[Path]:
+    """Masse and Maße as two files. A Mac's usual drive takes these names for one and the same file: then there is
+    nothing to tell apart, and the test is skipped."""
+    folder.mkdir(exist_ok=True)
+    pair = [folder / f'Masse{suffix}', folder / f'Maße{suffix}']
+    for path in pair:
+        path.write_bytes(content)
+    if pair[0].samefile(pair[1]):
+        pytest.skip('this drive takes both names for the same file')
+    return pair
+
+
 def ffmpeg(*args):
     subprocess.run([shutil.which('ffmpeg'), '-hide_banner', '-v', 'error', '-nostdin', '-y', *map(str, args)],
                    check=True, capture_output=True, creationflags=NO_WINDOW)

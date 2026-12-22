@@ -18,6 +18,7 @@ from core import links, motion, proc, programs, safety, system, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, any_file_problem, explain
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
@@ -25,7 +26,7 @@ from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButt
                           file_manager_name, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
-from . import columns, logic, progress, rows, texts
+from . import columns, large, logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 from .notice import Notice
@@ -87,8 +88,8 @@ class LinkBox(QPlainTextEdit):
 
 
 class DownloaderTab(QWidget):
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.ctx = ctx
         self.relay = _Relay()
@@ -125,6 +126,7 @@ class DownloaderTab(QWidget):
         self._keep_timer.setInterval(KEEP_LINKS_MS)
         self._keep_timer.timeout.connect(self._keep_links)
         self._hint_ytdlp = True                           # an old yt-dlp is mentioned after a failure (until updated)
+        self._counting: list[tuple] = []                  # (requests, job) whose songs are counted before they start
         self._next: list[int] = []                        # links for which the running job was just too late
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
@@ -217,6 +219,11 @@ class DownloaderTab(QWidget):
         self.tidy.setChecked(bool(opts['tidy']))
         self.tidy.toggled.connect(lambda on: logic.save_options(tidy=on))
         more.addWidget(self.tidy)
+        self.playlist_file = QCheckBox(texts.PLAYLIST_FILE)
+        self.playlist_file.setToolTip(texts.PLAYLIST_FILE_TIP)
+        self.playlist_file.setChecked(bool(opts['playlist_file']))
+        self.playlist_file.toggled.connect(lambda on: logic.save_options(playlist_file=on))
+        more.addWidget(self.playlist_file)
         layout.addWidget(self.more_panel)
         self._more_open = bool(opts['more_open'])
         self.more_panel.setVisible(self._more_open)
@@ -243,7 +250,8 @@ class DownloaderTab(QWidget):
         self.table.setItemDelegateForColumn(PROGRESS_COLUMN, self.progress_delegate)
         self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
         self.table.setItemDelegateForColumn(0, columns.TitleDelegate(self.table))
-        columns.FitColumns(self.table, button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
+        self.columns = columns.list_columns(self.table, column_names(),
+                                            button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -371,15 +379,66 @@ class DownloaderTab(QWidget):
         requests = {}                               # the same playlist or video behind two links: once
         for url in urls:
             request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
-                                    quality=self.quality.currentData(), tidy=self.tidy.isChecked())
+                                    quality=self.quality.currentData(), tidy=self.tidy.isChecked(),
+                                    playlist_file=self.playlist_file.isChecked())
             requests.setdefault(logic.asked_for(request), request)
         new = self._not_under_way(requests.values())
         left = self._take_links()
         if not new:
             self._say(texts.ALREADY_UNDER_WAY.format(count=len(requests)) + left)
             return
+        if any(large.may_be(request) for request in new):
+            self._count_first(new, left)
+        else:
+            self._download(new, left)
+
+    def _download(self, new: list[logic.Request], left: str = ''):
         self._run([r.url for r in new], new, fetch, texts.JOB_DOWNLOAD.format(count=len(new)),
                   (texts.MSG_ADDED.format(count=len(new)) if self.running else texts.MSG_DOWNLOADING) + left)
+
+    # ----- a question before very many songs (``large.py``) -----
+    def _count_first(self, requests: list[logic.Request], left: str):
+        """Count the songs of the links that can hold many, in the background; then ask once for all of them, if any holds
+        too many, and start. Cancel puts the links back into the box."""
+        unsure = [request for request in requests if large.may_be(request)]
+
+        def counted(counts):
+            if self.ctx.jobs.stopping:              # the app is closing: the links are offered at the next start
+                return
+            self._counting = [entry for entry in self._counting if entry[0] is not requests]
+            self.cancel_button.setVisible(self._busy or bool(self._counting))
+            many = [(request, count) for request, count in zip(unsure, counts or []) if count > large.MOST]
+            chosen = [] if job.state == 'Cancelled' else self._ask_large(requests, many) if many else requests
+            if not chosen:
+                self.urls.setPlainText('\n'.join([*(r.url for r in requests), self.urls.toPlainText()]).strip())
+                self._say(texts.COUNT_CANCELLED)
+            elif new := self._not_under_way(chosen):
+                self._download(new, left)
+            self._links_changed()
+        job = self.ctx.jobs.submit(texts.JOB_COUNT.format(count=len(unsure)), 'Download',
+                                   lambda job: large.count_all(unsure, job.log, job.token), on_done=counted, start=False,
+                                   ask_before_close=False)
+        self._counting.append((requests, job))
+        self.cancel_button.setVisible(True)
+        self._say(texts.COUNTING + left)
+        self._links_changed()
+        job.start()
+
+    def _ask_large(self, requests: list, many: list[tuple]) -> list:
+        """The links to download: all of them, only the others, or none (Cancel)."""
+        box = QMessageBox(self)
+        box.setWindowTitle(texts.LARGE_TITLE)
+        lines = [(texts.LARGE_LINE_OVER if count > large.COUNT_TO else texts.LARGE_LINE).format(
+            files=f'{min(count, large.COUNT_TO):,}', url=request.url) for request, count in many]
+        box.setText(texts.LARGE_ASK.format(count=len(many), most=large.MOST, lines='\n'.join(
+            lines[:LINKS_IN_TIP] + ['…'] * (len(lines) > LINKS_IN_TIP))))
+        every = box.addButton(texts.LARGE_ALL, QMessageBox.ButtonRole.AcceptRole)
+        others = [request for request in requests if all(request is not one for one, _count in many)]
+        rest = box.addButton(texts.LARGE_OTHERS, QMessageBox.ButtonRole.AcceptRole) if others else None
+        box.setDefaultButton(box.addButton(QMessageBox.StandardButton.Cancel))
+        box.exec()
+        clicked = box.clickedButton()
+        return requests if clicked is every else others if rest is not None and clicked is rest else []
 
     def _under_way(self) -> list[int]:
         """The links that download now or wait for it."""
@@ -388,12 +447,13 @@ class DownloaderTab(QWidget):
     def _not_under_way(self, requests) -> list:
         busy = {logic.asked_for(self.requests[index]) for index in self._under_way()
                 if self.batch_kinds[index] == 'download'}
+        busy |= {logic.asked_for(request) for waiting, _job in self._counting for request in waiting}
         return [r for r in requests if isinstance(r, logic.Album) or logic.asked_for(r) not in busy]
 
     # ----- links that were not finished, kept for the next start (``unfinished.py``) -----
     def _entries(self) -> list[dict]:
         """What is not finished: what runs or waits, what Continue cancelled would do, and what an earlier session left."""
-        found = []
+        found = [entry_of(request) for waiting, _job in self._counting for request in waiting]
         for index in sorted({*self._under_way(), *self.unfinished_links} & self.requests.keys()):
             request = self._rest_of(index) if index in self.unfinished_links else self.requests[index]
             if index in self.saved_ids and isinstance(request, logic.Request):
@@ -572,6 +632,10 @@ class DownloaderTab(QWidget):
             action.triggered.connect(lambda: self.cancel_link(index))
             menu.addAction(action)
 
+    def _add_send(self, menu: QMenu):
+        if self._selected_files():
+            add_send_menu(menu, self.ctx.bus, 'downloader', self.send_selected)
+
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
         if row < 0:
@@ -584,6 +648,7 @@ class DownloaderTab(QWidget):
                     action = QAction(text, menu)
                     action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                     menu.addAction(action)
+                self._add_send(menu)
                 menu.addSeparator()
             if index is not None:                       # an album with songs that failed
                 self._add_cancel(menu, index)
@@ -598,6 +663,7 @@ class DownloaderTab(QWidget):
                 action = QAction(text, menu)
                 action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                 menu.addAction(action)
+            self._add_send(menu)
             menu.addSeparator()
         busy = self.running
         self._add_cancel(menu, index)
@@ -660,6 +726,7 @@ class DownloaderTab(QWidget):
             play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
                 self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP, icon='play')
             play.setAccessibleName(texts.PLAY_BUTTON_NAME.format(title=self.table.item(row, 0).text().strip(' ↳')))
+            play.setProperty('cell', True)               # lower, so it fits the lower rows of some skins
             self.table.setCellWidget(row, PLAY_COLUMN, play)
 
     def play_row(self, row: int, now: bool = True):
@@ -764,7 +831,7 @@ class DownloaderTab(QWidget):
         self._update_start_button()
         if self._artwork is not None:
             self._artwork.get_button.setEnabled(not busy)
-        self.cancel_button.setVisible(busy)
+        self.cancel_button.setVisible(busy or bool(self._counting))
 
     def _update_start_button(self):
         ready = not self._busy or bool(logic.parse_urls(self.urls.toPlainText()))
@@ -864,6 +931,8 @@ class DownloaderTab(QWidget):
             self._update_start_button()
 
     def cancel(self):
+        for _requests, job in self._counting:
+            job.cancel()
         if self.job is not None:
             self.job.cancel()
 
@@ -887,6 +956,8 @@ class DownloaderTab(QWidget):
         unfinished = len(never_done)
         text = logic.run_summary(counts['saved'], counts['skipped'], counts['failed'],
                                  artwork=self.run_kind == 'artwork', unfinished=unfinished)
+        notes = [self.results[i].playlist_note for i in self.run_links if i in self.results]
+        text = ' '.join([text, *filter(None, notes)])
         if state == 'Failed' and self.job.error:
             text += f' {self.job.error.splitlines()[0]}'
         if counts['failed'] or state == 'Failed':
@@ -1188,16 +1259,20 @@ class DownloaderTab(QWidget):
     def result_paths(self) -> tuple[list[Path], bool]:
         """The files Send to Library uses: the selected rows' files when they have any, else those of every link in
         the list, still on disk, each once; and whether that is the selection. Cleared rows never come back."""
-        def gather(rows):
-            found = {}
-            for row in rows:
-                for path in self._row_files(row):
-                    found.setdefault(str(path), path)
-            return [path for path in found.values() if path.exists()]
-        chosen = gather(sorted({index.row() for index in self.table.selectedIndexes()}))
+        chosen = self._selected_files()
         if chosen:
             return chosen, True
-        return gather(sorted(self.url_rows.values())), False
+        return self._files_of(self.url_rows.values()), False
+
+    def _files_of(self, chosen) -> list[Path]:
+        found = {}
+        for row in sorted(chosen):
+            for path in self._row_files(row):
+                found.setdefault(str(path), path)
+        return [path for path in found.values() if path.exists()]
+
+    def _selected_files(self) -> list[Path]:
+        return self._files_of({index.row() for index in self.table.selectedIndexes()})
 
     def _update_send_button(self):
         paths, selection = self.result_paths()
@@ -1211,6 +1286,10 @@ class DownloaderTab(QWidget):
             refusal = self.ctx.bus.send('library', files)
             if refusal:
                 self._say(refusal, error=True)
+
+    def send_selected(self, target: str):
+        """Hand the downloaded files of the selected rows to another tool."""
+        self._say(send_files(self.ctx.bus, target, self._selected_files()))
 
     # ----- an old yt-dlp (its version is a date) -----
     def _look_at_ytdlp(self):
@@ -1242,6 +1321,15 @@ class DownloaderTab(QWidget):
             self._say(texts.WAIT_FOR_DOWNLOADS)
             return
         self.old_ytdlp.do_button.setEnabled(False)
+
+        def ended(message, problem):        # the app's own installer (message: '' after Cancel)
+            self.old_ytdlp.do_button.setEnabled(True)
+            if message and not problem:
+                self._stop_ytdlp_hint()
+            self._say(message, error=problem)
+        if self.ctx.update_program is not None and self.ctx.update_program('yt-dlp', ended):
+            self._say(texts.UPDATING_YTDLP)
+            return
 
         def work(job):
             job.report(None, texts.UPDATING_YTDLP)

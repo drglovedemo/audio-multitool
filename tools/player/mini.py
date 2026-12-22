@@ -5,7 +5,7 @@ It is only a second face of the Player page (``PlayerTab``): every control calls
 redraws itself from the page's ``shown`` and ``position_shown`` signals, so the two never disagree. It is built the
 first time it is opened (nothing at start-up) and then kept, hidden, until the app closes.
 
-It is a window of its own, without a parent, so it stays while the main window is minimised or hidden in the tray.
+It is a window of its own, without a parent, so it stays while the main window is minimized or hidden in the tray.
 ``Qt.Tool`` keeps it off the taskbar and the Dock; on a Mac a tool window would hide whenever another app is in front,
 which ``WA_MacAlwaysShowToolWindow`` turns off. Where it was is remembered (the Player option ``mini_pos``).
 
@@ -150,7 +150,7 @@ class MiniPlayer(CompactPlayer):
         self.total_label.setText(logic.time_text(track.length) if track else '')
         if track is None:
             self.elapsed_label.setText('0:00')
-        self.play_button.setToolTip(self._tip(self.play_button.accessibleName(), 'Space'))
+        self.play_button.setToolTip(self._tip(self.play_button.accessibleName(), shortcut_text('Space')))
 
     def _position(self, seconds):
         super()._position(seconds)

@@ -14,8 +14,8 @@ import re
 import threading
 from pathlib import Path
 
-from core import links, media, safety, tags
-from core.errors import MultitoolError
+from core import links, media, playlist, safety, tags
+from core.errors import MultitoolError, explain
 
 from . import texts
 
@@ -145,6 +145,22 @@ class Earlier:
             for word in set(re.split(r'[^\w-]+', source)):          # an id is a part of the link (``_names``)
                 if len(word) >= 6:
                     self._by_id.setdefault(word, []).append(path)
+
+
+# ---------- a playlist file ----------
+
+def save_playlist(items, guard: safety.OutputGuard) -> str:
+    """The songs of a downloaded playlist, in its order, as a playlist file in "Playlists": also those an earlier download
+    has saved, when they are still there. Returns what came of it in words; '' for a link that was one song."""
+    songs = [Path(item.file or item.there) for item in items if item.playlist_index and (item.file or item.there)]
+    if not songs:
+        return ''
+    title = next((item.info['playlist_title'] for item in items if item.info.get('playlist_title')), '')
+    try:
+        saved = playlist.save(guard, str(title or songs[0].parent.name), [(path, '', path.stem, None) for path in songs])
+    except (MultitoolError, OSError) as error:
+        return texts.PLAYLIST_FILE_FAILED.format(reason=explain(error) or error)
+    return texts.PLAYLIST_FILE_SAVED.format(name=saved.name, folder=safety.PLAYLISTS)
 
 
 # ---------- the download history ----------

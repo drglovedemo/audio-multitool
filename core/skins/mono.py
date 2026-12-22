@@ -1,6 +1,7 @@
 """Monochrome. After cobalt.tools: black and white with no accent colour, the open page and the chosen option simply
 inverted, soft square corners, typewriter letters for labels and keys (never for running text).
 Fonts: IBM Plex Mono and Sans (OFL). Colour is left to meaning only: errors, warnings, unsaved."""
+from ..fonts import css
 from .base import Skin
 
 LIGHT = {
@@ -34,7 +35,7 @@ DARK = {
 
 
 def sheet(p: dict, dark: bool) -> str:
-    mono = "font-family: 'IBM Plex Mono'; font-weight: 500;"
+    mono = f"font-family: {css('IBM Plex Mono')}; font-weight: 500;"
     return f"""
 QPushButton, QPushButton[role="segment"], QHeaderView::section, QLabel[role="section"], QLabel[role="heading"],
 QLabel[role="version"], QLabel[role="brand"], QGroupBox::title, QTabBar, QCheckBox {{ {mono} }}
@@ -42,11 +43,11 @@ QTabBar, QCheckBox {{ font-size: 9pt; }}
 QFrame#BottomBar QPushButton {{ text-transform: none; }}
 QPushButton, QLabel[role="title"], QLabel[role="section"], QLabel[role="heading"], QLabel[role="brand"],
 QHeaderView::section {{ text-transform: lowercase; }}
-QLabel#SongTitle {{ font-family: 'IBM Plex Sans'; font-weight: 600; text-transform: none; }}
+QLabel#SongTitle {{ font-family: {css('IBM Plex Sans')}; font-weight: 600; text-transform: none; }}
 QPushButton {{ border-color: {p['key_face']}; font-size: 9pt; }}
 QPushButton[role="ghost"], QPushButton[role="icon"] {{ border-color: transparent; padding: 4px 8px; }}
 QPushButton:hover {{ border-color: {p['panel_hover']}; }}
-QPushButton[role="primary"], QPushButton[role="segment"]:checked {{ font-family: 'IBM Plex Mono'; font-weight: 600; }}
+QPushButton[role="primary"], QPushButton[role="segment"]:checked {{ font-family: {css('IBM Plex Mono')}; font-weight: 600; }}
 QPushButton[role="segment"] {{ border-color: {p['key_face']}; }}
 QLabel[role="title"] {{ {mono} font-size: 16pt; }}
 QPushButton[nav="true"] {{ {mono} font-size: 10pt; }}

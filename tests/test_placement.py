@@ -5,7 +5,7 @@ from PySide6.QtCore import QRect, Qt
 
 from app import placement
 from app.window import MINIMUM_SIZE, MainWindow, default_size
-from core import settings
+from core import motion, settings
 
 MAIN = QRect(0, 0, 1920, 1032)
 LEFT = QRect(-2560, 0, 2560, 1392)
@@ -149,3 +149,46 @@ def test_a_settings_file_that_cannot_be_written_does_not_stop_the_close(qtbot, m
     assert not window.isVisible()
     qtbot.waitUntil(lambda: 'place could not be saved' in window.log_view.toPlainText())
     assert not window.windowState() & Qt.WindowState.WindowMinimized
+
+
+# ---------- the height of Activity ----------
+
+def drag(window, height: int):
+    """Move the line above Activity, as the mouse does."""
+    window.split.handle(1).moveSplitter(sum(window.split.sizes()) - height)
+
+
+@pytest.mark.gui
+def test_activity_opens_as_tall_as_it_was_dragged(qtbot, one_screen, monkeypatch):
+    monkeypatch.setattr(motion, 'enabled', lambda: False)
+    window = opened(qtbot, height=780)
+    window.show()
+    window.toggle_drawer()
+    assert window.split.sizes()[1] == window.drawer.HEIGHT
+    window.close()
+    assert 'activity' not in saved()                        # nobody dragged it
+    window = opened(qtbot)
+    window.show()
+    window.toggle_drawer()
+    drag(window, 180)
+    window.toggle_drawer()
+    window.close()
+    assert saved()['activity'] == 180
+    again = opened(qtbot)
+    again.show()
+    again.toggle_drawer()
+    assert again.split.sizes()[1] == 180
+    again.close()
+    assert saved()['activity'] == 180                       # kept although it was not dragged this time
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize('height, shown', [(5000, None), ('tall', 240), (-3, 240), (True, 240), (10, 120)])
+def test_a_height_that_does_not_fit_leaves_room_for_the_page(qtbot, one_screen, monkeypatch, height, shown):
+    monkeypatch.setattr(motion, 'enabled', lambda: False)
+    window = opened(qtbot, height=780, activity=height)
+    window.show()
+    window.toggle_drawer()
+    page, activity = window.split.sizes()
+    assert page >= window.stack.currentWidget().minimumSizeHint().height() and activity >= window.drawer.MIN_HEIGHT
+    assert shown is None or activity == shown

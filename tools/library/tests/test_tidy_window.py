@@ -10,7 +10,7 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
 from tools.library import logic, texts, ui
-from tools.library.tidy_ui import ARTIST_NEW, TITLE_NEW, TidyDialog
+from tools.library.tidy_ui import ARTIST_NEW, OTHERS, TITLE_NEW, TidyDialog
 
 pytestmark = pytest.mark.gui
 
@@ -106,3 +106,31 @@ def test_the_menu_waits_for_songs(tab, songs):
     tab.model.remove(songs)
     tab.update_counts()
     assert not tab.names_button.isEnabled()
+
+
+def test_albums_are_numbered_with_a_preview_and_one_undo(qtbot, tab, songs, monkeypatch):
+    for track in songs:
+        track.current['album'] = track.original['album'] = 'Disco'
+
+    def answer(dialog):
+        switches = dialog.switches
+        for name in ('extras', 'split', 'fill'):
+            switches[name].setChecked(False)
+        assert not switches['totals'].isEnabled() and dialog._rows() == []
+        switches['number'].setChecked(True)
+        switches['totals'].setChecked(True)
+        assert '1/4' in dialog._rows()[0].text(OTHERS)
+        assert not any(track.changed for track in songs)
+        return QDialog.DialogCode.Accepted
+    monkeypatch.setattr(TidyDialog, 'exec', answer)
+    tab.tidy_names()
+    assert [track.current['track'] for track in songs] == ['1/4', '2/4', '3/4', '4/4']
+    tab.undo()
+    assert not any(track.changed for track in songs)
+
+
+def test_no_numbering_while_find_hides_songs(qtbot, tab, songs):
+    dialog = TidyDialog(tab, songs[:2], all_shown=False)
+    qtbot.addWidget(dialog)
+    assert not dialog.switches['number'].isEnabled() and not dialog.switches['totals'].isEnabled()
+    assert dialog.switches['number'].toolTip() == texts.TIDY_NUMBER_FINDING

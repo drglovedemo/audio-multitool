@@ -50,7 +50,7 @@ QPushButton[role="segment"]:checked {{ background: {p['text']}; border-color: {p
 QPushButton[role="caption"], QPushButton[role="caption_close"] {{ border-radius: 0px; padding: 0px; }}
 QPushButton[split="main"] {{ border-top-right-radius: 0px; border-bottom-right-radius: 0px; }}
 QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 4px 8px 4px 6px; }}
-QPushButton[nav="true"] {{ border-radius: 16px; padding: 6px 10px; font-weight: 400; }}
+QPushButton[nav="true"] {{ border-radius: 16px; padding: 6px 4px 6px 10px; font-weight: 400; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ font-weight: 500; }}
 QFrame#NavMarker {{ border-radius: 16px; border-color: {p['border']}; }}
 QFrame#Sidebar {{ border-right: none; }}

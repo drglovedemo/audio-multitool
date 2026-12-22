@@ -6,6 +6,7 @@ import pytest
 
 from core import proc, programs
 from core.bus import Bus
+from core.errors import Cancelled, ProcessFailed
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
@@ -80,3 +81,70 @@ def test_nothing_is_said_when_an_update_would_not_help(qtbot, tab, age, problem)
     tab.age, tab.problem = age, message(problem) if problem else ''
     run(qtbot, tab)
     assert tab.old_ytdlp.isHidden() and len(tab.asked) == (problem == 'format')
+
+
+@pytest.mark.gui
+def test_update_goes_through_the_apps_own_installer(qtbot, tab):
+    """What Settings → Programs → Update does: a checked copy, swapped in one step."""
+    asked = []
+    tab.ctx.update_program = lambda program, ended: asked.append((program, ended)) or True
+    tab.update_ytdlp()
+    (program, ended), = asked
+    assert program == 'yt-dlp' and tab.updated == [] and not tab.old_ytdlp.do_button.isEnabled()
+    ended('No connection', True)
+    assert tab.summary.text() == 'No connection' and tab.summary.property('role') == 'error'
+    assert tab.old_ytdlp.do_button.isEnabled()
+    ended('It is new now', False)
+    assert tab.summary.text() == 'It is new now' and tab.summary.property('role') == 'dim'
+    tab.ctx.update_program = lambda program, ended: False       # the owner's own copy: it updates itself
+    tab.update_ytdlp()
+    qtbot.waitUntil(lambda: tab.updated == [1] and not tab.ctx.jobs.active(), timeout=5000)
+
+
+# ---------- a copy of the owner's own (a path set in Settings) ----------
+
+@pytest.fixture
+def chosen(isolated_settings, tmp_path, monkeypatch):
+    """The owner's yt-dlp; ``-U`` writes the new one in two pieces and calls ``between`` after the first."""
+    program = tmp_path / 'bin' / 'yt-dlp.exe'
+    program.parent.mkdir()
+    program.write_bytes(b'old')
+    isolated_settings.set('tool_paths', {'yt-dlp': str(program)})
+    program_state = {'between': lambda: None, 'starts': True}
+
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None, cwd=None):
+        Path(args[0]).write_bytes(b'ne')
+        program_state['between']()
+        Path(args[0]).write_bytes(b'new')
+        on_stdout('Updated yt-dlp')
+        return 0
+
+    def run(args, **kw):
+        assert Path(args[0]).read_bytes() == b'new' and program.read_bytes() == b'old'
+        if not program_state['starts']:
+            raise ProcessFailed('it does not start')
+    monkeypatch.setattr(proc, 'stream', stream)
+    monkeypatch.setattr(proc, 'run', run)
+    return program, program_state
+
+
+def test_a_chosen_copy_is_replaced_in_one_step(chosen):
+    program, state = chosen
+    state['between'] = lambda: program.read_bytes() == b'old' or pytest.fail('the copy in use was touched')
+    assert logic.update_ytdlp() == 'Updated yt-dlp'
+    assert program.read_bytes() == b'new' and [p.name for p in program.parent.iterdir()] == ['yt-dlp.exe']
+
+
+@pytest.mark.parametrize('trouble', ['cancel', 'does not start'])
+def test_a_chosen_copy_stays_whole_when_its_update_ends_halfway(chosen, trouble):
+    program, state = chosen
+
+    def cancelled():
+        raise Cancelled()
+    if trouble == 'cancel':
+        state['between'] = cancelled
+    else:
+        state['starts'] = False
+    with pytest.raises(Cancelled if trouble == 'cancel' else ProcessFailed):
+        logic.update_ytdlp()
+    assert program.read_bytes() == b'old' and [p.name for p in program.parent.iterdir()] == ['yt-dlp.exe']

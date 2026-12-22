@@ -42,7 +42,8 @@ GROUP_ADVANCED = 'Advanced'
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
-OUTPUT_FOLDER_NOTE = 'Everything the app makes goes into this folder. Your originals are never changed.'
+OUTPUT_FOLDER_NOTE = ('Everything the app makes goes into this folder. Your originals are not changed, unless you choose “Save to '
+                      'original” or “Convert next to originals”.')
 BUTTON_OPEN = 'Open'
 OPEN_NAME = 'Open the output folder'
 BUTTON_CHOOSE = 'Choose…'
@@ -220,6 +221,8 @@ ACTIVITY_TIP = 'Show every job and the technical log.'
 MESSAGE_TIP = 'Click to open Activity.'             # the bottom bar's words (v.8.10.0)
 COPY_MESSAGE = 'Copy message'
 ACTIVITY_RUNNING = 'Activity · {count} running'
+ACTIVITY_WAITING = 'Activity · {count} waiting'
+ACTIVITY_BOTH = 'Activity · {running} of {count} running'       # the others wait for their turn
 ACTIVITY_SHOWN = ', shown'                          # said after the button's name by a screen reader
 ACTIVITY_HIDDEN = ', hidden'
 TAB_JOBS = 'Jobs'

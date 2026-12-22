@@ -43,7 +43,7 @@ programmer and uses the app on Windows and a MacBook: write UI text, changelog e
 with a `texts_es_mx.py` beside each; `core/language.py` puts the chosen one in before any widget is built. Log lines and
 anything for development stay English. How-to and glossary: `docs/translation.md`.
 
-**External programs:** `ffmpeg`/`ffprobe`, `yt-dlp` (never run it on the GUI thread or at start-up) and `deno` (yt-dlp needs
+**External programs:** `ffmpeg`/`ffprobe`, `yt-dlp` (never run it on the GUI thread or during start-up) and `deno` (yt-dlp needs
 it for YouTube). Found in this order (`core/proc.exe`): a path set in Settings, the app's own `programs` folder (section 10),
 PATH. None is bundled: the **setup window** (`app/setup/`) installs a missing one from its publisher, and Settings reinstalls
 or updates them (`docs/packaging.md` 3.1). **Python packages:** `requirements.txt` says what and why, `requirements-lock.txt`
@@ -162,7 +162,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
   `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
   it. Only the page shown first is built before `show()`; the others are built one per event-loop turn right after, or at once
   when clicked or sent files (`tool_widget`); tests build every page at once (`build_all()`). After the window is up: check
-  programs, the setup window if needed, sweep temp folders, warm up the Player's sound thread, the quiet once-a-day update
+  programs (one whose file changed is also tried, 3 s later), the setup window if needed, sweep temp folders, warm up the Player's sound thread, the quiet once-a-day update
   check. ~0.36 s on the Mac, ~0.7 s on Windows. Step by step and timings: `docs/app-and-core.md` 5.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.

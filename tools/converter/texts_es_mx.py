@@ -111,6 +111,7 @@ COUNT_SUFFIX = ' ({count})'
 CANCEL = 'Cancelar'
 CONVERT = 'Convertir'
 CONVERT_COUNT = Plural('Convertir {count} archivo', 'Convertir {count} archivos')
+CONVERT_SELECTED = Plural('Convertir {count} archivo seleccionado', 'Convertir {count} archivos seleccionados')
 CONVERT_TIP = ('Convierte los archivos seleccionados en la carpeta “Converted”. Sin selección, todos los archivos '
                'que aún no se han convertido con esta configuración.')
 PLAY_MENU = 'Reproducir'
@@ -190,7 +191,7 @@ JOB_DONE = 'Convertidos {done} de {total}'
 JOB_CONVERT = Plural('Convertir {count} archivo a {extension}', 'Convertir {count} archivos a {extension}')
 CONVERTING_FILES = Plural('Convirtiendo {count} archivo…', 'Convirtiendo {count} archivos…')
 CONVERTED_INTO = Plural('Se convirtió {count} archivo en “{folder}”.', 'Se convirtieron {count} archivos en “{folder}”.')
-CONVERTED_FAILED = ' {count} fallaron (clic derecho en una fila → Detalles…).'
+CONVERTED_FAILED = ' Con error: {count} (clic derecho en una fila → Detalles…).'
 STOPPED_CANCELLED = 'Cancelado'
 STOPPED_WITH = 'Detenido: {reason}'
 STOPPED_FAILED = 'el trabajo falló'

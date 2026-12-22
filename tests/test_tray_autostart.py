@@ -39,6 +39,7 @@ def test_settings_switch_changes_the_start_up_list(qtbot, fake_run_registry):
     assert autostart.state() == 'off'
 
 
+@pytest.mark.skipif(not titlebar.IS_WINDOWS, reason='only Windows starts it this way')
 def test_a_start_switched_off_in_task_manager_is_said_and_left_alone(qtbot, fake_run_registry):
     autostart.turn_on()
     where, off, on = (autostart.APPROVED_KEY, autostart.NAME), b'\x03' + bytes(11), b'\x02' + bytes(11)

@@ -21,7 +21,7 @@ TRIES = 5
 
 
 # What an entry holds of a request: what the page asks for (never a folder or a name for the files).
-REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy', 'quality')
+REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy', 'quality', 'playlist_file')
 ALBUM = ('name', 'audio_rule', 'tidy', 'only')
 
 

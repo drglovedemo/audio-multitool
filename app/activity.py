@@ -7,7 +7,7 @@ from datetime import datetime
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QAccessible, QAccessibleEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
                            QPainter)
-from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
+from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,6 +15,7 @@ from core import applog, icons
 from core import jobs as jobs_module
 from core import motion, theme
 from core import texts as core_texts
+from core.columns import Columns
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.settings import config_path
@@ -55,14 +56,10 @@ class ActivityPanel(QWidget):
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
         header = self.tree.header()
-        header.setStretchLastSection(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.tree.setColumnWidth(0, 300)
-        for column, width in ((2, 150), (3, 86)):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-            self.tree.setColumnWidth(column, width)
+        self.columns = Columns(self.tree, [*texts.JOBS_COLUMNS, ''], keys=['Job', 'Status', 'Progress', 'Cancel'],
+                               key=('activity', 'hidden_columns'), widths={0: 180, 2: 150, 3: 86}, fixed=(2, 3), fill=1,
+                               weights={0: 1, 1: 1.4})
         layout.addWidget(self.tree)
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
         for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
@@ -94,7 +91,13 @@ class ActivityPanel(QWidget):
         cancel.setAccessibleName(texts.JOB_CANCEL_NAME.format(title=job.title))
         cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
+        policy = cancel.sizePolicy()            # hidden, it keeps its room: every row is as high as the newest one's, and
+        policy.setRetainSizeWhenHidden(True)    # low rows cut the other buttons off or put them beside the wrong job
+        cancel.setSizePolicy(policy)
         cancel.clicked.connect(job.cancel)
+        keep = cancel.sizePolicy()              # every row is as high as the first one: a finished job on top, without
+        keep.setRetainSizeWhenHidden(True)      # its Cancel, made the rows below too low for theirs
+        cancel.setSizePolicy(keep)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
         # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
         holder = QWidget()
@@ -257,6 +260,8 @@ class ActivityDrawer(QFrame):
 
 
 HEIGHT = 28                     # px: the status strip (the style tile's display strip)
+BAR_WIDTH, BAR_SMALL = 180, 60  # px: the running job's progress bar; the least it gets in a narrow window
+WORDS_ROOM = 150                # px the job's own words keep while there is something else that can give way
 
 
 class StatusText(QLabel):
@@ -332,6 +337,7 @@ class BottomBar(QFrame):
         self._message_after = None
         self._message_serial = 0            # counts show_message calls, so the same words twice are announced twice
         self._announced = None
+        self._note, self._room_for = '', None
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 0, 6, 0)
         layout.setSpacing(8)
@@ -364,7 +370,7 @@ class BottomBar(QFrame):
         self.bar = QProgressBar()
         self.bar.setProperty('role', 'thin')
         self.bar.setTextVisible(False)
-        self.bar.setFixedWidth(180)
+        self.bar.setFixedWidth(BAR_WIDTH)
         self.bar.setVisible(False)
         layout.addWidget(self.bar)
         self.percent = label('', 'percent')
@@ -386,10 +392,33 @@ class BottomBar(QFrame):
 
     def show_note(self, text: str, tip: str = ''):
         """The note button ('' hides it); pressing it emits ``note_clicked``."""
-        self.note.setText(text)
+        self._note = text
         self.note.setToolTip(tip)
         self.note.setAccessibleName(text)
         self.note.setVisible(bool(text))
+        self._make_room()
+
+    def _make_room(self):
+        """In a narrow window the running job's bar gets shorter first, then the note keeps only its icon (its tooltip
+        says the rest): no word in the strip is ever cut off by its neighbour (v.8.10.0)."""
+        busy, note = not self.bar.isHidden(), bool(self._note)
+        key = (self.width(), self._note, self.button.text(), busy, len(self.percent.text()), theme.skin().key)
+        if key == self._room_for:
+            return
+        self._room_for = key
+        self.note.setText(self._note)
+        margins = self.layout().contentsMargins()
+        taken = margins.left() + margins.right() + WORDS_ROOM + self.button.sizeHint().width() + 6 * self.layout().spacing()
+        room = self.width() - taken - self.dot.width() - (self.percent.sizeHint().width() if busy else 0)
+        if note and self.note.sizeHint().width() + (BAR_SMALL if busy else 0) > room:
+            self.note.setText('')
+        if note:
+            room -= self.note.sizeHint().width()
+        self.bar.setFixedWidth(max(BAR_SMALL, min(BAR_WIDTH, room)))
+
+    def resizeEvent(self, event):                   # noqa: N802
+        super().resizeEvent(event)
+        self._make_room()
 
     def _watch(self, job):
         job.changed.connect(self.refresh)
@@ -432,15 +461,20 @@ class BottomBar(QFrame):
             set_role(self.text, role)
 
     def _button_text(self) -> str:
-        running = len(self.manager.active())
-        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
+        active = self.manager.active()
+        running = sum(job.state == jobs_module.RUNNING for job in active)
+        if 0 < running < len(active):
+            return texts.ACTIVITY_BOTH.format(running=running, count=len(active))
+        if active:
+            return (texts.ACTIVITY_RUNNING if running else texts.ACTIVITY_WAITING).format(count=len(active))
+        return texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
         opened = self._opened
         if active:
             self._clear_dot()
-            job = active[-1]
+            job = next((j for j in reversed(active) if j.state == jobs_module.RUNNING), active[-1])   # not one that waits
             self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
@@ -475,6 +509,7 @@ class BottomBar(QFrame):
                 self._announce(('message', self._message_serial))
         self.sign.setVisible(self.text.property('role') == 'error' and bool(self.text.text()))
         self._show_button(opened)
+        self._make_room()
 
     def _announce(self, key):
         """Tell a screen reader about a finished job or a new message, once. Progress while a job runs is never

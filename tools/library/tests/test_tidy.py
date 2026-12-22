@@ -1,7 +1,9 @@
 """Tidy names… (v.8.10.0): what is proposed, and above all what is left alone (tools/library/tidy.py)."""
+from pathlib import Path
+
 import pytest
 
-from tools.library import tidy
+from tools.library import logic, tidy
 from tools.library.tidy import Options, propose
 
 
@@ -123,3 +125,34 @@ def test_find_and_replace_takes_the_words_as_they_are():
     assert change('Song', '', title='Song') == {}                                       # never without a title
     assert change('X', '', where=('artist', 'album'), title='X', artist='X', album='XY') == {'artist': '', 'album': 'Y'}
     assert change('', 'y', title='Song') == {}
+
+
+def test_artist_into_an_empty_album_artist():
+    copy = Options(album_artist=True)
+    assert propose({'title': 'Luna', 'artist': 'ZoéVEVO'}, 'x', copy).changes == {'artist': 'Zoé', 'album_artist': 'Zoé'}
+    assert propose({'title': 'Luna', 'artist': 'Zoé', 'album_artist': 'Varios'}, 'x', copy).changes == {}
+    assert propose({'title': 'Luna'}, 'x', copy).changes == {}
+
+
+def numbered(rows, totals=False, options=Options()) -> list[str]:
+    """The track number of each (file name, tags) after ``number_albums``; None where nothing changes."""
+    songs = [logic.Track(path=Path(f'{stem}.mp3'), format='MP3', kind='id3', can_explicit=True, original={},
+                         current={key: '' for key in logic.FIELD_KEYS} | fields) for stem, fields in rows]
+    proposed = [(track, propose(track.current, track.path.stem, options)) for track in songs]
+    tidy.number_albums(proposed, totals)
+    return [proposal.changes.get('track') for _track, proposal in proposed]
+
+
+def test_every_album_and_disc_is_numbered_on_its_own():
+    a, b = {'album': 'A', 'title': 'x'}, {'album': 'B', 'title': 'x'}
+    rows = [('1', a), ('2', {**b, 'track': '1'}), ('3', {**a, 'track': '7/9'}), ('4', {**a, 'disc': '2', 'track': 'B1'}),
+            ('5', {'title': 'x', 'track': '5'}), ('6', {**b, 'track': '02/2'})]
+    assert numbered(rows) == ['1', None, '2/9', '1', None, None]            # a song without an album is no album
+    assert numbered(rows, totals=True) == ['1/2', '1/2', '2/2', '1/1', None, None]
+
+
+def test_numbering_knows_the_disc_from_the_file_name_and_keeps_a_compilation_together():
+    rows = [('1-01 One', {'album': 'A', 'artist': 'x'}), ('2-01 Two', {'album': 'A', 'artist': 'y'})]
+    assert numbered(rows, totals=True) == ['1/1', '1/1']
+    rows = [('One', {'album': 'A', 'artist': 'x', 'title': 'One'}), ('Two', {'album': 'A', 'artist': 'y', 'title': 'Two'})]
+    assert numbered(rows, options=Options(album_artist=True)) == ['1', '2']

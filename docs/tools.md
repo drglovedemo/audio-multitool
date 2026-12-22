@@ -20,7 +20,8 @@ A tool page can implement:
 ### 8.1 Download (`tools/downloader`)
 
 **Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`.
+`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`,
+`playlist_file` (off).
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -57,6 +58,17 @@ helper thread at most once a second and when the app closes, removed when nothin
 reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
 itself. An album's chosen cover is not kept (the message says so); artwork is not remembered. A file that is in use when it
 should be read is read again a second later, and is neither written over nor removed until then.
+
+**Very many songs (`large.py`, v.8.10.0).** Before a YouTube playlist or channel or a SoundCloud profile or set starts, a job
+counts its songs (yt-dlp's quick list; songs in the history do not count; it stops at 1,000). Links with more than 200 are
+asked about in one question: all, only the other links, or Cancel, which puts the links back into the box. Songs, videos and
+other sites start at once. A link that cannot be counted downloads without a question. It is a second question after "just the
+video or the whole playlist?", because only that answer says what to count; "again" and Continue never ask.
+
+**Playlist file (v.8.10.0).** More options → **Save a playlist file (.m3u8) too** (off): when a link that is a playlist ends,
+`publish.save_playlist` writes its songs in order, also those an earlier download saved, to "Playlists" (`core/playlist.py`,
+through the guard, never over another file). A problem with it shows in the summary line and never costs a song. Not for a link
+that was cancelled, nor for Download as album.
 
 **An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
 is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
@@ -162,7 +174,10 @@ Tests: `test_publish.py`.
   yt-dlp's output format has probably changed.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
   in a workspace and saves every finished song at once (`Publisher`, above); albums use `download` per track.
-- `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
+- Update yt-dlp (v.8.10.0): `Context.update_program` first, the app's own installer (`docs/packaging.md` 3.1). Only for a
+  path the owner set in Settings, or a system without downloads, `update_ytdlp()`: `yt-dlp -U` on a spare copy beside it,
+  which must start before it takes the old one's place in one step (a folder build updates itself in place and cannot be
+  cancelled), with a pip-update fallback when the executable's shebang
   identifies its Python; otherwise a plain message gives the manual update command (see section 15).
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
   track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest
@@ -209,7 +224,8 @@ a Mac, where macOS may ask for permission each time) and leaves taking it to Pas
 And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and its songs stand under it in the playlist's order
 (`rows.RowMap` keeps title cells, not row numbers, so rows can be put in between; v.8.10.0). A link with one song is one row
-(`single`). `columns.FitColumns` shares out the width: under 900 px Speed and File are hidden, so the title keeps its room.
+(`single`). `columns.list_columns` sets up `core.columns.Columns`:
+under 900 px Speed and File step aside, so the title keeps its room; widths and hidden columns are remembered.
 Updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
@@ -309,6 +325,8 @@ edits the new name too.
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
 "VEVO"; the rules Download uses too are in `core/tidynames.py`), "Artist - Title" split, empty tags filled from the file's
 name (`from_file_name`; "99 Problems" and "7 rings" are no track numbers), capitals (off at first), find and replace.
+Also off at first: the Artist into an empty Album artist, and `number_albums` (1, 2, 3… per album and disc in the list's
+order, with totals as a choice; not while Find hides songs). Number tracks still counts the selected rows straight through.
 `Proposal.sure` is False when the Artist tag says somebody else: that row starts without a tick. The window
 (`TidyDialog`) shows before and after and changes nothing; the page makes the ticked rows one undoable, unsaved edit.
 A title is never left empty; versions (Live, Remaster, Remix) are never taken for a title.
@@ -327,6 +345,8 @@ updated.
 row. "The selected songs (or all)" is `LibraryTab.wanted()` = never a hidden song; only Save all changes saves hidden
 ones, and its button and tooltip say how many. A song edited out of the match stays until the next search. Adding songs,
 undoing a hidden song's edit and bringing edits back end the search. Reorder and Number tracks are off meanwhile.
+"Failed" is `Track.failed` (the last save); "Same title" is `same_titles` (extras like "(Official Video)" do
+not count, "(Live)" does). The choices' words stay short: the box is as wide as the longest, and the page must fit 960 px.
 
 **`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
 words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,
@@ -375,9 +395,9 @@ JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
   dropped on it) / Remove, Names ▾, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
   Save all changes, Export for ▾ Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
-  reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
+  reads files on disk, so when a song to send has unsaved edits `ask_unsaved_to_send` offers **Save edits and send**
   (saved first, then the saved copies are sent), **Send saved files** (sent as on disk; the status line says how many edits
-  were not included) or Cancel.
+  were not included) or Cancel. "Send to ▸" in the right-click menu asks the same (`_hand_over`, v.8.10.0).
   **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
   unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
   box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
@@ -867,7 +887,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
   Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
 - **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
-  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Show in Explorer/Finder, Remove; shown with `popup()`, never
+  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Send to ▸, Show in Explorer/Finder, Remove; shown with `popup()`, never
   `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
   moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
   its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move

@@ -114,6 +114,7 @@ audio-multitool/
 │   │                        __main__.py (not the Player), tests/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window), run.py (the
 │   │                        links that download now, a list that can grow), unfinished.py (links kept for the next start),
+│   │                        large.py (counts the songs of a playlist or channel before it starts),
 │   │                        rows.py and columns.py (the list's rows and widths), notice.py (a quiet offer above the list),
 │   │                        publish.py (songs into the output folder, never over a file), tidy.py (Tidy names and covers),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)

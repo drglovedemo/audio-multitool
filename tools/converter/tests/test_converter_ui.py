@@ -4,7 +4,7 @@ import shutil
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
-from conftest import ffmpeg, snapshot
+from conftest import ffmpeg, snapshot, two_look_alikes
 from core import media, safety
 from core.bus import Bus
 from core.jobs import JobManager
@@ -202,9 +202,8 @@ def test_a_long_error_is_readable_in_details_without_hovering(qtbot, tab, source
 
 
 def test_files_with_names_that_only_look_alike_are_both_listed(qtbot, tab, sources):
-    pair = [sources / 'Masse.mp3', sources / 'Maße.mp3']
+    pair = two_look_alikes(sources, (sources / 'tone.mp3').read_bytes())
     for path in pair:
-        path.write_bytes((sources / 'tone.mp3').read_bytes())
         tab.load([path])
         wait(qtbot, tab)
     assert [i.path for i in tab.items] == pair

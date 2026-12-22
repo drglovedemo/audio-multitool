@@ -5,7 +5,7 @@ import pytest
 from mutagen.easyid3 import EasyID3
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from conftest import snapshot
+from conftest import snapshot, two_look_alikes
 from core import safety, tags
 from core.bus import Bus
 from core.jobs import JobManager
@@ -211,12 +211,7 @@ def test_the_list_can_be_saved_before_it_is_cleared(qtbot, page, sources, monkey
 # ---------- "Maße" and "Masse" are two songs ----------
 
 def look_alikes(sources):
-    folder = sources.with_name('Alike')
-    folder.mkdir()
-    pair = [folder / 'Masse.mp3', folder / 'Maße.mp3']
-    for path in pair:
-        path.write_bytes((sources / 'tone.mp3').read_bytes())
-    return pair
+    return two_look_alikes(sources.with_name('Alike'), (sources / 'tone.mp3').read_bytes())
 
 
 def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, page, sources):
@@ -277,6 +272,7 @@ def test_a_recovery_file_in_use_for_a_moment_is_tried_again(tmp_path, monkeypatc
             raise PermissionError(13, 'in use')
         return real(*args, **kwargs)
     monkeypatch.setattr(where, name, busy)
+    monkeypatch.setattr(recovery, 'READ_WAIT', 10)          # (a slow computer may need longer for the three tries)
     if step == 'remove':
         kept.write([])
         assert not kept.path.exists()

@@ -154,10 +154,12 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     genre, presets = place(tab.boxes['genre'], tab), place(tab.genre_presets, tab)
     assert abs(genre.center().y() - presets.center().y()) <= 2 and 0 <= presets.left() - genre.right() <= 8
     assert presets.width() < 60
-    assert [a.text() for a in tab.genre_presets.menu.actions()] == list(logic.GENRES)
+    actions = tab.genre_presets.menu.actions()
+    assert [a.text().replace('&&', '&') for a in actions] == list(logic.GENRES)      # Qt shows "&&" as "&"
     select(tab, [0])
-    tab.genre_presets.menu.actions()[3].trigger()
-    assert tab.model.tracks[0].current['genre'] == logic.GENRES[3]
+    for number in (3, logic.GENRES.index('R&B/Soul')):
+        actions[number].trigger()
+        assert tab.model.tracks[0].current['genre'] == logic.GENRES[number]
 
 
 def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
@@ -174,3 +176,16 @@ def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
     qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
     assert began and all(began)
     qtbot.waitUntil(lambda: fade._veil is None)                 # 200 ms later nothing is left
+
+
+def test_a_remembered_sorting_also_sorts_the_songs_added_next_time(qtbot, loaded, sources):
+    """The arrow must never stand over an unsorted list (CROSS-5)."""
+    file = loaded.columns.keys.index('File')
+    loaded.view.header().setSortIndicator(file, Qt.SortOrder.DescendingOrder)       # (what a click does)
+    again = ui.LibraryTab(loaded.ctx)                       # the next start
+    qtbot.addWidget(again)
+    again.show()
+    assert again.view.header().sortIndicatorSection() == file
+    again.load([sources / 'tone.flac', sources / 'tone.m4a', sources / 'tone.mp3'])
+    qtbot.waitUntil(lambda: not again.busy(), timeout=20000)
+    assert [track.path.name for track in again.model.tracks] == ['tone.mp3', 'tone.m4a', 'tone.flac']

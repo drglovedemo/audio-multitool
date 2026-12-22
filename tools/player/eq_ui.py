@@ -39,7 +39,6 @@ SLIDER_HEIGHT = 96                  # the height it likes
 SLIDER_MIN = 56
 BAND_MIN_WIDTH = 52                 # room for "12.5k" in the frequency box; 20 bands then scroll sideways in 960 px
 BAND_MAX_WIDTH = 90                 # the columns stop growing here (ten: 900 px), so a wide window does not stretch them
-BANDS_MAX_WIDTH = BAND_MAX_WIDTH * len(BANDS)
 TRACK = 4                           # groove thickness, px (the horizontal sliders' too)
 HANDLE = 6                          # px: half the fader cap's height (and the room kept above and below the track)
 CAP_WIDTH = 18                      # px: the fader cap's width

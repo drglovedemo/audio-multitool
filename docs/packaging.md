@@ -53,9 +53,9 @@ not bundling ffmpeg:
   parts (such as the x264/x265 video encoders) that the owner's current ffmpeg has.
 - **Size:** +150–250 MB per system (two programs on Windows; on the Mac Homebrew's ffmpeg uses ~40 shared libraries).
 - **Updates:** a bundled ffmpeg is only updated with a new build of the app; winget/Homebrew keep it current today.
-- **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one: `yt-dlp -U`
-  replaces the standalone program in place). Settings → Programs → Update (v.8.10.0, section 3.1) swaps the app's own copy
-  only after the new one was checked, so it cannot leave a broken folder behind when it is stopped halfway.
+- **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one).
+  Since v.8.10.0 Download's button does what Settings → Programs → Update does (section 3.1): the app's own copy is swapped
+  only after the new one was checked. `yt-dlp -U` is left for a path the owner set in Settings (`docs/tools.md` 8.1).
 On a Mac, an app opened from Finder gets no Homebrew PATH; `system.add_program_dirs` already adds `/opt/homebrew/bin`
 and friends, the same as for the source version's `.app`.
 
@@ -79,7 +79,7 @@ to replace a file). A failure or Cancel deletes the temporary folder and anythin
 that does not start, and Settings offers **Update** for one that works. Both take the same path as an install, same sources,
 mirror and checks (`install(..., replace=True)`); the old copy is only touched after the new one was downloaded, checked and
 started: it is renamed into `.setup-old-…`, the new one moves in, then the old one is deleted. If moving in fails, it is put
-back. On Windows a yt-dlp folder in use (a download) cannot be renamed, so it is left alone and the message says so. Update
+back; if the app ends in between, the next start (`programs.put_back_unfinished`) puts it back. On Windows a yt-dlp folder in use (a download) cannot be renamed, so it is left alone and the message says so. Update
 first compares the version in the pinned download address with what the copy answers, and downloads nothing when it is the
 same. Copies the owner installed (PATH, or a path in Settings) are never changed.
 After an install, a Settings path that no longer exists is cleared (and logged), so the new copy is used. Programs the

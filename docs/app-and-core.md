@@ -39,8 +39,7 @@
    - `load_tools()`: `registry.discover()` imports every `tools/<name>/tool.py`, sorts by
      `order`, imports each tool's widget class and constructs it with the `Context`.
      **v.8.6.1:** `_build_page` builds a page straight inside the page stack when its `__init__` takes `parent`
-     (BPM & Key, Convert, Library & Tags, Settings so far; Download and the Player still build on their own and are
-     moved in). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
+     (every page since v.8.10.0: Download 61 → 42 ms, the Player 152 → 85 ms, measured when they joined). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
      A page that fails halfway is hidden and deleted, and the error page takes its place.
      **v.8.6.2 (lazy pages):** `app.main` builds `MainWindow(lazy=True, first=...)`: only the first page (the Player
      when songs were opened, else Download) and Settings are built; every other tool gets an empty page and its sidebar
@@ -60,7 +59,11 @@
      opened with the app and froze the window 100-300 ms (bench "player: longest window freeze while adding":
      ~130 → ~16 ms). The answer then shows any settings problem (after "Ready", was a 400 ms timer) and, when
      `app.main`'s `offer_setup_when_checked` (250 ms) came first, opens the setup window. `check_programs()` and
-     `offer_setup()` themselves still answer at once (Settings installs, tests).
+     `offer_setup()` themselves still answer at once (Settings installs, tests). First of all, `programs.put_back_unfinished`
+     returns an old copy that an update cut off left aside.
+   - `app.main`, 3 s after the window: `try_programs()` (v.8.10.0) starts, on a thread, each program whose file changed since
+     it last worked (`programs.seen_version` is None); usually none. One that does not start is named in the bottom bar and
+     opens the setup window (Reinstall); one that is only slow (`TooSlow`) is asked again at the next start.
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
      logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
@@ -136,7 +139,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
-    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller (kept for the next start, v.8.10.0: `placement.activity`). It opens at
     `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
@@ -202,7 +205,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
   **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
   the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
-  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them.
+  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them. A running job is shown before one
+  that waits, and the button counts them apart ("1 of 2 running"). The update note is short; its tooltip says where to go.
 - **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
@@ -238,7 +242,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    may not exist yet) and normalised; a refused one gets a red note and the old folder stays; an accepted one gets the note
    "New jobs will use this folder. Files already made stay where they are (nothing is moved), and jobs already running
    finish in the old folder." *Files created in this output folder* (`created_row`, note `created_count`: "N files made by
-   the app, newest first"): folds out the table from `guard.entries()` (manifest) and Refresh; double-click shows the file
+   the app, newest first"): folds out the table from `guard.entries()` (manifest; filled when it opens, and again only when the list
+   changed: ~120 ms or more at 5,000 files) and Refresh; double-click shows the file
    in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
    `open_folder(guard.folder())` (the guard makes the root if needed).
 2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
@@ -391,7 +396,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   one moves in; put back on failure); `_is_version` (`newest=True`: skip the download when the copy already is the offered
   version); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
 - `runner.py`: `Installs` (QObject): `offer(program)` = what can be done for a program (`INSTALL`, `REINSTALL`, `UPDATE` or
-  ''), `needed(unit)`, `broken` (set by Settings' program check, signal `checked`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
@@ -465,7 +470,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/toolkit.py`
 - `ToolSpec(id, title, order, widget, description)`: frozen dataclass a tool declares in
   `tool.py`. `widget` is `'module:Class'`, imported lazily by the registry.
-- `Context(settings, jobs, bus, log, guard)`: handed to every tool widget. `guard` is a
+- `Context(settings, jobs, bus, log, guard, update_program=None)`: handed to every tool widget. `guard` is a
   function (`safety.current_guard`) so it always follows the current output folder.
 
 ### `core/errors.py`
@@ -774,7 +779,7 @@ rows without changing which song a row represents. In the Player, each run of tr
 
 ### `core/intake.py` (v.8.10.0): around adding files
 `not_added(job)` (cancelled, or failed with the reason) for the status line; `show_skipped(page, skipped)` names the files left
-out (40 at most, then "…and N more") in a box that nothing waits for. Convert and BPM & Key; Library still has its own.
+out (40 at most, then "…and N more") in a box that nothing waits for. Library & Tags, Convert and BPM & Key.
 
 ### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
 `save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
@@ -801,13 +806,20 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`
 and without a tool that did not load: `bus.offers` = `window.takes_files`, which builds no waiting page) and calls
 `send(target)`. The page picks its files and answers with `send_files(bus, target, paths)`: the sentence for its status line
-(sent, the busy tool's answer, files not found). In BPM & Key (selected songs) and Convert (finished files of the selected rows).
+(sent, the busy tool's answer, files not found, then the page's own `note`). In Library & Tags, BPM & Key and the Player: the
+selected songs; in Download and Convert: the finished files of the selected rows.
 
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),
 `confirm` / `info` / `error` message boxes,
-`style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
+`style_table` (also styles trees with `RowDelegate`; gives the list a new header, so call it before setting up columns),
+v.8.10.0: **`ListHeader`** (that header: its words stand on the right over columns of right-aligned numbers, named by
+`Columns(right=…)` or noticed at the first row), `CELL_PAD` (`core/style.py` draws every list cell's words 8 px in from
+both sides, under the header's; a delegate that places something by itself must count it in, as `tools/player/levels.py`
+does), `status_width(view, words)` (a Status column's width for the longest of its words), `BOX_SIGNS` (the app's signs on
+every `QMessageBox`, also handed out by `core/style.py`) and `box_icon`, `confirm(…, yes='Change 2 files', no='')` (a key
+named after what it does), `ICON_GAP` (room between a button's icon and its words); `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
 v.8.2.0: **`fade_new_rows(view)`** (one `RowFadeIn` per list, found by its object name): on the model's `rowsInserted`
 it follows up to `ROW_FADE_MAX` (60) new rows as `QPersistentModelIndex`es and runs `motion.tween(fade, 'rows', …,
@@ -853,6 +865,17 @@ wait, "“song.mp3” was moved or deleted…", with **Open containing folder** 
 tool that wants a standard output folder opened even while it is empty asks for `guard.folder(...)`, which the guard makes
 inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
 `open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
+
+### `core/columns.py`
+`Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start
+widths, and who gets the spare width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no
+Qt; a column never gets less than its width in `widths`, an identifying one never less than `min_identity`), again at every
+change of the list's width or look; a width may be a function (`status_width(…)`, a Play button's size) when it depends on
+the skin's letters. A width the person drags is theirs (`own`) while the other columns go on sharing. `aside={column: px}`:
+hidden while the list is narrower, unless asked for in the menu. `sorts=True`: the sorted column is remembered; the page
+sorts rows it adds itself (`LibraryTab._loaded`). `added`: columns new in a version stay hidden for someone who chose
+before. Remembered in the tool's settings section: `hidden_columns`, `column_widths` (`{name: px}`), `kept_columns`,
+`sorted_by` (`{column, down}`); damaged values are ignored; "Reset columns" forgets all four.
 
 ### `core/details.py` (V4.1, UX-09)
 `DetailsDialog(parent, title, summary, details, action)`: a one-line summary, the full text in a read-only box that can be

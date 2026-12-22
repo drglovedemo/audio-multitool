@@ -6,7 +6,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.downloader import logic, texts, ui
+from tools.downloader import large, logic, texts, ui
 
 pytestmark = pytest.mark.gui
 ONE, TWO = 'https://www.youtube.com/watch?v=one&list=PL1', 'https://www.youtube.com/watch?v=two&list=PL1'
@@ -27,13 +27,14 @@ def page(qtbot, isolated_settings, monkeypatch, in_language):
         box.checkBox().setChecked(getattr(tab, 'remember', False))
     monkeypatch.setattr(QMessageBox, 'exec', answer)
     monkeypatch.setattr(QMessageBox, 'clickedButton', lambda box: box._clicked)
+    monkeypatch.setattr(large, 'count', lambda *args: 5)                    # (test_large.py)
     monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: tab.got.append((request.url, request.playlist))
                         or logic.Result(request.url))
 
     def go(*links):
         tab.urls.setPlainText('\n'.join(links))
         tab.start()
-        qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+        qtbot.waitUntil(lambda: tab.start_button.isEnabled() and not tab._counting, timeout=10000)
         return sorted(tab.got)
     tab.go = go
     return tab

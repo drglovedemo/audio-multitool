@@ -31,14 +31,15 @@ A full check of the whole app, and the repairs and additions that came out of it
   closed. Links are found in ordinary pasted text. The playlist question comes once for all links.
 - **Tidy names and covers** (on by default, a tick on the page): "Artist - Song (Official Video)" becomes a clean artist and title.
 - Songs stand under their link in the playlist's order. Videos can be saved as best, up to 1080p or up to 720p.
+- A link with more than 200 songs asks first and says how many. **Save a playlist file too** (More options) keeps a playlist's order.
 - Sites that only offer picture and sound together now work for audio too. Error messages say what to do; an old yt-dlp is
   mentioned, with an Update button.
 
 **Library & Tags**
 - **Fast with thousands of songs selected**, and **Undo / Redo** (Ctrl+Z / Ctrl+Y) for edits.
 - **Names → Tidy names…** cleans titles and artists, showing every change first. **Names → Rename files…** names the files
-  the app made from their tags (never your own files).
-- **Find** (Ctrl+F) and a chooser: unsaved, no cover, no artist, no album.
+  the app made from their tags (never your own files). Tidy names can also fill in Album artist and number every album.
+- **Find** (Ctrl+F) and a chooser: unsaved, failed, no cover, no artist, no album, same title.
 - Covers: paste, drop on the picture, crop to square, more picture types. Ctrl+Up / Ctrl+Down go to the next song.
 - BPM and key have their own boxes.
 
@@ -62,13 +63,15 @@ A full check of the whole app, and the repairs and additions that came out of it
 - **Playlists** (`.m3u8`), a **sleep timer**, a mute button, and the keyboard's **media keys** on Windows.
 
 **The whole app**
-- **Reinstall and update yt-dlp, ffmpeg and deno** in Settings → Programs and setup.
-- The window remembers its size and place. **F1** shows all keyboard shortcuts.
+- **Reinstall and update yt-dlp, ffmpeg and deno** in Settings → Programs and setup. An update can no longer leave a
+  program half replaced, and one that does not start is noticed soon after the app opens.
+- The window remembers its size and place, and Activity its height. **F1** shows all keyboard shortcuts.
 - Cancel answers at once instead of freezing the window. ffmpeg and yt-dlp no longer keep running if the app crashes.
 - If the app cannot start, it says why. Activity keeps a log you can open or copy.
 - **A damaged program file no longer closes the app** without a word (a fault in Windows itself, now avoided).
 - List headers stand over their columns, columns remember their width, and Japanese, Chinese and Korean titles look right.
-- "Send to" in the right-click menus of every page. Many Spanish texts are shorter and clearer.
+- "Send to" in the right-click menus of every page. Clearer words in English and Spanish, also about what happens to your
+  originals. Nothing in the bottom bar is cut off in a small window, and its dots and colons look like dots and colons.
 
 ---
 

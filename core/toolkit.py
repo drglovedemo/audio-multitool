@@ -22,3 +22,6 @@ class Context:
     bus: Any                         # core.bus.Bus
     log: Callable[[str], None]       # write a line to the shared technical log
     guard: Callable[[], Any]         # returns the current core.safety.OutputGuard
+    # Get a program's newest version as Settings → Programs → Update does: (program, ended(message, failed)) → False when
+    # the app leaves that copy alone. ``message`` is '' after Cancel. None: no window (tests).
+    update_program: Callable[[str, Callable[[str, bool], None]], bool] | None = None

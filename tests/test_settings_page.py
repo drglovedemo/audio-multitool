@@ -95,7 +95,17 @@ def test_created_files_row_counts_them(qtbot, window, guard, fixture_dir):
         shutil.copyfile(fixture_dir / 'tone.mp3', work / 'tone.mp3')
         guard.finalize(work / 'tone.mp3', guard.folder('Converted'), 'tone.mp3', source='test', kind='convert')
     page.refresh()
-    assert page.created_count.text() == '1 file made by the app, newest first' and page.table.rowCount() == 1
+    assert page.created_count.text() == '1 file made by the app, newest first' and page.table.rowCount() == 0
+    page.created_row.set_open(True)                         # (folded, the list is not filled: slow with thousands of files)
+    assert page.table.rowCount() == 1
+    shown = page.table.item(0, 2)
+    page.refresh()                                          # every visit: nothing new, so nothing is filled again
+    assert page.table.item(0, 2) is shown
+    with guard.workspace('Converted') as work:
+        shutil.copyfile(fixture_dir / 'tone.mp3', work / 'tone.mp3')
+        guard.finalize(work / 'tone.mp3', guard.folder('Converted'), 'tone.mp3', source='test', kind='convert')
+    page.refresh()
+    assert page.table.rowCount() == 2
 
 
 def test_setting_rows_line_up_without_the_rows_that_do_not_apply(qtbot):

@@ -127,9 +127,11 @@ class SettingsPage(QWidget):
         # What a change means, or why a typed folder cannot be used (UX-17)
         self.output_note = row.add_below(StatusLabel())
         self.output_note.setVisible(False)
-        # Files created by the app (folded: the list fills when the page is first shown)
+        # Files created by the app (folded: the list fills when it is opened, and again only when it changed)
         self.created_count = label('', 'dim', True)
         self.created_row = files.add(FoldRow(texts.CREATED, self.created_count))
+        self.created_row.opening.connect(self.refresh)
+        self._listed = None                     # what the table shows: (output folder, its entries)
         self.table = QTableWidget(0, 4)
         self.table.setAccessibleName(texts.CREATED)
         self.table.setHorizontalHeaderLabels(list(texts.CREATED_COLUMNS))
@@ -440,8 +442,9 @@ class SettingsPage(QWidget):
         for name in proc.TOOLS:
             ok, text = report[name]
             role = 'ok' if ok else 'error'
-            if ok and name == 'yt-dlp':
+            if ok:
                 programs.note_version(name, text)
+            if ok and name == 'yt-dlp':
                 text, old = self._with_age(text)
                 role = 'warning' if old else 'ok'
             self.status[name].setText(text)
@@ -451,6 +454,7 @@ class SettingsPage(QWidget):
             set_problem(self.program_rows[name], not ok)
         found, text = report['deno']
         if found:
+            programs.note_version('deno', text)
             self.deno.setText(setup_texts.DENO_VERSION.format(version=text) if text else setup_texts.DENO_FOUND)
         else:
             self.deno.setText(text or (setup_texts.DENO_MISSING_INSTALL if setup_runner.can_install('deno') else
@@ -647,7 +651,7 @@ class SettingsPage(QWidget):
             off = self.start_with_windows.isChecked() and autostart.switched_off_in_windows()
         except OSError:
             return                              # nothing to say: the list itself is read, and reported, separately
-        set_role(self.start_note, 'warning' if off else 'dim')
+        set_role(self.start_note, 'warning' if off or self.start_note.text() == texts.START_MOVED else 'dim')
         if off:
             self.start_note.setText(texts.START_SWITCHED_OFF)
         elif self.start_note.text() == texts.START_SWITCHED_OFF:
@@ -734,6 +738,9 @@ class SettingsPage(QWidget):
         entries = guard.entries()
         count = len(entries)
         self.created_count.setText(texts.CREATED_COUNT.format(count=count) if count else texts.CREATED_NONE)
+        if not self.created_row.is_open() or self._listed == (guard.root, entries):
+            return                              # ~120 ms at 5,000 files, on every visit to this page
+        self._listed = (guard.root, entries)
         self.table.setRowCount(len(entries))
         for row, entry in enumerate(entries):
             values = [entry.get('time', '').replace('T', ' '), entry.get('kind', ''), entry.get('path', ''),

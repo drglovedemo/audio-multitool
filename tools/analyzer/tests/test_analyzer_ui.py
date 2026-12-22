@@ -3,7 +3,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from conftest import snapshot
+from conftest import snapshot, two_look_alikes
 from core import safety
 from core.bus import Bus
 from core.jobs import JobManager
@@ -170,9 +170,8 @@ def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, 
 
 
 def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, tab, songs):
-    pair = [songs / 'Masse.wav', songs / 'Maße.wav']
+    pair = two_look_alikes(songs, (songs / 'b.wav').read_bytes(), '.wav')
     for path in pair:
-        path.write_bytes((songs / 'b.wav').read_bytes())
         tab.accept_files([path])
         wait(qtbot, tab)
     assert [e.path for e in tab.entries.values()] == pair

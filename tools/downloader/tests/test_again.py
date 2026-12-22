@@ -128,7 +128,7 @@ def tab(qtbot, isolated_settings):
 
 
 def wait(qtbot, tab):
-    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled() and not tab._counting, timeout=10000)
 
 
 @pytest.mark.gui

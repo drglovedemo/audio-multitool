@@ -40,6 +40,9 @@ TIDY = 'Arreglar nombres y portadas'
 TIDY_TIP = ('Solo canciones: saca al artista de títulos como “Artista - Canción” cuando es el nombre del propio canal, quita\n'
             '“(Official Video)”, “[HD]” y parecidos (nunca remix, live, feat. ni remaster), usa la fecha de lanzamiento si\n'
             'el sitio la sabe y recorta la imagen ancha de los videos musicales de YouTube a una portada cuadrada. El sonido no se toca.')
+PLAYLIST_FILE = 'Guardar también un archivo de lista (.m3u8)'
+PLAYLIST_FILE_TIP = ('Para listas, sets y canales: guarda también sus canciones, en orden, como archivo de lista en la carpeta\n'
+                     '“Playlists”. Lo abren el Reproductor y casi cualquier otro programa de música.')
 ARTWORK_BUTTON = 'Obtener portadas de SoundCloud…'
 ARTWORK_BUTTON_TIP = 'Guarda solo la portada en tamaño completo (sin audio) en la carpeta “Artwork”.'
 UPDATE_YTDLP = 'Actualizar yt-dlp'
@@ -63,9 +66,9 @@ ALBUMS_FOLDER = 'Carpeta de álbumes'
 ALBUMS_FOLDER_TIP = 'Abre la carpeta “Albums”, donde Descargar como álbum guarda sus álbumes.'
 SEND_TO_LIBRARY_TIP = ('Abre los archivos descargados en Biblioteca y etiquetas: los de las filas seleccionadas, o '
                        'los de todas las filas de la lista. Solo se envían los archivos que aparecen en la lista.')
-SEND_SELECTED = 'Enviar selección a la biblioteca{count}'
-SEND_ALL = 'Enviar todo a la biblioteca{count}'
-SEND_TO_LIBRARY = 'Enviar a la biblioteca'
+SEND_SELECTED = 'Enviar selección a Biblioteca{count}'
+SEND_ALL = 'Enviar todo a Biblioteca{count}'
+SEND_TO_LIBRARY = 'Enviar a Biblioteca'
 RETRY_FAILED = 'Reintentar fallidas'
 RETRY_FAILED_N = 'Reintentar fallidas ({count})'
 RETRY_FAILED_TIP = ('Vuelve a intentar las canciones que fallaron, tal como se pidieron al principio (audio o video, '
@@ -114,6 +117,19 @@ PLAYLIST_EACH = 'Preguntar por cada uno'
 PLAYLIST_JUST_VIDEO = 'Solo este video'
 PLAYLIST_WHOLE = 'Toda la lista'
 PLAYLIST_REMEMBER = 'Recordar mi elección'
+COUNTING = 'Contando las canciones…'
+COUNT_FAILED = 'No se pudieron contar las canciones de {url}, así que se descargan sin preguntar: {reason}'
+COUNT_CANCELLED = 'No se inició. Los enlaces están otra vez en el cuadro.'
+JOB_COUNT = Plural('Contar las canciones de {count} enlace', 'Contar las canciones de {count} enlaces')
+PLAYLIST_FILE_SAVED = 'Archivo de lista: {name}, en {folder}.'
+PLAYLIST_FILE_FAILED = 'No se pudo guardar el archivo de lista: {reason}'
+LARGE_TITLE = 'Muchas canciones'
+LARGE_ASK = Plural('Este enlace descargaría más de {most} archivos:\n\n{lines}\n\n¿Descargar todo?',
+                   '{count} enlaces descargarían más de {most} archivos cada uno:\n\n{lines}\n\n¿Descargar todo?')
+LARGE_LINE = '{files} archivos: {url}'
+LARGE_LINE_OVER = 'más de {files} archivos: {url}'
+LARGE_ALL = 'Descargar todo'
+LARGE_OTHERS = 'Solo los demás enlaces'
 PASTE_FIRST = 'Pega al menos un enlace (que empiece con http).'
 PASTE_ALBUM_FIRST = 'Primero pega los enlaces del álbum: un set, una lista o canciones sueltas.'
 PASTE_SOUNDCLOUD_FIRST = 'Primero pega un enlace de SoundCloud.'
@@ -218,13 +234,13 @@ TRACKS = 'Canciones'
 TRACKS_NAME = 'Canciones que van en el álbum'
 TRACKS_TIP = 'Las canciones marcadas van en el álbum, en este orden (arrastra para reordenar).'
 SELECT_ALL = 'Marcar todas'
-SELECT_NONE = 'Quitar todas'
+SELECT_NONE = 'Desmarcar todas'
 MOVE_UP = 'Subir'
 MOVE_DOWN = 'Bajar'
 MOVE_UP_TIP = 'Sube la canción seleccionada.'
 MOVE_DOWN_TIP = 'Baja la canción seleccionada.'
 SELECT_ALL_NAME = 'Marcar todas las canciones del álbum'
-SELECT_NONE_NAME = 'Quitar todas las canciones del álbum'
+SELECT_NONE_NAME = 'Desmarcar todas las canciones del álbum'
 MOVE_UP_NAME = 'Subir la canción seleccionada'
 MOVE_DOWN_NAME = 'Bajar la canción seleccionada'
 READING_LINKS = Plural('Leyendo {count} enlace…', 'Leyendo {count} enlaces…')
@@ -244,7 +260,7 @@ COVER_TITLE = 'Portada del álbum (opcional)'
 COVER_TIP = 'Se incrusta en todas las canciones del álbum. Sin portada, cada canción conserva la suya del sitio.'
 AUDIO_FORMAT_LINE = 'Formato de audio: {rule}'
 DOWNLOAD_ALBUM = 'Descargar álbum'
-TRACKS_SELECTED = Plural('{count} de {total} canción seleccionada', '{count} de {total} canciones seleccionadas')
+TRACKS_SELECTED = Plural('Seleccionadas: {count} de {total}', 'Seleccionadas: {count} de {total}')
 SAVED_IN = 'Se guarda en {path}'
 TRACK_UNNAMED = 'Canción {number}'
 TRACK_NAME_LOADING = '{title} (leyendo su nombre…)'
@@ -286,7 +302,7 @@ ERRORS = {
     'no_playlist': 'Esta lista no existe (quizá es privada o la borraron)',
     'disk': 'El disco está lleno. Libera espacio y reintenta.',
     'ffmpeg': 'No se encontró FFmpeg. Instálalo en Configuración → Programas y reintenta.',
-    'network': 'Falló la descarga (¿la red?)',
+    'network': 'Falló la descarga. Revisa la conexión a internet y reintenta.',
 }
 COOKIE_ERRORS = {
     'locked': ('Cierra el navegador por completo y vuelve a intentarlo: sus datos de sesión están bloqueados. '
@@ -303,11 +319,11 @@ COOKIE_ERRORS = {
                   '{setting}.'),
 }
 ERROR_FALLBACK = 'Falló'
-UNEXPECTED = 'Algo salió mal en la app: {error}. El Registro técnico tiene los detalles.'
+UNEXPECTED = 'Algo salió mal en la app: {error}. Actividad → Registro tiene los detalles.'
 NOT_SAVED = 'Se descargó, pero no se pudo guardar: {error}'
 FINISHED_FILE_GONE = 'el archivo terminado “{name}” desapareció (quizá lo quitó un antivirus).'
 UNREADABLE = ('yt-dlp terminó, pero la app no pudo entender lo que respondió. Prueba Actualizar yt-dlp.')
-EXIT_CODE = 'yt-dlp terminó con el código {code}; mira el Registro técnico.'
+EXIT_CODE = 'yt-dlp terminó con el código {code}; mira Actividad → Registro.'
 UPDATE_PIP = ('yt-dlp se instaló con pip, así que hay que actualizarlo ahí. En una terminal, ejecuta: '
               'python3 -m pip install -U yt-dlp')
 UPDATE_FAILED = 'No se pudo actualizar yt-dlp: {line}'

@@ -24,14 +24,16 @@ from core.columns import Columns
 from core.details import add_details_action, add_details_key, show_details
 from core.flow import FlowRow
 from core.foldertree import folder_icon
+from core.intake import not_added, show_skipped
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
-                          page, row_line, set_icon, set_role, shortcut_text, show_file, style_table)
+                          page, row_line, set_icon, set_role, shortcut_text, show_file, status_width, style_table)
 
 from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
-from .find import FindBar, matches
+from .find import FindBar, found
 from .history import History
 from .narrow import OneLine
 from .recovery import RecoveryFile, entry_of
@@ -54,6 +56,7 @@ ADDED_COLUMNS = {'bpm', 'key'}       # new in v.8.10.0: hidden also for someone 
 PAGE_MARGINS = 56           # px: the page's left + right margins (28 + 28)
 MIN_IDENTITY = 110          # px: Title, Artist, Album and Album Artist start at least this wide
 IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
+WEIGHTS = {'file': 1.2, 'title': 1.5, 'artist': 1, 'album': 1, 'album_artist': 1, 'genre': 0.6}     # by these shares
 RIGHT_ALIGNED = {'track', 'disc', 'date', 'bpm'}                        # numbers line up on the right (UX-12)
 # The editor's text boxes, in reading order (two to a row; Track, Disc and Year share one row's cell).
 FIELD_ORDER = ('title', 'artist', 'album', 'album_artist', 'track', 'disc', 'date', 'genre', 'comment', 'bpm', 'key')
@@ -278,7 +281,8 @@ class TrackModel(QAbstractItemModel):
             return self._group_data(node, key, role)
         track = node
         if role == Qt.ItemDataRole.DisplayRole:
-            return self.text(track, key)
+            text = self.text(track, key)
+            return logic.year_of(text) if key == 'date' else text       # (the whole date: tooltip and editor)
         if role == Qt.ItemDataRole.ToolTipRole:
             if key == 'file':
                 return str(track.path)
@@ -922,12 +926,14 @@ class LibraryTab(QWidget):
         # show or hide columns; the choice is remembered.
         self.columns = Columns(self.view, [column_name(key) for key, _name, _w in COLUMNS],
                                keys=[name for _key, name, _w in COLUMNS],
-                               widths={c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                               widths={**{c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                                       STATUS_COLUMN: self._status_width},
+                               weights={c: WEIGHTS[k] for c, (k, _n, _w) in enumerate(COLUMNS) if k in WEIGHTS},
+                               right=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in RIGHT_ALIGNED], sorts=True,
                                identity=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in IDENTITY_COLUMNS],
                                hidden=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in HIDDEN_COLUMNS],
                                added=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in ADDED_COLUMNS],
                                key=('library', 'hidden_columns'), min_identity=MIN_IDENTITY)
-        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self._selected: list[logic.Track] | None = None     # ``selected()``'s answer, until something moves
         for signal in (self.view.selectionModel().selectionChanged, self.model.modelReset, self.model.reordered,
@@ -1211,7 +1217,7 @@ class LibraryTab(QWidget):
             if self.view.reorder:                   # places in a list with gaps would mean nothing
                 self.reorder_button.setChecked(False)
                 self.toggle_reorder()
-            self.model.show_only([t for t in self.model.tracks if matches(t, words, kind)])
+            self.model.show_only(found(self.model.tracks, words, kind))
             self.view.open_folders()
         else:
             self.model.show_only(None)
@@ -1318,7 +1324,7 @@ class LibraryTab(QWidget):
 
     def add_files(self):
         if self.busy():                             # Ctrl+O while busy: say so instead of opening the picker
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_AUDIO_FILES, '', audio_filter())
         if files:
@@ -1326,7 +1332,7 @@ class LibraryTab(QWidget):
 
     def add_folder(self):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         folder = QFileDialog.getExistingDirectory(self, texts.ADD_FOLDER_TITLE)
         if folder:
@@ -1335,7 +1341,7 @@ class LibraryTab(QWidget):
     def load(self, paths) -> str | None:
         """Read the files' tags in the background. Returns None, or why nothing is added (busy)."""
         if self.busy():
-            note = busy_note(texts.TOOL_NAME)
+            note = busy_note(texts.TOOL_NAME, 'songs')
             self.status.setText(note)
             return note
         known = media.Places((place, True) for t in self.model.tracks for place in t.places)
@@ -1370,11 +1376,7 @@ class LibraryTab(QWidget):
     def _loaded(self, result):
         self.set_busy(False)
         if result is None:
-            if self.job is not None and self.job.state == 'Cancelled':
-                self.status.setText(texts.ADD_CANCELLED)
-            else:
-                self.status.setText(texts.ADD_FAILED.format(
-                    reason=(self.job.error if self.job else '') or texts.UNKNOWN_PROBLEM))
+            self.status.setText(not_added(self.job))
             return
         tracks, skipped, folder_of, already = result
         if tracks:
@@ -1382,17 +1384,14 @@ class LibraryTab(QWidget):
         for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
+        header = self.view.header()                 # the list may be sorted by a column (also from the last time)
+        self.model.sort(header.sortIndicatorSection(), header.sortIndicatorOrder())
         self.update_counts()
-        self.status.setText(intake_note(len(tracks), already, len(skipped)) + ' '
-                            + texts.IN_THE_LIST.format(count=len(self.model.tracks)))
+        self.status.setText(intake_note(len(tracks), already, len(skipped), what='song'))
         wanted, self._select_after = getattr(self, '_select_after', set()), set()
         if wanted:
             self.select_paths(wanted)
-        if skipped:
-            listing = '\n'.join(skipped[:40]) + (texts.SKIPPED_MORE.format(count=len(skipped) - 40)
-                                                 if len(skipped) > 40 else '')
-            QMessageBox.information(self, texts.SKIPPED_TITLE,
-                                    texts.SKIPPED_BODY.format(count=len(skipped), listing=listing))
+        show_skipped(self, skipped)
 
     def select_paths(self, wanted: set[str]):
         """Select (and scroll to) the tracks at these paths (normalised with normcase + realpath), new or not."""
@@ -1416,7 +1415,7 @@ class LibraryTab(QWidget):
         if not chosen:
             return
         if self.busy():                             # a save would go on with songs that are no longer in the list
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         unsaved = sum(t.changed for t in chosen)
         if unsaved and not confirm(self, texts.REMOVE_TITLE, texts.REMOVE_CONFIRM.format(count=unsaved)):
@@ -1462,7 +1461,7 @@ class LibraryTab(QWidget):
 
     def clear_list(self):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         if any(t.changed for t in self.model.tracks):
             answer = self.ask_unsaved(texts.CLEAR_TITLE, texts.CLEAR_CONFIRM, texts.CLEAR_ANYWAY)
@@ -1476,6 +1475,9 @@ class LibraryTab(QWidget):
         self._edits_changed()
         self.update_editor()
         self.status.setText(texts.CLEARED)
+
+    def _status_width(self) -> int:
+        return status_width(self.view, (texts.STATUS_SAVED, texts.STATUS_UNSAVED, texts.STATUS_FAILED))
 
     # ----- ordering -----
     def sort_by_album(self):
@@ -1550,7 +1552,7 @@ class LibraryTab(QWidget):
 
     def _go_back(self, go, said, nothing: str, side: int):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         step = go()
         if step is None:
@@ -1616,7 +1618,7 @@ class LibraryTab(QWidget):
     def bring_back_edits(self):
         """Read the songs again and make their edits again: one undo step."""
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         entries = list(self._left_behind)
         guard = self.ctx.guard()
@@ -1993,7 +1995,7 @@ class LibraryTab(QWidget):
         songs = self.wanted()
         if not songs or self.busy():
             return
-        dialog = TidyDialog(self, songs)
+        dialog = TidyDialog(self, songs, all_shown=not self.finding)
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         chosen = dialog.chosen() if accepted else []
         dialog.deleteLater()
@@ -2162,7 +2164,7 @@ class LibraryTab(QWidget):
         if not chosen:
             return
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         side = None
         if len(image) > logic.COVER_LARGE:
@@ -2230,6 +2232,7 @@ class LibraryTab(QWidget):
         queue = QAction(texts.MENU_QUEUE, menu)
         queue.triggered.connect(lambda: self.play_selected(False))
         menu.addAction(queue)
+        add_send_menu(menu, self.ctx.bus, 'library', self.send_selected, enabled=not self.busy())
         menu.addSeparator()
         reveal = QAction(texts.MENU_REVEAL.format(manager=file_manager_name()), menu)
         reveal.triggered.connect(lambda: show_file(shown, self))
@@ -2441,7 +2444,7 @@ class LibraryTab(QWidget):
                 self.status.setText(texts.EXPORT_CANCELLED_EARLY.format(target=target.name))
             else:
                 self.status.setText(texts.EXPORT_FAILED.format(
-                    target=target.name, reason=(job.error if job else '') or texts.UNKNOWN_PROBLEM))
+                    target=target.name, reason=(job.error if job else '') or core_texts.INTAKE_UNKNOWN))
             return
         results, report = result
         done = [r for r in results if r.path]
@@ -2493,23 +2496,30 @@ class LibraryTab(QWidget):
         self.status.setText(text)
 
     def send_to_convert(self):
-        """Send the selected tracks (or all) to Convert. Convert reads files on disk, so unsaved edits are never sent
-        silently: the person chooses to save them first or to send the saved files without them (UX-18)."""
-        tracks = self.wanted()
+        """The button: the selected songs, or all."""
+        self._hand_over(self.wanted(), 'converter')
+
+    def send_selected(self, target: str):
+        """The right-click menu's "Send to"."""
+        self._hand_over(self.selected(), target)
+
+    def _hand_over(self, tracks, target: str):
+        """Send these songs to another tool. It reads the files on disk, so unsaved edits are never sent silently: the
+        person chooses to save them first or to send the saved files without them (UX-18)."""
         unsaved = [t for t in tracks if t.changed]
         if unsaved:
-            answer = self.ask_unsaved_for_convert(len(unsaved))
+            answer = self.ask_unsaved_to_send(len(unsaved), target)
             if answer is None:
                 return
             if answer == 'save':
-                self.save(unsaved, then=lambda: self._send_to_convert(tracks, left_out=sum(t.changed for t in tracks)))
+                self.save(unsaved, then=lambda: self._send(tracks, target))
                 return
-        self._send_to_convert(tracks, left_out=len(unsaved))
+        self._send(tracks, target)
 
-    def ask_unsaved_for_convert(self, count: int) -> str | None:
+    def ask_unsaved_to_send(self, count: int, target: str) -> str | None:
         """'save', 'as_is' or None (cancel). A separate method so tests can answer it."""
         box = QMessageBox(QMessageBox.Icon.Question, texts.UNSAVED_EDITS_TITLE,
-                          texts.UNSAVED_FOR_CONVERT.format(count=count), parent=self)
+                          texts.UNSAVED_TO_SEND.format(count=count, tool=core_texts.SEND_TARGETS[target]), parent=self)
         save = box.addButton(texts.SAVE_AND_SEND, QMessageBox.ButtonRole.AcceptRole)
         as_is = box.addButton(texts.SEND_SAVED, QMessageBox.ButtonRole.ActionRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
@@ -2517,12 +2527,10 @@ class LibraryTab(QWidget):
         box.exec()
         return {id(save): 'save', id(as_is): 'as_is'}.get(id(box.clickedButton()))
 
-    def _send_to_convert(self, tracks, left_out: int = 0):
-        refusal = self.ctx.bus.send('converter', [str(t.path) for t in tracks])
-        if refusal:
-            self.status.setText(refusal)
-        elif left_out:
-            self.status.setText(texts.SENT_TO_CONVERT.format(count=left_out, total=len(tracks)))
+    def _send(self, tracks, target: str):
+        left_out = sum(t.changed for t in tracks)
+        self.status.setText(send_files(self.ctx.bus, target, [t.path for t in tracks],
+                                       texts.EDITS_NOT_SENT.format(count=left_out) if left_out else ''))
 
     def has_unsaved(self) -> bool:
         """``can_close`` will ask: a window hidden in the tray comes forward first (v.8.10.0)."""

@@ -1,5 +1,5 @@
 """What a page with a list says around adding files (v.8.10.0): why nothing came, and which files were left out. The line
-after a normal adding is ``core.bus.intake_note``. Used by Convert and BPM & Key."""
+after a normal adding is ``core.bus.intake_note``. Used by Library & Tags, Convert and BPM & Key."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
