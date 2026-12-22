@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app import texts as app_texts
 from app.setup import install, runner, sources, texts
 from core import programs, proc, system
 from core.errors import Cancelled, ToolMissing
@@ -609,6 +610,8 @@ def fake_install(monkeypatch):
             cancel.check()
         return [make_program(own(name)) for name in (only or sources.UNITS[unit])]
     monkeypatch.setattr(install, 'install', fake)
+    # The stand-ins cannot start: they answer Settings' question for their version here, else it would call them broken
+    monkeypatch.setattr(proc, 'version', lambda name: proc.exe(name) and f'{name} 1.0')
     return behaviour, calls
 
 
@@ -674,6 +677,8 @@ def test_install_all_starts_every_missing_group(qtbot, empty_path, windows_recip
     for unit in ('ffmpeg', 'yt-dlp'):
         finished(qtbot, setup.installs, unit)
     assert sorted(calls) == [('ffmpeg', ['ffmpeg', 'ffprobe']), ('yt-dlp', ['yt-dlp'])]
+    page = window.settings_page                 # Settings asks the new copies for their version after an install
+    qtbot.waitUntil(lambda: page.programs_summary.text() not in ('', app_texts.CHECKING), timeout=15000)
     assert programs.missing() == [] and not setup.install_all.isVisible()
 
 
