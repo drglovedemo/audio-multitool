@@ -11,7 +11,7 @@ from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QIODevice, 
                             QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap, QShortcut)
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
@@ -994,8 +994,16 @@ class LibraryTab(QWidget):
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
         add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
         foot_box.addLayout(foot)
+        under = QHBoxLayout()
+        under.setSpacing(12)
         self.status = label('', 'dim', wrap=True)
-        foot_box.addWidget(self.status)
+        under.addWidget(self.status, 1)
+        self.keep_folders_box = QCheckBox(texts.KEEP_FOLDERS)
+        self.keep_folders_box.setToolTip(texts.KEEP_FOLDERS_TIP)
+        self.keep_folders_box.setChecked(bool(ctx.settings.section('library', {'keep_folders': False})['keep_folders']))
+        self.keep_folders_box.toggled.connect(lambda on: self.ctx.settings.update_section('library', keep_folders=on))
+        under.addWidget(self.keep_folders_box, 0, Qt.AlignmentFlag.AlignTop)
+        foot_box.addLayout(under)
         outer.addWidget(strip)
 
         self.update_editor()
@@ -1819,6 +1827,10 @@ class LibraryTab(QWidget):
             return
         pairs = [(t, t.snapshot()) for t in todo]
         guard = self.ctx.guard()
+        folders = None
+        if self.keep_folders_box.isChecked():
+            groups = [self.model.group_of(t) for t in todo]
+            folders = [group.folder if group is not None else None for group in groups]
         outcomes = []       # filled by the job; also read after Cancel, so files already saved are not lost
 
         def work(job):
@@ -1826,7 +1838,7 @@ class LibraryTab(QWidget):
                 job.report(done / total * 100, texts.SAVE_PROGRESS.format(done=done, total=total, name=name))
 
             outcomes.extend(logic.save_many([copy for _, copy in pairs], guard, cancel=job.token, log=job.log,
-                                            report=report, to_original=to_original))
+                                            report=report, to_original=to_original, folders=folders))
             job.token.check()
             failed = sum(not isinstance(r, logic.Saved) for r in outcomes)
             job.report(100, (texts.SAVE_DONE_FAILED if failed else texts.SAVE_DONE).format(

@@ -378,11 +378,36 @@ def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: 
         raise TagError(texts.COVER_CHECK_FAILED.format(name=label, found=after.cover_count, expected=expected))
 
 
+PATH_MAX = 240            # characters: Windows and many programs refuse paths near 260
+
+
+def tagged_parts(track: Track, added: Path | None, guard: OutputGuard) -> list[str]:
+    """Keep folders: the folders inside Tagged for a song that came in with the folder ``added`` (that folder's own
+    name, then the ones inside it). [] = directly in Tagged: a song added on its own, or one whose folder is unknown."""
+    if added is None:
+        return []
+    home = (track.source or track.path).parent
+    tagged = guard.root / safety.TAGGED
+    try:
+        if home.is_relative_to(tagged):             # the Tagged folder itself was added: no Tagged inside Tagged
+            parts = home.relative_to(tagged).parts
+        else:
+            parts = (added.name or added.drive.replace(':', ''), *home.relative_to(added).parts)
+    except ValueError:
+        return []
+    # The app's own temporary folders start like this, and leftovers of them are cleaned up: never an album.
+    parts = [f'_{part}' if part.lower().startswith(safety.WORKSPACE_PREFIX) else part for part in parts if part]
+    while parts and len(str(tagged.joinpath(*parts, track.path.name))) > PATH_MAX:
+        parts.pop()
+    return parts
+
+
 def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontext,
-               log=lambda line: None, to_original: bool = False) -> Saved:
+               log=lambda line: None, to_original: bool = False, parts=()) -> Saved:
     """Write the track's edits. Files this app created are updated in place; anything else
     (your library) is copied into Tagged\\ first, so the original is never opened for writing.
     A file the app made but that changed since (another program edited it) counts as "anything else".
+    ``parts``: folders inside Tagged\\ a new copy goes into (``tagged_parts``).
     ``to_original`` ("Save to original"): the edited copy replaces the file itself, after every check below, through
     ``OutputGuard.replace_original`` (the old version goes to the Recycle Bin), also when the file is one the app
     made (it is then listed again as the app's, with its new contents)."""
@@ -423,14 +448,16 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
                 guard.record(target, source=source, kind='tag')     # still the app's file, with its new contents
         else:
             with publish():
-                target = guard.finalize(temp, guard.folder(safety.TAGGED), source.name, source=source, kind='tag',
-                                        cancel=cancel)
+                target = guard.finalize(temp, guard.folder(safety.TAGGED, *parts), source.name, source=source,
+                                        kind='tag', cancel=cancel)
     return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced)
 
 
 def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambda line: None,
-              report=lambda done, total, name: None, workers: int | None = None, to_original: bool = False) -> list:
-    """Save several tracks, several at a time. One outcome per track, in order: a Saved, the
+              report=lambda done, total, name: None, workers: int | None = None, to_original: bool = False,
+              folders: list[Path | None] | None = None) -> list:
+    """Save several tracks, several at a time. ``folders`` (keep folders): the added folder each one came in with, so
+    the copies in Tagged keep it. One outcome per track, in order: a Saved, the
     MultitoolError that stopped it (Cancelled included), or parallel.NOT_RUN if Cancel came first.
     Every check of save_track still runs for every file."""
     total = len(tracks)
@@ -442,7 +469,8 @@ def save_many(tracks: list[Track], guard: OutputGuard, *, cancel=None, log=lambd
             if cancel is not None:
                 cancel.check()
             return save_track(track, guard, cancel, publish=lambda: order.turn(number), log=log,
-                              to_original=to_original)
+                              to_original=to_original,
+                              parts=tagged_parts(track, folders[number], guard) if folders else ())
         except MultitoolError as error:
             if not isinstance(error, Cancelled):
                 log(f'{track.path.name}: {error}')

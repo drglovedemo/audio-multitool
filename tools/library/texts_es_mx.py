@@ -136,6 +136,10 @@ CANCEL = 'Cancelar'
 SAVE_SELECTED = 'Guardar selección'
 SAVE_ALL = 'Guardar todos los cambios'
 SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
+KEEP_FOLDERS = 'Conservar carpetas en Tagged'
+KEEP_FOLDERS_TIP = ('Las copias guardadas en Tagged conservan la carpeta que agregaste y las que tiene dentro, así los '
+                    'álbumes no se mezclan. Desactivado: todas van directo a Tagged. Las canciones ya guardadas se quedan '
+                    'donde están.')
 SAVE_ORIGINAL = 'Guardar en el original'
 SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
                      '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje.')

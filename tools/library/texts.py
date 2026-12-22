@@ -141,6 +141,9 @@ CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
 SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
+KEEP_FOLDERS = 'Keep folders in Tagged'
+KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the folders inside it, so albums stay apart. '
+                    'Off: they all go directly into Tagged. Songs saved before stay where they are.')
 SAVE_ORIGINAL = 'Save to original'
 SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
                      'Asks first; the old versions go to the Recycle Bin (Trash on a Mac).')
