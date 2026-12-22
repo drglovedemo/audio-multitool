@@ -1,0 +1,86 @@
+"""Working through the Library's list from the keyboard: removing songs, going from song to song (v.8.10.0)."""
+from pathlib import Path
+
+import pytest
+from PySide6.QtWidgets import QMessageBox
+
+from core.bus import Bus, busy_note
+from core.jobs import JobManager
+from core.safety import current_guard
+from core.toolkit import Context
+from tools.library import logic, texts, ui
+
+pytestmark = pytest.mark.gui
+
+
+def song(name: str, **fields) -> logic.Track:
+    values = {key: '' for key in logic.FIELD_KEYS} | {'title': name} | fields
+    return logic.Track(path=Path('Music', f'{name}.mp3'), format='MP3', kind='id3', can_explicit=True,
+                       original=dict(values), current=dict(values))
+
+
+@pytest.fixture
+def tab(qtbot, isolated_settings, monkeypatch):
+    """Folder A (a1, a2, a3), the loose songs x and y, folder B (b1, b2)."""
+    monkeypatch.setattr(QMessageBox, 'exec', lambda self: 0)
+    widget = ui.LibraryTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(widget)
+    widget.resize(1300, 800)
+    widget.model.add([song('a1'), song('a2'), song('a3')], Path('Music', 'A'))
+    widget.model.add([song('x'), song('y')])
+    widget.model.add([song('b1'), song('b2')], Path('Music', 'B'))
+    widget.show()
+    qtbot.waitExposed(widget)
+    return widget
+
+
+def by(tab, *names):
+    return [t for t in tab.model.tracks if t.path.stem in names]
+
+
+def chosen(tab):
+    return [t.path.stem for t in tab.selected()]
+
+
+def current(tab):
+    node = tab.model.node_at(tab.view.currentIndex())
+    return node.folder.name if isinstance(node, ui.Group) else node.path.stem
+
+
+@pytest.mark.parametrize('removed, after', [
+    (['a1'], 'a2'), (['a2'], 'a3'), (['a3'], 'a2'), (['a1', 'a2'], 'a3'), (['x'], 'y'), (['b2'], 'b1'),
+    (['a1', 'a2', 'a3'], 'x')])
+def test_after_removing_songs_the_next_one_is_chosen(tab, removed, after):
+    tab.view.select_nodes(by(tab, *removed))
+    tab.remove_selected()
+    assert chosen(tab) == [after] and current(tab) == after
+
+
+def test_a_folder_is_never_chosen_by_removing_songs(tab):
+    tab.view.select_nodes(by(tab, 'x', 'y'))
+    tab.remove_selected()
+    assert chosen(tab) == [] and current(tab) == 'B'                # Delete again does nothing by accident
+    tab.remove_selected()
+    assert len(tab.model.tracks) == 5
+    tab.view.select_nodes(list(tab.model.tracks))
+    tab.remove_selected()
+    assert tab.model.tracks == [] and not tab.view.currentIndex().isValid()
+
+
+def test_nothing_is_removed_while_a_job_runs(tab):
+    [first] = by(tab, 'a1')
+    tab.view.select_nodes([first])
+
+    def can_remove():
+        [action] = [a for a in tab.row_menu(first).actions() if a.text() == texts.MENU_REMOVE]
+        return action.isEnabled()
+    assert can_remove()
+    tab.set_busy(True)
+    assert not can_remove()
+    tab.remove_selected()
+    assert len(tab.model.tracks) == 7 and tab.status.text() == busy_note(texts.TOOL_NAME)
+    tab.clear_list()
+    assert len(tab.model.tracks) == 7
+    tab.set_busy(False)
+    tab.remove_selected()
+    assert len(tab.model.tracks) == 6

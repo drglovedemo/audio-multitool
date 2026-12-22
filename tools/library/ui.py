@@ -1100,14 +1100,49 @@ class LibraryTab(QWidget):
         chosen = self.selected()
         if not chosen:
             return
+        if self.busy():                             # a save would go on with songs that are no longer in the list
+            self.status.setText(busy_note(texts.TOOL_NAME))
+            return
         unsaved = sum(t.changed for t in chosen)
         if unsaved and not confirm(self, texts.REMOVE_TITLE, texts.REMOVE_CONFIRM.format(count=unsaved)):
             return
         self.history.forget(chosen)
+        neighbour, scrolled = self._neighbour(chosen), self.view.verticalScrollBar().value()
         self.model.remove(chosen)
+        self.view.verticalScrollBar().setValue(scrolled)
+        if neighbour is not None:
+            place = self.model.index_of(neighbour)
+            self.view.selectionModel().setCurrentIndex(place, QItemSelectionModel.SelectionFlag.NoUpdate)
+            if not isinstance(neighbour, Group):
+                self.view.select_nodes([neighbour])
+            self.view.scrollTo(place)
         self.update_editor()
 
+    def _neighbour(self, leaving: list[logic.Track]):
+        """Where the keyboard goes once these songs are gone, so Delete can be pressed again: the song after them in
+        the same folder, else the one before. When their whole folder goes, the row after it; a folder there only gets
+        the keyboard, it is not selected (the next Delete would take all its songs)."""
+        ids = {id(track) for track in leaving}
+        last = max(leaving, key=self.model.flat_position)
+
+        def next_to(rows: list, at: int):
+            stays = [n for n, node in enumerate(rows) if not (
+                all(id(t) in ids for t in node.tracks) if isinstance(node, Group) else id(node) in ids)]
+            after = next((n for n in stays if n > at), None)
+            return rows[after] if after is not None else rows[stays[-1]] if stays else None
+
+        group = self.model.group_of(last)
+        if group is not None:
+            found = next_to(group.tracks, self.model.index_of(last).row())
+            if found is not None:
+                return found
+        home = group if group is not None else last
+        return next_to(self.model.nodes, self.model.index_of(home).row())
+
     def clear_list(self):
+        if self.busy():
+            self.status.setText(busy_note(texts.TOOL_NAME))
+            return
         if any(t.changed for t in self.model.tracks) and not confirm(
                 self, texts.CLEAR_TITLE, texts.CLEAR_CONFIRM):
             return
@@ -1532,9 +1567,13 @@ class LibraryTab(QWidget):
 
     def context_menu(self, point):
         index = self.view.indexAt(point)
-        if not index.isValid():
-            return
-        node = self.model.node_at(index)
+        if index.isValid():
+            menu = self.row_menu(self.model.node_at(index))
+            menu.exec(self.view.viewport().mapToGlobal(point))
+            menu.deleteLater()
+
+    def row_menu(self, node) -> QMenu:
+        """The right-click menu of a song's or a folder's row."""
         shown = node.folder if isinstance(node, Group) else node.path          # a folder row shows its folder
         menu = QMenu(self)
         play = QAction(texts.MENU_PLAY, menu)
@@ -1549,8 +1588,9 @@ class LibraryTab(QWidget):
         menu.addAction(reveal)
         remove = QAction(texts.MENU_REMOVE, menu)
         remove.triggered.connect(self.remove_selected)
+        remove.setEnabled(not self.busy())
         menu.addAction(remove)
-        menu.exec(self.view.viewport().mapToGlobal(point))
+        return menu
 
     # ----- saving -----
     def save_to_original(self):
