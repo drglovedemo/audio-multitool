@@ -154,7 +154,8 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     genre, presets = place(tab.boxes['genre'], tab), place(tab.genre_presets, tab)
     assert abs(genre.center().y() - presets.center().y()) <= 2 and 0 <= presets.left() - genre.right() <= 8
     assert presets.width() < 60
-    assert [a.text() for a in tab.genre_presets.menu.actions()] == list(logic.GENRES)
+    # (Qt shows && as one &: "R&B/Soul" was shown as "RB/Soul", VIS-7)
+    assert [a.text() for a in tab.genre_presets.menu.actions()] == [name.replace('&', '&&') for name in logic.GENRES]
     select(tab, [0])
     tab.genre_presets.menu.actions()[3].trigger()
     assert tab.model.tracks[0].current['genre'] == logic.GENRES[3]

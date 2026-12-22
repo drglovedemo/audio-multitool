@@ -437,8 +437,15 @@ HEADER_ROOM = 24     # px around a header's text: the section padding (8 + 8) an
 def header_width(header, column: int) -> int:
     """The width a table header section needs to show its whole text and the sort arrow."""
     text = header.model().headerData(column, Qt.Orientation.Horizontal) if header.model() else ''
-    # (sectionSizeHint knows the letters the skin gives headers, but not the room for an arrow that is not there yet)
-    return max(header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM, header.sectionSizeHint(column) + 8)
+    width = header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM
+    # Qt's own measure knows the letters a skin gives headers (typewriter, bold); asked without the sort arrow, or every
+    # column of a sortable list would keep 20 px free for it
+    arrow = header.isSortIndicatorShown()
+    header.setSortIndicatorShown(False)
+    try:
+        return max(width, header.sectionSizeHint(column))
+    finally:
+        header.setSortIndicatorShown(arrow)
 
 
 class RowDelegate(QStyledItemDelegate):
@@ -495,6 +502,24 @@ class ListHeader(QHeaderView):
         super().initStyleOptionForIndex(option, section)
         if section in self.right:
             option.textAlignment = ALIGN_RIGHT
+            option.sortIndicator = option.SortIndicator.None_       # drawn by paintSection: Qt's lies over the words
+
+    def paintSection(self, painter, rect, section):     # noqa: N802 (Qt's name)
+        painter.save()
+        super().paintSection(painter, rect, section)
+        painter.restore()
+        if section not in self.right or not self.isSortIndicatorShown() or self.sortIndicatorSection() != section:
+            return
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QColor, QPolygonF
+        up = 1 if self.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder else -1
+        x, y = rect.left() + 6, rect.top() + rect.height() / 2
+        painter.save()
+        painter.setRenderHint(painter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(theme_palette()['text']))
+        painter.drawPolygon(QPolygonF([QPointF(x - 3.5, y + 2 * up), QPointF(x + 3.5, y + 2 * up), QPointF(x, y - 2 * up)]))
+        painter.restore()
 
 
 def row_line(painter, rect):
