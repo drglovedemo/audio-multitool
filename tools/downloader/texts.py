@@ -103,6 +103,11 @@ LINES_WITHOUT_LINK = Plural('{count} line had no link and stays in the box.', '{
 PLAYLIST_ASK_TITLE = 'Video inside a playlist'
 PLAYLIST_ASK_TEXT = ('This link points to one video and to the playlist it belongs to:\n\n{url}\n\n'
                      'Download just this video, or the whole playlist?')
+PLAYLIST_ASK_MANY = ('{count} of {total} links point to a video and also to the playlist it belongs to.\n\n'
+                     'Download just the videos, or the whole playlists?')
+PLAYLIST_JUST_VIDEOS = 'Just the videos'
+PLAYLIST_WHOLES = 'Whole playlists'
+PLAYLIST_EACH = 'Ask for each'
 PLAYLIST_JUST_VIDEO = 'Just this video'
 PLAYLIST_WHOLE = 'Whole playlist'
 PLAYLIST_REMEMBER = 'Remember my choice'

@@ -279,23 +279,31 @@ class DownloaderTab(QWidget):
         logic.save_options(mode='audio' if audio else 'video')
 
     # ----- running -----
-    def _playlist_choice(self, url: str):
-        """None = yt-dlp default; or PLAYLIST_VIDEO / PLAYLIST_ALL. Raises KeyError if the user cancelled."""
-        if not logic.is_video_in_playlist(url):
-            return None
+    def _playlist_choices(self, urls: list[str]) -> dict[str, str]:
+        """PLAYLIST_VIDEO or PLAYLIST_ALL for every link that is a video inside a playlist, asked once for all of them
+        (v.8.10.0; "Ask for each" goes one by one). Raises KeyError if the user cancelled."""
+        both = [url for url in urls if logic.is_video_in_playlist(url)]
         choice = self.playlist.currentData()
-        if choice != logic.PLAYLIST_ASK:
-            return choice
+        if len(both) > 1 and choice == logic.PLAYLIST_ASK:
+            choice = self._ask_playlist(texts.PLAYLIST_ASK_MANY.format(count=len(both), total=len(urls)),
+                                        texts.PLAYLIST_JUST_VIDEOS, texts.PLAYLIST_WHOLES, texts.PLAYLIST_EACH)
+        return {url: choice if choice != logic.PLAYLIST_ASK else self._ask_playlist(
+            texts.PLAYLIST_ASK_TEXT.format(url=url), texts.PLAYLIST_JUST_VIDEO, texts.PLAYLIST_WHOLE) for url in both}
+
+    def _ask_playlist(self, text: str, just_text: str, whole_text: str, each_text: str = '') -> str:
         box = QMessageBox(self)
         box.setWindowTitle(texts.PLAYLIST_ASK_TITLE)
-        box.setText(texts.PLAYLIST_ASK_TEXT.format(url=url))
-        just = box.addButton(texts.PLAYLIST_JUST_VIDEO, QMessageBox.ButtonRole.AcceptRole)
-        whole = box.addButton(texts.PLAYLIST_WHOLE, QMessageBox.ButtonRole.AcceptRole)
+        box.setText(text)
+        just = box.addButton(just_text, QMessageBox.ButtonRole.AcceptRole)
+        whole = box.addButton(whole_text, QMessageBox.ButtonRole.AcceptRole)
+        each = box.addButton(each_text, QMessageBox.ButtonRole.AcceptRole) if each_text else None
         box.addButton(QMessageBox.StandardButton.Cancel)
         remember = QCheckBox(texts.PLAYLIST_REMEMBER)
         box.setCheckBox(remember)
         box.exec()
         clicked = box.clickedButton()
+        if clicked is not None and clicked is each:
+            return logic.PLAYLIST_ASK
         if clicked not in (just, whole):
             raise KeyError('cancelled')
         choice = logic.PLAYLIST_VIDEO if clicked is just else logic.PLAYLIST_ALL
@@ -316,16 +324,18 @@ class DownloaderTab(QWidget):
         if not urls:
             self._say(texts.PASTE_FIRST, error=True)
             return
-        requests = []
-        mode = self.mode_switch.value()
+        try:
+            playlists = self._playlist_choices(urls)
+        except KeyError:
+            return
+        requests = {}                               # the same playlist or video behind two links: once
         for url in urls:
-            try:
-                playlist = self._playlist_choice(url)
-            except KeyError:
-                return
-            requests.append(logic.Request(url, mode, self.rule.currentData(), playlist, tidy=self.tidy.isChecked()))
+            request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
+                                    tidy=self.tidy.isChecked())
+            requests.setdefault(logic.asked_for(request), request)
         left = self._take_links()
-        self._run(urls, requests, fetch, texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING + left)
+        self._run([r.url for r in requests.values()], list(requests.values()), fetch,
+                  texts.JOB_DOWNLOAD.format(count=len(requests)), texts.MSG_DOWNLOADING + left)
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):

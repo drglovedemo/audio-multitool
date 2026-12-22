@@ -189,6 +189,16 @@ class Request:
     tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
 
 
+def asked_for(request: Request) -> tuple:
+    """What a request downloads, to notice the same thing behind two links: a video, or a whole playlist whichever of
+    its videos the link names (``core.links.same``), as audio or as video."""
+    key = links.same(request.url)
+    if key[0] == 'youtube' and all(key) and request.playlist is not None:
+        whole = request.playlist == PLAYLIST_ALL
+        key = ('youtube', '' if whole else key[1], key[2] if whole else '')
+    return request.mode, key
+
+
 def finished_songs(result: Result) -> list[str]:
     """The archive names of the songs a run finished (downloaded, or left out because an earlier run had)."""
     return [item.archive_id for item in result.items

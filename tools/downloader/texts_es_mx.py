@@ -97,6 +97,11 @@ LINES_WITHOUT_LINK = Plural('{count} línea no tenía enlace y se queda en el cu
 PLAYLIST_ASK_TITLE = 'Video dentro de una lista'
 PLAYLIST_ASK_TEXT = ('Este enlace apunta a un video y a la lista a la que pertenece:\n\n{url}\n\n'
                      '¿Descargar solo este video o toda la lista?')
+PLAYLIST_ASK_MANY = ('{count} de {total} enlaces apuntan a un video y también a la lista a la que pertenece.\n\n'
+                     '¿Descargar solo los videos o las listas completas?')
+PLAYLIST_JUST_VIDEOS = 'Solo los videos'
+PLAYLIST_WHOLES = 'Listas completas'
+PLAYLIST_EACH = 'Preguntar por cada uno'
 PLAYLIST_JUST_VIDEO = 'Solo este video'
 PLAYLIST_WHOLE = 'Toda la lista'
 PLAYLIST_REMEMBER = 'Recordar mi elección'
