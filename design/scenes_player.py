@@ -183,6 +183,40 @@ def player_big_long(window, temp):
     _player_page(window)
 
 
+def _select(tab, *titles):
+    tab.table.clearSelection()
+    for song in tab.table.songs():
+        if song.payload.title in titles:
+            tab.table.setCurrentItem(song)
+            song.setSelected(True)
+
+
+def player_undo(window, temp):
+    """Two songs were just removed: the message with Undo beside it."""
+    tab = _fill(window, temp)
+    _view(tab)
+    _play(tab, 'Maria También')
+    _select(tab, 'Kerala', 'Ontario')
+    tab.remove_selected()
+    _player_page(window)
+
+
+def player_list_menu(window, temp):
+    """The list's right-click menu (never opened: only its picture)."""
+    player_undo(window, temp)
+    tab = _tab(window)
+    _select(tab, 'Friday Morning')
+    tab.list_menu.fill(tab.list_menu.menu)
+    return tab.list_menu.menu
+
+
+def player_more_menu(window, temp):
+    player_undo(window, temp)
+    tab = _tab(window)
+    tab._fill_more_menu()
+    return tab.more_menu
+
+
 def _dock(window, temp, title, state, at):
     tab = _fill(window, temp, long_too=True)
     _view(tab)
@@ -236,6 +270,9 @@ SCENES = {
     'player-eq': player_eq,
     'player-big': player_big,
     'player-big-long': player_big_long,
+    'player-undo': player_undo,
+    'player-list-menu': player_list_menu,
+    'player-more-menu': player_more_menu,
     'dock-playing': dock_playing,
     'dock-paused': dock_paused,
     'dock-long': dock_long,

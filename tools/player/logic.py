@@ -314,6 +314,52 @@ class Queue:
             self._shuffled.insert(at, tracks[0])
             self._scatter(tracks[1:], after=tracks[0])
 
+    def bring_next(self, tracks) -> None:
+        """Songs already in the list play right after the current one, in this order. With shuffle on only the shuffled
+        order changes; the list stays as it is."""
+        tracks = [t for t in tracks if t is not self._current]
+        if not tracks:
+            return
+        chosen = {id(t) for t in tracks}
+        order = self._shuffled if self.shuffle else self._tracks
+        before, after = self._gap
+        if self._current is not None:
+            at = self._index(self._current, order) + 1
+        elif after is not None:                 # the playing song was removed: Next goes on with this one
+            at = self._index(after, order)
+        else:
+            at = self._index(before, order) + 1 if before is not None else 0
+        order[:] = ([t for t in order[:at] if id(t) not in chosen] + tracks
+                    + [t for t in order[at:] if id(t) not in chosen])
+        if self._current is None:
+            self._gap = (before, tracks[0])
+
+    def reorder(self, tracks) -> None:
+        """Give the list this order (the same songs). The shuffled order stays as it is."""
+        tracks = list(tracks)
+        if len(tracks) != len(self._tracks) or {id(t) for t in tracks} != {id(t) for t in self._tracks}:
+            raise ValueError('reorder needs exactly the songs in the list')
+        self._tracks = tracks
+
+    def put_back(self, before, gone) -> None:
+        """Undo a removal: ``gone`` come back, each after the song it followed in ``before`` (the list as it was) that is
+        still there, so whatever changed since then stays."""
+        gone_ids, here = {id(t) for t in gone}, {id(t) for t in self._tracks}
+        after, mark = {}, None                  # the song in the list -> the ones that belong after it
+        for track in before:
+            if id(track) in here:
+                mark = id(track)
+            elif id(track) in gone_ids:
+                after.setdefault(mark, []).append(track)
+        back = [t for group in after.values() for t in group]
+        tracks = after.get(None, [])
+        for track in self._tracks:
+            tracks.append(track)
+            tracks += after.get(id(track), [])
+        self._tracks = tracks
+        if self.shuffle:
+            self._scatter(back)
+
     def remove(self, indexes) -> bool:
         """Remove the songs at these list positions. Returns True if the playing song was one of them:
         nothing is current then, and next()/previous() continue from where it was."""
@@ -334,10 +380,11 @@ class Queue:
     def move(self, indexes, to: int) -> list[int]:
         """Move the songs at these positions so they sit together before position ``to`` (counted
         before the move; ``len`` = the end). Returns their new positions. Play order is unchanged."""
-        rows = sorted({i for i in indexes if 0 <= i < len(self._tracks)})
+        chosen = {i for i in indexes if 0 <= i < len(self._tracks)}
+        rows = sorted(chosen)
         moving = [self._tracks[i] for i in rows]
         to = max(0, min(to, len(self._tracks))) - sum(1 for i in rows if i < to)
-        rest = [t for i, t in enumerate(self._tracks) if i not in rows]
+        rest = [t for i, t in enumerate(self._tracks) if i not in chosen]
         self._tracks = rest[:to] + moving + rest[to:]
         return list(range(to, to + len(moving)))
 

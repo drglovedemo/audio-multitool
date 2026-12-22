@@ -647,6 +647,16 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   (`aside`); `bring_back()` adds the old songs after them. When the owner adds songs of his own, the old file becomes
   `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
   Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
+- **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
+  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Show in Explorer/Finder, Remove; shown with `popup()`, never
+  `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
+  moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
+  its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move
+  that joins two parts of a folder is redrawn. **Undo** (**Ctrl+Z**, the button beside the message, the ⋯ menu; last 20): Remove
+  and Clear `remember()` the list as it was and `Queue.put_back` puts the songs after the neighbours still there; if the
+  current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
+  one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
+  needed every day.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

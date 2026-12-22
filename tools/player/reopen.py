@@ -21,6 +21,7 @@ from . import remember, texts
 from .remember import SavedList
 
 SAVE_MS = 2000              # the list is saved this long after its last change
+OFFER_MS = 3000             # after a start with songs: the last list is offered once the first messages are gone
 
 
 class LastList(QObject):
@@ -89,6 +90,7 @@ class LastList(QObject):
             self.changed()
         elif self.aside:
             self.kept = found
+            QTimer.singleShot(OFFER_MS, self, self._offer)
             self.changed()                      # songs of the owner's may have come in meanwhile
         else:
             self.own = self.own or found.own
@@ -98,6 +100,10 @@ class LastList(QObject):
     # ----- bringing it back -----
     def can_bring_back(self) -> bool:
         return self.on() and (self.kept is not None or remember.earlier_file().is_file())
+
+    def _offer(self):
+        if self.kept is not None and not self._closed and not self.tab.status.property('role') == 'error':
+            self.tab._say(texts.LIST_KEPT.format(count=len(self.kept.tracks)), action=(texts.LIST_ADD, self.bring_back))
 
     def bring_back(self):
         """Add the list that was put aside after the songs there are."""

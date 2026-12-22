@@ -33,6 +33,7 @@ from core.columns import Columns
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
 from .eq_ui import EqPanel
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
+from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
 
@@ -179,6 +180,11 @@ class PlayerTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
+        self.more_button = button('', self._show_more, 'icon', texts.MORE_TIP)     # what is not needed every day
+        set_icon(self.more_button, 'more')
+        self.more_button.setAccessibleName(texts.MORE)
+        self.more_menu = QMenu(self)
+        top.addWidget(self.more_button)
         top.addStretch()
         layout.addWidget(self.add_row)
 
@@ -324,14 +330,31 @@ class PlayerTab(QWidget):
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, texts.EMPTY_HINT)
         layout.addWidget(self.table, 1)
+        self.list_menu = ListMenu(self)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.list_menu.show)
+        for keys, step, what in ((UP_KEYS, -1, texts.MENU_UP), (DOWN_KEYS, 1, texts.MENU_DOWN)):
+            add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
 
+        foot = QHBoxLayout()                        # the message, and at most one thing to do about it (Undo)
+        foot.setSpacing(8)
         self.status = label('', 'dim')
-        layout.addWidget(self.status)
+        self.status.setMinimumHeight(look.INLINE_HEIGHT)    # the line keeps its height when the button comes and goes
+        foot.addWidget(self.status)
+        self.status_button = button('', self._do_status_action, 'ghost')
+        self.status_button.setProperty('inline', True)
+        foot.addWidget(self.status_button)
+        foot.addStretch()
+        self.status_button.setVisible(False)
+        self._status_action = None
+        layout.addLayout(foot)
 
         add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
         add_shortcut(self, 'Left', lambda: self.skip(-SKIP_SECONDS), what=T.KEY_BACK.format(seconds=SKIP_SECONDS))
         add_shortcut(self, 'Right', lambda: self.skip(SKIP_SECONDS), what=T.KEY_FORWARD.format(seconds=SKIP_SECONDS))
         add_shortcut(self, 'Delete', self.remove_selected, what=texts.REMOVE_TIP)
+        add_shortcut(self, UNDO_KEYS, self.list_menu.undo, what=texts.UNDO_WHAT)
 
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
@@ -361,9 +384,33 @@ class PlayerTab(QWidget):
         widget.setIcon(icon(name, theme.DIM, look.ICON))
         return widget
 
-    def _say(self, text: str, error: bool = False):
+    def _say(self, text: str, error: bool = False, action=None):
+        """The status line. ``action``: (words, what to do), a small button beside the message."""
         self.status.setText(text)
         set_role(self.status, 'error' if error else 'dim')
+        self._status_action = action
+        if action is not None:
+            self.status_button.setText(action[0])
+            self.status_button.setAccessibleName(action[0])
+        self.status_button.setVisible(action is not None)
+
+    def _do_status_action(self):
+        if self._status_action is not None:
+            self._status_action[1]()
+
+    def _show_more(self):
+        self._fill_more_menu()
+        self.more_menu.popup(self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
+
+    def _fill_more_menu(self):
+        menu, undos = self.more_menu, self.list_menu.undos
+        menu.clear()
+        undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
+                              + f'\t{shortcut_text(UNDO_KEYS)}')
+        undo.setEnabled(bool(undos))
+        undo.triggered.connect(lambda: self.list_menu.undo())
+        if self.last_list.can_bring_back():
+            menu.addAction(texts.BRING_BACK).triggered.connect(lambda: self.last_list.bring_back())
 
     # ----- adding songs -----
     def accept_files(self, paths):
@@ -667,10 +714,23 @@ class PlayerTab(QWidget):
         self._marked = self.queue.current
         self._mark_folders(every=True)
 
+    def rows_moved(self):
+        """Rows were moved to other places in the list (``ListMenu``), and the queue has the same new order."""
+        self._folder_rows = folders = list(self.table.groups())
+        for at, group in enumerate(folders):            # grows while it is read: each folder's own folders follow it
+            folders[at + 1:at + 1] = [group.child(i) for i in range(group.childCount())
+                                      if isinstance(group.child(i), GroupItem)]
+        self._tail = self._find_tail()
+        self._look_ahead()
+
+    def selected_tracks(self) -> list:
+        """The selected songs in the order shown (a selected folder counts as all its songs)."""
+        return self.table.selected_payloads()
+
     def _selected_indexes(self) -> list[int]:
-        """Positions in the queue of the selected songs (a selected folder counts as all its songs)."""
+        """Positions in the queue of the selected songs."""
         position = {id(track): i for i, track in enumerate(self.queue.tracks)}
-        return sorted(position[id(track)] for track in self.table.selected_payloads())
+        return sorted(position[id(track)] for track in self.selected_tracks())
 
     def _double_clicked(self, item, _column=0):
         if not isinstance(item, GroupItem):             # a folder row opens and closes
@@ -692,6 +752,8 @@ class PlayerTab(QWidget):
         gone = [tracks[row] for row in rows]
         folders = any(isinstance(item, GroupItem) for item in self.table.selectedItems())
         neighbour = self._neighbour(gone)
+        current = self.queue.current
+        self.list_menu.remember(tracks, gone, current if any(track is current for track in gone) else None)
         stopped = self.queue.remove(rows)
         if stopped:                         # the playing song went: stop and show nothing (as before)
             self._stop()
@@ -700,6 +762,7 @@ class PlayerTab(QWidget):
             self._select_song(neighbour, folder_too=folders)
         if stopped:
             self._show_now_playing(None)    # another song went: the playing one keeps its title, cover and place
+        self._say(texts.REMOVED.format(count=len(gone)), action=self.list_menu.undo_action())
 
     def _neighbour(self, gone):
         """The song to select once ``gone`` are removed: the next one in the same folder row, else the one before
@@ -779,12 +842,16 @@ class PlayerTab(QWidget):
         return tracks[-1].folder, {group.folder: group for group in self._folder_rows[start:]}, {}
 
     def clear_list(self):
+        gone = self.queue.tracks
+        if gone:
+            self.list_menu.remember(gone, gone, self.queue.current)
+        self.last_list.own = False
         self._stop()
         self.queue.clear()
         self._open_folders.clear()
         self._refill()
         self._show_now_playing(None)
-        self._say('')
+        self._say(texts.REMOVED.format(count=len(gone)) if gone else '', action=self.list_menu.undo_action() if gone else None)
 
     # ----- playing -----
     def warm_up(self):
@@ -1311,13 +1378,16 @@ class PlayerTab(QWidget):
 
     # ----- other tools -----
     def edit_tags(self):
-        track = self.queue.current
-        if track is None:
+        if self.queue.current is not None:
+            self.send_to_library([self.queue.current])
+
+    def send_to_library(self, tracks):
+        """Open these songs in Library & Tags."""
+        there = [track.path for track in tracks if track.path.is_file()]
+        if not there:
+            self._say(texts.FILE_GONE.format(name=tracks[0].path.name), error=True)
             return
-        if not Path(track.path).is_file():
-            self._say(texts.FILE_GONE.format(name=track.path.name), error=True)
-            return
-        refusal = self.ctx.bus.send('library', [track.path])
+        refusal = self.ctx.bus.send('library', there)
         if refusal:
             self._say(refusal, error=True)
 
