@@ -48,6 +48,41 @@ def test_list_tracks_reads_a_set(monkeypatch):
     assert listing.errors == ['Not found (404)']
 
 
+NUMBER = 'https://api-v2.soundcloud.com/tracks/{}'
+
+
+def test_tracks_listed_only_as_a_number_get_their_names_read(monkeypatch):
+    """v.8.10.0: SoundCloud names only the first five tracks of a set; the rest showed as "46364310"."""
+    commands = []
+
+    def fake_stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        commands.append(args)
+        for url in args[args.index('--') + 1:]:
+            number = url.rsplit('/', 1)[-1]
+            if number == '103':
+                on_stderr('ERROR: [soundcloud] 103: Not found')
+                continue
+            on_stdout(json.dumps({'id': number, 'title': f'Song {number}', 'uploader': 'Forss', 'duration': 60,
+                                  'webpage_url': f'https://soundcloud.com/forss/{number}'}))
+        return 1
+
+    monkeypatch.setattr(logic.proc, 'stream', fake_stream)
+    infos = [{'url': 'https://soundcloud.com/forss/city-ports', 'playlist_index': 1}]
+    infos += [{'url': NUMBER.format(100 + n), 'playlist_index': n} for n in range(2, 8)]
+    tracks = [logic.album_track(info, SET) for info in infos]
+    assert [(t.title, t.named) for t in tracks][:3] == [('city ports', True), ('Track 2', False), ('Track 3', False)]
+    found = {}
+    logic.read_names(tracks, on_name=lambda track, new: found.__setitem__(track.title, new))
+    assert sorted(found) == ['Track 2', 'Track 4', 'Track 5', 'Track 6', 'Track 7']      # one could not be read
+    new = found['Track 2']
+    assert (new.title, new.artist, new.url, new.named) == ('Song 102', 'Forss', NUMBER.format(102), True)
+    assert len(commands) == 3 and all('-j' in c and '--ignore-errors' in c for c in commands)      # shared out, not six
+    assert sorted(u for c in commands for u in c[c.index('--') + 1:]) == [NUMBER.format(100 + n) for n in range(2, 8)]
+    commands.clear()
+    logic.read_names(tracks[:1])
+    assert not commands
+
+
 def test_list_album_keeps_link_order_and_removes_repeats(monkeypatch):
     def fake_list(url, *, playlist=None, log=None, cancel=None):
         if 'broken' in url:
@@ -73,7 +108,7 @@ def test_album_command(tmp_path):
     request = logic.Request('https://y/1', playlist=logic.PLAYLIST_VIDEO, use_history=False,
                             folder=('Albums', 'X'), template='03 - ' + logic.ALBUM_FILE, thumbnail=False)
     args = logic.build_command(request, tmp_path / 'home', tmp_path / 'temp', ytdlp='yt-dlp.exe', ffmpeg='ffmpeg.exe')
-    assert args[args.index('-o') + 1] == '03 - %(artist,uploader)s - %(title)s.%(ext)s'
+    assert args[args.index('-o') + 1] == 'song-%(autonumber)s/03 - %(artist,uploader&{:.80} - |)s%(title).140s.%(ext)s'
     assert '--embed-thumbnail' not in args and '--embed-metadata' in args and '--download-archive' not in args
     assert '--no-playlist' in args and '--no-overwrites' in args
 
@@ -98,8 +133,8 @@ def fake_site(monkeypatch, sources):
         title = request.url.rsplit('/', 1)[-1]
         ext = 'mp3' if 'mp3' in title else 'm4a'
         folder = guard.folder(*request.folder)
-        name = (request.template.replace('%(artist,uploader)s', artists.get(title, 'Fixture Artist'))
-                .replace('%(title)s', title).replace('%(ext)s', ext))
+        name = (request.template.replace(logic.ARTIST_NAME, artists.get(title, 'Fixture Artist') + ' - ')
+                .replace(logic.TITLE_NAME, title).replace('%(ext)s', ext))
         with guard.workspace(*request.folder) as temp:
             copy = temp / f'x.{ext}'
             shutil.copy(sources / f'tone.{ext}', copy)
@@ -188,6 +223,19 @@ def test_album_tagging_never_touches_the_audio(guard, fake_site):
         assert media.audio_fingerprint(path) == before and tags.read_tags(path).fields['comment'] == 'again'
 
 
+def test_an_album_song_changed_while_it_is_tagged_is_left_alone(guard, fake_site, monkeypatch):
+    [path] = logic.download_album(album('a-mp3'), guard).files
+    real = tags.write_tags
+
+    def meanwhile(*args, **kwargs):
+        path.write_bytes(path.read_bytes() + b'corrected elsewhere')
+        return real(*args, **kwargs)
+    monkeypatch.setattr(tags, 'write_tags', meanwhile)
+    with pytest.raises(MultitoolError, match='changed by another program'):
+        logic.tag_album_file(path, guard, {'comment': 'again'}, None)
+    assert path.read_bytes().endswith(b'corrected elsewhere')
+
+
 def test_album_name_folder_and_checks(guard, fake_site):
     result = logic.download_album(album('a', name='AC/DC: Live?'), guard)
     assert result.files[0].parent == guard.root / 'Albums' / 'AC_DC_ Live_'
@@ -204,6 +252,46 @@ def test_album_cancel(guard, fake_site):
     with pytest.raises(Cancelled):
         logic.download_album(album('a', 'b'), guard, cancel=token)
     assert not list((guard.root / 'Albums' / 'My Album').glob('*.m4a'))
+
+
+def test_cancel_still_tags_the_finished_songs(guard, fake_site, monkeypatch):
+    """v.8.10.0: they stay in the album folder, so they carry the album's name, number and cover."""
+    token = CancelToken()
+    real = logic.download
+
+    def cancels_after_the_first(request, guard, **kw):
+        if request.url.endswith('/b'):
+            token.cancel()
+            raise Cancelled()
+        return real(request, guard, **kw)
+
+    monkeypatch.setattr(logic, 'download', cancels_after_the_first)
+    monkeypatch.setattr(logic.parallel, 'download_workers', lambda: 1)
+    updates = []
+    with pytest.raises(Cancelled):
+        logic.download_album(album('a', 'b', 'c'), guard, cancel=token, on_update=lambda i: updates.append((i.title, i.status)))
+    song, = (guard.root / 'Albums' / 'My Album').glob('*.m4a')
+    fields = tags.read_tags(song).fields
+    assert (fields['album'], fields['track'], fields['album_artist']) == ('My Album', '1/3', 'Fixture Artist')
+    assert updates[-1] == ('a', 'Done') and not [u for u in updates if u[1] == 'Failed']
+
+
+def test_an_album_retry_gets_only_the_missing_tracks_with_their_own_numbers(guard, fake_site):
+    artists, calls = fake_site
+    artists.update({'one': 'Band A', 'three': 'Band A', 'fail-me': 'Band B'})
+    first = album('one', 'fail-me', 'three')
+    result = logic.download_album(first, guard)
+    assert result.missing == [2]
+    before = snapshot(result.files[0].parent)
+    again = logic.retry_album(first, result)
+    calls.clear()
+    again.tracks[1].url = 'https://site/two'                    # the site works again
+    artists['two'] = 'Band B'
+    second = logic.download_album(again, guard)
+    assert [p.name for p in second.files] == ['02 - Band B - two.m4a'] and second.missing == [] and len(calls) == 1
+    fields = tags.read_tags(second.files[0]).fields
+    assert fields['track'] == '2/3' and fields['album_artist'] == 'Various Artists'     # that of the whole album
+    assert before.items() <= snapshot(result.files[0].parent).items()                   # the others: untouched
 
 
 def test_source_files_untouched(guard, fake_site, sources, fixture_dir):
@@ -264,6 +352,47 @@ def test_album_dialog(qtbot, tab, fixture_dir):
 
 
 @pytest.mark.gui
+def test_album_dialog_fills_in_the_missing_names(qtbot, tab, in_language):
+    import threading
+    from tools.downloader import texts
+    from tools.downloader.album_ui import AlbumDialog
+    go = threading.Event()
+
+    def listing(urls, **kw):
+        infos = [{'url': NUMBER.format(n), 'playlist_index': n} for n in (1, 2)]
+        return [logic.Listing(urls[0], 'Set', [logic.album_track(info, SET) for info in infos])]
+
+    def namer(tracks, *, on_name, log, cancel):
+        go.wait(10)
+        on_name(tracks[0], logic.AlbumTrack(tracks[0].url, 'Dictum', 'Forss', 219))
+
+    dialog = AlbumDialog(tab, tab.ctx, [SET], lister=listing, namer=namer)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.tracks.count() == 2, timeout=10000)
+    unnamed = texts.TRACK_UNNAMED.format(number=2)
+    assert dialog.tracks.item(1).text() == '02   ' + texts.TRACK_NAME_LOADING.format(title=unnamed)
+    assert dialog.ok_button.isEnabled()                     # nothing has to wait for the names
+    dialog.tracks.setCurrentRow(1)
+    dialog._move(-1)                                        # the order may change meanwhile
+    go.set()
+    qtbot.waitUntil(lambda: dialog.names_job is None, timeout=10000)
+    assert [dialog.tracks.item(r).text() for r in range(2)] == ['01   ' + unnamed, '02   Dictum — Forss  (3:39)']
+
+
+@pytest.mark.gui
+def test_album_dialog_stops_waiting_when_the_names_cannot_be_read(qtbot, tab):
+    from tools.downloader.album_ui import AlbumDialog
+
+    def broken(tracks, **kw):
+        raise MultitoolError('yt-dlp is missing')
+    track = logic.album_track({'url': NUMBER.format(6), 'playlist_index': 6}, SET)
+    dialog = AlbumDialog(tab, tab.ctx, [SET], lister=lambda *a, **kw: [logic.Listing(SET, 'Set', [track])], namer=broken)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.tracks.count() == 1 and dialog.names_job is None, timeout=10000)
+    assert dialog.tracks.item(0).text() == '01   Track 6'
+
+
+@pytest.mark.gui
 def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     from tools.downloader import ui
     seen = []
@@ -297,6 +426,28 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     assert tab.table.item(0, 0).text() == 'Soulhack' and tab.table.item(0, 1).text() == '1 downloaded'
     assert tab.table.item(0, 5).text() == str(Path('Albums', 'Soulhack'))     # the system's own separator
     assert len(tab.result_paths()[0]) == 1 and tab.send_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_retry_failed_works_for_an_album(qtbot, tab, monkeypatch):
+    asked = []
+
+    def fake_album(album, guard, on_update, log, cancel):
+        asked.append(album)
+        if album.only:
+            return logic.Result(album.name, files=[Path(__file__)], kind='album')
+        return logic.Result(album.name, errors=['2. two: Unavailable', '1. one: album tags'], missing=[2], kind='album')
+
+    monkeypatch.setattr(logic, 'download_album', fake_album)
+    from tools.downloader import ui
+    made = logic.Album('Soulhack', [logic.AlbumTrack(f'https://x/{n}', n) for n in ('one', 'two')])
+    tab._run(['Soulhack'], [made], ui.fetch, 'Album', '')
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert not tab.retry_button.isHidden() and tab.retry_button.text() == 'Retry failed (1)'
+    tab.retry_failed()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert asked[1].only == (2,) and asked[1].tracks == made.tracks and tab.retry_button.isHidden()
+    assert tab.table.item(tab.url_rows[1], 0).text() == 'Soulhack'
 
 
 @pytest.mark.gui

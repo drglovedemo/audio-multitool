@@ -7,7 +7,8 @@ start with the spare room (``identity``) and keep at least ``MIN_IDENTITY`` px, 
 changing a width never touches the selection.
 
 v.8.10.0: the spare room can be shared unevenly (``weights``: Title gets more than Genre), and a width the person drags is
-theirs: it stays, also after a restart, while the columns they never touched go on sharing what is left.
+theirs: it stays, also after a restart, while the columns they never touched go on sharing what is left. The column the
+list is sorted by is remembered too, and columns of less use can step aside while the list is small (``aside``).
 """
 from __future__ import annotations
 
@@ -48,19 +49,25 @@ class Columns:
     remembered for each column (default: its name); a page whose names change with the language gives fixed ones.
     ``weights``: {column: share} of the spare width, for ``identity`` columns (1 each without it) and for secondary ones
     that should grow too; those never get narrower than their width in ``widths``. ``right``: columns of numbers, whose
-    header stands on the right like they do (without it that is noticed when the first row arrives)."""
+    header stands on the right like they do (without it that is noticed when the first row arrives).
+    ``added``: columns a later version brought: they stay hidden for someone whose remembered choice is older than
+    them, instead of turning up by surprise. ``aside``: {column: px}, columns that stay away while the list is narrower
+    than that, unless the person asks for them in the menu. ``sorts``: the list can be sorted by its headers; the column
+    is remembered too. A width in ``widths`` may be a function, for one that depends on the letters of the skin."""
 
-    def __init__(self, view, names: list[str], *, widths: dict[int, int] | None = None, identity=(), hidden=(),
+    def __init__(self, view, names: list[str], *, widths: dict | None = None, identity=(), hidden=(),
                  key: tuple[str, str] | None = None, fixed=(), locked=(0,), fill: int | None = None,
                  min_identity: int = MIN_IDENTITY, keys: list[str] | None = None,
-                 weights: dict[int, float] | None = None, right=()):
+                 weights: dict[int, float] | None = None, right=(), added=(), aside: dict[int, int] | None = None,
+                 sorts: bool = False):
         self.view, self.names, self.key = view, list(names), key
         self.keys = list(keys) if keys is not None else self.names
         self.min_identity = min_identity
         self.widths, self.identity, self.default_hidden = dict(widths or {}), tuple(identity), set(hidden)
+        self.added = tuple(added)
         self.locked = set(locked)                  # never hidden (the column that names the row)
         self.weights = {**{column: 1.0 for column in self.identity}, **(weights or {})}
-        self.fixed = set(fixed)
+        self.fixed, self.aside, self.sorts = set(fixed), dict(aside or {}), sorts
         self._dragging = self._dragged = False
         header = self.header = view.header() if hasattr(view, 'header') else view.horizontalHeader()
         header.setMinimumSectionSize(MIN_SECTION)
@@ -72,15 +79,19 @@ class Columns:
                     else QHeaderView.ResizeMode.Interactive)
             header.setSectionResizeMode(column, mode)
             if column in self.widths:
-                self.view.setColumnWidth(column, max(self.widths[column], header_width(header, column)))
+                self.view.setColumnWidth(column, self.least(column))
         self.fill = fill
         self.own = self._remembered_widths()       # {column: width} the person dragged: these are theirs
         for column, width in self.own.items():
             self.view.setColumnWidth(column, width)
         header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         header.customContextMenuRequested.connect(lambda point: self.menu().exec(header.mapToGlobal(point)))
-        for column in self.hidden():
-            self.view.setColumnHidden(column, True)
+        self.off = self.hidden()                    # hidden by choice (or from the start)
+        self.kept = self._remembered_kept()         # shown by choice, however small the list is
+        self._hide()
+        if sorts:
+            header.setSortIndicator(*self._remembered_sort())
+            header.sortIndicatorChanged.connect(self._remember_sort)
         self._watch = _Watch(self, view)
         view.viewport().installEventFilter(self._watch)
         header.viewport().installEventFilter(self._watch)
@@ -100,18 +111,24 @@ class Columns:
         shown = self._shown()
         return self.fill if self.fill in shown else shown[-1] if shown and self.fill is None else None
 
+    def least(self, column: int) -> int:
+        """The narrowest a column starts: its width in ``widths``, and never less than its header needs."""
+        width = self.widths.get(column, self.min_identity if column in self.weights else 80)
+        return max(width() if callable(width) else width, header_width(self.header, column))
+
+    def _entry(self, name: str) -> str:
+        """The settings entry beside the hidden columns' one."""
+        return self.key[1].removesuffix('hidden_columns') + name
+
     def _remembered_widths(self) -> dict[int, int]:
         if self.key is None:
             return {}
-        saved = settings.current().section(self.key[0]).get(self._widths_entry())
+        saved = settings.current().section(self.key[0]).get(self._entry('column_widths'))
         if not isinstance(saved, dict):
             return {}
         return {self.keys.index(name): width for name, width in saved.items()
                 if name in self.keys and self.keys.index(name) not in self.fixed
                 and type(width) is int and MIN_SECTION <= width <= MAX_REMEMBERED}
-
-    def _widths_entry(self) -> str:
-        return self.key[1].removesuffix('hidden_columns') + 'column_widths'
 
     def drag_ended(self):
         """The mouse let go of the header: remember the widths if one changed."""
@@ -122,8 +139,22 @@ class Columns:
 
     def _remember_widths(self):
         if self.key is not None:
-            settings.current().update_section(self.key[0], **{self._widths_entry(): {
+            settings.current().update_section(self.key[0], **{self._entry('column_widths'): {
                 self.keys[column]: width for column, width in sorted(self.own.items())}})
+
+    # ----- the column the list is sorted by -----
+    def _remembered_sort(self) -> tuple[int, Qt.SortOrder]:
+        saved = settings.current().section(self.key[0]).get(self._entry('sorted_by')) if self.key else None
+        if isinstance(saved, dict) and saved.get('column') in self.keys:
+            return (self.keys.index(saved['column']),
+                    Qt.SortOrder.DescendingOrder if saved.get('down') is True else Qt.SortOrder.AscendingOrder)
+        return -1, Qt.SortOrder.AscendingOrder          # not sorted: the order the files were added in
+
+    def _remember_sort(self, column: int, order: Qt.SortOrder):
+        if self.key is not None:
+            chosen = {'column': self.keys[column], 'down': order == Qt.SortOrder.DescendingOrder} \
+                if 0 <= column < len(self.keys) else {}
+            settings.current().update_section(self.key[0], **{self._entry('sorted_by'): chosen})
 
     # ----- which columns are shown -----
     def hidden(self) -> set[int]:
@@ -133,22 +164,40 @@ class Columns:
         saved = settings.current().section(section).get(entry)
         if not isinstance(saved, list):
             return set(self.default_hidden)
-        return {self.keys.index(name) for name in saved if name in self.keys} - self.locked
+        known = settings.current().section(section).get(entry + '_known') or []
+        unasked = {column for column in self.added if self.keys[column] not in known} & self.default_hidden
+        return ({self.keys.index(name) for name in saved if name in self.keys} | unasked) - self.locked
+
+    def _remembered_kept(self) -> set[int]:
+        saved = settings.current().section(self.key[0]).get(self._entry('kept_columns')) if self.key else None
+        return {self.keys.index(name) for name in saved if name in self.keys} if isinstance(saved, list) else set()
+
+    def _hide(self):
+        """Hide the columns that were chosen to be, and those that step aside in a list this small."""
+        room = self.view.viewport().width()
+        for column in range(len(self.names)):
+            away = column not in self.kept and room < self.aside.get(column, 0)
+            if self.view.isColumnHidden(column) != (away or column in self.off):
+                self.view.setColumnHidden(column, away or column in self.off)
 
     def set_shown(self, column: int, shown: bool):
-        self.view.setColumnHidden(column, not shown)
+        (self.off.discard if shown else self.off.add)(column)
+        if column in self.aside:
+            (self.kept.add if shown else self.kept.discard)(column)
+        self._hide()
         if shown and self.view.columnWidth(column) < MIN_SECTION:      # a column hidden from the start has no width
-            self.view.setColumnWidth(column, max(self.widths.get(column, 100), header_width(self.header, column)))
+            self.view.setColumnWidth(column, self.least(column))
         self._remember()
         self.fit()
 
     def reset(self):
-        """Back to the start: the default columns, with the identifying ones sharing the room again."""
+        """Back to the start: the default columns, not sorted, with the identifying ones sharing the room again."""
         self.own.clear()
-        for column in range(len(self.names)):
-            self.view.setColumnHidden(column, column in self.default_hidden)
-            if column in self.widths:
-                self.view.setColumnWidth(column, max(self.widths[column], header_width(self.header, column)))
+        self.kept.clear()
+        self.off = set(self.default_hidden)
+        self._hide()
+        if self.sorts:
+            self.header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self._remember()
         self._remember_widths()
         self.fit()
@@ -157,7 +206,12 @@ class Columns:
         if self.key is not None:
             section, entry = self.key
             settings.current().update_section(section, **{entry: [
-                self.keys[c] for c in range(len(self.names)) if self.view.isColumnHidden(c)]})
+                self.keys[c] for c in sorted(self.off)]})
+            if self.aside:
+                settings.current().update_section(section, **{self._entry('kept_columns'): [
+                    self.keys[c] for c in sorted(self.kept)]})
+            if self.added:
+                settings.current().update_section(section, **{entry + '_known': [self.keys[c] for c in self.added]})
 
     def menu(self) -> QMenu:
         """Show/hide each column (the one naming the row always stays), and Reset columns."""
@@ -180,26 +234,29 @@ class Columns:
     def fit(self):
         """Give the columns that share (``weights``) the room the others leave. Runs whenever the list's width changes;
         a width the person dragged is left alone (Reset columns gives it back)."""
+        self._hide()
         shown, last = self._shown(), self._filling()
-        sharing = {c: (self.weights[c], max(self.widths.get(c, self.min_identity), header_width(self.header, c)))
-                   for c in shown if c in self.weights and c not in self.own and c != last}
+        free = [c for c in shown if c not in self.own and c != last]
+        for column in free:
+            if column in self.widths and column not in self.weights:    # (its header or words may have other letters now)
+                self.view.setColumnWidth(column, self.least(column))
+        sharing = {c: (self.weights[c], self.least(c)) for c in free if c in self.weights}
         if not sharing:
             return
         room = self.view.viewport().width() - sum(self.view.columnWidth(c) for c in shown
                                                   if c not in sharing and c != last)
         if last is not None:
-            least = max(self.widths.get(last, 80), header_width(self.header, last))
             if last in self.weights:
-                sharing[last] = (self.weights[last], least)       # Qt gives it its share: what the others leave
+                sharing[last] = (self.weights[last], self.least(last))       # Qt gives it its share: what the others leave
             else:
-                room -= least
+                room -= self.least(last)
         for column, width in share(room, sharing).items():
             if column != last:
                 self.view.setColumnWidth(column, width)
 
 
 class _Watch(QObject):
-    """Refits the columns when the list changes width, and notices when the person drags a column's edge."""
+    """Refits the columns when the list changes width or look, and notices when the person drags a column's edge."""
 
     def __init__(self, columns: Columns, parent):
         super().__init__(parent)
@@ -207,7 +264,8 @@ class _Watch(QObject):
 
     def eventFilter(self, obj, event):
         kind = event.type()
-        if kind == QEvent.Type.Resize and obj is self.columns.view.viewport() and obj.width() > 200:
+        if kind in (QEvent.Type.Resize, QEvent.Type.StyleChange) and obj is self.columns.view.viewport() \
+                and obj.width() > 200:
             self.columns.fit()
         elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and \
                 obj is self.columns.header.viewport():      # (a double-click on an edge fits the column to its words)

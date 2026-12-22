@@ -148,7 +148,7 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     assert {place(n, tab).x() for n in names[0::2]} == {place(names[0], tab).x()}
     assert {place(n, tab).x() for n in names[1::2]} == {place(names[1], tab).x()}
     rows = {place(n, tab).y() for n in names}
-    assert len(rows) == 4                                           # Title/Artist … Comment/Explicit
+    assert len(rows) == 5                                           # Title/Track … Album Artist/Explicit, BPM/Key
     track, disc, year = (place(tab.boxes[k], tab) for k in ('track', 'disc', 'date'))
     assert track.y() == disc.y() == year.y()                       # three short numbers share a cell
     genre, presets = place(tab.boxes['genre'], tab), place(tab.genre_presets, tab)
@@ -175,3 +175,16 @@ def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
     qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
     assert began and all(began)
     qtbot.waitUntil(lambda: fade._veil is None)                 # 200 ms later nothing is left
+
+
+def test_a_remembered_sorting_also_sorts_the_songs_added_next_time(qtbot, loaded, sources):
+    """The arrow must never stand over an unsorted list (CROSS-5)."""
+    file = loaded.columns.keys.index('File')
+    loaded.view.header().setSortIndicator(file, Qt.SortOrder.DescendingOrder)       # (what a click does)
+    again = ui.LibraryTab(loaded.ctx)                       # the next start
+    qtbot.addWidget(again)
+    again.show()
+    assert again.view.header().sortIndicatorSection() == file
+    again.load([sources / 'tone.flac', sources / 'tone.m4a', sources / 'tone.mp3'])
+    qtbot.waitUntil(lambda: not again.busy(), timeout=20000)
+    assert [track.path.name for track in again.model.tracks] == ['tone.mp3', 'tone.m4a', 'tone.flac']

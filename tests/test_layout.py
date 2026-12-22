@@ -170,6 +170,45 @@ def test_library_editor_fields_stand_in_two_columns_with_their_names_lined_up(qt
         assert cut_off(tab) == [], size
 
 
+@pytest.fixture
+def app_fonts(qapp):
+    """The app's own fonts: without them the hidden platform draws every letter much wider. Ask for it before ``window``."""
+    from core import fonts
+    fonts.load()
+
+
+@pytest.mark.parametrize('size', [(960, 600), (1100, 700), (1280, 800)])
+def test_library_shows_its_fields_in_a_small_window(qtbot, monkeypatch, in_language, app_fonts, window, size):
+    """v.8.10.0 (VIS-11): in English and Spanish every row of buttons stays on one line, nothing scrolls sideways and
+    the fields are in sight under the list; buttons without room for their words say them in the tooltip."""
+    from pathlib import Path
+    from tools.library import logic, texts
+    tab = window.tool_widgets['library']
+    window.show_tool('library')
+    window.resize(*size)
+    values = {key: '' for key in logic.FIELD_KEYS} | {'title': 'Halo'}
+    songs = [logic.Track(path=Path('Music', f'{n}.mp3'), format='MP3', kind='id3', can_explicit=True, original=dict(values),
+                         current=dict(values)) for n in range(12)]
+    tab.model.add(songs)
+    with tab.editing(songs[:3], 'x'):
+        songs[0].current['title'] = 'New'
+    tab.view.select_nodes(songs[:3])
+    monkeypatch.setattr(tab, 'can_close', lambda: True)         # (closing the window would ask about unsaved edits)
+    qtbot.wait(60)
+    content, viewport = tab.scroll.widget(), tab.scroll.viewport()
+    assert content.width() <= viewport.width(), f'{content.width()} in {viewport.width()}'
+    for row in (tab.toolbar, tab.editor_head, tab.foot):
+        assert row.heightForWidth(row.geometry().width()) < 40
+    assert cut_off(tab) == []
+    last = tab.boxes['album_artist' if size[1] < 700 else 'bpm']
+    assert last.mapTo(viewport, QPoint(0, last.height())).y() <= viewport.height()
+    for button in (tab.sort_button, tab.clear_meta_button, tab.play_button, tab.save_all_button):
+        words = tab.toolbar_line.words | tab.head_line.words | tab.foot_line.words
+        assert button.accessibleName() == words[button]
+        assert button.text() == words[button] or button.toolTip().startswith(words[button])
+    assert tab.save_original_button.text() in (texts.SAVE_ORIGINAL, texts.SAVE_ORIGINAL_SHORT)      # saves keep words
+
+
 def test_activity_opens_smaller_on_a_small_window_and_can_be_dragged_taller(qtbot, window):
     window.show_tool('library')
     window.toggle_drawer()
@@ -198,7 +237,7 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     year = columns.names.index('Year')
     columns.set_shown(year, False)
     assert tab.view.isColumnHidden(year) and settings.current().section('library')['hidden_columns'] == \
-        ['Album Artist', 'Disc', 'Year', 'Comment', 'Explicit', 'Cover', 'Format']     # remembered (in column order)
+        ['Album Artist', 'Disc', 'Year', 'Comment', 'BPM', 'Key', 'Explicit', 'Cover', 'Format']     # remembered (in column order)
     menu = columns.menu()
     [action] = [a for a in menu.actions() if a.text() == 'Year']
     assert not action.isChecked()
@@ -208,6 +247,16 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     columns.set_shown(year, False)
     columns.reset()
     assert not tab.view.isColumnHidden(year) and tab.view.isColumnHidden(columns.names.index('Comment'))
+
+
+def test_columns_added_later_stay_hidden_for_someone_who_chose_his_columns_before(qtbot, window):
+    """BPM and Key (v.8.10.0): a choice remembered by an older version doesn't name them; they must not turn up."""
+    columns = window.tool_widgets['library'].columns
+    bpm, key, comment = (columns.keys.index(name) for name in ('BPM', 'Key', 'Comment'))
+    settings.current().update_section('library', hidden_columns=['Year'])
+    assert {bpm, key} <= columns.hidden() and comment not in columns.hidden()
+    columns.set_shown(bpm, True)                             # asked for: remembered from now on
+    assert bpm not in columns.hidden() and key in columns.hidden()
 
 
 def test_identifying_columns_share_the_room_until_the_person_drags_one(qtbot, window):

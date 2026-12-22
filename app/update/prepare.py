@@ -11,11 +11,15 @@ background job.
    its signature is then checked), and the new copy is started once with its start-up check
    (``AUDIO_MULTITOOL_CHECK``, temporary settings, off-screen). It must report the expected version and that every
    part loaded.
+4. ``ready.json`` notes what was made ready and a fingerprint of every file, so a later start can go straight to
+   Restart now (``find_ready``, v.8.10.0).
 Anything that fails, and Cancel, deletes the temporary folder: nothing is changed. Replacing the running copy happens
 only after Audio Multitool closes (``app.update.swap``).
 """
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import json
 import os
 import shutil
@@ -35,6 +39,7 @@ from . import releases, texts
 from .where import NAME, Copy, program_in, this_copy  # noqa: F401  (this_copy: for the callers' convenience)
 
 WORK_PREFIX = '.Audio Multitool-update-'       # the temporary folder next to the app (hidden on a Mac)
+READY_FILE = 'ready.json'                      # in that folder once all checks passed: a later start may use it
 LEFTOVER_AFTER_S = 600                         # a temporary folder this old, with no update running, is a leftover
 MAX_UNPACKED = 1500 * 1024 * 1024              # the Windows app unpacks to ~250 MB
 CHECK_TIMEOUT_S = 180                          # a first start can be slow while a virus scanner looks at it
@@ -131,7 +136,6 @@ class Folder:
         return (self.folder / 'releases.json').read_text('utf-8')
 
     def save(self, url: str, path: Path, progress, cancel) -> str:
-        import hashlib
         source = self.folder / PurePosixPath(urlparse(url).path).name
         digest, total, done = hashlib.sha256(), source.stat().st_size, 0
         with open(source, 'rb') as data, open(path, 'xb') as out:
@@ -357,12 +361,72 @@ def prepare(release: releases.Release, copy: Copy, *, web, cancel, report=lambda
         log(texts.LOG_TEST_OK.format(version=release.version, modules=len(result.get('imported') or []),
                                      seconds=result['seconds']))
         remove_tree(work / 'check')
+        ready = Prepared(release, copy, work, new)
+        remember(ready, cancel, log)
         log(texts.LOG_READY.format(version=release.version, folder=new))
         report(100, texts.STEP_READY)
-        return Prepared(release, copy, work, new)
+        return ready
     except BaseException:
         remove_tree(work)
         raise
+
+
+def fingerprint(folder: Path, cancel=None) -> str:
+    """One SHA-256 over every file, link and folder name in ``folder`` and every file's contents."""
+    whole = hashlib.sha256()
+    for path in sorted(folder.rglob('*'), key=lambda p: p.relative_to(folder).as_posix()):
+        if cancel is not None:
+            cancel.check()
+        if path.is_symlink():                           # the Mac app holds links: where they point is what counts
+            kind = ['link', os.readlink(path)]
+        elif path.is_dir():
+            kind = ['folder']
+        else:
+            with open(path, 'rb') as data:
+                kind = ['file', hashlib.file_digest(data, 'sha256').hexdigest(), path.stat().st_mode & 0o111]
+        whole.update(json.dumps([path.relative_to(folder).as_posix(), *kind]).encode() + b'\n')
+    return whole.hexdigest()
+
+
+def remember(ready: Prepared, cancel=None, log=lambda text: None) -> None:
+    """Note in the temporary folder that ``ready`` passed every check. Without the note the update still works now;
+    only a later start would have to download it again."""
+    try:
+        note = {'release': dataclasses.asdict(ready.release), 'install': str(ready.copy.folder),
+                'files': fingerprint(ready.new, cancel)}
+        (ready.work / READY_FILE).write_bytes(json.dumps(note).encode())
+    except OSError as error:
+        log(texts.LOG_NOT_REMEMBERED.format(reason=error))
+
+
+def find_ready(release: releases.Release, copy: Copy, busy=lambda: False, log=lambda text: None) -> Prepared | None:
+    """``release`` as an earlier session made it ready next to ``copy`` (Later was chosen, or the app was closed), or
+    None. Strict, because the start-up test is not run again: made for this very app folder and download (version and
+    checksum), never touched by a finishing step that got as far as moving folders, and not one file changed since."""
+    if busy():
+        return None
+    try:
+        folders = sorted(p for p in copy.folder.parent.iterdir() if p.name.startswith(WORK_PREFIX))
+    except OSError:
+        return None
+    for work in folders:
+        try:
+            if work.is_symlink() or any((work / name).exists() for name in ('old', 'failed', 'started')):
+                continue
+            note = json.loads((work / READY_FILE).read_bytes())
+            made = note['release']
+            if (note['install'] != str(copy.folder) or not release.sha256 or made['version'] != release.version
+                    or made['sha256'] != release.sha256):
+                continue
+            new = work / 'new' / (f'{NAME}.app' if copy.folder.suffix == '.app' else NAME)
+            if program_in(new).is_file() and fingerprint(new) == note['files']:
+                log(texts.LOG_READY_EARLIER.format(version=release.version, folder=new))
+                return Prepared(release, copy, work, new)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                                        # no note, or not one of ours: as if it were not there
+        else:
+            log(texts.LOG_READY_CHANGED.format(version=release.version, folder=work))
+    return None
 
 
 def sweep(copy: Copy, keep: Path | None = None, busy=lambda: False, log=lambda text: None) -> list[Path]:

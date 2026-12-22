@@ -25,6 +25,20 @@ def test_drum_and_bass_offers_the_half_tempo(synth):
     assert {tempo.bpm, tempo.alternative} == {174.0, 87.0}
 
 
+def test_a_changing_tempo_is_noticed(synth):
+    """BPM-3: a song that speeds up, or changes half-way, is not one sure number. (A steady one has no such note.)"""
+    steady = synth.drums(120, 120, 'rock')
+    assert dsp.estimate_tempo(steady).changes is None
+    grid = np.arange(len(steady))
+    faster = np.cumsum(1 + 0.08 * grid / len(grid))         # 120 at the start, 129.6 at the end
+    tempo = dsp.estimate_tempo(np.interp(faster[faster < len(grid) - 1], grid, steady).astype(np.float32))
+    assert tempo.changes == pytest.approx((120.8, 128.8), abs=0.8) and 122 < tempo.bpm < 128
+    halves = np.concatenate([synth.drums(120, 60, 'rock'), synth.drums(126, 60, 'rock')])
+    tempo = dsp.estimate_tempo(halves)
+    assert tempo.changes == pytest.approx((120, 126), abs=0.2)
+    assert min(abs(tempo.bpm - 120), abs(tempo.bpm - 126)) < 0.2         # one that is played, not 123
+
+
 @pytest.mark.parametrize('name', ['steady tone', 'noise', 'silence'])
 def test_no_beat(synth, name):
     rng = np.random.default_rng(3)

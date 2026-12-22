@@ -54,7 +54,8 @@ not bundling ffmpeg:
 - **Size:** +150–250 MB per system (two programs on Windows; on the Mac Homebrew's ffmpeg uses ~40 shared libraries).
 - **Updates:** a bundled ffmpeg is only updated with a new build of the app; winget/Homebrew keep it current today.
 - **Update yt-dlp** keeps working because yt-dlp is still its own program (also the app-installed one: `yt-dlp -U`
-  replaces the standalone program in place).
+  replaces the standalone program in place). Settings → Programs → Update (v.8.10.0, section 3.1) swaps the app's own copy
+  only after the new one was checked, so it cannot leave a broken folder behind when it is stopped halfway.
 On a Mac, an app opened from Finder gets no Homebrew PATH; `system.add_program_dirs` already adds `/opt/homebrew/bin`
 and friends, the same as for the source version's `.app`.
 
@@ -74,6 +75,13 @@ hidden `.setup-…` folder inside `programs` (certificates checked with `system.
 take only the needed program out of the zip under the app's own name, `chmod 755` (Mac), check the publisher's signature
 (Mac ffmpeg), start it with its version option, then move it in (`os.rename` on Windows, `os.link` on a Mac: both refuse
 to replace a file). A failure or Cancel deletes the temporary folder and anything this install already moved in.
+**Repair and update (v.8.10.0):** Settings → Programs and the setup window offer **Reinstall** for a copy of the app's own
+that does not start, and Settings offers **Update** for one that works. Both take the same path as an install, same sources,
+mirror and checks (`install(..., replace=True)`); the old copy is only touched after the new one was downloaded, checked and
+started: it is renamed into `.setup-old-…`, the new one moves in, then the old one is deleted. If moving in fails, it is put
+back. On Windows a yt-dlp folder in use (a download) cannot be renamed, so it is left alone and the message says so. Update
+first compares the version in the pinned download address with what the copy answers, and downloads nothing when it is the
+same. Copies the owner installed (PATH, or a path in Settings) are never changed.
 After an install, a Settings path that no longer exists is cleared (and logged), so the new copy is used. Programs the
 app starts get the programs folder first on their PATH (`proc._env`), so yt-dlp finds an app-installed deno.
 
@@ -151,7 +159,8 @@ answer), also in the setup window.
 7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
 
 **The quiet check** (`runner.Updates.quiet_check`, 5 s after the window is up, on a thread): only when the last check
-(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). Problems only
+(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). While the app stays
+open (close to tray), it looks every `AGAIN_MS` (3 hours) whether a day has passed (v.8.10.0). Problems only
 go to Activity → Log. A newer release it finds is kept in settings.json (`update_found`), so the note and the Update
 button show at the next start without asking again. Never in the tests or the start-up check (both skip `main()`'s
 start-up steps).
@@ -169,6 +178,14 @@ start-up steps).
    `PYINSTALLER_RESET_ENVIRONMENT=1`). Its report must give the expected version, no failed part, no broken tool page.
 Failure or Cancel deletes the temporary folder. Success asks **Restart to finish the update?** (does not wait);
 **Later** keeps **Restart now** in the group.
+
+**Closed without Restart now (v.8.10.0):** only **Restart now** installs an update; closing the app does not. The
+prepared folder holds `ready.json` (the release, the app folder it is for, one fingerprint over every file). A few seconds after the
+next start `prepare.find_ready` looks for it on a thread: same version and checksum as the release found, same app
+folder, no `old`/`failed`/`started` in it (a finishing step got far), not one file changed. Then **Restart now** shows at
+once, without a question and without a second start-up test; otherwise the folder is swept and Update downloads again.
+A newer or withdrawn release found by the daily check puts the prepared one aside. Installing silently at an ordinary
+close was left out on purpose: nobody would be there to see a version that does not start.
 
 **Restart now** (`MainWindow.restart_for_update`, `swap.py`): writes `update-running.json` next to settings.json and
 starts the helper detached (Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File finish-update.ps1`, no

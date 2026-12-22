@@ -3,25 +3,31 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QMenu, QMessageBox,
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu,
                                QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import media, playlist, safety, theme
+from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
-from core.errors import Cancelled
+from core.errors import Cancelled, MultitoolError
 from core.folders import group_by_folder
 from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
+from core.intake import not_added, show_skipped
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
-from . import logic, texts
+from . import logic, memory, tagging, texts
+from .mixbar import MixBar
+from .tag_window import TagSaver
 
+MIX_KEYS = 'Ctrl+Shift+M'
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
 FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMN_KEYS))
 
@@ -67,14 +73,21 @@ class CamelotDelegate(TagDelegate):
 
 class _Relay(QObject):
     result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
+    known = Signal(object)              # {entry id: Result}: songs analyzed before
+    stamps = Signal(object)             # {entry id: its file's stamp from before it was read}
 
 
 class _Entry:
     def __init__(self, entry_id: int, path: Path):
         self.id = entry_id
-        self.path = path
+        self.path = path                # moves to the copy in Tagged once the tags are saved there
+        self.source = path              # the file that was added
+        self.stamp: memory.Stamp | None = None      # the file as it was when it was analyzed
         self.result: logic.Result | None = None
         self.error = ''
+        self.in_tags: tagging.InTags | None = None      # the BPM and key its own tags hold
+        self.saved = ''                 # said in Notes once its tags are saved, or …
+        self.not_saved = ''             # … why they are not
 
 
 class AnalyzerTab(QWidget):
@@ -88,8 +101,17 @@ class AnalyzerTab(QWidget):
         self._busy = False
         self._queued: set[int] = set()      # songs waiting for, or in, the running analysis
         self._failure = ''
+        self.last_saved: Path | None = None     # the newest file saved from here, for Open folder
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
+        self.relay.known.connect(self._show_known)
+        self.relay.stamps.connect(self._keep_stamps)
+        self.tag_saver = TagSaver(self)
+        self._late: set[int] = set()        # songs with news that is not in the list yet
+        self._refresh = QTimer(self)        # results are shown a few times a second, not one by one: each time the
+        self._refresh.setSingleShot(True)   # whole list is sorted again (CONV-10)
+        self._refresh.setInterval(250)
+        self._refresh.timeout.connect(self._show_late)
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
@@ -130,9 +152,9 @@ class AnalyzerTab(QWidget):
 
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
         self.table.setSortingEnabled(True)
-        self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={BPM: 90, KEY: 120, CAMELOT: 90, NOTES: 220},
-                               identity=(FILE,), key=('analyzer', 'hidden_columns'), keys=COLUMN_KEYS)
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={BPM: 70, KEY: 100, CAMELOT: 84, NOTES: 190},
+                               identity=(FILE,), weights={FILE: 1.5, NOTES: 1}, right=(BPM,), sorts=True,
+                               key=('analyzer', 'hidden_columns'), keys=COLUMN_KEYS)        # (added order until a click)
         self.table.setItemDelegateForColumn(FILE, ElideMiddleDelegate(self.table))   # long names: …middle…
         self.table.setItemDelegateForColumn(CAMELOT, CamelotDelegate(self.table))    # codes as small square chips
         fade_new_rows(self.table)                                                 # added songs fade in
@@ -141,7 +163,12 @@ class AnalyzerTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
+        add_shortcut(self.table, 'Delete', self.remove_selected, what=texts.REMOVE_TIP).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)      # only while the list has the keyboard
         EmptyState(self.table, texts.EMPTY_HINT, 'analyzer')
+        self.mix_bar = MixBar(self.table, self.shown_result, self._set_enabled)
+        add_shortcut(self.table, MIX_KEYS, self.toggle_mix, shown_on=self.mix_bar.all_button)
+        layout.addWidget(self.mix_bar)
         layout.addWidget(self.table, 1)
 
         # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
@@ -161,6 +188,11 @@ class AnalyzerTab(QWidget):
         actions.addWidget(self.copy_button)
         self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
         actions.addWidget(self.save_button)
+        self.playlist_button = button(texts.SAVE_PLAYLIST, self.ask_playlist_name, None, texts.SAVE_PLAYLIST_TIP,
+                                      icon='list_view')
+        actions.addWidget(self.playlist_button)
+        self.tags_button = button(texts.SAVE_TAGS, self.save_tags, None, texts.SAVE_TAGS_TIP, icon='save')
+        actions.addWidget(self.tags_button)
         actions.add_stretch()
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         actions.addWidget(self.cancel_button)
@@ -182,9 +214,11 @@ class AnalyzerTab(QWidget):
 
     def _set_enabled(self):
         entries = list(self.entries.values())
+        filtered = self.mix_bar.entry is not None
         ready = sum(1 for e in entries if e.result)
         failed = sum(1 for e in entries if not e.result and e.error)
         unfinished = len(entries) - ready - failed
+        shown = sum(1 for e in entries if e.result and not self.mix_bar.hides(e))
         for widget in (self.add_files_button, self.add_folder_button, self.remove_button, self.clear_button):
             widget.setEnabled(not self._busy)
         # The button says what it will analyze (UX-16): the selection, or what has no result yet.
@@ -195,37 +229,43 @@ class AnalyzerTab(QWidget):
             remaining = failed + unfinished
             self.start_button.setText(texts.ANALYZE_COUNT.format(count=remaining) if remaining else texts.ANALYZE)
         self.start_button.setEnabled(not self._busy and bool(selected or failed + unfinished))
-        self.copy_button.setText(texts.COPY_COUNT.format(count=ready) if ready else texts.COPY)
-        self.save_button.setText(texts.SAVE_COUNT.format(count=ready) if ready else texts.SAVE)
-        self.copy_button.setEnabled(bool(ready))
-        self.save_button.setEnabled(bool(ready) and not self._busy)
-        note = logic.scope_note(ready, failed, unfinished) if ready else ''
+        self.copy_button.setText(texts.COPY_COUNT.format(count=shown) if shown else texts.COPY)
+        self.save_button.setText(texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE)
+        self.copy_button.setEnabled(bool(shown))
+        self.save_button.setEnabled(bool(shown) and not self._busy)
+        self.playlist_button.setEnabled(bool(entries) and not self._busy)      # with "Show songs that mix" at least one
+        to_tag = len(self._to_tag())
+        self.tags_button.setText(texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS)
+        self.tags_button.setEnabled(bool(to_tag) and not self._busy)
+        note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
+                logic.scope_note(ready, failed, unfinished) if ready else '')
         self.scope.setText(note)
         self.scope.setVisible(bool(note))
         self.cancel_button.setVisible(self._busy)
 
     # ----- rows -----
     def _selected_ids(self) -> list[int]:
-        """The selected songs (a selected folder counts as all its songs), in the order shown."""
-        return [entry.id for entry in self.table.selected_payloads()]
+        """The selected songs (a selected folder counts as all its songs that are shown), in the order shown."""
+        return [entry.id for entry in self.table.selected_payloads() if not self.mix_bar.hides(entry)]
+
+    def shown_result(self, entry) -> logic.Result | None:
+        """A song's result in the BPM range chosen on the page."""
+        return logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
 
     def _fill_row(self, song, entry_id: int):
         """Show an entry's result in the current BPM range (sorting paused by the caller)."""
         entry = self.entries[entry_id]
-        result = logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
+        result = self.shown_result(entry)
         cells = [_Cell(song, c) for c in range(len(COLUMN_KEYS))]
         for cell in cells[BPM:]:
             cell.setForeground(QColor(theme.LIST_TEXT))
             cell.setToolTip('')
         if result is None:
-            cells[BPM].setText('')
-            cells[BPM].setData(SORT_ROLE, (1, 0.0))
-            cells[KEY].setText('')
-            cells[KEY].setData(SORT_ROLE, logic.camelot_order(''))
-            cells[CAMELOT].setText('')
-            cells[CAMELOT].setData(SORT_ROLE, logic.camelot_order(''))
-            cells[NOTES].setText(entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE))
-            cells[NOTES].setToolTip(entry.error)
+            from_tags = self._fill_from_tags(cells, entry)
+            state = entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE)
+            note = f'{state} · {texts.FROM_TAGS}' if from_tags else state
+            cells[NOTES].setText(note)
+            cells[NOTES].setToolTip(entry.error or (note if from_tags else ''))
             cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.LIST_DIM))
             return
         cells[BPM].setText(result.bpm_text() or '—')
@@ -239,22 +279,48 @@ class AnalyzerTab(QWidget):
         if not result.key_sure:
             for column in (KEY, CAMELOT):
                 cells[column].setForeground(QColor(theme.LIST_DIM))
-        notes = result.notes()
+        notes = [*filter(None, (entry.not_saved, entry.saved)), *result.notes()]
         cells[NOTES].setText(' · '.join(notes))
         cells[NOTES].setToolTip('\n'.join(notes))
-        cells[NOTES].setForeground(QColor(theme.LIST_DIM if result.bpm_sure else theme.WARNING))
+        cells[NOTES].setForeground(QColor(theme.ERROR if entry.not_saved else theme.LIST_DIM if result.bpm_sure
+                                          else theme.WARNING))
+
+    @staticmethod
+    def _name_row(song, path: Path):
+        song.setText(FILE, path.name)
+        song.setToolTip(FILE, str(path))
+        song.setData(FILE, SORT_ROLE, path.name.casefold())
+
+    @staticmethod
+    def _fill_from_tags(cells, entry) -> bool:
+        """A song without a result: the BPM and key its own tags hold, dim. True when there are any."""
+        found = entry.in_tags or tagging.InTags()
+        name, code = tagging.parse_key(found.key)
+        bpm = found.tempo
+        cells[BPM].setText(logic.bpm_text(bpm) if bpm else '')
+        cells[BPM].setData(SORT_ROLE, (0, bpm) if bpm else (1, 0.0))
+        cells[KEY].setText(logic.shown_key(name) or found.key)
+        cells[CAMELOT].setText(code)
+        for column in (KEY, CAMELOT):
+            cells[column].setData(SORT_ROLE, logic.camelot_order(code))
+        if found:
+            for cell in cells[BPM:NOTES]:
+                cell.setForeground(QColor(theme.LIST_DIM))
+                cell.setToolTip(texts.FROM_TAGS_TIP)
+        return bool(found)
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)
-        for song in self.table.songs():
-            entry_id = song.payload.id
-            if ids is None or entry_id in ids:
-                self._fill_row(song, entry_id)
+        for entry_id in self.entries if ids is None else ids:
+            entry = self.entries.get(entry_id)
+            if entry is not None:
+                self._fill_row(self.table.song_for(entry), entry_id)
         self.table.setSortingEnabled(True)
 
     def _range_changed(self, *_):
         logic.save_options(bpm_range=self.range_box.currentData())
         self._refresh_rows()
+        self.mix_bar.refresh()
 
     # ----- adding files -----
     def accept_files(self, paths) -> str | None:
@@ -286,70 +352,90 @@ class AnalyzerTab(QWidget):
             self.status.setText(note)
             return note
 
+        known = media.Places((place, True) for e in self.entries.values() for place in (e.path, e.source))
+
         def work(job):
-            folder_of = {}
+            folder_of, in_tags = {}, {}
             files, skipped = logic.collect(paths, folder_of=folder_of)
-            return files, skipped, folder_of
+            fresh = [path for path in files if path not in known]
+            for number, path in enumerate(fresh):
+                job.token.check()
+                if number % 10 == 0:
+                    job.report(number / len(fresh) * 100, texts.READING_OF.format(number=number + 1, total=len(fresh)))
+                try:
+                    in_tags[path] = tagging.read(path)
+                except (MultitoolError, OSError) as error:      # the analysis says it if the song itself is damaged
+                    job.log(f'{path.name}: {error}')
+            return fresh, skipped, folder_of, in_tags, len(files) - len(fresh)
 
         self.job = self.ctx.jobs.submit(texts.JOB_FIND.format(count=len(paths)), 'BPM & Key',
                                         work, on_done=self._loaded)
         self._set_busy(True)
+        self.status.setText(core_texts.INTAKE_READING)
         return None
 
     def _loaded(self, found):
         self._set_busy(False)
         if found is None:
+            self.status.setText(not_added(self.job))
             return
-        files, skipped, folder_of = found
-        known = {str(e.path).casefold() for e in self.entries.values()}
+        fresh, skipped, folder_of, in_tags, already = found
+        self.mix_bar.show_all()                 # so the added songs are seen
         new_ids = []
         self.table.setSortingEnabled(False)
-        fresh = [path for path in files if str(path).casefold() not in known]
         for folder, found_here in group_by_folder(folder_of, fresh):
             group = self.table.group_for(folder) if folder else None
             for path in found_here:
                 entry_id = self._next_id
                 self._next_id += 1
                 entry = self.entries[entry_id] = _Entry(entry_id, path)
+                entry.in_tags = in_tags.get(path)
                 song = self.table.add_song([''] * len(COLUMN_KEYS), entry, group)
-                song.setText(FILE, path.name)
-                song.setToolTip(FILE, str(path))
-                song.setData(FILE, SORT_ROLE, path.name.casefold())
+                self._name_row(song, path)
                 song.setTextAlignment(BPM, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self._fill_row(song, entry_id)
                 new_ids.append(entry_id)
         self.table.setSortingEnabled(True)
         self._set_enabled()
-        if skipped:
-            QMessageBox.information(self, texts.SKIPPED_TITLE, '\n'.join(skipped[:40]))
         if new_ids:
             self.analyze(new_ids)
         else:                   # nothing new: already in the list, nothing usable, or nothing found
-            self.status.setText(intake_note(0, len(files), len(skipped), what='song'))
+            self.status.setText(intake_note(0, already, len(skipped), what='song'))
+        show_skipped(self, skipped)             # last, and without waiting: the analysis is running already (CROSS-3)
 
     # ----- analyzing -----
     def start(self):
-        ids = self._selected_ids() or [i for i, e in self.entries.items() if e.result is None]
+        selected = self._selected_ids()
+        ids = selected or [i for i, e in self.entries.items() if e.result is None]
         if not ids:
             self.status.setText(texts.ALL_HAVE_RESULT)
             return
-        self.analyze(ids)
+        if selected:
+            self.analyze(ids, again=True)       # chosen on purpose: really analyzed, also when the result is known
+        else:
+            self.analyze(ids)
 
-    def analyze(self, ids: list[int]):
+    def analyze(self, ids: list[int], again: bool = False):
+        """Find the results of these songs: remembered from before (PRODUCT-10; not with ``again``) or analyzed now."""
         if self._busy or not ids:
             return
         paths = [self.entries[i].path for i in ids]
         relay = self.relay
         for entry_id in ids:
-            self.entries[entry_id].result = None
-            self.entries[entry_id].error = ''
+            entry = self.entries[entry_id]
+            entry.result, entry.stamp = None, None
+            entry.error = entry.saved = entry.not_saved = ''
         self._queued = set(ids)
         self._failure = ''
         self._refresh_rows(self._queued)
 
         def work(job):
-            logic.check_ready()
             done = []
+            relay.stamps.emit({entry_id: memory.stamp(path) for entry_id, path in zip(ids, paths)})
+
+            def known(results):
+                relay.known.emit({ids[index]: result for index, result in results.items()})
+                done.extend(results)
 
             def finished(index, outcome):
                 relay.result.emit(ids[index], outcome)
@@ -357,14 +443,28 @@ class AnalyzerTab(QWidget):
                 job.report(len(done) / len(paths) * 100,
                            texts.JOB_PROGRESS.format(done=len(done), total=len(paths), name=paths[index].name))
 
-            outcomes = logic.analyze_many(paths, cancel=job.token, on_result=finished)
-            return sum(1 for o in outcomes if isinstance(o, logic.Result))
+            return memory.analyze_many(paths, again=again, cancel=job.token, on_known=known, on_result=finished,
+                                       on_problem=lambda error: job.log(texts.NOT_REMEMBERED.format(reason=error)))
 
         self.job = self.ctx.jobs.submit(texts.JOB_ANALYZE.format(count=len(paths)), 'BPM & Key', work,
-                                        on_done=lambda count: self._analyzed(count, len(paths)),
+                                        on_done=lambda counts: self._analyzed(counts, len(paths)),
                                         on_failed=self._failed)
         self._set_busy(True)
         self.status.setText(texts.ANALYZING.format(count=len(paths)))
+
+    def _keep_stamps(self, stamps: dict):
+        for entry_id, stamp in stamps.items():
+            if entry_id in self.entries:
+                self.entries[entry_id].stamp = stamp
+
+    def _show_known(self, results: dict):
+        """Every remembered result at once (one by one, thousands of them would keep the window busy)."""
+        for entry_id, result in results.items():
+            if entry_id in self.entries:
+                self.entries[entry_id].result = result
+        self._queued -= results.keys()
+        self._refresh_rows(results)
+        self._set_enabled()
 
     def _show_result(self, entry_id, outcome):
         entry = self.entries.get(entry_id)
@@ -375,23 +475,56 @@ class AnalyzerTab(QWidget):
         elif not isinstance(outcome, Cancelled):
             entry.error = str(outcome)
         self._queued.discard(entry_id)
-        self._refresh_rows({entry_id})
-        self._set_enabled()
+        self._late.add(entry_id)
+        if not self._busy:
+            self._show_late()
+        elif not self._refresh.isActive():
+            self._refresh.start()
 
-    def _analyzed(self, count, total):
+    def _show_late(self):
+        self._refresh.stop()
+        late, self._late = self._late, set()
+        if late:
+            self._refresh_rows(late)
+            self._set_enabled()
+
+    def _analyzed(self, counts, total):
         self._set_busy(False)
+        self._show_late()
         queued, self._queued = self._queued, set()
         self._refresh_rows(queued)
-        if count is None:
+        self.mix_bar.refresh()
+        if counts is None:
             self.status.setText(self._failure or texts.STOPPED)
             return
-        failed = total - count
+        count, known = counts
+        failed = total - count - known
+        if known == total:
+            self.status.setText(texts.ALL_KNOWN.format(count=known))
+            return
         self.status.setText(texts.ANALYZED.format(count=count)
+                           + (texts.ANALYZED_KNOWN.format(count=known) if known else '')
                            + (texts.ANALYZED_FAILED.format(count=failed) if failed else ''))
 
     def _failed(self, message):
         self._failure = message
         self.status.setText(message)
+
+    # ----- a job of the page's own parts (tag_window.py) -----
+    @property
+    def failure(self) -> str:
+        """Why the last job failed ('' when it did not)."""
+        return self._failure
+
+    def run_job(self, title: str, work, on_done):
+        """Run ``work(job)`` in the background with the page busy; ``on_done`` gets its result (None: cancelled or
+        failed) and calls ``job_ended`` first."""
+        self._failure = ''
+        self.job = self.ctx.jobs.submit(title, 'BPM & Key', work, on_done=on_done, on_failed=self._failed)
+        self._set_busy(True)
+
+    def job_ended(self):
+        self._set_busy(False)
 
     def cancel(self):
         if self.job is not None:
@@ -399,13 +532,19 @@ class AnalyzerTab(QWidget):
 
     # ----- list actions -----
     def remove_selected(self):
-        gone = self.table.selected_payloads()
+        if self._busy:                          # the Delete key: the button is dimmed too
+            return
+        gone = [self.entries[i] for i in self._selected_ids()]
+        if self.mix_bar.entry in gone:
+            self.mix_bar.show_all()
         self.table.remove_payloads(gone)
         for entry in gone:
             del self.entries[entry.id]
+        self.mix_bar.refresh()
         self._set_enabled()
 
     def clear_list(self):
+        self.mix_bar.show_all()
         self.table.clear_all()
         self.entries.clear()
         self._set_enabled()
@@ -421,10 +560,31 @@ class AnalyzerTab(QWidget):
         queue = QAction(texts.ADD_TO_QUEUE, menu)
         queue.triggered.connect(lambda: self.play_selected(False))
         menu.addAction(queue)
+        add_send_menu(menu, self.ctx.bus, 'analyzer', self.send_selected)
         if not isinstance(hit, GroupItem):
+            menu.addSeparator()
+            menu.addAction(self._mix_action(hit.payload, menu))
             menu.addSeparator()
             add_details_action(menu, lambda: self.show_row_details(hit))
         menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def _mix_action(self, entry, menu) -> QAction:
+        action = QAction(texts.MIX_MENU, menu)
+        action.setShortcut(QKeySequence(MIX_KEYS))
+        action.setEnabled(entry.result is not None and logic.can_mix(entry.result))
+        action.triggered.connect(lambda: self.mix_bar.show_for(entry))
+        return action
+
+    def toggle_mix(self):
+        """From the keyboard: only the songs that mix with the current one, or every song again."""
+        song = self.table.currentItem()
+        entry = None if song is None or isinstance(song, GroupItem) else song.payload
+        if self.mix_bar.entry is not None and entry in (None, self.mix_bar.entry):
+            self.mix_bar.show_all()
+        elif entry is None or entry.result is None or not logic.can_mix(entry.result):
+            self.status.setText(texts.MIX_NEEDS)
+        else:
+            self.mix_bar.show_for(entry)
 
     def show_row_details(self, song=None):
         """The Details window of a song's row (the current row when none is given): its result, every note in full
@@ -435,7 +595,11 @@ class AnalyzerTab(QWidget):
         entry = song.payload
         state = texts.DETAILS_FAILED if entry.error else texts.DETAILS_DONE if entry.result else song.text(NOTES)
         summary = texts.DETAILS_SUMMARY.format(name=entry.path.name, state=state)
-        return show_details(self, texts.DETAILS_TITLE, summary, tree_item_text(song, texts.COLUMNS))  # File: its full path
+        details = tree_item_text(song, texts.COLUMNS)           # File: its full path
+        if entry.in_tags:
+            values = ', '.join(filter(None, (entry.in_tags.bpm and f'{entry.in_tags.bpm} BPM', entry.in_tags.key)))
+            details += '\n' + texts.DETAILS_IN_TAGS.format(values=values)
+        return show_details(self, texts.DETAILS_TITLE, summary, details)
 
     def play_selected(self, now: bool = True):
         """Play (or only queue) the selected songs in the Player."""
@@ -446,39 +610,62 @@ class AnalyzerTab(QWidget):
         paths = [self.entries[i].path for i in ids]
         self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
 
+    def send_selected(self, target: str):
+        """Hand the selected songs to another tool (after Save to tags: the saved copies)."""
+        self.status.setText(send_files(self.ctx.bus, target, [self.entries[i].path for i in self._selected_ids()]))
+
     def _reveal(self, song, _column=0):
         if not isinstance(song, GroupItem):         # a folder row opens and closes
             show_file(song.payload.path, self)
 
     def open_reports_folder(self):
-        """Where the last CSV really went (also after the output folder changed, UX-17), else the current Reports."""
-        last = getattr(self, 'last_report', None)
+        """Where the last songs or CSV really went (also after the output folder changed, UX-17), else the current Reports."""
+        last = self.last_saved
         open_folder(last.parent if last is not None and last.is_file() else self.ctx.guard().folder(safety.REPORTS), self)
 
     def shown_results(self) -> list[logic.Result]:
-        """Results in the table's current order and BPM range."""
-        bpm_range = self.range_box.currentData()
-        results = []
-        for entry in self.table.payloads():
-            result = entry.result
-            if result is not None:
-                results.append(logic.in_range(result, bpm_range))
-        return results
+        """Results in the table's current order and BPM range (only of the songs shown, with the mix bar)."""
+        return [self.shown_result(entry) for entry in self.table.payloads()
+                if entry.result is not None and not self.mix_bar.hides(entry)]
+
+    # ----- Save to tags (tag_window.py) -----
+    def _to_tag(self) -> list:
+        """The songs Save to tags is about: the selected ones, else every one shown; only those with a result."""
+        entries = [self.entries[i] for i in self._selected_ids()] or [
+            entry for entry in self.table.payloads() if not self.mix_bar.hides(entry)]
+        return [entry for entry in entries if entry.result is not None]
+
+    def save_tags(self):
+        self.tag_saver.start(self._to_tag())
+
+    def songs_saved(self, entries: list, last: Path | None):
+        """These songs were saved (or not: their notes say it); a new copy in Tagged takes the place of the song."""
+        self.table.setSortingEnabled(False)
+        for entry in entries:
+            self._name_row(self.table.song_for(entry), entry.path)
+        self._refresh_rows([entry.id for entry in entries])
+        self.mix_bar.refresh()
+        self._set_enabled()
+        if last is not None:
+            self.last_saved = last
 
     def copy_results(self):
         results = self.shown_results()
         if results:
             QApplication.clipboard().setText(logic.as_text(results))
             left = len(self.entries) - len(results)
-            self.status.setText(texts.COPIED.format(count=len(results))
-                                + (texts.COPIED_LEFT.format(left=left) if left else '') + texts.COPIED_END)
+            note = texts.COPIED_SHOWN if self.mix_bar.entry else texts.COPIED_LEFT.format(left=left) if left else ''
+            self.status.setText(texts.COPIED.format(count=len(results)) + note + texts.COPIED_END)
 
     def save_csv(self):
         results = self.shown_results()
         if not results or self._busy:
             return
         guard = self.ctx.guard()
+        left = len(self.entries) - len(results)
         self._saved_count = len(results)
+        self._saved_note = (texts.SAVED_SHOWN if self.mix_bar.entry else
+                            texts.SAVED_LEFT.format(left=left) if left else '')
         self.job = self.ctx.jobs.submit(texts.JOB_SAVE, 'BPM & Key', lambda job: logic.save_csv(results, guard),
                                         on_done=self._saved, on_failed=self._failed)
         self._set_busy(True)
@@ -486,7 +673,44 @@ class AnalyzerTab(QWidget):
     def _saved(self, path):
         self._set_busy(False)
         if path is not None:
-            left = len(self.entries) - self._saved_count
             self.status.setText(texts.SAVED.format(count=self._saved_count, name=path.name, folder=safety.REPORTS)
-                                + (texts.SAVED_LEFT.format(left=left) if left else ''))
-            self.last_report = path
+                                + self._saved_note)
+            self.last_saved = path
+
+    # ----- Save playlist… -----
+    def ask_playlist_name(self):
+        """Ask for the playlist file's name, without waiting."""
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(texts.PLAYLIST_TITLE)
+        dialog.setLabelText(texts.PLAYLIST_LABEL)
+        dialog.setTextValue(core_texts.PLAYLIST_NAME)
+        dialog.setOkButtonText(texts.PLAYLIST_SAVE)
+        dialog.setCancelButtonText(texts.CANCEL)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.textValueSelected.connect(self.save_playlist)
+        dialog.open()
+        return dialog
+
+    def save_playlist(self, name: str):
+        """The songs shown, in the order shown (also those without a result), as "Playlists"/name.m3u8."""
+        paths = [entry.path for entry in self.table.payloads() if not self.mix_bar.hides(entry)]
+        if self._busy or not paths:
+            self.status.setText(texts.PLAYLIST_NOT_SAVED + (texts.TRY_LATER if self._busy else ''))
+            return
+        guard = self.ctx.guard()
+
+        def work(job):
+            lines = tagging.playlist_lines(paths, job.token, lambda count: job.report(count / len(paths) * 100))
+            return playlist.save(guard, name, lines)
+
+        def saved(path):
+            self.job_ended()
+            if path is None:
+                self.status.setText(self._failure or texts.PLAYLIST_NOT_SAVED)
+                return
+            self.status.setText(texts.PLAYLIST_SAVED.format(count=len(paths), name=path.name, folder=safety.PLAYLISTS)
+                                + (texts.SAVED_SHOWN if self.mix_bar.entry else ''))
+            self.last_saved = path
+
+        self.run_job(texts.JOB_PLAYLIST, work, saved)
+        self.status.setText(texts.PLAYLIST_SAVING)

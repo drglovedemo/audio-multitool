@@ -2,7 +2,7 @@
 
 One app (Windows and Mac) for downloading, tagging, converting and playing audio, with a live equalizer and offline BPM and key detection. It replaces four separate tools (YouTube Downloader, SoundCloud Downloader, Audio Converter and Audio Tagger).
 
-**Your original files are never changed.** Songs, artwork and reports are saved in the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
+**Your original files stay as they are** unless you choose otherwise: only the **Save to original** buttons (Library & Tags, BPM & Key) and Convert's **Convert next to originals** work in your own folders. They ask first and keep the old version (Recycle Bin or Trash, else `Originals backup`). Everything else goes into the output folder. Saving tags again can update a copy the app created, provided no other program has changed it since; otherwise, a new copy is saved.
 
 For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists changes;
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code and maintenance rules.
@@ -20,18 +20,18 @@ updates, the sidebar, the five tools and the messages. (File-safety messages and
 
 | Tool | What it does |
 |---|---|
-| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Speed → Downloads at once). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. These never skip: if the old file is still there, the new one is saved next to it as "name (1)". |
+| **Download** | Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Downloads → Downloads at once). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. You can add links while others download, cancel one link by right-click, and **Continue** what was cancelled or left when the app closed. **Tidy names and covers** turns "Artist - Song (Official Video)" into a clean artist and title. These never skip: if the old file is still there, the new one is saved next to it as "name (1)". |
 | ↳ Download as album | In Download's ▾ menu. Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first. |
 | ↳ SoundCloud artwork | Under More options → Get SoundCloud artwork…. Saves only the full-size cover art from SoundCloud tracks, sets or profiles into `Artwork`. |
-| **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, explicit flag, cover art. Can sort, reorder and number tracks. |
+| **Library & Tags** | Edits tags for MP3, M4A, AAC, FLAC, Ogg, Opus, WAV, AIFF and WMA: title, artist, album, track, year, genre, BPM, key, explicit flag, cover art. Can sort, reorder and number tracks, with Undo (Ctrl+Z). **Save selected** writes a tagged copy into `Tagged`; **Save to original** writes into the song itself (it asks first). **Names** has *Tidy names…* (cleans titles and artists, showing every change first) and *Rename files…* (only files the app made). **Find** (Ctrl+F) and the chooser beside it show only some songs, for example those without a cover. |
 | ↳ Export for Apple Music | Saves your changes, then asks for a name, an optional cover for every song and "Mark as Explicit". Makes AAC 256 kbps `.m4a` files (copied without re-encoding if already AAC) in a new folder in `Apple Export`, one folder per export, even for a single song. |
 | ↳ Export for Spotify | Same window. MP3 320 kbps (copied if already MP3), ID3v2.3 tags, one square cover, in a new folder in `Spotify Export`. Spotify does not show an Explicit badge for local files. |
-| **Convert** | Converts between formats with ffmpeg: presets or custom encoder, sample rate, channels and bit depth. |
-| **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. |
-| **Player** | Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. The **Play** and **Add to queue** buttons and right-click entries in Download, Library & Tags, Convert and BPM & Key send songs here without switching pages. A live **equalizer** (plus or minus 12 dB per band) works while a song plays: sliders, ready-made presets (Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness), an on/off switch and Reset. Press **Show equalizer** to see the sliders. It starts with ten bands (31 Hz to 16 kHz); **Add band** and **Remove** (the band you last clicked) let you have 3 to 20, and you can type any frequency from 20 Hz to 20 kHz in the box under a slider (62, 1.5k, 1500 or 1.5 kHz all work). **Standard bands** goes back to the ten. The **Limiter** keeps loud parts from distorting; you can switch it off (the app asks first). It changes only what you hear, never the files. **Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The Player remembers which view you used. **Mini player** (Ctrl+Shift+M, or the tray icon's menu) opens a small window that stays on top of other windows, also while the main window is minimised or in the tray: cover, title and artist, previous / play-pause / next, a seek bar and the volume, and a button back to the full window. Drag it by any empty spot to move it; × closes it. It opens where you left it. If you unplug your headphones or change the sound output, the music moves to the computer's new output; if there is none left, it pauses and **Play** carries on from the same place. |
+| **Convert** | Converts between formats with ffmpeg: presets (also **Car or phone**, MP3 320) or custom encoder, sample rate, channels and bit depth. Tags and covers come along. **Keep album folders** gives each album its own folder; **Convert next to originals** puts the new file beside the song. |
+| **BPM & Key** | Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`. |
+| **Player** | Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. The **Play** and **Add to queue** buttons and right-click entries in Download, Library & Tags, Convert and BPM & Key send songs here without switching pages. A live **equalizer** (plus or minus 12 dB per band) works while a song plays: sliders, ready-made presets (Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness), an on/off switch and Reset. Press **Adjust bands** to see the sliders. The key at the end of that row chooses where the sound plays. It starts with ten bands (31 Hz to 16 kHz); **Add band** and **Remove** (the band you last clicked) let you have 3 to 20, and you can type any frequency from 20 Hz to 20 kHz in the box under a slider (62, 1.5k, 1500 or 1.5 kHz all work). **Standard bands** goes back to the ten. The **Limiter** keeps loud parts from distorting; you can switch it off (the app asks first). It changes only what you hear, never the files. When the app starts, your last list is back with the song paused where you left it (a switch in Settings turns this off). **Right-click** a song to play it next, move it, edit its tags or show its file; **Undo** puts back what Remove or Clear took away. The **⋯** button has Find, *Save the list as a playlist* (`.m3u8`) and the **sleep timer**; Add files also opens `.m3u8` and `.m3u` playlists. On Windows the keyboard's media keys work the Player from any program. **Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The Player remembers which view you used. **Mini player** (Ctrl+Shift+M, or the tray icon's menu) opens a small window that stays on top of other windows, also while the main window is minimised or in the tray: cover, title and artist, previous / play-pause / next, a seek bar and the volume, and a button back to the full window. Drag it by any empty spot to move it; × closes it. It opens where you left it. If you unplug your headphones or change the sound output, the music moves to the computer's new output; if there is none left, it pauses and **Play** carries on from the same place. |
 | **Settings** | Output folder, program locations, **Use sign-in from browser** (for videos that need you signed in), speed (how many files and downloads run at once), **Use animations**, **Start and close** (close button keeps the app in the tray; Start with Windows, Windows only), **Open audio files with Audio Multitool**, a list of every file the app has created, and **Advanced → Run tests** to check that every tool works on this computer. |
 
-Files can be passed between tools with the **Send to** buttons. They send what the list shows: the selected rows, or every row if none is selected (the button says which). If the other tool is busy, nothing is sent and the app says so.
+Files can be passed between tools with the **Send to** buttons. They send what the list shows: the selected rows, or every row if none is selected (most buttons say which). If the other tool is busy, nothing is sent and the app says so.
 
 In Library & Tags, Convert, BPM & Key and Player, **Add folder…** creates a collapsed folder row. Click its arrow to show the songs, or select the folder row to work with all its songs. In the Player, expand the added folder and then its subfolders to browse your music. Selecting a subfolder selects the songs inside it, including songs in deeper folders. The arrow beside **Player** in the sidebar reopens one of the last five folders added to the Player.
 
@@ -56,7 +56,8 @@ press Ctrl+I). The Details window can copy the message and, for sign-in problems
 
 ## Keyboard shortcuts
 
-On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut.
+On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut, or press **F1** for the whole list
+(also in Settings → App → Keyboard shortcuts).
 
 | Keys | What it does |
 |---|---|
@@ -67,10 +68,18 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Left / Right | Back / forward 5 seconds (Player) |
 | Enter | Play the selected song (Player); opens or closes a selected folder |
 | Ctrl+B | Big view / List view (Player) |
+| Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
+| Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player) |
+| Alt+Up / Alt+Down | Move the selected songs up / down (Player) |
+| Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list |
+| Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
+| Ctrl+J (Mac: ⌘J) | Show or hide Activity |
 | Ctrl+Shift+M | Mini player: open / close (Player). In the mini player: Space, Left / Right, Ctrl+Left / Ctrl+Right (previous / next song), Up / Down (volume), Esc (close) |
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
 | F11 (Windows) | Enter or leave fullscreen |
+| F1 | The list of all keyboard shortcuts |
+| Delete | Take the selected songs or files off the list (Library & Tags, Convert, BPM & Key, Player); nothing is deleted |
 | Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
 | Ctrl+S | Save all changes (Library & Tags) |
 
@@ -80,7 +89,15 @@ Space and Left / Right work for the control you have moved onto with Tab. For ex
 
 By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings. Inside it:
 
-`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
+`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `Reports`
+
+## If something goes wrong
+
+**Activity → Log** (Ctrl+J, on a Mac ⌘J) shows what the app did, with times; **Copy** copies it and **Open file** opens the log
+file, which also has the earlier runs. The file is `activity.log` in `%APPDATA%\Audio Multitool` (Windows) or
+`~/Library/Application Support/Audio Multitool` (Mac). If the app cannot start at all, it says why and writes
+`start-error.log` in the same folder. These files hold the names and folders of your songs, stay on your computer and are never
+sent anywhere.
 
 ## Packaged app (no Python needed)
 
@@ -123,7 +140,8 @@ version is published there. Builds of unreleased changes: **Actions** → **Buil
 published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
-wrong, the old version is put back and the next start says why. Settings, installed programs, music and the output
+wrong, the old version is put back and the next start says why. If you choose **Later**, press **Restart now** in Settings →
+**Updates** whenever you like, also after closing and opening the app; nothing is downloaded twice. Settings, installed programs, music and the output
 folder are not touched. The app also checks quietly once a day, a few seconds after it starts, and then shows
 **Update available** in the bottom bar. It needs a folder it may change (the ones above are fine; Program Files or
 `/Applications` on a Mac account without admin rights are not): there it offers **Open the releases page** instead.
@@ -137,7 +155,7 @@ the command-line tools are not included. Start with Windows and "Open with" work
 ## Setup (Windows)
 
 1. Install **Python 3.15** from [python.org](https://www.python.org/) (the version in `.python-version`; GitHub's checks use the same). Enable **Add Python to PATH** if the installer offers it.
-2. Open the project folder in File Explorer. Click the address bar, type `powershell`, and press Enter. Create the project's private Python environment and install its packages:
+2. Get the project: on [its GitHub page](https://github.com/drglovedemo/audio-multitool) click **Code → Download ZIP** and extract it (or `git clone https://github.com/drglovedemo/audio-multitool.git`). Open the project folder in File Explorer. Click the address bar, type `powershell`, and press Enter. Create the project's private Python environment and install its packages:
    ```powershell
    py -3.15 -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
@@ -175,7 +193,7 @@ To start with the console visible (to see errors), run this from the project fol
    brew install python@3.15 ffmpeg yt-dlp deno
    ```
    Use Python 3.15 (the version in `.python-version`; GitHub's checks use the same). Available audio formats depend on the installed ffmpeg: Convert only offers presets it supports. The Mac build checked for this project lacks `libvorbis`, so it does not offer Ogg Vorbis.
-2. In Terminal, type `cd ` (with a space), drag the project folder from Finder into Terminal, and press Enter. Then set up its own Python environment:
+2. Get the project: on [its GitHub page](https://github.com/drglovedemo/audio-multitool) click **Code → Download ZIP** and open the zip (or `git clone https://github.com/drglovedemo/audio-multitool.git`). In Terminal, type `cd ` (with a space), drag the project folder from Finder into Terminal, and press Enter. Then set up its own Python environment:
    ```bash
    python3.15 -m venv .venv
    .venv/bin/python -m pip install -r requirements-lock.txt

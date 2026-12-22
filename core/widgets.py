@@ -81,16 +81,21 @@ def tab_focus(widget: QWidget):
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
 
-def shortcut_text(keys: str) -> str:
+def shortcut_text(keys: str | QKeySequence) -> str:
     """How a shortcut is written on this computer: "Ctrl+O" on Windows, "⌘O" on a Mac."""
     return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
 
 
-def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = None) -> QShortcut:
+def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = None, what: str = '') -> QShortcut:
     """A keyboard shortcut written as "Ctrl+…" (Qt makes Ctrl the Cmd key on a Mac). It only works while
-    ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip."""
+    ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip.
+    ``what`` (v.8.10.0) says what it does in the list of shortcuts (F1, app/keys_window.py); without it the name of
+    ``shown_on`` does. One of the two is needed: a test fails for a shortcut without words."""
     shortcut = QShortcut(QKeySequence(keys), parent)
     shortcut.activated.connect(slot)
+    if not what and shown_on is not None:
+        what = shown_on.accessibleName() or shown_on.text().strip().replace('&&', '&')
+    shortcut.setWhatsThis(what)
     if QKeySequence(keys)[0].keyboardModifiers() == Qt.KeyboardModifier.NoModifier:
         _key_guard()                        # a plain key (Space, Left…) must not take over a control that uses it
     if shown_on is not None:
@@ -835,7 +840,7 @@ def fade_new_rows(view) -> RowFadeIn:
 def add_box_button(box, icon, name: str, tip: str, slot) -> QToolButton:
     """A small button inside a text box, on its right (v.8.4.0). Qt's own buttons inside a text box (``addAction``)
     draw themselves with no hover look; this one is round and fades its hover look like every button (owner's rule).
-    Hidden at first; while it shows, the text stops short of it."""
+    Hidden at first; while it shows, the text stops short of it (show one at a time when a box has several)."""
     from PySide6.QtWidgets import QHBoxLayout
     button = _BoxButton(box)
     button.setProperty('fieldbutton', True)
@@ -846,9 +851,11 @@ def add_box_button(box, icon, name: str, tip: str, slot) -> QToolButton:
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # like Qt's own: the keyboard keeps typing in the box
     button.clicked.connect(lambda _=False: slot())
-    inside = box.layout() or QHBoxLayout(box)
-    inside.setContentsMargins(0, 0, 4, 0)
-    inside.addStretch()
+    inside = box.layout()
+    if inside is None:
+        inside = QHBoxLayout(box)
+        inside.setContentsMargins(0, 0, 4, 0)
+        inside.addStretch()
     inside.addWidget(button)
     button.setVisible(False)
     return button
@@ -1510,10 +1517,19 @@ class EmptyState(EmptyHint):
     def __init__(self, view, text: str, icon: str):
         self.icon_key = icon
         super().__init__(view, text)
-        self.setContentsMargins(0, self.ICON + self.GAP, 0, 0)     # the icon + words stand centred together
+
+    def resizeEvent(self, event):     # noqa: N802 (Qt's name)
+        """The icon + words stand centred together; in a low list (Activity open) the words stand alone (v.8.10.0)."""
+        super().resizeEvent(event)
+        flags = int(self.alignment()) | int(Qt.TextFlag.TextWordWrap)
+        words = self.fontMetrics().boundingRect(self.rect(), flags, self.text()).height()
+        self.with_icon = self.height() >= self.ICON + self.GAP + words + 8
+        self.setContentsMargins(0, self.ICON + self.GAP if self.with_icon else 0, 0, 0)
 
     def paintEvent(self, event):     # noqa: N802 (Qt's name)
         super().paintEvent(event)
+        if not self.with_icon:
+            return
         from PySide6.QtGui import QPainter
         from . import icons, theme
         rect = self.contentsRect()

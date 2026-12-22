@@ -5,6 +5,15 @@
 
 ## 12. Tests
 
+- v.8.10.0, the silent death of the Windows test run (22 December 2026, `codex/ci-crash-fix`): cause and rules in `docs/lessons.md`
+  ("Never let Windows start a damaged `.exe`"). Found with crash dumps from GitHub: in both dumps read, two threads were in
+  the same Windows function. New `tests/test_damaged_programs.py` (19) and one test in `tests/test_setup.py`. Repeats on GitHub
+  of the window tests in `tests/test_setup.py`, 4 at a time: before **147 of 6,878** runs died, with only Windows' error box
+  switched off 51 of 3,007, with the fix **0 of 7,017**. The same repeats showed a second fault, an ordinary failure in
+  `test_after_an_install_a_settings_path_that_is_gone_is_cleared` (60 of 7,017; "Announce a job before starting it"): fixed too, and
+  with both fixes **8,603 of 8,603** passed. Full run on GitHub (before the second fix): Windows **1834 passed, 18 skipped**.
+  `tests.yml` now prints the real exit code and, after a silent crash, where it happened. Not covered: the owner's PC
+  (no repeats there, on purpose) and the message for a damaged program by eye.
 - v.8.9.0 (21 December 2026): six skins (`codex/skins`). New `tests/test_skins.py` (69: every skin loads and has its words, roles
   and contrast in light and dark, fonts and licences, a faulty skin falls back, live switch and back, every page fits 960×600
   in each skin in English and Spanish, the picker by mouse and arrow keys, setup step, saved setting, no skin fonts loaded at
@@ -15,10 +24,8 @@
   covered: a real Mac, a real window with the mouse, high-DPI screens, the packaged app.
   Released 21 December 2026 from `main` (b5445e5). GitHub: Windows **1815 passed, 18 skipped**; Mac **1814 passed, 24
   skipped**; app builds and setup downloads green on both. The owner tried all skins on Windows and approved them; no
-  errors when switching. **Still open:** on GitHub's Windows machines the test
-  program now and then dies without a message in `tests/test_setup.py` (older than the skins). One cause was removed
-  (`conftest.py`), but 2 of 265 repeats still died, both inside
-  `test_after_an_install_a_settings_path_that_is_gone_is_cleared`; before it was 2 of about 75. Not seen on the owner's PC.
+  errors when switching. The test program's silent deaths on GitHub's Windows machines were still open then; solved in
+  v.8.10.0 (above).
 - v.8.8.2 (20 December 2026): clearer wording (proper plurals in English and Spanish, Settings → Programs row, shorter status bar) and Player polish (album column, EQ button icons) (`codex/visual-polish`, `codex/version-8.8.2`). Tests updated for the new wording. GitHub: Windows **1746 passed, 18 skipped**; Mac **1745 passed, 24 skipped**. Look checked with hidden screenshots (English, light). Not covered: Spanish and dark screenshots of the changed rows, and the Mac by hand.
 - v.8.8.1 (20 December 2026), first stable release: labelled sound-output key (`codex/output-label`). New tests: the key's words (default, chosen, not connected, long and "&" names), a stable release is found by the updater on both systems. GitHub: Windows **1746 passed, 18 skipped**; Mac **1745 passed, 24 skipped**. Look checked with hidden screenshots (English, Spanish at 1000 px, dark at 960×600). The owner tried the v.8.8.0 features on the PC and the MacBook. Not covered: the new key by hand.
 - v.8.8.0 (20 December 2026): Save to original (`codex/edit-originals-core`, `codex/save-to-original`), Convert next to originals (`codex/convert-beside-originals`), own EQ presets and the Player's own sound output (`codex/eq-presets` via `codex/output-device`). New tests: `tests/test_originals.py` (guard: refusals, put-back, mid-swap name taken, cancel, log; 24), `tools/library/tests/test_save_original.py` (16, every format, stand-in Recycle Bin), `tools/converter/tests/test_convert_beside.py` (9) and the Player's preset and output tests. Each part had an independent review; findings fixed before merging. GitHub on `main`: Windows **1744 passed, 18 skipped**; Mac **1743 passed, 24 skipped**. Not covered: real sound devices and a real game, the real Recycle Bin by hand, the Mac by hand (whether macOS keeps an output's id after reconnecting).
@@ -416,6 +423,7 @@
   `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.15 (from `.python-version`), ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It is the only place the Windows code paths are tested while the owner works on the Mac.
+  On Windows it keeps crash dumps and prints the stack when the test program died ("Where it crashed").
 - A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
   or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test

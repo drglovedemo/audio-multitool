@@ -5,7 +5,9 @@
 
 ## 5. How the app starts
 
-`run.pyw` → `app.main.main()`:
+`run.pyw` → `app.startfail.run(app.main.main)`: a start that fails (a missing package, a damaged copy) writes
+`start-error.log` next to settings.json and shows the system's own message box with the likely fix (v.8.10.0,
+`app/startfail.py`, Python's own modules only; no box in the start-up check or off-screen). `app.main.main()`:
 
 0. **V5.95 (docs/performance-audit.md P1):** `handover.send(files)` (files = existing paths on the command line), before anything
    else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
@@ -61,7 +63,8 @@
      `offer_setup()` themselves still answer at once (Settings installs, tests).
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
-     logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
+     logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
+     `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
 4b. **V6.05 (docs/performance-audit.md P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
    use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
@@ -124,7 +127,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 ### `app/window.py`
 - **`MainWindow`** (QMainWindow, accepts drops). Size: `default_size()` = 1440×900 or smaller to fit
   the screen's free area (`availableGeometry` minus 16×40 for the frame); minimum `MINIMUM_SIZE`
-  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
+  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700). **v.8.10.0 (`app/placement.py`):** that is only
+  the first start; afterwards the window opens at the size and place it had, maximized or not, on the tool page it showed
+  (setting `window`; saved in `hideEvent`, so on closing and on hiding in the tray; fullscreen is never saved). `fit()`
+  moves and shrinks a saved place into the screen that shows most of its title strip; when no screen shows 120 px of it, the
+  first start's size is used. A window nobody moved keeps the place saved before, so an unplugged monitor gets it back.
+  Settings is never the start page (showing it starts every program for its version): the last tool page is.
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
@@ -141,6 +149,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
+    **v.8.10.0:** F1 (and Settings → App → Keyboard shortcuts) opens `app/keys_window.py`, the list of them all: read from
+    the window's `QShortcut`s, grouped by the page each sits on, then Activity and the windows a tool offers with
+    `shortcut_windows()` (the Player's mini player, built for it but not shown). Keys in the computer's own spelling.
   - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
     hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
     `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
@@ -148,16 +159,32 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
     buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
-    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
-    tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
+    jobs with `ask_before_close=True` are running asks "cancel them and close?", then hides the window, calls each
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg) and `finish_work()`. Each step runs through `_anyway`: a failing one is logged and
+    the rest still happens (v.8.10.0), so the app never stays open with its window hidden.
+  - `finish_work()` (v.8.10.0): stops listening for other copies (a new start opens its own copy meanwhile), then
+    `JobManager.stop`: cancels every job and waits for the job threads, so a song that "Save to original" is just
+    replacing is never left between its old and new version. At most `CLOSE_WAIT_S` (15 s), or `SWAP_WAIT_S` (45 s; an
+    update's helper waits 60 s for the app) while `safety.swap_running()`. `app.main.leave` calls it again after the event
+    loop (sign-out or Cmd+Q with the window hidden in the tray closes no window) and ends the program with `os._exit` if a
+    job still hangs, because Python would wait for its pool threads for ever.
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
   A page with `sidebar_menu()` gets an arrow at the right of its sidebar button. The menu asks the
   page for its entries on every opening. Picking an entry switches to that page and runs the entry's action.
 - **`ToolError`**: page shown instead of a tool that failed to import or construct.
-- **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
-- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
+- **`LogSink`**: thread-safe log; `write()` from any thread goes into the log file (`core/applog.py`) and emits a signal
+  shown in `LogView`; `show()` only shows (jobs write their lines into the file themselves).
+- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running; errors in plain
+  background threads (`threading.excepthook`, v.8.10.0) → log.
+
+### `app/lostsongs.py` (v.8.10.0): a song the app was replacing when it was stopped
+- `OutputGuard.lost_originals()` lists the "started" lines of the list of changes with no end, whose file is missing while its
+  folder is there and the new version still has its hidden name. `find(guard)` (background thread, after the sweep) waits up
+  to `SETTLE_S` when one began just now: another copy of the app may still be closing. `show` opens a Details window with
+  the song's name, its folder and where both versions are (also written to the log), at every start until the song is back.
+  Hidden in the tray, it waits until the window is shown (`MainWindow.tell_lost_songs`). It never moves a file.
 
 ### `app/registry.py`
 - `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports
@@ -173,13 +200,17 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
   window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+  **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
+  the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
+  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them.
 - **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
   movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
   once too. `ACTIVITY_KEYS` (`Ctrl+J`, ⌘J on a Mac) opens and closes Activity in both modes.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
-  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
+  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log; each entry
+  starts with its time). v.8.10.0: while the Log tab is open the corner also has **Copy** and **Open file**.
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
   after its window closed). v.8.1.0: each row's Cancel sits in a holder widget (`cancel_button(job)` finds it), because the list
   re-shows row widgets whenever it lays out its rows: a Cancel hidden directly came back on finished jobs.
@@ -211,11 +242,16 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
    `open_folder(guard.folder())` (the guard makes the root if needed).
 2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
-   working: …" in red, which also folds the row out by itself) with **Check again**. Folded out: a row per program with its
+   working: …" in red, which also folds the row out by itself, or yt-dlp's age in the warning colour) with **Check again**. Folded out: a row per program with its
    status label (`self.status[name]`, `self.deno`), path box (`tool_paths`; empty = the app's programs folder, then PATH),
    Browse… and V7.3's **Install** (`install_buttons`, shown when it is missing and this computer has a download for it,
    "Cancel" while its group installs; ffmpeg and ffprobe share one install), and *Setup* with **Run setup again**
-   (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs` (`app/setup/runner.Installs`) is
+   (`open_setup`: one `SetupWindow`, made on first use, shown again). **v.8.10.0:** the same button says **Reinstall** next to
+   a copy of the app's own that is there but does not start, and **Update** next to one that works (ffmpeg and ffprobe: one
+   Update; for yt-dlp also when the computer's own copy is used: the newest goes into the app's folder and is used from
+   then on; never for a path set in Settings). yt-dlp's version is a date, so its row says "2026.08.01 · 4 months old"
+   (`_with_age`), in the warning colour from `programs.OLD_DAYS` (60) on, unless this run of the app found it to be the
+   newest. deno is started for its version like the others. `self.installs` (`app/setup/runner.Installs`) is
    shared with the setup window; after an install ends, the path boxes are re-read and the programs checked again. Where
    nothing can be downloaded (Intel Mac, Linux) the deno hint is `system.DENO_INSTALL` (`brew install deno` on a Mac).
    Checks run in the background (see section 5): `check_programs()` bumps a check number, starts a thread running
@@ -227,7 +263,9 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    (`app/update/panel.UpdatesBox`, a `SettingRow`): version and status as notes, Check for updates; release notes and
    Update / Cancel, progress, Restart now, Open the releases page under the row. The source version shows only "updated
    with git". `show_updates()` scrolls to it (the bottom bar's note). *Files at once* (`parallel_files`, 0 = Automatic).
-   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Animations* (V5.2,
+   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
+   `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
+   `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
@@ -311,10 +349,15 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   must not end the app). `closeEvent` hides instead of closing only when `hides_on_close(event.spontaneous())`: the
   close button / Alt+F4 with the setting on; Quit from the tray (`quit_app`, sets `_quitting`) and system quits
   (Cmd+Q, sign-out: not spontaneous) really close, with the usual running-jobs question, then `QApplication.quit()`.
+  `quit_app()` returns False when the owner answered No (v.8.10.0): Restart now and the update's restart must go by that
+  answer, since a window in the tray is never visible. It comes forward first when a question is due (running jobs, or a
+  tool whose optional `has_unsaved()` says so).
 - **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
   `state()` is on/off/moved (another folder or Python). `main()` with `--background` calls `window.start_hidden()` and
   shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
-  replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
+  replaces `autostart.default_registry` in every test. When Windows itself has it switched off (Task Manager → Startup
+  apps: an odd first byte in `…\Explorer\StartupApproved\Run`), `switched_off_in_windows()` says so and the note by the
+  switch shows it; that value is only read, never written (v.8.10.0). A hidden start while a copy already runs just brings that copy's
   window forward (the normal hand-over); not expected at sign-in.
 - **Mini player (V7.55):** the menu also has the Player's mini player entry: `Tray` asks `window.mini_player_entry()`
   (text and toggle from the Player page, or None when the Player did not load), so `app/` never imports the Player.
@@ -341,11 +384,14 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ffmpeg comes from Gyan's GitHub releases first (gyan.dev is the mirror), a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
   `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `shown(publisher)` (in the language in use),
   `VERSION_CHECK`, `RIEDL_TEAM`.
-- `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
+- `install.py` (no Qt): `install(unit, only=, replace=, newest=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
   `published_sha256(text, file)`; `_release_file` (GitHub API listing); `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
-  replaces a file); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
-- `runner.py`: `Installs` (QObject): `start(unit)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  replaces a file); `_Aside` (v.8.10.0, `replace=True`: the app's own old copy waits in `.setup-old-…` while the checked new
+  one moves in; put back on failure); `_is_version` (`newest=True`: skip the download when the copy already is the offered
+  version); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
+- `runner.py`: `Installs` (QObject): `offer(program)` = what can be done for a program (`INSTALL`, `REINSTALL`, `UPDATE` or
+  ''), `needed(unit)`, `broken` (set by Settings' program check, signal `checked`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
@@ -438,7 +484,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/settings.py`
 - File: `%APPDATA%\Audio Multitool\settings.json` on Windows, `~/Library/Application Support/Audio
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
-  tests use this). Missing/broken file → defaults.
+  tests use this). Missing/broken file → defaults; a single value of the wrong kind → that setting's default
+  (v.8.10.0, `problem` kind `values`).
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
   `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
   settings files without a key simply get its default (`_merge`).
@@ -446,11 +493,14 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
   block (v.8.6.1: writes and notifies nothing when every value is already the same, compared as saved, so `True`
   and `1` differ), `on_change(listener)`.
+- Saving never raises for a file that is busy (v.8.10.0): the value stays in use and the listeners are told; 3 quick tries,
+  then a `save-settings` thread for `RETRY_S` (5 s), then `save_failed(error)` once (the window says so in the bottom bar).
+  The next change tries again, and closing calls `flush()`.
 - `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
 
 ### `core/safety.py`
 - Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
-  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
+  `Spotify Export`, `Playlists`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
   export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
 - `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
   trailing dots/spaces, length). Valid names are returned unchanged.
@@ -468,23 +518,51 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     may be working in it). Returns the deleted folders. Run once in the background after start-up.
   - `finalize(temp, folder, filename, source=, kind=, cancel=)`: publish without replacing
     (hard link `os.link`, fall back to exclusive `'xb'` copy), then `record`.
-  - `replace_own(temp, target)`: `os.replace` only if `is_own(target)`.
+  - `replace_own(temp, target, loaded=)`: `os.replace` only if `is_own(target)` and, looked at right before (v.8.10.0), the
+    file still holds what the manifest says and what `temp` was made from (`loaded`: the SHA-256 in the stamp of
+    `copy_original_in`). Otherwise `ChangedMeanwhile` (a `FileProblem`) and nothing changes: `tagsave.save_song` then saves a
+    new copy in Tagged, album tagging reports it.
+  - Replacing a file in its place happens in one copy of the app at a time (`_swap_turn`, `.multitool-swap.lock`), and every
+    file is flushed to the drive before it gets its name (`_file_to_disk`): a power cut leaves no empty song.
   - `rename_own(path, filename)`, `copy_in(source, workspace)` (read-only copy of a source).
   - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
     `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
   - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
-    hashed for files that `is_own` (save_track uses it before `replace_own`).
+    hashed for files that `is_own` (`tagsave.save_song` uses it to choose between in place and a new copy).
   - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
     fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
-    A missing or unreadable (OSError) manifest still counts as empty, as before.
+  - **A list that cannot be read** (locked, a drive hiccup; v.8.10.0) is tried again for `LIST_WAIT` (1.5 s), then it is a
+    `FileProblem`: never taken for empty, never cached, never saved over. Only a missing file is an empty list.
+    `entries()` (Settings) does not wait or fail: it shows what was last read and says so in the log.
+  - **Changing the list** (`_change_list` → `_save_list`, v.8.10.0): one copy of the app at a time (`.multitool-manifest.lock`,
+    a system lock that ends with the program), read again, changed, written to a temp file with its own name, flushed to the
+    drive and swapped in with one `os.replace`; if an older copy without the lock saved meanwhile, it starts over. The file it
+    is about is already in place by then, so this never fails: a change that cannot be saved (list locked, drive full) counts
+    at once, goes into `.multitool-manifest.waiting-<id>.json` and joins the list with the next save, by any copy. After one
+    wait in vain the next ones are short (`LIST_TROUBLE`). A newer entry in the list is never replaced by a set-aside one,
+    and a file is only taken off the list when it is gone. `finalize` and `replace_own` hash the temp file before publishing.
+  - Only a **damaged list that cannot be backed up** still stops a save, and before the file is published.
+  - **`replace_original`** ("Save to original"; steps in its docstring): the change log gets `staging` (the hidden file's name,
+    before it exists; `changes()` leaves it out), `started` (backup, new version, both SHA-256), then `done` or `undone`. The
+    backup, the new version and the log are flushed to the drive before the original is touched, and on Windows the last
+    step is a single rename. If the app stops in between, `changes()` shows the `started` entry; the song can be missing
+    only between "in the Recycle Bin" and "renamed". `sweep_workspaces` (v.8.10.0) removes the hidden file and closes the
+    entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
+    itself. The original is looked at once more after `started` is written, and again in the bin: if another program saved it
+    in that moment, that version goes back and nothing is replaced. If a put-back fails too, the hidden new version stays, so
+    `lost_originals` tells the owner at every start. Entries whose `path` is missing are the ones to tell the owner about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
 - `NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')`; `folder()` = `programs` next to settings.json (follows
   `AUDIO_MULTITOOL_CONFIG`, so tests use their own); `file_name(name)` (`.exe` on Windows); `installed(name)` (the app's
   copy, if it may be started); `find(name)` (`proc.exe` without raising); `missing(names=NEEDED)`. Fast, no Qt.
+- v.8.10.0, yt-dlp's age: `age_days('2026.08.01')` (None for a version that is no date), `age_text(days)` ("4 months old"),
+  `OLD_DAYS`; `note_version(name, version)` / `seen_version(name)`: the version last seen for the copy in use (setting
+  `program_versions`, with the file's path, time and size, so it is forgotten when the file changes). A page can ask
+  `age_days(seen_version('yt-dlp'))` on the window's thread: nothing is started.
 
 ### `core/proc.py`
 - `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')` (the ones with a path box in Settings).
@@ -502,27 +580,58 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   raises, the program is killed and the exception passes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
+- **Windows job objects** (`core/winjob.py`, v.8.10.0): each program started by `run`/`stream`/`stream_bytes` gets a job of its
+  own with "kill on close" (started paused, put in the job, then resumed, so nothing it starts can be outside). Windows ends it
+  and what it started when the app goes away for any reason. When a program ends normally the limit is lifted first, so what
+  it left running on purpose (yt-dlp's update leaves a command that deletes the old copy) is not touched. The app itself is in
+  no job: the update helper and a restarted copy (`app/launch.py`, `app/update/swap.py`, their own `Popen`) outlive it. If Windows
+  refuses a job, programs run without one. On the Mac programs still run on after a force-quit.
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
-  tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
+  tree (the job object on Windows, `taskkill /T /F` for a program without one, `os.killpg(SIGKILL)` on Mac),
+  `check()` raises `Cancelled`. `cancel()` never waits (v.8.10.0; the window's thread calls it): `taskkill`, ~0.3 s a program,
+  runs on non-daemon threads, so the app ends only when they are done. A program that starts meanwhile is ended by `attach`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
+
+### `core/applog.py` (v.8.10.0): the log on disk
+- `activity.log` next to settings.json: every log line with date and time; at 1 MB it becomes `activity.old.log`. Started
+  only by `app.main` (`start_log`), so tests and the command line write nothing. `write()` returns at once; a thread writes,
+  and a locked file is tried again later. `file()` flushes and gives the path (Open file); `stop()` ends it (`app.main.leave`).
+- `crash.log` beside it: `faulthandler`'s file (hard crashes); normally empty, its content is copied into the log at the
+  next start.
 
 ### `core/jobs.py`
 See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
-`cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
+`cancel_all()`, `clear_finished()`, `stop(seconds, longer, busy)` (closing: cancel, wait, start nothing new; the jobs'
+signals are off from then on, so no late answer opens a box). v.8.10.0: once every `finished` handler has run, a job's `fn`
+and `result` are dropped (read `job.result` in the handler, not later), and only the newest `KEPT_JOBS` (200) finished
+jobs stay in the list (`removed` tells Activity). V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
+
+### `core/playlist.py` (v.8.10.0)
+Playlist files, no Qt, for any page with a list of songs. `read(path)` → `Found(files, missing, web)` + `notes(name)`: `.m3u8` /
+`.m3u`, relative or full paths, `file://`, UTF-8 (with or without a BOM), UTF-16, else the computer's old letter set; accents
+in two parts and `%20` are tried when the name as written is not there. Web addresses and network folders on a server
+outside the home network (a name with a dot, a public number) are counted and **never looked up**: Windows would send
+that server the sign-in name. `save(guard, name, songs)` writes `Playlists\<name>.m3u8` through `OutputGuard` (full paths,
+UTF-8, LF, "name (1)" when taken).
 
 ### `core/parallel.py`
 - `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read
   Settings (0 = automatic). `MAX_WORKERS = 32`.
 - `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
   one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
-  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
-  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  for any OSError (disk full, access denied, drive unplugged…; one without its own words is also logged in full,
+  v.8.10.0), or `NOT_RUN` (cancelled before starting). Any other exception is re-raised after the running items finish. `workers == 1` is
   a plain loop.
 - `Progress(total, report)`: overall % from per-item %.
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
+
+### `core/links.py` (v.8.10.0)
+`find(text)` takes the web links out of pasted or dropped text (chats, Markdown, quotes, known sites without `https://`) and names
+the lines without one; `same(link)` is equal for links to the same thing (`youtu.be/X` and `watch?v=X`). Used by Download and
+by text dropped on the window.
 
 ### `core/media.py` (ffprobe, read-only)
 `MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
@@ -539,9 +648,23 @@ as `stated_length` without another run; `current(path)` = size and change time u
 `AVReplayGain`, which made every file with ReplayGain tags fail before V3.2),
 `decoded_audio(path) → (samples, stream)` (v.8.6.1: the full decode and the first audio stream's codec, rate and channels in
 one ffprobe run; fails like `probe` + `decoded_samples` would),
-`packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
-hash of the exact bytes between ID3v2 and ID3v1; otherwise packet fingerprint). Used to
-**prove tag edits didn't touch the audio**.
+`packet_fingerprint` (SHA-256 of the compressed packets of every audio track), `audio_fingerprint` (for MP3: hash of every
+byte that is not proven to be a tag; otherwise the packet fingerprint, for AAC, FLAC, WAV, AIFF and WavPack together with
+that hash; the contents decide which, not the file name, v.8.10.0). Used to **prove tag edits didn't touch the audio**.
+`Places` (v.8.10.0): files found again by their place ("Maße.mp3" and "Masse.mp3" are two; other capitals are the same file
+where the drive says so). Every "already in the list" uses it.
+`container(path)` (v.8.10.0): what a file really is from its first bytes ('mp3', 'aac', 'flac', 'wav', 'aiff', 'ogg',
+'mp4', 'wma'; None = the name decides). `ape_region(path)`: where an MP3's APEv2 tag is.
+
+### `core/soundbytes.py` (v.8.10.0, no Qt)
+Which bytes of a file are tags. A damaged or odd tag can claim a size that reaches into the sound; mutagen then writes over
+it, and a check that skips "the tag" sees nothing. So: `layout(path) → Layout(sound, ape, ape_readable, doubts)`. A region is
+left out of the sound only when it is **proven** to be a tag (its frames, items or blocks fill it exactly, the rest is zeros,
+no run of MPEG frames in it); everything else is sound. `doubts` names the tags that could not be proven, and
+`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). Leftovers of an older tag after the last
+frame are accepted only if the sound goes on right behind the tag and no frame in them leads there. `digest` is the hash,
+`stored_id3` the ID3 frames as stored (also those mutagen drops silently), `iff_chunks` the chunks of WAV and AIFF.
+**A new format or a new tag must be added here first.**
 
 ### `core/folders.py` and `core/foldertree.py`
 
@@ -555,7 +678,8 @@ rows without changing which song a row represents. In the Player, each run of tr
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
   encoder, muxer, extension), `QUALITY` ranges, `BITRATE` encoders, `LOSSLESS`, `UNSAFE`
-  muxers (never offered), `COVER_MUXERS`.
+  muxers (never offered), `COVER_MUXERS`, `MUXER_ARGS` (AIFF needs `-write_id3v2 1` for its tags and cover).
+- `file_tags_from`: Ogg/Opus keep their tags on the audio stream, everything else on the file.
 - `Engine(ffmpeg, ffprobe)`: `discover()` lists encoders/muxers/decoders from ffmpeg;
   `presets()`, `encoder_help()`, `validate(settings)`, `convert(...)` (workspace → ffmpeg →
   checks → `finalize`, with `publish()` for `NameOrder`).
@@ -568,30 +692,84 @@ rows without changing which song a row represents. In the Player, each run of tr
 - **Program runs per file (v.8.6.1):** 4 instead of 7. The source probe (`media.probe_source`) also gives the stated length;
   `convert(probed=…)` reuses the probe Convert made when the file was added while `SourceProbe.current` holds (else it reads
   the file again); the result is read back and decoded whole in one run (`media.decoded_audio`; with no stated length it is
-  only probed, as before). Still run every time: the 0.25 s trial encode, its probe (refuses a rate or channel count that
-  was not delivered), the full encode. The trial encode and its probe cost ~90 ms of ~340 ms per 30 s MP3 on Windows;
-  dropping them needs the owner's OK (not done).
-- `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
+  only probed, as before). The trial encode
+  is gone since v.8.6.2: every check is made on the finished file.
+- **Limits (v.8.10.0):** `pcm_bytes` works out a WAV/AIFF's size before the work: over ~4 GB a WAV is written as RF64
+  (`-rf64 auto`, only then: it leaves a placeholder in smaller files) with a note, an AIFF is refused. `drive_problem` turns
+  FFmpeg's "No space left on device" / "Permission denied" into the app's own texts, before any retry without the cover.
+  Chapters are kept in MP3, M4A, AIFF and Opus; elsewhere there is a note (`CHAPTER_MUXERS`, `tagcopy.keeps_chapters`).
+- `EncodeSettings` dataclass (`keep_depth`: WAV/AIFF in the source's own bit depth, chosen per file); `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
+
+### `core/tagcopy.py` (tags across file types, v.8.10.0)
+- `read(path, info, stream) → Tags`: the source's tags under neutral names (`fields` = `tags.FIELDS`, `more` = the table
+  `MORE`: composer, label, ISRC, remixer, lyrics, sort names…, `custom` = free-text tags by their own name, `pictures`,
+  `other` = what only that family holds, by friendly name). Files mutagen can't open (videos) or whose tag is damaged:
+  ffprobe's list, through the same names. Never raises for a bad tag.
+- `write(path, tags, muxer) → names not kept`: over what FFmpeg wrote into the finished temporary file. **Same family**
+  (ID3: MP3, WAV, AIFF; MP4; Vorbis: FLAC, Ogg, Opus; APE: WavPack; ASF): every tag as it is (POPM, Serato's GEOB…), except
+  what describes the old encoding (`_FRAMES_OF_THE_FILE`, iTunSMPB). **Other family:** written under that family's own names.
+  New ID3 tags are v2.3; a copied one keeps its version, frames as stored and unknown frames too. Uses the functions of
+  `core/tags.py` (`_open`, `_raw_id3`, `_convert_id3`, `_contents`, `_lost`). The result is read back and compared, unknown
+  tags included; what is missing or different is returned.
+- `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
+  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"), or a **warning** when the file replaces an
+  original. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+- A tagged file costs two more short ffprobe runs than before; an untagged one none.
 
 ### `core/tags.py` (mutagen)
 - One field table for all formats: `FIELDS` = title, artist, album, album_artist, track,
-  disc, date, genre, comment, explicit (+ cover handled separately).
+  disc, date, genre, comment, bpm, key, explicit (+ cover handled separately).
+- **BPM and key (v.8.10.0):** ID3 `TBPM`/`TKEY`, MP4 `tmpo` (whole numbers only: 127.5 → 128) and
+  `----:com.apple.iTunes:initialkey`, Vorbis `BPM`/`INITIALKEY`, ASF `WM/BeatsPerMinute`/`WM/InitialKey`. Also read (never
+  written) from `TXXX:BPM`, `TXXX:INITIALKEY` and Vorbis `TBPM`, `TKEY`, `KEY`, which older conversions left. `bpm_text`
+  is the one way a tempo is written ("127.5", never "127.50"); `bpm_number` / `whole_bpm` for comparing and rounding.
 - Format families: **ID3** (MP3, WAV, AIFF, ADTS AAC), **MP4** atoms (M4A/MP4/M4B),
-  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA). Plus old WAV `LIST/INFO` and AIFF
+  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA), **APEv2** (WavPack, v.8.10.0). Plus old WAV `LIST/INFO` and AIFF
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
 - `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
 - `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
   inside the output folder (`guard.check`). Empty value = remove that tag.
-- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers).
+- `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers, a tempo rounded by
+  M4A counts as the same; several artists one by one).
+- **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
+  (`_raw_id3`, mutagen's `translate=False`): v2.3 stays v2.3 with its sort orders, mood, RVA2, release dates… (mutagen's own
+  `update_to_v23` deletes those). Only v2.2 and brand-new tags are converted (`_convert_id3`, to v2.3; frames v2.3 has no
+  name for become PRIV frames). After every write, in every format, `_refuse_losses` reads the file again and compares
+  **all** its tags, also unknown ones, with what should be there; a difference is a `TagError` and nothing is saved.
+  **Text that cannot be read stays (v.8.10.0):** ID3 frames mutagen drops are carried over byte for byte
+  (`_unreadable_frames`), and go only when that field is edited or with Clear all. FLAC/Ogg/Opus text that is not Unicode
+  cannot be kept by mutagen, so such a file is refused (`_refuse_odd_text`) unless Clear all is on.
+- **Several values (v.8.10.0):** shown as `A; B`. ID3v2.3 is saved with `v23_sep=None`, so they stay separate. When artist,
+  album artist or genre held several values, an edit is split at `;` again (`_values`); one value stays one text.
+- **The contents decide, not the name (v.8.10.0):** `_open` picks the reader by `media.container`, so an M4A named .mp3 can
+  be tagged. Any error mutagen raises on a damaged file becomes a `TagError` naming it (`_damage_explained`).
+- **Comment:** COMM with no description, English first; without one, ffmpeg's `TXXX:comment` (what yt-dlp's MP3s have). In
+  FLAC/Ogg/Opus a DESCRIPTION beside a COMMENT is a tag of its own and is kept.
+- **WAV/AIFF text chunks:** folded into ID3 on the first edit. Entries ID3 cannot hold (year "unknown", genre "12"), that
+  say something else than ID3, that are in another alphabet than Unicode or Western (only guessed at), or that the app does
+  not know (copyright, engineer) stay in the chunk; an edited field takes away only the text that was shown for it. A WAV cut off while
+  recording first gets correct sizes in its headers (`_mend_cut_off`; only in the copy, the sound is not touched).
+- **APEv2** (`APE_KEYS`): WavPack's own tags, edited like any other. In an MP3 it is a second tag, used for fields ID3 leaves empty; an edit also changes the APE items that exist, and copies
+  its other fields into ID3; ReplayGain/mp3gain items stay; Clear all removes the whole tag.
 - `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
-  cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
+  cover (lyrics, composer, ReplayGain, ISRC, sort order, TXXX descriptions…), alphabetical,
   each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
   gapless info, store IDs…) is never listed. Used by the exports' "Not carried over" note.
 - Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in
   Vorbis/ASF (1 = explicit, 2 = clean). `EXPLICIT_VALUES =
   ('', 'Explicit', 'Clean')`.
+
+### `core/intake.py` (v.8.10.0): around adding files
+`not_added(job)` (cancelled, or failed with the reason) for the status line; `show_skipped(page, skipped)` names the files left
+out (40 at most, then "…and N more") in a box that nothing waits for. Convert and BPM & Key; Library still has its own.
+
+### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
+`save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
+after, then publishes it: a new file in Tagged, the app's own file in place, or (`to_original=True`) the original through
+`OutputGuard.replace_original`. `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
+Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
 
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
@@ -606,6 +784,12 @@ button. It drops paths that no longer exist and **returns them**, so the tool ca
 now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
 (moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
 switching pages. Tools never import the Player; only the Bus connects them.
+
+### `core/sendto.py` (v.8.10.0): "Send to ▸" in the lists' right-click menus
+`add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`
+and without a tool that did not load: `bus.offers` = `window.takes_files`, which builds no waiting page) and calls
+`send(target)`. The page picks its files and answers with `send_files(bus, target, paths)`: the sentence for its status line
+(sent, the busy tool's answer, files not found). In BPM & Key (selected songs) and Convert (finished files of the selected rows).
 
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
@@ -636,17 +820,12 @@ indents it inside a fold-out. **`FoldRow`**: a row whose `body` (rows in `body_l
 start. **`SettingGroup(title)`**: heading + one frame (`QFrame#SettingGroup`); `line_up()` sets each shown row's `place`
 property (first/mid/last/only: the thin line above and the rounded hover corners). Not `pos`: that is Qt's own position
 property and silently ignores a text value.
-V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
+V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button, what='')` (`what`, v.8.10.0: its words in F1's list, kept as
+the shortcut's `whatsThis`; without it the button's name; `tests/test_keys_window.py` fails for a shortcut with neither;
+a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).
-
-### `core/columns.py`
-`Columns(view, names, …)` sets up a list's columns: which are shown (remembered), their start widths, and who gets the spare
-width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no Qt; a column never gets less
-than its start width, an identifying one never less than `min_identity`), again at every change of the list's width; a
-width the person drags is theirs (`own`), kept in the settings beside the hidden columns (`column_widths`, `{name: px}`)
-and restored at the next start, while the other columns go on sharing; "Reset columns" forgets it.
 V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Tab, not by a mouse click; `button()`,
 `Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
 keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
@@ -669,6 +848,17 @@ tool that wants a standard output folder opened even while it is empty asks for 
 inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
 `open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
 
+### `core/columns.py`
+`Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start
+widths, and who gets the spare width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no
+Qt; a column never gets less than its width in `widths`, an identifying one never less than `min_identity`), again at every
+change of the list's width or look; a width may be a function (`status_width(…)`, a Play button's size) when it depends on
+the skin's letters. A width the person drags is theirs (`own`) while the other columns go on sharing. `aside={column: px}`:
+hidden while the list is narrower, unless asked for in the menu. `sorts=True`: the sorted column is remembered; the page
+sorts rows it adds itself (`LibraryTab._loaded`). `added`: columns new in a version stay hidden for someone who chose
+before. Remembered in the tool's settings section: `hidden_columns`, `column_widths` (`{name: px}`), `kept_columns`,
+`sorted_by` (`{column, down}`); damaged values are ignored; "Reset columns" forgets all four.
+
 ### `core/details.py` (V4.1, UX-09)
 `DetailsDialog(parent, title, summary, details, action)`: a one-line summary, the full text in a read-only box that can be
 selected with the mouse **and keyboard** (focused when it opens), **Copy details** (copies summary + text; the button then
@@ -680,12 +870,18 @@ into "Column: text" lines, each cell in full (its tooltip when that is longer th
 (summary, text) of a job: the whole error, then its log lines. Used by Activity, Settings (tests), Download (rows, album
 window), Convert and BPM & Key.
 
+### `core/tidynames.py` (v.8.10.0)
+The rules for names from the internet, without files or windows, shared by Download (`tools/downloader/tidy.py`) and
+Library & Tags (Tidy names…): `clean_title`, `split_title`, `main_artist`, `without_topic`, `plain` (for comparing names), and
+`WIDE` (yt-dlp's stand-ins for characters Windows does not allow). Tests: `tests/test_tidynames.py`.
+
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
 export popups. V4.5 (UX-19): a file that cannot be read or is not an image is refused with a message under the buttons
 ("… is not an image this app can use. The previous cover is still selected.") and the preview keeps showing the cover that is
 really chosen. `square=True` (Spotify export) previews the centred square crop and says so ("Cropped to the centred square
-(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). v.8.10.0: `set_square(on, limit)` changes that while the window is open (`limit` None: any size),
+`size` is the preview's side in pixels. V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
 pixels", "that file is not an image"); the buttons say which cover they belong to.
 
 ### `core/theme.py`
@@ -738,6 +934,7 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 |---|---|
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
+| Log | `activity.log`, `activity.old.log` (1 MB each at most), `crash.log` and `start-error.log` (a start that failed) next to settings.json. They hold file names and folders and never leave the computer |
 | Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |

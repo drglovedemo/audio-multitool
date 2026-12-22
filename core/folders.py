@@ -9,12 +9,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from . import texts
+
 
 def natural_key(path) -> tuple:
     """Sort key: folder, then file name with numbers compared as numbers ("2 song" before "10 song"), case ignored."""
     path = Path(path)
     parts = re.split(r'(\d+)', path.name.casefold())
-    return str(path.parent).casefold(), [int(part) if part.isdigit() else part for part in parts]
+    return str(path.parent).casefold(), [int(part) if part.isdecimal() else part for part in parts]
 
 
 def folder_title(folder) -> str:
@@ -43,5 +45,5 @@ def group_by_folder(folder_of: dict[Path, Path], items, path_of=lambda item: ite
 
 
 def songs_text(count: int) -> str:
-    """'1 song' / '12 songs'."""
-    return f'{count} song' + ('' if count == 1 else 's')
+    """'1 song' / '12 songs', in the language in use."""
+    return texts.SONGS.format(count=count)

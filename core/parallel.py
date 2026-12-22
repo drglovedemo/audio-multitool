@@ -3,7 +3,8 @@
 ``run_all`` keeps every guarantee of a plain loop: results come back in the
 original order, one failing item never stops the others, Cancel stops items that
 have not started yet (and the CancelToken kills the programs of those that
-have), and an unexpected bug is re-raised to the caller instead of being lost.
+have), and an unexpected bug is re-raised to the caller instead of being lost. A problem with a file or drive is
+never a bug of the whole batch: only its item fails (v.8.10.0).
 
 How many run at once comes from Settings ("parallel_files" / "parallel_downloads";
 0 means automatic).
@@ -12,11 +13,12 @@ from __future__ import annotations
 
 import os
 import threading
+import traceback
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 
-from . import settings
-from .errors import MultitoolError, file_problem
+from . import safety, settings
+from .errors import MultitoolError, any_file_problem, file_problem
 
 NOT_RUN = object()      # outcome of an item that never started (the batch was cancelled first)
 MAX_WORKERS = 32
@@ -54,9 +56,9 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
 
     Returns one outcome per item, in the original order: the return value, the
     MultitoolError it raised (Cancelled included), or NOT_RUN if the batch was
-    cancelled before it started. An expected file problem (disk full, access denied,
-    file in use, name too long, read-only drive) becomes a FileProblem for that item
-    only. Any other exception is raised after the items already running have finished.
+    cancelled before it started. A file problem (OSError: disk full, access denied, file in use, drive
+    unplugged…) becomes a FileProblem for that item only; one the app has no words for is also written to the
+    log in full. Any other exception is raised after the items already running have finished.
     """
     items = list(items)
     outcomes = [NOT_RUN] * len(items)
@@ -74,7 +76,7 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
             except MultitoolError as error:
                 outcomes[index] = error
             except OSError as error:            # disk full, access denied…: only this item fails
-                outcomes[index] = _expected(error)
+                outcomes[index] = _problem(error)
         return outcomes
 
     failure: BaseException | None = None
@@ -101,11 +103,10 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
                     outcomes[index] = future.result()
                 except MultitoolError as error:
                     outcomes[index] = error
+                except OSError as error:            # disk full, access denied…: only this item fails
+                    outcomes[index] = _problem(error)
                 except BaseException as error:
-                    problem = file_problem(error) if isinstance(error, OSError) else None
-                    if problem is not None:         # disk full, access denied…: only this item fails
-                        outcomes[index] = problem
-                    elif failure is None:           # a bug: report it, after the others finish
+                    if failure is None:             # a bug: report it, after the others finish
                         failure = error
                 submit_next()
     if failure is not None:
@@ -113,12 +114,11 @@ def run_all(fn, items, *, workers: int, cancel=None) -> list:
     return outcomes
 
 
-def _expected(error: OSError) -> MultitoolError:
-    """The FileProblem for an expected OSError; anything else is a bug and is raised again."""
-    problem = file_problem(error)
-    if problem is None:
-        raise error
-    return problem
+def _problem(error: OSError) -> MultitoolError:
+    """The FileProblem for an OSError. The log gets the details of one that is not among the expected ones."""
+    if file_problem(error) is None:
+        safety.note(''.join(traceback.format_exception(error)))
+    return any_file_problem(error)
 
 
 class Progress:

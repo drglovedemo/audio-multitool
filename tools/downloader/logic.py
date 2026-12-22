@@ -12,7 +12,9 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import math
 import os
+import queue
 import re
 import struct
 import threading
@@ -23,33 +25,45 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from core import media, parallel, proc, safety, settings, system, tags
+from core import links, media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
-from . import texts
+from . import texts, tidy
+from .publish import SONG_FOLDER, Earlier, Publisher, add_to_history, copy_history, from_link
 
 TOOL_ID = 'downloader'
 
-AUDIO_RULES = {         # key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name)
-    'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba', '-x', '--audio-format', 'm4a>best/mp3', '--audio-quality', '0'],
-    'original': ['-f', 'ba', '-x'],
-    'mp3': ['-f', 'ba', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
+# key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name). The last resort "b" is for sites
+# that only offer picture and sound together: -x takes the sound out (from an MP4 as M4A, without re-encoding its AAC).
+# 'original': a WAV or AIFF becomes FLAC (the same sound); yt-dlp cannot put a cover into them and would drop the song.
+AUDIO_RULES = {
+    'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a>best/mp4>m4a/mp3', '--audio-quality', '0'],
+    'original': ['-f', 'ba/b', '-x', '--audio-format', 'wav>flac/aiff>flac/aif>flac/best'],
+    'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
 }
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
+# The most lines a video may have; a video that is only offered larger is still downloaded, in its smallest size. The
+# language stays first, as in yt-dlp's own order, or a dubbed copy could win.
+VIDEO_QUALITY = {'best': [], '1080': ['-S', 'lang,res:1080'], '720': ['-S', 'lang,res:720']}
 # Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.
 CONCURRENT_FRAGMENTS = 4
-AUDIO_TEMPLATE = '%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s'
-VIDEO_TEMPLATE = '%(playlist_title|.)s/%(uploader)s - %(title)s.%(ext)s'
+# File names: very long ones are cut (Windows and Mac allow 255 characters, and yt-dlp adds its own endings while it
+# works); without an artist or uploader the name is just the title, not "NA - Title".
+PLAYLIST_NAME = '%(playlist_title|.).150s'
+ARTIST_NAME = '%(artist,uploader&{:.80} - |)s'
+TITLE_NAME = '%(title).140s'
+AUDIO_TEMPLATE = f'{PLAYLIST_NAME}/{ARTIST_NAME}{TITLE_NAME}.%(ext)s'
+VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
-DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
-            'more_open': False}
+DEFAULTS = {'video_quality': 'best', 'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
+            'more_open': False, 'tidy': True}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')
 PP_TEMPLATE = 'postprocess:MT_PP %(progress.{status,postprocessor})j'
-ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,artist,playlist_title,playlist_index,n_entries,playlist_count,'
-              'webpage_url,extractor_key})j')
+ITEM_PRINT = ('before_dl:MT_ITEM %(.{id,title,uploader,channel,artist,track,release_date,release_year,categories,'
+              'playlist_title,playlist_index,n_entries,playlist_count,webpage_url,extractor_key})j')
 # YouTube playlists (PL…) and albums (OLAK5uy_…) keep their order, so a playlist can be downloaded in parts at the same
 # time (V6.4): part k takes songs k, k+W, k+2W… Mixes (RD…) change each time they are opened, channels can gain a song
 # meanwhile, and other sites are left alone: those download in one go, as before.
@@ -66,15 +80,17 @@ COOKIE_ERRORS = [
     ('operation not permitted', 'cookies', 'safari'),
     ('failed to decrypt', '', 'encrypted'),
 ]
-ERRORS = [
-    ('private video', 'private'),
+ERRORS = [              # searched as regular expressions, in this order
+    ('rate-limited|too many requests|http error 429', 'rate'),      # YouTube says "video unavailable" in it too
+    ('live event will begin|premieres in|premiere will begin|has not started', 'upcoming'),
+    ('private video|video is private', 'private'),
     ('members-only', 'members'),
     ('join this channel', 'members'),
     ("confirm you're not a bot", 'bot'),
     ('confirm your age', 'age'),
-    ('drm', 'drm'),
-    ('not available in your country', 'geo'),
-    ('geo restrict', 'geo'),
+    (r'\bdrm\b', 'drm'),
+    ('available in your country', 'geo'),       # "not available in…", "has not made this video available in…"
+    ('geo.?restrict', 'geo'),
     ('unsupported url', 'unsupported'),
     ('requested format is not available', 'format'),
     ('http error 404', 'http404'),
@@ -82,6 +98,10 @@ ERRORS = [
     ('video unavailable', 'unavailable'),
     ('this track is not available', 'unavailable'),
     ('premium', 'premium'),
+    ('only available for registered users|use --cookies', 'login'),
+    ('playlist does not exist', 'no_playlist'),
+    ('no space left|errno 28|not enough space', 'disk'),
+    ('ff(mpeg|probe) (is not installed|not found)', 'ffmpeg'),
     ('unable to download', 'network'),
 ]
 
@@ -92,6 +112,9 @@ def rule_name(key: str) -> str:
 
 # Older yt-dlp: '[download] ID: has already…'; newer: '[download] ID: Title has already…'
 _ARCHIVE_SKIP = re.compile(r'\[download\] ([^:\s]+):\s*(.*?)\s*has already been recorded in the archive')
+# (yt-dlp adds the time to the title of a stream that is on)
+_LIVE_NOW = re.compile(r'\[download\] (.+?)(?: \d{4}-\d\d-\d\d \d\d:\d\d)? does not pass filter \(!is_live\)')
+_ITEM_OF = re.compile(r'\[download\] Downloading item (\d+) of (\d+)')
 _EXISTS = re.compile(r'\[download\] (.+?) has already been downloaded')
 
 
@@ -114,16 +137,8 @@ def save_options(**values):
 # ---------- URLs ----------
 
 def parse_urls(text: str) -> list[str]:
-    """One URL per line (or separated by spaces). Keeps order, drops duplicates and non-links."""
-    seen, urls = set(), []
-    for token in re.split(r'\s+', text or ''):
-        token = token.strip().strip('"\'<>')
-        if not re.match(r'https?://', token, re.I):
-            continue
-        if token not in seen:
-            seen.add(token)
-            urls.append(token)
-    return urls
+    """The links in a text (``core.links``), in order, each once."""
+    return links.find(text).urls
 
 
 def is_video_in_playlist(url: str) -> bool:
@@ -139,27 +154,11 @@ def is_video_in_playlist(url: str) -> bool:
 
 def merge_archives(target: Path, sources) -> int:
     """Add lines from older archive files to ``target`` (sources are only read). Returns lines added."""
-    existing = []
-    if target.is_file():
-        existing = [line.strip() for line in target.read_text('utf-8', errors='replace').splitlines() if line.strip()]
-    known = set(existing)
-    added = []
-    for source in sources:
-        source = Path(source)
-        if not source.is_file():
-            continue
-        for line in source.read_text('utf-8', errors='replace').splitlines():
-            line = line.strip()
-            if line and line not in known:
-                known.add(line)
-                added.append(line)
-    if added:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with open(target, 'a', encoding='utf-8', newline='\n') as handle:
-            if existing and not target.read_text('utf-8', errors='replace').endswith('\n'):
-                handle.write('\n')
-            handle.write('\n'.join(added) + '\n')
-    return len(added)
+    lines = []
+    for source in map(Path, sources):
+        if source.is_file():
+            lines += source.read_text('utf-8', errors='replace').splitlines()
+    return add_to_history(target, lines)
 
 
 def import_old_archives(projects_folder: Path | None = None) -> int:
@@ -187,12 +186,24 @@ class Request:
     folder: tuple[str, ...] = ()        # output folders inside the output root; () = Downloads / Videos
     template: str | None = None         # yt-dlp output template; None = AUDIO_TEMPLATE / VIDEO_TEMPLATE
     thumbnail: bool = True              # embed the site's thumbnail as cover art
-    # V4.3 (the "again" buttons): a song whose file is still in the folder is downloaded anyway and saved next to it as
-    # "name (1).ext" (never replacing it), instead of being skipped.
+    # V4.3 (the "again" buttons): a song whose file is still in the folder is saved next to it as "name (1).ext" (never
+    # replacing it), instead of being skipped.
     new_copy: bool = False
     # Songs already downloaded by an earlier run of this request (yt-dlp archive lines, "youtube dQw4w9WgXcQ"): a retry
     # leaves exactly these out, without using the long-term download history.
     done: tuple[str, ...] = ()
+    quality: str = 'best'               # of a video: a key of VIDEO_QUALITY
+    tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
+
+
+def asked_for(request: Request) -> tuple:
+    """What a request downloads, to notice the same thing behind two links: a video, or a whole playlist whichever of
+    its videos the link names (``core.links.same``), as audio or as video."""
+    key = links.same(request.url)
+    if key[0] == 'youtube' and all(key) and request.playlist is not None:
+        whole = request.playlist == PLAYLIST_ALL
+        key = ('youtube', '' if whole else key[1], key[2] if whole else '')
+    return request.mode, key
 
 
 def finished_songs(result: Result) -> list[str]:
@@ -208,6 +219,14 @@ def retry(request: Request, result: Result) -> Request:
     return again(request, done=(*request.done, *finished_songs(result)))
 
 
+def proceed(request: Request | Album, result: Result) -> Request | Album:
+    """Continue after Cancel: the same request, without the songs that are finished. Unlike ``retry`` it goes on
+    skipping songs downloaded before, because the owner never asked for those again."""
+    if isinstance(request, Album):
+        return retry_album(request, result) if result.missing else request
+    return dataclasses.replace(request, done=tuple(dict.fromkeys((*request.done, *finished_songs(result)))))
+
+
 def again(request: Request, done=()) -> Request:
     """The same request (link, audio/video, format, playlist choice) for an "again" button: it ignores the download
     history and never skips a song whose file is still there (a new copy is saved). ``done``: songs to leave out."""
@@ -220,28 +239,40 @@ def cookies_browser() -> str:
     return name if name in dict(system.COOKIE_BROWSERS) else ''
 
 
+def _ytdlp(program: str | None = None) -> list[str]:
+    """The start of every yt-dlp command: its own settings files (yt-dlp.conf) must not change how the app downloads, and
+    the sign-in chosen in Settings counts for reading a link too (a private playlist as an album, v.8.10.0). yt-dlp
+    reads the sign-in itself; the app never sees it, and log lines go through ``hide_cookies``."""
+    args = [program or proc.exe('yt-dlp'), '--ignore-config', '--encoding', 'utf-8', '--no-colors']
+    browser = cookies_browser()
+    return args + ['--cookies-from-browser', browser] if browser else args
+
+
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
                   ffmpeg: str | None = None, archive: Path | None = None, items: str | None = None) -> list[str]:
-    """``items``: only these songs of a playlist (``--playlist-items``, e.g. ``2::3``: songs 2, 5, 8…)."""
+    """``home``: the (temporary) folder yt-dlp finishes songs in, never the real one (``publish.py``). ``items``: only
+    these songs of a playlist (``--playlist-items``, e.g. ``2::3``: songs 2, 5, 8…)."""
     if request.mode not in ('audio', 'video'):
         raise MultitoolError(f'Unknown mode {request.mode!r}')
     if request.mode == 'audio' and request.audio_rule not in AUDIO_RULES:
         raise MultitoolError(f'Unknown audio format rule {request.audio_rule!r}')
-    args = [ytdlp or proc.exe('yt-dlp'),
-            '--encoding', 'utf-8', '--newline', '--progress', '--no-quiet', '--no-colors',
+    args = [*_ytdlp(ytdlp), '--newline', '--progress', '--no-quiet',
             '--progress-template', PROGRESS_TEMPLATE, '--progress-template', PP_TEMPLATE,
             '--print', ITEM_PRINT, '--print', FILE_PRINT]
     if request.mode == 'audio':
         args += AUDIO_RULES[request.audio_rule]
         template = request.template or AUDIO_TEMPLATE
     else:
-        args += VIDEO_ARGS
+        if request.quality not in VIDEO_QUALITY:
+            raise MultitoolError(f'Unknown video quality {request.quality!r}')
+        args += [*VIDEO_ARGS, *VIDEO_QUALITY[request.quality]]
         template = request.template or VIDEO_TEMPLATE
     args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS), '--embed-metadata']
     if request.thumbnail:
         args += ['--embed-thumbnail', '--convert-thumbnails', 'jpg']
+    args += ['--match-filters', '!is_live']         # a stream that is on now would download until it ends, maybe never
     args += ['--no-overwrites', '--no-post-overwrites',
-             '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', template]
+             '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', SONG_FOLDER + template]
     if request.use_history or request.done:     # a retry's list of finished songs is passed as the archive
         args += ['--download-archive', str(archive or archive_path(request.mode))]
     try:
@@ -254,9 +285,6 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args.append('--yes-playlist')
     if items:
         args += ['--playlist-items', items]
-    browser = cookies_browser()
-    if browser:
-        args += ['--cookies-from-browser', browser]     # yt-dlp reads the sign-in itself; the app never sees it
     args += ['--', request.url]
     return args
 
@@ -280,8 +308,8 @@ def split_candidate(request: Request) -> bool:
 
 def split_parts(listing: Listing, workers: int) -> list[str]:
     """The ``--playlist-items`` of each part (part k: songs k, k+W, k+2W…), or [] to download in one go: fewer than
-    two songs or parts, a problem while listing, or two songs with the same title (at the same time they could end up
-    with the same file name; one after the other the second is skipped as already there, as before)."""
+    two songs or parts, a problem while listing, or two songs with the same title (in one go they are saved in the
+    playlist's order: the first as "name", the second as "name (1)")."""
     count = len(listing.tracks)
     parts = min(workers, count)
     if listing.errors or parts < 2:
@@ -342,6 +370,8 @@ def _split_plan(request: Request, log, cancel) -> list[str]:
 
 # ---------- output parsing ----------
 
+# "[youtube] dQw4w9WgXcQ: " in front of a message, and links in it: an id or a name may contain "drm" or "premium".
+_NOT_THE_MESSAGE = re.compile(r'^\s*(?:error:\s*)?(?:\[[^\]]+\]\s+(?:\S+:\s)?)?|https?://\S+')
 # Typographic apostrophes some yt-dlp messages use; matched as a plain ' (e.g. "you’re not a bot").
 _APOSTROPHES = str.maketrans({'\u2019': "'", '\u2018': "'", '\u02bc': "'"})
 
@@ -352,11 +382,32 @@ def friendly_error(line: str) -> str:
     message = cookie_error(lower)
     if message:
         return message
-    for needle, key in ERRORS:
-        if needle in lower:
-            return texts.ERRORS[key]
+    lower = _NOT_THE_MESSAGE.sub('', lower)
+    for pattern, key in ERRORS:
+        if re.search(pattern, lower):
+            return texts.ERRORS[key].format(setting=texts.BROWSER_SETTING)
     text = re.sub(r'^ERROR:\s*', '', text).strip()
     return text[:200] or texts.ERROR_FALLBACK
+
+
+# Problems a newer yt-dlp may solve; the words are in messages that friendly_error passes on as they are.
+_UPDATE_HELPS = ('bot', 'format', 'http403', 'unsupported', 'unavailable', 'network')
+_OLD_YTDLP = re.compile(r'unable to extract|signature|nsig|report this issue|latest version', re.I)
+
+
+def update_may_help(errors) -> bool:
+    """Whether one of these messages can come from a yt-dlp that is too old (a private video never does)."""
+    known = [texts.ERRORS[key].format(setting=texts.BROWSER_SETTING) for key in _UPDATE_HELPS] + [texts.UNREADABLE]
+    return any(_OLD_YTDLP.search(error) or any(text in error for text in known) for error in errors)
+
+
+def _reading_problem(line: str, known: list[str]) -> str:
+    """The plain message for a problem in yt-dlp's output while it only reads a link, or ''. A sign-in problem can come as
+    a plain Python error line and is often printed twice: it is one problem (``known``: the messages so far)."""
+    trouble = cookie_error(line.translate(_APOSTROPHES).lower())
+    if trouble:
+        return '' if trouble in known else trouble
+    return friendly_error(line) if line.startswith('ERROR:') else ''
 
 
 def cookie_error(lower: str) -> str:
@@ -415,7 +466,19 @@ class Item:
     error: str = ''
     playlist_index: int | None = None
     n_entries: int | None = None
+    link: str = ''                      # the song's own page
+    info: dict = field(default_factory=dict, repr=False)    # what yt-dlp said about it (ITEM_PRINT)
     archive_id: str = ''                # how yt-dlp's archive names it ("youtube dQw4w9WgXcQ"); '' if not known
+    there: str = ''                     # a skipped song: its file from an earlier download (never ``file``), if found
+
+
+class Stopped(Cancelled):
+    """Cancelled, with what was finished until then (``result``): those songs are saved and stay."""
+
+    def __init__(self, result: Result):
+        super().__init__()
+        result.cancelled = True
+        self.result = result
 
 
 @dataclass
@@ -427,7 +490,9 @@ class Result:
     errors: list[str] = field(default_factory=list)
     already: int = 0                    # a retry: songs left out because the earlier run had finished them
     exit_code: int = 0
-    kind: str = 'download'              # 'download' or 'artwork'
+    kind: str = 'download'              # 'download', 'artwork' or 'album'
+    missing: list[int] = field(default_factory=list)    # an album: the numbers of the tracks that did not make it
+    cancelled: bool = False             # stopped before its end (``Stopped``)
 
 
 def human_bytes(value) -> str:
@@ -455,12 +520,29 @@ def human_eta(seconds) -> str:
 class OutputParser:
     """Turns yt-dlp's output lines into Item updates. ``on_update(item)`` is called after every change."""
 
-    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, retry: bool = False):
+    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, done=(), save=None,
+                 items: str | None = None, find=lambda ident, link: ''):
         self.result = result
+        self.find = find            # find(id, link): where an earlier download put this song ('' if not known)
         self.on_update = on_update
         self.log = log
-        self.retry = retry          # the archive is a retry's list of finished songs, not the download history
+        self.done = {name.split(' ', 1)[-1] for name in done}       # ids of songs an earlier run finished (Request.done)
+        self.save = save            # save(item, path): puts a finished song into the real folder, or says why not
         self.current: Item | None = None
+        self.place: dict = {}       # where yt-dlp is in a playlist, for a song it skips or fails before MT_ITEM
+        self.part = tuple(map(int, items.split('::'))) if items else None       # "2::3": songs 2, 5, 8…
+
+    def _skipped(self, ident: str, title: str, status: str):
+        """A song yt-dlp left out because it is in its archive: say so, and where it is."""
+        there = self.find(ident, '' if self.place else self.result.url)
+        title = title or (Path(there).stem if there else ident)
+        self.result.items.append(Item(id=ident, title=title, progress=100.0, status=status, there=there, **self.place))
+        self.on_update(self.result.items[-1])
+
+    def _playlist_place(self, number: int, count: int) -> dict:
+        if self.part is None:
+            return {'playlist_index': number, 'n_entries': count}
+        return {'playlist_index': self.part[0] + (number - 1) * self.part[1]}       # (``count``: only this part's)
 
     def _item(self) -> Item:
         if self.current is None:
@@ -477,6 +559,7 @@ class OutputParser:
             self.current = Item(id=ident, title=str(data.get('title') or data.get('id') or ''),
                                 status=texts.STATUS_DOWNLOADING, playlist_index=data.get('playlist_index'),
                                 n_entries=data.get('playlist_count') or data.get('n_entries'),
+                                link=str(data.get('webpage_url') or ''), info=data,
                                 archive_id=f'{key.lower()} {ident}' if key and ident else '')
             self.result.items.append(self.current)
             self.on_update(self.current)
@@ -497,8 +580,9 @@ class OutputParser:
             self.on_update(item)
         elif line.startswith('MT_PP '):
             data = self._json(line)
-            item = self._item()
-            if data.get('status') == 'started':
+            item = self.current
+            # without a song: steps for the whole playlist, or before a song's details are known; no row of their own
+            if item is not None and data.get('status') == 'started':
                 item.status = texts.STATUS_STEPS.get(data.get('postprocessor'), texts.STATUS_PROCESSING)
                 item.progress = None
                 item.speed = item.eta = ''
@@ -506,25 +590,28 @@ class OutputParser:
         elif line.startswith('MT_FILE '):
             path = self._json(line)
             item = self._item()
+            self.current = None                 # what comes from now on is about another song
             if isinstance(path, str) and path:
-                item.file = path
-                item.status = texts.STATUS_DONE
-                item.progress = 100.0
-                self.result.files.append(Path(path))
+                if self.save is not None:
+                    self.save(item, Path(path))
+                else:
+                    self._saved(item, Path(path))
                 self.on_update(item)
-            self.current = None
         else:
+            if place := _ITEM_OF.search(line):
+                self.place = self._playlist_place(int(place[1]), int(place[2]))
             skip = _ARCHIVE_SKIP.search(line)
-            if skip and self.retry:             # left out on purpose: it was finished by the run being retried
+            if skip and skip[1] in self.done:   # left out on purpose: finished by the run being retried or continued
                 self.result.already += 1
-                self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_DONE_EARLIER))
-                self.on_update(self.result.items[-1])
+                self._skipped(skip[1], skip[2], texts.STATUS_DONE_EARLIER)
             elif skip:
                 self.result.skipped += 1
-                self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_SKIPPED_HISTORY))
-                self.on_update(self.result.items[-1])
+                self._skipped(skip[1], skip[2], texts.STATUS_SKIPPED_HISTORY)
+            elif live := _LIVE_NOW.search(line):
+                item = Item(title=live[1], status=texts.STATUS_FAILED, error=texts.ERRORS['live'], **self.place)
+                self.result.items.append(item)
+                self.result.errors.append(item.error)
+                self.on_update(item)
             elif _EXISTS.search(line):
                 item = self._item()
                 item.status = texts.STATUS_SKIPPED_EXISTS
@@ -547,14 +634,29 @@ class OutputParser:
             message = friendly_error(line)
             self.result.errors.append(message)
             item = self.current
-            if item is None or item.status in (texts.STATUS_DONE,):
-                item = Item(title=self._error_subject(line), status=texts.STATUS_FAILED)
+            other = item is not None and self._about_another(line, item)
+            if item is None or item.status in (texts.STATUS_DONE,) or other:
+                subject = self._error_subject(line)
+                item = Item(id=subject, title=subject, status=texts.STATUS_FAILED, **self.place)
                 self.result.items.append(item)
             item.status = texts.STATUS_FAILED
             item.error = message
             item.progress = 0.0
             self.on_update(item)
-            self.current = None
+            if not other:
+                self.current = None
+
+    def _saved(self, item: Item, path: Path):
+        item.file = str(path)
+        item.status = texts.STATUS_DONE
+        item.progress = 100.0
+        self.result.files.append(path)
+
+    @staticmethod
+    def _about_another(line: str, item: Item) -> bool:
+        """Does the error name a song (``[youtube] ID:``) that is certainly not this one?"""
+        named = re.match(r'ERROR:\s*\[[^\]]+\]\s*([^:\s]+):', line)
+        return bool(named and item.id and item.id not in named[1] and named[1] not in item.id)
 
     @staticmethod
     def _error_subject(line: str) -> str:
@@ -594,6 +696,11 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
         result = Result(request.url)
         problem = None
         for outcome in outcomes:
+            if outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
+                problem = Stopped(result)
+                outcome = getattr(outcome, 'result', None)      # what this part finished before that
+            if outcome is None:
+                continue
             if isinstance(outcome, Result):
                 result.items += outcome.items
                 result.files += outcome.files
@@ -601,10 +708,9 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
                 result.skipped += outcome.skipped
                 result.already += outcome.already
                 result.exit_code = result.exit_code or outcome.exit_code
-            elif outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
-                problem = Cancelled()       # every finished file is recorded already (each part does it)
             elif problem is None:
                 problem = outcome
+        _in_playlist_order(result)
         if problem is not None:
             raise problem
     if result.exit_code and not result.errors:
@@ -616,75 +722,97 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
     return result
 
 
+@contextmanager
+def _in_order(parser: OutputParser):
+    """(on_stdout, on_stderr) for ``proc.stream``: a helper thread hands the lines to ``parser`` one by one, in the order
+    they came. yt-dlp goes on while a finished song is tidied and saved, and an error it reports meanwhile is about a
+    later song. At the end (also after Cancel) every line that came is dealt with first: a finished song is saved."""
+    lines, faults = queue.SimpleQueue(), []
+
+    def work():
+        while (entry := lines.get()) is not None:
+            if faults:
+                continue
+            handle, line = entry
+            try:
+                handle(line)
+            except BaseException as error:      # raised again below, in the download's own thread
+                faults.append(error)
+
+    def on_stdout(line):
+        if faults:                              # stops yt-dlp
+            raise faults[0]
+        lines.put((parser.stdout, line))
+
+    helper = threading.Thread(target=work, name='yt-dlp output', daemon=True)
+    helper.start()
+    try:
+        yield on_stdout, lambda line: lines.put((parser.stderr, line))
+    finally:
+        lines.put(None)
+        helper.join()
+    if faults:
+        raise faults[0]
+
+
+def _in_playlist_order(result: Result):
+    """Parts end in any order; Play and Send to Library take the songs as the playlist has them."""
+    number = {item.file: item.playlist_index for item in result.items if item.file and item.playlist_index}
+    result.items.sort(key=lambda item: item.playlist_index or math.inf)     # (without a number: last)
+    result.files.sort(key=lambda path: number.get(str(path), math.inf))
+
+
 def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, home: Path, archive: Path,
                    items: str | None, on_update, log, cancel) -> Result:
-    """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder."""
+    """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder.
+    Raises ``Stopped`` when cancelled."""
     result = Result(request.url)
-    retry = bool(request.done) and not request.use_history
-    parser = OutputParser(result, on_update, log, retry=retry)
-    try:
-        with guard.workspace(subfolder) as temp:
-            # An "again" download goes into an empty folder of its own, so yt-dlp never finds the song already there
-            # and skips it; each finished file is then published next to the old one ("name (1).ext").
-            fresh = None
-            if request.new_copy:
-                fresh = temp / 'finished'
-                fresh.mkdir()
-            if retry:
-                archive = temp / 'finished-before.txt'
-                archive.write_bytes(''.join(f'{line}\n' for line in request.done).encode())
-            args = build_command(request, fresh or home, temp, archive=archive, items=items)
-            log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
+
+    with guard.workspace(subfolder) as temp:
+        fresh = temp / 'finished'
+        fresh.mkdir()
+        known = temp / ('history.txt' if request.use_history else 'finished-before.txt')
+        if request.use_history:
+            copy_history(archive, known)
+        add_to_history(known, request.done)
+        publisher = Publisher(guard, fresh, home, request.url, audio=request.mode == 'audio',
+                              always_new=request.new_copy, log=log)
+
+        def save(item: Item, path: Path):
+            """A song yt-dlp finished: into the real folder, and only then into the history."""
+            untidied = path.name
             try:
-                with SLOTS.use(cancel):
-                    result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr,
-                                                   cancel=cancel)
-            finally:
-                if fresh is not None:       # also after Cancel or an error, before the temp folder is deleted
-                    _publish_copies(result, fresh, home, guard, request.url, on_update, log)
-    finally:
-        # Also after Cancel or an error: every file yt-dlp finished is in the folder and must be listed.
-        if not request.new_copy:
-            _record_files(result.files, guard, request.url, log)
-    return result
-
-
-def _publish_copies(result: Result, fresh: Path, home: Path, guard: safety.OutputGuard, url: str, on_update, log):
-    """Move what an "again" download finished from its own temp folder into the real one, keeping playlist subfolders.
-    A name that is taken gets " (1)", " (2)"… (``guard.finalize`` never replaces a file, and records the new one).
-    The result and its rows then point at the published files."""
-    published = []
-    for path in result.files:
-        try:
-            if not path.is_file():
-                log(f'Finished file not found: {path}')
-                continue
-            folder = guard.check(home / path.parent.relative_to(fresh))
-            folder.mkdir(parents=True, exist_ok=True)
-            target = guard.finalize(path, folder, path.name, source=url, kind='download')
-        except (MultitoolError, OSError, ValueError) as error:
-            log(f'Not saved: {path.name}: {explain(error) or error}')
-            continue
-        if target.name != path.name:
-            log(f'{path.name} was already there: saved the new download as {target.name}.')
-        published.append(target)
-        for item in result.items:
-            if item.file == str(path):
-                item.file = str(target)
-                on_update(item)
-    result.files = published
-
-
-def _record_files(paths, guard: safety.OutputGuard, url: str, log):
-    """Record the files yt-dlp wrote for us (it moves them into the folder itself)."""
-    for path in paths:
-        try:
-            if path.is_file():
-                guard.record(path, source=url, kind='download')
+                if request.tidy and request.mode == 'audio' and path.is_file():
+                    prefix = (request.template or '').removesuffix(ALBUM_FILE)              # an album's "01 - "
+                    path = tidy.tidy_song(path, item.info, guard, prefix=prefix, cover=request.thumbnail, log=log)
+                saved = publisher.save(path, item.link, item.id, untidied=untidied)
+            except (MultitoolError, OSError, ValueError) as error:
+                item.status, item.progress = texts.STATUS_FAILED, 0.0
+                item.error = texts.NOT_SAVED.format(error=explain(error) or error)
+                result.errors.append(item.error)
+                return
+            if saved is None:
+                item.status, item.progress = texts.STATUS_SKIPPED_EXISTS, 100.0
+                item.there = str(publisher.there or '')
+                result.skipped += 1
             else:
-                log(f'Finished file not found: {path}')
-        except (MultitoolError, OSError) as error:
-            log(f'Not recorded: {explain(error) or error}')
+                parser._saved(item, saved)
+            if item.archive_id and (request.use_history or request.new_copy):       # not albums
+                try:
+                    add_to_history(archive, [item.archive_id])
+                except OSError as error:
+                    log(f'Not added to the download history: {explain(error) or error}')
+
+        parser = OutputParser(result, on_update, log, done=request.done, save=save, items=items,
+                              find=Earlier(guard, audio=request.mode == 'audio').find)
+        args = build_command(request, fresh, temp, archive=known, items=items)
+        log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
+        try:
+            with SLOTS.use(cancel), _in_order(parser) as (on_stdout, on_stderr):
+                result.exit_code = proc.stream(args, on_stdout=on_stdout, on_stderr=on_stderr, cancel=cancel)
+        except Cancelled:
+            raise Stopped(result) from None
+    return result
 
 
 def _pip_python(program: str) -> str | None:
@@ -810,7 +938,7 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         line = ANSI.sub('', line).strip()
         if not line.startswith('{'):
             if line:
-                log(line)
+                log(hide_cookies(line))
             return
         try:
             info = json.loads(line)
@@ -886,21 +1014,22 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
 
     def stderr(line: str):
         line = ANSI.sub('', line)
-        log(line)
-        if line.startswith('ERROR:'):
-            parser_errors.append(friendly_error(line))
+        log(hide_cookies(line))
+        if problem := _reading_problem(line, parser_errors):
+            parser_errors.append(problem)
 
     # --ignore-no-formats-error: read the track's details even when its audio can't be downloaded
     # (DRM, Go+ only, region locked). Only the public artwork image is fetched, never the audio.
-    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors',
-            '--ignore-no-formats-error', '-j', '--', url]
+    args = [*_ytdlp(), '--ignore-errors', '--ignore-no-formats-error', '-j', '--', url]
     try:
         result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
         save_finished(limit=0)
+        if cancel is not None:
+            cancel.check()
+    except Cancelled:
+        raise Stopped(result) from None
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    if cancel is not None:
-        cancel.check()
     result.errors.extend(parser_errors)
     if result.exit_code and not result.errors and not result.files:
         result.errors.append(texts.EXIT_CODE.format(code=result.exit_code))
@@ -928,7 +1057,7 @@ def _image_size(data: bytes) -> tuple[int, int] | None:
 
 # ---------- albums ----------
 
-ALBUM_FILE = '%(artist,uploader)s - %(title)s.%(ext)s'      # after the track number: "01 - Artist - Title.m4a"
+ALBUM_FILE = f'{ARTIST_NAME}{TITLE_NAME}.%(ext)s'      # after the track number: "01 - Artist - Title.m4a"
 VARIOUS = 'Various Artists'
 
 
@@ -939,6 +1068,7 @@ class AlbumTrack:
     artist: str = ''
     duration: float | None = None
     source: str = ''                    # the link it was found in (a set, a playlist, or the track itself)
+    named: bool = True                  # False: the site listed only a number (see ``read_names``)
 
 
 @dataclass
@@ -956,6 +1086,13 @@ class Album:
     tracks: list[AlbumTrack]            # in album order
     audio_rule: str = 'm4a_else_mp3'
     cover: bytes | None = None          # embedded in every song; None keeps each song's own artwork
+    tidy: bool = False                  # as in Request
+    only: tuple[int, ...] = ()          # a retry: just the tracks with these numbers; () = all
+
+
+def retry_album(album: Album, result: Result) -> Album:
+    """Retry failed for an album: the same album, but only the tracks that did not make it, with their own numbers."""
+    return dataclasses.replace(album, only=tuple(result.missing))
 
 
 def title_from_link(url: str) -> str:
@@ -970,9 +1107,53 @@ def album_track(info: dict, source: str) -> AlbumTrack | None:
     if not re.match(r'https?://', url, re.I):
         return None
     duration = info.get('duration')
-    return AlbumTrack(url=url, title=str(info.get('title') or '') or title_from_link(url),
+    title = str(info.get('title') or '')
+    named = bool(title) or not _track_number(url)
+    if not named:
+        title = texts.TRACK_UNNAMED.format(number=info.get('playlist_index') or _track_number(url))
+    return AlbumTrack(url=url, title=title or title_from_link(url), named=named,
                       artist=str(info.get('artist') or info.get('uploader') or info.get('channel') or ''),
                       duration=float(duration) if isinstance(duration, (int, float)) else None, source=source)
+
+
+def _track_number(url: str) -> str:
+    """The number a link ends in when that is all it says: SoundCloud lists the tracks of a set after the fifth as
+    "api-v2.soundcloud.com/tracks/46364310", without a title. '' for a link with a name in it."""
+    last = urlparse(url).path.rstrip('/').rsplit('/', 1)[-1]
+    return last if last.isdigit() else ''
+
+
+def read_names(tracks: list[AlbumTrack], *, on_name=lambda track, found: None, log=lambda line: None, cancel=None):
+    """Read the tracks the site listed only as a number: ``on_name(track, found)`` for each, ``found`` being the same
+    track with its title, artist and length (the tracks themselves are not changed). Nothing is downloaded. The tracks
+    are shared out over at most "Downloads at once" yt-dlp programs, so a big set does not start one per track."""
+    waiting = [track for track in tracks if not track.named]
+    groups = [waiting[start::parallel.download_workers()] for start in range(parallel.download_workers())]
+
+    def read(_index, group):
+        by_number = {_track_number(track.url): track for track in group}
+
+        def stdout(line: str):
+            line = ANSI.sub('', line).strip()
+            try:
+                info = json.loads(line) if line.startswith('{') else {}
+            except ValueError:
+                return
+            track = by_number.get(str(info.get('id')))
+            if track is not None and info.get('title'):
+                found = album_track({**info, 'webpage_url': track.url}, track.source)
+                on_name(track, found)
+
+        with SLOTS.use(cancel):
+            proc.stream([*_ytdlp(), '--ignore-errors', '--ignore-no-formats-error', '-j', '--',
+                         *(track.url for track in group)], on_stdout=stdout,
+                        on_stderr=lambda line: log(hide_cookies(ANSI.sub('', line))), cancel=cancel)
+
+    outcomes = parallel.run_all(read, [group for group in groups if group], workers=parallel.download_workers(),
+                                cancel=cancel)
+    for outcome in outcomes:
+        if isinstance(outcome, MultitoolError) and not isinstance(outcome, Cancelled):
+            log(f'Some track names could not be read: {outcome}')
 
 
 def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None, cancel=None) -> Listing:
@@ -984,7 +1165,7 @@ def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None,
         line = ANSI.sub('', line).strip()
         if not line.startswith('{'):
             if line:
-                log(line)
+                log(hide_cookies(line))
             return
         try:
             info = json.loads(line)
@@ -999,11 +1180,11 @@ def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None,
 
     def stderr(line: str):
         line = ANSI.sub('', line)
-        log(line)
-        if line.startswith('ERROR:'):
-            listing.errors.append(friendly_error(line))
+        log(hide_cookies(line))
+        if problem := _reading_problem(line, listing.errors):
+            listing.errors.append(problem)
 
-    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors', '--flat-playlist', '-j']
+    args = [*_ytdlp(), '--ignore-errors', '--flat-playlist', '-j']
     if playlist == PLAYLIST_VIDEO:
         args.append('--no-playlist')
     elif playlist == PLAYLIST_ALL:
@@ -1084,7 +1265,7 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
     (tags as asked, the cover there, the audio untouched) and only then swapped in."""
     path = guard.check(path)
     with guard.workspace(safety.ALBUMS) as workspace:
-        temp = guard.copy_in(path, workspace, cancel)
+        temp, stamp = guard.copy_original_in(path, workspace, cancel)
         before = tags.read_tags(temp)
         audio_before = media.audio_fingerprint(temp, cancel)
         after = tags.write_tags(temp, guard, changes, cover=tags.KEEP if cover is None else cover)
@@ -1098,8 +1279,16 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
             raise TagError(texts.AUDIO_CHANGED)
         if cancel is not None:
             cancel.check()
-        guard.replace_own(temp, path, source=source, kind='album')
+        guard.replace_own(temp, path, loaded=stamp.sha256, source=source, kind='album')
     return after
+
+
+def _in_album(folder: Path, prefix: str, track: AlbumTrack, rule: str, guard: safety.OutputGuard) -> bool:
+    """Does a reused album folder have this track at this number already? Known without downloading it again when its
+    file has the format the rule makes for sure; otherwise the finished download is compared (``Publisher``)."""
+    suffix = {'m4a_else_mp3': '.m4a', 'mp3': '.mp3'}.get(rule)
+    return any(path.name.startswith(prefix) and path.suffix.lower() == suffix and from_link(path, track.url, guard)
+               for path in folder.iterdir())
 
 
 def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda item: None,
@@ -1109,7 +1298,8 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
     album artist, and the album cover if one was chosen.
 
     Tracks are always downloaded (the download history is not used, so an album is never left
-    with holes), but files already in the album folder are never replaced.
+    with holes), but files already in the album folder are never replaced. After Cancel the songs that were finished
+    still get their album tags, and ``Stopped`` says which tracks are missing.
     """
     name = album.name.strip()
     if not name:
@@ -1124,42 +1314,58 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
     total = len(album.tracks)
     width = max(2, len(str(total)))
 
-    def fetch(number, track):
-        position = number + 1
+    wanted = [(number, track) for number, track in enumerate(album.tracks, 1) if not album.only or number in album.only]
+    saved: dict[int, list] = {}                 # track number -> [(path, item)], also of a download that was cancelled
+
+    def fetch(_index, numbered):
+        position, track = numbered
 
         def update(item):
+            if item.status == texts.STATUS_DONE and item.file:
+                saved.setdefault(position, []).append((Path(item.file), item))
             item.playlist_index, item.n_entries = position, total
             item.title = item.title or track.title
             if item.status == texts.STATUS_DONE:
                 item.status = texts.STATUS_DOWNLOADED      # "Done" once the album tags are in
             on_update(item)
 
+        prefix = f'{position:0{width}d} - '
+        if _in_album(album_folder, prefix, track, album.audio_rule, guard):     # made by an earlier run: left as it is
+            item = Item(title=track.title, status=texts.STATUS_SKIPPED_EXISTS, progress=100.0)
+            update(item)
+            return Result(track.url, items=[item], skipped=1)
         request = Request(track.url, 'audio', album.audio_rule, PLAYLIST_VIDEO, use_history=False, folder=folder,
-                          template=f'{position:0{width}d} - {ALBUM_FILE}', thumbnail=cover is None)
+                          template=prefix + ALBUM_FILE, thumbnail=cover is None, tidy=album.tidy)
         return download(request, guard, on_update=update, log=log, cancel=cancel)
 
-    outcomes = parallel.run_all(fetch, album.tracks, workers=parallel.download_workers(), cancel=cancel)
-    if cancel is not None:
-        cancel.check()
+    outcomes = parallel.run_all(fetch, wanted, workers=parallel.download_workers(), cancel=cancel)
     songs = []                                  # (track number, path, item, link), in album order
-    for number, (track, outcome) in enumerate(zip(album.tracks, outcomes)):
+    for (number, track), outcome in zip(wanted, outcomes):
+        songs += [(number, path, item, track.url) for path, item in saved.get(number, []) if path.is_file()]
         if isinstance(outcome, Result):
             result.items.extend(outcome.items)
-            result.errors.extend(f'{number + 1}. {track.title}: {e}' for e in outcome.errors)
+            result.errors.extend(f'{number}. {track.title}: {e}' for e in outcome.errors)
             result.skipped += outcome.skipped
-            for path in outcome.files:
-                if path.is_file():
-                    item = next((i for i in outcome.items if i.file and Path(i.file) == path), None)
-                    songs.append((number + 1, path, item, track.url))
+            if not outcome.files and not outcome.skipped:
+                result.missing.append(number)
+        elif cancel is not None and cancel.cancelled:
+            result.items.extend(outcome.result.items if isinstance(outcome, Stopped) else ())
+            if number not in saved:
+                result.missing.append(number)
         else:
             item = Item(title=track.title, status=texts.STATUS_FAILED, error=str(outcome), progress=0.0,
-                        playlist_index=number + 1, n_entries=total)
+                        playlist_index=number, n_entries=total)
             result.items.append(item)
-            result.errors.append(f'{number + 1}. {track.title}: {outcome}')
+            result.errors.append(f'{number}. {track.title}: {outcome}')
+            result.missing.append(number)
             on_update(item)
 
     artists = set()
-    for _, path, _, _ in songs:
+    whole = [path for _, path, _, _ in songs]
+    if album.only and songs:                    # a retry: the album artist is that of the whole album
+        others = tuple(f'{number:0{width}d} - ' for number in range(1, total + 1) if number not in album.only)
+        whole += [path for path in album_folder.iterdir() if path.name.startswith(others)]
+    for path in whole:
         try:
             artists.add(tags.read_tags(path).fields['artist'].strip())
         except MultitoolError:
@@ -1176,9 +1382,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
         if album_artist:
             changes['album_artist'] = album_artist
         try:
-            tag_album_file(path, guard, changes, cover, source=link, cancel=cancel)
-        except Cancelled:
-            raise
+            tag_album_file(path, guard, changes, cover, source=link)
         except MultitoolError as error:
             log(f'{path.name}: album tags not written: {error}')
             result.errors.append(texts.ALBUM_TAGS_FAILED_ERROR.format(position=position, name=path.name, error=error))
@@ -1191,8 +1395,8 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             item.status, item.progress = texts.STATUS_DONE, 100.0
             on_update(item)
 
-    parallel.run_all(tag, songs, workers=parallel.file_workers(), cancel=cancel)
-    if cancel is not None:
-        cancel.check()
+    parallel.run_all(tag, songs, workers=parallel.file_workers())       # Cancel never leaves a song half an album's
     result.files = [path for _, path, _, _ in songs]
+    if cancel is not None and cancel.cancelled:
+        raise Stopped(result)
     return result

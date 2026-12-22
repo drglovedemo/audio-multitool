@@ -132,7 +132,7 @@ def test_songs_are_numbered_out_of_the_whole_playlist():
 # ----- downloading in parts -----
 
 def test_a_playlist_downloads_in_parts_each_song_once_and_all_are_recorded(guard, monkeypatch, fixture_dir):
-    fake = FakeYtdlp(fixture_dir, titles(7))
+    fake = FakeYtdlp(fixture_dir, titles(7), pause=0.4)              # long enough to overlap on a busy computer too
     monkeypatch.setattr(logic.proc, 'stream', fake)
     seen = []
     result = logic.download(logic.Request(PL), guard, on_update=lambda item: seen.append(item))
@@ -147,7 +147,9 @@ def test_a_playlist_downloads_in_parts_each_song_once_and_all_are_recorded(guard
     temps = [p for p in guard.folder('Downloads').iterdir() if p.name.startswith('.multitool-')]
     assert temps == []                                               # every part's temp folder is gone
     homes = {c[c.index('-P') + 1] for c in fake.commands}
-    assert len(homes) == 1                                           # all parts publish into the same folder
+    # v.8.10.0: no yt-dlp writes into the real folder; each part finishes its songs in a temp folder of its own
+    assert len(homes) == 3 and all('.multitool-' in home for home in homes)
+    assert len({p.parent for p in result.files}) == 1                # and the app saves them all in the same folder
     temp_folders = {c[c.index('-P') + 3] for c in fake.commands}
     assert len(temp_folders) == 3                                    # but each builds in a temp folder of its own
 
@@ -162,7 +164,7 @@ def test_downloads_at_once_caps_parts_and_links_together(guard, monkeypatch, fix
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(30)
+        thread.join(120)                                             # a limit for a hang, not a speed test
     assert len(outcomes) == 2 and fake.most <= 2                     # two playlists, two parts each: never 4 at once
     assert sorted(items_of(c) for c in fake.commands) == ['1::2', '1::2', '2::2', '2::2']
 

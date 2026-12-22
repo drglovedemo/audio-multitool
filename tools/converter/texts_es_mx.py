@@ -12,14 +12,14 @@ DESCRIPTION = ('Convierte audio (o el audio de un video) a MP3, AAC, FLAC, WAV, 
 ADD_FILES = 'Agregar archivos…'
 ADD_FOLDER = 'Agregar carpeta…'
 REMOVE = 'Quitar'
-REMOVE_TIP = 'Quita de la lista los archivos seleccionados.'
+REMOVE_TIP = 'Quita de la lista los archivos seleccionados (tecla Supr). No se borra nada.'
 CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 CAPABILITIES = 'Capacidades'
-CAPABILITIES_TIP = 'Todos los codificadores de audio y contenedores que ofrece tu FFmpeg.'
+CAPABILITIES_TIP = 'Todos los formatos de audio que tu FFmpeg puede escribir y leer.'
 
 # ----- the list -----
-COLUMNS = ('Archivo de origen', 'Flujo de audio', 'Estado / salida')
+COLUMNS = ('Archivo de origen', 'Sonido', 'Estado / salida')
 LIST_NAME = 'Archivos por convertir'
 EMPTY_HINT = 'Agrega archivos de audio o video para convertir, o suéltalos en esta ventana.'
 ADD_FILES_TITLE = 'Agregar archivos de audio o video'
@@ -28,6 +28,12 @@ ADD_FOLDER_TITLE = 'Agregar los archivos de audio de esta carpeta (y sus subcarp
 STREAM_PROMPT = 'Este archivo tiene varios flujos de audio. Convertir:'
 STREAM_NAME = 'Flujo de audio por convertir'
 STREAM_MORE = '  (+{count} más)'
+STREAM_NUMBER = 'Flujo {number}'
+STREAM_UNKNOWN = 'formato desconocido'
+STREAM_CHANNELS = {1: 'mono', 2: 'estéreo'}
+STREAM_CHANNELS_MORE = '{count} canales'
+STREAM_BITS = '{bits} bits'
+STREAM_FLOAT = '{bits} bits flotante'
 
 # ----- the format strip -----
 FORMAT_NAME = 'Formato de salida'
@@ -37,25 +43,37 @@ FIELD_BITRATE = 'Tasa de bits (kbps)'
 FIELD_BITS = 'Profundidad de bits PCM'
 FIELD_RATE = 'Muestreo (Hz)'
 FIELD_CHANNELS = 'Canales'
+KEEP_FOLDERS = 'Conservar carpetas de álbum'
+KEEP_FOLDERS_TIP = ('Las canciones agregadas con una carpeta van a una carpeta con el mismo nombre dentro de “Converted”, '
+                    'con sus subcarpetas (CD1, CD2). Las que agregas una por una van directo a “Converted”. No cambia '
+                    '“Convertir junto a los originales”.')
 ADVANCED_HEADING = 'Opciones avanzadas'
 FIELD_ENCODER = 'Codificador de audio'
 FIELD_CONTAINER = 'Contenedor'
 FIELD_EXTENSION = 'Extensión'
 PRESET_TIP = ('Elige un formato común, o Avanzado para usar cualquier codificador y contenedor que ofrezca FFmpeg.\n'
-              'Una conversión de prueba de un cuarto de segundo revisa la configuración antes del archivo completo.\n'
+              'Cada archivo convertido se revisa antes de guardarse.\n'
               'La frecuencia de muestreo y los canales se conservan cuando el formato lo permite; los cambios se '
               'avisan.')
 PRESERVE = 'Conservar'
-PRESET_NAMES = {'Advanced': 'Avanzado'}
+PRESET_NAMES = {'Car or phone': 'Auto o celular (MP3 320)', 'Advanced': 'Avanzado'}
 MODE_NAMES = {'Encoder default': 'Predeterminado del codificador', 'Bitrate (kbps)': 'Tasa de bits (kbps)',
               'Quality': 'Calidad'}
 AMOUNT_QUALITY = 'Calidad'
 AMOUNT_QUALITY_RANGE = 'Calidad ({low} a {high}, {better} es mejor)'
 BETTER_LOWER = 'menor'
 BETTER_HIGHER = 'mayor'
+NOTE_CAR = ('MP3 a {kbps} kbps, que leen los estéreos de auto, los celulares y los reproductores USB. Unos {size} MB por '
+            'minuto.')
 NOTE_QUALITY_RANGE = 'Rango de calidad de {encoder}: de {low} a {high} ({better}).'
 NOTE_LOWER_BETTER = 'menor es mejor'
 NOTE_HIGHER_BETTER = 'mayor es mejor'
+NOTE_SIZE = 'Unos {size} MB por minuto. Una canción ya comprimida no mejora con una tasa de bits más alta.'
+NOTE_ENCODER_DEFAULT = ('El valor propio del codificador, unos {kbps} kbps en estéreo. Elige una tasa de bits para mejor '
+                        'calidad.')
+NOTE_KEEP_DEPTH = ('Conservar mantiene la profundidad de bits de cada canción. Las canciones comprimidas (MP3, AAC…) quedan en '
+                   '16 bits.')
+NOTE_16_BIT = 'Las canciones de 24 o 32 bits se reducen a 16 bits, el estándar del CD.'
 NOTE_BITRATE = 'Tasa de bits en kbps, por ejemplo 128, 192, 256 o 320.'
 
 # ----- problems with a setting (``logic.build_settings``) -----
@@ -70,6 +88,9 @@ LABEL_QUALITY = 'La calidad'
 MUST_BE_NUMBER = '{label} debe ser un número (o Conservar), no “{text}”.'
 TYPE_BITRATE = 'Escribe una tasa de bits en kbps, por ejemplo 192.'
 TYPE_QUALITY = 'Escribe un valor de calidad.'
+RATE_ABOVE_ZERO = 'La frecuencia de muestreo debe ser mayor que 0.'
+CHANNELS_RANGE = 'Los canales deben estar entre 1 y 64.'
+BITRATE_RANGE = 'La tasa de bits para {format} debe estar entre {low} y {high} kbps.'
 CHECK_SETTING = 'Revisa el ajuste marcado debajo de “Convertir a”.'
 CHECK_SETTINGS_TITLE = 'Revisa la configuración'
 
@@ -98,18 +119,18 @@ ADD_TO_QUEUE = 'Agregar a la cola'
 # ----- FFmpeg -----
 JOB_CHECK = 'Revisar los codificadores de FFmpeg'
 FFMPEG_NOT_CHECKED = ('No se pudo revisar FFmpeg. Pon su ruta en Configuración y presiona Revisar FFmpeg otra vez.')
-CAPABILITIES_TITLE = 'Capacidades de FFmpeg instalado'
+CAPABILITIES_TITLE = 'Lo que puede hacer tu FFmpeg'
+CAPABILITIES_NOTE = 'Todos los formatos que el FFmpeg de esta computadora puede escribir y leer. Solo hace falta para la opción Avanzado.'
 CAPABILITIES_AGAIN_TIP = 'Úsalo después de cambiar las rutas de los programas en Configuración.'
-CAPS_ENCODERS = 'Codificadores de audio'
+CAPS_ENCODERS = 'Codificadores de audio (lo que puede escribir)'
 CAPS_CONTAINERS = 'Contenedores de archivo (no todos aceptan todos los códecs)'
-CAPS_DECODERS = 'Decodificadores instalados'
+CAPS_DECODERS = 'Decodificadores de audio (lo que puede leer)'
 
 # ----- adding files -----
 JOB_INSPECT = Plural('Revisar {count} elemento', 'Revisar {count} elementos')
 INSPECTED = 'Revisados {done} de {total}'
 ADDED_FILES = Plural('Se agregó {count} archivo', 'Se agregaron {count} archivos')
 IN_LIST = ' {count} en la lista.'
-SKIPPED_TITLE = 'Archivos omitidos'
 NO_AUDIO = '{name} no tiene flujo de audio.'
 SKIP_NOT_FOUND = '{name} (no encontrado)'
 

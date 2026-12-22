@@ -13,7 +13,7 @@ MAP = {  # app key -> Lucide name
  'settings':'settings','play':'play','pause':'pause','previous':'skip-back','next':'skip-forward','shuffle':'shuffle',
  'repeat':'repeat','repeat_one':'repeat-1','speaker':'volume-2','speaker_off':'volume-x','folder':'folder',
  'folder_open':'folder-open','chevron_down':'chevron-down','chevron_right':'chevron-right','chevron_up':'chevron-up',
- 'undo':'undo-2','open_window':'square-arrow-out-up-right','close':'x','minimize':'minus','maximize':'square',
+ 'undo':'undo-2','redo':'redo-2','revert':'rotate-ccw','open_window':'square-arrow-out-up-right','close':'x','minimize':'minus','maximize':'square',
  'restore':'copy','add_file':'file-plus','add_folder':'folder-plus','remove':'minus','clear':'list-x',
  'sort':'arrow-down-wide-narrow','reorder':'arrow-up-down','columns':'columns-3','number':'list-ordered',
  'erase':'eraser','send':'send','export':'share','save':'save','save_all':'save-all','activity':'activity',
@@ -23,6 +23,7 @@ MAP = {  # app key -> Lucide name
  'big_view':'maximize-2','list_view':'list','mini_player':'picture-in-picture-2','arrow_up':'arrow-up',
  'arrow_down':'arrow-down','search':'search','image':'image','trash':'trash-2','link':'link','install':'download',
  'health':'heart-pulse','audiotools':'audio-lines','plus':'plus','more':'ellipsis','sliders':'sliders-vertical',
+ 'moon':'moon','output':'monitor-speaker',
 }
 lines = ['"""Line icons from Lucide (https://lucide.dev, ISC licence, see THIRD-PARTY-NOTICES.md), version ' + version + '.',
  '',

@@ -7,7 +7,9 @@ from PySide6.QtWidgets import QMessageBox, QPushButton
 
 from conftest import snapshot
 from core import safety, tags
+from core import texts as core_texts
 from core.bus import Bus
+from core.details import DetailsDialog
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
@@ -128,7 +130,7 @@ class FakeExportDialog:
     keep = None             # a test can untick tracks: only those for which keep(track) is true are exported
     unsaved_when_shown = []
 
-    def __init__(self, parent, ctx, target, tracks, *, explicit=False):
+    def __init__(self, parent, ctx, target, tracks, *, explicit=False, **_naming):
         FakeExportDialog.shown.append((target, list(tracks), explicit))
         FakeExportDialog.unsaved_when_shown = [t.changed for t in tracks]
         self.tracks = [t for t in tracks if FakeExportDialog.keep is None or FakeExportDialog.keep(t)]
@@ -316,6 +318,18 @@ def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monke
     tagged = current_guard().root / safety.TAGGED
     assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
     assert flac.status == texts.STATUS_FAILED and flac.changed and flac.path.parent == sources
+    # v.8.10.0: the reason stays with the song (its tooltip, and Details…) until it is edited or saved
+    why = tab.model.data(tab.model.index_of(flac, ui.STATUS_COLUMN), ui.Qt.ItemDataRole.ToolTipRole)
+    assert flac.problem and why == f'{texts.STATUS_FAILED}: {flac.problem}'
+    menu = tab.row_menu(flac)
+    [details] = [a for a in menu.actions() if a.text() == core_texts.DETAILS_MENU]
+    details.trigger()
+    dialog = tab.findChild(DetailsDialog)
+    assert flac.problem in dialog.text() and str(flac.path) in dialog.text() and 'Title: Saved?' in dialog.text()
+    dialog.reject()
+    with tab.editing([flac], 'Title'):
+        flac.current['title'] = 'Again'
+    assert flac.problem == '' and not flac.status
     assert texts.SAVE_RESULT.format(count=3, done=2, folder=safety.TAGGED, failed=1) == tab.status.text()
 
 
@@ -376,6 +390,35 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, 
     assert '3 tracks' in tab.counts.text()
 
 
+def test_one_odd_file_does_not_keep_the_others_out(qtbot, tab, sources, monkeypatch):
+    real = logic.load_track
+
+    def load_track(path):
+        if path.suffix == '.ogg':
+            raise ValueError('odd')
+        return real(path)
+    monkeypatch.setattr(logic, 'load_track', load_track)
+    load(qtbot, tab, [sources / 'tone.ogg', sources / 'tone.flac'])
+    assert [t.path.name for t in tab.model.tracks] == ['tone.flac'] and 'Skipped 1' in tab.status.text()
+
+
+def test_adding_a_folder_again_after_saving_does_not_bring_the_old_files_back(qtbot, tab, sources):
+    """v.8.10.0: a saved row stands for its copy in Tagged and for the file it came from."""
+    folder = make_album(sources / 'New', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder])
+    for track in tab.model.tracks:
+        track.current['title'] = 'Clean'
+    tab.save(tab.model.tracks)
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    shutil.copy(sources / 'tone.ogg', folder / 'c.ogg')            # a new download in the same folder
+    load(qtbot, tab, [folder])
+    assert [t.path.name for t in tab.model.tracks] == ['a.mp3', 'b.flac', 'c.ogg']
+    assert '2 already in the list' in tab.status.text()
+    tab.accept_files([str(folder / 'b.flac')])                     # Edit tags in the Player, with the old file playing
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
+    assert tab.selected() == [tab.model.tracks[1]] and tab.model.tracks[1].current['title'] == 'Clean'
+
+
 def test_choosing_a_folder_chooses_all_its_tracks_and_edits_reach_them(qtbot, tab, sources):
     folder = make_album(sources / 'Album One', [('x.mp3', sources / 'tone.mp3'), ('y.flac', sources / 'tone.flac')])
     load(qtbot, tab, [folder, sources / 'tone.m4a'])
@@ -433,6 +476,23 @@ def test_reordering_stays_inside_a_folder(qtbot, tab, sources):
     assert names() == before
 
 
+def test_moving_a_song_numbers_only_its_own_album_in_its_own_folder(qtbot, tab, sources):
+    one = make_album(sources / 'One', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
+    two = make_album(sources / 'Two', [('c.mp3', sources / 'tone.mp3'), ('d.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [one, two, sources / 'tone.wma'])
+    first, second = (g.tracks for g in tab.model.groups())
+    for track, number in zip([*first, *second], ('1/2', '2/2', '4/20', '9/20')):    # the same album in two folders
+        track.current['track'] = track.original['track'] = number
+    single = tab.model.tracks[-1]
+    single.current.update(album='', track='')
+    single.original.update(album='', track='')
+    select_tracks(tab, [first[1]])
+    tab.move_selected_by(-1)
+    assert [t.current['track'] for t in tab.model.tracks] == ['1/2', '2/2', '4/20', '9/20', '']
+    assert sum(t.changed for t in tab.model.tracks) == 2
+    assert tab.status.text() == 'Moved 1 song. 2 track numbers changed. Save to write them.'
+
+
 def test_sorting_keeps_each_folder_together(qtbot, tab, sources):
     one = make_album(sources / 'One', [('b.mp3', sources / 'tone.mp3'), ('a.flac', sources / 'tone.flac')])
     load(qtbot, tab, [sources / 'tone.wav', one, sources / 'tone.m4a'])
@@ -476,3 +536,19 @@ def test_export_window_says_when_edits_will_be_saved(qtbot, tab, sources):
     assert dialog.save_note.text().startswith('1 ticked track has unsaved edits')
     dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)       # the edited one is unticked
     assert dialog.ok_button.text() == 'Export for Spotify' and dialog.save_note.isHidden()
+
+
+def test_details_of_a_folder_name_its_failed_songs(qtbot, tab, sources):
+    """v.8.10.0, Ctrl+I: a closed folder hides its rows, so its own Details say which songs failed and why."""
+    folder = make_album(sources / 'Album One', [('x.mp3', sources / 'tone.mp3'), ('y.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder])
+    tab.show_row_details()
+    assert tab.status.text() == texts.SELECT_FOR_DETAILS and tab.findChild(DetailsDialog) is None
+    bad = tab.model.tracks[1]
+    bad.status, bad.problem = texts.STATUS_FAILED, 'the disk is full'
+    tab.refresh()
+    tab.view.setCurrentIndex(tab.model.index(0, 0))
+    tab.show_row_details()
+    dialog = tab.findChild(DetailsDialog)
+    assert 'y.flac: the disk is full' in dialog.text() and 'x.mp3' not in dialog.text() and str(folder) in dialog.text()
+    dialog.reject()

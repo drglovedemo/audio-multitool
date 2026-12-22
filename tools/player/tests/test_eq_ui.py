@@ -7,7 +7,8 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
-from core import settings
+from core import fonts, settings, theme
+from core.style import AppStyle
 from tools.player import ui, eq_presets, eq_ui, logic, texts
 
 from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
@@ -430,7 +431,20 @@ def test_edit_tags_big_view_and_mini_player_are_quiet_and_level_with_the_title(t
         assert abs(widget.mapTo(tab, QPoint(0, 0)).y() - title) <= 8, widget.text()
 
 
-def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(panel):
+@pytest.fixture
+def look(qapp):
+    """The app's own style and style sheet: without them every button has another width."""
+    before = qapp.style().name()
+    fonts.load()
+    qapp.setStyle(AppStyle())
+    theme.apply('light', skin='silver')
+    yield
+    theme.plain()
+    qapp.setStyle(before)
+
+
+def test_the_band_tools_sit_beside_the_bands_or_under_them_when_narrow(look, panel):
+    panel.ensurePolished()
     panel.resize(900, 300)
     assert panel._arrange() and not panel.divider.isHidden()
     row = sum(panel._tool_widths()) + 4 * panel._tools.spacing() + 2 * eq_ui.PANEL_MARGIN

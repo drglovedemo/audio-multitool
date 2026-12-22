@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (QMessageBox, QPushButton, QStyle, QStyleOptionButton, QStyleOptionViewItem, QTableWidget,
                                QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QWidget)
 
+from app.activity import ActivityPanel
 from core import fonts, icons, language, settings, skins, theme, widgets
 from core.columns import Columns, share
 from core.style import AppStyle
@@ -103,6 +104,77 @@ def test_a_dragged_width_stays_the_persons_and_the_others_share_the_rest(qtbot):
 def test_damaged_remembered_widths_are_left_out(qtbot, saved):
     settings.current().update_section('some_list', column_widths=saved)
     assert columns_of(table(qtbot), key=('some_list', 'hidden_columns')).own == {}
+
+
+def test_the_sorted_column_is_remembered_until_reset(qtbot):
+    key = ('some_list', 'hidden_columns')
+    view = table(qtbot)
+    columns = columns_of(view, key=key, sorts=True)
+    view.setSortingEnabled(True)
+    header = view.horizontalHeader()
+    assert header.sortIndicatorSection() == -1                              # the order the files were added in
+    header.setSortIndicator(2, Qt.SortOrder.DescendingOrder)                # (what a click on a header does)
+    again = table(qtbot)
+    columns_of(again, key=key, sorts=True)
+    header = again.horizontalHeader()
+    assert (header.sortIndicatorSection(), header.sortIndicatorOrder()) == (2, Qt.SortOrder.DescendingOrder)
+    columns.reset()
+    assert view.horizontalHeader().sortIndicatorSection() == -1
+    assert columns_of(table(qtbot), key=key, sorts=True).header.sortIndicatorSection() == -1
+
+
+@pytest.mark.parametrize('damaged', ['x', 3, ['Genre'], {'column': 7}, {'column': 'Gone'}, {'down': True}])
+def test_a_damaged_sorted_column_is_ignored(qtbot, damaged):
+    settings.current().update_section('some_list', sorted_by=damaged, kept_columns=damaged)
+    columns = columns_of(table(qtbot), key=('some_list', 'hidden_columns'), sorts=True)
+    assert columns.header.sortIndicatorSection() == -1
+
+
+def test_columns_step_aside_in_a_small_list_unless_asked_for(qtbot):
+    key = ('some_list', 'hidden_columns')
+    view = table(qtbot, width=1000)
+    columns = columns_of(view, key=key, aside={2: 800})
+    view.show()
+    qtbot.waitUntil(lambda: not view.isColumnHidden(2), timeout=2000)
+    view.resize(600, 300)
+    qtbot.waitUntil(lambda: view.isColumnHidden(2), timeout=2000)
+    columns.set_shown(3, False)                                             # another choice...
+    assert settings.current().section('some_list')['hidden_columns'] == ['Status']    # ...does not hide it for good
+    columns.set_shown(2, True)                                              # asked for: it stays, also next time
+    assert not view.isColumnHidden(2) and view.columnWidth(2) >= 90
+    small = table(qtbot, width=600)
+    columns_of(small, key=key, aside={2: 800})
+    small.show()
+    qtbot.wait(20)
+    assert not small.isColumnHidden(2)
+    columns.reset()
+    assert view.isColumnHidden(2)
+    view.resize(1000, 300)
+    qtbot.waitUntil(lambda: not view.isColumnHidden(2), timeout=2000)
+
+
+def test_a_width_can_follow_the_letters_of_the_skin(qtbot):
+    view, need = table(qtbot), [120]
+    columns = Columns(view, ['File', 'Title', 'Genre', 'Play'], widths={2: 90, 3: lambda: need[0]}, identity=(0,),
+                      fixed=(3,), fill=1)
+    assert view.columnWidth(3) == 120
+    need[0] = 150
+    columns.fit()
+    assert view.columnWidth(3) == 150
+
+
+def test_every_list_remembers_widths_hidden_columns_and_sorting(qtbot):
+    """CROSS-5: one helper for every page's list (Download had its own, which remembered nothing)."""
+    from app.window import MainWindow
+    window = MainWindow()
+    qtbot.addWidget(window)
+    lists = {name: page.columns for name, page in window.tool_widgets.items()}
+    assert set(lists) == {'downloader', 'library', 'converter', 'analyzer', 'player'}
+    lists['activity'] = window.findChild(ActivityPanel).columns
+    for name, columns in lists.items():
+        assert isinstance(columns, Columns) and columns.key == (name, 'hidden_columns'), name
+        assert len(set(columns.keys)) == len(columns.names) == columns.header.count(), name
+        assert columns.sorts == (name in ('library', 'analyzer')), name
 
 
 # ---------- headers stand over their columns ----------
@@ -342,3 +414,24 @@ def test_the_sidebars_names_fit_in_spanish(qtbot, look):
     finally:
         language.use(language.ENGLISH)
         theme.apply('light', skin='silver')
+
+
+def test_cancel_stands_whole_beside_its_own_job_when_a_newer_one_has_finished(qtbot, look):
+    """The rows took the height of the newest job's row, which had no Cancel button any more."""
+    from core import jobs
+    manager = jobs.JobManager()
+    panel = ActivityPanel(manager)
+    qtbot.addWidget(panel)
+    panel.resize(900, 300)
+    running, finished = jobs.Job('Old', 'Convert', None), jobs.Job('New', 'Convert', None)
+    running.state, finished.state = jobs.RUNNING, jobs.DONE
+    panel.add(running)
+    panel.add(finished)
+    panel.show()
+    for job in (running, finished):
+        job.changed.emit()
+    qtbot.wait(50)
+    row, cancel = panel.tree.visualItemRect(panel.items[running]), panel.cancel_button(running)
+    top = cancel.mapTo(panel.tree.viewport(), QPoint(0, 0)).y()
+    assert row.top() <= top and top + cancel.height() <= row.bottom() + 1 and cancel.height() >= cancel.sizeHint().height()
+    assert not panel.cancel_button(finished).isVisible()

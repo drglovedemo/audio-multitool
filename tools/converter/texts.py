@@ -21,14 +21,14 @@ TOOL_NAME = 'Convert'                   # as the busy note names it (the sidebar
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
 REMOVE = 'Remove'
-REMOVE_TIP = 'Take the selected files off the list.'
+REMOVE_TIP = 'Take the selected files off the list (Delete key). Nothing is deleted.'
 CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 CAPABILITIES = 'Capabilities'
-CAPABILITIES_TIP = 'Every audio encoder and container your FFmpeg offers.'
+CAPABILITIES_TIP = 'Every audio format your FFmpeg can write and read.'
 
 # ----- the list -----
-COLUMNS = ('Source file', 'Audio stream', 'Status / output')
+COLUMNS = ('Source file', 'Audio', 'Status / output')
 LIST_NAME = 'Files to convert'
 EMPTY_HINT = 'Add audio or video files to convert — or drop them on this window.'
 ADD_FILES_TITLE = 'Add audio or video files'
@@ -37,6 +37,12 @@ ADD_FOLDER_TITLE = 'Add the audio files in this folder (and subfolders)'
 STREAM_PROMPT = 'This file has several audio streams. Convert:'
 STREAM_NAME = 'Audio stream to convert'
 STREAM_MORE = '  (+{count} more)'
+STREAM_NUMBER = 'Stream {number}'
+STREAM_UNKNOWN = 'unknown format'
+STREAM_CHANNELS = {1: 'mono', 2: 'stereo'}
+STREAM_CHANNELS_MORE = '{count} channels'
+STREAM_BITS = '{bits}-bit'
+STREAM_FLOAT = '{bits}-bit float'
 
 # ----- the format strip -----
 FORMAT_NAME = 'Output format'
@@ -46,23 +52,33 @@ FIELD_BITRATE = 'Bitrate (kbps)'
 FIELD_BITS = 'PCM bit depth'
 FIELD_RATE = 'Sample rate (Hz)'
 FIELD_CHANNELS = 'Channels'
+KEEP_FOLDERS = 'Keep album folders'
+KEEP_FOLDERS_TIP = ('Songs added with a folder go into a folder of the same name inside “Converted”, with its subfolders '
+                    '(CD1, CD2). Songs added one by one go straight into “Converted”. Does not change “Convert next to '
+                    'originals”.')
 ADVANCED_HEADING = 'Advanced options'
 FIELD_ENCODER = 'Audio encoder'
 FIELD_CONTAINER = 'Container'
 FIELD_EXTENSION = 'Extension'
 PRESET_TIP = ('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
-              'A quarter-second test conversion checks the settings before the full file.\n'
+              'Every converted file is checked before it is saved.\n'
               'Sample rate and channels are kept when the format supports them; changes are reported.')
 PRESERVE = 'Preserve'                   # shown for logic.PRESERVE in the sample rate and channels boxes
-PRESET_NAMES = {'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
+PRESET_NAMES = {'Car or phone': 'Car or phone (MP3 320)',
+                'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
 MODE_NAMES = {'Encoder default': 'Encoder default', 'Bitrate (kbps)': 'Bitrate (kbps)', 'Quality': 'Quality'}
 AMOUNT_QUALITY = 'Quality'
 AMOUNT_QUALITY_RANGE = 'Quality ({low} to {high}, {better} is better)'
 BETTER_LOWER = 'lower'
 BETTER_HIGHER = 'higher'
+NOTE_CAR = 'MP3 at {kbps} kbps, which car radios, phones and USB players can read. About {size} MB per minute.'
 NOTE_QUALITY_RANGE = 'Quality range for {encoder}: {low} to {high} ({better}).'
 NOTE_LOWER_BETTER = 'lower is better'
 NOTE_HIGHER_BETTER = 'higher is better'
+NOTE_SIZE = 'About {size} MB per minute. A song that is already compressed does not get better with a higher bitrate.'
+NOTE_ENCODER_DEFAULT = 'The encoder’s own default, about {kbps} kbps in stereo. Choose a bitrate for better quality.'
+NOTE_KEEP_DEPTH = 'Preserve keeps each song’s own bit depth. Compressed songs (MP3, AAC…) become 16 bit.'
+NOTE_16_BIT = 'Songs with 24 or 32 bits are reduced to 16 bits, the CD standard.'
 NOTE_BITRATE = 'Bitrate in kbps, for example 128, 192, 256 or 320.'
 
 # ----- problems with a setting (``logic.build_settings``) -----
@@ -77,6 +93,9 @@ LABEL_QUALITY = 'Quality'
 MUST_BE_NUMBER = '{label} must be a number (or Preserve), not “{text}”.'
 TYPE_BITRATE = 'Type a bitrate in kbps, for example 192.'
 TYPE_QUALITY = 'Type a quality value.'
+RATE_ABOVE_ZERO = 'The sample rate must be above 0.'
+CHANNELS_RANGE = 'Channels must be between 1 and 64.'
+BITRATE_RANGE = 'The bitrate for {format} must be between {low} and {high} kbps.'
 CHECK_SETTING = 'Check the setting marked under “Convert to”.'
 CHECK_SETTINGS_TITLE = 'Check the settings'
 
@@ -105,18 +124,18 @@ ADD_TO_QUEUE = 'Add to queue'
 # ----- FFmpeg -----
 JOB_CHECK = 'Check FFmpeg encoders'
 FFMPEG_NOT_CHECKED = 'FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.'
-CAPABILITIES_TITLE = 'Installed FFmpeg capabilities'
+CAPABILITIES_TITLE = 'What your FFmpeg can do'
+CAPABILITIES_NOTE = 'Every format this computer’s FFmpeg can write and read. Only needed for the Advanced choice.'
 CAPABILITIES_AGAIN_TIP = 'Use after changing the program paths in Settings.'
-CAPS_ENCODERS = 'Audio encoders'
+CAPS_ENCODERS = 'Audio encoders (what it can write)'
 CAPS_CONTAINERS = 'File containers (not every one accepts every codec)'
-CAPS_DECODERS = 'Installed decoders'
+CAPS_DECODERS = 'Audio decoders (what it can read)'
 
 # ----- adding files -----
 JOB_INSPECT = Plural('Inspect {count} item', 'Inspect {count} items')
 INSPECTED = 'Inspected {done} of {total}'
 ADDED_FILES = Plural('Added {count} file', 'Added {count} files')
 IN_LIST = ' {count} in the list.'
-SKIPPED_TITLE = 'Skipped files'
 NO_AUDIO = '{name} has no audio stream.'
 SKIP_NOT_FOUND = '{name} (not found)'
 

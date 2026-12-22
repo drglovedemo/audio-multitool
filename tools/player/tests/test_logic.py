@@ -9,7 +9,7 @@ from app import registry
 from conftest import make_tone
 from core.errors import MediaError
 from tools.player import logic
-from tools.player.logic import REPEAT_ALL, REPEAT_ONE, PlayerTrack, Queue, load_track
+from tools.player.logic import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE, PlayerTrack, Queue, load_track
 
 
 def songs(n):
@@ -373,3 +373,53 @@ def test_songs_of_a_selection_arriving_late_join_it_in_order_without_moving_anyt
     assert q.current is first[0]
     q.add_to_group(first + late, [], key=lambda t: t.title)       # nothing new: nothing changes
     assert [t.title for t in q.tracks] == names
+
+
+# --- Play after the list has ended (v.8.10.0) ---
+
+def ended(count=3, **modes):
+    queue = Queue(random.Random(5))
+    queue.add(songs(count))
+    queue.set_repeat(modes.get('repeat', REPEAT_OFF))
+    queue.set_shuffle(modes.get('shuffle', False))
+    queue.select(0)
+    while queue.song_ended() is not None:
+        pass
+    assert queue.finished
+    return queue
+
+
+@pytest.mark.parametrize('shuffle', (False, True))
+def test_play_after_the_end_starts_the_songs_added_since(shuffle):
+    queue = ended(shuffle=shuffle)
+    new = songs(1)
+    queue.add(new)
+    queue.resume()
+    assert queue.current is new[0] and not queue.finished
+    assert queue.song_ended() is None
+
+
+@pytest.mark.parametrize('shuffle', (False, True))
+def test_play_after_the_end_with_nothing_new_plays_the_list_again(shuffle):
+    queue = ended(5, shuffle=shuffle)
+    last = queue.current
+    queue.resume()
+    assert queue.current is queue.play_order()[0] and queue.current is not last
+    heard = [queue.current]
+    while queue.song_ended() is not None:
+        heard.append(queue.current)
+    assert {id(t) for t in heard} == {id(t) for t in queue.tracks} and len(heard) == 5
+
+
+def test_a_pick_after_the_end_is_what_play_resumes():
+    queue = ended()
+    queue.select(1)
+    assert queue.resume() == 1 and queue.current is queue.tracks[1]
+
+
+def test_play_after_the_last_song_was_removed_starts_the_list_again():
+    queue = ended()
+    assert queue.remove([2]) and queue.current is None
+    assert queue.resume() == 0
+    queue.remove([0, 1])
+    assert queue.resume() is None

@@ -12,13 +12,17 @@ No Qt here, and nothing slow: this is used while the window starts.
 from __future__ import annotations
 
 import os
+import re
+from datetime import date
 from pathlib import Path
 
-from . import settings, system
+from . import settings, system, texts
 
 # Every program the app needs. ffmpeg and ffprobe do the audio work, yt-dlp downloads, deno helps yt-dlp with YouTube.
 NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')
 FOLDER_NAME = 'programs'
+OLD_DAYS = 60                   # a yt-dlp this old is worth updating: sites change, and an old one stops working
+SEEN = 'program_versions'       # settings.json: the versions last seen (``note_version``)
 
 
 def folder() -> Path:
@@ -58,3 +62,59 @@ def find(name: str) -> str | None:
 def missing(names=NEEDED) -> list[str]:
     """The needed programs that are not found anywhere, in the order of ``NEEDED``."""
     return [name for name in names if find(name) is None]
+
+
+# ---------- how old a program is (v.8.10.0; yt-dlp's version is its release date) ----------
+
+def age_days(version: str | None, today: date | None = None) -> int | None:
+    """How many days ago a version named after its date ("2026.08.01") came out; None for any other version."""
+    found = re.match(r'(\d{4})\.(\d{1,2})\.(\d{1,2})(?!\d)', version or '')
+    if not found:
+        return None
+    try:
+        released = date(*map(int, found.groups()))
+    except ValueError:
+        return None
+    return max(0, ((today or date.today()) - released).days)
+
+
+def age_text(days: int) -> str:
+    """An age in words: "5 days old", "3 weeks old", "4 months old"."""
+    if days < 1:
+        return texts.AGE_TODAY
+    if days < 14:
+        return texts.AGE_DAYS.format(count=days)
+    if days < 60:
+        return texts.AGE_WEEKS.format(count=days // 7)
+    if days < 730:
+        return texts.AGE_MONTHS.format(count=round(days / 30.44))
+    return texts.AGE_YEARS.format(count=days // 365)
+
+
+def _file_now(name: str) -> dict | None:
+    """Which file a program is right now, to notice that another copy (or an update) took its place."""
+    path = find(name)
+    try:
+        info = os.stat(path) if path else None
+    except OSError:
+        info = None
+    return info and {'path': path, 'changed': info.st_mtime_ns, 'size': info.st_size}
+
+
+def note_version(name: str, version: str) -> None:
+    """Remember a version a program just gave (``core.proc.version``), for ``seen_version``. Written only when it
+    changed. Call it on the window's thread, like every change of a setting."""
+    now = _file_now(name)
+    seen = settings.current().get(SEEN) or {}
+    if now is not None and seen.get(name) != (entry := {**now, 'version': version}):
+        settings.current().set(SEEN, {**seen, name: entry})
+
+
+def seen_version(name: str) -> str | None:
+    """The version noted for the copy in use, or None when none was noted since that file last changed. Fast: the
+    program is not started, so a page may ask this on the window's thread."""
+    seen = (settings.current().get(SEEN) or {}).get(name)
+    now = _file_now(name)
+    if not isinstance(seen, dict) or now is None or any(seen.get(key) != value for key, value in now.items()):
+        return None
+    return seen.get('version')
