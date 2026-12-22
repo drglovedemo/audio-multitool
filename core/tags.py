@@ -12,6 +12,7 @@ callers copy the source into a workspace first, then edit the copy.
 from __future__ import annotations
 
 import base64
+import functools
 import os
 import re
 import struct
@@ -21,7 +22,8 @@ from pathlib import Path
 import mutagen
 from mutagen import aac, aiff, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
 
-from .errors import TagError
+from . import texts
+from .errors import MultitoolError, TagError, file_problem
 from .safety import OutputGuard
 
 FIELDS = [
@@ -143,14 +145,31 @@ def join_number(number: int, total: int) -> str:
     return f'{number}/{total}' if total else str(number)
 
 
+def _damage_explained(read):
+    """A damaged file makes mutagen raise anything (KeyError, struct.error…): it becomes a TagError naming the file, so
+    one bad file never stops a whole folder (v.8.10.0)."""
+    @functools.wraps(read)
+    def wrapped(path, *args, **kwargs):
+        try:
+            return read(path, *args, **kwargs)
+        except MultitoolError:
+            raise
+        except Exception as error:
+            problem = file_problem(error) if isinstance(error, OSError) else None
+            raise problem or TagError(texts.TAGS_UNREADABLE.format(
+                name=Path(path).name, reason=f'{type(error).__name__}: {error}')) from error
+    return wrapped
+
+
+@_damage_explained
 def _open(path: Path):
     try:
         # Raw AAC with an ID3 tag in front would be mistaken for MP3 by auto-detection.
         audio = aac.AAC(path) if path.suffix.lower() == '.aac' else mutagen.File(path)
     except mutagen.MutagenError as error:
-        raise TagError(f'Cannot read tags of {path.name}: {error}') from error
+        raise TagError(texts.TAGS_UNREADABLE.format(name=path.name, reason=error)) from error
     if audio is None:
-        raise TagError(f'{path.name} is not a supported audio file.')
+        raise TagError(texts.TAGS_NOT_AUDIO.format(name=path.name))
     return audio
 
 
@@ -375,6 +394,7 @@ def _read_asf(tags, fields):
     return len(tags.get('WM/Picture', []))
 
 
+@_damage_explained
 def read_tags(path) -> TagInfo:
     path = Path(path)
     audio = _open(path)
@@ -408,6 +428,7 @@ def read_tags(path) -> TagInfo:
     )
 
 
+@_damage_explained
 def read_cover(path) -> tuple[bytes, str] | None:
     """The front cover (or the first picture) as (image bytes, mime type)."""
     path = Path(path)
@@ -498,6 +519,7 @@ def _other_name(key: str) -> str | None:
     return _OTHER_NAMES.get(lower, key)
 
 
+@_damage_explained
 def other_tags(path) -> list[str]:
     """Friendly names of the tags in a file that the app doesn't edit or export (lyrics, composer,
     ReplayGain…), each once, in alphabetical order. The ten FIELDS and the cover are not listed."""

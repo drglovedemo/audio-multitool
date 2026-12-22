@@ -133,6 +133,10 @@ ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what t
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
+# ----- tags (core/tags.py): messages that reach Library & Tags and Download -----
+TAGS_UNREADABLE = 'Cannot read tags of {name}: {reason}'
+TAGS_NOT_AUDIO = '{name} is not a supported audio file.'
+
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',
               'Cancelled': 'Cancelled'}             # a job's state is kept in English; these are the shown words
