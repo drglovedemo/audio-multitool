@@ -18,6 +18,7 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.intake import not_added, show_skipped
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
@@ -559,6 +560,7 @@ class AnalyzerTab(QWidget):
         queue = QAction(texts.ADD_TO_QUEUE, menu)
         queue.triggered.connect(lambda: self.play_selected(False))
         menu.addAction(queue)
+        add_send_menu(menu, self.ctx.bus, 'analyzer', self.send_selected)
         if not isinstance(hit, GroupItem):
             menu.addSeparator()
             menu.addAction(self._mix_action(hit.payload, menu))
@@ -607,6 +609,10 @@ class AnalyzerTab(QWidget):
             return
         paths = [self.entries[i].path for i in ids]
         self.status.setText(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+
+    def send_selected(self, target: str):
+        """Hand the selected songs to another tool (after Save to tags: the saved copies)."""
+        self.status.setText(send_files(self.ctx.bus, target, [self.entries[i].path for i in self._selected_ids()]))
 
     def _reveal(self, song, _column=0):
         if not isinstance(song, GroupItem):         # a folder row opens and closes

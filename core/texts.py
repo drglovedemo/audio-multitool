@@ -132,6 +132,12 @@ INTAKE_SKIPPED_TITLE = 'Skipped files'
 INTAKE_SKIPPED = Plural('Skipped {count} file:\n\n{listing}', 'Skipped {count} files:\n\n{listing}')
 INTAKE_MORE = '\n…and {count} more'
 
+# ----- core.sendto: "Send to ▸" in the lists' right-click menus -----
+SEND_TO = 'Send to'
+SEND_TARGETS = {'analyzer': 'BPM & Key', 'converter': 'Convert', 'library': 'Library & Tags'}
+SEND_SENT = Plural('Sent {count} file to {tool}.', 'Sent {count} files to {tool}.')
+SEND_NOTHING = 'There is nothing to send.'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
 PLAYLIST_NAME = 'Playlist'

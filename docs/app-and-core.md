@@ -749,6 +749,12 @@ now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player t
 (moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
 switching pages. Tools never import the Player; only the Bus connects them.
 
+### `core/sendto.py` (v.8.10.0): "Send to ▸" in the lists' right-click menus
+`add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`
+and without a tool that did not load: `bus.offers` = `window.takes_files`, which builds no waiting page) and calls
+`send(target)`. The page picks its files and answers with `send_files(bus, target, paths)`: the sentence for its status line
+(sent, the busy tool's answer, files not found). In BPM & Key (selected songs) and Convert (finished files of the selected rows).
+
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),

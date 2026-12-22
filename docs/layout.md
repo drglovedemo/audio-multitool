@@ -89,6 +89,7 @@ audio-multitool/
 │   ├── intake.py            Messages around adding files: cancelled, failed, files left out
 │   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
+│   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
 │   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)

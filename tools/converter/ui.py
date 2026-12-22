@@ -20,6 +20,7 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.intake import not_added, show_skipped
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
                           button, confirm, divider, fade_new_rows, footer, label, open_folder, page, set_role,
@@ -604,6 +605,7 @@ class ConverterTab(QWidget):
             queue = QAction(texts.ADD_TO_QUEUE, menu)
             queue.triggered.connect(lambda: self.play_outputs(False))
             menu.addAction(queue)
+            add_send_menu(menu, self.ctx.bus, 'converter', self.send_selected)
         if not isinstance(hit, GroupItem):
             add_details_action(menu, lambda: self.show_row_details(hit))
         if not menu.isEmpty():
@@ -630,6 +632,11 @@ class ConverterTab(QWidget):
             self._say(texts.NOTHING_TO_PLAY)
             return
         self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+
+    def send_selected(self, target: str):
+        """Hand the finished files of the selected rows to another tool."""
+        rows = [self.items[row] for row in self._selected_rows()]
+        self._say(send_files(self.ctx.bus, target, [item.output for item in rows if item.output]))
 
     def _reveal(self, song, _column=0):
         if isinstance(song, GroupItem):

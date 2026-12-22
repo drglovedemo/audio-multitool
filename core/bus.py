@@ -18,6 +18,8 @@ class Bus(QObject):
         # The window's ``route_files(target, paths)``: hands the files to the tool and returns None when it took them,
         # or the tool's plain reason why not (it is busy). Without a window (tests) every send counts as taken.
         self.receiver = None
+        # The window's answer to "is this tool there to send files to?" (it does not build a page that waits).
+        self.offers = lambda target: True
 
     def send(self, target: str, paths, *, show: bool = True) -> str | None:
         """Hand files to another tool ("Send to …"). Returns None when the tool took them (and then switches to it if
@@ -74,12 +76,17 @@ def intake_note(added: int, already: int, skipped: int, *, what: str = 'file') -
     return texts.NOTHING_FOUND
 
 
+def missing_note(missing) -> str:
+    """Which files could not be found ('' for none)."""
+    names = ', '.join(os.path.basename(str(p).rstrip('/\\')) for p in missing[:3])
+    return (texts.PLAY_MISSING_MORE if len(missing) > 3 else texts.PLAY_MISSING).format(names=names) if missing else ''
+
+
 def play_note(paths, missing, *, now: bool = True) -> str:
     """The plain sentence a tool shows after Play / Add to queue: what was sent, and which files
     could not be (moved or deleted)."""
     count = len(paths) - len(missing)
-    names = ', '.join(os.path.basename(str(p).rstrip('/\\')) for p in missing[:3])
-    lost = (texts.PLAY_MISSING_MORE if len(missing) > 3 else texts.PLAY_MISSING).format(names=names) if missing else ''
+    lost = missing_note(missing)
     if count <= 0:
         return lost or texts.PLAY_NOTHING
     sent = (texts.PLAY_SENT if now else texts.PLAY_ADDED).format(count=count)

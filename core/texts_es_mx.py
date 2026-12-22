@@ -131,6 +131,12 @@ INTAKE_SKIPPED_TITLE = 'Archivos omitidos'
 INTAKE_SKIPPED = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
 INTAKE_MORE = '\n…y {count} más'
 
+# ----- core.sendto -----
+SEND_TO = 'Enviar a'
+SEND_TARGETS = {'analyzer': 'BPM y tonalidad', 'converter': 'Convertir', 'library': 'Biblioteca y etiquetas'}
+SEND_SENT = Plural('Se envió {count} archivo a {tool}.', 'Se enviaron {count} archivos a {tool}.')
+SEND_NOTHING = 'No hay nada que enviar.'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (no encontrado)'
 PLAYLIST_NAME = 'Lista'
