@@ -481,6 +481,14 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   - **A list that cannot be read** (locked, a drive hiccup; v.8.10.0) is tried again for `LIST_WAIT` (1.5 s), then it is a
     `FileProblem`: never taken for empty, never cached, never saved over. Only a missing file is an empty list.
     `entries()` (Settings) does not wait or fail: it shows what was last read and says so in the log.
+  - **Changing the list** (`_change_list` → `_save_list`, v.8.10.0): one copy of the app at a time (`.multitool-manifest.lock`,
+    a system lock that ends with the program), read again, changed, written to a temp file with its own name, flushed to the
+    drive and swapped in with one `os.replace`; if an older copy without the lock saved meanwhile, it starts over. The file it
+    is about is already in place by then, so this never fails: a change that cannot be saved (list locked, drive full) counts
+    at once, goes into `.multitool-manifest.waiting-<id>.json` and joins the list with the next save, by any copy. After one
+    wait in vain the next ones are short (`LIST_TROUBLE`). A newer entry in the list is never replaced by a set-aside one,
+    and a file is only taken off the list when it is gone. `finalize` and `replace_own` hash the temp file before publishing.
+  - Only a **damaged list that cannot be backed up** still stops a save, and before the file is published.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
