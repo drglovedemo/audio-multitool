@@ -243,7 +243,8 @@ class DownloaderTab(QWidget):
         self.table.setItemDelegateForColumn(PROGRESS_COLUMN, self.progress_delegate)
         self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
         self.table.setItemDelegateForColumn(0, columns.TitleDelegate(self.table))
-        columns.FitColumns(self.table, button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
+        self.columns = columns.list_columns(self.table, column_names(),
+                                            button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

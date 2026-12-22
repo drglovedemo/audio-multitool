@@ -85,7 +85,8 @@ class ConverterTab(QWidget):
         self.table.setItemDelegateForColumn(STATUS, StatusDelegate(self.table))    # each row's own bar, with its words
         fade_new_rows(self.table)                                                         # added files fade in
         self.columns = Columns(self.table, list(texts.COLUMNS), widths={1: 260, STATUS: 240}, identity=(0,),
-                               key=('converter', 'hidden_columns'), keys=COLUMN_KEYS)      # Status: room for its text and bar
+                               weights={0: 1.2, STATUS: 1}, key=('converter', 'hidden_columns'),
+                               keys=COLUMN_KEYS)            # Status: room for its text and bar
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.itemDoubleClicked.connect(self._reveal)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)

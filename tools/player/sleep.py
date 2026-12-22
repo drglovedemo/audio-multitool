@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, QTimer
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QMenu
 
-from core.widgets import button, set_icon
+from core.widgets import button, set_icon, set_words
 
 from . import texts
 
@@ -113,5 +113,5 @@ class SleepTimer(QObject):
             words = (texts.SLEEP_SHOWN_SONG if self.after_song
                      else texts.SLEEP_SHOWN.format(count=max(1, math.ceil((self._ends - self.clock()) / 60))))
             if words != self.button.text():
-                self.button.setText(words)
+                set_words(self.button, words)
                 self.button.setAccessibleName(f'{words}. {texts.SLEEP_CANCEL_TIP}')

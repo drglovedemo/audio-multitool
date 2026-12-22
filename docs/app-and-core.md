@@ -797,7 +797,13 @@ selected songs; in Download and Convert: the finished files of the selected rows
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),
 `confirm` / `info` / `error` message boxes,
-`style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
+`style_table` (also styles trees with `RowDelegate`; gives the list a new header, so call it before setting up columns),
+v.8.10.0: **`ListHeader`** (that header: its words stand on the right over columns of right-aligned numbers, named by
+`Columns(right=…)` or noticed at the first row), `CELL_PAD` (`core/style.py` draws every list cell's words 8 px in from
+both sides, under the header's; a delegate that places something by itself must count it in, as `tools/player/levels.py`
+does), `status_width(view, words)` (a Status column's width for the longest of its words), `BOX_SIGNS` (the app's signs on
+every `QMessageBox`, also handed out by `core/style.py`) and `box_icon`, `confirm(…, yes='Change 2 files', no='')` (a key
+named after what it does), `ICON_GAP` (room between a button's icon and its words); `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
 v.8.2.0: **`fade_new_rows(view)`** (one `RowFadeIn` per list, found by its object name): on the model's `rowsInserted`
 it follows up to `ROW_FADE_MAX` (60) new rows as `QPersistentModelIndex`es and runs `motion.tween(fade, 'rows', …,
@@ -843,6 +849,17 @@ wait, "“song.mp3” was moved or deleted…", with **Open containing folder** 
 tool that wants a standard output folder opened even while it is empty asks for `guard.folder(...)`, which the guard makes
 inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
 `open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
+
+### `core/columns.py`
+`Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start
+widths, and who gets the spare width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no
+Qt; a column never gets less than its width in `widths`, an identifying one never less than `min_identity`), again at every
+change of the list's width or look; a width may be a function (`status_width(…)`, a Play button's size) when it depends on
+the skin's letters. A width the person drags is theirs (`own`) while the other columns go on sharing. `aside={column: px}`:
+hidden while the list is narrower, unless asked for in the menu. `sorts=True`: the sorted column is remembered; the page
+sorts rows it adds itself (`LibraryTab._loaded`). `added`: columns new in a version stay hidden for someone who chose
+before. Remembered in the tool's settings section: `hidden_columns`, `column_widths` (`{name: px}`), `kept_columns`,
+`sorted_by` (`{column, down}`); damaged values are ignored; "Reset columns" forgets all four.
 
 ### `core/details.py` (V4.1, UX-09)
 `DetailsDialog(parent, title, summary, details, action)`: a one-line summary, the full text in a read-only box that can be

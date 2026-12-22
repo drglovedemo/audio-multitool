@@ -208,7 +208,8 @@ a Mac, where macOS may ask for permission each time) and leaves taking it to Pas
 And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
 ETA, File, and an unlabelled Play-button column) where each link is a bold row and its songs stand under it in the playlist's order
 (`rows.RowMap` keeps title cells, not row numbers, so rows can be put in between; v.8.10.0). A link with one song is one row
-(`single`). `columns.FitColumns` shares out the width: under 900 px Speed and File are hidden, so the title keeps its room.
+(`single`). `columns.list_columns` sets up `core.columns.Columns`:
+under 900 px Speed and File step aside, so the title keeps its room; widths and hidden columns are remembered.
 Updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).

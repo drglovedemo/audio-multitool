@@ -39,5 +39,5 @@ def test_the_sheets_use_the_theme_values():
 
 
 def test_the_body_font_is_still_the_apps_font():
-    assert theme.FONT == "font-family: 'Schibsted Grotesk'; "
+    assert theme.FONT.startswith("font-family: 'Schibsted Grotesk'")      # then the system's, for other scripts
     assert theme.FONT in theme.build_qss(theme.PALETTE)

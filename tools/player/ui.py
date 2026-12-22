@@ -26,8 +26,8 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
-from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon, set_role,
-                          shortcut_text, show_file)
+from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon,
+                          set_role, set_words, shortcut_text, show_file)
 
 from . import logic, look, mediakeys
 from . import mini_texts, texts
@@ -332,8 +332,8 @@ class PlayerTab(QWidget):
 
         # the list
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 200, ALBUM: 220, LENGTH: 80}, identity=(TITLE,),
-                               fill=ALBUM,
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: 80},
+                               identity=(TITLE,), weights={TITLE: 2, ARTIST: 1, ALBUM: 1}, right=(LENGTH,), fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
         self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))
@@ -1149,7 +1149,7 @@ class PlayerTab(QWidget):
             shown, words = texts.OUTPUT_MISSING.format(name=name), texts.OUTPUT_MISSING.format(name=short)
         else:
             shown, words = name, short
-        self.output_button.setText(words.replace('&', '&&'))          # "&" is not a shortcut key
+        set_words(self.output_button, words.replace('&', '&&'))         # "&" is not a shortcut key
         self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
         self.output_button.setAccessibleName(f'{texts.OUTPUT_NAME}: {shown}')
 

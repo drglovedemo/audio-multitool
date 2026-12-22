@@ -152,9 +152,9 @@ class AnalyzerTab(QWidget):
 
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
         self.table.setSortingEnabled(True)
-        self.table.header().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)   # added order until a click
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={BPM: 90, KEY: 120, CAMELOT: 90, NOTES: 220},
-                               identity=(FILE,), key=('analyzer', 'hidden_columns'), keys=COLUMN_KEYS)
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={BPM: 70, KEY: 100, CAMELOT: 84, NOTES: 190},
+                               identity=(FILE,), weights={FILE: 1.5, NOTES: 1}, right=(BPM,), sorts=True,
+                               key=('analyzer', 'hidden_columns'), keys=COLUMN_KEYS)        # (added order until a click)
         self.table.setItemDelegateForColumn(FILE, ElideMiddleDelegate(self.table))   # long names: …middle…
         self.table.setItemDelegateForColumn(CAMELOT, CamelotDelegate(self.table))    # codes as small square chips
         fade_new_rows(self.table)                                                 # added songs fade in

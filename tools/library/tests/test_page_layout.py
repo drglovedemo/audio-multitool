@@ -176,3 +176,16 @@ def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):
     qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
     assert began and all(began)
     qtbot.waitUntil(lambda: fade._veil is None)                 # 200 ms later nothing is left
+
+
+def test_a_remembered_sorting_also_sorts_the_songs_added_next_time(qtbot, loaded, sources):
+    """The arrow must never stand over an unsorted list (CROSS-5)."""
+    file = loaded.columns.keys.index('File')
+    loaded.view.header().setSortIndicator(file, Qt.SortOrder.DescendingOrder)       # (what a click does)
+    again = ui.LibraryTab(loaded.ctx)                       # the next start
+    qtbot.addWidget(again)
+    again.show()
+    assert again.view.header().sortIndicatorSection() == file
+    again.load([sources / 'tone.flac', sources / 'tone.m4a', sources / 'tone.mp3'])
+    qtbot.waitUntil(lambda: not again.busy(), timeout=20000)
+    assert [track.path.name for track in again.model.tracks] == ['tone.mp3', 'tone.m4a', 'tone.flac']

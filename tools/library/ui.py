@@ -29,7 +29,7 @@ from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label,
-                          page, row_line, set_icon, set_role, shortcut_text, show_file, style_table)
+                          page, row_line, set_icon, set_role, shortcut_text, show_file, status_width, style_table)
 
 from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -56,6 +56,7 @@ ADDED_COLUMNS = {'bpm', 'key'}       # new in v.8.10.0: hidden also for someone 
 PAGE_MARGINS = 56           # px: the page's left + right margins (28 + 28)
 MIN_IDENTITY = 110          # px: Title, Artist, Album and Album Artist start at least this wide
 IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
+WEIGHTS = {'file': 1.2, 'title': 1.5, 'artist': 1, 'album': 1, 'album_artist': 1, 'genre': 0.6}     # by these shares
 RIGHT_ALIGNED = {'track', 'disc', 'date', 'bpm'}                        # numbers line up on the right (UX-12)
 # The editor's text boxes, in reading order (two to a row; Track, Disc and Year share one row's cell).
 FIELD_ORDER = ('title', 'artist', 'album', 'album_artist', 'track', 'disc', 'date', 'genre', 'comment', 'bpm', 'key')
@@ -280,7 +281,8 @@ class TrackModel(QAbstractItemModel):
             return self._group_data(node, key, role)
         track = node
         if role == Qt.ItemDataRole.DisplayRole:
-            return self.text(track, key)
+            text = self.text(track, key)
+            return logic.year_of(text) if key == 'date' else text       # (the whole date: tooltip and editor)
         if role == Qt.ItemDataRole.ToolTipRole:
             if key == 'file':
                 return str(track.path)
@@ -924,12 +926,14 @@ class LibraryTab(QWidget):
         # show or hide columns; the choice is remembered.
         self.columns = Columns(self.view, [column_name(key) for key, _name, _w in COLUMNS],
                                keys=[name for _key, name, _w in COLUMNS],
-                               widths={c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                               widths={**{c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
+                                       STATUS_COLUMN: self._status_width},
+                               weights={c: WEIGHTS[k] for c, (k, _n, _w) in enumerate(COLUMNS) if k in WEIGHTS},
+                               right=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in RIGHT_ALIGNED], sorts=True,
                                identity=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in IDENTITY_COLUMNS],
                                hidden=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in HIDDEN_COLUMNS],
                                added=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in ADDED_COLUMNS],
                                key=('library', 'hidden_columns'), min_identity=MIN_IDENTITY)
-        header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self._selected: list[logic.Track] | None = None     # ``selected()``'s answer, until something moves
         for signal in (self.view.selectionModel().selectionChanged, self.model.modelReset, self.model.reordered,
@@ -1380,6 +1384,8 @@ class LibraryTab(QWidget):
         for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
+        header = self.view.header()                 # the list may be sorted by a column (also from the last time)
+        self.model.sort(header.sortIndicatorSection(), header.sortIndicatorOrder())
         self.update_counts()
         self.status.setText(intake_note(len(tracks), already, len(skipped), what='song'))
         wanted, self._select_after = getattr(self, '_select_after', set()), set()
@@ -1469,6 +1475,9 @@ class LibraryTab(QWidget):
         self._edits_changed()
         self.update_editor()
         self.status.setText(texts.CLEARED)
+
+    def _status_width(self) -> int:
+        return status_width(self.view, (texts.STATUS_SAVED, texts.STATUS_UNSAVED, texts.STATUS_FAILED))
 
     # ----- ordering -----
     def sort_by_album(self):

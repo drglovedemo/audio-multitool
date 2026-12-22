@@ -71,7 +71,9 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   (`primary`, black), normal (panel), quiet (`ghost`, `icon`); disabled = flat grey, never dashed. Controls 28 px,
   radius 4 px (2 px small parts), 1 px lines, 2 px teal focus ring; no shadows, gradients or glow.
 - **Fonts** ship with the app (`assets/fonts`, loaded by `core/fonts.py` before the style sheet): Schibsted Grotesk,
-  Doto (display strips only), Red Hat Mono (times). **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
+  Doto (display strips only), Red Hat Mono (times). Letters they lack (Japanese, Chinese, Korean, Arabic, Hebrew, Thai,
+  Greek, Cyrillic, emoji) come from the system fonts listed in `core/fonts.py` `FALLBACKS` (v.8.10.0): name a font through
+  `fonts.families()` or `fonts.css()`, never alone, or Windows draws them with a jagged old one. **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
   the same on Windows and macOS.
 - **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
   disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).

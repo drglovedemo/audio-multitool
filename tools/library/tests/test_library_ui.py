@@ -69,7 +69,7 @@ def test_load_edit_and_save_copies(qtbot, tab, sources):
     tab.explicit_box.setCurrentText('Explicit')
     tab.explicit_chosen(0)
     assert [t.current['explicit'] for t in tab.model.tracks] == ['Explicit', 'Explicit', '']
-    [preset] = [a for a in tab.genre_presets.menu.actions() if a.text() == logic.GENRES[2]]
+    [preset] = [a for a in tab.genre_presets.menu.actions() if a.text().replace('&&', '&') == logic.GENRES[2]]
     preset.trigger()                                        # picked from the small list beside Genre
     assert {t.current['genre'] for t in tab.model.tracks} == {logic.GENRES[2]}
     assert '3 unsaved' in tab.counts.text()

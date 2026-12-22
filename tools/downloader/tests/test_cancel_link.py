@@ -47,7 +47,8 @@ def test_one_link_is_cancelled_and_the_others_go_on(qtbot, tab):     # noqa: F81
     assert tab.table.item(1, 1).text() == texts.STATUS_CANCELLED and tab.unfinished_links == {1}
     tab.cancel_link(0)                                              # running: the next one gets its place
     qtbot.waitUntil(lambda: len(tab.asked) == 2, timeout=5000)
-    assert tab.running and tab.table.item(0, 1).text() == texts.STATUS_CANCELLED
+    qtbot.waitUntil(lambda: tab.table.item(0, 1).text() == texts.STATUS_CANCELLED, timeout=5000)
+    assert tab.running
     add(tab, B)                                                     # wanted after all
     assert tab.table.rowCount() == 4
     finish(qtbot, tab)

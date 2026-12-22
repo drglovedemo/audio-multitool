@@ -141,8 +141,9 @@ _ALIASES = {'BACK': 'background', 'PANEL': 'surface', 'INPUT': 'field', 'BORDER'
 # never ``from core.theme import RADIUS``.
 _FROM_SKIN = {'RADIUS': lambda s: s.radius, 'RADIUS_SMALL': lambda s: s.radius_small,
               'RADIUS_PANEL': lambda s: s.radius_panel, 'RADIUS_SWITCH': lambda s: s.radius_switch,
-              'FONT_FAMILY': lambda s: f"'{s.ui}'", 'FONT': lambda s: f"font-family: '{s.ui}'; ",
-              'MONO': lambda s: f"'{s.mono}', Menlo, Consolas, monospace", 'DISPLAY': lambda s: f"'{s.display}'",
+              'FONT_FAMILY': lambda s: fonts.css(s.ui), 'FONT': lambda s: f"font-family: {fonts.css(s.ui)}; ",
+              'MONO': lambda s: fonts.css(s.mono, 'Menlo', 'Consolas') + ', monospace',
+              'DISPLAY': lambda s: fonts.css(s.display),
               'DISPLAY_WEIGHT': lambda s: s.display_weight}
 
 
@@ -264,13 +265,21 @@ QLineEdit, QPlainTextEdit, QTextEdit {{ placeholder-text-color: {p['faint']}; }}
 """
 
 
+def row_keys(row_trim: int) -> str:
+    """Keys inside list rows (Download's Play) in a skin with lower rows: lower too, so they stay inside their row."""
+    if not row_trim:
+        return ''
+    return ('QTableView QPushButton, QTableView QPushButton:hover { min-height: 14px; padding: 2px 12px; }\n'
+            'QTableView QPushButton:focus { min-height: 14px; padding: 1px 11px; }\n')
+
+
 def app_font() -> QFont:
     """The body font of every widget: Schibsted Grotesk, BODY_SIZE (scaled on a Mac like the sheet's sizes).
 
     Set on the application by ``apply`` (v.8.6.1), not in the style sheet: a font in the sheet's ``*`` rule made Qt set
     and announce the font of every widget again at each restyle (3,000 font changes while the window was built, and
     ~16,000 at a light/dark switch). The sheet's own font rules (titles, the display strips...) still start from it."""
-    font = QFont(skin().ui)
+    font = QFont(fonts.families(skin().ui))          # with the system's fonts for Japanese, Arabic, emoji...
     font.setPointSizeF(float(scale_points(BODY_SIZE)[:-2]))
     return font
 
@@ -323,7 +332,8 @@ QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
    buttons) */
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: {r}px;
-    color: {p['text']}; padding: 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
+    color: {p['text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
+    /* little room on the right: "Biblioteca y etiquetas" in the open page's bolder letters just fits */
 QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
     font-weight: 600; }}
@@ -370,7 +380,7 @@ QPushButton[role="primary"] {{ background: {p['primary']}; color: {p['on_primary
 QPushButton[role="primary"]:hover {{ background: {p['primary_hover']}; border-color: {p['primary_hover']}; }}
 QPushButton[role="primary"]:pressed {{ background: {p['primary_pressed']}; border-color: {p['primary_pressed']}; }}
 QPushButton[role="ghost"], QPushButton[role="icon"] {{ background: transparent; border: 1px solid transparent;
-    color: {p['muted']}; }}
+    color: {p['muted']}; padding: 4px 10px; }}
 QPushButton[role="icon"] {{ padding: 4px 6px; }}
 QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']}; color: {p['text']}; }}
 QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['pressed']}; }}
@@ -448,7 +458,7 @@ QTableView, QTreeView, QListView {{ color: {p['list_text']}; background: {p['lis
     border: 1px solid {p['border']}; border-radius: {panel}px;
     gridline-color: {p['line']}; selection-background-color: {p['selection']}; selection-color: {p['text']};
     alternate-background-color: {p['stripe']}; outline: 0; }}
-QHeaderView {{ background: {p['surface']}; border: none; border-top-left-radius: {inner}px;
+{row_keys(look.row_trim)}QHeaderView {{ background: {p['surface']}; border: none; border-top-left-radius: {inner}px;
     border-top-right-radius: {inner}px; }}
 QHeaderView::section {{ background: {p['surface']}; color: {p['text']}; border: none;
     border-bottom: 1px solid {p['border']}; border-right: 1px solid {p['line']}; padding: 5px 8px; font-weight: 600;
@@ -482,13 +492,13 @@ QTabBar::tab:hover {{ color: {p['text']}; }}
 
 /* keyboard focus: a 2 px teal ring. The padding shrinks by 1 px so nothing moves. Buttons only take focus with the
    Tab key (core.widgets.tab_focus), so the ring never lingers after a mouse click. */
-QPushButton:focus, QPushButton[role="ghost"]:focus, QPushButton[role="danger"]:focus {{
-    border: 2px solid {p['teal']}; padding: 3px 11px; }}
+QPushButton:focus, QPushButton[role="danger"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 11px; }}
+QPushButton[role="ghost"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 9px; }}
 QPushButton[role="primary"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
 QPushButton[role="icon"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
 QPushButton[role="segment"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
 QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px 3px 12px; }}
-QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 9px; }}
+QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 0 5px 9px; }}
 QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['teal']}; padding: 1px; }}
 QCheckBox:focus {{ border: 1px solid {p['teal']}; }}
 /* a split main button (widgets.SplitButton: Download + its menu): one key, a thin light line between the halves */
