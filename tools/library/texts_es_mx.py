@@ -163,6 +163,8 @@ CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (
                'una por una).')
 
 # ----- editing -----
+FIELD_REMOVED = Plural('{field}: se quitará de {count} canción cuando guardes.',
+                       '{field}: se quitará de {count} canciones cuando guardes.')
 NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.',
                   'Se numeraron {count} canciones. Guarda para escribir los números.')
 CLEAR_META_TITLE = 'Borrar metadatos'

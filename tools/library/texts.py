@@ -167,6 +167,8 @@ CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the t
                'that were added one by one).')
 
 # ----- editing -----
+FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.',
+                       '{field} will be removed from {count} songs when you save.')
 NUMBERED = Plural('Numbered {count} track. Save to write it.', 'Numbered {count} tracks. Save to write them.')
 CLEAR_META_TITLE = 'Clear all metadata'
 _CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '

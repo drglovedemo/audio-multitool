@@ -119,6 +119,28 @@ def test_a_mixed_field_is_empty_says_so_and_changes_nothing_until_typed_in(qtbot
     assert [t.current['artist'] for t in (first, second)] == ['', '']
 
 
+def test_undoing_a_stray_letter_in_a_mixed_box_never_removes_the_field(qtbot, tab, sources):
+    """v.8.10.0: Undo back to "Several values" gives every song its own value back; emptying the box still removes the
+    tag, and the status line says from how many songs."""
+    load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac'])
+    first, second = tab.model.tracks
+    first.current['title'] = first.original['title'] = 'Another Title'
+    select(tab, [first, second])
+    box = tab.boxes['title']
+    qtbot.keyClicks(box, 'x')
+    assert [t.current['title'] for t in (first, second)] == ['x', 'x']
+    box.undo()                                          # the box's own Undo (also in its right-click menu)
+    assert [t.current['title'] for t in (first, second)] == ['Another Title', 'Fixture Title']
+    assert not first.changed and not second.changed and tab.keep_actions['title'].isHidden()
+
+    qtbot.keyClicks(box, 'x')
+    qtbot.keyClick(box, Qt.Key.Key_Backspace)           # typed and erased: removed on purpose, and said in words
+    assert [t.current['title'] for t in (first, second)] == ['', '']
+    assert tab.status.text() == 'Title will be removed from 2 songs when you save.'
+    qtbot.keyClicks(box, 'New')
+    assert tab.status.text() == ''                      # no longer true, so no longer said
+
+
 def test_revert_says_what_it_reverts(qtbot, tab):
     assert tab.revert_button.text() == 'Revert selected edits'
     assert 'all fields, the cover' in tab.revert_button.toolTip()

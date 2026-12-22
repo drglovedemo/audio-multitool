@@ -590,7 +590,9 @@ class LibraryTab(QWidget):
         self._busy = False
         self.loading = False          # True while the editor is filled from the selection
         self.snapshot: dict[int, dict] = {}
+        self.mixed: set[str] = set()  # the fields whose selected songs have different values
         self.boxes: dict[str, QLineEdit] = {}
+        self._removal_note = ''       # "Title will be removed from 200 songs", while the status line says it
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
         # they overlap (UX-11); the list keeps room for a few rows. The bottom strip (Play… Save all changes) stays put
@@ -1188,15 +1190,29 @@ class LibraryTab(QWidget):
         self.cover_caption.setText(caption)
 
     def field_edited(self, key: str, text: str):
-        """Typing sets this one field on every selected track (an emptied box removes the tag). Clicking into or
-        leaving a field changes nothing."""
+        """Typing sets this one field on every selected track (an emptied box removes the tag, and the status line
+        says so). Clicking into or leaving a field changes nothing."""
         if self.loading:
             return
-        logic.apply_edit(self.selected(), key, text, self.snapshot)
+        if key in self.mixed and not text and not self.boxes[key].isUndoAvailable():
+            self.keep_individual(key)       # Undo brought the box back to "Several values": that is not "remove them"
+            self._say_removal(key, [])
+            return
+        chosen = self.selected()
+        logic.apply_edit(chosen, key, text, self.snapshot)
         if key in self.mixed:
             self.keep_actions[key].setVisible(True)
         self.refresh()
-        self._mark_edited(self.selected())
+        self._mark_edited(chosen)
+        self._say_removal(key, [] if text else [t for t in chosen if t.original.get(key)])
+
+    def _say_removal(self, key: str, losing: list[logic.Track]):
+        """Say that an emptied box removes this tag from these songs; take the words back when it no longer does."""
+        if losing:
+            self._removal_note = texts.FIELD_REMOVED.format(field=texts.FIELD_LABELS[key], count=len(losing))
+            self.status.setText(self._removal_note)
+        elif self._removal_note and self.status.text() == self._removal_note:
+            self.status.setText('')
 
     def genre_preset(self, genre: str):
         """A genre picked from the presets list beside the Genre box."""
