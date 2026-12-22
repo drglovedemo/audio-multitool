@@ -68,7 +68,7 @@
   with `cdb` (`tests.yml` does both on GitHub). GitHub shows every such code as "exit code 1", Git Bash as 127.
 - **Announce a job before starting it** (v.8.10.0): `Installs.start` started the job and then emitted `changed`. A job that
   ended in between was never seen running, so Settings kept showing the old path (about 1 in 120 test runs).
-- **Python versions differ in start-up speed** (V7.15, owner's PC, fresh environments in the same folder): the source
+- **Python versions differ in start-up speed** (V7.15, a Windows PC, fresh environments in the same folder): the source
   version opened its window ~0.25 s faster on 3.15 than on 3.14; that decided the pin (`.python-version`). Measure with
   `packager/check.py --times 5` before changing it.
 - **Qt text sizes differ between Windows and Mac** (1 pt = 1/96 inch vs 1/72): the same style sheet
@@ -162,6 +162,6 @@
 - **Hidden screenshots still make sounds on Windows** (17 December 2026, speed round): `design/shots_qt.py` draws on the
   normal Windows platform (for real fonts), and there Qt's Windows plugin plays the Windows alert sound for every warning
   or information box a scene shows (`PlaySoundW` "SystemExclamation"/"SystemAsterisk") and for `QApplication.beep()`
-  (`MessageBeep`). Several sessions taking pictures at once made the owner's PC ding every few seconds.
+  (`MessageBeep`). Taking many pictures made the PC ding every few seconds.
   `design/silent.py` `mute()` swallows those two calls in that process only (`tests/test_silent_shots.py`). Any new tool
   that shows widgets on the real platform must call it before `QApplication`; tests use `offscreen`, which is silent.

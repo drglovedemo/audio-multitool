@@ -35,7 +35,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
 | Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |
-| Player sound output (`tools/player/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Owner's outputs: DT 900 PRO X headphones and a Behringer UMC202HD interface (phase 0 moved between them by ear). Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del MacBook Pro"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
+| Player sound output (`tools/player/output.py`, `QtBackend`) | Qt Multimedia over WASAPI. Whether unplugging headphones is an output change depends on the socket: a jack with plug detection can switch outputs, an audio interface's headphone socket does not (the interface stays the output). Expected, not yet checked: Explorer may refuse to delete a song while ffmpeg has it open | Qt Multimedia over CoreAudio. AirPods 48 kHz, built-in speakers 44.1 kHz, both float stereo; output names are in the system's language ("Altavoces del Mac"). A file deleted while it plays keeps playing to its end (the open file stays readable); the next Play or seek of it says it could not be found |
 
 **Mac setup:** `brew install python@3.15 ffmpeg yt-dlp deno`, `python3.15 -m venv .venv`,
 `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python -m app.shortcut --desktop`,
@@ -51,4 +51,4 @@ then Settings → Advanced → Run tests (steps are in README.md).
 - The `.app` is not signed or notarized; it is made on the machine it runs on, so macOS opens it.
   The Python path inside it is fixed when it is made.
 - Opening files from Finder (Open with, or dropped on the app icon) works since V5.1 (`app/single.py`). A packaged,
-  standalone Mac app is built by GitHub since V7.15 (`docs/packaging.md`); not yet tried on the owner's Mac.
+  standalone Mac app is built by GitHub since V7.15 (`docs/packaging.md`); not yet tried by hand.

@@ -40,7 +40,7 @@ Names are our own; no logo, artwork, skin file or picture of those programs is u
 Removing one: delete its file and its key in `NAMES`.
 
 ## Known and on purpose
-- `theme.finish` holds small repairs that only the new skins get; Hi-fi silver was left as the owner approved it. In silver the
+- `theme.finish` holds small repairs that only the new skins get; Hi-fi silver was left as it was. In silver the
   Audio | Video and − / + buttons are square although its rules ask for rounded ones (`pos` is a name Qt uses itself, so the
   rules never matched), the seek handle misses its top and bottom line, and hint words in empty boxes are paler than 4.5:1.
 - Silkscreen (Playlist 98's display) has no arrow sign and an unusual "&"; the arrow comes from another font.

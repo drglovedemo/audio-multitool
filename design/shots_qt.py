@@ -35,7 +35,7 @@ def main(argv=None) -> int:
     os.environ['AUDIO_MULTITOOL_CONFIG'] = str(temp / 'settings.json')
 
     from design import silent
-    silent.mute()   # scenes show warning boxes: no Windows alert sounds on the owner's PC (design/silent.py)
+    silent.mute()   # scenes show warning boxes: no Windows alert sounds on the PC (design/silent.py)
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv[:1])

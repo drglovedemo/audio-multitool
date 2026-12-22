@@ -683,7 +683,7 @@ class EmptyHint(QLabel):
 
 # ---------- new rows fade in (v.8.2.0) ----------
 
-ROW_FADE_MS = 200       # new list rows fade in (docs/redesign-plan.md, "Animations")
+ROW_FADE_MS = 200       # new list rows fade in (v.8.2.0)
 ROW_FADE_MAX = 60       # rows fading at once: more arriving together (a folder of hundreds) simply appear
 ROW_FADE_QUIET = 2.0    # seconds after the app started in which new rows simply appear (never at start-up)
 _STARTED = time.monotonic()

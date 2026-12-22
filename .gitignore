@@ -43,11 +43,11 @@ settings.json
 build/
 dist/
 
-# Local-only files: secrets, handoff notes, the owner's cloud rules script
+# Local-only files: secrets and private notes
 .env
 .env.*
 HANDOFF.md
 cloud-setup-script.sh
 
-# Agent worktrees (Claude Code)
+# Local work copies
 .claude/worktrees/

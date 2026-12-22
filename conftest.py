@@ -1,7 +1,7 @@
 """Shared test fixtures.
 
 Audio fixtures are generated with ffmpeg in a temporary folder. The user's own
-sample songs (audio-tagger-codex/test-samples) are only ever *copied* into a
+sample songs (a folder audio-multitool-samples beside the project) are only ever *copied* into a
 temporary folder. Tests never touch the real settings, library or output folder.
 """
 from __future__ import annotations
@@ -23,10 +23,10 @@ os.environ.setdefault('AUDIO_MULTITOOL_MOTION', 'off')
 
 ROOT = Path(__file__).resolve().parent
 # Stand-in programs (a few bytes named ffprobe.exe) are started by the pages' own checks: Windows must hand that error
-# back instead of opening a box on the owner's screen and holding the test (v.8.10.0). Importing core.proc does it.
+# back instead of opening a box on the screen and holding the test (v.8.10.0). Importing core.proc does it.
 sys.path.insert(0, str(ROOT))
 import core.proc  # noqa: E402,F401
-SAMPLES = ROOT.parent / 'audio-tagger-codex' / 'test-samples'
+SAMPLES = ROOT.parent / 'audio-multitool-samples'
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 
 FORMATS = {
@@ -210,7 +210,7 @@ def sources(fixture_dir, tmp_path):
 def samples(tmp_path):
     """Copies of the user's real test samples, if they exist on this machine."""
     if not SAMPLES.is_dir():
-        pytest.skip('audio-tagger-codex/test-samples not found')
+        pytest.skip('no audio-multitool-samples folder beside the project')
     target = tmp_path / 'Samples'
     shutil.copytree(SAMPLES, target)
     return target

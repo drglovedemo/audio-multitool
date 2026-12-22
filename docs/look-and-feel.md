@@ -6,7 +6,7 @@ motion) still apply.
 
 Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file short. Research and measurements: `design.md`.
 
-- **"Studio amber" (v.8.1.0, owner's choice):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
+- **"Studio amber" (v.8.1.0):** warm graphite `#131211` with one amber accent `#f2a93b`, like a VU
   meter's glow on studio hardware; all shades mixed from five colours at `PALETTE = palette_from(...)` in
   `core/theme.py`. Reason: a tool for long listening/editing sessions; calm and readable, with some personality. Amber
   only for the main button, playing state, switches that are on, progress; selected rows and
@@ -19,7 +19,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   `SettingGroup` (heading + one frame, thin lines between rows) of `SettingRow`s (title, dim note, control on the right;
   `FoldRow` folds out more rows), never one box per setting. A button with a menu is a `MenuButton` (drawn ▾); a main
   button with other ways to do it is a `SplitButton` (Download + ▾ "Download as album").
-- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
+- **Every button (11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
   disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
   gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
@@ -40,14 +40,12 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 - List pages (Library, Convert, BPM & Key) share one toolbar: Add files…/Add folder… normal, Remove/Clear quiet, then
   `FlowRow.add_stretch()` and the page's tools quiet on the right; the main action bottom right says what it does
   ("Convert 3 files"). Menus have 10 px corners (`style.round_menu`) and a `menu_hover` shade under the mouse.
-- **Redesign (all 7 steps built):** `docs/redesign-plan.md` (steps 1-7 built in v.8.1.0: palette and controls; the Player's
+- **Redesign** (v.8.1.0: palette and controls; the Player's
   header and equalizer row, an Equalizer switch, preset and "Adjust bands ›" folding out the sliders with Limiter, Reset
   and the band buttons; the sidebar panel; the Settings page and the Status bar setting; the Download page, one row with
   Download ▾, "More options ›" folding out (remembered), one Open folder ▾; Library & Tags, Convert and BPM & Key with
-  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon: step 7, the last: complete);
-  target look in `docs/mockups/redesign.html`.
-- Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`. General findings shared by
-  the owner's projects: `~/.claude/design-notes.md`.
+  the shared toolbar, Export for ▾, per-row progress, Camelot tags; rounded menus and the animations; the app icon).
+- Full research, measured contrasts, Player/EQ direction and motion rules: `docs/design.md`.
 
 ## Main window frame (moved from ARCHITECTURE.md section 5)
 
@@ -62,7 +60,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 
 ## Section 11 of ARCHITECTURE.md in full (moved out on 15 December 2026, text unchanged)
 
-- **"Hi-fi silver" (v.8.5.0, owner's choice, 15 December 2026):** light aluminium greys, ink-black keys for each
+- **"Hi-fi silver" (v.8.5.0, 15 December 2026):** light aluminium greys, ink-black keys for each
   page's one main button, and ONE dark display language (vacuum-fluorescent display: dark glass, phosphor text,
   dot-matrix font) used only in the status bar and the Player's sidebar panel. **Read `DESIGN.md` before any UI
   work**; the approved style tile is `design/style-tile.html`.
@@ -75,7 +73,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   Greek, Cyrillic, emoji) come from the system fonts listed in `core/fonts.py` `FALLBACKS` (v.8.10.0): name a font through
   `fonts.families()` or `fonts.css()`, never alone, or Windows draws them with a jagged old one. **Icons:** Lucide (`core/lucide.py`, drawn by `core/icons.py`),
   the same on Windows and macOS.
-- **Every button (owner's rule, 11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
+- **Every button (11 December 2026):** rounded corners and a 100 ms hover fade, plus pressed, focus and
   disabled looks; a new kind of button gets its hover steps in the same change (checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (`tests/test_access.py`). Dense, table-first pages; no hero, intro or filler text.
   Motion only to remove a visible jump, off with Reduce Motion (`core/motion.py`).

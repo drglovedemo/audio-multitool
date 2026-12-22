@@ -9,7 +9,7 @@
 `start-error.log` next to settings.json and shows the system's own message box with the likely fix (v.8.10.0,
 `app/startfail.py`, Python's own modules only; no box in the start-up check or off-screen). `app.main.main()`:
 
-0. **V5.95 (docs/performance-audit.md P1):** `handover.send(files)` (files = existing paths on the command line), before anything
+0. **V5.95:** `handover.send(files)` (files = existing paths on the command line), before anything
    else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
    JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
    started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
@@ -69,7 +69,7 @@
      logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
      `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
-4b. **V6.05 (docs/performance-audit.md P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
+4b. **V6.05: `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
    use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
    sound thread then gets ready while the window is shown), by `incoming.ready` before `open_paths` (a Mac's Finder sends
    songs as events, not on the command line), and by `QTimer.singleShot(WARM_UP_MS = 1000)`; only the first call does
@@ -77,7 +77,7 @@
 5. `window.show()`; `incoming.ready` → `window.open_paths`, `incoming.wake` → `window.bring_forward`; the command-line files go into
    `incoming` like any others; `app.exec()`.
 
-**v.8.6.1 speed round (Windows, offscreen, i9-12900K, median of 7, before → after):** window build 522 → 380 ms,
+**v.8.6.1 speed round (Windows, offscreen, median of 7, before → after):** window build 522 → 380 ms,
 show + first paint 77 → 60 ms, start to first paint 876 → 691 ms; page switch 10-13 → 4-6 ms. What changed: the two
 application-wide Python event filters are gone (the key guard watches only windows and the focused control, see
 `core/widgets.py` below; the open-file filter is Mac only), pages are built inside the page stack, `FlowRow` remembers
@@ -85,21 +85,21 @@ its height per width, Activity's status text is restyled only when its look chan
 nothing when no value changed (every start wrote settings.json twice). The start-up program check
 runs on a thread (see step 3). Not done: `icons.icon` still draws each greyed-out variant up front (~10 ms).
 
-**Timing (V2.7, warm start on the owner's PC):** imports ~0.3 s, window ready ~0.35 s,
+**Timing (V2.7, warm start on Windows):** imports ~0.3 s, window ready ~0.35 s,
 first paint ~0.48 s; whole launch ~0.9 s. About 128 ms of that is `show()` itself (native
 window + style sheet), which is unavoidable.
-**Re-measured V6.1 (Mac, real display, 6 runs, median; performance audit P3):** Qt + QApplication 120 ms, imports 27 ms,
+**Re-measured V6.1 (Mac, real display, 6 runs, median):** Qt + QApplication 120 ms, imports 27 ms,
 build 142 ms, show + first paint 74 ms, **total ~363 ms** (V6.05: 380 ms). Inside the build: Settings 6.5 ms (was 53: a
 stray window, below), Player 15, Convert 11, Download 10, Library 7, BPM & Key 3, Activity 8; tool imports 26.
 Measured and dropped: (1) a lazy technical log: the first `QPlainTextEdit` costs ~25 ms, but that is Qt's text engine
 starting, which the next text field then pays (~5 ms net); (2) importing `tools.downloader.logic` later: its 12 ms is
-`core.tags`/mutagen, which Library and Player import next anyway. Not done (owner's decision, see performance audit P3):
+`core.tags`/mutagen, which Library and Player import next anyway. Not done:
 building only the first page before `show()` would show the window at ~270 ms (upper bound), but the other pages (~80 ms)
 would then be built while a song opened with the app starts (risk of a dropout) and the sidebar needs placeholders.
 **Re-measured V3.7 (Mac, warm, offscreen, 4 runs, with all five tools):** window ready 0.23-0.24 s, first event-loop tick
 0.24-0.26 s; `scipy`, `numpy`, `PySide6.QtMultimedia` and `tools.player.output` are not loaded by then.
 
-**V6.9, Windows cold opens (owner saw 10-15 s with the app closed):** not reproducible on a warm PC (0.85 s to first
+**V6.9, Windows cold opens (10-15 s seen once with the app closed):** not reproducible on a warm PC (0.85 s to first
 sound, `perf/open_timing/drive.py`, with `.venv` and with the system Python). Found: "Open with" ran
 `C:\Python315\pythonw.exe`, whose PySide6 (in the user's AppData) is a second 655 MB copy that the shortcut never
 loads, so it is rarely cached. `shortcut.pythonw()` now prefers `.venv\Scripts\pythonw.exe`; re-register "Open with"
@@ -115,9 +115,9 @@ ffmpeg took 710 ms vs 55 ms. Next step if still slow: read `startup-times.log` a
 - `urllib.request` is imported inside `downloader.logic.fetch()`, not at the top (~30 ms).
 - `theme.app_icon()` is `@functools.cache`d (it was drawn 3 times).
 - Building the other tool pages lazily was measured: only ~40 ms gain, not worth the risk.
-  **Re-measured v.8.6.1 (Windows, offscreen, i9-12900K, 7 runs each):** building only the first page before `show()`
+  **Re-measured v.8.6.1 (Windows, offscreen, 7 runs each):** building only the first page before `show()`
   (Settings still built) would make the build 380 → 197 ms and the first paint ~250 ms sooner (Settings later as
-  well: ~300 ms). **Done in v.8.6.2** (owner's decision; see `MainWindow()` above): build 507-561 → 267-300 ms, first
+  well: ~300 ms). **Done in v.8.6.2** (see `MainWindow()` above): build 507-561 → 267-300 ms, first
   paint 51 → 29-44 ms (`perf/bench.py` start-up rows, Windows offscreen, a busy machine, 2×3 runs).
 
 The Convert tab starts a quick background job at start-up ("Check FFmpeg encoders"). It's
@@ -226,7 +226,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
   once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
   no job is running, so progress is never announced. Each announcement is also emitted as `announced(text, role)`
-  (redesign step 4). `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` is true on the owner's PC). Real screen-reader behaviour is not verified.
+  (redesign step 4). `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` can be true without a screen reader). Real screen-reader behaviour is not verified.
 
 ### `app/settings_page.py` (`SettingsPage`)
 V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
@@ -354,7 +354,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   must not end the app). `closeEvent` hides instead of closing only when `hides_on_close(event.spontaneous())`: the
   close button / Alt+F4 with the setting on; Quit from the tray (`quit_app`, sets `_quitting`) and system quits
   (Cmd+Q, sign-out: not spontaneous) really close, with the usual running-jobs question, then `QApplication.quit()`.
-  `quit_app()` returns False when the owner answered No (v.8.10.0): Restart now and the update's restart must go by that
+  `quit_app()` returns False when the user answered No (v.8.10.0): Restart now and the update's restart must go by that
   answer, since a window in the tray is never visible. It comes forward first when a question is due (running jobs, or a
   tool whose optional `has_unsaved()` says so).
 - **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
@@ -430,7 +430,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   steps: `docs/packaging.md` section 3.2.
 
 ### `app/fileassoc.py` (V5.1): "Open with" for audio files
-No windows; Settings calls it. It never changes a default: it only makes the app a choice the owner confirms.
+No windows; Settings calls it. It never changes a default: it only makes the app a choice the user confirms.
 - **Windows** (`HKEY_CURRENT_USER` only): `windows_values(pythonw, script, icon, extensions, names)` lists every value: the ProgID
   `AudioMultitool.AudioFile.1` (FriendlyTypeName, `AllowSilentDefaultTakeOver`, DefaultIcon, `Application` subkey with
   ApplicationName/Icon/Description, `shell\open` with `MultiSelectModel = Player` (up to 100 selected files; Document would
@@ -557,7 +557,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
     itself. The original is looked at once more after `started` is written, and again in the bin: if another program saved it
     in that moment, that version goes back and nothing is replaced. If a put-back fails too, the hidden new version stays, so
-    `lost_originals` tells the owner at every start. Entries whose `path` is missing are the ones to tell the owner about.
+    `lost_originals` tells the user at every start. Entries whose `path` is missing are the ones to tell the user about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
@@ -679,7 +679,7 @@ in `folder_of`. This records the first input that supplied the file, including f
 a link. `group_by_folder` uses those records to group songs for display. Convert, BPM & Key and Player
 use `FolderTree`, a `QTreeWidget` with collapsed folder rows and child song rows. Each song row carries
 its page's corresponding object, so selecting a folder can act on all its songs and sorting can move
-rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Since V6.2 (docs/performance-audit.md P4) songs added at the end of the queue (`Queue.add`) get their rows from `_append_rows` instead of a full `_refill`: both use `_add_rows`, which carries on from `_tail` (the folder of the last song shown and that run's folder rows), so the rows are exactly those a redraw makes (a test compares them). Since v.8.6.1 (speed round) `_show_added` compares the queue before and after: songs that went in at the end (also play-now and late songs of an opened selection, when they land there) are appended; songs put anywhere else, removing and clearing redraw. Adding 10 songs to 2,000: 4 ms (was 60); to 5,000: 9 ms (was 149). **`FolderTree.adding()`** (v.8.6.1, a context manager): rows made inside it are built off the list and go in with one `addChildren` per folder row (or the top) they join, and each folder row's title is written once at the end; the rows, order and titles are those made one by one (`tests/test_folders.py`). `GroupItem` works out its folder title once. The Player's `_add_rows` uses it and finds a song's folder row once per directory (`by_directory` in `_tail`); together a 2,000-song redraw went from ~450 ms to ~115 ms on Windows. Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
+rows without changing which song a row represents. In the Player, each run of tracks from an imported root has its own directory tree. PlayerTab builds the rows from the track paths, restores expanded directories on redraw, and marks every ancestor of the playing song. Since V6.2 songs added at the end of the queue (`Queue.add`) get their rows from `_append_rows` instead of a full `_refill`: both use `_add_rows`, which carries on from `_tail` (the folder of the last song shown and that run's folder rows), so the rows are exactly those a redraw makes (a test compares them). Since v.8.6.1 (speed round) `_show_added` compares the queue before and after: songs that went in at the end (also play-now and late songs of an opened selection, when they land there) are appended; songs put anywhere else, removing and clearing redraw. Adding 10 songs to 2,000: 4 ms (was 60); to 5,000: 9 ms (was 149). **`FolderTree.adding()`** (v.8.6.1, a context manager): rows made inside it are built off the list and go in with one `addChildren` per folder row (or the top) they join, and each folder row's title is written once at the end; the rows, order and titles are those made one by one (`tests/test_folders.py`). `GroupItem` works out its folder title once. The Player's `_add_rows` uses it and finds a song's folder row once per directory (`by_directory` in `_tail`); together a 2,000-song redraw went from ~450 ms to ~115 ms on Windows. Folder counts and selection include all descendant songs. The queue remains the source of playback order. Library & Tags uses its own model for sorting and reordering.
 
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
@@ -750,7 +750,7 @@ rows without changing which song a row represents. In the Player, each run of tr
   downloads: new files with one cover) replace all pictures.
 - `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers, a tempo rounded by
   M4A counts as the same; several artists one by one).
-- **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
+- **Nothing the user didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
   (`_raw_id3`, mutagen's `translate=False`): v2.3 stays v2.3 with its sort orders, mood, RVA2, release dates… (mutagen's own
   `update_to_v23` deletes those). Only v2.2 and brand-new tags are converted (`_convert_id3`, to v2.3; frames v2.3 has no
   name for become PRIV frames). After every write, in every format, `_refuse_losses` reads the file again and compares

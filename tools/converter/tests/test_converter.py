@@ -1,4 +1,4 @@
-"""Convert tool: form → settings, batches, stream choice, cover art (rest of audio-converter-codex/verify.py)."""
+"""Convert tool: form → settings, batches, stream choice, cover art (rest of the older Audio Converter's checks)."""
 import pytest
 
 from conftest import ffmpeg, snapshot
