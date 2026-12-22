@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,10 @@ def playing_title(tab):
     return tab.queue.current.title if tab.queue.current else None
 
 
+def failed(tab):
+    return [track.title for track in tab.queue.tracks if track.problem]
+
+
 def wait_state(qtbot, tab, state):
     qtbot.waitUntil(lambda: tab.state == state, timeout=10000)
 
@@ -134,6 +139,24 @@ def test_play_button_pauses_and_resumes_and_space_does_the_same(qtbot, make_tab)
     wait_state(qtbot, tab, 'playing')
 
 
+def test_pause_while_the_output_is_connecting_pauses_instead_of_starting_again(qtbot, make_tab, fakes, monkeypatch):
+    """A Bluetooth output can take ~2 s to open; the button shows Pause meanwhile (v.8.10.0)."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    may_open = threading.Event()
+    slow_open = fakes.FakeBackend.open
+    monkeypatch.setattr(fakes.FakeBackend, 'open', lambda *args: (may_open.wait(10), slow_open(*args))[1])
+    try:
+        tab.play_row(0)
+        wait_state(qtbot, tab, 'connecting')
+        assert tab.play_button.accessibleName() == 'Pause'
+        tab.toggle_play()
+    finally:
+        may_open.set()
+    wait_state(qtbot, tab, 'paused')
+    assert len(fakes.FakeDecoder.made) == 1 and tab.audio.position < 0.5
+
+
 def test_seeking_moves_the_position_and_the_labels(qtbot, make_tab):
     tab = make_tab(seconds=30.0, speed=1.0)
     fill(tab, 'a.mp3')
@@ -152,6 +175,42 @@ def test_seeking_moves_the_position_and_the_labels(qtbot, make_tab):
     qtbot.waitUntil(lambda: tab.audio.position >= 29.0, timeout=5000)
 
 
+class Silence:
+    """A very long song that costs nothing to make (a seek makes a new decoder)."""
+    finished, error = False, None
+
+    def __init__(self, path, rate, start=0.0):
+        pass
+
+    def start(self):
+        return self
+
+    def read(self, max_bytes):
+        return bytes(max_bytes - max_bytes % 8)
+
+    def stop(self):
+        pass
+
+
+def test_quick_and_held_arrow_keys_add_up_and_the_bar_never_jumps_back(qtbot, make_tab):
+    tab = make_tab(speed=1.0, decoder=Silence)
+    fill(tab, 'a.mp3')
+    tab.queue.tracks[0].length = 300.0
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    shown = []
+    tab.position_shown.connect(shown.append)
+    for _ in range(3):
+        tab.skip(5)                                          # three presses at once
+    assert 15.0 <= tab._place() < 16.0
+    for _ in range(20):                                      # a held key
+        tab.skip(5)
+        qtbot.wait(20)
+    qtbot.waitUntil(lambda: tab._asked is None, timeout=5000)
+    assert 115.0 <= tab.audio.position < 121.0
+    assert shown == sorted(shown)
+
+
 def test_a_song_that_ends_starts_the_next_and_the_last_one_stops(qtbot, make_tab):
     tab = make_tab(seconds=0.5, speed=10.0)
     fill(tab, 'a.mp3', 'b.mp3')
@@ -159,6 +218,22 @@ def test_a_song_that_ends_starts_the_next_and_the_last_one_stops(qtbot, make_tab
     qtbot.waitUntil(lambda: playing_title(tab) == 'b', timeout=10000)
     qtbot.waitUntil(lambda: tab.state == 'stopped' and tab.elapsed_label.text() == '0:00', timeout=10000)
     assert playing_title(tab) == 'b'
+
+
+def test_play_after_the_list_has_ended_plays_the_songs_added_since_or_starts_again(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=0.5, speed=10.0)
+
+    def play_to_the_end():
+        count = len(fakes.FakeDecoder.made)
+        tab.toggle_play()
+        qtbot.waitUntil(lambda: tab.queue.finished and tab.state == 'stopped', timeout=10000)
+        return [Path(decoder.path).stem for decoder in fakes.FakeDecoder.made[count:]]
+
+    fill(tab, 'a.mp3', 'b.mp3')
+    assert play_to_the_end() == ['a', 'b']
+    fill(tab, 'c.mp3')
+    assert play_to_the_end() == ['c']                        # not b again
+    assert play_to_the_end() == ['a', 'b', 'c']
 
 
 def test_repeat_one_keeps_playing_the_same_song(qtbot, make_tab):
@@ -187,9 +262,39 @@ def test_when_every_song_fails_it_stops_instead_of_looping(qtbot, make_tab, fake
     fill(tab, 'bad1.mp3', 'bad2.mp3')
     tab.cycle_repeat()                                       # repeat all would otherwise go round forever
     tab.play_row(0)
-    qtbot.waitUntil(lambda: len(tab._failed) == 2, timeout=10000)
+    qtbot.waitUntil(lambda: len(failed(tab)) == 2, timeout=10000)
     qtbot.wait(300)
     assert tab.state == 'stopped' and len(fakes.FakeDecoder.made) == 2
+
+
+def test_a_failed_songs_mark_belongs_to_that_song_only(qtbot, make_tab, fakes):
+    """v.8.10.0: the reasons were kept by memory address, which Python gives to new songs once the failed ones are gone:
+    healthy songs turned red with another file's error."""
+    tab = make_tab(decoder=PickyDecoder(fakes))
+    for _ in range(5):
+        tab.queue.add(songs(*(f'bad{n}.mp3' for n in range(40))))
+        for track in tab.queue.tracks:
+            tab.queue.select(tab.queue.tracks.index(track))
+            tab._error(f'“{track.path.name}” could not be played.')
+        assert len(failed(tab)) == 40
+        track = None
+        tab.queue.remove(range(40))
+        tab._refill()
+        tab.queue.add(songs(*(f'good{n}.mp3' for n in range(200))))
+        tab._refill()
+        assert not [s for s in tab.table.songs() if 'could not' in s.toolTip(ui.TITLE)]
+        tab.clear_list()
+
+
+def test_a_failed_song_that_plays_later_is_no_longer_red(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.queue.tracks[0].problem = '“a.mp3” could not be found (moved or deleted).'
+    tab._refill()
+    assert 'could not be found' in tab.table.songs()[0].toolTip(ui.TITLE)
+    tab.play_row(0)
+    qtbot.waitUntil(lambda: not failed(tab), timeout=5000)
+    assert 'could not' not in tab.table.songs()[0].toolTip(ui.TITLE)
 
 
 def test_no_sound_output_is_a_plain_message_and_does_not_skip_songs(qtbot, make_tab, fakes, monkeypatch):
@@ -199,7 +304,7 @@ def test_no_sound_output_is_a_plain_message_and_does_not_skip_songs(qtbot, make_
     wait_state(qtbot, tab, 'playing')
     tab._error(texts.NO_OUTPUT)
     assert tab.status.text() == texts.NO_OUTPUT
-    assert playing_title(tab) == 'a' and not tab._failed
+    assert playing_title(tab) == 'a' and not failed(tab)
 
 
 def test_remove_and_clear(qtbot, make_tab):
@@ -390,7 +495,7 @@ def test_an_unplugged_output_pauses_with_a_message_and_play_carries_on(qtbot, ma
     wait_state(qtbot, tab, 'paused')
     qtbot.waitUntil(lambda: 'was disconnected' in tab.status.text(), timeout=5000)
     assert tab.status.property('role') == 'error'
-    assert playing_title(tab) == 'a' and not tab._failed    # the song is fine: nothing marked, nothing skipped
+    assert playing_title(tab) == 'a' and not failed(tab)    # the song is fine: nothing marked, nothing skipped
     assert tab.play_button.accessibleName() == 'Play'
     backend.default = fakes.AIRPODS                         # headphones plugged in again
     tab.toggle_play()
@@ -434,7 +539,7 @@ def test_an_older_songs_end_or_error_arriving_after_next_is_ignored(qtbot, make_
     tab._song_ended(first.path)                             # in flight from the sound thread when Next was pressed
     assert playing_title(tab) == 'b'
     tab._error('“a.mp3” could not be played. ffmpeg said: broken')
-    assert playing_title(tab) == 'b' and not tab._failed    # b is not blamed for a's problem
+    assert playing_title(tab) == 'b' and not failed(tab)    # b is not blamed for a's problem
     assert 'a.mp3' in tab.status.text()
 
 
