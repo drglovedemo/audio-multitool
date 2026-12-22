@@ -123,6 +123,7 @@ class PlayerTab(QWidget):
         self.mini = None                    # the mini player, built the first time it is opened (V7.55)
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
+        self._asked: float | None = None    # the place last asked for (a start or a seek), until the engine is there
         self._folder_rows = []
         self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
         self._marked = None                 # the song whose row shows the play marks (see _mark_playing)
@@ -721,6 +722,7 @@ class PlayerTab(QWidget):
         audio = self._ensure_output()
         audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
         audio.play(track.path, start)
+        self._asked = start
         self._show_now_playing(track)
         self._position_changed(start)
         self._mark_playing()
@@ -752,8 +754,7 @@ class PlayerTab(QWidget):
         if not len(self.queue):
             return
         self._failures = 0
-        playing_a_while = self.audio is not None and self.audio.position > RESTART_AFTER
-        if not (self.queue.current is not None and playing_a_while):
+        if self.queue.current is None or self._place() <= RESTART_AFTER:
             self.queue.previous()               # at the very first song it stays: that song starts again
         self._start()
 
@@ -763,14 +764,23 @@ class PlayerTab(QWidget):
             return
         if track.length:
             seconds = min(seconds, max(0.0, track.length - 0.5))
-        self.audio.seek(max(0.0, seconds))
+        self._asked = seconds = max(0.0, float(seconds))
+        self.audio.seek(seconds)
         self._position_changed(seconds)
 
     def skip(self, seconds: float):
         if self.audio is not None and self.state in ('playing', 'paused'):
-            self.seek(self.audio.position + seconds)
+            self.seek(self._place() + seconds)
+
+    def _place(self) -> float:
+        """Where the song is: the place just asked for while the engine is still on its way there, so quick presses of
+        an arrow key add up (v.8.10.0)."""
+        if self._asked is not None:
+            return self._asked
+        return self.audio.position if self.audio is not None else 0.0
 
     def _stop(self):
+        self._asked = None
         if self.audio is not None:
             self.audio.stop()
         self._position_changed(0.0)
@@ -778,6 +788,8 @@ class PlayerTab(QWidget):
     # ----- what the engine tells us -----
     def _state_changed(self, state: str):
         self.state = state
+        if state == 'stopped':
+            self._asked = None
         self.levels.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
@@ -862,7 +874,12 @@ class PlayerTab(QWidget):
         self._say(text, error=warning)
 
     def _engine_position(self, seconds: float):
-        """The engine says how far the song has got."""
+        """The engine says how far the song has got. After a start or a seek, places it sent before it got there are
+        left out (the bar jumped back for a moment); it always reports the place asked for once it is there."""
+        if self._asked is not None:
+            if abs(seconds - self._asked) > 1e-6:
+                return
+            self._asked = None
         track = self.queue.current
         if track is not None and track.problem and seconds > 0:
             track.problem = ''                  # it is being heard after all: no longer red
@@ -888,6 +905,7 @@ class PlayerTab(QWidget):
         self._start()
 
     def _error(self, message: str):
+        self._asked = None
         self._say(message, error=True)
         self.ctx.log(f'Player: {message}')
         track = self.queue.current

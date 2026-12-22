@@ -149,6 +149,35 @@ def test_rapid_seeks_are_merged_and_the_newest_wins(fakes):
     assert 5.5 < feeder.position <= 5.7 + 1e-6                # plays on from there (0.7 s later)
 
 
+def test_a_waiting_seek_already_counts_as_the_place(fakes):
+    """The place went back to the old one until the merged seek started, so held arrow keys lost half their skips."""
+    fakes.FakeDecoder.seconds = 300.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    events.clear()
+    feeder.post('seek', 60.0)
+    run(feeder, clock, 0.02)
+    feeder.post('seek', 120.0)
+    run(feeder, clock, 0.03)
+    assert feeder.position == 120.0 and len(fakes.FakeDecoder.made) == 2     # it has not gone there yet
+    run(feeder, clock, 0.5)
+    places = kinds(events, 'position')
+    assert places == sorted(places) and 120.0 in places
+
+
+def test_a_waiting_seek_back_is_kept_when_the_song_ends_meanwhile(fakes):
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('seek', 0.97)
+    feeder.tick()
+    feeder.post('seek', 0.2)
+    run(feeder, clock, 0.3)
+    assert kinds(events, 'ended') == [] and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == 0.2
+
+
 def test_a_waiting_seek_is_dropped_by_stop_and_kept_while_paused(fakes):
     FakeDecoder = fakes.FakeDecoder
     FakeDecoder.seconds = 10.0

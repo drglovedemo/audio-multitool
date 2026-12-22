@@ -265,6 +265,7 @@ class Feeder:
         now = self._clock()
         if self._seek_at is not None and now - self._seek_at < SEEK_EVERY:
             self._seek_wanted = seconds
+            self._set_position(max(0.0, float(seconds)), force=True)
             return
         self._seek_wanted = None
         self._seek_at = now
@@ -574,6 +575,8 @@ class Feeder:
         elif buffered > 0 and sink.state() != 'suspended' and now - self._progress_at > STALL_SECONDS:
             self._recover(f'The sound output {self._device.name} stopped taking sound.')
             return
+        if self._seek_wanted is not None:
+            return                              # the place is already the one asked for; ``tick`` goes there in a moment
         self._set_position(self._start + played / fmt.bytes_per_second)
         if decoder.finished and not self._pending and (buffered <= 0 or sink.state() == 'idle'):
             if decoder.error:

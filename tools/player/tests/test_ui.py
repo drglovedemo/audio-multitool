@@ -175,6 +175,42 @@ def test_seeking_moves_the_position_and_the_labels(qtbot, make_tab):
     qtbot.waitUntil(lambda: tab.audio.position >= 29.0, timeout=5000)
 
 
+class Silence:
+    """A very long song that costs nothing to make (a seek makes a new decoder)."""
+    finished, error = False, None
+
+    def __init__(self, path, rate, start=0.0):
+        pass
+
+    def start(self):
+        return self
+
+    def read(self, max_bytes):
+        return bytes(max_bytes - max_bytes % 8)
+
+    def stop(self):
+        pass
+
+
+def test_quick_and_held_arrow_keys_add_up_and_the_bar_never_jumps_back(qtbot, make_tab):
+    tab = make_tab(speed=1.0, decoder=Silence)
+    fill(tab, 'a.mp3')
+    tab.queue.tracks[0].length = 300.0
+    tab.play_row(0)
+    wait_state(qtbot, tab, 'playing')
+    shown = []
+    tab.position_shown.connect(shown.append)
+    for _ in range(3):
+        tab.skip(5)                                          # three presses at once
+    assert 15.0 <= tab._place() < 16.0
+    for _ in range(20):                                      # a held key
+        tab.skip(5)
+        qtbot.wait(20)
+    qtbot.waitUntil(lambda: tab._asked is None, timeout=5000)
+    assert 115.0 <= tab.audio.position < 121.0
+    assert shown == sorted(shown)
+
+
 def test_a_song_that_ends_starts_the_next_and_the_last_one_stops(qtbot, make_tab):
     tab = make_tab(seconds=0.5, speed=10.0)
     fill(tab, 'a.mp3', 'b.mp3')
