@@ -149,6 +149,35 @@ def test_rapid_seeks_are_merged_and_the_newest_wins(fakes):
     assert 5.5 < feeder.position <= 5.7 + 1e-6                # plays on from there (0.7 s later)
 
 
+def test_a_waiting_seek_already_counts_as_the_place(fakes):
+    """The place went back to the old one until the merged seek started, so held arrow keys lost half their skips."""
+    fakes.FakeDecoder.seconds = 300.0
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    events.clear()
+    feeder.post('seek', 60.0)
+    run(feeder, clock, 0.02)
+    feeder.post('seek', 120.0)
+    run(feeder, clock, 0.03)
+    assert feeder.position == 120.0 and len(fakes.FakeDecoder.made) == 2     # it has not gone there yet
+    run(feeder, clock, 0.5)
+    places = kinds(events, 'position')
+    assert places == sorted(places) and 120.0 in places
+
+
+def test_a_waiting_seek_back_is_kept_when_the_song_ends_meanwhile(fakes):
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.5)
+    feeder.post('seek', 0.97)
+    feeder.tick()
+    feeder.post('seek', 0.2)
+    run(feeder, clock, 0.3)
+    assert kinds(events, 'ended') == [] and feeder.state == output.PLAYING
+    assert fakes.FakeDecoder.made[-1].start_at == 0.2
+
+
 def test_a_waiting_seek_is_dropped_by_stop_and_kept_while_paused(fakes):
     FakeDecoder = fakes.FakeDecoder
     FakeDecoder.seconds = 10.0
@@ -201,6 +230,30 @@ def test_the_next_song_reuses_the_open_output(fakes):
     assert kinds(events, 'ended') == ['one.mp3', 'two.mp3']
     assert len(backend.opened) == 1
     assert len(backend.sink.played) == 2 * 44100 * 8
+
+
+def test_the_output_is_let_go_a_moment_after_the_last_song(fakes):
+    """An output left open can keep the computer from going to sleep and Bluetooth headphones awake."""
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    assert feeder.state == output.STOPPED and not backend.sink.closed    # the next song would use it at once
+    assert not feeder.try_sleep()                                        # still has to close it
+    run(feeder, clock, output.LET_GO_AFTER)
+    assert backend.sink.closed and feeder.try_sleep()
+    assert len(backend.sink.played) == 44100 * 8                         # nothing cut off
+    feeder.post('play', 'two.mp3')                                       # and Play opens it again
+    run(feeder, clock, 0.2)
+    assert len(backend.opened) == 2 and feeder.state == output.PLAYING
+
+
+def test_a_paused_song_keeps_its_output(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    feeder.post('pause')
+    run(feeder, clock, 5.0)
+    assert not backend.sink.closed and feeder.state == output.PAUSED
 
 
 def test_volume_reaches_the_output_and_new_outputs(fakes):
@@ -453,6 +506,7 @@ def test_stream_frame_size_matches_float_stereo():
 
 CUT_500 = (0, 0, 0, 0, -12, 0, 0, 0, 0, 0)          # the 440 Hz test tone sits next to this band
 FLAT_GAINS = (0,) * 10
+NUDGE = (0,) * 9 + (0.1,)        # hardly a change, but a boost: the limiter works (v.8.10.0: not with a flat EQ)
 
 
 def played_floats(sink, start, end, rate=44100):
@@ -474,20 +528,23 @@ def test_eq_off_passes_the_sound_on_as_an_exact_copy(fakes):
     assert feeder._eq is None
 
 
-def test_eq_off_leaves_loud_sound_alone_and_on_keeps_it_under_full_scale(fakes):
+def test_eq_off_or_flat_leaves_loud_sound_alone_and_a_boost_keeps_it_under_full_scale(fakes):
     class Loud(fakes.FakeDecoder):
         def __init__(self, path, rate, start=0.0):
             super().__init__(path, rate, start)
             self.data = (np.frombuffer(self.data, dtype='<f4') * 3.0).astype('<f4').tobytes()     # peaks at 1.5
 
-    for on, quiet in ((False, False), (True, True)):
+    for gains, on, quiet in ((FLAT_GAINS, False, False), (FLAT_GAINS, True, False), (NUDGE, True, True)):
         feeder, backend, clock, _, _ = make(fakes)
         feeder._make_decoder = Loud
-        feeder.post('eq', FLAT_GAINS, on)
+        feeder.post('eq', gains, on)
         feeder.post('play', 'song.mp3')
         run(feeder, clock, 1.2)
-        peak = float(np.abs(np.frombuffer(bytes(backend.sink.played), dtype='<f4')).max())
-        assert (peak < 1.0) is quiet, (on, peak)
+        played = bytes(backend.sink.played)
+        peak = float(np.abs(np.frombuffer(played, dtype='<f4')).max())
+        assert (peak < 1.0) is quiet, (gains, on, peak)
+        if not quiet:
+            assert played == fakes.FakeDecoder.made[-1].data             # bit for bit
 
 
 def test_eq_on_changes_the_sound(fakes):
@@ -1025,7 +1082,7 @@ def test_with_the_limiter_off_loud_sound_goes_past_full_scale_and_on_it_stays_un
     for limiter, quiet in ((False, False), (True, True)):
         feeder, backend, clock, _, _ = make(fakes)
         feeder._make_decoder = loud(fakes, 3.0)                          # peaks at 1.5
-        feeder.post('eq', FLAT_GAINS, True, None, limiter)
+        feeder.post('eq', NUDGE if limiter else FLAT_GAINS, True, None, limiter)
         feeder.post('play', 'song.mp3')
         run(feeder, clock, 1.2)
         played = np.frombuffer(bytes(backend.sink.played), dtype='<f4')
@@ -1040,10 +1097,10 @@ def test_switching_the_limiter_while_loud_sound_plays_has_no_jump(fakes, start_o
     fakes.FakeDecoder.seconds = 2.0
     feeder, backend, clock, _, _ = make(fakes)
     feeder._make_decoder = loud(fakes, 2.4)                              # peaks at 1.2
-    feeder.post('eq', FLAT_GAINS, True, None, start_on)
+    feeder.post('eq', NUDGE, True, None, start_on)
     feeder.post('play', 'song.mp3')
     run(feeder, clock, 0.5)
-    feeder.post('eq', FLAT_GAINS, True, None, not start_on)
+    feeder.post('eq', NUDGE, True, None, not start_on)
     run(feeder, clock, 0.6)
     whole = played_floats(backend.sink, 0.0, 1.1)
     steps = np.abs(np.diff(whole))
@@ -1056,10 +1113,10 @@ def test_turning_the_eq_off_also_blends_the_limiter_out_before_the_exact_copy(fa
     fakes.FakeDecoder.seconds = 3.0
     feeder, backend, clock, _, _ = make(fakes)
     feeder._make_decoder = loud(fakes, 2.4)
-    feeder.post('eq', FLAT_GAINS, True)
+    feeder.post('eq', NUDGE, True)
     feeder.post('play', 'song.mp3')
     run(feeder, clock, 0.5)
-    feeder.post('eq', FLAT_GAINS, False)
+    feeder.post('eq', NUDGE, False)
     run(feeder, clock, 1.5)
     assert feeder._eq is None                                             # skipped once the limiter is fully out
     whole = played_floats(backend.sink, 0.0, 2.0)

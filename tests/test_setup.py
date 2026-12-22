@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app import texts as app_texts
 from app.setup import install, runner, sources, texts
 from core import programs, proc, system
 from core.errors import Cancelled, ToolMissing
@@ -609,6 +610,8 @@ def fake_install(monkeypatch):
             cancel.check()
         return [make_program(own(name)) for name in (only or sources.UNITS[unit])]
     monkeypatch.setattr(install, 'install', fake)
+    # The stand-ins cannot start: they answer Settings' question for their version here, else it would call them broken
+    monkeypatch.setattr(proc, 'version', lambda name: proc.exe(name) and f'{name} 1.0')
     return behaviour, calls
 
 
@@ -674,6 +677,8 @@ def test_install_all_starts_every_missing_group(qtbot, empty_path, windows_recip
     for unit in ('ffmpeg', 'yt-dlp'):
         finished(qtbot, setup.installs, unit)
     assert sorted(calls) == [('ffmpeg', ['ffmpeg', 'ffprobe']), ('yt-dlp', ['yt-dlp'])]
+    page = window.settings_page                 # Settings asks the new copies for their version after an install
+    qtbot.waitUntil(lambda: page.programs_summary.text() not in ('', app_texts.CHECKING), timeout=15000)
     assert programs.missing() == [] and not setup.install_all.isVisible()
 
 
@@ -725,13 +730,14 @@ def test_settings_offers_install_for_missing_programs_and_run_setup_again(qtbot,
     qtbot.addWidget(page)                       # not shown: showing it would start the stand-in programs
     page.show_programs(page._check_number, {'ffmpeg': (True, '9.1'), 'ffprobe': (True, '9.1'),
                                             'yt-dlp': (False, 'not found'), 'deno': (False, '')})
-    visible = {name for name, b in page.install_buttons.items() if not b.isHidden()}
-    assert visible == {'yt-dlp', 'deno'}
+    visible = {name: b.text() for name, b in page.install_buttons.items() if not b.isHidden()}
+    # (v.8.10.0: the app's own ffmpeg can be updated, one button for it and ffprobe)
+    assert visible == {'ffmpeg': texts.BUTTON_UPDATE, 'yt-dlp': texts.BUTTON_INSTALL, 'deno': texts.BUTTON_INSTALL}
     assert page.deno.text() == texts.DENO_MISSING_INSTALL
     assert page.install_buttons['deno'].accessibleName() == 'Install deno'
     page.install_buttons['deno'].click()
     finished(qtbot, page.installs, 'deno')
-    assert page.install_buttons['deno'].isHidden()
+    assert page.install_buttons['deno'].text() == texts.BUTTON_UPDATE       # installed: only Update is left
     setup = page.open_setup()
     assert setup.isVisible() and page.open_setup() is setup            # one window, shown again
     assert setup.rows['deno'].status.text() == texts.STATUS_INSTALLED

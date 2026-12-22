@@ -1,11 +1,13 @@
 """Bottom bar (what is happening now), the Activity drawer (every job, any tool) and the technical log."""
 from __future__ import annotations
 
+import html
+
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QIcon
+from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QGuiApplication, QIcon, QPainter
 from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
-                               QProgressBar, QPushButton, QSizePolicy, QTabWidget, QTreeWidget, QTreeWidgetItem,
-                               QVBoxLayout, QWidget)
+                               QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from core import icons
 from core import jobs as jobs_module
@@ -61,7 +63,8 @@ class ActivityPanel(QWidget):
         layout.addWidget(self.tree)
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
         for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
-            add_shortcut(self.tree, keys, self.show_details).setContext(Qt.ShortcutContext.WidgetShortcut)
+            add_shortcut(self.tree, keys, self.show_details, what=core_texts.DETAILS_KEY).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
         add_details_key(self.tree, self.show_details)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)
@@ -218,13 +221,67 @@ class ActivityDrawer(QFrame):
 HEIGHT = 28                     # px: the status strip (the style tile's display strip)
 
 
+class StatusText(QLabel):
+    """The strip's words on one line (v.8.10.0): too long for the room, they end in "…" and the tooltip has all of them.
+    ``text()`` and screen readers always give the whole message; only what is painted is shortened. A click opens
+    Activity; a right-click offers Copy."""
+    clicked = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def is_cut(self) -> bool:
+        return self.fontMetrics().horizontalAdvance(self._line()) > self.contentsRect().width()
+
+    def _line(self) -> str:
+        return ' '.join(self.text().split())
+
+    def shown_text(self) -> str:
+        return self.fontMetrics().elidedText(self._line(), Qt.TextElideMode.ElideRight, self.contentsRect().width())
+
+    def tip(self) -> str:
+        """The whole message when it is cut off (as rich text, so a long one wraps), and what a click does."""
+        whole = f'<p>{html.escape(self.text())}</p>' if self.is_cut() else ''
+        return f'{whole}<p>{html.escape(texts.MESSAGE_TIP)}</p>'
+
+    def paintEvent(self, _event):                   # noqa: N802 (Qt's name)
+        painter = QPainter(self)
+        self.style().drawItemText(painter, self.contentsRect(), int(Qt.AlignmentFlag.AlignLeft
+                                  | Qt.AlignmentFlag.AlignVCenter), self.palette(), self.isEnabled(),
+                                  self.shown_text(), self.foregroundRole())
+        painter.end()
+
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:     # made when asked for: the words change with every progress report
+            if self.text():
+                QToolTip.showText(event.globalPos(), self.tip(), self)
+            return True
+        return super().event(event)
+
+    def mouseReleaseEvent(self, event):             # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+    def contextMenuEvent(self, event):              # noqa: N802
+        if not self.text():
+            return
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction(texts.COPY_MESSAGE, lambda text=self.text(): QGuiApplication.clipboard().setText(text))
+        menu.popup(event.globalPos())
+
+
 class BottomBar(QFrame):
     """The running job or latest status message, update note and Activity toggle. ``announced`` gives each new message
     or finished job once (words and role), so the pop-up can show it while the bar is off (Settings → Status bar).
     v.8.5.0: one of the two display strips (dark glass, phosphor dot-matrix words); a problem shows the error sign and
-    its words in the strip's alert colour; Activity has its icon and is lit (outlined) while the drawer is open."""
+    its words in the strip's alert colour; Activity has its icon and is lit (outlined) while the drawer is open.
+    ``message_clicked`` (v.8.10.0): the words were clicked; it carries the job they are about, or None."""
     toggle = Signal()
     note_clicked = Signal()
+    message_clicked = Signal(object)
     announced = Signal(str, str)
 
     def __init__(self, manager: jobs_module.JobManager, parent=None):
@@ -258,7 +315,10 @@ class BottomBar(QFrame):
         self.sign.setFixedSize(14, 14)
         layout.addWidget(self.sign)
         self.sign.setVisible(False)             # only once it is in the bar (docs/lessons.md)
-        self.text = label('', 'dim')
+        self.text = StatusText()
+        self.text.setProperty('role', 'dim')
+        self.text.clicked.connect(lambda: self.message_clicked.emit(self.job))
+        self.job = None                         # the job the words are about
         # The job or message line gives way first when the window is narrow (it never pushes the buttons off).
         self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.text.setMinimumWidth(60)
@@ -343,6 +403,7 @@ class BottomBar(QFrame):
         if active:
             self._clear_dot()
             job = active[-1]
+            self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
             self._text_role('dim')
@@ -360,6 +421,7 @@ class BottomBar(QFrame):
             last = self._last_finished()
             if last is self._message_after:
                 last = None
+            self.job = last if last is not None and (last.state == jobs_module.FAILED or last.message) else None
             if last is not None and last.state == jobs_module.FAILED:
                 self.text.setText(texts.JOB_FAILED_LINE.format(title=last.title, message=last.message))
                 self._text_role('error')

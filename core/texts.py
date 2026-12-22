@@ -39,6 +39,13 @@ CANNOT_START = 'Cannot start {program}: {reason}'
 TOO_SLOW = '{program} took longer than {seconds} s and was stopped.'
 FAILED = '{program} failed (exit code {code}): {output}'
 
+# ----- core.programs: how old a program is (yt-dlp), shown after its version -----
+AGE_TODAY = 'new today'
+AGE_DAYS = Plural('{count} day old', '{count} days old')
+AGE_WEEKS = Plural('{count} week old', '{count} weeks old')
+AGE_MONTHS = Plural('{count} month old', '{count} months old')
+AGE_YEARS = Plural('{count} year old', '{count} years old')
+
 # ----- core.widgets -----
 SHORTCUT = 'Shortcut: {keys}'                       # added to a button's tooltip
 OPEN = 'Open'                                       # screen readers: a fold-out's state
@@ -63,6 +70,7 @@ COPY_DETAILS_TIP = 'Copy everything shown here, to paste it elsewhere.'
 COPIED = 'Copied'
 COPIED_NAME = 'Details copied'
 CLOSE = 'Close'
+DETAILS_KEY = 'Details of the selected row'            # in the list of shortcuts (F1)
 DETAILS_MENU = 'Details…'                           # right-click menu entry
 JOB_LOG_HEADING = 'What this job wrote to the log:'
 
@@ -132,6 +140,23 @@ ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
+
+# ----- tags (core/tags.py): messages that reach Library & Tags and Download -----
+TAGS_UNREADABLE = 'Cannot read tags of {name}: {reason}'
+TAGS_NOT_AUDIO = '{name} is not a supported audio file.'
+TAGS_LOST = 'Other tags of {name} would have been lost ({tags}), so nothing was saved.'
+TAGS_NOT_WRITTEN = 'Could not write tags to {name}: {reason}'
+TAGS_FIELD_NAMES = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
+                    'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
+                    'explicit': 'Explicit'}
+TAGS_CAME_OUT = '{field} came out as {got!r} instead of {want!r}'
+TAGS_COVER_TYPE = 'Cover art must be a JPEG or PNG image.'
+TAGS_NUMBER_FORM = 'Track/disc must look like 3 or 3/12, not {value!r}.'
+TAGS_NUMBER_RANGE = 'Track and disc numbers in this kind of file go from 0 to 65535, so {value!r} does not fit.'
+TAGS_YEAR_FORM = 'Year must look like 2024 or 2024-05-31, not {value!r}.'
+TAGS_GENRE_CODE = ('The genre {value!r} cannot be saved in this kind of file: players read it as a code and show '
+                   '{shown!r}. Write the genre in words.')
+TAGS_COVER_TOO_BIG = 'This cover is {size} MB, and FLAC files take covers of up to 16 MB. Choose a smaller picture.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',

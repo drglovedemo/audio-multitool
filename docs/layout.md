@@ -35,6 +35,8 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
 │   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── keys_window.py       F1: the list of every keyboard shortcut, page by page (v.8.10.0)
+│   ├── placement.py         Where the window opens: size, place, maximized, last page (v.8.10.0)
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem
@@ -128,7 +130,10 @@ audio-multitool/
                              test_small_fixes.py (Mac menu-name failure is logged, workflows read-only),
                              test_speed_round.py (v.8.6.1 speed-ups keep the old behaviour: key guard, FlowRow, settings),
                              test_packaging.py also checks the library licence texts; Player look: tools/player/tests/test_look.py;
-                             Download paste notes: tools/downloader/tests/test_paste_errors.py
+                             Download paste notes: tools/downloader/tests/test_paste_errors.py;
+                             v.8.10.0: test_program_repair.py (Reinstall and Update of the app's own programs, yt-dlp's
+                             age), test_bottom_bar.py (cut-off messages), test_placement.py (where the window opens),
+                             test_keys_window.py (F1's list; every shortcut has words)
 ```
 
 Per-file test lists and each tool's internals: `docs/tools.md` and `docs/app-and-core.md`.

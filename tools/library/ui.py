@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QIODevice, QItemSelection, QItemSelectionModel,
                             QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QKeySequence,
-                           QPainter, QPalette, QPen, QPixmap, QShortcut)
+                           QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
@@ -824,8 +824,7 @@ class LibraryTab(QWidget):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.context_menu)
         EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
-        delete = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.view)
-        delete.activated.connect(self.remove_selected)
+        add_shortcut(self.view, 'Delete', self.remove_selected, what=texts.MENU_REMOVE)
 
         # ----- editor (style tile): no box around it, a line above. A header line ("Editing 2 songs · 1 not saved
         # yet" with the tag tools on its right), then two columns of right-aligned names + boxes (Title, Artist, Album,

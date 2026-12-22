@@ -77,16 +77,21 @@ def tab_focus(widget: QWidget):
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
 
-def shortcut_text(keys: str) -> str:
+def shortcut_text(keys: str | QKeySequence) -> str:
     """How a shortcut is written on this computer: "Ctrl+O" on Windows, "⌘O" on a Mac."""
     return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
 
 
-def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = None) -> QShortcut:
+def add_shortcut(parent: QWidget, keys: str, slot, shown_on: QWidget | None = None, what: str = '') -> QShortcut:
     """A keyboard shortcut written as "Ctrl+…" (Qt makes Ctrl the Cmd key on a Mac). It only works while
-    ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip."""
+    ``parent`` is visible, so each page can have its own. ``shown_on`` gets the shortcut in its tooltip.
+    ``what`` (v.8.10.0) says what it does in the list of shortcuts (F1, app/keys_window.py); without it the name of
+    ``shown_on`` does. One of the two is needed: a test fails for a shortcut without words."""
     shortcut = QShortcut(QKeySequence(keys), parent)
     shortcut.activated.connect(slot)
+    if not what and shown_on is not None:
+        what = shown_on.accessibleName() or shown_on.text().strip().replace('&&', '&')
+    shortcut.setWhatsThis(what)
     if QKeySequence(keys)[0].keyboardModifiers() == Qt.KeyboardModifier.NoModifier:
         _key_guard()                        # a plain key (Space, Left…) must not take over a control that uses it
     if shown_on is not None:
