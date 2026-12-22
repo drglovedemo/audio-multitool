@@ -64,6 +64,9 @@ def test_selecting_and_typing_with_everything_selected_asks_little(qtbot, tab, a
     assert work(asked, lambda: qtbot.keyClicks(tab.boxes['artist'], 'a')) < FEW
     assert {t.current['artist'] for t in tab.model.tracks} == {'a'}
     assert work(asked, tab.selected) == 0                   # nothing moved: the answer is kept
+    qtbot.keyClicks(tab.boxes['artist'], 'bc')
+    assert work(asked, tab.undo) < FEW and tab.status.text() == f'Undone: Artist on {SONGS} songs.'
+    assert not any(t.changed for t in tab.model.tracks)
 
 
 def test_sorting_with_everything_selected_costs_what_it_costs_with_nothing_selected(tab, asked):

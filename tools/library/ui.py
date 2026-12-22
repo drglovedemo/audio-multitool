@@ -4,7 +4,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import threading
-
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QItemSelectionRange, QModelIndex,
@@ -28,6 +28,7 @@ from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, Stat
 
 from . import logic, texts
 from .export_ui import ExportChoice, ExportDialog
+from .history import History
 
 # (key, English header, width). The English header is what is remembered for hidden columns; the header shown comes from
 # ``texts`` (``column_name``). Width 0 = shares the free space. Comment (it is in the editor) and Format (the file name's
@@ -598,10 +599,46 @@ class CoverPreview(QLabel):
 
 
 class FieldEdit(QLineEdit):
-    """Text box that selects its text when clicked into, like the old tagger."""
+    """Text box that selects its text when clicked into, like the old tagger. Undo and Redo are the page's (every
+    edit has one history), from the keys and from the right-click menu, which ``extend_menu`` adds the page's own
+    lines to."""
+    undo_asked = Signal()
+    redo_asked = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.extend_menu = lambda menu: None
+        self.can_undo = self.can_redo = lambda: False
+
     def focusInEvent(self, event):
         super().focusInEvent(event)
         QTimer.singleShot(0, self.selectAll)
+
+    def keyPressEvent(self, event):     # noqa: N802 (Qt's name)
+        if event.matches(QKeySequence.StandardKey.Undo):
+            self.undo_asked.emit()
+        elif event.matches(QKeySequence.StandardKey.Redo):
+            self.redo_asked.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def menu(self) -> QMenu:
+        """The right-click menu: Qt's own, with the page's Undo and Redo."""
+        menu = self.createStandardContextMenu()
+        for action in menu.actions():
+            asked, can = {'edit-undo': (self.undo_asked, self.can_undo),
+                          'edit-redo': (self.redo_asked, self.can_redo)}.get(action.objectName(), (None, None))
+            if asked is not None:
+                action.triggered.disconnect()
+                action.triggered.connect(lambda _=False, asked=asked: asked.emit())
+                action.setEnabled(can())
+        self.extend_menu(menu)
+        return menu
+
+    def contextMenuEvent(self, event):     # noqa: N802 (Qt's name)
+        menu = self.menu()
+        menu.exec(event.globalPos())
+        menu.deleteLater()
 
 
 class _CoverRelay(QObject):
@@ -623,6 +660,7 @@ class LibraryTab(QWidget):
         self.snapshot: dict[int, dict] = {}
         self.mixed: set[str] = set()  # the fields whose selected songs have different values
         self.boxes: dict[str, QLineEdit] = {}
+        self.history = History()      # every unsaved edit goes through ``editing``, so all of them can be undone
         self._removal_note = ''       # "Title will be removed from 200 songs", while the status line says it
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
@@ -731,11 +769,19 @@ class LibraryTab(QWidget):
         self.editor_hint.setContentsMargins(8, 0, 0, 0)
         head.addWidget(self.editor_hint)
         head.add_stretch()
+        self.undo_button = button('', self.undo, 'ghost', texts.UNDO_TIP, icon='undo')
+        self.redo_button = button('', self.redo, 'ghost', texts.REDO_TIP, icon='redo')
+        self.undo_button.setAccessibleName(texts.UNDO)
+        self.redo_button.setAccessibleName(texts.REDO)
+        add_shortcut(self, 'Ctrl+Z', self.undo, shown_on=self.undo_button)
+        add_shortcut(self, 'Ctrl+Y', self.redo, shown_on=self.redo_button)
+        add_shortcut(self, 'Ctrl+Shift+Z', self.redo)
         self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
                                     icon='number')
-        self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='undo')
+        self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='revert')
         self.clear_meta_button = button(texts.CLEAR_META, self.clear_metadata, 'ghost', icon='erase')
-        for widget in (self.number_button, self.revert_button, self.clear_meta_button):
+        for widget in (self.undo_button, self.redo_button, self.number_button, self.revert_button,
+                       self.clear_meta_button):
             head.addWidget(widget)
         editor_box.addLayout(head)
 
@@ -747,6 +793,7 @@ class LibraryTab(QWidget):
         grid.setVerticalSpacing(6)
         self.field_labels: dict[str, QLabel] = {}
         self.keep_actions: dict[str, QWidget] = {}     # each field's Keep individual values button
+        self.clear_actions: dict[str, QWidget] = {}    # Remove this field, while the songs' values differ
         for key in FIELD_ORDER:
             self.boxes[key] = self._field_box(key)
         numbers = QWidget()                     # Track, Disc and Year share one cell: three small boxes
@@ -910,6 +957,8 @@ class LibraryTab(QWidget):
         self.counts.setText('  ·  '.join(parts))
         self.counts.setVisible(bool(parts))
         self._update_saves(changed, chosen)
+        self.undo_button.setEnabled(not self.busy() and bool(self.history.done))
+        self.redo_button.setEnabled(not self.busy() and bool(self.history.undone))
 
     def _update_saves(self, changed: int, chosen: list[logic.Track]):
         """The editor's header line and the Save buttons follow the unsaved edits: "Editing 2 songs · 1 not saved
@@ -1044,6 +1093,7 @@ class LibraryTab(QWidget):
         unsaved = sum(t.changed for t in chosen)
         if unsaved and not confirm(self, texts.REMOVE_TITLE, texts.REMOVE_CONFIRM.format(count=unsaved)):
             return
+        self.history.forget(chosen)
         self.model.remove(chosen)
         self.update_editor()
 
@@ -1051,6 +1101,7 @@ class LibraryTab(QWidget):
         if any(t.changed for t in self.model.tracks) and not confirm(
                 self, texts.CLEAR_TITLE, texts.CLEAR_CONFIRM):
             return
+        self.history.forget(self.model.tracks)
         self.model.remove(list(self.model.tracks))
         self.update_editor()
         self.status.setText(texts.CLEARED)
@@ -1092,13 +1143,50 @@ class LibraryTab(QWidget):
     def _apply_order(self, order, moving):
         """Show the new order and number the moved songs' albums again, inside their own folder only: other folders,
         other albums and singles without numbers stay as they are."""
-        self.model.set_order(order)
-        numbered = logic.renumber(self.model.beside(moving[0]), moving)
+        beside = self.model.beside(moving[0])
+        with self.editing(beside, texts.WHAT_ORDER, moved=len(moving)):
+            self.model.set_order(order)
+            numbered = logic.renumber(self.model.beside(moving[0]), moving)
         self.view.select_nodes(moving)
-        self.refresh()
         self.update_editor()
         self.status.setText(texts.MOVED.format(count=len(moving)) + ' '
                             + (texts.NUMBERS_CHANGED.format(count=len(numbered)) if numbered else texts.NUMBERS_SAME))
+
+    # ----- unsaved edits: one way in, and Undo -----
+    @contextmanager
+    def editing(self, tracks, what: str, *, group=None, moved: int = 0):
+        """The one way to change unsaved edits: ``with self.editing(tracks, "Genre"): …change the tracks…``. The page
+        is redrawn and the edit can be undone as one step, named ``what`` in "Undone: Genre on 200 songs". Edits in a
+        row with the same ``group`` are one step (typing in one box) until something else happens. ``moved``: songs
+        that also got another place in the list."""
+        tracks = list(tracks)
+        before = self.history.capture(tracks)
+        order = list(self.model.tracks) if moved else None
+        yield
+        self.history.record(what, before, group=group, moved=moved,
+                            order=(order, list(self.model.tracks)) if moved else None)
+        self.refresh()
+
+    def undo(self):
+        self._go_back(self.history.undo, texts.UNDONE, texts.NOTHING_TO_UNDO, 0)
+
+    def redo(self):
+        self._go_back(self.history.redo, texts.REDONE, texts.NOTHING_TO_REDO, 1)
+
+    def _go_back(self, go, said, nothing: str, side: int):
+        if self.busy():
+            self.status.setText(busy_note(texts.TOOL_NAME))
+            return
+        step = go()
+        if step is None:
+            self.status.setText(nothing)
+            return
+        if step.order is not None:
+            place = {id(track): n for n, track in enumerate(step.order[side])}      # songs added since stay behind
+            self.model.set_order(sorted(self.model.tracks, key=lambda t: place.get(id(t), len(place))))
+        self.refresh()
+        self.update_editor()
+        self.status.setText(said.format(what=step.what, count=step.count))
 
     # ----- editor -----
     def _field_box(self, key: str) -> QLineEdit:
@@ -1110,6 +1198,15 @@ class LibraryTab(QWidget):
         box.setAccessibleName(texts.FIELD_LABELS[key])
         box.setProperty('field', key)
         box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
+        box.undo_asked.connect(self.undo)
+        box.redo_asked.connect(self.redo)
+        box.can_undo, box.can_redo = lambda: bool(self.history.done), lambda: bool(self.history.undone)
+        box.extend_menu = lambda menu, key=key: self._field_menu(key, menu)
+        if key not in SMALL_FIELDS:             # no room in those: their right-click menu has it
+            clear = add_box_button(box, QIcon(icons.line_icon('erase', theme.TEXT, 16)), texts.CLEAR_FIELD,
+                                   texts.CLEAR_FIELD_TIP, lambda key=key: self.clear_field(key))
+            self.clear_actions[key] = clear
+            theme.bind(clear, lambda: clear.setIcon(QIcon(icons.line_icon('erase', theme.TEXT, 16))))
         # Shown on a field whose selected tracks had different values, once it was typed in: puts each track's own
         # value back.
         # A real button inside the box (v.8.4.0): Qt's own in-box action had no hover look (owner's button rule).
@@ -1120,7 +1217,23 @@ class LibraryTab(QWidget):
         theme.bind(keep, lambda: keep.setIcon(QIcon(icons.line_icon('undo', theme.TEXT, 16))))
         return box
 
+    def _field_menu(self, key: str, menu: QMenu):
+        """The page's own lines in a box's right-click menu: for several songs, take the field off all of them, and
+        give each its own value back once it was typed over."""
+        chosen = self.selected()
+        if len(chosen) < 2 or self.busy():
+            return
+        menu.addSeparator()
+        clear = menu.addAction(texts.CLEAR_FIELD_MENU.format(field=texts.FIELD_LABELS[key], count=len(chosen)))
+        clear.setEnabled(any(t.current.get(key) for t in chosen))
+        clear.triggered.connect(lambda _=False: self.clear_field(key))
+        if key in self.mixed:
+            keep = menu.addAction(texts.KEEP_INDIVIDUAL)
+            keep.setEnabled(not self.keep_actions[key].isHidden())
+            keep.triggered.connect(lambda _=False: self.keep_individual(key))
+
     def update_editor(self, *_):
+        self.history.close()                        # what is typed next is an undo step of its own
         chosen = self.selected()
         self.update_counts()
         has = bool(chosen) and not self.busy()
@@ -1139,7 +1252,7 @@ class LibraryTab(QWidget):
             box.setPlaceholderText((texts.MIXED_SHORTEST if key in SMALL_FIELDS else texts.MIXED_SHORT) if mixed else '')
             box.setToolTip(texts.MIXED_TEXT if mixed else '')
             box.setCursorPosition(0)
-            self.keep_actions[key].setVisible(False)
+            self._show_box_button(key, 'clear' if mixed else None)
         self.genre_presets.setEnabled(has)
         self.explicit_box.clear()
         able = [t for t in chosen if t.can_explicit]
@@ -1161,6 +1274,15 @@ class LibraryTab(QWidget):
         self._mark_edited(chosen)
         self.update_cover(chosen)
 
+    def _show_box_button(self, key: str, which: str | None):
+        """The small button inside a mixed field's box: 'clear' (Remove this field) until it is edited, then 'keep'
+        (Keep individual values)."""
+        self.keep_actions[key].setVisible(False)
+        if key in self.clear_actions:
+            self.clear_actions[key].setVisible(which == 'clear')
+        if which == 'keep':                         # last: showing one makes room for it beside the text
+            self.keep_actions[key].setVisible(True)
+
     def _mark_edited(self, chosen):
         """A field with unsaved edits on a selected track says so in words (its name gets " •" and screen readers hear
         "edited, not saved"), not only through the amber row colour (UX-13)."""
@@ -1174,13 +1296,15 @@ class LibraryTab(QWidget):
 
     def keep_individual(self, key: str):
         """Put back each selected track's own value for a field whose tracks had different values."""
-        logic.apply_edit(self.selected(), key, logic.KEEP_TEXT, self.snapshot)
+        chosen = self.selected()
+        with self.editing(chosen, texts.FIELD_LABELS[key], group=('field', key)):
+            logic.apply_edit(chosen, key, logic.KEEP_TEXT, self.snapshot)
         self.loading = True
         self.boxes[key].setText('')
         self.loading = False
-        self.keep_actions[key].setVisible(False)
-        self.refresh()
-        self._mark_edited(self.selected())
+        self._show_box_button(key, 'clear')
+        self._mark_edited(chosen)
+        self._say_removal(key, [])
 
     def update_cover(self, chosen):
         if not chosen:
@@ -1231,13 +1355,21 @@ class LibraryTab(QWidget):
             return
         if key in self.mixed and not text and not self.boxes[key].isUndoAvailable():
             self.keep_individual(key)       # Undo brought the box back to "Several values": that is not "remove them"
-            self._say_removal(key, [])
             return
+        self._set_field(key, text, group=('field', key))
+
+    def clear_field(self, key: str):
+        """Take this field off every selected song, also when their values differ (the box is empty then, so there is
+        nothing in it to erase)."""
+        self.boxes[key].setText('')
+        self._set_field(key, '')
+
+    def _set_field(self, key: str, text: str, group=None):
         chosen = self.selected()
-        logic.apply_edit(chosen, key, text, self.snapshot)
+        with self.editing(chosen, texts.FIELD_LABELS[key], group=group):
+            logic.apply_edit(chosen, key, text, self.snapshot)
         if key in self.mixed:
-            self.keep_actions[key].setVisible(True)
-        self.refresh()
+            self._show_box_button(key, 'keep')
         self._mark_edited(chosen)
         self._say_removal(key, [] if text else [t for t in chosen if t.original.get(key)])
 
@@ -1252,36 +1384,37 @@ class LibraryTab(QWidget):
     def genre_preset(self, genre: str):
         """A genre picked from the presets list beside the Genre box."""
         self.boxes['genre'].setText(genre)
-        self.field_edited('genre', genre)
+        self._set_field('genre', genre)
 
     def explicit_chosen(self, _index):
         if self.loading:
             return
-        value = self.explicit_box.currentData() or ''
-        logic.apply_edit(self.selected(), 'explicit', value, self.snapshot)
-        self.refresh()
-        self._mark_edited(self.selected())
+        chosen, value = self.selected(), self.explicit_box.currentData() or ''
+        with self.editing(chosen, texts.FIELD_LABELS['explicit']):
+            logic.apply_edit(chosen, 'explicit', value, self.snapshot)
+        self._mark_edited(chosen)
 
     def number_tracks(self):
         chosen = self.selected()
         if chosen:
-            logic.number_tracks(chosen)
-            self.refresh()
+            with self.editing(chosen, texts.WHAT_NUMBERS):
+                logic.number_tracks(chosen)
             self.update_editor()
             self.status.setText(texts.NUMBERED.format(count=len(chosen)))
 
     def revert_selected(self):
-        for track in self.selected():
-            track.revert()
-        self.refresh()
+        chosen = self.selected()
+        with self.editing(chosen, texts.REVERT):
+            for track in chosen:
+                track.revert()
         self.update_editor()
 
     def clear_metadata(self):
         chosen = self.selected()
         if not chosen or not confirm(self, texts.CLEAR_META_TITLE, texts.CLEAR_META_CONFIRM.format(count=len(chosen))):
             return
-        logic.clear_metadata(chosen)
-        self.refresh()
+        with self.editing(chosen, texts.CLEAR_META_TITLE):
+            logic.clear_metadata(chosen)
         self.update_editor()
         self.status.setText(texts.CLEAR_META_QUEUED.format(count=len(chosen)))
 
@@ -1293,18 +1426,18 @@ class LibraryTab(QWidget):
         if not path:
             return
         try:
-            logic.set_cover(chosen, Path(path).read_bytes())
+            with self.editing(chosen, texts.COVER):
+                logic.set_cover(chosen, Path(path).read_bytes())
         except (OSError, MultitoolError) as error:
             QMessageBox.warning(self, texts.COVER_ART_TITLE, str(error))
             return
-        self.refresh()
         self.update_cover(chosen)
         self.status.setText(texts.COVER_QUEUED.format(count=len(chosen)))
 
     def remove_cover(self):
         chosen = self.selected()
-        logic.remove_cover(chosen)
-        self.refresh()
+        with self.editing(chosen, texts.COVER):
+            logic.remove_cover(chosen)
         self.update_cover(chosen)
 
     def context_menu(self, point):
@@ -1376,6 +1509,8 @@ class LibraryTab(QWidget):
         self.status.setText(texts.SAVING.format(count=len(todo)))
 
     def _saved(self, pairs, results, partial=(), then=None, to_original: bool = False):
+        self.history.forget([track for (track, _), outcome in zip(pairs, results or partial)
+                             if isinstance(outcome, logic.Saved)])          # Undo is only about what is not saved yet
         self.set_busy(False)
         if results is None:
             # Cancelled (or failed): files that were already saved still point the list at their copies.
