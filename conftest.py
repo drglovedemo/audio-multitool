@@ -10,6 +10,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -21,6 +22,10 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('AUDIO_MULTITOOL_MOTION', 'off')
 
 ROOT = Path(__file__).resolve().parent
+# Stand-in programs (a few bytes named ffprobe.exe) are started by the pages' own checks: Windows must hand that error
+# back instead of opening a box on the owner's screen and holding the test (v.8.10.0). Importing core.proc does it.
+sys.path.insert(0, str(ROOT))
+import core.proc  # noqa: E402,F401
 SAMPLES = ROOT.parent / 'audio-tagger-codex' / 'test-samples'
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 

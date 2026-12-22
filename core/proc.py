@@ -24,6 +24,19 @@ _POPEN_EXTRA = {'creationflags': NO_WINDOW} if os.name == 'nt' else {'start_new_
 TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
 
 
+def _no_system_boxes():
+    """A damaged program file must be an error the app reports, not a Windows box ("Unsupported 16-Bit Application")
+    that also holds the job until someone presses OK (v.8.10.0). Programs started from here inherit the setting."""
+    if os.name == 'nt':
+        import ctypes
+        fail_critical_errors = 0x0001               # SEM_FAILCRITICALERRORS: hand the error back to the caller
+        kernel = ctypes.windll.kernel32
+        kernel.SetErrorMode(kernel.GetErrorMode() | fail_critical_errors)
+
+
+_no_system_boxes()
+
+
 _found: dict[tuple, str] = {}
 
 

@@ -1,6 +1,7 @@
 """core.proc.stream_bytes: reading a program's raw output (for the Player's audio)."""
 from __future__ import annotations
 
+import os
 import sys
 
 import pytest
@@ -68,3 +69,14 @@ def test_an_already_cancelled_token_starts_nothing():
     with pytest.raises(Cancelled):
         proc.stream_bytes([PY, '-c', 'pass'], lambda data: None, cancel=token)
     assert token.seen == []
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows only')
+def test_a_damaged_program_file_is_an_error_not_a_windows_box(tmp_path):
+    """Without SEM_FAILCRITICALERRORS Windows opens "Unsupported 16-Bit Application" and waits for OK (v.8.10.0)."""
+    import ctypes
+    assert ctypes.windll.kernel32.GetErrorMode() & 0x0001
+    damaged = tmp_path / 'ffprobe.exe'
+    damaged.write_bytes(b'not a program')
+    with pytest.raises(ToolMissing):
+        proc.run([damaged, '-version'])
