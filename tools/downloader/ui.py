@@ -21,17 +21,21 @@ from core.errors import Cancelled, MultitoolError, any_file_problem, explain
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
-                          Segmented, SplitButton, StatusDelegate, button, fade_new_rows, footer, label, open_folder, page,
+                          Segmented, SplitButton, StatusDelegate, button, confirm, fade_new_rows, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
 from . import logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
+from .notice import Notice
 from .run import Run
+from .unfinished import UnfinishedFile, entry_of, request_of
 
 PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelegate)
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
+KEEP_LINKS_MS = 1000     # at most this long after a song was saved the file of unfinished links knows it
 UPDATE_EVERY = 0.1       # s: a downloading song's row (and the overall bar) changes at most 10 times a second
+LINKS_IN_TIP = 12        # so many unfinished links are listed in the offer's tooltip
 
 
 def column_names() -> list[str]:
@@ -110,6 +114,13 @@ class DownloaderTab(QWidget):
         self.requests: dict[int, logic.Request | logic.Album] = {}      # link index -> what was asked for (the "again" buttons reuse it)
         self.results: dict[int, logic.Result] = {}        # link index -> how it went (which songs to leave out)
         self.tasks: dict[int, tuple] = {}                 # link index -> (link, what was asked for, how to run it)
+        self.saved_ids: dict[int, list[str]] = {}         # link index -> the archive names of the songs saved so far
+        self.unfinished = UnfinishedFile(Path(ctx.settings.path).parent)    # links not finished, for the next start
+        self._left_over: list[dict] | None = None         # those of the last time that nobody decided about; None: not read
+        self._keep_timer = QTimer(self)
+        self._keep_timer.setSingleShot(True)
+        self._keep_timer.setInterval(KEEP_LINKS_MS)
+        self._keep_timer.timeout.connect(self._keep_links)
         self._next: list[int] = []                        # links for which the running job was just too late
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
@@ -197,6 +208,10 @@ class DownloaderTab(QWidget):
         self.more_panel.setVisible(self._more_open)
         self.more_button.set_open(self._more_open)
         self._artwork: ArtworkDialog | None = None
+
+        self.left_over = Notice(self.continue_left_over, texts.LEFT_OVER_CONTINUE, texts.LEFT_OVER_CONTINUE_TIP,
+                                'downloader', self.forget_left_over, texts.LEFT_OVER_FORGET, texts.LEFT_OVER_FORGET_TIP)
+        layout.addWidget(self.left_over)
 
         self.table = QTableWidget(0, len(texts.COLUMNS) + 1)
         self.url_rows = rows.RowMap(self.table, lambda index: index, own=True)          # url index -> table row
@@ -343,15 +358,83 @@ class DownloaderTab(QWidget):
             request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
                                     tidy=self.tidy.isChecked())
             requests.setdefault(logic.asked_for(request), request)
-        under_way = {logic.asked_for(self.requests[index]) for index in self.run_links if self.running and
-                     index not in self.run_done and self.batch_kinds[index] == 'download'}
-        new = [request for thing, request in requests.items() if thing not in under_way]
+        new = self._not_under_way(requests.values())
         left = self._take_links()
         if not new:
             self._say(texts.ALREADY_UNDER_WAY.format(count=len(requests)) + left)
             return
         self._run([r.url for r in new], new, fetch, texts.JOB_DOWNLOAD.format(count=len(new)),
                   (texts.MSG_ADDED.format(count=len(new)) if self.running else texts.MSG_DOWNLOADING) + left)
+
+    def _under_way(self) -> list[int]:
+        """The links that download now or wait for it."""
+        return [index for index in self.run_links if self.running and index not in self.run_done]
+
+    def _not_under_way(self, requests) -> list:
+        busy = {logic.asked_for(self.requests[index]) for index in self._under_way()
+                if self.batch_kinds[index] == 'download'}
+        return [r for r in requests if isinstance(r, logic.Album) or logic.asked_for(r) not in busy]
+
+    # ----- links that were not finished, kept for the next start (``unfinished.py``) -----
+    def _entries(self) -> list[dict]:
+        """What is not finished: what runs or waits, what Continue cancelled would do, and what an earlier session left."""
+        found = []
+        for index in sorted({*self._under_way(), *self.unfinished_links} & self.requests.keys()):
+            request = self._rest_of(index) if index in self.unfinished_links else self.requests[index]
+            if index in self.saved_ids and isinstance(request, logic.Request):
+                request = dataclasses.replace(request, done=tuple(dict.fromkeys((*request.done, *self.saved_ids[index]))))
+            found.append(entry_of(request))
+        return [*(self._left_over or []), *found]
+
+    def _keep_links(self):
+        self._look_for_left_over()
+        self._keep_timer.stop()
+        self.unfinished.write_later(self._entries(), lambda error: self.ctx.log(texts.LINKS_NOT_KEPT.format(reason=error)))
+
+    def _links_changed(self):
+        if not self._keep_timer.isActive():
+            self._keep_timer.start()
+
+    def showEvent(self, event):     # noqa: N802 (Qt's name)
+        super().showEvent(event)
+        self._look_for_left_over()
+
+    def _look_for_left_over(self):
+        """Once, when the page is first shown (not while the app starts)."""
+        if self._left_over is None:
+            self._left_over = self.unfinished.read()
+            self._offer_left_over()
+
+    def _offer_left_over(self):
+        names = [entry.get('name') or entry.get('url') for entry in self._left_over]
+        tip = '\n'.join(names[:LINKS_IN_TIP] + ['…'] * (len(names) > LINKS_IN_TIP))
+        self.left_over.say(texts.LEFT_OVER.format(count=len(names)) if names else '', tip)
+
+    def continue_left_over(self):
+        entries, self._left_over = self._left_over, []
+        self._offer_left_over()
+        requests = self._not_under_way([request_of(entry) for entry in entries])
+        if not requests:
+            self._links_changed()
+            return
+        self._run([r.name if isinstance(r, logic.Album) else r.url for r in requests], requests, fetch,
+                  texts.JOB_DOWNLOAD.format(count=len(requests)),
+                  texts.AGAIN_CONTINUE_LEFT_MSG + (' ' + texts.LEFT_OVER_COVER if any(e.get('cover') for e in entries) else ''))
+
+    def forget_left_over(self):
+        if confirm(self, texts.LEFT_OVER_FORGET_TITLE, texts.LEFT_OVER_FORGET_CONFIRM.format(count=len(self._left_over))):
+            self._left_over = []
+            self._offer_left_over()
+            self._links_changed()
+
+    def shutdown(self):
+        """The app closes: what is unfinished now is offered at the next start."""
+        self._keep_timer.stop()
+        if self._left_over is not None:
+            try:
+                self.unfinished.write(self._entries())
+            except OSError as error:
+                self.ctx.log(texts.LINKS_NOT_KEPT.format(reason=error))
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):
@@ -640,6 +723,7 @@ class DownloaderTab(QWidget):
         self._set_busy(True)
         self._say(message)
         self._update_force_button(busy=True)
+        self._keep_links()
 
     def _start_job(self, links, name: str):
         """One job that sees to these links and to those added while it runs."""
@@ -718,6 +802,7 @@ class DownloaderTab(QWidget):
         if never_done:
             self._mark_cancelled()
             self.unfinished_links.update(index for index in never_done if index in self.requests)
+        self._links_changed()
         self._update_force_button(busy=False)
         counts = self.run_counts
         unfinished = len(never_done)
@@ -824,6 +909,9 @@ class DownloaderTab(QWidget):
             (texts.STATUS_DONE, texts.STATUS_DOWNLOADED)) else None)
         if url_row is not None and url_row != row:
             self._update_header(index, url_row, item.n_entries)
+        if item.file and item.archive_id and item.archive_id not in self.saved_ids.setdefault(index, []):
+            self.saved_ids[index].append(item.archive_id)
+            self._links_changed()
         if item.file:
             cell = self.table.item(row, 5)
             cell.setText(Path(item.file).name)
@@ -895,6 +983,7 @@ class DownloaderTab(QWidget):
             self.run_counts['saved'] += len(files)
             self.run_counts['skipped'] += result.skipped
             self.run_counts['failed'] += len(result.errors)
+            self._links_changed()
         self._update_send_button()
         parts = [(texts.RESULT_ARTWORK_SAVED if artwork else texts.RESULT_DOWNLOADED).format(count=len(files))]
         self.results[index] = result
@@ -976,6 +1065,10 @@ class DownloaderTab(QWidget):
         self.unfinished_links.clear()
         self.requests.clear()
         self.results.clear()
+        self.tasks.clear()
+        self.saved_ids.clear()
+        self.run_links = []
+        self._links_changed()                   # what was cancelled is not wanted any more
         self._update_force_button(busy=False)
 
     # ----- results shown in the list (UX-02) -----

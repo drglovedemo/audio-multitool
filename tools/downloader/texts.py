@@ -122,6 +122,19 @@ RIGHT_CLICK_FOR_DETAILS = ' Right-click a row → Details… to see why.'
 UPDATING_YTDLP = 'Updating yt-dlp…'
 YTDLP_SAYS = 'yt-dlp: {message}'
 
+# ----- links that were not finished, offered at the next start -----
+LEFT_OVER = Plural('{count} link was not finished the last time.', '{count} links were not finished the last time.')
+LEFT_OVER_CONTINUE = 'Continue'
+LEFT_OVER_CONTINUE_TIP = 'Download what is still missing, as it was first asked for. Songs that were saved are left out.'
+LEFT_OVER_FORGET = 'Forget them'
+LEFT_OVER_FORGET_TIP = 'Drop these links. Songs that were saved stay.'
+LEFT_OVER_FORGET_TITLE = 'Forget unfinished links'
+LEFT_OVER_FORGET_CONFIRM = Plural('Forget {count} unfinished link? Songs that were saved stay.',
+                                  'Forget {count} unfinished links? Songs that were saved stay.')
+LEFT_OVER_COVER = 'The album cover you had chosen was not kept: add it in Library & Tags.'
+AGAIN_CONTINUE_LEFT_MSG = 'Going on with the unfinished links…'
+LINKS_NOT_KEPT = 'Download: the unfinished links could not be written to their file: {reason}'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
 MSG_DOWNLOADING = 'Downloading…'

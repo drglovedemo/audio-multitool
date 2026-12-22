@@ -116,6 +116,19 @@ RIGHT_CLICK_FOR_DETAILS = ' Clic derecho en una fila → Detalles… para ver el
 UPDATING_YTDLP = 'Actualizando yt-dlp…'
 YTDLP_SAYS = 'yt-dlp: {message}'
 
+# ----- links that were not finished, offered at the next start -----
+LEFT_OVER = Plural('{count} enlace no se terminó la última vez.', '{count} enlaces no se terminaron la última vez.')
+LEFT_OVER_CONTINUE = 'Continuar'
+LEFT_OVER_CONTINUE_TIP = 'Descarga lo que falta, tal como se pidió al principio. Las canciones que ya se guardaron se dejan fuera.'
+LEFT_OVER_FORGET = 'Olvidarlos'
+LEFT_OVER_FORGET_TIP = 'Descarta estos enlaces. Las canciones que se guardaron se quedan.'
+LEFT_OVER_FORGET_TITLE = 'Olvidar los enlaces sin terminar'
+LEFT_OVER_FORGET_CONFIRM = Plural('¿Olvidar {count} enlace sin terminar? Las canciones que se guardaron se quedan.',
+                                  '¿Olvidar {count} enlaces sin terminar? Las canciones que se guardaron se quedan.')
+LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agrégala en Biblioteca y etiquetas.'
+AGAIN_CONTINUE_LEFT_MSG = 'Siguiendo con los enlaces sin terminar…'
+LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en su archivo: {reason}'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Descargar {count} enlace', 'Descargar {count} enlaces')
 MSG_DOWNLOADING = 'Descargando…'
