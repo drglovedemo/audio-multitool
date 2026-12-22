@@ -197,7 +197,10 @@ TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album 
              'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
              'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
              'extra pictures': 'imágenes adicionales', 'chapters': 'capítulos',
-             'second tag': 'una segunda etiqueta antigua (APEv2)'}
+             'second tag': 'una segunda etiqueta antigua (APEv2)', 'video': 'el video',
+             'other audio tracks': 'otras pistas de audio', 'subtitles': 'subtítulos', 'loop points': 'puntos de loop',
+             'cue points': 'puntos cue', 'recording notes': 'las notas de la grabación',
+             'data of other programs': 'datos de otros programas'}
 ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key} {requested}; produjo {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}

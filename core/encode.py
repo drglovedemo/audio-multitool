@@ -15,7 +15,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import media, proc, tagcopy, texts
+from . import media, proc, soundbytes, tagcopy, texts
 from .errors import Cancelled, ConversionError, FileProblem, ProcessFailed, TagError, file_problem
 from .safety import OutputGuard
 
@@ -65,6 +65,29 @@ def replaces_source(source, extension: str, stem: str | None = None) -> bool:
     result takes its place. Letter case does not count, on Windows and the Mac alike (both drives ignore it)."""
     source = Path(source)
     return f'{stem or source.stem}.{extension}'.casefold() == source.name.casefold()
+
+
+# What ``soundbytes.extra_chunks`` finds, by the name in ``texts.TAG_NAMES``; any other is data of some other program.
+CHUNK_NAMES = {b'smpl': 'loop points', b'acid': 'loop points', b'inst': 'loop points', b'INST': 'loop points',
+               b'cue ': 'cue points', b'adtl': 'cue points', b'MARK': 'cue points',
+               b'iXML': 'recording notes', b'bext': 'recording notes', b'COMT': 'recording notes'}
+
+
+def lost_chunks(source, made) -> list[str]:
+    """What a WAV or AIFF ``source`` holds beside sound and tags and the finished file ``made`` does not."""
+    kept = soundbytes.extra_chunks(made)
+    return list(dict.fromkeys(CHUNK_NAMES.get(kind, tagcopy.OTHER_DATA) for kind in soundbytes.extra_chunks(source)
+                              if kind not in kept))
+
+
+def other_tracks(info: dict, stream: dict) -> list[str]:
+    """What a file holds beside the audio ``stream`` that is converted and its pictures: a video, more audio..."""
+    names = {'video': 'video', 'audio': 'other audio tracks', 'subtitle': 'subtitles'}
+    covers = [cover['index'] for cover in media.cover_streams(info)]
+    return list(dict.fromkeys(
+        names.get(other.get('codec_type'), tagcopy.OTHER_DATA) for other in info.get('streams', [])
+        if other['index'] not in (stream['index'], *covers)
+        and not (info.get('chapters') and other.get('codec_tag_string') == 'text')))        # the chapters' titles
 
 
 def _named(lost: list[str]) -> str:
@@ -293,7 +316,7 @@ class Engine:
         file type), takes the source's place (``OutputGuard.replace_original``: the old version goes to the Recycle Bin;
         refused if the source changed while it was converted). ``may_replace=False``: never that; the file goes beside
         it as "name (1).ext" (the same source twice in one batch). The same when the result holds less than the source (a
-        tag, the chapters...): the original stays, and one ``warning`` says what the new file lacks.
+        tag, chapters, a video's picture, loop points...): the original stays, and one ``warning`` says what the new file lacks.
         ``folders``: folder names under ``subfolder`` the result goes into (Convert's "Keep album folders"); made only
         when the result is ready, so a failed or cancelled album leaves none behind. Not used with ``beside``."""
         warning = warning or notice
@@ -324,6 +347,8 @@ class Engine:
             wanted = pcm_keeping_depth(s.encoder, stream)
             s = replace(s, encoder=wanted if wanted in self.encoders else s.encoder)
 
+        if replaces:                        # else taking the sound out of a video is just what was asked for
+            less += other_tracks(data, stream)
         song_tags = tagcopy.read(source, data, stream)
         codec_args = ['-c:a', s.encoder]
         help_text = self.encoder_help(s.encoder)
@@ -433,6 +458,12 @@ class Engine:
                 lost = [name for name in lost if name != tagcopy.COVER]
             if lost:
                 loss(texts.ENCODE_TAGS_LOST.format(names=_named(lost)), *lost)
+            chunks = lost_chunks(source, partial)
+            if data.get('chapters'):            # FFmpeg reads cue points as chapters: kept, or named above
+                chunks = [name for name in chunks if name != 'cue points']
+            less += chunks
+            if noted := [name for name in chunks if name in ('loop points', 'cue points')]:
+                loss(texts.ENCODE_TAGS_LOST.format(names=_named(noted)))
             if not probed.current(source):      # the source changed while converting: compare with it as it is now
                 probed = media.probe_source(source, cancel=cancel)
             # The result must read back as audio; when the source states its length, the result is decoded whole

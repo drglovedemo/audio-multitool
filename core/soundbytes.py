@@ -316,6 +316,24 @@ def iff_chunks(handle) -> tuple[str | None, list[Chunk], int]:
     return order, chunks, length
 
 
+_PLAIN = {b'fmt ', b'data', b'fact', b'ds64', b'PEAK', b'JUNK', b'junk', b'PAD ', b'FLLR', b'COMM', b'SSND', b'FVER', b'CHAN',
+          b'(c) '}                                  # the sound, facts about it, padding, and text FFmpeg reads
+
+
+def extra_chunks(path) -> list[bytes]:
+    """The kinds of chunks in a WAV or AIFF file that are neither sound nor tags nor padding, each once: loop points
+    (b'smpl'), a recorder's notes (b'iXML'), cue labels (b'adtl', the kind of list)... [] for any other file."""
+    found = []
+    with open(path, 'rb') as handle:
+        order, chunks, _length = iff_chunks(handle)
+        for chunk in chunks:
+            if chunk.id in _PLAIN or _is_text(handle, order, chunk):
+                continue
+            handle.seek(chunk.start + 8)
+            found.append(handle.read(4) if chunk.id == b'LIST' else chunk.id)
+    return list(dict.fromkeys(found))
+
+
 def _is_text(handle, order: str, chunk: Chunk) -> bool:
     if chunk.id.lower() == b'id3 ':
         return True

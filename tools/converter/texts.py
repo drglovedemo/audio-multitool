@@ -173,10 +173,13 @@ CONVERT_BESIDE_CONFIRM = Plural('{count} file will be converted into its own fol
                                 'gets “ (1)”).')
 CONVERT_BESIDE_REPLACES = Plural(
     '\n\n{count} of them already has this file type, so it is replaced by the re-encoded version (re-encoding can '
-    'lose quality). Its old version goes to the Recycle Bin (Trash on a Mac), so you can get it back from there.',
+    'lose quality). Its old version goes to the Recycle Bin (Trash on a Mac), so you can get it back from there. If the new '
+    'file would hold less than the original (only the sound of a video, for example), the original stays and the new file '
+    'goes beside it.',
     '\n\n{count} of them already have this file type, so each is replaced by its re-encoded version (re-encoding '
     'can lose quality). The old versions go to the Recycle Bin (Trash on a Mac), so you can get them back from '
-    'there.')
+    'there. If a new file would hold less than its original (only the sound of a video, for example), that original stays '
+    'and the new file goes beside it.')
 CONVERT_BESIDE_ASK = '\n\nConvert now?'
 CONVERTED_BESIDE = Plural('Converted {count} file next to its original.', 'Converted {count} files next to their originals.')
 CONVERTED_REPLACED = Plural(' {count} replaced its original (old version in the Recycle Bin, or the output folder’s '

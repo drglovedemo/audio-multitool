@@ -718,7 +718,10 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
   checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"). "Convert next to originals" then does
   **not replace the original**: the new file goes beside it as "name (1)" and one warning says what it lacks
-  (`ENCODE_NOT_REPLACED`). FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+  (`ENCODE_NOT_REPLACED`). That also counts what an original holds beside sound and tags: a video, more audio tracks,
+  subtitles (`other_tracks`), a WAV's or AIFF's loop points, cue points, recorder's notes and other programs' chunks
+  (`lost_chunks`, from `soundbytes.extra_chunks`), a FLAC's application block. In a new file elsewhere only lost loop and cue
+  points are worth a note. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
 - A tagged file costs two more short ffprobe runs than before; an untagged one none.
 
 ### `core/tags.py` (mutagen)

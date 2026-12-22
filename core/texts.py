@@ -195,7 +195,9 @@ TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album arti
              'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
              'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
              'extra pictures': 'extra pictures', 'chapters': 'chapters',
-             'second tag': 'an old second tag (APEv2)'}
+             'second tag': 'an old second tag (APEv2)', 'video': 'the video', 'other audio tracks': 'other audio tracks',
+             'subtitles': 'subtitles', 'loop points': 'loop points', 'cue points': 'cue points',
+             'recording notes': 'the recording’s notes', 'data of other programs': 'data of other programs'}
 ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note

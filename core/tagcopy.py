@@ -72,11 +72,13 @@ _NAMES_OF_THE_FILE = {'duration', 'creation_time', 'handler_name', 'vendor_id', 
                       'number_of_bytes', 'bps', 'gapless_playback', 'media_type', 'itunsmpb', 'accurateripresult',
                       'encoder_options'}
 _CHAPTER = re.compile(r'chapter\d+(name|url)?$', re.I)
+_APPLICATION = 2                                    # the FLAC block other programs keep data of their own in
 _MAX_FLAC_PICTURE = 16 * 1024 * 1024 - 64 * 1024     # a FLAC block holds just under 16 MB
 
 COVER = 'cover art'         # names used in the "not kept" note (core.texts.TAG_NAMES has the Spanish ones)
 MORE_PICTURES = 'extra pictures'
 SECOND_TAG = 'second tag'
+OTHER_DATA = 'data of other programs'
 
 # Container (FFmpeg's muxer) → the classes of file ``write`` may touch there.
 _WRITABLE = {'mp3': mp3.MP3, 'wav': wave.WAVE, 'aiff': aiff.AIFF, 'ipod': mp4.MP4, 'mp4': mp4.MP4, 'flac': flac.FLAC,
@@ -236,6 +238,12 @@ def _read_file(path: Path) -> Tags | None:
     ape = tags._read_ape(audio, path)                   # an MP3's second tag, for what the first one does not say
     if ape is None and isinstance(audio, mp3.MP3) and media.ape_region(path) is not None:
         found.lost.append(SECOND_TAG)
+    if isinstance(audio, mp3.MP3) and _has_lyrics3(path):
+        found.lost.append('lyrics')
+    if getattr(audio, 'cuesheet', None):
+        found.lost.append('cue sheet')
+    if any(block.code == _APPLICATION for block in getattr(audio, 'metadata_blocks', ())):
+        found.lost.append(OTHER_DATA)
     pictures = getattr(audio, 'pictures', None)
     if not tagged and not ape and not pictures and not found.lost and not any(found.fields.values()):
         return None
@@ -252,9 +260,15 @@ def _read_file(path: Path) -> Tags | None:
             tags._convert_id3(found.raw, found.version)
     for picture in pictures or []:
         found.pictures.append(Picture(picture.data, picture.type, picture.mime, picture.desc))
-    if getattr(audio, 'cuesheet', None):
-        found.lost.append('cue sheet')
     return found
+
+
+def _has_lyrics3(path: Path) -> bool:
+    """An old kind of lyrics tag at the end of an MP3, before the ID3v1 tag if there is one."""
+    with open(path, 'rb') as handle:
+        handle.seek(-min(137, path.stat().st_size), 2)
+        end = handle.read()
+    return any(part.endswith((b'LYRICS200', b'LYRICSEND')) for part in (end, end[:-128]))
 
 
 def _set_odd_aside(audio, path: Path, found: Tags):
