@@ -440,7 +440,7 @@ to `BUFFER_SECONDS` (1 s) ready (ffmpeg waits while it is full). `read(max_bytes
 returns whole frames (`FRAME_BYTES` = 8). `finished` once ffmpeg ended and everything was read; `error`
 then holds a `MediaError` ("“x.mp3” could not be played. ffmpeg said: …") or `ToolMissing`. `stop()` kills
 ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs `stop()` on a helper thread
-(`player-decoder-stop`) and returns it: the tree kill (`taskkill /T /F`, ~240 ms on Windows) stalled the sound thread at
+(`player-decoder-stop`) and returns it: the tree kill (then `taskkill /T /F`, ~240 ms on Windows; at once since v.8.10.0) stalled the sound thread at
 every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a launcher (Chocolatey or Scoop shim, as on
 GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
 `Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;

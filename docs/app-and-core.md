@@ -527,7 +527,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   refuses a job, programs run without one. On the Mac programs still run on after a force-quit.
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
   tree (the job object on Windows, `taskkill /T /F` for a program without one, `os.killpg(SIGKILL)` on Mac),
-  `check()` raises `Cancelled`.
+  `check()` raises `Cancelled`. `cancel()` never waits (v.8.10.0; the window's thread calls it): `taskkill`, ~0.3 s a program,
+  runs on non-daemon threads, so the app ends only when they are done. A program that starts meanwhile is ended by `attach`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
 ### `core/jobs.py`

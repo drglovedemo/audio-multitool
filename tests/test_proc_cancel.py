@@ -109,3 +109,78 @@ def test_too_slow_a_program_is_stopped():
     with pytest.raises(ProcessFailed):
         proc.run([PY, '-c', 'import time; time.sleep(60)'], timeout=0.5)
     assert time.monotonic() - started < 20
+
+
+# ---------- Cancel itself: on the window's thread, so it may not wait (v.8.10.0) ----------
+
+def test_cancel_does_not_wait_for_a_program_that_is_slow_to_end(monkeypatch):
+    """Programs without a job object (the updater's test start, or Windows refused one) need ``taskkill``."""
+    monkeypatch.setattr(proc, 'KILL_IS_SLOW', True)
+    ended, main = [], threading.current_thread()
+
+    def slow(process):
+        time.sleep(0.5)
+        ended.append((process, threading.current_thread() is main))
+
+    monkeypatch.setattr(proc, 'kill_tree', slow)
+    token, programs = proc.CancelToken(), [object() for _ in range(4)]
+    for program in programs:
+        token.attach(program)
+    started = time.monotonic()
+    token.cancel()
+    assert token.cancelled and time.monotonic() - started < 0.4
+    assert wait_for(lambda: len(ended) == 4, 5) and time.monotonic() - started < 1.9      # all at the same time
+    assert {program for program, _ in ended} == set(programs) and not any(on_main for _, on_main in ended)
+
+
+def test_the_app_stays_until_every_program_is_ended(monkeypatch):
+    """Closing the window cancels and leaves: the interpreter waits for these threads, whatever closes it."""
+    monkeypatch.setattr(proc, 'KILL_IS_SLOW', True)
+    seen = []
+    monkeypatch.setattr(proc, 'kill_tree', lambda process: seen.append(threading.current_thread().daemon))
+    token = proc.CancelToken()
+    token.attach(object())
+    token.cancel()
+    assert wait_for(lambda: seen, 5) and seen == [False]
+
+
+def test_a_program_that_starts_during_the_cancel_is_stopped_too():
+    """At any moment: before, between setting the mark and looking for programs, or after."""
+    token, ended = proc.CancelToken(), []
+
+    class Program:
+        job = type('Job', (), {'kill': lambda self: ended.append(True) or True})()
+
+    class AttachedAsTheMarkIsSet(threading.Event):
+        def set(self):
+            super().set()
+            threading.Thread(target=token.attach, args=(Program(),)).start()
+            time.sleep(0.05)
+
+    token._event = AttachedAsTheMarkIsSet()
+    token.attach(Program())
+    token.cancel()
+    token.attach(Program())
+    assert wait_for(lambda: len(ended) >= 3, 5)
+
+
+@windows_only
+def test_cancelling_many_programs_is_instant():
+    token, over = proc.CancelToken(), []
+
+    def work():
+        try:
+            proc.stream([PY, '-c', 'import time; time.sleep(60)'], cancel=token)
+        except Cancelled:
+            over.append(True)
+
+    threads = [threading.Thread(target=work) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    assert wait_for(lambda: len(token._processes) == 4)
+    started = time.monotonic()
+    token.cancel()
+    assert time.monotonic() - started < 0.2                 # it was 0.3 s for each
+    for thread in threads:
+        thread.join(10)
+    assert len(over) == 4 and not token._processes

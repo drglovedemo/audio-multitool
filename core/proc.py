@@ -22,6 +22,7 @@ NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 # Start every program with no console window (Windows) or as the leader of its own process group
 # (Mac), so that cancelling can stop the program together with everything it started.
 _POPEN_EXTRA = {'creationflags': NO_WINDOW} if os.name == 'nt' else {'start_new_session': True}
+KILL_IS_SLOW = os.name == 'nt'      # taskkill (about 0.3 s), for programs without a job object; a Mac sends one signal
 TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')
 
 
@@ -85,15 +86,21 @@ def kill_tree(process: subprocess.Popen):
     if process.poll() is not None:
         return
     if os.name == 'nt':
-        subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
-                       capture_output=True, creationflags=NO_WINDOW)
+        try:
+            subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                           capture_output=True, creationflags=NO_WINDOW, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass                            # at least the program itself is ended below
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)      # the program and everything it started
         except (ProcessLookupError, PermissionError):
             pass
     if process.poll() is None:
-        process.kill()
+        try:
+            process.kill()
+        except PermissionError:             # it is ending at this very moment
+            pass
 
 
 class CancelToken:
@@ -109,11 +116,21 @@ class CancelToken:
         return self._event.is_set()
 
     def cancel(self):
+        """Stop everything, without waiting: Cancel and closing the window call this on the window's own thread.
+
+        A program that starts meanwhile is stopped by ``attach``: the mark is set first, and attach adds first and looks
+        at the mark after, so one of the two always sees it."""
         self._event.set()
         with self._lock:
             processes = list(self._processes)
         for process in processes:
-            kill_tree(process)
+            job = getattr(process, 'job', None)
+            if job is not None and job.kill():
+                continue
+            if KILL_IS_SLOW:                # each on a thread of its own; not daemons: the app ends only after them
+                threading.Thread(target=kill_tree, args=(process,), name='stop-program', daemon=False).start()
+            else:
+                kill_tree(process)
 
     def check(self):
         if self._event.is_set():

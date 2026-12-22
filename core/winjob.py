@@ -7,6 +7,7 @@ must outlive the app (the update helper, a restarted copy) are started elsewhere
 from __future__ import annotations
 
 import ctypes
+import os
 import threading
 from ctypes import wintypes
 
@@ -28,16 +29,17 @@ class _ExtendedLimits(ctypes.Structure):
                 ('PeakJobMemoryUsed', ctypes.c_size_t)]
 
 
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
-_kernel.CreateJobObjectW.restype = wintypes.HANDLE
-_kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
-_kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
-_kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
-_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-_ntdll = ctypes.WinDLL('ntdll')
-_ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
-_ntdll.NtResumeProcess.restype = ctypes.c_long
+if os.name == 'nt':                     # the start check imports every module, also on a Mac
+    _kernel = ctypes.WinDLL('kernel32')
+    _kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    _kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    _kernel.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    _kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    _kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    _ntdll = ctypes.WinDLL('ntdll')
+    _ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+    _ntdll.NtResumeProcess.restype = ctypes.c_long
 
 
 def resume(process) -> bool:
