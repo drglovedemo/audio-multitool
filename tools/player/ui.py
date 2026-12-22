@@ -186,6 +186,7 @@ class PlayerTab(QWidget):
         # one line each, ending in "…" when too long (a long name used to push the page wider than the window)
         # the title starts at the top, level with Edit tags / Big view / Mini player (redesign step 2)
         self.title_label = LinesLabel('title', 1, T.SONG, Qt.AlignmentFlag.AlignLeft)
+        self.title_label.setObjectName('SongTitle')     # a skin's page titles may be small letters; a song's never are
         words.addWidget(self.title_label)
         self.detail_label = LinesLabel('dim', 1, texts.ARTIST_AND_ALBUM, Qt.AlignmentFlag.AlignLeft)
         words.addWidget(self.detail_label)
@@ -273,6 +274,7 @@ class PlayerTab(QWidget):
         self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
         self.seek_slider = SeekSlider()
+        self.seek_slider.setObjectName('SeekSlider')
         self.seek_slider.setAccessibleName(T.POSITION)
         self.seek_slider.sliderMoved.connect(lambda ms: self.elapsed_label.setText(logic.time_text(ms / 1000)))
         self.seek_slider.sought.connect(lambda ms: self.seek(ms / 1000))
@@ -559,8 +561,8 @@ class PlayerTab(QWidget):
         """Fonts and colours of song rows, made once per batch of rows (they follow the theme)."""
         bold = QFont()
         bold.setBold(True)
-        return {'font': QFont(), 'bold': bold, 'error': QColor(theme.ERROR), 'teal': QColor(look.TEAL),
-                'dim': QColor(theme.DIM), 'text': QColor(theme.TEXT)}
+        return {'font': QFont(), 'bold': bold, 'error': QColor(theme.ERROR), 'playing': QColor(theme.PALETTE['playing']),
+                'dim': QColor(theme.LIST_DIM), 'text': QColor(theme.LIST_TEXT)}
 
     def _mark_song(self, song, track, style=None, fresh: bool = False):
         """Show the row as playing, failed or neither. ``fresh``: a row just made (it has no marks to take off)."""
@@ -574,7 +576,7 @@ class PlayerTab(QWidget):
         for column in range(len(COLUMN_KEYS)):
             song.setFont(column, font)
             song.setForeground(column, style['error'] if why and column == TITLE else
-                               style['teal'] if playing and column == TITLE else
+                               style['playing'] if playing and column == TITLE else
                                style['dim'] if column != TITLE and not playing else style['text'])
         song.setToolTip(TITLE, why or str(track.path))
 
@@ -597,7 +599,7 @@ class PlayerTab(QWidget):
                 group.setIcon(0, folder_icon())
         for group in inside:
             if every or not any(group is other for other in self._marked_groups):
-                group.setIcon(0, icon('play', look.TEAL, 14))
+                group.setIcon(0, icon('play', theme.PALETTE['playing'], 14))
         self._marked_groups = inside
 
     def _mark_playing(self):

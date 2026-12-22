@@ -5,7 +5,8 @@ app stays usable, and installs keep running in Activity when it is closed. Texts
 
 v.8.4.0: its first step is the language (on the first start, even when every program is found, and with Run setup
 again): two choices, each written in its own language, the computer's language picked to begin with. The choice is
-saved and the rest of setup shows in it at once. The main window keeps the language it was built in until a restart:
+saved and the rest of setup shows in it at once. v.8.9.0: the second step is the skin; choosing one changes the whole
+app behind the window at once. The main window keeps the language it was built in until a restart:
 when they differ, the programs step says so and offers Restart now.
 """
 from __future__ import annotations
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QProgressBar, QVBoxL
 
 from core import fonts, language, programs
 from core.jobs import CANCELLED, DONE, FAILED, Job
+from core.skinpicker import SkinPicker
 from core.widgets import Segmented, button, label, set_icon, set_role
 
 from .. import texts as app_texts
@@ -95,6 +97,7 @@ class SetupWindow(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         self.language_step: QWidget | None = None
+        self.look_step: QWidget | None = None
         self.programs_step: QWidget | None = None
         self._programs_language = None
         self._sized = False
@@ -113,6 +116,7 @@ class SetupWindow(QDialog):
     def show_language(self):
         if self.language_step is not None:
             self._drop(self.language_step)
+        self._drop_look()
         self.language_step = step = QWidget()
         column = QVBoxLayout(step)
         column.setContentsMargins(0, 0, 0, 0)
@@ -141,13 +145,47 @@ class SetupWindow(QDialog):
         self._resize_to_step()
 
     def choose_language(self):
-        """Save the chosen language, use it from here on (the rest of setup, new messages) and go on to the programs."""
+        """Save the chosen language, use it from here on (the rest of setup, new messages) and go on to the skin."""
         code = self.language_choice.value()
         self.installs.ctx.settings.set(language.SETTING, code)
         if code != language.current():
             language.use(code)
         self.language_chosen.emit(code)
-        self.show_programs()
+        self.show_look()
+
+    def show_look(self):
+        """The skins; the one chosen is saved and shown at once, on this window too."""
+        if self.language_step is not None:
+            self._drop(self.language_step)
+            self.language_step = None
+        self._drop_look()
+        self.look_step = step = QWidget()
+        column = QVBoxLayout(step)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(16)
+        column.addWidget(label(texts.LOOK_TITLE, 'title'))
+        column.addWidget(label(texts.LOOK_INTRO, 'dim', wrap=True))
+        self.skins = SkinPicker(self.installs.ctx.settings)
+        self.skins.changed.connect(self.fit)    # another font may need more height
+        column.addWidget(self.skins)
+        column.addStretch()
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        self.look_continue = button(texts.BUTTON_CONTINUE, self.show_programs, 'primary')
+        buttons.addWidget(self.look_continue)
+        column.addLayout(buttons)
+        self.layout().addWidget(step)
+        step.setVisible(True)                   # counted now when the window takes its new height
+        self.programs_step.setVisible(False)
+        self._defaults_off()
+        self.look_continue.setDefault(True)
+        self.setWindowTitle(texts.LOOK_TITLE)
+        self._resize_to_step()
+
+    def _drop_look(self):
+        if self.look_step is not None:
+            self._drop(self.look_step)
+            self.look_step = None
 
     def show_programs(self):
         """The programs step, made again when the language changed since it was made (its texts are in the old one)."""
@@ -158,6 +196,7 @@ class SetupWindow(QDialog):
         if self.language_step is not None:
             self._drop(self.language_step)
             self.language_step = None
+        self._drop_look()
         self.programs_step.setVisible(True)
         self.setWindowTitle(texts.WINDOW_TITLE)
         changed = language.current() != self.built_language
@@ -283,7 +322,7 @@ class SetupWindow(QDialog):
         self.install_all.setVisible(len(waiting) >= 2)
         self.summary.setVisible(everything_found)
         set_role(self.done_button, None if waiting else 'primary')
-        if self.language_step is None:              # on the language step its Continue is the default
+        if self.language_step is None and self.look_step is None:      # on those steps their Continue is the default
             (self.install_all if len(waiting) >= 2 else self.done_button).setDefault(True)
         if self._sized and self.programs_step.isVisible():
             self.fit()

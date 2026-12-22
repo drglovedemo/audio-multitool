@@ -13,21 +13,26 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 
 from .lucide import LUCIDE
 
+# Icons made of open lines: filling them would draw odd shapes (Tag desk fills its coloured icons, core/skins/tagger.py)
+OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'refresh', 'activity', 'close', 'remove',
+               'plus', 'shuffle', 'repeat', 'repeat_one', 'chevron_down', 'chevron_right', 'chevron_up', 'list_view',
+               'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external'}
 STROKE = 1.75           # one stroke width for every icon (Lucide draws 2 on a 24 grid; 1.75 suits 16-18 px)
 
 
-def svg(key: str, colour: str) -> bytes | None:
+def svg(key: str, colour: str, stroke: float = STROKE, fill: float = 0.0) -> bytes | None:
     """The whole SVG of an icon in one colour (None if there is no such icon)."""
     inside = LUCIDE.get(key)
     if inside is None:
         return None
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{QColor(colour).name()}" '
-            f'stroke-width="{STROKE}" stroke-linecap="round" stroke-linejoin="round">{inside}</svg>').encode()
+    paint = f'fill="{QColor(colour).name()}" fill-opacity="{fill}"' if fill and key not in OPEN_SHAPES else 'fill="none"'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {paint} stroke="{QColor(colour).name()}" '
+            f'stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round">{inside}</svg>').encode()
 
 
 @lru_cache(maxsize=512)
-def _render(key: str, colour: str, size: int, ratio: int) -> QPixmap | None:
-    data = svg(key, colour)
+def _render(key: str, colour: str, size: int, ratio: int, stroke: float, fill: float) -> QPixmap | None:
+    data = svg(key, colour, stroke, fill)
     if data is None:
         return None
     from PySide6.QtSvg import QSvgRenderer          # only when the first icon is drawn
@@ -43,7 +48,10 @@ def _render(key: str, colour: str, size: int, ratio: int) -> QPixmap | None:
 
 def line_icon(key: str, colour: str, size: int = 18) -> QPixmap | None:
     """The icon for ``key`` in one colour, sharp on high-resolution screens (None if there is no such icon)."""
-    return _render(key, QColor(colour).name(), size, 2)
+    from . import theme
+    skin, colour = theme.skin(), QColor(colour).name()
+    fill = skin.icon_fill if colour == theme.icon_colour(key, '') else 0.0      # only icons with a colour of their own
+    return _render(key, colour, size, 2, skin.stroke, fill)
 
 
 def icon(key: str, colour: str, size: int = 16, disabled: str | None = None, checked: str | None = None) -> QIcon:

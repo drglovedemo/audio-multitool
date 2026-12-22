@@ -33,6 +33,8 @@ DEFAULTS = {
     'animations': True,
     # Look of the window (core.theme, v.8.6.0): 'system' (follow Windows/macOS), 'light' or 'dark'.
     'appearance': 'system',
+    # The skin (core/skins, v.8.9.0): one of skins.NAMES; an unknown one means the default.
+    'skin': 'silver',
     # The bottom bar with messages and Activity (redesign step 4). Off: messages pop up for 4 s in the window's
     # bottom-right corner, and Activity opens with Ctrl+J (Cmd+J on a Mac).
     STATUS_BAR: True,

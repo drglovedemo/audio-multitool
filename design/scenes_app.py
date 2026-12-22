@@ -283,6 +283,34 @@ def setup_language(window, temp):
     return setup
 
 
+def setup_look(window, temp):
+    """The setup window's skin step."""
+    _reset(window)
+    setup = _setup(window, {})
+    setup.begin(True)
+    setup.show()
+    setup.choose_language()
+    _settle()
+    _setup_done(window)
+    return setup
+
+
+def settings_skins(window, temp):
+    """Settings scrolled to the skin cards."""
+    page = _settings(window, ALL_FOUND)
+    _settle()
+    from PySide6.QtWidgets import QScrollArea
+    area = page.findChild(QScrollArea) or next(w for w in _parents(page.skins) if isinstance(w, QScrollArea))
+    area.ensureWidgetVisible(page.skins, 0, 90)
+    _settle()
+
+
+def _parents(widget):
+    while widget is not None:
+        widget = widget.parentWidget()
+        yield widget
+
+
 def setup_programs(window, temp):
     _reset(window)
     setup = _setup(window, {'yt-dlp': ['yt-dlp'], 'deno': ['deno']})
@@ -377,6 +405,8 @@ SCENES = {
     'app-popup': popup,
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
+    'app-setup-look': setup_look,
+    'app-settings-skins': settings_skins,
     'app-setup-programs': setup_programs,
     'app-setup-installing': setup_installing,
     'app-setup-all-found': setup_all_found,

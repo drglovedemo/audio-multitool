@@ -34,6 +34,7 @@ class TitleBar(QWidget):
         self._was_maximized = False
         self.setObjectName('TitleBar')
         self.setProperty('drag_area', True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)      # a skin may draw on it (Playlist 98)
         # The custom buttons occupy the area Qt normally reserves for its own caption.
         self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, False)
         self.setFixedHeight(HEIGHT)

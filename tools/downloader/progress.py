@@ -16,6 +16,8 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import QProgressBar, QStyle, QStyledItemDelegate, QStyleOptionProgressBar
 
+from core.widgets import row_line
+
 BAR_ROLE = Qt.ItemDataRole.UserRole + 30     # the Progress cell's value: 0-100, BUSY or BLANK
 BUSY = -1                                    # working, no percentage yet: the sliding bar
 BLANK = -2                                   # stopped while busy (Cancel): an empty bar without a number
@@ -76,6 +78,7 @@ class ProgressDelegate(QStyledItemDelegate):
 
     def paint(self, painter, option, index):
         super().paint(painter, option, index)            # background, hover and selection (the cell has no words)
+        row_line(painter, option.rect)
         value = index.data(BAR_ROLE)
         if not isinstance(value, int):
             return

@@ -1,0 +1,46 @@
+# Skins (v.8.9.0)
+
+Six complete looks, each with a light and a dark version. Same layout, same controls, same words: only colours, fonts,
+corners, line widths, row heights and textures change. Chosen in the setup window (after the language) and in Settings →
+App → Skin; saved as `skin` in the settings; changes at once. "Hi-fi silver" is the default and is unchanged.
+
+| Key | Name (English / Spanish) | Taken from | What makes it itself |
+|---|---|---|---|
+| `silver` | Hi-fi silver / Hi-fi plata | the app's own look (`DESIGN.md`) | aluminium greys, black keys, green dot-matrix display |
+| `mono` | Monochrome / Monocromo | cobalt.tools | black and white only, the open page simply inverted, lower-case typewriter labels (IBM Plex Mono) |
+| `tagger` | Tag desk / Escritorio | Mp3tag, classic Windows utilities | XP-era warm grey window, blue outlines, orange under the mouse, green progress, low rows (24 px: more songs on screen), coloured icons (Selawik) |
+| `playlist` | Playlist 98 / Playlist 98 | Winamp 2's classic skin | bevelled steel keys, gold rules in the title bar, green on black lists, orange sliders (Arimo, Silkscreen in the display) |
+| `jukebox` | Jukebox / Rocola | iTunes 4 | brushed metal, blue-striped lists, glossy keys and scroll bars, olive display (Noto Sans) |
+| `pocket` | Pocket synth / Sinte de bolsillo | Teenage Engineering's OP-1 | warm white, round keys, thin letters and icons, one colour per tool, black display (Hanken Grotesk) |
+
+Names are our own; no logo, artwork, skin file or picture of those programs is used. The metal is drawn by
+`design/make_textures.py`. Fonts are free (OFL) with their licences beside them in `assets/fonts/skins`.
+
+## How it works
+- `core/skins/<key>.py` holds one `SKIN = Skin(...)` (`base.py` explains every field). `core/skins/__init__.py` lists the
+  keys. A skin that is missing or has a fault is logged and left out; the default is used. No Qt in these files.
+- `theme.apply(mode, skin=key)` refills the one `PALETTE`, loads the skin's fonts (only then), builds the style sheet and
+  restyles the app, exactly like a light/dark switch (same time: about 0.7 s with every page open).
+- `theme.RADIUS`, `RADIUS_PANEL`, `RADIUS_SMALL`, `RADIUS_SWITCH`, `FONT_FAMILY`, `MONO`, `DISPLAY`… are looked up in the skin each time.
+  Write `theme.RADIUS`; `from core.theme import RADIUS` would freeze the first skin's value.
+- A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own.
+- Roles that only some skins set apart (`base.FOLLOWS`: `list_text`, `list_dim`, `list_ground`, `playing`, `key_face`,
+  `key_arrow`, `nav_arrow`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
+  rows, never `TEXT` / `DIM` (Playlist 98's lists are green).
+- `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
+- `core/skinpicker.py`: the cards. Each paints a small app from the skin's own values, so it can never be out of date.
+
+## Adding or removing a skin
+1. Copy the nearest file in `core/skins`, change its values, add its key to `NAMES`.
+2. Add its name and note to `SKIN_NAMES` / `SKIN_NOTES` in `core/texts.py` and `core/texts_es_mx.py`.
+3. Fonts: `.ttf` + `OFL-<family>.txt` in `assets/fonts/skins`; add them to `THIRD-PARTY-NOTICES.md`.
+4. `python -m pytest tests/test_skins.py` checks colours, contrast, fonts, the switch and that every page fits.
+5. Look at it: `python design/shots_qt.py --skin <key> --mode light` and `--mode dark`.
+
+Removing one: delete its file and its key in `NAMES`.
+
+## Known and on purpose
+- `theme.finish` holds small repairs that only the new skins get; Hi-fi silver was left as the owner approved it. In silver the
+  Audio | Video and − / + buttons are square although its rules ask for rounded ones (`pos` is a name Qt uses itself, so the
+  rules never matched), the seek handle misses its top and bottom line, and hint words in empty boxes are paler than 4.5:1.
+- Silkscreen (Playlist 98's display) has no arrow sign and an unusual "&"; the arrow comes from another font.

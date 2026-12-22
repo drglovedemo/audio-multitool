@@ -7,8 +7,9 @@ One app (Windows and Mac) for downloading, tagging, converting and playing audio
 For setup and everyday use, read this file. [CHANGELOG.md](CHANGELOG.md) lists changes;
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the code and maintenance rules.
 
-**Look:** light or dark. **Settings → App → Appearance** has System (follows Windows or macOS), Light and Dark; it
-changes at once, no restart.
+**Look:** six skins, each light or dark. **Settings → App → Skin** shows a small picture of each (Hi-fi silver, Monochrome,
+Tag desk, Playlist 98, Jukebox, Pocket synth); **Appearance**, below it, has System (follows Windows or macOS), Light and
+Dark. Both change at once, no restart. The setup window also asks for a skin the first time the app starts.
 
 **Language:** English or Español (México). The first time the app starts, a small window asks which one you want
 (your computer's language is picked to begin with). Change it later in **Settings → App → Language**; the new language

@@ -4,6 +4,10 @@ Read this before touching any UI. Values live in one place: `PALETTE` and the sc
 fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choices. The approved style tile:
 `design/style-tile.html` (open it in a browser). Older research and measured contrasts: `docs/design.md`.
 
+**Skins (v.8.9.0):** this file describes the default, "Hi-fi silver". Five more looks live in `core/skins`; their sources,
+reasons and rules are in `docs/skins.md`. Layout, controls, states and words below hold for all of them; the palette,
+fonts, sizes of corners and the "Refuse" list on textures and bevels are silver's own. Check new UI in every skin.
+
 ## Brief
 - **Mode:** Operate (a working tool: scanability and standard controls lead).
 - **Who and when:** one owner, not a programmer, in long sessions on Windows and a MacBook: downloading music,
@@ -79,11 +83,12 @@ Player panel, mini player); status line with icon, red error block, problem row 
 hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
 
 ## Screenshot scenes
-`python design/shots_qt.py [--only library,gallery]` saves pictures of every page and the controls gallery to
+`python design/shots_qt.py [--skin mono] [--mode dark] [--only library,gallery]` saves pictures of every page and the controls gallery to
 `design/shots/` without showing anything on screen. `design/scenes.py` has the base scenes; each area adds its own in
 `design/scenes_<area>.py` (lists, player, app), with real content and every state.
 
 ## Approvals
+- Skins (v.8.9.0): built 21 December 2026 while the owner was away; the owner was sent pictures of all of them and said "Merge the skins" the same day.
 - Style tile approved by owner: 15 December 2026 (tile B); "looks AI-made?": not raised by the owner.
 - All screens built (v.8.5.0, 15 December 2026). Polish gate: see the v.8.5.0 summary; owner-only judgements: mood,
   "looks AI-made?", the real title bar and tray menu, animation feel, the light-green progress and Camelot chips.

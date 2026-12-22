@@ -16,8 +16,8 @@ A rule set on a widget beats the app's rules whatever their specificity (Qt's ca
 from __future__ import annotations
 
 from core import theme
-from core.theme import (DISPLAY, DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
-                        FONT_FAMILY, HANDLE_OVERHANG, LINE, MONO, PALETTE as P, RADIUS, RADIUS_SMALL, RING,
+from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
+                        HANDLE_OVERHANG, LINE, PALETTE as P, RING,
                         SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
                         SIZE_SMALL, TIP_PAD_H, TIP_PAD_V, TRANSPORT_PAD, VOLUME_HANDLE, mix, scale_points)
 
@@ -41,9 +41,9 @@ QPushButton[transport="true"]:focus {{ border: {RING}px solid {P['teal']};
 QPushButton[transport="true"][on="true"] {{ background: {on}; border: {LINE}px solid {on}; }}
 QPushButton[transport="true"][on="true"]:hover {{ background: {mix(on, P['teal'], 0.12)}; }}
 QPushButton[transport="true"][on="true"]:focus {{ border: {RING}px solid {P['teal']}; }}
-QLabel[role="clock"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
-QLabel[role="gain"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
-QLabel[role="gain_zero"] {{ font-family: {MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}
+QLabel[role="clock"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
+QLabel[role="gain"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
+QLabel[role="gain_zero"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}
 """)
 
 
@@ -53,10 +53,10 @@ def display_sheet() -> str:
 QLabel {{ color: {text}; }}
 QLabel[role="strong"] {{ font-weight: 600; font-size: {SIZE_BODY}; }}
 QLabel[role="dim"] {{ color: {dim}; font-size: {SIZE_SMALL}; }}
-QLabel[role="time"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: {SIZE_DISPLAY}; color: {text}; }}
-QLabel[role="time_small"] {{ font-family: {DISPLAY}; font-weight: 900; font-size: {SIZE_SECTION}; color: {text}; }}
+QLabel[role="time"] {{ font-family: {theme.DISPLAY}; font-weight: {theme.DISPLAY_WEIGHT}; font-size: {SIZE_DISPLAY}; color: {text}; }}
+QLabel[role="time_small"] {{ font-family: {theme.DISPLAY}; font-weight: {theme.DISPLAY_WEIGHT}; font-size: {SIZE_SECTION}; color: {text}; }}
 QPushButton, QPushButton[role="icon"], QPushButton[role="ghost"] {{ background: transparent;
-    border: {LINE}px solid transparent; border-radius: {RADIUS}px; padding: {DISPLAY_PAD}px 0px;
+    border: {LINE}px solid transparent; border-radius: {theme.RADIUS}px; padding: {DISPLAY_PAD}px 0px;
     min-height: {DISPLAY_CONTENT_HEIGHT}px; color: {text}; }}
 QPushButton#OpenPlayingSong {{ padding: 0px; min-height: {DISPLAY_SONG_HEIGHT}px; text-align: left; }}
 QPushButton[small="true"] {{ padding: 0px; min-height: {DISPLAY_SMALL_HEIGHT}px; }}
@@ -79,15 +79,15 @@ QSlider::handle:horizontal {{ background: transparent; border: none; width: {SEE
     margin: -{HANDLE_OVERHANG}px 0; }}
 QSlider::groove:horizontal:hover, QSlider::sub-page:horizontal:hover {{ height: {SEEK_TRACK_HOVER}px; }}
 QSlider::handle:horizontal:hover, QSlider::handle:horizontal:focus {{ background: {text};
-    border-radius: {RADIUS_SMALL}px; }}
-QSlider:focus {{ border: {LINE}px solid {dim}; border-radius: {RADIUS_SMALL}px; }}
+    border-radius: {theme.RADIUS_SMALL}px; }}
+QSlider:focus {{ border: {LINE}px solid {dim}; border-radius: {theme.RADIUS_SMALL}px; }}
 QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {track}; }}
 QSlider[role="volume"]::sub-page:horizontal {{ background: {dim}; }}
 QSlider[role="volume"]::handle:horizontal {{ background: {text}; width: {VOLUME_HANDLE}px;
     margin: -{HANDLE_OVERHANG}px 0; border-radius: {LINE}px; }}
 QToolTip {{ background: {P['text']}; color: {P['on_primary']}; border: {LINE}px solid {P['text']};
-    padding: {TIP_PAD_V}px {TIP_PAD_H}px; border-radius: {RADIUS}px;
-    font-family: {FONT_FAMILY}; font-weight: 400; font-size: {SIZE_BODY}; }}
+    padding: {TIP_PAD_V}px {TIP_PAD_H}px; border-radius: {theme.RADIUS}px;
+    font-family: {theme.FONT_FAMILY}; font-weight: 400; font-size: {SIZE_BODY}; }}
 """)
 
 

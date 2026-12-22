@@ -156,7 +156,7 @@ class BandSlider(QSlider):
         painter.drawRoundedRect(QRectF(centre - TRACK / 2, self._top(), TRACK, self._bottom() - self._top()),
                                 TRACK / 2, TRACK / 2)
         if at != zero:
-            painter.setBrush(QColor(palette['border' if quiet else 'primary']))
+            painter.setBrush(QColor(palette['border' if quiet else 'fader']))
             painter.drawRoundedRect(QRectF(centre - TRACK / 2, min(zero, at), TRACK, abs(zero - at)), TRACK / 2, TRACK / 2)
 
         # the fader cap: light, outlined, a dark index line across its middle

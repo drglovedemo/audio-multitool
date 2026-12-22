@@ -93,6 +93,8 @@ AUTOMATIC = 'Automático ({count})'
 STATUS_BAR = 'Barra de estado'
 STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apagada, los mensajes aparecen un momento en '
                    'la esquina; Actividad se abre con {keys}')
+SKIN = 'Tema'
+SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
 APPEARANCE = 'Apariencia'
 APPEARANCE_NOTE = 'Aspecto claro u oscuro. Sistema sigue a tu computadora y cambia con ella. Se aplica al instante.'
 APPEARANCE_CHOICES = {'system': 'Sistema', 'light': 'Claro', 'dark': 'Oscuro'}

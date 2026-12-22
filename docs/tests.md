@@ -5,6 +5,18 @@
 
 ## 12. Tests
 
+- v.8.9.0 (21 December 2026): six skins (`codex/skins`). New `tests/test_skins.py` (69: every skin loads and has its words, roles
+  and contrast in light and dark, fonts and licences, a faulty skin falls back, live switch and back, every page fits 960×600
+  in each skin in English and Spanish, the picker by mouse and arrow keys, setup step, saved setting, no skin fonts loaded at
+  start). Windows, local, headless, in 12 parts at once: **1814 passed, 19 skipped**, no failures. Default look compared pixel
+  by pixel with v.8.8.2 (46 pages, light and dark): only the new Settings row, version numbers, the drop-down arrow in the
+  dark and the removed line above Activity's tabs differ. 20 pages looked at in the five new skins, light and dark, and
+  reviewed by a second reviewer who saw only the pictures; its findings were fixed or are listed in `docs/skins.md`. Not
+  covered: a real Mac, a real window with the mouse, high-DPI screens, the packaged app.
+  GitHub on the branch: Windows and Mac tests and app builds green. **Still open:** on GitHub's Windows machines the test
+  program now and then dies without a message in `tests/test_setup.py` (older than the skins). One cause was removed
+  (`conftest.py`), but 2 of 265 repeats still died, both inside
+  `test_after_an_install_a_settings_path_that_is_gone_is_cleared`; before it was 2 of about 75. Not seen on the owner's PC.
 - v.8.8.2 (20 December 2026): clearer wording (proper plurals in English and Spanish, Settings → Programs row, shorter status bar) and Player polish (album column, EQ button icons) (`codex/visual-polish`, `codex/version-8.8.2`). Tests updated for the new wording. GitHub: Windows **1746 passed, 18 skipped**; Mac **1745 passed, 24 skipped**. Look checked with hidden screenshots (English, light). Not covered: Spanish and dark screenshots of the changed rows, and the Mac by hand.
 - v.8.8.1 (20 December 2026), first stable release: labelled sound-output key (`codex/output-label`). New tests: the key's words (default, chosen, not connected, long and "&" names), a stable release is found by the updater on both systems. GitHub: Windows **1746 passed, 18 skipped**; Mac **1745 passed, 24 skipped**. Look checked with hidden screenshots (English, Spanish at 1000 px, dark at 960×600). The owner tried the v.8.8.0 features on the PC and the MacBook. Not covered: the new key by hand.
 - v.8.8.0 (20 December 2026): Save to original (`codex/edit-originals-core`, `codex/save-to-original`), Convert next to originals (`codex/convert-beside-originals`), own EQ presets and the Player's own sound output (`codex/eq-presets` via `codex/output-device`). New tests: `tests/test_originals.py` (guard: refusals, put-back, mid-swap name taken, cancel, log; 24), `tools/library/tests/test_save_original.py` (16, every format, stand-in Recycle Bin), `tools/converter/tests/test_convert_beside.py` (9) and the Player's preset and output tests. Each part had an independent review; findings fixed before merging. GitHub on `main`: Windows **1744 passed, 18 skipped**; Mac **1743 passed, 24 skipped**. Not covered: real sound devices and a real game, the real Recycle Bin by hand, the Mac by hand (whether macOS keeps an output's id after reconnecting).

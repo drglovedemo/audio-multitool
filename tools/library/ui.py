@@ -24,7 +24,7 @@ from core.foldertree import folder_icon
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, label, page,
-                          set_icon, set_role, show_file, style_table)
+                          row_line, set_icon, set_role, show_file, style_table)
 
 from . import logic, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -200,9 +200,9 @@ class TrackModel(QAbstractItemModel):
             if key == 'status' and track.status.startswith(texts.STATUS_FAILED):
                 return QColor(theme.ERROR)
             if key == 'explicit' and not track.can_explicit:
-                return QColor(theme.DIM)
+                return QColor(theme.LIST_DIM)
             if key == 'file':
-                return QColor(theme.DIM)            # the file name is secondary to the tags (style tile)
+                return QColor(theme.LIST_DIM)            # the file name is secondary to the tags (style tile)
         if role == STATUS_ROLE and key == 'status':
             return self.status_kind(track)
         if role == Qt.ItemDataRole.UserRole:
@@ -494,10 +494,11 @@ class ChangedRowDelegate(RowDelegate):
             self.initStyleOption(opt, index)
             opt.state &= ~QStyle.StateFlag.State_Selected
             opt.backgroundBrush = QBrush(QColor(theme.CHANGED))
-            opt.palette.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))
+            opt.palette.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))        # as the rest of the row
             widget = option.widget
             (widget.style() if widget else QApplication.style()).drawControl(
                 QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+            row_line(painter, option.rect)
             return
         super().paint(painter, option, index)
 

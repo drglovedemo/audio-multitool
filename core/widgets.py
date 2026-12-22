@@ -59,7 +59,8 @@ def set_icon(widget, key: str, size: int = 16):
     def build():
         p = theme.PALETTE
         role = widget.property('role')
-        colour = p['on_primary'] if role == 'primary' else p['muted'] if role in ('ghost', 'icon') else p['text']
+        colour = (p['on_primary'] if role == 'primary' else
+                  theme.icon_colour(key, p['muted'] if role in ('ghost', 'icon') else p['key_ink']))
         widget.setIcon(icons.icon(key, colour, size))
     first = getattr(widget, '_icon_build', None) is None
     widget._icon_build = build
@@ -410,7 +411,7 @@ def header_width(header, column: int) -> int:
 
 
 class RowDelegate(QStyledItemDelegate):
-    """Gives the rows of a tree the same height as the rows of a table."""
+    """Gives the rows of a tree the same height as the rows of a table, and draws a skin's row lines."""
 
     def __init__(self, parent=None, row_height: int = 30):
         super().__init__(parent)
@@ -418,7 +419,20 @@ class RowDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
-        return QSize(size.width(), max(size.height(), self.row_height))
+        from . import theme
+        return QSize(size.width(), max(size.height(), self.row_height - theme.skin().row_trim))
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        row_line(painter, option.rect)
+
+
+def row_line(painter, rect):
+    """The thin line under a list row, in the skins that have one (Pocket synth)."""
+    from PySide6.QtGui import QColor
+    from . import theme
+    if theme.skin().row_lines:
+        painter.fillRect(rect.left(), rect.bottom(), rect.width(), 1, QColor(theme.PALETTE['line']))
 
 
 PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 20     # a cell's progress 0-100 for ProgressCellDelegate; None hides it
@@ -450,11 +464,12 @@ class ProgressCellDelegate(RowDelegate):
         painter.setRenderHint(painter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(theme.BORDER))
-        painter.drawRoundedRect(bar, 2, 2)
+        painter.drawRoundedRect(bar, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
         done = max(0.0, min(100.0, float(value))) / 100
         if done:
             painter.setBrush(QColor(theme.PRIMARY))
-            painter.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * done, bar.height()), 2, 2)
+            painter.drawRoundedRect(QRectF(bar.x(), bar.y(), bar.width() * done, bar.height()),
+                                    theme.RADIUS_SMALL, theme.RADIUS_SMALL)
         painter.restore()
 
 
@@ -479,18 +494,19 @@ class TagDelegate(RowDelegate):
         widget = option.widget
         (widget.style() if widget else QApplication.style()).drawControl(
             QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        row_line(painter, option.rect)
         metrics = option.fontMetrics
         height = metrics.height() + 2
         # on whole-pixel positions plus a half, so the 1 px outline is one crisp line (not two half-strength ones)
         tag = QRectF(option.rect.left() + 6.5, round(option.rect.center().y() - height / 2) + 0.5,
                      metrics.horizontalAdvance(text) + 14, height)
         foreground = index.data(Qt.ItemDataRole.ForegroundRole)
-        colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.TEXT)
+        colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.LIST_TEXT)
         painter.save()
         painter.setRenderHint(painter.RenderHint.Antialiasing)
         painter.setPen(QPen(QColor(theme.PALETTE['line_strong']), 1))
         painter.setBrush(QColor(theme.PALETTE['field']))
-        painter.drawRoundedRect(tag, 2, 2)
+        painter.drawRoundedRect(tag, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
         painter.setPen(colour)
         painter.drawText(tag, Qt.AlignmentFlag.AlignCenter, text)
         painter.restore()
@@ -500,15 +516,21 @@ def style_table(view, row_height: int = 30):
     """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection.
     Also used for tree lists (folders that open), which have no row numbers or grid to hide."""
     from PySide6.QtWidgets import QAbstractItemView, QTableView
+    from . import theme
     if isinstance(view, QTableView):
         view.verticalHeader().setVisible(False)
-        view.verticalHeader().setDefaultSectionSize(row_height)
-        view.verticalHeader().setMinimumSectionSize(row_height)
+        def rows():         # a skin may have lower rows (Tag desk); changed again when the skin changes
+            height = row_height - theme.skin().row_trim
+            view.verticalHeader().setMinimumSectionSize(height)
+            view.verticalHeader().setDefaultSectionSize(height)
+        theme.bind(view, rows)
+        view.setItemDelegate(RowDelegate(view, row_height))
         view.setShowGrid(False)
         header = view.horizontalHeader()
     else:
         view.setUniformRowHeights(True)
         view.setItemDelegate(RowDelegate(view, row_height))
+        theme.bind(view, view.scheduleDelayedItemsLayout)       # a skin may have lower rows (Tag desk)
         header = view.header()
     header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     header.setHighlightSections(False)
@@ -772,7 +794,7 @@ class Segmented(QWidget):
             item = _Segment(text)
             item.setCheckable(True)
             item.setProperty('role', 'segment')
-            item.setProperty('pos', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
+            item.setProperty('place', 'first' if number == 0 else 'last' if number == len(options) - 1 else 'middle')
             item.setCursor(Qt.CursorShape.PointingHandCursor)
             tab_focus(item)
             self.group.addButton(item)
@@ -932,19 +954,20 @@ class Switch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = self.track_rect()
+        corner = theme.RADIUS_SWITCH        # square-ish like a hi-fi toggle, or a pill: the skin's
         if self.hasFocus():
             painter.setPen(QPen(QColor(p['teal']), 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), 5, 5)
+            painter.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), corner + 2, corner + 2)
         painter.setPen(QPen(QColor(edge), 1))
         painter.setBrush(QColor(track))
-        painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)     # square-ish, like a hi-fi toggle
+        painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)
         inset = (self.TRACK_H - self.THUMB) / 2
         travel = self.TRACK_W - 2 * inset - self.THUMB
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(thumb))
         painter.drawRoundedRect(QRectF(rect.left() + inset + travel * amount, rect.top() + inset, self.THUMB, self.THUMB),
-                                2, 2)
+                                max(0, corner - 1), max(0, corner - 1))
         if self.text():
             painter.setPen(QColor(words))
             left = int(rect.right()) + self.GAP
@@ -1054,7 +1077,7 @@ class MenuButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)      # the ▾ after the words
         theme.bind(self, lambda: self.setIcon(chevron_icon(
-            90, theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['muted'])))
+            90, theme.PALETTE['on_primary'] if role == 'primary' else theme.PALETTE['key_arrow'])))
         self.setIconSize(QSize(14, 14))
         tab_focus(self)
         self.up, self.align = up, align
@@ -1298,6 +1321,7 @@ def _cell_background(delegate, painter, option, index):
     widget = option.widget
     (widget.style() if widget else QApplication.style()).drawControl(
         QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+    row_line(painter, option.rect)
 
 
 class StatusDelegate(ProgressCellDelegate):
@@ -1329,13 +1353,13 @@ class StatusDelegate(ProgressCellDelegate):
                          max(0, rect.width() - 1), self.BAR_HEIGHT)
             painter.setPen(QPen(QColor(p['border']), 1))
             painter.setBrush(QColor(p['background']))
-            painter.drawRoundedRect(bar, 2, 2)
+            painter.drawRoundedRect(bar, theme.RADIUS_SMALL, theme.RADIUS_SMALL)
             done = max(0.0, min(100.0, float(progress))) / 100
             if done:
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(p['bar_fill']))
                 painter.drawRoundedRect(QRectF(bar.x() + 1, bar.y() + 1, (bar.width() - 2) * done, bar.height() - 2),
-                                        1, 1)
+                                        max(0, theme.RADIUS_SMALL - 1), max(0, theme.RADIUS_SMALL - 1))
             font.setWeight(QFont.Weight.DemiBold)
             painter.setFont(font)
             painter.setPen(QColor(p['text']))

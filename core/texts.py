@@ -144,4 +144,14 @@ PLAY_NOTHING = 'Nothing to play.'
 PLAY_SENT = Plural('Sent {count} song to the Player to play.', 'Sent {count} songs to the Player to play.')
 PLAY_ADDED = Plural('Added {count} song to the Player’s list.', 'Added {count} songs to the Player’s list.')
 
+# ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
+SKIN_NAMES = {'silver': 'Hi-fi silver', 'mono': 'Monochrome', 'tagger': 'Tag desk', 'playlist': 'Playlist 98',
+              'jukebox': 'Jukebox', 'pocket': 'Pocket synth'}
+SKIN_NOTES = {'silver': 'The original: a silver hi-fi with a green display',
+              'mono': 'Black and white, typewriter labels',
+              'tagger': 'Classic Windows: compact lists, coloured icons',
+              'playlist': 'A late-90s music player: green on black, steel keys',
+              'jukebox': 'Brushed metal, striped lists, glossy blue',
+              'pocket': 'Warm and rounded, thin lines, a colour per tool'}
+
 language.register(__name__)
