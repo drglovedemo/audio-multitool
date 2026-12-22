@@ -668,6 +668,12 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   playlist inside an added folder is left alone (its songs are there already). ⋯ → *Save the list as a playlist…* asks for a
   name and saves the whole list (also what Find hides) in a job into `Playlists`; the message offers *Show in Explorer*. The
   app does not register itself for playlist files with Windows or the Mac.
+- **Media keys (v.8.10.0, Windows only; `mediakeys.py`):** Play/Pause, Next and Previous through `RegisterHotKey` on the main
+  window. `warm_up()` makes `MediaKeys` only in a real Windows window (`available()`), so tests and pictures never take the
+  owner's keys; tests use a fake. `_update_buttons` calls `update()`: the keys are held while a song plays or is paused, not
+  for a list that only came back, and given back on stop, switch off and close. `WM_HOTKEY` → `titlebar.native_event` →
+  `MainWindow.hot_key` → the page's `hot_key` → a moment later the same slots as the buttons. A key another program has is
+  only logged. Not covered: buttons on Bluetooth headphones (they go through Windows' own media session).
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

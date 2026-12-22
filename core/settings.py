@@ -18,6 +18,7 @@ from . import system
 APP_NAME = 'Audio Multitool'
 STATUS_BAR = 'status_bar'       # Settings → App → Status bar (redesign step 4); off: messages pop up in the corner
 REOPEN_LIST = 'player_reopen_list'      # Settings → App: the Player goes on with its last list (v.8.10.0)
+MEDIA_KEYS = 'player_media_keys'        # Settings → App (Windows): the keyboard's media keys work the Player (v.8.10.0)
 
 DEFAULTS = {
     'output_root': str(Path.home() / 'Music' / APP_NAME),
@@ -41,6 +42,7 @@ DEFAULTS = {
     STATUS_BAR: True,
     # The Player's last list, song and place come back at the start (tools/player/reopen.py).
     REOPEN_LIST: True,
+    MEDIA_KEYS: True,
     # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,

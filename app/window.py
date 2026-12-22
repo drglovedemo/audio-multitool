@@ -1066,6 +1066,10 @@ class MainWindow(QMainWindow):
             except Exception:
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
 
+    def hot_key(self, number: int) -> bool:
+        """A key Windows gives this window from anywhere (v.8.10.0): the tool that asked for it gets it."""
+        return any(widget.hot_key(number) for widget in self.tool_widgets.values() if hasattr(widget, 'hot_key'))
+
     def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
         return titlebar.native_event(self, kind, message)
 

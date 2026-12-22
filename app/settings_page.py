@@ -15,7 +15,7 @@ from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.settings import REOPEN_LIST, STATUS_BAR
+from core.settings import MEDIA_KEYS, REOPEN_LIST, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
@@ -308,6 +308,12 @@ class SettingsPage(QWidget):
         self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
         self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
         app_group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
+        # The keyboard's media keys (v.8.10.0, tools/player/mediakeys.py; on unless switched off, Windows only)
+        self.media_keys = Switch(checked=ctx.settings.get(MEDIA_KEYS) is not False)
+        self.media_keys.setAccessibleName(texts.MEDIA_KEYS)
+        self.media_keys.toggled.connect(lambda on: self.ctx.settings.set(MEDIA_KEYS, on))
+        self.media_keys_row = app_group.add(SettingRow(texts.MEDIA_KEYS, texts.MEDIA_KEYS_NOTE, self.media_keys))
+        self.media_keys_row.setVisible(system.IS_WINDOWS)
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)

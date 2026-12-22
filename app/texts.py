@@ -115,6 +115,9 @@ BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app com
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 REOPEN_LIST_NOTE = ('Your songs come back with the last one where you left it, paused. Songs you open from Explorer or Finder '
                     'still play at once. Off: the Player starts empty and its list is not kept.')
+MEDIA_KEYS = 'Use the keyboard’s media keys for the Player'
+MEDIA_KEYS_NOTE = ('Play/Pause, Next and Previous work the Player while it has a song playing or paused, also when another '
+                   'program is in front. Other music programs do not get these keys meanwhile.')
 TRAY = 'Close button keeps the app running in the tray'
 TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
              'it; choose Quit in its menu to close the app.')

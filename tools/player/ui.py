@@ -28,7 +28,7 @@ from core.toolkit import Context
 from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
                           shortcut_text, show_file)
 
-from . import logic, look
+from . import logic, look, mediakeys
 from . import mini_texts, texts
 from . import mini_texts as T
 from core.columns import Columns
@@ -154,6 +154,7 @@ class PlayerTab(QWidget):
         self._eq_timer.setInterval(400)
         self._eq_timer.timeout.connect(self._save_eq)
         self.last_list = LastList(self)
+        self.media_keys = None              # mediakeys.MediaKeys once the window is up (Windows only)
         self.relay = _Relay()
         self.relay.cover.connect(self._show_cover)
         saved = logic.options()
@@ -910,6 +911,17 @@ class PlayerTab(QWidget):
         if self.eq_panel.on():
             audio.preload_eq()
         self.last_list.start()
+        if mediakeys.available():
+            self.media_keys = mediakeys.MediaKeys(self)
+
+    @property
+    def waiting(self) -> bool:
+        """The current song is only shown, paused, and was not loaded yet (see ``_hold``)."""
+        return self._held is not None
+
+    def hot_key(self, number: int) -> bool:
+        """The window got a media key from Windows. True when it was one of the Player's."""
+        return self.media_keys is not None and self.media_keys.pressed(number)
 
     def _ensure_output(self):
         """The sound engine, created by ``warm_up`` or on the first Play (it loads Qt Multimedia, so not before the
@@ -1305,6 +1317,8 @@ class PlayerTab(QWidget):
         return self._cover_image
 
     def _update_buttons(self):
+        if self.media_keys is not None:
+            self.media_keys.update()
         playing = self.state in ('playing', 'connecting')
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
@@ -1473,6 +1487,9 @@ class PlayerTab(QWidget):
         self._save_volume()
         self._save_eq()
         self.last_list.close()
+        if self.media_keys is not None:
+            self.media_keys.close()
+            self.media_keys = None
         if self.mini is not None:                   # a window of its own: it would outlive the main window
             self.mini.close()
             self.mini.deleteLater()
