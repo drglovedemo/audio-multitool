@@ -184,6 +184,8 @@ CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the t
                'that were added one by one).')
 
 # ----- editing -----
+BAD_NUMBER = '{field} must look like 3 or 3/12. It cannot be saved like this.'
+BAD_YEAR = '{field} must look like 2024 or 2024-05-31. It cannot be saved like this.'
 FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.',
                        '{field} will be removed from {count} songs when you save.')
 NUMBERED = Plural('Numbered {count} track. Save to write it.', 'Numbered {count} tracks. Save to write them.')

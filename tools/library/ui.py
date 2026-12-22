@@ -661,7 +661,7 @@ class LibraryTab(QWidget):
         self.mixed: set[str] = set()  # the fields whose selected songs have different values
         self.boxes: dict[str, QLineEdit] = {}
         self.history = History()      # every unsaved edit goes through ``editing``, so all of them can be undone
-        self._removal_note = ''       # "Title will be removed from 200 songs", while the status line says it
+        self._typing_note = ''        # what the status line says about the text being typed (``_say_while_typing``)
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
         # they overlap (UX-11); the list keeps room for a few rows. The bottom strip (Play… Save all changes) stays put
@@ -1198,6 +1198,7 @@ class LibraryTab(QWidget):
         box.setAccessibleName(texts.FIELD_LABELS[key])
         box.setProperty('field', key)
         box.textEdited.connect(lambda text, key=key: self.field_edited(key, text))
+        box.editingFinished.connect(lambda key=key: self._typed(key))
         box.undo_asked.connect(self.undo)
         box.redo_asked.connect(self.redo)
         box.can_undo, box.can_redo = lambda: bool(self.history.done), lambda: bool(self.history.undone)
@@ -1253,6 +1254,8 @@ class LibraryTab(QWidget):
             box.setToolTip(texts.MIXED_TEXT if mixed else '')
             box.setCursorPosition(0)
             self._show_box_button(key, 'clear' if mixed else None)
+            edited = value and any(t.current.get(key) != t.original.get(key) for t in chosen)
+            self._show_problem(key, logic.value_problem(key, value, chosen) if edited else '')
         self.genre_presets.setEnabled(has)
         self.explicit_box.clear()
         able = [t for t in chosen if t.can_explicit]
@@ -1304,7 +1307,7 @@ class LibraryTab(QWidget):
         self.loading = False
         self._show_box_button(key, 'clear')
         self._mark_edited(chosen)
-        self._say_removal(key, [])
+        self._check(key, chosen, finished=True)
 
     def update_cover(self, chosen):
         if not chosen:
@@ -1371,15 +1374,40 @@ class LibraryTab(QWidget):
         if key in self.mixed:
             self._show_box_button(key, 'keep')
         self._mark_edited(chosen)
-        self._say_removal(key, [] if text else [t for t in chosen if t.original.get(key)])
+        self._check(key, chosen, finished=False)
 
-    def _say_removal(self, key: str, losing: list[logic.Track]):
-        """Say that an emptied box removes this tag from these songs; take the words back when it no longer does."""
-        if losing:
-            self._removal_note = texts.FIELD_REMOVED.format(field=texts.FIELD_LABELS[key], count=len(losing))
-            self.status.setText(self._removal_note)
-        elif self._removal_note and self.status.text() == self._removal_note:
+    def _typed(self, key: str):
+        """The person left the box (or pressed Enter): a value that was only begun is now a problem."""
+        chosen = self.selected()
+        if not self.loading and any(t.current.get(key, '') != t.original.get(key, '') for t in chosen):
+            self._check(key, chosen, finished=True)
+
+    def _check(self, key: str, chosen: list[logic.Track], finished: bool):
+        """Say what an edit of this field will do when it is saved, if that is not plain to see: a value the file
+        cannot hold (the box turns red too), or an emptied box that removes the tag from these songs."""
+        text = self.boxes[key].text()
+        problem = logic.value_problem(key, text, chosen, finished)
+        self._show_problem(key, problem)
+        edited = [t for t in chosen if t.original.get(key) and not t.current.get(key)]
+        if not problem and not text and edited:
+            problem = texts.FIELD_REMOVED.format(field=texts.FIELD_LABELS[key], count=len(edited))
+        self._say_while_typing(problem)
+
+    def _show_problem(self, key: str, problem: str):
+        box = self.boxes[key]
+        if bool(box.property('error')) != bool(problem):
+            box.setProperty('error', bool(problem))
+            box.style().unpolish(box)
+            box.style().polish(box)
+        box.setAccessibleDescription(problem)
+
+    def _say_while_typing(self, note: str):
+        """Show a note about the text being typed; '' takes the last one back once it is no longer true."""
+        if note:
+            self.status.setText(note)
+        elif self._typing_note and self.status.text() == self._typing_note:
             self.status.setText('')
+        self._typing_note = note
 
     def genre_preset(self, genre: str):
         """A genre picked from the presets list beside the Genre box."""

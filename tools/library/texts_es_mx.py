@@ -181,6 +181,8 @@ CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (
                'una por una).')
 
 # ----- editing -----
+BAD_NUMBER = '{field} debe verse como 3 o 3/12. Así no se puede guardar.'
+BAD_YEAR = '{field} debe verse como 2024 o 2024-05-31. Así no se puede guardar.'
 FIELD_REMOVED = Plural('{field}: se quitará de {count} canción cuando guardes.',
                        '{field}: se quitará de {count} canciones cuando guardes.')
 NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.',

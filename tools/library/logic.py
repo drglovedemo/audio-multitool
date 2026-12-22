@@ -27,6 +27,7 @@ from core.tags import FIELD_KEYS, KEEP
 
 from . import texts
 
+NUMBER_MAX = 65535        # the largest track or disc number an .m4a file can hold
 KEEP_TEXT = '<keep>'      # shown when selected tracks have different values; leaves each one's value alone
 GENRES = ['Hip-Hop/Rap', 'EDM', 'Rock', 'Pop', 'R&B/Soul', 'Alternative', 'Electronic', 'Dance', 'House',
           'Techno', 'Reggaeton', 'Latin', 'Jazz', 'Blues', 'Country', 'Metal', 'Punk', 'Reggae', 'Classical',
@@ -192,6 +193,58 @@ def move_block(tracks: list[Track], moving: list[Track], target: int) -> list[Tr
     block = [t for t in tracks if id(t) in ids]
     position = max(0, min(len(rest), target - before))
     return rest[:position] + block + rest[position:]
+
+
+# ---------- values the files can hold ----------
+
+_NUMBER_BEGUN = re.compile(r'\s*\d*\s*/?\s*\d*\s*')     # what a track or disc number looks like while it is typed
+_YEAR_BEGUN = re.compile(r'\s*\d{0,3}')
+
+
+def value_problem(key: str, value: str, tracks: list[Track], finished: bool = True) -> str:
+    """Why this value of a field could not be saved in these songs ('' = it can), so the editor says it while the
+    person types instead of only after Save. While typing (``finished=False``) a value that is only begun ("3/", "20")
+    is not a problem yet."""
+    try:
+        if key in ('track', 'disc'):
+            tags.split_number(value)
+        elif key == 'date' and any(track.kind == 'id3' for track in tracks):    # the other kinds take any text
+            tags.id3_date(value)
+    except TagError:
+        if finished or not (_YEAR_BEGUN if key == 'date' else _NUMBER_BEGUN).fullmatch(value):
+            return (texts.BAD_YEAR if key == 'date' else texts.BAD_NUMBER).format(field=texts.FIELD_LABELS[key])
+    return ''
+
+
+def export_fields(fields: dict, target: 'ExportTarget') -> tuple[dict, list[str]]:
+    """The tags as the export can hold them, and a line for its report about each one that had to change. An export
+    writes every tag anew, so an odd value the owner never typed ("A1" from vinyl, "1 of 12", the year "unknown") must
+    not stop the song."""
+    fields, notes = dict(fields), []
+    for key in ('track', 'disc'):
+        value = fields.get(key, '')
+        try:
+            usable = max(tags.split_number(value)) <= NUMBER_MAX
+        except TagError:
+            usable = False
+        if not usable:
+            found = re.fullmatch(r'\D*(\d{1,4})\s*(?:of|de|/|-)\s*(\d{1,4})\D*', value, re.IGNORECASE)
+            fields[key] = f'{int(found[1])}/{int(found[2])}' if found else ''
+            notes.append(_changed_note(key, value, fields[key]))
+    value = fields.get('date', '')
+    try:
+        fields['date'] = tags.id3_date(value)
+    except TagError:
+        if target is SPOTIFY:                       # (.m4a takes any text as the year)
+            found = re.search(r'(?<!\d)(1[89]\d\d|20\d\d)(?!\d)', value)
+            fields['date'] = found[1] if found else ''
+            notes.append(_changed_note('date', value, fields['date']))
+    return {key: value for key, value in fields.items() if value}, notes
+
+
+def _changed_note(key: str, value: str, now: str) -> str:
+    name = tags.LABELS[key]                         # the report is in English, like its other notes
+    return f'{name} "{value}" written as {now}.' if now else f'{name} "{value}" left out: not a number the file can hold.'
 
 
 # ---------- batch editing ----------
@@ -586,6 +639,8 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
             fields['album'] = album.strip()
         if explicit:
             fields['explicit'] = 'Explicit'
+        fields, notes = export_fields(fields, target)
+        result.notes.extend(notes)
         cover = track.cover
         if cover is KEEP:
             found = None if track.clear_all else tags.read_cover(source)

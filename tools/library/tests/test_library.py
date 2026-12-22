@@ -290,6 +290,32 @@ def test_export_uses_unsaved_edits_and_cleared_metadata(sources, guard):
     assert info.fields['title'] == 'Only this' and info.fields['artist'] == '' and info.cover_count == 0
 
 
+@pytest.mark.parametrize('value, number, year', [
+    ('A1', '', ''), ('1 of 12', '1/12', ''), ('3/12', '3/12', ''), ('99999', '', ''), ('', '', ''), ('07', '07', '')])
+def test_odd_track_numbers_are_simplified_for_an_export(value, number, year):
+    for target in (logic.APPLE, logic.SPOTIFY):
+        fields, notes = logic.export_fields({'track': value, 'title': 'T'}, target)
+        assert fields.get('track', '') == number and fields['title'] == 'T' and bool(notes) == (value != number)
+
+
+def test_odd_years_are_simplified_only_where_the_file_needs_it():
+    def year(value, target):
+        return logic.export_fields({'date': value}, target)[0].get('date', '')
+    assert [year(v, logic.SPOTIFY) for v in ('unknown', 'c. 1998', '2024', '20240531')] == ['', '1998', '2024', '2024-05-31']
+    assert [year(v, logic.APPLE) for v in ('unknown', 'c. 1998', '2024')] == ['unknown', 'c. 1998', '2024']
+
+
+def test_a_vinyl_number_and_an_unknown_year_no_longer_stop_an_export(sources, guard):
+    """v.8.10.0: values the owner never typed failed the whole song."""
+    song = track(sources / 'tone.flac', track='A1', disc='1 of 2', date='unknown')
+    results, report = logic.export_many([song], logic.SPOTIFY, guard)
+    assert not results[0].error
+    fields = tags.read_tags(results[0].path).fields
+    assert (fields['track'], fields['disc'], fields['date']) == ('', '1/2', '')
+    said = report.read_text('utf-8')
+    assert 'Track "A1" left out' in said and 'Disc "1 of 2" written as 1/2.' in said and 'Year "unknown"' in said
+
+
 def test_export_many_reports_failures_and_continues(sources, guard):
     broken = sources / 'broken.mp3'
     broken.write_bytes(b'ID3' + b'\x00' * 200)
