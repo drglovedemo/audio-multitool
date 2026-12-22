@@ -521,7 +521,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
     `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
   - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
-    hashed for files that `is_own` (save_track uses it before `replace_own`).
+    hashed for files that `is_own` (`tagsave.save_song` uses it before the checks and again right before `replace_own`).
   - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
@@ -723,6 +723,12 @@ rows without changing which song a row represents. In the Player, each run of tr
 - Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in
   Vorbis/ASF (1 = explicit, 2 = clean). `EXPLICIT_VALUES =
   ('', 'Explicit', 'Clean')`.
+
+### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
+`save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
+after, then publishes it: a new file in Tagged, the app's own file in place, or (`to_original=True`) the original through
+`OutputGuard.replace_original`. `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
+Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
 
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.

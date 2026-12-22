@@ -29,7 +29,7 @@ CAMELOT_TIP = ('Código de tonalidad para DJ. Las canciones con el mismo código
 EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas en esta ventana.'
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
-FROM_TAGS = 'BPM y tonalidad de sus etiquetas'
+FROM_TAGS = 'datos de sus etiquetas'
 FROM_TAGS_TIP = 'De las etiquetas de la canción; la aplicación no lo ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
 
@@ -37,13 +37,18 @@ KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
 PLAY = 'Reproducir'
 PLAY_TIP = 'Reproduce las canciones seleccionadas en el Reproductor (clic derecho para Agregar a la cola).'
 OPEN_FOLDER = 'Abrir carpeta'
-OPEN_FOLDER_TIP = 'Abre la carpeta de la última lista guardada, o la carpeta “Reports”.'
+OPEN_FOLDER_TIP = 'Abre la carpeta de lo último que guardaste aquí (canciones o una lista), o la carpeta “Reports”.'
 COPY = 'Copiar resultados'
 COPY_COUNT = 'Copiar resultados ({count})'
 COPY_TIP = 'Copia la lista (en su orden actual) para pegarla en Excel, Numbers o un documento.'
 SAVE = 'Guardar como CSV'
 SAVE_COUNT = 'Guardar como CSV ({count})'
 SAVE_TIP = 'Guarda la lista como un archivo de hoja de cálculo en la carpeta “Reports”.'
+SAVE_TAGS = 'Guardar en etiquetas'
+SAVE_TAGS_COUNT = 'Guardar en etiquetas ({count})'
+SAVE_TAGS_TIP = ('Escribe el BPM y la tonalidad en las etiquetas de las canciones, donde los leen los programas para DJ y '
+                 'Biblioteca y etiquetas: las canciones seleccionadas, o todas las que tienen resultado. Antes muestra lo '
+                 'que se va a escribir.')
 CANCEL = 'Cancelar'
 ANALYZE = 'Analizar'
 ANALYZE_SELECTED = Plural('Analizar {count} canción seleccionada', 'Analizar {count} canciones seleccionadas')
@@ -116,6 +121,67 @@ SAVED = Plural('Se guardó {count} resultado en “{name}” dentro de {folder}.
 SAVED_LEFT = ' Quedaron fuera {left} sin resultado.'
 SAVED_SHOWN = ' Contiene solo las canciones que se muestran.'
 CSV_HEADER = ('Archivo', 'BPM', 'Tonalidad', 'Camelot', 'Notas', 'Carpeta')
+
+# ----- Save to tags: the window that shows what will be written -----
+TAGS_TITLE = 'Guardar BPM y tonalidad en las etiquetas'
+TAGS_WRITES = Plural('El BPM y la tonalidad se escriben en las etiquetas de {count} canción.',
+                     'El BPM y la tonalidad se escriben en las etiquetas de {count} canciones.')
+TAGS_NOTHING = 'Con estas opciones no hay nada que escribir.'
+TAGS_KEY_STYLE = 'Escribir la tonalidad como'
+TAGS_UNSURE = Plural('Incluir resultados dudosos ({count} canción)', 'Incluir resultados dudosos ({count} canciones)')
+TAGS_UNSURE_TIP = ('Desactivado: no se escribe el BPM o la tonalidad que la lista marca como dudosos. El dato seguro de los '
+                   'dos sí se escribe.')
+TAGS_REPLACE = Plural('Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canción)',
+                      'Reemplazar el BPM o la tonalidad distintos que ya hay en las etiquetas ({count} canciones)')
+TAGS_REPLACE_TIP = 'Desactivado: se queda el BPM o la tonalidad que la canción ya tiene; solo se agrega lo que falta.'
+TAGS_DIFFER_NAME = 'Lo que ahora es distinto en las etiquetas'
+TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'tonalidad {old} → {new}'}
+TAGS_SAME = Plural('{count} canción ya tiene exactamente esto en sus etiquetas.',
+                   '{count} canciones ya tienen exactamente esto en sus etiquetas.')
+TAGS_ROUNDED = 'Los archivos M4A solo guardan BPM enteros: ahí 127.5 se vuelve 128.'
+TAGS_PROBLEMS = Plural('{count} canción no se puede guardar: {first}',
+                       '{count} canciones no se pueden guardar. La primera: {first}')
+TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la aplicación se actualizan en su lugar. Tus '
+              'originales no cambian, a menos que elijas “Guardar en el original”.')
+TAGS_SAVE = Plural('Guardar {count} canción', 'Guardar {count} canciones')
+TAGS_ORIGINAL = 'Guardar en el original'
+TAGS_ORIGINAL_TIP = ('Escribe en los archivos mismos, en lugar de en una copia en “Tagged”. Pregunta antes; las versiones '
+                     'anteriores van a la Papelera de reciclaje (Papelera en Mac).')
+TAGS_ORIGINAL_TITLE = '¿Cambiar tus archivos originales?'
+TAGS_ORIGINAL_CONFIRM = Plural(
+    'El BPM y la tonalidad se van a escribir en {count} archivo tuyo, no en una copia. La versión anterior va a la Papelera '
+    'de reciclaje (Papelera en Mac), de donde la puedes recuperar.\n\n¿Cambiar este archivo?',
+    'El BPM y la tonalidad se van a escribir en {count} archivos tuyos, no en copias. Las versiones anteriores van a la '
+    'Papelera de reciclaje (Papelera en Mac), de donde las puedes recuperar.\n\n¿Cambiar estos {count} archivos?')
+TAGS_NO_PLACE = 'la aplicación no puede escribir etiquetas en archivos {kind}'
+TAGS_CHANGED = 'el archivo o sus etiquetas cambiaron después del análisis. Analízala otra vez y luego guarda'
+
+# ----- Save to tags: while saving and after -----
+TAGS_JOB_LOOK = 'Leer las etiquetas de las canciones por guardar'
+TAGS_LOOKING = 'Leyendo las etiquetas…'
+TAGS_NOT_SAVED = 'No se guardó nada.'
+TAGS_JOB_SAVE = Plural('Guardar el BPM y la tonalidad de {count} canción',
+                       'Guardar el BPM y la tonalidad de {count} canciones')
+TAGS_PROGRESS = 'Guardadas {done} de {total}: {name}'
+TAGS_SAVING = Plural('Guardando el BPM y la tonalidad de {count} canción…',
+                     'Guardando el BPM y la tonalidad de {count} canciones…')
+TAGS_SAVED = Plural('Se guardaron {done} de {count} canción en “{folder}” (o se actualizó el archivo de la aplicación).',
+                    'Se guardaron {done} de {count} canciones en “{folder}” (o se actualizaron los archivos de la aplicación).')
+TAGS_SAVED_ORIGINAL = Plural('Se guardaron {done} de {count} archivo original.',
+                             'Se guardaron {done} de {count} archivos originales.')
+TAGS_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje (Papelera en Mac).',
+                     ' {count} versiones anteriores están en la Papelera de reciclaje (Papelera en Mac).')
+TAGS_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se conserva en “{folder}”, en la '
+                   'carpeta de salida.',
+                   ' {count} versiones anteriores no pudieron ir a la Papelera de reciclaje y se conservan en “{folder}”, '
+                   'en la carpeta de salida.')
+TAGS_FAILED = Plural(' {count} falló (clic derecho en su fila → Detalles…).',
+                     ' {count} fallaron (clic derecho en una fila → Detalles…).')
+TAGS_STOPPED = 'Se detuvo el guardado. '
+NOTE_SAVED = 'Guardada en “{folder}”'
+NOTE_UPDATED = 'Guardada en sus etiquetas'
+NOTE_SAVED_ORIGINAL = 'Guardada en el original'
+NOTE_NOT_SAVED = 'No se guardó: {reason}'
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----
 NOTE_NO_BEAT = 'No se encontró un ritmo constante'

@@ -35,7 +35,7 @@ CAMELOT_TIP = ('DJ key code. Songs with the same code, or one step apart (8A–9
 EMPTY_HINT = 'Add songs to analyze them automatically — or drop them on this window.'
 STATUS_WAITING = 'Waiting'
 STATUS_NOT_DONE = 'Not analyzed'
-FROM_TAGS = 'BPM and key from its tags'          # beside the state, when the values shown are the tags' own
+FROM_TAGS = 'values from its tags'          # beside the state, when the values shown are the tags' own
 FROM_TAGS_TIP = 'From the song’s own tags; not analyzed by the app.'
 KEY_MODES = {'major': 'major', 'minor': 'minor'}    # the shown words after the note's letter ("A minor")
 
@@ -43,13 +43,17 @@ KEY_MODES = {'major': 'major', 'minor': 'minor'}    # the shown words after the 
 PLAY = 'Play'
 PLAY_TIP = 'Play the selected songs in the Player (right-click for Add to queue).'
 OPEN_FOLDER = 'Open folder'
-OPEN_FOLDER_TIP = 'Open the folder of the last saved list, or the “Reports” folder.'
+OPEN_FOLDER_TIP = 'Open the folder of what was last saved here (songs or a list), or the “Reports” folder.'
 COPY = 'Copy results'
 COPY_COUNT = 'Copy results ({count})'
 COPY_TIP = 'Copy the list (in its current order) to paste into Excel, Numbers or a document.'
 SAVE = 'Save as CSV'
 SAVE_COUNT = 'Save as CSV ({count})'
 SAVE_TIP = 'Save the list as a spreadsheet file in the “Reports” folder.'
+SAVE_TAGS = 'Save to tags'
+SAVE_TAGS_COUNT = 'Save to tags ({count})'
+SAVE_TAGS_TIP = ('Write the BPM and key into the songs’ tags, where DJ programs and Library & Tags read them: the selected '
+                 'songs, or all with a result. Shows first what will be written.')
 CANCEL = 'Cancel'
 ANALYZE = 'Analyze'
 ANALYZE_SELECTED = Plural('Analyze {count} selected song', 'Analyze {count} selected songs')
@@ -118,6 +122,59 @@ SAVED = Plural('Saved {count} result in “{name}” in {folder}.', 'Saved {coun
 SAVED_LEFT = ' {left} without a result left out.'
 SAVED_SHOWN = ' Only the songs shown are in it.'
 CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')
+
+# ----- Save to tags: the window that shows what will be written -----
+TAGS_TITLE = 'Save BPM and key to tags'
+TAGS_WRITES = Plural('The BPM and key are written into the tags of {count} song.',
+                     'The BPM and key are written into the tags of {count} songs.')
+TAGS_NOTHING = 'With these choices there is nothing to write.'
+TAGS_KEY_STYLE = 'Write keys as'
+TAGS_UNSURE = Plural('Include unsure results ({count} song)', 'Include unsure results ({count} songs)')
+TAGS_UNSURE_TIP = 'Off: a BPM or key marked as unsure in the list is not written. The sure one of the two still is.'
+TAGS_REPLACE = Plural('Replace a different BPM or key already in the tags ({count} song)',
+                      'Replace a different BPM or key already in the tags ({count} songs)')
+TAGS_REPLACE_TIP = 'Off: the BPM or key a song already has stays; only what is missing is added.'
+TAGS_DIFFER_NAME = 'Different in the tags now'
+TAGS_DIFFER = {'bpm': 'BPM {old} → {new}', 'key': 'key {old} → {new}'}
+TAGS_SAME = Plural('{count} song already has exactly this in its tags.', '{count} songs already have exactly this in their tags.')
+TAGS_ROUNDED = 'M4A files hold whole BPM only, so 127.5 becomes 128 in them.'
+TAGS_PROBLEMS = Plural('{count} song cannot be saved: {first}', '{count} songs cannot be saved. The first: {first}')
+TAGS_WHERE = ('Tagged copies go to “{folder}”, and files the app made are updated in place. Your originals are not changed, '
+              'unless you choose “Save to original”.')
+TAGS_SAVE = Plural('Save {count} song', 'Save {count} songs')
+TAGS_ORIGINAL = 'Save to original'
+TAGS_ORIGINAL_TIP = ('Writes into the files themselves, instead of a copy in “Tagged”. Asks first; the old versions go to the '
+                     'Recycle Bin (Trash on a Mac).')
+TAGS_ORIGINAL_TITLE = 'Change your original files?'
+TAGS_ORIGINAL_CONFIRM = Plural(
+    'The BPM and key will be written into {count} of your own files, not into a copy. The old version goes to the Recycle '
+    'Bin (Trash on a Mac), so you can get it back from there.\n\nChange this file?',
+    'The BPM and key will be written into {count} of your own files, not into copies. The old versions go to the Recycle '
+    'Bin (Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+TAGS_NO_PLACE = 'the app cannot write tags in {kind} files'
+TAGS_CHANGED = 'the file or its tags changed after it was analyzed. Analyze it again, then save'
+
+# ----- Save to tags: while saving and after -----
+TAGS_JOB_LOOK = 'Read the tags of the songs to save'
+TAGS_LOOKING = 'Reading the tags…'
+TAGS_NOT_SAVED = 'Nothing was saved.'
+TAGS_JOB_SAVE = Plural('Save BPM and key of {count} song', 'Save BPM and key of {count} songs')
+TAGS_PROGRESS = 'Saved {done} of {total}: {name}'
+TAGS_SAVING = Plural('Saving the BPM and key of {count} song…', 'Saving the BPM and key of {count} songs…')
+TAGS_SAVED = Plural('Saved {done} of {count} song to “{folder}” (or updated the app’s own file).',
+                    'Saved {done} of {count} songs to “{folder}” (or updated the app’s own files).')   # count = all asked
+TAGS_SAVED_ORIGINAL = Plural('Saved {done} of {count} original file.', 'Saved {done} of {count} original files.')
+TAGS_IN_BIN = Plural(' {count} old version is in the Recycle Bin (Trash on a Mac).',
+                     ' {count} old versions are in the Recycle Bin (Trash on a Mac).')
+TAGS_KEPT = Plural(' {count} old version could not go to the Recycle Bin and is kept in “{folder}” in the output folder.',
+                   ' {count} old versions could not go to the Recycle Bin and are kept in “{folder}” in the output folder.')
+TAGS_FAILED = Plural(' {count} failed (right-click its row → Details…).',
+                     ' {count} failed (right-click a row → Details…).')
+TAGS_STOPPED = 'Saving stopped. '              # before TAGS_SAVED…, after Cancel
+NOTE_SAVED = 'Saved in “{folder}”'
+NOTE_UPDATED = 'Saved in its tags'
+NOTE_SAVED_ORIGINAL = 'Saved to original'
+NOTE_NOT_SAVED = 'Not saved: {reason}'
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----
 NOTE_NO_BEAT = 'No steady beat found'

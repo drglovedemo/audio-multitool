@@ -385,9 +385,10 @@ or "Send all to Library (N)". Form columns have a 160 px minimum (was
 ### 8.4 BPM & Key (`tools/analyzer`)
 
 Finds tempo, key and Camelot code. **Fully offline**: ffmpeg decodes, numpy computes, nothing
-goes over the network. Sources are only read; the only file written is an optional CSV.
+goes over the network. Analyzing only reads; written are an optional CSV and, when asked, the songs' tags (**Save to tags**).
 
-**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`).
+**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`), `key_style` (`name` = Am,
+`camelot` = 8A: how Save to tags writes a key).
 
 **`dsp.py`** (numpy only, mono float32 at `RATE` = 22050 Hz):
 - **Tempo** (`estimate_tempo → Tempo(bpm, strength, alternative)`):
@@ -455,7 +456,7 @@ the new `stamp`, then `save`. The command line does not use it.
 results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what
 they leave out ("Copy and CSV include the 12 songs with a result; 2 that could not be analyzed are left out."); the status
 after Copy/Save says it again. Copy and CSV use the BPM range shown and include the uncertainty notes. **Open folder** opens
-where the last list was saved (`last_report`), else the current Reports folder. The top and action rows wrap.
+where the last list or song was saved (`last_saved`), else the current Reports folder. The top and action rows wrap.
 
 **`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
 tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
@@ -465,6 +466,24 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
 (`show_row_details`, V4.1) shows the whole result and reason.
+
+**BPM and key from the tags (v.8.10.0):** adding songs also reads the BPM and key their own tags hold (`tagging.read`, in the
+same background job). Until the app has its own result the row shows them dim, with "values from its tags" in Notes;
+Details always says what the tags hold. `tagging.parse_key` reads "Am", "F# minor", "8A", "08A" and Open Key "1m"; anything
+else is shown as it stands. They are not results: Copy, CSV and the mix bar do not use them.
+
+**Save to tags (v.8.10.0, `tagging.py` without Qt, `tag_window.py`):** for the selected songs with a result, else all shown.
+1. A job reads each song's tags again (`look`) and refuses songs that changed since the analysis (`memory.stamp`), cannot be
+   read, or are of a kind without a place for tags (.mkv).
+2. `TagWindow` shows what `plan` would write, live: key style, **Include unsure results** (off; a sure BPM is still written
+   beside an unsure key), **Replace a different BPM or key already in the tags** (off, with a line "BPM 120 → 128" per song),
+   how many songs hold exactly this already, and which cannot be saved. A choice nobody needs is hidden.
+3. `save_many` writes through `core.tagsave.save_song`: a copy in Tagged, the app's own file updated in place, or with **Save to
+   original** (asks first, default No) the file itself, its old version in the Recycle Bin. Its `check` compares the file's
+   stamp and the BPM and key in its tags with what the window showed, so nothing is replaced unseen. The BPM is the one
+   shown in the page's BPM range; M4A holds whole BPM only and the window says so.
+4. The results are remembered for the saved files (`Remembered.add` with the new stamp, also after Cancel). The row then stands
+   for the saved copy (`_Entry.path`; `source` keeps the added file, so neither is added twice), so saving again updates it.
 
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot

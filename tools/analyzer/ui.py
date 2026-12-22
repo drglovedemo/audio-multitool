@@ -22,6 +22,7 @@ from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shor
 
 from . import logic, memory, tagging, texts
 from .mixbar import MixBar
+from .tag_window import TagSaver
 
 MIX_KEYS = 'Ctrl+Shift+M'
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
@@ -70,15 +71,20 @@ class CamelotDelegate(TagDelegate):
 class _Relay(QObject):
     result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
     known = Signal(object)              # {entry id: Result}: songs analyzed before
+    stamps = Signal(object)             # {entry id: its file's stamp from before it was read}
 
 
 class _Entry:
     def __init__(self, entry_id: int, path: Path):
         self.id = entry_id
-        self.path = path
+        self.path = path                # moves to the copy in Tagged once the tags are saved there
+        self.source = path              # the file that was added
+        self.stamp: memory.Stamp | None = None      # the file as it was when it was analyzed
         self.result: logic.Result | None = None
         self.error = ''
         self.in_tags: tagging.InTags | None = None      # the BPM and key its own tags hold
+        self.saved = ''                 # said in Notes once its tags are saved, or …
+        self.not_saved = ''             # … why they are not
 
 
 class AnalyzerTab(QWidget):
@@ -92,9 +98,12 @@ class AnalyzerTab(QWidget):
         self._busy = False
         self._queued: set[int] = set()      # songs waiting for, or in, the running analysis
         self._failure = ''
+        self.last_saved: Path | None = None     # the newest file saved from here, for Open folder
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
         self.relay.known.connect(self._show_known)
+        self.relay.stamps.connect(self._keep_stamps)
+        self.tag_saver = TagSaver(self)
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
@@ -147,7 +156,7 @@ class AnalyzerTab(QWidget):
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
         EmptyState(self.table, texts.EMPTY_HINT, 'analyzer')
-        self.mix_bar = MixBar(self.table, self._shown_result, self._set_enabled)
+        self.mix_bar = MixBar(self.table, self.shown_result, self._set_enabled)
         add_shortcut(self.table, MIX_KEYS, self.toggle_mix, shown_on=self.mix_bar.all_button)
         layout.addWidget(self.mix_bar)
         layout.addWidget(self.table, 1)
@@ -169,6 +178,8 @@ class AnalyzerTab(QWidget):
         actions.addWidget(self.copy_button)
         self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
         actions.addWidget(self.save_button)
+        self.tags_button = button(texts.SAVE_TAGS, self.save_tags, None, texts.SAVE_TAGS_TIP, icon='save')
+        actions.addWidget(self.tags_button)
         actions.add_stretch()
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         actions.addWidget(self.cancel_button)
@@ -209,6 +220,9 @@ class AnalyzerTab(QWidget):
         self.save_button.setText(texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE)
         self.copy_button.setEnabled(bool(shown))
         self.save_button.setEnabled(bool(shown) and not self._busy)
+        to_tag = len(self._to_tag())
+        self.tags_button.setText(texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS)
+        self.tags_button.setEnabled(bool(to_tag) and not self._busy)
         note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
                 logic.scope_note(ready, failed, unfinished) if ready else '')
         self.scope.setText(note)
@@ -220,14 +234,14 @@ class AnalyzerTab(QWidget):
         """The selected songs (a selected folder counts as all its songs that are shown), in the order shown."""
         return [entry.id for entry in self.table.selected_payloads() if not self.mix_bar.hides(entry)]
 
-    def _shown_result(self, entry) -> logic.Result | None:
+    def shown_result(self, entry) -> logic.Result | None:
         """A song's result in the BPM range chosen on the page."""
         return logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
 
     def _fill_row(self, song, entry_id: int):
         """Show an entry's result in the current BPM range (sorting paused by the caller)."""
         entry = self.entries[entry_id]
-        result = self._shown_result(entry)
+        result = self.shown_result(entry)
         cells = [_Cell(song, c) for c in range(len(COLUMN_KEYS))]
         for cell in cells[BPM:]:
             cell.setForeground(QColor(theme.LIST_TEXT))
@@ -235,8 +249,9 @@ class AnalyzerTab(QWidget):
         if result is None:
             from_tags = self._fill_from_tags(cells, entry)
             state = entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE)
-            cells[NOTES].setText(f'{state} · {texts.FROM_TAGS}' if from_tags else state)
-            cells[NOTES].setToolTip(entry.error)
+            note = f'{state} · {texts.FROM_TAGS}' if from_tags else state
+            cells[NOTES].setText(note)
+            cells[NOTES].setToolTip(entry.error or (note if from_tags else ''))
             cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.LIST_DIM))
             return
         cells[BPM].setText(result.bpm_text() or '—')
@@ -250,10 +265,17 @@ class AnalyzerTab(QWidget):
         if not result.key_sure:
             for column in (KEY, CAMELOT):
                 cells[column].setForeground(QColor(theme.LIST_DIM))
-        notes = result.notes()
+        notes = [*filter(None, (entry.not_saved, entry.saved)), *result.notes()]
         cells[NOTES].setText(' · '.join(notes))
         cells[NOTES].setToolTip('\n'.join(notes))
-        cells[NOTES].setForeground(QColor(theme.LIST_DIM if result.bpm_sure else theme.WARNING))
+        cells[NOTES].setForeground(QColor(theme.ERROR if entry.not_saved else theme.LIST_DIM if result.bpm_sure
+                                          else theme.WARNING))
+
+    @staticmethod
+    def _name_row(song, path: Path):
+        song.setText(FILE, path.name)
+        song.setToolTip(FILE, str(path))
+        song.setData(FILE, SORT_ROLE, path.name.casefold())
 
     @staticmethod
     def _fill_from_tags(cells, entry) -> bool:
@@ -316,7 +338,7 @@ class AnalyzerTab(QWidget):
             self.status.setText(note)
             return note
 
-        known = {str(e.path).casefold() for e in self.entries.values()}
+        known = {str(place).casefold() for e in self.entries.values() for place in (e.path, e.source)}
 
         def work(job):
             folder_of, in_tags = {}, {}
@@ -353,9 +375,7 @@ class AnalyzerTab(QWidget):
                 entry = self.entries[entry_id] = _Entry(entry_id, path)
                 entry.in_tags = in_tags.get(path)
                 song = self.table.add_song([''] * len(COLUMN_KEYS), entry, group)
-                song.setText(FILE, path.name)
-                song.setToolTip(FILE, str(path))
-                song.setData(FILE, SORT_ROLE, path.name.casefold())
+                self._name_row(song, path)
                 song.setTextAlignment(BPM, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self._fill_row(song, entry_id)
                 new_ids.append(entry_id)
@@ -387,14 +407,16 @@ class AnalyzerTab(QWidget):
         paths = [self.entries[i].path for i in ids]
         relay = self.relay
         for entry_id in ids:
-            self.entries[entry_id].result = None
-            self.entries[entry_id].error = ''
+            entry = self.entries[entry_id]
+            entry.result, entry.stamp = None, None
+            entry.error = entry.saved = entry.not_saved = ''
         self._queued = set(ids)
         self._failure = ''
         self._refresh_rows(self._queued)
 
         def work(job):
             done = []
+            relay.stamps.emit({entry_id: memory.stamp(path) for entry_id, path in zip(ids, paths)})
 
             def known(results):
                 relay.known.emit({ids[index]: result for index, result in results.items()})
@@ -414,6 +436,11 @@ class AnalyzerTab(QWidget):
                                         on_failed=self._failed)
         self._set_busy(True)
         self.status.setText(texts.ANALYZING.format(count=len(paths)))
+
+    def _keep_stamps(self, stamps: dict):
+        for entry_id, stamp in stamps.items():
+            if entry_id in self.entries:
+                self.entries[entry_id].stamp = stamp
 
     def _show_known(self, results: dict):
         """Every remembered result at once (one by one, thousands of them would keep the window busy)."""
@@ -456,6 +483,22 @@ class AnalyzerTab(QWidget):
     def _failed(self, message):
         self._failure = message
         self.status.setText(message)
+
+    # ----- a job of the page's own parts (tag_window.py) -----
+    @property
+    def failure(self) -> str:
+        """Why the last job failed ('' when it did not)."""
+        return self._failure
+
+    def run_job(self, title: str, work, on_done):
+        """Run ``work(job)`` in the background with the page busy; ``on_done`` gets its result (None: cancelled or
+        failed) and calls ``job_ended`` first."""
+        self._failure = ''
+        self.job = self.ctx.jobs.submit(title, 'BPM & Key', work, on_done=on_done, on_failed=self._failed)
+        self._set_busy(True)
+
+    def job_ended(self):
+        self._set_busy(False)
 
     def cancel(self):
         if self.job is not None:
@@ -543,14 +586,35 @@ class AnalyzerTab(QWidget):
             show_file(song.payload.path, self)
 
     def open_reports_folder(self):
-        """Where the last CSV really went (also after the output folder changed, UX-17), else the current Reports."""
-        last = getattr(self, 'last_report', None)
+        """Where the last songs or CSV really went (also after the output folder changed, UX-17), else the current Reports."""
+        last = self.last_saved
         open_folder(last.parent if last is not None and last.is_file() else self.ctx.guard().folder(safety.REPORTS), self)
 
     def shown_results(self) -> list[logic.Result]:
         """Results in the table's current order and BPM range (only of the songs shown, with the mix bar)."""
-        return [self._shown_result(entry) for entry in self.table.payloads()
+        return [self.shown_result(entry) for entry in self.table.payloads()
                 if entry.result is not None and not self.mix_bar.hides(entry)]
+
+    # ----- Save to tags (tag_window.py) -----
+    def _to_tag(self) -> list:
+        """The songs Save to tags is about: the selected ones, else every one shown; only those with a result."""
+        entries = [self.entries[i] for i in self._selected_ids()] or [
+            entry for entry in self.table.payloads() if not self.mix_bar.hides(entry)]
+        return [entry for entry in entries if entry.result is not None]
+
+    def save_tags(self):
+        self.tag_saver.start(self._to_tag())
+
+    def songs_saved(self, entries: list, last: Path | None):
+        """These songs were saved (or not: their notes say it); a new copy in Tagged takes the place of the song."""
+        self.table.setSortingEnabled(False)
+        for entry in entries:
+            self._name_row(self.table.song_for(entry), entry.path)
+        self._refresh_rows([entry.id for entry in entries])
+        self.mix_bar.refresh()
+        self._set_enabled()
+        if last is not None:
+            self.last_saved = last
 
     def copy_results(self):
         results = self.shown_results()
@@ -578,4 +642,4 @@ class AnalyzerTab(QWidget):
         if path is not None:
             self.status.setText(texts.SAVED.format(count=self._saved_count, name=path.name, folder=safety.REPORTS)
                                 + self._saved_note)
-            self.last_report = path
+            self.last_saved = path

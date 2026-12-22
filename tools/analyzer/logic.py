@@ -1,8 +1,8 @@
 """BPM & Key: find the tempo and musical key of songs, fully offline. No window code here.
 
 FFmpeg (already used by the app) decodes each file to mono samples; ``dsp`` does the math
-with numpy. Nothing is sent anywhere and source files are only read. The one thing written
-is an optional CSV list of results, in the output folder's ``Reports`` subfolder.
+with numpy. Nothing is sent anywhere and source files are only read. This module writes one thing:
+an optional CSV list of results, in the output folder's ``Reports`` subfolder (saving into the songs' tags: ``tagging``).
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ CANCELLED_RMS = 3e-3     # a mono mix this quiet: maybe the left and right sides
 AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
           '80–160': (80, 160), '90–180': (90, 180)}
-DEFAULTS = {'bpm_range': AUTOMATIC}
+DEFAULTS = {'bpm_range': AUTOMATIC, 'key_style': 'name'}      # key_style: how Save to tags writes a key (tagging.py)
 
 # Key names as DJ software writes them, and the Camelot wheel (1A–12A minor, 1B–12B major).
 MAJOR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']

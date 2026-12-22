@@ -258,6 +258,36 @@ def bpm_key(window, temp):
     tab.status.setText(texts.ANALYZED.format(count=6) + texts.ANALYZED_FAILED.format(count=1))
 
 
+def bpm_from_tags(window, temp):
+    """Songs just added: the BPM and key their own tags hold, dim, before the app's own result."""
+    from tools.analyzer import tagging
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    for entry, bpm, key in zip(tab.entries.values(), ('98', '112', '', '84.5', '', '90'), ('Am', '8B', 'Em', '', '', '7A')):
+        entry.result, entry.error, entry.in_tags = None, '', tagging.InTags(bpm, key)
+    tab._queued = set()
+    tab._refresh_rows()
+    tab._set_enabled()
+    tab.status.setText('')
+
+
+def bpm_save_tags(window, temp):
+    """Save to tags with every kind of note: replaced values, unsure ones, a song that cannot be saved."""
+    from PySide6.QtCore import Qt
+    from tools.analyzer import tag_window, tagging
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    songs = [tagging.Song(entry.path, entry.result, tab.shown_result(entry), None, tagging.InTags(bpm, key, 'mp4'))
+             for entry, bpm, key in zip([e for e in tab.entries.values() if e.result],
+                                        ('98', '', '61', '', '', '120'), ('Am', '', 'Em', '', '', 'C'))]
+    songs[1].problem = tag_window.texts.TAGS_CHANGED
+    dialog = tag_window.TagWindow(tab, songs)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.replace.setChecked(True)
+    dialog.show()
+    return dialog
+
+
 def bpm_mix(window, temp):
     """Only the songs that mix with one song (v.8.10.0), a changing tempo and a long mix in the notes."""
     from tools.analyzer import logic
@@ -364,6 +394,8 @@ SCENES = {
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
+    'bpm-from-tags': bpm_from_tags,
+    'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,
     'download-links': download_links,
     'download-options': download_options,

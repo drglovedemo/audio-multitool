@@ -45,6 +45,7 @@ SAME_IN_SPANISH = {
     "tools.library.texts.FIELD_LABELS['bpm']",
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
+    "tools.analyzer.texts.TAGS_DIFFER['bpm']",     # "BPM 120 → 128"
     'tools.analyzer.texts.CSV_HEADER[1]',
     'tools.analyzer.texts.CSV_HEADER[3]',
     'tools.analyzer.texts.DETAILS_SUMMARY', # only the song's name and what happened to it
