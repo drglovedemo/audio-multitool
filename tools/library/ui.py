@@ -1528,8 +1528,9 @@ class LibraryTab(QWidget):
     def remove_cover(self):
         chosen = self.selected()
         with self.editing(chosen, texts.COVER):
-            logic.remove_cover(chosen)
+            count = logic.remove_cover(chosen)
         self.update_cover(chosen)
+        self.status.setText(texts.COVERS_REMOVED.format(count=count) if count else texts.NO_COVER_TO_REMOVE)
 
     def context_menu(self, point):
         index = self.view.indexAt(point)

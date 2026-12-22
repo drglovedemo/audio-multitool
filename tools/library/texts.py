@@ -113,6 +113,9 @@ COVER_REMOVED_CAPTION = 'Cover will be removed'
 COVER_NEW_CAPTION = 'New cover (unsaved)'
 COVER_EMBEDDED_CAPTION = 'Embedded cover'
 NO_COVER = 'No cover'
+COVERS_REMOVED = Plural('Cover taken off {count} song. Save (or export) to apply it.',
+                        'Covers taken off {count} songs. Save (or export) to apply it.')
+NO_COVER_TO_REMOVE = 'There is no cover to remove.'
 PREVIEW_UNAVAILABLE = 'Preview unavailable'     # the caption
 PREVIEW_UNAVAILABLE_BOX = 'Preview\nunavailable'   # inside the picture's frame, on two lines
 FIRST_TRACK = 'First selected track: {caption}'

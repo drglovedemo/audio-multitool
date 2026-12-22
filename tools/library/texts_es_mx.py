@@ -107,6 +107,9 @@ COVER_REMOVED_CAPTION = 'Se quitará la portada'
 COVER_NEW_CAPTION = 'Portada nueva (sin guardar)'
 COVER_EMBEDDED_CAPTION = 'Portada incrustada'
 NO_COVER = 'Sin portada'
+COVERS_REMOVED = Plural('Se quitó la portada de {count} canción. Guarda (o exporta) para aplicarlo.',
+                        'Se quitó la portada de {count} canciones. Guarda (o exporta) para aplicarlo.')
+NO_COVER_TO_REMOVE = 'No hay ninguna portada que quitar.'
 PREVIEW_UNAVAILABLE = 'Vista previa no disponible'
 PREVIEW_UNAVAILABLE_BOX = 'Vista previa\nno disponible'
 FIRST_TRACK = 'Primera canción seleccionada: {caption}'

@@ -294,9 +294,15 @@ def set_cover(tracks: list[Track], image: bytes):
         track.cover = bytes(image)
 
 
-def remove_cover(tracks: list[Track]):
+def remove_cover(tracks: list[Track]) -> int:
+    """Take the cover off these songs; one that has none in its file only loses a new cover that is not saved yet.
+    Returns how many songs had something to remove."""
+    count = 0
     for track in tracks:
-        track.cover = None
+        without = None if track.cover_count else KEEP
+        count += track.cover is not without
+        track.cover = without
+    return count
 
 
 def cover_label(track: Track) -> str:

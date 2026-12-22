@@ -182,6 +182,18 @@ def test_a_field_that_differs_can_be_removed_from_all_at_once(qtbot, tab, three)
 
 
 @pytest.mark.gui
+def test_removing_covers_leaves_songs_without_one_alone(tab, three, fixture_dir):
+    tab.remove_cover()
+    assert not any(t.changed for t in three) and tab.status.text() == texts.NO_COVER_TO_REMOVE
+    assert not tab.undo_button.isEnabled()
+    logic.set_cover(three[:1], (fixture_dir / 'red.jpg').read_bytes())           # a new cover, not saved yet
+    three[1].cover_count = 1
+    tab.remove_cover()
+    assert [t.cover for t in three] == [logic.KEEP, None, logic.KEEP] and [t.changed for t in three] == [False, True, False]
+    assert tab.status.text() == texts.COVERS_REMOVED.format(count=2)
+
+
+@pytest.mark.gui
 @pytest.mark.parametrize('action', ['revert', 'edit', 'undo'])
 def test_failed_goes_away_once_the_song_is_edited_or_reverted(qtbot, tab, three, action):
     qtbot.keyClicks(tab.boxes['date'], 'abcd')
