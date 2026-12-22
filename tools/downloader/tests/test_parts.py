@@ -147,7 +147,9 @@ def test_a_playlist_downloads_in_parts_each_song_once_and_all_are_recorded(guard
     temps = [p for p in guard.folder('Downloads').iterdir() if p.name.startswith('.multitool-')]
     assert temps == []                                               # every part's temp folder is gone
     homes = {c[c.index('-P') + 1] for c in fake.commands}
-    assert len(homes) == 1                                           # all parts publish into the same folder
+    # v.8.10.0: no yt-dlp writes into the real folder; each part finishes its songs in a temp folder of its own
+    assert len(homes) == 3 and all('.multitool-' in home for home in homes)
+    assert len({p.parent for p in result.files}) == 1                # and the app saves them all in the same folder
     temp_folders = {c[c.index('-P') + 3] for c in fake.commands}
     assert len(temp_folders) == 3                                    # but each builds in a temp folder of its own
 

@@ -247,6 +247,8 @@ COOKIE_ERRORS = {
     'encrypted': 'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {setting}.',
 }
 ERROR_FALLBACK = 'Failed'
+NOT_SAVED = 'Downloaded, but it could not be saved: {error}'
+FINISHED_FILE_GONE = 'the finished file “{name}” disappeared (an antivirus program may have taken it).'
 UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'
 EXIT_CODE = 'yt-dlp exited with code {code}; see the Technical log.'
 UPDATE_PIP = ('yt-dlp was installed with pip, so it must be updated there. In a terminal, run: '

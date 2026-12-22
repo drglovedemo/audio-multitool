@@ -33,7 +33,7 @@ def test_audio_rules(tmp_path):
     default = args_for(logic.Request(ZOO), tmp_path)
     assert default[default.index('-f') + 1] == 'ba[ext=m4a]/ba'
     assert default[default.index('--audio-format') + 1] == 'm4a>best/mp3'
-    assert default[default.index('-o') + 1] == logic.AUDIO_TEMPLATE
+    assert default[default.index('-o') + 1] == logic.SONG_FOLDER + logic.AUDIO_TEMPLATE       # a folder per song
     assert default[-2:] == ['--', ZOO]
     original = args_for(logic.Request(ZOO, audio_rule='original'), tmp_path)
     assert '--audio-format' not in original and '-x' in original
@@ -49,7 +49,7 @@ def test_audio_rules(tmp_path):
 def test_video_and_playlist_flags(tmp_path):
     video = args_for(logic.Request(ZOO, mode='video'), tmp_path)
     assert '--merge-output-format' in video and '-x' not in video
-    assert video[video.index('-o') + 1] == logic.VIDEO_TEMPLATE
+    assert video[video.index('-o') + 1] == logic.SONG_FOLDER + logic.VIDEO_TEMPLATE
     assert '--no-playlist' in args_for(logic.Request(ZOO, playlist=logic.PLAYLIST_VIDEO), tmp_path)
     assert '--yes-playlist' in args_for(logic.Request(ZOO, playlist=logic.PLAYLIST_ALL), tmp_path)
     with pytest.raises(Exception):

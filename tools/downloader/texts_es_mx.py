@@ -242,6 +242,8 @@ COOKIE_ERRORS = {
                   '{setting}.'),
 }
 ERROR_FALLBACK = 'Falló'
+NOT_SAVED = 'Se descargó, pero no se pudo guardar: {error}'
+FINISHED_FILE_GONE = 'el archivo terminado “{name}” desapareció (quizá lo quitó un antivirus).'
 UNREADABLE = ('yt-dlp terminó, pero la app no pudo entender lo que respondió. Prueba Actualizar yt-dlp.')
 EXIT_CODE = 'yt-dlp terminó con el código {code}; mira el Registro técnico.'
 UPDATE_PIP = ('yt-dlp se instaló con pip, así que hay que actualizarlo ahí. En una terminal, ejecuta: '

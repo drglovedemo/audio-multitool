@@ -1,0 +1,253 @@
+"""v.8.10.0: a file that is already there is never written to, two songs with one name are both saved, and the download
+history lists a song only once its own file exists.
+
+yt-dlp is never run: ``proc.stream`` is replaced by ``Site``, which behaves like the real one where it matters: it
+reads and extends the history it is given, puts songs where ``-P``/``-o`` say, and, when a file with that name is
+already there, says so and writes its own tags into that file (what the real yt-dlp does).
+"""
+import json
+import shutil
+import threading
+from pathlib import Path
+
+import pytest
+
+from conftest import make_tone, snapshot
+from core import safety, tags
+from core.errors import Cancelled, FileProblem
+from tools.downloader import logic, publish
+
+LIVE_A, LIVE_B = 'https://site/watch/song-a1', 'https://site/watch/song-b2'
+
+
+@pytest.fixture(scope='module')
+def sounds(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('sounds')
+    return [make_tone(folder / f'{hz}.m4a', seconds=1, frequency=hz) for hz in (300, 500, 700)]
+
+
+class Site:
+    """``pages``: link -> songs, each (id, title, sound file[, its own link]). ``cancel_after``: Cancel after so many songs."""
+
+    def __init__(self, pages, cancel_after=None):
+        self.pages, self.cancel_after = pages, cancel_after
+        self.commands, self.histories, self.fetched = [], [], 0
+
+    def __call__(self, args, on_stdout=None, on_stderr=None, cancel=None):
+        self.commands.append(args)
+        home = Path(args[args.index('-P') + 1].split(':', 1)[1])
+        history = Path(args[args.index('--download-archive') + 1]) if '--download-archive' in args else None
+        known = set(history.read_text('utf-8').splitlines()) if history and history.exists() else set()
+        self.histories.append(known.copy())
+        for number, (ident, title, sound, *own) in enumerate(self.pages[args[-1]], 1):
+            if f'site {ident}' in known:
+                on_stdout(f'[download] {ident}: {title} has already been recorded in the archive')
+                continue
+            link = own[0] if own else args[-1]
+            on_stdout('MT_ITEM ' + json.dumps({'id': ident, 'title': title, 'extractor_key': 'Site', 'webpage_url': link}))
+            name = (args[args.index('-o') + 1].replace('%(autonumber)s', f'{number:05d}')
+                    .replace('%(playlist_title|.)s', '.').replace('%(artist,uploader)s', 'Channel')
+                    .replace('%(title)s', title).replace('%(ext)s', sound.suffix[1:]))
+            target = home / name
+            if target.exists():
+                on_stdout(f'[download] {target} has already been downloaded')
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(sound, target)
+                self.fetched += 1
+            audio = tags._open(target)              # yt-dlp's own tagging, also of a file it found there
+            audio.tags['\xa9cmt'], audio.tags['\xa9nam'] = link, title
+            audio.save()
+            on_stdout('MT_FILE ' + json.dumps(str(target)))
+            if history:
+                known.add(f'site {ident}')
+                history.write_text('\n'.join(sorted(known)) + '\n', 'utf-8')
+            if number == self.cancel_after:
+                raise Cancelled()
+        return 0
+
+
+def history():
+    path = logic.archive_path('audio')
+    return path.read_text('utf-8').split('\n')[:-1] if path.exists() else []
+
+
+def downloads(guard):
+    return sorted(p.name for p in guard.folder('Downloads').rglob('*') if p.is_file())
+
+
+@pytest.fixture
+def two_songs(monkeypatch, sounds):
+    site = Site({LIVE_A: [('song-a1', 'Live Set', sounds[0])], LIVE_B: [('song-b2', 'Live Set', sounds[1])]})
+    monkeypatch.setattr(logic.proc, 'stream', site)
+    return site
+
+
+def edit_by_hand(guard, path):
+    with guard.workspace('Downloads') as temp:
+        copy = guard.copy_in(path, temp)
+        tags.write_tags(copy, guard, {'title': 'My own title', 'artist': 'Real Artist'})
+        shutil.copyfile(copy, path)
+
+
+def test_two_songs_with_one_name_are_both_saved_and_known(guard, two_songs):
+    first, second = (logic.download(logic.Request(link), guard) for link in (LIVE_A, LIVE_B))
+    assert [p.name for p in first.files + second.files] == ['Channel - Live Set.m4a', 'Channel - Live Set (1).m4a']
+    assert [i.status for r in (first, second) for i in r.items] == ['Done', 'Done']     # one row per song
+    assert first.skipped == second.skipped == 0 and not first.errors + second.errors
+    assert history() == ['site song-a1', 'site song-b2']
+    assert {e['source'] for e in guard.entries()} == {LIVE_A, LIVE_B} and all(guard.is_own(p) for p in second.files)
+
+
+def test_the_same_when_both_links_download_together(guard, two_songs):
+    results = []
+    threads = [threading.Thread(target=lambda link=link: results.append(logic.download(logic.Request(link), guard)))
+               for link in (LIVE_A, LIVE_B)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    assert downloads(guard) == ['Channel - Live Set (1).m4a', 'Channel - Live Set.m4a']
+    assert sorted(history()) == ['site song-a1', 'site song-b2'] and [len(r.files) for r in results] == [1, 1]
+
+
+def test_a_file_corrected_by_hand_is_left_exactly_as_it_is(guard, two_songs):
+    """The history is gone (another computer): the same song is skipped, another one with its name is saved beside it."""
+    mine = logic.download(logic.Request(LIVE_A), guard).files[0]
+    edit_by_hand(guard, mine)
+    before = snapshot(mine.parent)
+    logic.archive_path('audio').unlink()
+    result = logic.download(logic.Request(LIVE_A), guard)
+    assert snapshot(mine.parent) == before and tags.read_tags(mine).fields['title'] == 'My own title'
+    assert result.skipped == 1 and not result.files and [i.status for i in result.items] == ['Skipped (file already exists)']
+    assert history() == ['site song-a1']                             # its file is there: known again
+    assert [p.name for p in logic.download(logic.Request(LIVE_B), guard).files] == ['Channel - Live Set (1).m4a']
+    logic.archive_path('audio').unlink()                        # the second one is found again under its "(1)" name
+    assert logic.download(logic.Request(LIVE_B), guard).skipped == 1
+    assert {k: v for k, v in snapshot(mine.parent).items() if k == mine.name} == before
+
+
+def test_an_owners_own_file_with_the_name_is_never_touched(guard, two_songs, sounds):
+    mine = guard.folder('Downloads') / 'Channel - Live Set.m4a'
+    mine.write_bytes(b'not even music')
+    result = logic.download(logic.Request(LIVE_A), guard)
+    assert mine.read_bytes() == b'not even music' and [p.name for p in result.files] == ['Channel - Live Set (1).m4a']
+
+
+def test_ytdlp_gets_a_copy_of_the_history_never_the_real_one(guard, two_songs):
+    logic.archive_path('audio').parent.mkdir(parents=True, exist_ok=True)
+    logic.archive_path('audio').write_text('site old', 'utf-8')         # no line end, as an older file may have
+    logic.download(logic.Request(LIVE_A), guard)
+    used = two_songs.commands[0][two_songs.commands[0].index('--download-archive') + 1]
+    assert '.multitool-' in used and two_songs.histories == [{'site old'}]
+    assert history() == ['site old', 'site song-a1']
+    result = logic.download(logic.Request(LIVE_A), guard)
+    assert result.skipped == 1 and two_songs.fetched == 1
+
+
+def test_a_song_that_could_not_be_saved_has_failed_and_is_not_in_the_history(guard, two_songs, monkeypatch):
+    def full(*args, **kw):
+        raise FileProblem('The disk is full.')
+    with monkeypatch.context() as broken:
+        broken.setattr(safety.OutputGuard, 'finalize', full)
+        result = logic.download(logic.Request(LIVE_A), guard)
+    assert result.errors == ['Downloaded, but it could not be saved: The disk is full.'] and not result.files
+    assert result.items[0].status == 'Failed' and not result.items[0].file and history() == []
+    again = logic.download(logic.retry(logic.Request(LIVE_A), result), guard)
+    assert len(again.files) == 1 and history() == ['site song-a1']           # a retry that works is remembered too
+
+
+def test_a_song_saved_but_not_listed_is_not_a_failure(guard, two_songs, monkeypatch):
+    def damaged(*args, **kw):
+        raise FileProblem('The list is damaged.')
+    monkeypatch.setattr(safety.OutputGuard, 'record', damaged)
+    logged = []
+    result = logic.download(logic.Request(LIVE_A), guard, log=logged.append)
+    assert [p.name for p in result.files] == ['Channel - Live Set.m4a'] and not result.errors
+    assert any('Not recorded' in line for line in logged)
+
+
+def test_a_playlist_with_two_songs_of_one_name_and_one_listed_twice(guard, monkeypatch, sounds):
+    page = 'https://site/list'
+    songs = [('song-a1', 'Live Set', sounds[0], LIVE_A), ('song-b2', 'Live Set', sounds[1], LIVE_B), ('song-a1', 'Live Set', sounds[0], LIVE_A)]
+    monkeypatch.setattr(logic.proc, 'stream', Site({page: songs}))
+    result = logic.download(logic.Request(page), guard)
+    assert len(result.files) == 2 and result.skipped == 1 and history() == ['site song-a1', 'site song-b2']
+    before = snapshot(guard.folder('Downloads'))
+    again = logic.download(logic.again(logic.Request(page)), guard)     # new copies, but each song once
+    assert len(again.files) == 2 and again.skipped == 1
+    after = snapshot(guard.folder('Downloads'))
+    assert before.items() <= {**after, safety.MANIFEST: before.get(safety.MANIFEST)}.items() and len(downloads(guard)) == 4
+
+
+def test_songs_of_one_page_with_one_name_are_told_apart_by_their_sound(guard, monkeypatch, sounds):
+    """A post with several clips: one link, one title, different sounds."""
+    page = 'https://site/post'
+    monkeypatch.setattr(logic.proc, 'stream', Site({page: [('x', 'Clip', sounds[0]), ('y', 'Clip', sounds[1])]}))
+    assert len(logic.download(logic.Request(page), guard).files) == 2
+    logic.archive_path('audio').unlink()
+    assert logic.download(logic.Request(page), guard).skipped == 2 and len(downloads(guard)) == 2
+
+
+def test_cancel_keeps_the_finished_songs_and_only_they_are_in_the_history(guard, monkeypatch, sounds):
+    page = 'https://site/list'
+    songs = [(f's{n}', f'Song {n}', sound) for n, sound in enumerate(sounds)]
+    monkeypatch.setattr(logic.proc, 'stream', Site({page: songs}, cancel_after=2))
+    with pytest.raises(Cancelled):
+        logic.download(logic.Request(page), guard)
+    assert downloads(guard) == ['Channel - Song 0.m4a', 'Channel - Song 1.m4a'] and history() == ['site s0', 'site s1']
+
+
+def test_a_finished_song_is_in_the_folder_before_the_next_one_starts(guard, monkeypatch, sounds):
+    page = 'https://site/list'
+    monkeypatch.setattr(logic.proc, 'stream', Site({page: [('a', 'One', sounds[0]), ('b', 'Two', sounds[1])]}))
+    seen = []
+    logic.download(logic.Request(page), guard, on_update=lambda item: seen.append((item.title, downloads(guard)))
+                   if item.status == 'Downloading' else None)
+    assert [len([n for n in names if 'multitool' not in n and n.startswith('Channel')]) for _, names in seen][1] >= 1
+
+
+def test_an_album_folder_used_again_keeps_its_songs_as_they_are(guard, monkeypatch, sounds):
+    site = Site({f'https://site/watch/{n}': [(n, f'Track {n}', sound)] for n, sound in zip('abc', sounds)})
+    monkeypatch.setattr(logic.proc, 'stream', site)
+
+    def album(names):
+        return logic.Album('Mix', [logic.AlbumTrack(f'https://site/watch/{n}', n) for n in names])
+    first = logic.download_album(album('ab'), guard).files
+    assert [p.name for p in first] == ['01 - Channel - Track a.m4a', '02 - Channel - Track b.m4a']
+    edit_by_hand(guard, first[0])
+    before = snapshot(first[0].parent)
+    second = logic.download_album(album('abc'), guard)
+    assert [p.name for p in second.files] == ['03 - Channel - Track c.m4a'] and second.skipped == 2
+    assert site.fetched == 3                                    # nothing downloaded just to be thrown away
+    assert before.items() <= snapshot(first[0].parent).items()  # not one byte of the songs already there
+    assert history() == []                                      # albums stay out of the history
+    assert [i.status for i in second.items] == ['Skipped (file already exists)'] * 2 + ['Done']
+
+
+def test_videos_with_one_name_are_only_the_same_with_the_same_bytes(guard, tmp_path):
+    home = guard.folder('Videos')
+    with guard.workspace('Videos') as temp:
+        def save(content, link, ident):
+            path = temp / 'song-00001' / 'Clip.mp4'
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(content)
+            return publish.Publisher(guard, temp, home, link, audio=False, always_new=False).save(path, link, ident)
+        assert save(b'one', 'https://x/p', '1').name == 'Clip.mp4'
+        assert save(b'two', 'https://x/p', '2').name == 'Clip (1).mp4'
+        assert save(b'one', 'https://x/p', '1') is None
+
+
+def test_a_link_only_names_a_song_by_a_whole_id():
+    assert publish._names('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ')
+    assert not publish._names('https://site/post/12345678?clip=1', '1')             # a page with several songs
+    assert not publish._names('https://site/post/12345678', '234567') and not publish._names('', '')
+
+
+def test_steps_of_the_whole_playlist_make_no_row_of_their_own():
+    result = logic.Result('u')
+    parser = logic.OutputParser(result)
+    parser.stdout('MT_ITEM {"id": "1", "title": "Song"}')
+    parser.stdout('MT_FILE "Song.m4a"')
+    parser.stdout('MT_PP {"status": "started", "postprocessor": "MetadataParser"}')
+    assert [i.title for i in result.items] == ['Song']

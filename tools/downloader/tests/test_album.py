@@ -73,7 +73,7 @@ def test_album_command(tmp_path):
     request = logic.Request('https://y/1', playlist=logic.PLAYLIST_VIDEO, use_history=False,
                             folder=('Albums', 'X'), template='03 - ' + logic.ALBUM_FILE, thumbnail=False)
     args = logic.build_command(request, tmp_path / 'home', tmp_path / 'temp', ytdlp='yt-dlp.exe', ffmpeg='ffmpeg.exe')
-    assert args[args.index('-o') + 1] == '03 - %(artist,uploader)s - %(title)s.%(ext)s'
+    assert args[args.index('-o') + 1] == 'song-%(autonumber)s/03 - %(artist,uploader)s - %(title)s.%(ext)s'
     assert '--embed-thumbnail' not in args and '--embed-metadata' in args and '--download-archive' not in args
     assert '--no-playlist' in args and '--no-overwrites' in args
 
