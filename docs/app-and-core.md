@@ -729,8 +729,10 @@ rows without changing which song a row represents. In the Player, each run of tr
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
 - `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
-- `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
-  inside the output folder (`guard.check`). Empty value = remove that tag.
+- `write_tags(path, guard, changes, cover=KEEP|None|FrontCover|bytes, clear_all=)`: only allowed on files
+  inside the output folder (`guard.check`). Empty value = remove that tag. A `FrontCover` (every new or cropped cover in
+  Library) replaces the front cover only (`_old_front`), so a back cover and booklet pages stay; plain bytes (exports,
+  downloads: new files with one cover) replace all pictures.
 - `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers, a tempo rounded by
   M4A counts as the same; several artists one by one).
 - **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored

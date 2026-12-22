@@ -1,12 +1,16 @@
 """Covers that are pasted, dropped or cut to a square (v.8.10.0)."""
+import base64
 from pathlib import Path
 
+import mutagen
 import pytest
+from mutagen import flac, id3
 from PySide6.QtCore import QBuffer, QIODevice, QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent, QImage
 from PySide6.QtWidgets import QMessageBox
 
-from core import tags
+from conftest import make_tone
+from core import tagcopy, tags
 from core.bus import Bus
 from core.jobs import JobManager
 from core.toolkit import Context
@@ -210,3 +214,111 @@ def test_the_tick_is_only_in_the_apple_window_and_the_preview_follows(qtbot, tab
     apple.square.setChecked(True)
     assert apple.choice().square and '1500 × 1500' in apple.cover_picker.message.text()
     assert '1000' not in apple.cover_picker.message.text()      # Apple's is not made smaller
+
+
+# ---------- only the cover is replaced: a back cover and booklet pages stay ----------
+
+MUXERS = {'mp3': 'mp3', 'm4a': 'ipod', 'flac': 'flac', 'wav': 'wav', 'ogg': 'ogg', 'opus': 'opus', 'wma': 'asf',
+          'aiff': 'aiff', 'aac': 'aac', 'wv': 'wv'}
+
+
+def with_pictures(path, guard, *kinds) -> list[tagcopy.Picture]:
+    """Give the file at ``path`` pictures of these kinds (3 front, 4 back...), in this order; returns them."""
+    made = [tagcopy.Picture(encoded(image(400 + 10 * n, 200, colour), 'JPEG' if n % 2 else 'PNG'), kind, '', f'picture {n}')
+            for n, (kind, colour) in enumerate(zip(kinds, (0xff0000, 0x00ff00, 0x0000ff)))]
+    with guard.workspace('Made') as workspace:
+        copy = guard.copy_in(path, workspace)
+        if path.suffix == '.aac':
+            tag = id3.ID3()
+            for one in made:
+                tag.add(id3.APIC(3, tags.image_mime(one.data), one.type, one.desc, one.data))
+            tag.save(copy, v1=0)
+        else:
+            assert tagcopy.write(copy, tagcopy.Tags(pictures=made), MUXERS[path.suffix[1:]]) == []
+        path.write_bytes(copy.read_bytes())
+    return made
+
+
+def pictures_in(path) -> list[tuple[int, bytes]]:
+    return sorted((one.type, one.data) for one in tagcopy.read(path).pictures)
+
+
+@pytest.mark.parametrize('fmt', list(MUXERS))
+@pytest.mark.parametrize('kinds', [(3, 4, 6), (4, 3, 0), (4, 0, 3), (4, 0), (4, 6), (3, 3), (0,), ()])
+def test_a_cropped_or_new_cover_leaves_the_other_pictures(sources, guard, fmt, kinds):
+    path = sources / f'tone.{fmt}'
+    if fmt == 'wv':
+        make_tone(path)
+        kinds = {0: (), 1: (3,), 2: (4,), 3: (4, 3)}[len(kinds)]                # it has only those two, once each
+    if kinds:
+        with_pictures(path, guard, *kinds)
+    else:
+        with_pictures(path, guard, 3)
+        with guard.workspace('Made') as workspace:
+            copy = guard.copy_in(path, workspace)
+            tags.write_tags(copy, guard, cover=None)
+            path.write_bytes(copy.read_bytes())
+    before, shown = pictures_in(path), tags.read_cover(path)
+    assert len(before) == len(kinds)
+    track = logic.load_track(path)
+    made = logic.crop_covers([track], guard)[0] if kinds else encoded(image(50, 50))
+    logic.set_cover([track], made)
+    saved = logic.save_track(track, guard)
+    after = pictures_in(saved.path)
+    assert tags.read_cover(saved.path)[0] == made and size(made)[0] == size(made)[1]
+    # Only a back cover or a booklet page: that is not the cover, so nothing is replaced.
+    joins = fmt not in ('m4a', 'wma') and not {0, 3} & set(kinds)
+    left = [data for _kind, data in before if joins or data != shown[0]]
+    assert sorted(data for _kind, data in after) == sorted([made, *left]) and saved.cover_count == len(left) + 1
+    assert len(left) == max(len(kinds) - (not joins), 0)
+    if fmt not in ('m4a', 'wma') and kinds != (3, 3):           # those two have no kinds
+        assert (3, made) in after and all(one in before for one in after if one != (3, made))
+    logic.apply_saved(track, saved)                             # and again, in the app's own file
+    logic.set_cover([track], other := encoded(image(60, 60)))
+    again = logic.save_track(track, guard)
+    assert again.in_place and sorted(data for _k, data in pictures_in(again.path)) == sorted([other, *left])
+
+
+def test_a_new_cover_after_clear_all_is_the_only_picture(sources, guard):
+    with_pictures(sources / 'tone.mp3', guard, 3, 4, 6)
+    track = logic.load_track(sources / 'tone.mp3')
+    logic.clear_metadata([track])
+    logic.set_cover([track], made := encoded(image(50, 50)))
+    assert pictures_in(logic.save_track(track, guard).path) == [(3, made)]
+
+
+@pytest.mark.parametrize('fmt', ['ogg', 'flac'])
+def test_an_old_style_cover_of_a_vorbis_file_is_the_one_replaced(sources, guard, fmt):
+    """COVERART (just a picture, its kind beside it) with a back cover in the usual form."""
+    path = sources / f'tone.{fmt}'
+    back = with_pictures(path, guard, 4)[0]
+    audio = mutagen.File(path)
+    front = encoded(image(300, 200))
+    audio['COVERART'], audio['COVERARTMIME'] = base64.b64encode(front).decode(), 'image/png'
+    audio.save()
+    track = logic.load_track(path)
+    assert track.cover_count == 2 and tags.read_cover(path)[0] == front
+    logic.set_cover([track], made := logic.crop_covers([track], guard)[0])
+    saved = logic.save_track(track, guard)
+    assert pictures_in(saved.path) == [(3, made), (4, back.data)] and 'coverartmime' not in mutagen.File(saved.path)
+
+
+def test_the_picture_is_described_as_it_is_and_a_second_one_never_shares_its_name(sources, guard):
+    path = sources / 'tone.flac'
+    with_pictures(path, guard, 3, 4)
+    audio = flac.FLAC(path)
+    audio.pictures[0].width, audio.pictures[0].height = 400, 200
+    audio.save()
+    track = logic.load_track(path)
+    logic.set_cover([track], encoded(image(50, 50)))
+    front = flac.FLAC(logic.save_track(track, guard).path).pictures[0]
+    assert front.mime == 'image/png' and (front.width, front.height) in ((0, 0), (50, 50))
+    song_ = sources / 'tone.mp3'
+    tag = id3.ID3(song_)
+    tag.delall('APIC')
+    for kind in (4, 6):                                          # no front cover, and one page is called "Cover"
+        tag.add(id3.APIC(3, 'image/png', kind, 'Cover' * (kind == 6), encoded(image(20, 10 + kind))))
+    tag.save(song_)
+    track = logic.load_track(song_)
+    logic.set_cover([track], encoded(image(50, 50)))
+    assert logic.save_track(track, guard).cover_count == 3
