@@ -42,6 +42,7 @@ TAKEN_MEANWHILE = ('Otro programa puso un archivo nuevo en “{name}” mientras
 PATH_GONE = '{name}: la ruta indicada en Configuración no existe: {path}'
 NOT_FOUND = ('No se encontró {name}. Instálalo en Configuración → Programas, o indica ahí su ruta completa.')
 CANNOT_START = 'No se puede iniciar {program}: {reason}'
+NOT_A_PROGRAM = 'el archivo está dañado o no es un programa. Vuelve a instalarlo.'
 TOO_SLOW = '{program} tardó más de {seconds} s y se detuvo.'
 FAILED = '{program} falló (código de salida {code}): {output}'
 

@@ -163,8 +163,28 @@ def _env():
     return env
 
 
+def is_damaged_exe(path) -> bool:
+    """Windows: an ``.exe`` file that is not a Windows program (no "MZ" and "PE" marks), e.g. a broken download.
+    Starting two of those at the same moment can end the whole app without a message: Windows takes them for 16-bit
+    programs, and its own code for that is not safe on two threads (docs/lessons.md). What cannot be read here
+    is left for Windows to judge."""
+    if os.name != 'nt' or not str(path).lower().endswith('.exe'):
+        return False
+    try:
+        with open(path, 'rb') as file:
+            head = file.read(64)
+            if len(head) < 64 or head[:2] != b'MZ':
+                return True
+            file.seek(int.from_bytes(head[60:64], 'little'))
+            return file.read(4) != b'PE\0\0'
+    except OSError:
+        return False
+
+
 def _start(args: list[str], **options) -> subprocess.Popen:
     """Start a program with its output on pipes; ToolMissing when it cannot be started. ``_let_go`` when it is over."""
+    if is_damaged_exe(args[0]):
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=texts.NOT_A_PROGRAM))
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_env(), **options)
     try:
         process = _start_in_job(args, options) if os.name == 'nt' else None
