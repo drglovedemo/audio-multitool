@@ -385,7 +385,7 @@ def test_one_odd_file_does_not_keep_the_others_out(qtbot, tab, sources, monkeypa
         return real(path)
     monkeypatch.setattr(logic, 'load_track', load_track)
     load(qtbot, tab, [sources / 'tone.ogg', sources / 'tone.flac'])
-    assert [t.path.name for t in tab.model.tracks] == ['tone.flac'] and '1 skipped' in tab.status.text()
+    assert [t.path.name for t in tab.model.tracks] == ['tone.flac'] and 'Skipped 1' in tab.status.text()
 
 
 def test_adding_a_folder_again_after_saving_does_not_bring_the_old_files_back(qtbot, tab, sources):
