@@ -21,6 +21,7 @@ MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundClo
                     'descargas empiecen a fallar de pronto).')
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
+ADD_TO_DOWNLOADS = 'Agregar a las descargas'
 DOWNLOAD_MENU_NAME = 'Otras formas de descargar'
 ALBUM_ACTION = 'Descargar como álbum'
 ALBUM_ACTION_TIP = ('Descarga los enlaces (un set, una lista o canciones sueltas) en una sola carpeta dentro de '
@@ -118,6 +119,8 @@ YTDLP_SAYS = 'yt-dlp: {message}'
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Descargar {count} enlace', 'Descargar {count} enlaces')
 MSG_DOWNLOADING = 'Descargando…'
+MSG_ADDED = Plural('{count} enlace agregado a las descargas.', '{count} enlaces agregados a las descargas.')
+ALREADY_UNDER_WAY = Plural('Ese enlace ya está en las descargas.', 'Esos enlaces ya están en las descargas.')
 JOB_AGAIN = Plural('{title}: {count} enlace', '{title}: {count} enlaces')
 AGAIN_DOWNLOAD = 'Descargar otra vez'
 AGAIN_DOWNLOAD_MSG = 'Descargando otra vez…'
@@ -272,6 +275,7 @@ COOKIE_ERRORS = {
                   '{setting}.'),
 }
 ERROR_FALLBACK = 'Falló'
+UNEXPECTED = 'Algo salió mal en la app: {error}. El Registro técnico tiene los detalles.'
 NOT_SAVED = 'Se descargó, pero no se pudo guardar: {error}'
 FINISHED_FILE_GONE = 'el archivo terminado “{name}” desapareció (quizá lo quitó un antivirus).'
 UNREADABLE = ('yt-dlp terminó, pero la app no pudo entender lo que respondió. Prueba Actualizar yt-dlp.')

@@ -28,6 +28,7 @@ MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork a
                     'start failing).')
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
+ADD_TO_DOWNLOADS = 'Add to downloads'                  # the same button while others are downloading
 DOWNLOAD_MENU_NAME = 'Other ways to download'
 ALBUM_ACTION = 'Download as album'
 ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered '
@@ -124,6 +125,8 @@ YTDLP_SAYS = 'yt-dlp: {message}'
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
 MSG_DOWNLOADING = 'Downloading…'
+MSG_ADDED = Plural('{count} link added to the downloads.', '{count} links added to the downloads.')
+ALREADY_UNDER_WAY = Plural('That link is already in the downloads.', 'Those links are already in the downloads.')
 JOB_AGAIN = Plural('{title}: {count} link', '{title}: {count} links')
 AGAIN_DOWNLOAD = 'Download again'
 AGAIN_DOWNLOAD_MSG = 'Downloading again…'
@@ -275,6 +278,7 @@ COOKIE_ERRORS = {
     'encrypted': 'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {setting}.',
 }
 ERROR_FALLBACK = 'Failed'
+UNEXPECTED = 'Something went wrong in the app: {error}. The Technical log has the details.'
 NOT_SAVED = 'Downloaded, but it could not be saved: {error}'
 FINISHED_FILE_GONE = 'the finished file “{name}” disappeared (an antivirus program may have taken it).'
 UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'

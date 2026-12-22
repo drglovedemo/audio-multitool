@@ -113,6 +113,7 @@ class ActivityPanel(QWidget):
         state = _state(job.state)
         status = state if not job.message else texts.JOB_STATUS.format(state=state, message=job.message)
         try:
+            item.setText(0, job.title)          # (links added to a running download change it)
             item.setText(1, status)
         except RuntimeError:        # the window was closed while the job was still finishing
             self.items.pop(job, None)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import dataclasses
 import math
 import time
+import traceback
 from bisect import bisect_right
 from pathlib import Path
 
@@ -13,10 +14,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QMenu, QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from core import links, motion, parallel, safety, theme
+from core import links, motion, safety, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
-from core.errors import Cancelled, MultitoolError, explain
+from core.errors import Cancelled, MultitoolError, any_file_problem, explain
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
@@ -26,6 +27,7 @@ from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButt
 from . import logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
+from .run import Run
 
 PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelegate)
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
@@ -87,6 +89,7 @@ class DownloaderTab(QWidget):
         self.relay.item.connect(self._on_report)
         self.relay.url_done.connect(self._on_url_done)
         self.job = None
+        self._busy = False
         self.song_order: dict[int, list] = {}             # url index -> the playlist numbers of the songs under it
         self.single: dict[int, tuple] = {}                # url index -> (item key, Item): its one song, in its own row
         self.song_progress: dict[int, dict] = {}          # url index -> {item key: 0-100}, for its own row's bar
@@ -106,9 +109,12 @@ class DownloaderTab(QWidget):
         self.unfinished_links: set[int] = set()           # links that Cancel stopped, or that never started: Continue
         self.requests: dict[int, logic.Request | logic.Album] = {}      # link index -> what was asked for (the "again" buttons reuse it)
         self.results: dict[int, logic.Result] = {}        # link index -> how it went (which songs to leave out)
+        self.tasks: dict[int, tuple] = {}                 # link index -> (link, what was asked for, how to run it)
+        self._next: list[int] = []                        # links for which the running job was just too late
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
-        self.run_links: range = range(0)
+        self.running = False
+        self.run_links: list[int] = []
         self.run_kind = 'download'
         self.run_done: set[int] = set()
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
@@ -323,8 +329,7 @@ class DownloaderTab(QWidget):
         return ' ' + texts.LINES_WITHOUT_LINK.format(count=len(left)) if left else ''
 
     def start(self):
-        if self.job is not None and self.job.active:
-            return
+        """Download the links in the box, or add them to those that are downloading."""
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
             self._say(texts.PASTE_FIRST, error=True)
@@ -338,9 +343,15 @@ class DownloaderTab(QWidget):
             request = logic.Request(url, self.mode_switch.value(), self.rule.currentData(), playlists.get(url),
                                     tidy=self.tidy.isChecked())
             requests.setdefault(logic.asked_for(request), request)
+        under_way = {logic.asked_for(self.requests[index]) for index in self.run_links if self.running and
+                     index not in self.run_done and self.batch_kinds[index] == 'download'}
+        new = [request for thing, request in requests.items() if thing not in under_way]
         left = self._take_links()
-        self._run([r.url for r in requests.values()], list(requests.values()), fetch,
-                  texts.JOB_DOWNLOAD.format(count=len(requests)), texts.MSG_DOWNLOADING + left)
+        if not new:
+            self._say(texts.ALREADY_UNDER_WAY.format(count=len(requests)) + left)
+            return
+        self._run([r.url for r in new], new, fetch, texts.JOB_DOWNLOAD.format(count=len(new)),
+                  (texts.MSG_ADDED.format(count=len(new)) if self.running else texts.MSG_DOWNLOADING) + left)
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):
@@ -373,7 +384,7 @@ class DownloaderTab(QWidget):
         indexes = [i for i in indexes if i in self.requests]
         if not indexes:
             return
-        if self.job is not None and self.job.active:
+        if self.running:
             self._say(texts.WAIT_FOR_DOWNLOADS)
             return
         requests = [make(i) for i in indexes]
@@ -405,7 +416,7 @@ class DownloaderTab(QWidget):
             if index in indexes:
                 action = QAction(text, menu)
                 action.triggered.connect(lambda _=False, m=make, t=title, s=message: self._again([index], m, t, s))
-                action.setEnabled(not (self.job is not None and self.job.active))
+                action.setEnabled(not self.running)
                 menu.addAction(action)
 
     def _context_menu(self, point):
@@ -433,7 +444,7 @@ class DownloaderTab(QWidget):
                 action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                 menu.addAction(action)
             menu.addSeparator()
-        busy = self.job is not None and self.job.active
+        busy = self.running
         self._add_retry(menu, index)
         again = QAction(texts.MENU_DOWNLOAD_AGAIN, menu)
         again.triggered.connect(lambda: self.download_again(index))
@@ -503,8 +514,6 @@ class DownloaderTab(QWidget):
 
     def start_album(self):
         """Ask which tracks make the album (and its name and cover), then download them into Albums."""
-        if self.job is not None and self.job.active:
-            return
         urls = logic.parse_urls(self.urls.toPlainText())
         if not urls:
             self._say(texts.PASTE_ALBUM_FIRST, error=True)
@@ -520,7 +529,7 @@ class DownloaderTab(QWidget):
 
     def start_artwork(self) -> bool:
         """Get the artwork of the links in the artwork window; True when it started (the window then closes)."""
-        if self.job is not None and self.job.active:
+        if self.running:
             return False
         urls = logic.parse_urls(self.art_urls.text())
         if not urls:
@@ -574,7 +583,7 @@ class DownloaderTab(QWidget):
             self._artwork = ArtworkDialog(self, self.start_artwork,
                                           lambda: open_folder(self.ctx.guard().folder(safety.ARTWORK), self),
                                           lambda: self.summary.text())
-            self._artwork.get_button.setEnabled(not (self.job is not None and self.job.active))
+            self._artwork.get_button.setEnabled(not self.running)
         return self._artwork
 
     @property
@@ -589,75 +598,93 @@ class DownloaderTab(QWidget):
         self.artwork_dialog().open()
 
     def _set_busy(self, busy: bool):
-        """While downloads run: Download, its ▾ menu, Get artwork and Clear list are greyed out; Cancel shows."""
-        for widget in (self.start_button, self.download_arrow, self.clear_button):
-            widget.setEnabled(not busy)
-        self.album_action.setEnabled(not busy)
+        """While downloads run: Get artwork and Clear list are greyed out, Cancel shows, and Download adds the links in the
+        box to the others (greyed out while there are none)."""
+        self._busy = busy
+        self.clear_button.setEnabled(not busy)
+        self.start_button.setText(texts.ADD_TO_DOWNLOADS if busy else texts.DOWNLOAD)
+        self._update_start_button()
         if self._artwork is not None:
             self._artwork.get_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy)
 
+    def _update_start_button(self):
+        ready = not self._busy or bool(logic.parse_urls(self.urls.toPlainText()))
+        for widget in (self.start_button, self.download_arrow, self.album_action):
+            widget.setEnabled(ready)
+
     def _run(self, urls, requests, run_one, name: str, message: str, kind: str = 'download'):
-        """Run one job that handles each request in turn, showing progress in the table."""
+        """Put the links in the list and download them; while others are downloading they join those (``run.Run``)."""
         base = len(self.batch_urls)
+        added = range(base, base + len(urls))
         self.batch_urls.extend(urls)
         self.batch_kinds.extend('album' if isinstance(request, logic.Album) else kind for request in requests)
+        for index, url, request in zip(added, urls, requests):
+            if kind == 'download':
+                self.requests[index] = request
+            self.tasks[index] = (url, request, run_one)
+            self.url_rows[index] = self._add_row(url, texts.STATUS_WAITING, bold=True)
+        if not self.running:
+            self.run_links, self.run_kind, self.run_done = [], kind, set()
+            self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
+        self.run_links.extend(added)
         if kind == 'download':
-            for offset, request in enumerate(requests):
-                self.requests[base + offset] = request
-        self.run_links, self.run_kind, self.run_done = range(base, base + len(urls)), kind, set()
-        self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
-        for offset, url in enumerate(urls):
-            self.url_rows[base + offset] = self._add_row(url, texts.STATUS_WAITING, bold=True)
-        guard = self.ctx.guard()
-        relay = self.relay
-        workers = parallel.download_workers()
-
-        def work(job):
-            total = len(requests)
-            meter = parallel.Progress(total, job.report)
-            finished = []
-
-            def one(number, request):
-                job.token.check()
-                index = base + number
-                job.report(message=texts.JOB_PROGRESS.format(number=number + 1, total=total, url=urls[number]))
-
-                shown = [0.0]             # when this link last moved the overall bar
-
-                def on_update(item, index=index, number=number):
-                    relay.item.emit(index, id(item), dataclasses.replace(item))
-                    now = time.monotonic()
-                    if item.progress is not None and (item.progress >= 100 or now - shown[0] >= UPDATE_EVERY):
-                        shown[0] = now
-                        meter.set(number, item.progress)
-
-                try:
-                    result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
-                except logic.Stopped as stopped:
-                    relay.url_done.emit(index, stopped.result)      # the songs that were saved before Cancel
-                    raise
-                except (MultitoolError, OSError) as error:
-                    problem = explain(error)    # disk full, access denied…: only this link fails
-                    if problem is None or job.token.cancelled:
-                        raise
-                    result = logic.Result(urls[number], errors=[str(problem)])
-                meter.set(number, 100)
-                relay.url_done.emit(index, result)
-                finished.append(number)
-                job.report(message=texts.JOB_LINKS_FINISHED.format(finished=len(finished), count=total))
-                return result
-
-            # Several links at once (each is its own yt-dlp); results still arrive per link.
-            parallel.run_all(one, requests, workers=workers, cancel=job.token)
-            job.token.check()
-            return True
-
-        # on_done is connected before the job starts, so a job that ends at once still re-enables the buttons.
-        self.job = self.ctx.jobs.submit(name, 'Download', work, on_done=self._job_finished)
+            self.run_kind = kind
+        if not self.running:
+            self._start_job(added, name)
+        elif self.run.add(added):
+            self.job.title = texts.JOB_DOWNLOAD.format(count=len(self.run_links))       # (all of them, in Activity)
+            self.job.changed.emit()
+        else:                               # the last link ended this very moment: ``_job_finished`` starts them
+            self._next.extend(added)
         self._set_busy(True)
         self._say(message)
         self._update_force_button(busy=True)
+
+    def _start_job(self, links, name: str):
+        """One job that sees to these links and to those added while it runs."""
+        run = self.run = Run()
+        run.add(links)
+        guard = self.ctx.guard()
+        relay, tasks = self.relay, self.tasks
+
+        def work(job):
+            def one(index):
+                url, request, run_one = tasks[index]
+                job.report(message=texts.JOB_PROGRESS.format(number=index - first + 1, total=run.finished()[1], url=url))
+                shown = 0.0                 # when this link last moved the overall bar
+
+                def on_update(item):
+                    nonlocal shown
+                    relay.item.emit(index, id(item), dataclasses.replace(item))
+                    now = time.monotonic()
+                    if item.progress is not None and (item.progress >= 100 or now - shown >= UPDATE_EVERY):
+                        shown = now
+                        job.report(run.progress(index, item.progress))
+
+                try:
+                    job.token.check()
+                    result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
+                except logic.Stopped as stopped:
+                    result = stopped.result         # the songs that were saved before Cancel
+                except Cancelled:
+                    return
+                except (MultitoolError, OSError) as error:      # disk full, access denied…: only this link fails
+                    problem = explain(error) or any_file_problem(error)
+                    result = logic.Result(url, errors=[str(problem)])
+                except Exception as error:          # a bug: the other links go on, and the log has the details
+                    job.log(traceback.format_exc())
+                    result = logic.Result(url, errors=[texts.UNEXPECTED.format(error=error or type(error).__name__)])
+                relay.url_done.emit(index, result)
+                finished, total = run.finished()
+                job.report(run.progress(index, 100), texts.JOB_LINKS_FINISHED.format(finished=finished, count=total))
+            run.work(one, job.token)
+            job.token.check()
+            return True
+        first = links[0]
+        self.running = True
+        # on_done is connected before the job starts, so a job that ends at once still re-enables the buttons.
+        self.job = self.ctx.jobs.submit(name, 'Download', work, on_done=self._job_finished)
 
     def _say(self, text: str, error: bool = False):
         """The line at the bottom right: red only for a problem (a run where nothing could be saved)."""
@@ -671,6 +698,8 @@ class DownloaderTab(QWidget):
                        texts.ARTWORK_ONLY_SOUNDCLOUD)
         if self.summary.text() in paste_notes and self.summary.property('role') == 'error':
             set_role(self.summary, 'dim')
+        if self._busy:
+            self._update_start_button()
 
     def cancel(self):
         if self.job is not None:
@@ -678,10 +707,15 @@ class DownloaderTab(QWidget):
 
     def _job_finished(self, _result):
         self._show_waiting()
-        self._set_busy(False)
         state = self.job.state if self.job else ''
-        never_done = [index for index in self.run_links if index not in self.run_done] if state == 'Cancelled' else []
-        if state == 'Cancelled':
+        if state == 'Done' and self._next:          # links that were added while the last one ended
+            links, self._next = self._next, []
+            self._start_job(links, texts.JOB_DOWNLOAD.format(count=len(links)))
+            return
+        self.running, self._next = False, []
+        self._set_busy(False)
+        never_done = [index for index in self.run_links if index not in self.run_done] if state != 'Done' else []
+        if never_done:
             self._mark_cancelled()
             self.unfinished_links.update(index for index in never_done if index in self.requests)
         self._update_force_button(busy=False)
@@ -922,7 +956,7 @@ class DownloaderTab(QWidget):
         open_folder(self.ctx.guard().folder(safety.ALBUMS), self)
 
     def clear_list(self):
-        if self.job is not None and self.job.active:      # the button is greyed out meanwhile; this is for safety
+        if self.running:      # the button is greyed out meanwhile; this is for safety
             self._say(texts.WAIT_BEFORE_CLEARING)
             return
         self._waiting_timer.stop()
