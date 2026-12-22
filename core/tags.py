@@ -564,6 +564,9 @@ def other_tags(path) -> list[str]:
     elif kind == 'vorbis':
         handled = {name.lower() for names in (*VORBIS_KEYS.values(), *VORBIS_TOTALS.values())
                    for name in names} | {name.lower() for name in VORBIS_PICTURE_KEYS}
+        present = {key.lower() for key in (audio.tags or {}).keys()}
+        if 'comment' in present:                    # then DESCRIPTION is a tag of its own, not the comment
+            handled.discard('description')
         for key in (audio.tags or {}).keys():
             if key.lower() not in handled:
                 keys.append(key)
@@ -754,7 +757,10 @@ def _apply_vorbis(audio, changes: dict, cover):
     tags = audio.tags
     for key, value in changes.items():
         values = _values(key, value, next((tags[name] for name in VORBIS_KEYS[key] if name in tags), None))
-        for name in VORBIS_KEYS[key]:
+        # A COMMENT with a separate DESCRIPTION beside it: only the comment is edited (v.8.10.0). An emptied one stays as
+        # an empty entry, or the description would be shown as the comment.
+        both = key == 'comment' and all(name in tags for name in VORBIS_KEYS[key])
+        for name in VORBIS_KEYS[key][:1 if both else None]:
             _drop(tags, name)
         if key in VORBIS_TOTALS:
             for name in VORBIS_TOTALS[key]:
@@ -767,7 +773,7 @@ def _apply_vorbis(audio, changes: dict, cover):
         elif key == 'explicit':
             if value:
                 tags[ADVISORY] = ['1' if value == 'Explicit' else '2']
-        elif value:
+        elif value or both:
             tags[VORBIS_KEYS[key][0]] = values
     if cover is not KEEP:
         for name in VORBIS_PICTURE_KEYS:

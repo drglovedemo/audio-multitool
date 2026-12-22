@@ -359,3 +359,24 @@ def test_a_comment_in_another_language_stays(sources, guard):
     assert tags.write_tags(path, guard, {'comment': 'new'}).fields['comment'] == 'new'
     assert id3.ID3(path)['COMM::deu'].text == ['Notiz']
     assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
+
+
+@pytest.mark.parametrize('fmt', ['flac', 'ogg', 'opus'])
+def test_the_description_stays_when_the_comment_is_edited(sources, guard, fmt):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    prints = media.audio_fingerprint(path)
+    audio = mutagen.File(path)
+    audio['COMMENT'], audio['DESCRIPTION'] = 'https://url', 'a long description'
+    audio.save()
+    assert 'description' in tags.other_tags(path)
+    for comment in ('mine', '', 'back'):
+        assert tags.write_tags(path, guard, {'comment': comment}).fields['comment'] == comment
+        assert mutagen.File(path)['DESCRIPTION'] == ['a long description']
+    # On its own the description is what the app shows as the comment, so there an edit replaces it.
+    audio = mutagen.File(path)
+    del audio['COMMENT']
+    audio.save()
+    assert tags.read_tags(path).fields['comment'] == 'a long description'
+    assert 'description' not in tags.other_tags(path)
+    assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
+    assert 'DESCRIPTION' not in mutagen.File(path) and media.audio_fingerprint(path) == prints
