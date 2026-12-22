@@ -1,11 +1,12 @@
 """Editing one tag never loses anything else in the file, and odd or damaged files are handled (v.8.10.0)."""
+import io
 import re
 import shutil
 
 import conftest
 import mutagen
 import pytest
-from mutagen import asf, flac, id3, mp4
+from mutagen import apev2, asf, flac, id3, mp4
 
 from core import media, tags
 from core.errors import MultitoolError, TagError
@@ -447,3 +448,72 @@ def test_a_second_aiff_note_stays(sources, guard):
         assert tags.write_tags(path, guard, {'title': title}).fields == {**before, 'title': title}
     assert path.read_bytes().count(b'second') == 1 and media.audio_fingerprint(path) == prints
     assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
+
+
+# ---------- APEv2 tags in MP3 (core-12, LIBRARY-11) ----------
+
+def with_ape(source, target, items, *, lyrics=False, id3v1=False, header=True):
+    """An MP3 with no ID3v2 tag and an APEv2 tag at its end (before Lyrics3 and ID3v1, if asked for)."""
+    data = source.read_bytes()
+    sound = data[10 + tag_size(data):]
+    ape = apev2.APEv2()
+    for name, value in items.items():
+        ape[name] = value
+    block = io.BytesIO()
+    ape.save(block)
+    block = block.getvalue()
+    if not header:                          # as mp3gain and older tools write it
+        block = block[32:-12] + b'\0\0\0\0' + block[-8:]
+    if lyrics:
+        text = b'LYRICSBEGININD0000200LYR00005words'
+        block += text + b'%06dLYRICS200' % len(text)
+    if id3v1:
+        block += b'TAG' + b'v1 title'.ljust(30, b'\0') + b'\0' * 94 + b'\xff'
+    target.write_bytes(sound + block)
+    return target
+
+
+@pytest.mark.parametrize('options', [{}, {'id3v1': True}, {'lyrics': True, 'id3v1': True}, {'header': False}])
+def test_ape_tags_are_shown_edited_and_cleared(sources, guard, tmp_path, options):
+    items = {'Title': 'Ape title', 'Artist': ['A', 'B'], 'Year': '1999', 'Album Artist': 'Band', 'Track': '3/9',
+             'MP3GAIN_MINMAX': '1,2', 'REPLAYGAIN_TRACK_GAIN': '-3 dB', 'Cover Art (Front)': b'c.jpg\0\xff\xd8'}
+    path = in_output(guard, with_ape(sources / 'tone.mp3', tmp_path / 'ape.mp3', items, **options))
+    sound, before = media.audio_fingerprint(path), tags.read_tags(path).fields
+    if not options.get('id3v1'):
+        assert before['title'] == 'Ape title'
+    assert (before['artist'], before['date'], before['album_artist'], before['track']) == ('A; B', '1999', 'Band', '3/9')
+    after = tags.write_tags(path, guard, {'title': 'New'})
+    assert after.fields == {**before, 'title': 'New'}
+    ape = tags._read_ape(tags._open(path), path)
+    assert ape['Title'] == 'New' and list(ape['Artist']) == ['A', 'B'] and ape['MP3GAIN_MINMAX'] == '1,2'
+    assert ape['Cover Art (Front)'].value == b'c.jpg\0\xff\xd8'
+    assert id3.ID3(path)['TPE1'].text == ['A; B']            # players that look at ID3 first see it all too
+    after = tags.write_tags(path, guard, {'artist': '', 'album': 'Album'})
+    assert after.fields['artist'] == '' and after.fields['album'] == 'Album'
+    ape = tags._read_ape(tags._open(path), path)
+    assert 'Artist' not in ape and 'Album' not in ape
+    assert media.audio_fingerprint(path) == sound
+    data = path.read_bytes()
+    assert (b'LYRICS200' in data) == bool(options.get('lyrics')) and (data[-128:-125] == b'TAG') == bool(options.get('id3v1'))
+    after = tags.write_tags(path, guard, clear_all=True)
+    assert not any(after.fields.values()) and b'APETAGEX' not in path.read_bytes()
+    assert media.audio_fingerprint(path) == sound
+
+
+def test_a_damaged_ape_tag_is_left_alone(sources, guard, tmp_path):
+    made = with_ape(sources / 'tone.mp3', tmp_path / 'ape.mp3', {'Title': 'Ape title'})
+    made.write_bytes(made.read_bytes().replace(b'Title\0', b'\x01\x02tle\0'))
+    path = in_output(guard, made)
+    sound = media.audio_fingerprint(path)
+    assert tags.write_tags(path, guard, {'title': 'New'}).fields['title'] == 'New'
+    assert b'Ape title' in path.read_bytes() and media.audio_fingerprint(path) == sound
+
+
+def test_the_fingerprint_still_sees_changed_sound_beside_an_ape_tag(sources, tmp_path):
+    made = with_ape(sources / 'tone.mp3', tmp_path / 'ape.mp3', {'Title': 'Ape title'}, id3v1=True)
+    sound, data = media.audio_fingerprint(made), bytearray(made.read_bytes())
+    for place in (100, data.index(b'APETAGEX') - 1):
+        changed = bytearray(data)
+        changed[place] ^= 1
+        made.write_bytes(changed)
+        assert media.audio_fingerprint(made) != sound

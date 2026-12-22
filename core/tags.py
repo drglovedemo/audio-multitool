@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import io
 import os
 import re
 import struct
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import mutagen
-from mutagen import aac, aiff, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
+from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
 from mutagen._util import resize_bytes
 
 from . import media, texts
@@ -75,6 +76,11 @@ VORBIS_PICTURE_KEYS = ['METADATA_BLOCK_PICTURE', 'COVERART', 'COVERARTMIME']
 ASF_KEYS = {'title': 'Title', 'artist': 'Author', 'album': 'WM/AlbumTitle', 'album_artist': 'WM/AlbumArtist',
             'track': 'WM/TrackNumber', 'disc': 'WM/PartOfSet', 'date': 'WM/Year', 'genre': 'WM/Genre',
             'comment': 'Description'}
+
+# APEv2: a second tag at the end of some older MP3s (mp3gain writes one too)
+APE_KEYS = {'title': ['Title'], 'artist': ['Artist'], 'album': ['Album'],
+            'album_artist': ['Album Artist', 'AlbumArtist'], 'track': ['Track'], 'disc': ['Disc', 'Discnumber'],
+            'date': ['Year', 'Date'], 'genre': ['Genre'], 'comment': ['Comment']}
 
 # RIFF INFO chunk ids (some WAV files carry tags here instead of, or as well as, ID3)
 RIFF_INFO = {b'INAM': 'title', b'IART': 'artist', b'IPRD': 'album', b'ICRD': 'date', b'IGNR': 'genre',
@@ -362,6 +368,59 @@ def _fits_id3(key: str, value: str) -> bool:
         return False
 
 
+# ---------- APEv2 tags in MP3 ----------
+
+def _read_ape(audio, path: Path):
+    """An MP3's APEv2 tag, or None (none there, or one that cannot be read)."""
+    region = media.ape_region(path) if isinstance(audio, mp3.MP3) else None
+    if region is None:
+        return None
+    with open(path, 'rb') as handle:
+        handle.seek(region[0])
+        try:
+            return apev2.APEv2(io.BytesIO(handle.read(region[1] - region[0])))
+        except Exception:               # damaged: left alone, the song itself is fine
+            return None
+
+
+def _ape_fields(ape) -> dict[str, str]:
+    """The app's fields found in an APEv2 tag; only used where the ID3 tag says nothing."""
+    found = {}
+    for key, names in APE_KEYS.items() if ape is not None else ():
+        for name in names:
+            if name in ape and isinstance(ape[name], apev2.APETextValue) and not found.get(key):
+                found[key] = _first_text(list(ape[name]))
+    return {key: value for key, value in found.items() if value}
+
+
+def _apply_ape(ape, changes: dict) -> bool:
+    """Edit the fields the APEv2 tag already has, so no player shows the old text; it gets no new ones."""
+    changed = False
+    for key, value in changes.items():
+        present = [name for name in APE_KEYS.get(key, ()) if name in ape]
+        for name in present:
+            stored = list(ape[name]) if isinstance(ape[name], apev2.APETextValue) else None
+            del ape[name]
+            if value and name == present[0]:
+                ape[name] = _values(key, value, stored)
+        changed = changed or bool(present)
+    return changed
+
+
+def _ape_contents(ape) -> dict:
+    return {key.lower(): (value.kind, value.value) for key, value in (ape or {}).items()}
+
+
+def _write_ape(path: Path, ape):
+    """Put the edited APEv2 tag in the place of the old one (None or an empty one removes it)."""
+    start, end = media.ape_region(path)
+    new = io.BytesIO()
+    if ape:
+        ape.save(new)
+    with open(path, 'r+b') as handle:
+        _splice(handle, start, end, new.getvalue())
+
+
 # ---------- ASF picture structure ----------
 
 def _asf_picture_pack(data: bytes, mime: str) -> bytes:
@@ -480,9 +539,9 @@ def read_tags(path) -> TagInfo:
         covers = _read_id3(tags, fields)
         if tags is not None:
             version = tags.version[1]
-        if name in ('WAV', 'AIFF'):
-            for key, value in read_legacy_text(path).items():
-                fields[key] = fields[key] or value
+        older = read_legacy_text(path) if name in ('WAV', 'AIFF') else _ape_fields(_read_ape(audio, path))
+        for key, value in older.items():
+            fields[key] = fields[key] or value
     elif kind == 'mp4':
         covers = _read_mp4(audio.tags, fields)
     elif kind == 'vorbis':
@@ -909,7 +968,21 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
             changes = {**folded, **changes}
         audio = _open(path)
 
+    ape = None
     try:
+        if name == 'MP3' and media.ape_region(path) is not None:
+            ape = _read_ape(audio, path)
+            if clear_all:
+                _write_ape(path, None)
+                ape = None
+            elif ape is not None:
+                if _apply_ape(ape, changes):
+                    _write_ape(path, ape)
+                # Most players look at ID3 only once there is one: the other fields must be in it too.
+                current = {key: '' for key in FIELD_KEYS}
+                _read_id3(audio.tags, current)
+                changes = {**{key: value for key, value in _ape_fields(ape).items()
+                              if key not in changes and not current[key] and _fits_id3(key, value)}, **changes}
         if kind == 'id3':
             if isinstance(audio, aac.AAC):
                 tags = _adts_id3(path)
@@ -944,6 +1017,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 audio.save(v2_version=version, v23_sep=None)
             _, written = _raw_id3(audio, path, version)
             _refuse_losses(path, wanted, _id3_contents(written))
+            _refuse_losses(path, _ape_contents(ape), _ape_contents(_read_ape(audio, path)))
         else:
             if audio.tags is None:
                 audio.add_tags()

@@ -282,6 +282,27 @@ def _mp3_audio_region(path) -> tuple[int, int]:
     return start, max(start, end)
 
 
+def ape_region(path) -> tuple[int, int] | None:
+    """Byte range of an MP3's APEv2 tag (at the end, before ID3v1 and Lyrics3), or None. v.8.10.0"""
+    start, end = _mp3_audio_region(path)
+    with open(path, 'rb') as handle:
+        def at(position, count):
+            if position < start:
+                return b''
+            handle.seek(position)
+            return handle.read(count)
+        if at(end - 9, 9) == b'LYRICS200' and at(end - 15, 6).isdigit():
+            end -= 15 + int(at(end - 15, 6))
+        footer = at(end - 32, 32)
+        if len(footer) < 32 or footer[:8] != b'APETAGEX':
+            return None
+        size, flags = int.from_bytes(footer[12:16], 'little'), int.from_bytes(footer[20:24], 'little')
+        first = end - size                          # the size counts the footer, not the header
+        if flags >> 31 and at(first - 32, 8) == b'APETAGEX':
+            first -= 32
+        return (first, end) if size >= 32 and first >= start else None
+
+
 def container(path) -> str | None:
     """What an audio file really is, from its first bytes and not its name (v.8.10.0): 'mp3', 'aac', 'flac', 'wav',
     'aiff', 'ogg' (Vorbis, Opus…), 'mp4', 'wma', or None when they do not say (then the name decides, as before)."""
@@ -315,25 +336,27 @@ def container(path) -> str | None:
 def audio_fingerprint(path, cancel=None) -> str:
     """Proof that a file's audio is unchanged, whatever happened to its tags.
 
-    MP3: SHA-256 of the exact audio bytes between the ID3v2 and ID3v1 tags (a
-    cut-off last frame can overlap ID3v1, which ffprobe would count as audio).
+    MP3: SHA-256 of the exact audio bytes between the ID3v2 and ID3v1 tags, without an
+    APEv2 tag (a cut-off last frame can overlap ID3v1, which ffprobe would count as audio).
     Everything else: the compressed packet fingerprint. The contents decide which, not the name.
     """
     kind = container(path)
     if kind != 'mp3' and (kind is not None or Path(path).suffix.lower() != '.mp3'):
         return 'packets:' + packet_fingerprint(path, cancel)
     start, end = _mp3_audio_region(path)
+    ape = ape_region(path) or (end, end)
     digest = hashlib.sha256()
     with open(path, 'rb') as handle:
-        handle.seek(start)
-        remaining = end - start
-        while remaining > 0:
-            if cancel is not None and cancel.cancelled:
-                from .errors import Cancelled
-                raise Cancelled()
-            block = handle.read(min(remaining, 1024 * 1024))
-            if not block:
-                break
-            digest.update(block)
-            remaining -= len(block)
+        for first, last in ((start, ape[0]), (ape[1], end)):
+            handle.seek(first)
+            remaining = last - first
+            while remaining > 0:
+                if cancel is not None and cancel.cancelled:
+                    from .errors import Cancelled
+                    raise Cancelled()
+                block = handle.read(min(remaining, 1024 * 1024))
+                if not block:
+                    break
+                digest.update(block)
+                remaining -= len(block)
     return 'mp3bytes:' + digest.hexdigest()
