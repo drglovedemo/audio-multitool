@@ -154,6 +154,26 @@ def library_saving(window, temp):
     tab.status.setText(texts.SAVING.format(count=6))
 
 
+# A few songs as they come from the internet: (title, artist)
+MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('Lady and Man [HD]', 'Khruangbin - Topic'),
+         ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
+
+
+def library_tidy(window, temp):
+    """The Tidy names… window: extras, a channel's name, a guess (no tick), a song without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library.tidy_ui import TidyDialog
+    tab = _library(window, temp)
+    chosen = [tab.model.tracks[row] for row in (0, 1, 7, 6, 9)]
+    for track, (title, artist) in zip(chosen, MESSY):
+        track.current.update(title=title, artist=artist)
+    dialog = TidyDialog(tab, list(tab.model.tracks))
+    dialog.switches['capitals'].setChecked(True)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
 def library_recovery(window, temp):
     """The offer after a crash: 12 songs had unsaved edits, some with a new cover."""
     tab = _library(window, temp)
@@ -361,6 +381,7 @@ SCENES = {
     'library-one': library_one,
     'library-saving': library_saving,
     'library-recovery': library_recovery,
+    'library-tidy': library_tidy,
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,

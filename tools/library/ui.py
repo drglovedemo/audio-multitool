@@ -33,6 +33,7 @@ from . import logic, recovery, texts
 from .export_ui import ExportChoice, ExportDialog
 from .history import History
 from .recovery import RecoveryFile, entry_of
+from .tidy_ui import TidyDialog
 
 # (key, English header, width). The English header is what is remembered for hidden columns; the header shown comes from
 # ``texts`` (``column_name``). Width 0 = shares the free space. Comment (it is in the editor) and Format (the file name's
@@ -873,11 +874,13 @@ class LibraryTab(QWidget):
         for keys, step, what in (('Ctrl+Down', 1, texts.KEY_NEXT_SONG), ('Ctrl+Up', -1, texts.KEY_PREVIOUS_SONG)):
             next_song = add_shortcut(editor, keys, lambda step=step: self._edit_next_here(step), what=what)
             next_song.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)     # in the list they are Qt's own
+        self.names_button = MenuButton(texts.NAMES, 'ghost', texts.NAMES_TIP)
+        self.tidy_action = self.names_button.add_action(texts.TIDY_NAMES, self.tidy_names, texts.TIDY_NAMES_TIP)
         self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
                                     icon='number')
         self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='revert')
         self.clear_meta_button = button(texts.CLEAR_META, self.clear_metadata, 'ghost', icon='erase')
-        for widget in (self.undo_button, self.redo_button, self.number_button, self.revert_button,
+        for widget in (self.undo_button, self.redo_button, self.names_button, self.number_button, self.revert_button,
                        self.clear_meta_button):
             head.addWidget(widget)
         editor_box.addLayout(head)
@@ -1075,6 +1078,7 @@ class LibraryTab(QWidget):
         self.counts.setText('  ·  '.join(parts))
         self.counts.setVisible(bool(parts))
         self._update_saves(changed, chosen)
+        self.names_button.setEnabled(not self.busy() and bool(tracks))
         self.undo_button.setEnabled(not self.busy() and bool(self.history.done))
         self.redo_button.setEnabled(not self.busy() and bool(self.history.undone))
 
@@ -1721,6 +1725,24 @@ class LibraryTab(QWidget):
         with self.editing(chosen, texts.FIELD_LABELS['explicit']):
             logic.apply_edit(chosen, 'explicit', value, self.snapshot)
         self._mark_edited(chosen)
+
+    def tidy_names(self):
+        """Tidy names…: better titles and artists for the selected songs (or all), looked at first (``tidy_ui.py``), then
+        ordinary unsaved edits."""
+        songs = self.selected() or list(self.model.tracks)
+        if not songs or self.busy():
+            return
+        dialog = TidyDialog(self, songs)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        chosen = dialog.chosen() if accepted else []
+        dialog.deleteLater()
+        if not chosen:
+            return
+        with self.editing([track for track, _changes in chosen], texts.WHAT_TIDY):
+            for track, changes in chosen:
+                track.current.update(changes)
+        self.update_editor()
+        self.status.setText(texts.TIDIED.format(count=len(chosen)))
 
     def number_tracks(self):
         chosen = self.selected()

@@ -72,6 +72,11 @@ EDITING = Plural('Editing {count} song', 'Editing {count} songs')
 SELECT_SONGS = 'Select songs to edit'
 NOT_SAVED_YET = '· {count} not saved yet'
 CHANGES_KEPT = '· changes are kept until you save'
+NAMES = 'Names'                                 # the menu with Tidy names… and Rename files…
+NAMES_TIP = 'Tidy the names of the selected songs (or all).'
+TIDY_NAMES = 'Tidy names…'
+TIDY_NAMES_TIP = ('Takes “(Official Video)” and the like out of titles, fills empty tags from the file’s name, finds and '
+                  'replaces words. You see every change first.')
 NUMBER_TRACKS = 'Number tracks'
 NUMBER_TRACKS_TIP = 'The selected rows, top to bottom, become track 1, 2, 3…'
 REVERT = 'Revert selected edits'
@@ -102,6 +107,7 @@ NOTHING_TO_UNDO = 'Nothing to undo: every edit is saved or already undone.'
 NOTHING_TO_REDO = 'Nothing to redo.'
 WHAT_NUMBERS = 'Track numbers'                  # {what} of UNDONE and REDONE, besides the fields' names
 WHAT_ORDER = 'Order'
+WHAT_TIDY = 'Tidy names'
 CLEAR_FIELD = 'Remove this field'
 CLEAR_FIELD_TIP = 'Remove this field from all the selected songs.'
 CLEAR_FIELD_MENU = Plural('Remove {field} from {count} song', 'Remove {field} from {count} songs')
@@ -331,6 +337,31 @@ BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not save
 NOT_BROUGHT_BACK = Plural('{count} song was left out: its file changed or is gone.',
                           '{count} songs were left out: their files changed or are gone.')
 EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recovery file: {reason}'
+
+# ----- the Tidy names… window (tidy_ui.py) -----
+TIDY_WINDOW_TITLE = 'Tidy names'
+TIDY_SWITCHES = {'extras': 'Remove extras', 'split': 'Split “Artist - Title”', 'fill': 'Fill empty tags from the file name',
+                 'capitals': 'Fix capitals'}
+TIDY_SWITCH_TIPS = {
+    'extras': '“(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” and double spaces go. Live, remix, remaster and feat. stay.',
+    'split': 'When the title says “Artist - Title”, each part goes into its own field.',
+    'fill': 'Songs without a title, artist or track number get what their file name says. Tags that say something stay.',
+    'capitals': 'NAMES IN CAPITALS and names in small letters become Names Like This.'}
+FIND_WORDS = 'Find'
+REPLACE_WORDS = 'Replace with'
+REPLACE_WHERE = 'Where to find and replace'
+TITLE_AND_ARTIST = 'Title and artist'
+TIDY_LIST_NAME = 'Songs that would change'
+TIDY_COLUMNS = ('Title now', 'New title', 'Artist now', 'New artist', 'Also')
+NO_TITLE = 'no title: {name}'                   # the file's name, in place of the title
+TIDY_NOTHING = 'Nothing to tidy with these choices.'
+TIDY_COUNT = Plural('{count} of {total} songs would change.', '{count} of {total} songs would change.')
+TIDY_GUESSES = Plural('{count} is a guess and starts without a tick.', '{count} are guesses and start without a tick.')
+TIDY_GUESS = 'A guess: the Artist tag says “{artist}”. Tick the song if the title is right.'
+TIDY_NOTE = 'Only the tags in the list change. Nothing is written to a file until you save.'
+TIDY_APPLY = Plural('Change {count} song', 'Change {count} songs')
+TIDY_NONE_TICKED = 'No song ticked'
+TIDIED = Plural('Tidied {count} song. Save to write it.', 'Tidied {count} songs. Save to write them.')
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'

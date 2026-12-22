@@ -65,6 +65,11 @@ EDITING = Plural('Editando {count} canción', 'Editando {count} canciones')
 SELECT_SONGS = 'Selecciona canciones para editar'
 NOT_SAVED_YET = '· {count} sin guardar'
 CHANGES_KEPT = '· los cambios se conservan hasta que guardes'
+NAMES = 'Nombres'
+NAMES_TIP = 'Arregla los nombres de las canciones seleccionadas (o de todas).'
+TIDY_NAMES = 'Arreglar nombres…'
+TIDY_NAMES_TIP = ('Quita “(Official Video)” y cosas así de los títulos, llena las etiquetas vacías con el nombre del '
+                  'archivo, busca y reemplaza palabras. Antes ves cada cambio.')
 NUMBER_TRACKS = 'Numerar pistas'
 NUMBER_TRACKS_TIP = 'Las filas seleccionadas, de arriba abajo, se numeran como pista 1, 2, 3…'
 REVERT = 'Descartar cambios'
@@ -95,6 +100,7 @@ NOTHING_TO_UNDO = 'No hay nada que deshacer: todos los cambios están guardados 
 NOTHING_TO_REDO = 'No hay nada que rehacer.'
 WHAT_NUMBERS = 'Números de pista'
 WHAT_ORDER = 'Orden'
+WHAT_TIDY = 'Arreglar nombres'
 CLEAR_FIELD = 'Quitar este campo'
 CLEAR_FIELD_TIP = 'Quita este campo de todas las canciones seleccionadas.'
 CLEAR_FIELD_MENU = Plural('Quitar {field} de {count} canción', 'Quitar {field} de {count} canciones')
@@ -347,6 +353,34 @@ BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía 
 NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: su archivo cambió o ya no está.',
                           '{count} canciones quedaron fuera: sus archivos cambiaron o ya no están.')
 EDITS_NOT_KEPT = 'Biblioteca: no se pudieron escribir los cambios sin guardar en el archivo de recuperación: {reason}'
+
+# ----- the Tidy names… window (tidy_ui.py) -----
+TIDY_WINDOW_TITLE = 'Arreglar nombres'
+TIDY_SWITCHES = {'extras': 'Quitar lo que sobra', 'split': 'Separar “Artista - Título”',
+                 'fill': 'Llenar etiquetas vacías con el nombre del archivo', 'capitals': 'Corregir mayúsculas'}
+TIDY_SWITCH_TIPS = {
+    'extras': ('Se quitan “(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” y los espacios dobles. Live, remix, remaster y '
+               'feat. se quedan.'),
+    'split': 'Cuando el título dice “Artista - Título”, cada parte va a su propio campo.',
+    'fill': ('Las canciones sin título, artista o número de pista reciben lo que dice el nombre de su archivo. Las etiquetas '
+             'que ya dicen algo se quedan.'),
+    'capitals': 'Los NOMBRES EN MAYÚSCULAS y los nombres en minúsculas quedan Escritos Así.'}
+FIND_WORDS = 'Buscar'
+REPLACE_WORDS = 'Reemplazar con'
+REPLACE_WHERE = 'Dónde buscar y reemplazar'
+TITLE_AND_ARTIST = 'Título y artista'
+TIDY_LIST_NAME = 'Canciones que cambiarían'
+TIDY_COLUMNS = ('Título actual', 'Título nuevo', 'Artista actual', 'Artista nuevo', 'Además')
+NO_TITLE = 'sin título: {name}'
+TIDY_NOTHING = 'Con estas opciones no hay nada que arreglar.'
+TIDY_COUNT = Plural('Cambiaría {count} de {total} canciones.', 'Cambiarían {count} de {total} canciones.')
+TIDY_GUESSES = Plural('{count} es una suposición y empieza sin marcar.', '{count} son suposiciones y empiezan sin marcar.')
+TIDY_GUESS = 'Es una suposición: la etiqueta Artista dice “{artist}”. Marca la canción si el título tiene razón.'
+TIDY_NOTE = 'Solo cambian las etiquetas de la lista. No se escribe nada en ningún archivo hasta que guardes.'
+TIDY_APPLY = Plural('Cambiar {count} canción', 'Cambiar {count} canciones')
+TIDY_NONE_TICKED = 'Ninguna canción marcada'
+TIDIED = Plural('Se arregló {count} canción. Guarda para escribir los cambios.',
+                'Se arreglaron {count} canciones. Guarda para escribir los cambios.')
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Exportar para {target}'
