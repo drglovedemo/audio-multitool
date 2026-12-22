@@ -658,6 +658,20 @@ def test_cookies_from_browser_only_when_chosen(tmp_path, isolated_settings):
     assert '--cookies-from-browser' not in args
 
 
+def test_a_stream_that_is_on_now_is_not_downloaded_and_says_so(monkeypatch, guard):
+    """v.8.10.0: a 24/7 radio downloaded for ever. The line is what yt-dlp 2026.12.12 prints (it ends with exit code 0)."""
+    def stream(args, on_stdout=None, **kw):
+        assert args[args.index('--match-filters') + 1] == '!is_live' and args.index('!is_live') < args.index('--')
+        on_stdout('[download] 24/7: radio (lofi) 2026-12-22 04:02 does not pass filter (!is_live), skipping ..')
+        return 0
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    result = logic.download(logic.Request(ZOO), guard)
+    [item] = result.items
+    assert (item.title, item.status) == ('24/7: radio (lofi)', texts.STATUS_FAILED)
+    assert result.errors == [item.error] == [texts.ERRORS['live']]
+    assert not result.files and not list(guard.folder('Downloads').iterdir())
+
+
 def test_the_sign_in_is_used_for_reading_a_link_too(monkeypatch, isolated_settings, guard):
     """v.8.10.0: listing a private playlist (Download as album) and artwork, not only the download itself."""
     commands, logged = [], []

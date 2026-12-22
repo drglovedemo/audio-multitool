@@ -221,6 +221,7 @@ ARTWORK_GET = 'Obtener portadas'
 BROWSER_SETTING = 'Configuración → Usar la sesión del navegador'
 ERRORS = {
     'rate': 'El sitio está limitando las descargas en este momento. Espera como una hora y reintenta.',
+    'live': 'Está en vivo ahora, así que todavía no tiene final. Inténtalo de nuevo cuando termine la transmisión.',
     'upcoming': 'Todavía no sale: es un estreno o una transmisión en vivo que no ha empezado. Inténtalo más tarde.',
     'private': 'Video privado. Si tu cuenta puede verlo, elige el navegador donde iniciaste sesión: {setting}',
     'members': 'Solo para miembros. Si eres miembro, elige el navegador donde iniciaste sesión: {setting}',

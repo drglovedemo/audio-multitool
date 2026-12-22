@@ -227,6 +227,7 @@ ARTWORK_GET = 'Get artwork'
 BROWSER_SETTING = 'Settings → Use sign-in from browser'
 ERRORS = {
     'rate': 'The site is limiting downloads right now. Wait about an hour, then retry.',
+    'live': 'This is live now, so it has no end yet. Try again when the stream is over.',
     'upcoming': 'Not out yet: a premiere or live stream that has not started. Try again later.',
     'private': 'Private video. If your account can see it, choose the browser you are signed in with: {setting}',
     'members': 'Members-only. If you are a member, choose the browser you are signed in with: {setting}',

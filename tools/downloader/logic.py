@@ -107,6 +107,8 @@ def rule_name(key: str) -> str:
 
 # Older yt-dlp: '[download] ID: has already…'; newer: '[download] ID: Title has already…'
 _ARCHIVE_SKIP = re.compile(r'\[download\] ([^:\s]+):\s*(.*?)\s*has already been recorded in the archive')
+# (yt-dlp adds the time to the title of a stream that is on)
+_LIVE_NOW = re.compile(r'\[download\] (.+?)(?: \d{4}-\d\d-\d\d \d\d:\d\d)? does not pass filter \(!is_live\)')
 _EXISTS = re.compile(r'\[download\] (.+?) has already been downloaded')
 
 
@@ -249,6 +251,7 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
     args += ['--concurrent-fragments', str(CONCURRENT_FRAGMENTS), '--embed-metadata']
     if request.thumbnail:
         args += ['--embed-thumbnail', '--convert-thumbnails', 'jpg']
+    args += ['--match-filters', '!is_live']         # a stream that is on now would download until it ends, maybe never
     args += ['--no-overwrites', '--no-post-overwrites',
              '-P', f'home:{home}', '-P', f'temp:{temp}', '-o', SONG_FOLDER + template]
     if request.use_history or request.done:     # a retry's list of finished songs is passed as the archive
@@ -550,6 +553,11 @@ class OutputParser:
                 self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
                                               status=texts.STATUS_SKIPPED_HISTORY))
                 self.on_update(self.result.items[-1])
+            elif live := _LIVE_NOW.search(line):
+                item = Item(title=live[1], status=texts.STATUS_FAILED, error=texts.ERRORS['live'])
+                self.result.items.append(item)
+                self.result.errors.append(item.error)
+                self.on_update(item)
             elif _EXISTS.search(line):
                 item = self._item()
                 item.status = texts.STATUS_SKIPPED_EXISTS

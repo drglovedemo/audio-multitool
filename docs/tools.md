@@ -91,6 +91,7 @@ Tests: `test_publish.py`.
   - `items=` (V6.4): `--playlist-items <part>` for one part of a playlist (below).
   - Machine-readable output via `--print` / `--progress-template` with prefixes:
     `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
+  - `--match-filters !is_live` (v.8.10.0): a stream that is on now is not downloaded (it may never end); its row says why.
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
