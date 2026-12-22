@@ -1,5 +1,6 @@
 """Choosing a cover in Library & Tags: any picture, large ones, and what the preview shows (v.8.10.0)."""
 import random
+import threading
 
 import pytest
 from PySide6.QtCore import QBuffer, QIODevice
@@ -83,6 +84,28 @@ def test_a_very_large_picture_is_offered_to_be_made_smaller(qtbot, tab, tmp_path
         assert tags.image_mime(cover) == 'image/jpeg'
     else:
         assert cover == (image if answer == 'as_is' else logic.KEEP)
+
+
+def test_a_huge_cover_is_read_small():
+    image = picture(9000, 9000, 'PNG')              # more than Qt agrees to hold in full (256 MB)
+    shown, facts = ui.cover_view(image, 120, 1.5)
+    assert (shown.width(), shown.height(), shown.devicePixelRatio()) == (180, 180, 1.5)
+    assert shown.pixelColor(90, 90).name() == '#ff3366' and facts.startswith('9000 × 9000, ')
+    assert ui.cover_view(None, 120, 1) == (None, '')
+    assert ui.cover_view(b'no picture', 120, 1)[0].isNull()
+
+
+@pytest.mark.gui
+def test_a_large_new_cover_is_read_off_the_windows_thread(qtbot, tab, monkeypatch):
+    seen = []
+    real = ui.cover_view
+    monkeypatch.setattr(ui, 'cover_view', lambda *a: seen.append(threading.current_thread()) or real(*a))
+    logic.set_cover(tab.selected(), picture(700, 700, 'PNG', noisy=True))
+    tab.update_cover(tab.selected())
+    assert tab.cover_caption.text() == texts.READING_COVER
+    qtbot.waitUntil(lambda: not tab.cover_facts.isHidden(), timeout=10000)
+    assert tab.cover_facts.text().startswith('700 × 700, ') and not tab.cover_preview.pixmap().isNull()
+    assert seen and threading.main_thread() not in seen
 
 
 @pytest.mark.gui

@@ -9,8 +9,8 @@ from pathlib import Path
 
 from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QIODevice, QItemSelection, QItemSelectionModel,
                             QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
-from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImageReader, QKeySequence, QPainter,
-                           QPalette, QPen, QPixmap, QShortcut)
+from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QKeySequence,
+                           QPainter, QPalette, QPen, QPixmap, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
@@ -54,6 +54,7 @@ LABEL_WIDTH = 88            # px: the editor's names stand right-aligned in a co
 NUMBER_WIDTH = 72           # px: Track, Disc and Year are small boxes (style tile)
 SMALL_FIELDS = ('track', 'disc', 'date')
 COVER_SIZE = 128            # px: the cover picture beside the fields
+QUICK_COVER = 300 * 1024    # bytes: a new cover up to this size is shown at once, a larger one is read on a helper thread
 
 
 def column_name(key: str) -> str:
@@ -579,6 +580,43 @@ def picture_size(image: bytes) -> tuple[int, int]:
     return max(0, size.width()), max(0, size.height())
 
 
+HUGE_PICTURE = 1024         # MB of memory: a picture of 16,000 × 16,000 pixels
+_huge_picture = threading.Lock()
+
+
+def small_picture(image: bytes, side: int, ratio: float = 1.0) -> QImage:
+    """A picture read at the size it is shown (``side`` points, ``ratio`` screen pixels each), so a huge cover neither
+    takes long nor runs into Qt's memory limit. Empty if it is not a picture. Safe outside the window's thread."""
+    data = QByteArray(image)
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    reader = QImageReader(buffer)
+    room = QSize(round(side * ratio), round(side * ratio))
+    size, usual = reader.size(), QImageReader.allocationLimit()
+    if size.isValid():
+        reader.setScaledSize(size.scaled(room, Qt.AspectRatioMode.KeepAspectRatio))
+    if size.width() * size.height() * 4 <= usual * 1024 * 1024:
+        result = reader.read()
+    else:                                   # a PNG is always read in full: one at a time, up to HUGE_PICTURE
+        with _huge_picture:
+            QImageReader.setAllocationLimit(HUGE_PICTURE)
+            try:
+                result = reader.read()
+            finally:
+                QImageReader.setAllocationLimit(usual)
+    result.setDevicePixelRatio(ratio)
+    return result
+
+
+def cover_view(data: bytes | None, side: int, ratio: float) -> tuple[QImage | None, str]:
+    """(the picture to show, its facts such as "3000 × 3000, 4.1 MB") for a cover; (None, '') without one."""
+    if not data:
+        return None, ''
+    width, height = picture_size(data)
+    size = logic.size_text(len(data))
+    return small_picture(data, side, ratio), f'{width} × {height}, {size}' if width else size
+
+
 class CoverPreview(QLabel):
     """The cover beside the editor's fields (style tile): the picture on the field shade, or, without one, a flat
     faceplate square with a disc (its text, "No cover" or "…", is for screen readers: the caption under it says it)."""
@@ -651,8 +689,9 @@ class FieldEdit(QLineEdit):
 
 
 class _CoverRelay(QObject):
-    """Brings a cover read on a helper thread back to the window: (request number, image bytes or None, caption, several tracks selected)."""
-    ready = Signal(int, object, str, bool)
+    """Brings a cover read on a helper thread back to the window: (request number, picture or None, its facts, caption,
+    several tracks selected)."""
+    ready = Signal(int, object, str, str, bool)
 
 
 class LibraryTab(QWidget):
@@ -883,6 +922,10 @@ class LibraryTab(QWidget):
         self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # wraps: a long caption must not
         self.cover_caption.setFixedWidth(COVER_SIZE)                             # widen the page past the window
         cover_box.addWidget(self.cover_caption)
+        self.cover_facts = label('', 'dim', wrap=True)                           # "3000 × 3000, 4.1 MB"
+        self.cover_facts.setFixedWidth(COVER_SIZE)
+        self.cover_facts.setVisible(False)
+        cover_box.addWidget(self.cover_facts)
         cover_box.addStretch()
         editor_layout.addLayout(cover_box)
 
@@ -1362,42 +1405,48 @@ class LibraryTab(QWidget):
             self.cover_preview.setPixmap(QPixmap())
             self.cover_preview.setText('')
             self.cover_caption.setText(texts.NO_TRACK_SELECTED)
+            self.cover_facts.setVisible(False)
+            self._cover_request += 1                # an answer still on its way belongs to no selection now
             return
         self._cover_request += 1
         request, first, several = self._cover_request, chosen[0].snapshot(), len(chosen) > 1
-        if first.cover is not logic.KEEP:           # a pending change is in memory: nothing to read
-            self._cover_ready(request, *logic.preview_cover(first), several)
+        side, ratio = COVER_SIZE - 8, self.devicePixelRatioF()
+        if first.cover is None or first.cover is not logic.KEEP and len(first.cover) < QUICK_COVER:
+            data, caption = logic.preview_cover(first)      # a small change in memory: nothing to wait for
+            self._cover_ready(request, *cover_view(data, side, ratio), caption, several)
             return
         self.cover_preview.setPixmap(QPixmap())
         self.cover_preview.setText('…')
         self.cover_caption.setText(texts.READING_COVER)
+        self.cover_facts.setVisible(False)
 
         def read():                                 # the file may be on a slow drive: never on the window's thread
             try:
                 data, caption = logic.preview_cover(first)
             except OSError:
                 data, caption = None, texts.PREVIEW_UNAVAILABLE
+            picture, facts = cover_view(data, side, ratio)
             try:
-                self._cover_relay.ready.emit(request, data, caption, several)
+                self._cover_relay.ready.emit(request, picture, facts, caption, several)
             except RuntimeError:                    # the window closed meanwhile
                 pass
         threading.Thread(target=read, name='cover preview', daemon=True).start()
 
-    def _cover_ready(self, request: int, data, caption: str, several: bool = False):
-        """Show a cover, unless the selection changed since it was asked for (a late answer is dropped)."""
+    def _cover_ready(self, request: int, picture: QImage | None, facts: str, caption: str, several: bool):
+        """Show a cover (``cover_view``), unless the selection changed since it was asked for (a late answer is
+        dropped)."""
         if request != self._cover_request:
             return
         if several:
             caption = texts.FIRST_TRACK.format(caption=caption[0].lower() + caption[1:])
-        pixmap = QPixmap()
-        if data and pixmap.loadFromData(data):
-            self.cover_preview.setPixmap(pixmap.scaled(self.cover_preview.size() - QSize(8, 8),
-                                                       Qt.AspectRatioMode.KeepAspectRatio,
-                                                       Qt.TransformationMode.SmoothTransformation))
+        if picture is not None and not picture.isNull():
+            self.cover_preview.setPixmap(QPixmap.fromImage(picture))
         else:
             self.cover_preview.setPixmap(QPixmap())
-            self.cover_preview.setText(texts.NO_COVER if not data else texts.PREVIEW_UNAVAILABLE_BOX)
+            self.cover_preview.setText(texts.NO_COVER if picture is None else texts.PREVIEW_UNAVAILABLE_BOX)
         self.cover_caption.setText(caption)
+        self.cover_facts.setText(facts)
+        self.cover_facts.setVisible(bool(facts))
 
     def field_edited(self, key: str, text: str):
         """Typing sets this one field on every selected track (an emptied box removes the tag, and the status line
