@@ -85,7 +85,10 @@ def failed(tab):
 
 
 def wait_state(qtbot, tab, state):
-    qtbot.waitUntil(lambda: tab.state == state, timeout=10000)
+    def there():
+        assert tab.state == state, (f'the page says {tab.state}, the engine {tab.audio and tab.audio.state}, '
+                                    f'held {tab._held}, playing {playing_title(tab)}')
+    qtbot.waitUntil(there, timeout=10000)
 
 
 def test_added_files_show_their_tags_and_the_sources_are_untouched(qtbot, make_tab, tmp_path, fixture_dir):

@@ -281,3 +281,18 @@ def test_a_long_list_comes_back_in_a_moment(qtbot, make_tab):    # noqa: F811
     shown = time.perf_counter()
     assert len(tab.table.songs()) == 5000
     assert read - began < 2.0 and shown - read < 2.0            # about 0.03 s and 0.25 s on the owner's PC
+
+
+def test_a_list_that_cannot_be_read_just_now_is_put_aside_not_written_over(qtbot, make_tab, monkeypatch):    # noqa: F811
+    saved(track('a.mp3'))
+    read = remember.read
+
+    def busy(path):
+        raise PermissionError('another program has it')
+    monkeypatch.setattr(remember, 'read', busy)
+    tab = start(qtbot, make_tab())
+    assert tab.status.text() == texts.LIST_DAMAGED
+    fill(tab, 'new.mp3')
+    tab.shutdown()
+    assert [t.title for t in read(remember.list_file()).tracks] == ['new']
+    assert [t.title for t in read(remember.earlier_file()).tracks] == ['a']

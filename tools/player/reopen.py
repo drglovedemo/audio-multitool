@@ -79,6 +79,8 @@ class LastList(QObject):
         if isinstance(found, Exception):
             self.tab._engine_log(f'The last list could not be read: {found}')
             self.tab._say(texts.LIST_DAMAGED, error=True)
+            if why == 'start' and isinstance(found, OSError):
+                self.keeper.keep_old = True     # it may be fine, only busy or locked now: put aside, not written over
             found = None
         if why == 'back':
             if found is not None:
