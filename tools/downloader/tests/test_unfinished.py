@@ -170,3 +170,60 @@ def test_a_file_that_is_in_use_for_a_moment_is_tried_again(monkeypatch):
     monkeypatch.setattr(unfinished.os, 'replace', replace)
     keeper.write([unfinished.entry_of(logic.Request(SET))])
     assert [entry['url'] for entry in kept()] == [SET] and len(tries) == 3
+
+
+@pytest.fixture
+def in_use(monkeypatch):
+    """A virus scanner has the file open while ``in_use.now``: it can be neither read nor replaced nor removed."""
+    real = {name: getattr(Path, name) for name in ('read_text', 'unlink')}
+    replace = unfinished.os.replace
+
+    def blocked(name):
+        def call(path, *args, **kw):
+            if state.now and path.name == unfinished.NAME:
+                raise PermissionError(13, 'in use')
+            return real[name](path, *args, **kw)
+        return call
+
+    def put(source, target):
+        if state.now and Path(target).name == unfinished.NAME:
+            raise PermissionError(13, 'in use')
+        replace(source, target)
+
+    class state:
+        now = True
+    for name in real:
+        monkeypatch.setattr(Path, name, blocked(name))
+    monkeypatch.setattr(unfinished.os, 'replace', put)
+    return state
+
+
+@pytest.mark.gui
+def test_a_file_in_use_at_the_start_is_offered_a_moment_later(qtbot, make_tab, in_use):
+    in_use.now = False
+    unfinished.UnfinishedFile(file().parent).write([unfinished.entry_of(logic.Request(SET))])
+    in_use.now = True
+    tab = make_tab()
+    assert tab.left_over.isHidden() and tab._left_over is None
+    in_use.now = False
+    qtbot.waitUntil(lambda: not tab.left_over.isHidden(), timeout=5000)
+    tab.shutdown()
+    assert [entry['url'] for entry in kept()] == [SET]
+
+
+@pytest.mark.gui
+def test_a_file_in_use_until_the_app_closes_is_not_removed_or_written_over(qtbot, make_tab, in_use):
+    in_use.now = False
+    unfinished.UnfinishedFile(file().parent).write([unfinished.entry_of(logic.Request(SET))])
+    in_use.now = True
+    tab = make_tab()
+    tab.urls.setPlainText(SONG)
+    tab.start()
+    qtbot.waitUntil(lambda: bool(tab.saved_ids), timeout=5000)
+    qtbot.wait(60)
+    busy = make_tab()
+    busy.shutdown()                                                 # still in use: left as it is
+    in_use.now = False
+    assert [entry['url'] for entry in kept()] == [SET]
+    tab.shutdown()                                                  # free again: the old links and the new one
+    assert [entry['url'] for entry in kept()] == [SET, SONG]

@@ -333,6 +333,42 @@ def test_save_to_original_asks_and_no_goes_back_to_the_window(qtbot, tab, source
 
 
 @pytest.mark.gui
+def test_save_to_original_after_a_normal_save_says_that_the_copy_is_written(qtbot, tab, sources, bin_, answer, monkeypatch,
+                                                                            in_language):
+    questions = []
+    monkeypatch.setattr(tag_window, 'confirm', lambda parent, title, text, **k: questions.append((title, text)) or True)
+    tab.load([sources / 'tone.mp3'])
+    ready(qtbot, tab)
+    before = snapshot(sources)
+    answer(lambda window: True)
+    tab.save_tags()
+    ready(qtbot, tab)
+    tab.load([sources / 'tone.flac'])
+    ready(qtbot, tab)
+
+    def yes(window):
+        window.style_box.set_value(tagging.CAMELOT)
+        window._style_chosen(tagging.CAMELOT)
+        if not window.replace.isChecked():
+            window.replace.click()
+        window.original_button.click()
+        return True
+
+    answer(yes)
+    copy = next(s for s in tab.table.songs() if s.payload.path.suffix == '.mp3')
+    tab.table.setCurrentItem(copy)
+    tab.save_tags()
+    ready(qtbot, tab)
+    assert questions == [(texts.TAGS_OWN_TITLE, texts.TAGS_OWN.format(count=1, folder=safety.TAGGED)
+                          + texts.TAGS_OWN_CONFIRM.format(count=1))]
+    assert snapshot(sources) == before and values(copy.payload.path) == ('170', '8A')
+    assert copy.text(ui.NOTES) == texts.NOTE_SAVED_OWN
+    assert tab.status.text() == (texts.TAGS_SAVED_SONGS.format(count=1, done=1)
+                                 + texts.TAGS_OWN_SAVED.format(count=1, folder=safety.TAGGED)
+                                 + texts.TAGS_IN_BIN.format(count=1))
+
+
+@pytest.mark.gui
 def test_a_song_that_fails_says_why_in_its_row(qtbot, tab, sources, answer, monkeypatch):
     tab.load([sources / 'tone.mp3', sources / 'tone.flac'])
     ready(qtbot, tab)

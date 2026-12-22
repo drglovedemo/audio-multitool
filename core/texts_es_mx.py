@@ -196,12 +196,20 @@ TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album 
              'play count': 'número de reproducciones', 'description': 'descripción', 'web link': 'enlace web',
              'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
              'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
-             'extra pictures': 'imágenes adicionales'}
+             'extra pictures': 'imágenes adicionales', 'chapters': 'capítulos',
+             'second tag': 'una segunda etiqueta antigua (APEv2)', 'video': 'el video',
+             'other audio tracks': 'otras pistas de audio', 'subtitles': 'subtítulos', 'loop points': 'puntos de loop',
+             'cue points': 'puntos cue', 'recording notes': 'las notas de la grabación',
+             'data of other programs': 'datos de otros programas'}
 ENCODE_CANNOT_DELIVER = ('{key}: {requested} no funciona con este formato (el resultado tuvo {produced}). Elige otro '
                          'valor en Opciones avanzadas, u otro formato.')
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
+ENCODE_NOT_REPLACED = ('Tu original no se reemplazó, porque al archivo nuevo le faltaría: {what}. '
+                       'El archivo nuevo está junto a él: {name}.')
+ENCODE_LESS_SOUND = 'parte del sonido (el original puede estar dañado)'
+ENCODE_LESS_SECONDS = 'cerca de {seconds:.1f} s del sonido (el original puede estar dañado)'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
 
 # ----- tags (core/tags.py) -----

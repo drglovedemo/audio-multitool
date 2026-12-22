@@ -24,14 +24,17 @@ class Saved:
     fields: dict
     cover_count: int
     format: str
-    replaced: safety.Replaced | None = None     # "Save to original": the owner's file was changed (old version where)
+    replaced: safety.Replaced | None = None     # "Save to original": the file itself was changed (old version where)
+    own: bool = False       # with ``replaced``: that file was one the app made (a copy in Tagged, say), not an original
 
 
-def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: bool, label: str):
+def _check_cover(after: tags.TagInfo, want_cover, before_count: int, had_front: bool, clear_all: bool, label: str):
     if want_cover is None or (clear_all and want_cover is KEEP):
         expected = 0
     elif want_cover is KEEP:
         expected = before_count
+    elif isinstance(want_cover, tags.FrontCover) and not clear_all:
+        expected = before_count + (not had_front)
     else:
         expected = 1
     if after.cover_count != expected:
@@ -69,13 +72,14 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
             temp = guard.copy_in(source, workspace, cancel)
         before = tags.read_tags(temp)
         check(before)
+        had_front = isinstance(cover, tags.FrontCover) and tags.has_front_cover(temp)
         audio_before = media.audio_fingerprint(temp, cancel)
         after = tags.write_tags(temp, guard, changes, cover=cover, clear_all=clear_all)
         problems = tags.same_fields(tags.expected_fields(before.fields, changes, clear_all, before.can_explicit),
                                     after.fields)
         if problems:
             raise TagError(f'{source.name}: ' + '; '.join(problems))
-        _check_cover(after, cover, before.cover_count, clear_all, source.name)
+        _check_cover(after, cover, before.cover_count, had_front, clear_all, source.name)
         if media.audio_fingerprint(temp, cancel) != audio_before:
             raise TagError(texts.TAGSAVE_AUDIO.format(name=source.name))
         if cancel is not None and cancel.cancelled:
@@ -96,4 +100,5 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
             with publish():
                 target = guard.finalize(temp, guard.folder(safety.TAGGED, *parts), source.name, source=source,
                                         kind='tag', cancel=cancel)
-    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced)
+    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced,
+                 to_original and made_by_app)

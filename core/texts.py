@@ -194,12 +194,19 @@ TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album arti
              'sort order': 'sort order', 'rating': 'rating', 'play count': 'play count', 'description': 'description',
              'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
              'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
-             'extra pictures': 'extra pictures'}
+             'extra pictures': 'extra pictures', 'chapters': 'chapters',
+             'second tag': 'an old second tag (APEv2)', 'video': 'the video', 'other audio tracks': 'other audio tracks',
+             'subtitles': 'subtitles', 'loop points': 'loop points', 'cue points': 'cue points',
+             'recording notes': 'the recording’s notes', 'data of other programs': 'data of other programs'}
 ENCODE_CANNOT_DELIVER = ('{key} {requested} does not work with this format (the result had {produced}). Choose another '
                          'value under Advanced options, or another format.')
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
+ENCODE_NOT_REPLACED = ('Your original was not replaced, because the new file would lack: {what}. '
+                       'The new file is beside it: {name}.')
+ENCODE_LESS_SOUND = 'part of the sound (the original may be damaged)'
+ENCODE_LESS_SECONDS = 'about {seconds:.1f} s of the sound (the original may be damaged)'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
 # ----- tags (core/tags.py): messages that reach Library & Tags and Download -----

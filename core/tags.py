@@ -25,6 +25,8 @@ from pathlib import Path
 import mutagen
 from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
 from mutagen._util import resize_bytes
+from mutagen._vorbis import is_valid_key
+from mutagen.ogg import OggPage
 
 from . import media, soundbytes, texts
 from .errors import MultitoolError, TagError, file_problem
@@ -59,6 +61,16 @@ class _Keep:
 
 
 KEEP = _Keep()   # "leave the cover art as it is"
+
+
+class FrontCover(bytes):
+    """A new cover that takes the place of the old one only: a back cover, booklet pages and every other picture of the
+    song stay (v.8.10.0). Plain bytes replace all pictures. Copies (a track handed to a job) stay the same object."""
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
 
 # ---------- format tables ----------
 
@@ -302,12 +314,32 @@ def _decode(raw: bytes) -> str:
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
-    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3).
+    """Tags stored in WAV LIST/INFO or AIFF NAME/AUTH/ANNO chunks (not ID3)."""
+    found = {}
+    for name, raw in _legacy_entries(path):
+        key = RIFF_INFO.get(name) or AIFF_TEXT.get(name)
+        if key and key not in found:
+            found[key] = _decode(raw)
+    return {k: v for k, v in found.items() if v}
+
+
+def unreadable_legacy_text(path: Path) -> list[bytes]:
+    """The old text entries of a WAV or AIFF file that are not Unicode, as stored."""
+    found = []
+    for _name, raw in _legacy_entries(path):
+        try:
+            raw.decode('utf-8')
+        except UnicodeDecodeError:
+            found.append(raw.rstrip(b'\0'))
+    return found
+
+
+def _legacy_entries(path: Path):
+    """(chunk id, contents) of every old text entry, also those the app has no field for.
 
     Only the chunk headers and the (small) text chunks are read, not the audio, so
     loading a folder of large WAV/AIFF files doesn't read every file in full.
     """
-    found = {}
     with open(path, 'rb') as handle:
         head = handle.read(12)
         if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
@@ -315,7 +347,7 @@ def read_legacy_text(path: Path) -> dict[str, str]:
         elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
             order = '>I'
         else:
-            return {}
+            return
         length = os.fstat(handle.fileno()).st_size
         pos = 12
         while pos + 8 <= length:
@@ -330,16 +362,12 @@ def read_legacy_text(path: Path) -> dict[str, str]:
                 body = handle.read(size - 4)
                 at = 0
                 while at + 8 <= len(body):
-                    sub = body[at:at + 4]
                     sub_size = struct.unpack('<I', body[at + 4:at + 8])[0]
-                    key = RIFF_INFO.get(sub)
-                    if key and key not in found:
-                        found[key] = _decode(body[at + 8:at + 8 + sub_size])
+                    yield body[at:at + 4], body[at + 8:at + 8 + sub_size]
                     at += 8 + sub_size + (sub_size & 1)
-            elif order == '>I' and cid in AIFF_TEXT and AIFF_TEXT[cid] not in found:
-                found[AIFF_TEXT[cid]] = _decode(handle.read(size))
+            elif order == '>I' and cid in (*AIFF_TEXT, b'(c) '):
+                yield cid, handle.read(size)
             pos = end + (size & 1)
-    return {k: v for k, v in found.items() if v}
 
 
 def _info_left(body: bytes, gone) -> bytes:
@@ -459,7 +487,7 @@ def _write_ape(path: Path, ape):
 # ---------- ASF picture structure ----------
 
 def _asf_picture_pack(data: bytes, mime: str) -> bytes:
-    return (struct.pack('<bI', 3, len(data)) + mime.encode('utf-16-le') + b'\x00\x00'
+    return (struct.pack('<bI', FRONT, len(data)) + mime.encode('utf-16-le') + b'\x00\x00'
             + b'\x00\x00' + data)
 
 
@@ -620,46 +648,68 @@ def read_tags(path) -> TagInfo:
     )
 
 
+FRONT, BACK, OTHER = 3, 4, 0            # kinds of pictures (the ID3 numbers, used by every family that has them)
+
+
+def _images(audio, kind: str, tags) -> list[tuple[int, bytes, object]]:
+    """(kind, image bytes, where it is) of every picture that can be read, the one shown as the song's cover first: a
+    front cover, else one of no particular kind, else what there is. ``tags``: the ID3 tag, for kind 'id3'."""
+    images = []
+    if kind == 'id3':
+        images = [(frame.type, frame.data, frame) for frame in (tags.getall('APIC') if tags is not None else [])]
+    elif kind == 'mp4':
+        images = [(FRONT, bytes(cover), index) for index, cover in enumerate((audio.tags or {}).get('covr', []))]
+    elif kind == 'vorbis':
+        images = [(picture.type, picture.data, picture) for picture in getattr(audio, 'pictures', [])]
+        for index, value in enumerate((audio.tags or {}).get('METADATA_BLOCK_PICTURE', [])):
+            try:
+                picture = flac.Picture(base64.b64decode(value))
+                images.append((picture.type, picture.data, ('METADATA_BLOCK_PICTURE', index)))
+            except Exception:
+                continue
+        for index, value in enumerate((audio.tags or {}).get('COVERART', [])):
+            try:
+                images.append((FRONT, base64.b64decode(value), ('COVERART', index)))
+            except Exception:
+                continue
+    elif kind == 'ape':
+        for key in _ape_covers(audio.tags):         # a file name, a zero byte, then the picture
+            data = bytes(audio.tags[key].value).partition(b'\x00')[2]
+            images.append(({'(front)': FRONT, '(back)': BACK}.get(key.lower()[10:], OTHER), data, key))
+    else:
+        for index, value in enumerate((audio.tags or {}).get('WM/Picture', [])):
+            data = _asf_picture_unpack(bytes(value.value))
+            if data:
+                images.append((bytes(value.value)[0], data, index))
+    images.sort(key=lambda item: {FRONT: 0, OTHER: 1}.get(item[0], 2))
+    return images
+
+
+def _old_front(audio, kind: str, tags):
+    """Where the picture is that a new front cover replaces, or None: there is none, or only a back cover and the like
+    (that is not the cover, even if it is shown for want of one)."""
+    images = _images(audio, kind, tags)
+    return images[0][2] if images and images[0][0] in (FRONT, OTHER) else None
+
+
+@_damage_explained
+def has_front_cover(path) -> bool:
+    """Would a ``FrontCover`` replace a picture of this file (or join those it has)?"""
+    path = Path(path)
+    audio = _open(path)
+    _, kind = _format_name(audio, path)
+    return _old_front(audio, kind, _id3_of(audio, path) if kind == 'id3' else None) is not None
+
+
 @_damage_explained
 def read_cover(path) -> tuple[bytes, str] | None:
     """The front cover (or the first picture) as (image bytes, mime type)."""
     path = Path(path)
     audio = _open(path)
     _, kind = _format_name(audio, path)
-    images: list[tuple[int, bytes]] = []
-    if kind == 'id3':
-        tags = _id3_of(audio, path)
-        for frame in (tags.getall('APIC') if tags is not None else []):
-            images.append((frame.type, frame.data))
-    elif kind == 'mp4':
-        for cover in (audio.tags or {}).get('covr', []):
-            images.append((3, bytes(cover)))
-    elif kind == 'vorbis':
-        for picture in getattr(audio, 'pictures', []):
-            images.append((picture.type, picture.data))
-        for value in (audio.tags or {}).get('METADATA_BLOCK_PICTURE', []):
-            try:
-                picture = flac.Picture(base64.b64decode(value))
-                images.append((picture.type, picture.data))
-            except Exception:
-                continue
-        for value in (audio.tags or {}).get('COVERART', []):
-            try:
-                images.append((3, base64.b64decode(value)))
-            except Exception:
-                continue
-    elif kind == 'ape':
-        for key in _ape_covers(audio.tags):         # a file name, a zero byte, then the picture
-            data = bytes(audio.tags[key].value).partition(b'\x00')[2]
-            images.append((3 if key.lower() == APE_COVER.lower() else 0, data))
-    else:
-        for value in (audio.tags or {}).get('WM/Picture', []):
-            data = _asf_picture_unpack(bytes(value.value))
-            if data:
-                images.append((3, data))
+    images = _images(audio, kind, _id3_of(audio, path) if kind == 'id3' else None)
     if not images:
         return None
-    images.sort(key=lambda item: item[0] != 3)
     data = images[0][1]
     try:
         return data, image_mime(data)
@@ -892,14 +942,79 @@ def _refuse_losses(path: Path, wanted: dict, found: dict):
         raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
 
 
+class StoredText(str):
+    """FLAC or Ogg text that is not Unicode: it reads as mutagen shows it, with a sign for every letter that cannot be
+    read, and is written as the bytes it was (``stored``)."""
+    stored: bytes
+
+    def __new__(cls, stored: bytes, shown: str | None = None):
+        made = super().__new__(cls, stored.decode('utf-8', 'replace') if shown is None else shown)
+        made.stored = stored
+        return made
+
+    def encode(self, *_args) -> bytes:
+        return self.stored
+
+
+def _comment_block(audio, path: Path) -> bytes:
+    """The Vorbis comments of an opened FLAC, Ogg or Opus file as stored."""
+    with open(path, 'rb') as handle:
+        if isinstance(audio, flac.FLAC):
+            handle.seek(media._after_id3(handle) + 4)
+            last = False
+            while not last:
+                head = handle.read(4)
+                last, size = bool(head[0] & 0x80), int.from_bytes(head[1:4])
+                if head[0] & 0x7F == 4:
+                    return handle.read(size)
+                handle.seek(size, 1)
+            return b''
+        prefix = {oggvorbis.OggVorbis: b'\x03vorbis', oggopus.OggOpus: b'OpusTags'}.get(type(audio), b'')
+        pages = []
+        while not pages or not (pages[-1].complete or len(pages[-1].packets) > 1):
+            page = OggPage(handle)              # EOFError at the end of the file: no comments found
+            if page.serial == audio.info.serial and (pages or not page.first):
+                pages.append(page)
+        packet = OggPage.to_packets(pages)[0]
+        return packet[len(prefix) or 4:]        # Ogg FLAC: a block header
+
+
+def stored_text(audio, path: Path) -> list[tuple[str, str]]:
+    """The entries of an opened FLAC, Ogg or Opus file as mutagen has them, each name and value that it could not read
+    as a ``StoredText``."""
+    try:
+        data, found = _comment_block(audio, path), []
+    except (EOFError, IndexError, mutagen.MutagenError) as error:
+        raise TagError(f'{path.name}: {error}') from error
+    if len(data) < 4:
+        return list(audio.tags or [])
+    at = 4 + int.from_bytes(data[:4], 'little')             # after the name of the program that wrote them
+    count, at = int.from_bytes(data[at:at + 4], 'little'), at + 4
+    for number in range(count):
+        size = int.from_bytes(data[at:at + 4], 'little')
+        entry, at = data[at + 4:at + 4 + size], at + 4 + size
+        raw_name, sign, raw_value = entry.partition(b'=')
+        if not sign:
+            raw_name, raw_value = f'unknown{number}'.encode(), entry
+        name = raw_name.decode('utf-8', 'replace').encode('ascii', 'replace').decode('ascii')
+        value = raw_value.decode('utf-8', 'replace')
+        if is_valid_key(name):
+            found.append((name if name.encode() == raw_name else StoredText(raw_name, name),
+                          value if value.encode() == raw_value else StoredText(raw_value, value)))
+    if found != list(audio.tags or []):         # not the text mutagen read: nothing is known for sure
+        raise TagError(f'{path.name}: the comments could not be read twice alike.')
+    return found
+
+
 def _refuse_odd_text(path: Path, tags):
     """FLAC and Ogg text that is not Unicode is read with a sign in place of every letter it cannot read, and saving
     would write those signs over the owner's text. Not when the sign itself is in the file, or the field is edited."""
-    odd = [(key, value) for key, value in tags if '\ufffd' in key + value]
+    odd = [(key, value) for key, value in tags if '\ufffd' in value or '?' in key]
     if not odd:
         return
     data = path.read_bytes()
-    lost = dict.fromkeys(key.lower() for key, value in odd if value.encode() not in data)
+    lost = dict.fromkeys(key.lower() for key, value in odd if value.encode() not in data
+                         or '?' in key and key.encode() + b'=' not in data)
     if lost:
         raise TagError(texts.TAGS_ODD_TEXT.format(name=path.name, tags=', '.join(lost)))
 
@@ -992,11 +1107,22 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                 if frame_id == 'TCON' and frame.genres != frame.text:       # '80' would come out as 'Folk'
                     raise TagError(texts.TAGS_GENRE_CODE.format(value=value, shown='; '.join(frame.genres)))
                 tags.add(frame)
-    if cover is not KEEP:
+    if isinstance(cover, FrontCover):
+        old = _old_front(None, 'id3', tags)
+        if old is not None:
+            del tags[old.HashKey]
+        for frame in tags.getall('APIC'):
+            if frame.type == FRONT:                     # a second "front cover": they are stored by size, so it could be
+                frame.type = OTHER                      # shown instead of the new one
+        desc = old.desc if old is not None else 'Cover'
+        while f'APIC:{desc}' in tags:                   # one picture per description
+            desc += ' '
+        tags.add(id3.APIC(encoding=3, mime=image_mime(cover), type=FRONT, desc=desc, data=bytes(cover)))
+    elif cover is not KEEP:
         _drop_unreadable(tags, 'APIC')
         tags.delall('APIC')
         if cover is not None:
-            tags.add(id3.APIC(encoding=3, mime=image_mime(cover), type=3, desc='Cover', data=cover))
+            tags.add(id3.APIC(encoding=3, mime=image_mime(cover), type=FRONT, desc='Cover', data=cover))
 
 
 def _apply_mp4(tags, changes: dict, cover):
@@ -1029,10 +1155,11 @@ def _apply_mp4(tags, changes: dict, cover):
             if value:
                 tags['rtng'] = [1 if value == 'Explicit' else 2]
     if cover is not KEEP:
+        others = list(tags.get('covr', []))[1:] if isinstance(cover, FrontCover) else []       # the first is the cover
         _drop(tags, 'covr')
         if cover is not None:
             fmt = mp4.MP4Cover.FORMAT_JPEG if image_mime(cover) == 'image/jpeg' else mp4.MP4Cover.FORMAT_PNG
-            tags['covr'] = [mp4.MP4Cover(cover, imageformat=fmt)]
+            tags['covr'] = [mp4.MP4Cover(cover, imageformat=fmt), *others]
 
 
 def _apply_vorbis(audio, changes: dict, cover):
@@ -1057,26 +1184,46 @@ def _apply_vorbis(audio, changes: dict, cover):
                 tags[ADVISORY] = ['1' if value == 'Explicit' else '2']
         elif value or both:
             tags[VORBIS_KEYS[key][0]] = values
-    if cover is not KEEP:
+    if cover is KEEP:
+        return
+    if isinstance(cover, FrontCover):
+        old = _old_front(audio, 'vorbis', None)
+    else:
+        old = None
         for name in VORBIS_PICTURE_KEYS:
             _drop(tags, name)
         if isinstance(audio, flac.FLAC):
             audio.clear_pictures()
-        if cover is not None:
-            picture = flac.Picture()
-            picture.type = 3
-            picture.mime = image_mime(cover)
-            picture.desc = 'Cover'
-            picture.data = cover
-            if isinstance(audio, flac.FLAC):
-                if len(picture.write()) >= 1 << 24:         # the most a FLAC block can hold
-                    raise TagError(texts.TAGS_COVER_TOO_BIG.format(size=math.ceil(len(cover) / (1 << 20))))
-                audio.add_picture(picture)
-            else:
-                tags['METADATA_BLOCK_PICTURE'] = [base64.b64encode(picture.write()).decode('ascii')]
+    if cover is None:
+        return
+    picture = flac.Picture()
+    picture.type = FRONT
+    picture.mime = image_mime(cover)
+    picture.desc = old.desc if isinstance(old, flac.Picture) else 'Cover'
+    picture.data = bytes(cover)
+    if isinstance(audio, flac.FLAC) and len(picture.write()) >= 1 << 24:        # the most a FLAC block can hold
+        raise TagError(texts.TAGS_COVER_TOO_BIG.format(size=math.ceil(len(cover) / (1 << 20))))
+    if isinstance(old, flac.Picture):
+        audio.metadata_blocks[next(n for n, block in enumerate(audio.metadata_blocks) if block is old)] = picture
+        return
+    if old is not None:                                     # in the text part: that one entry goes
+        name, index = old
+        for key in (name, *(['COVERARTMIME'] if name == 'COVERART' else [])):
+            values = list(tags.get(key, []))
+            if index < len(values):
+                del values[index]
+                _drop(tags, key)
+                if values:
+                    tags[key] = values
+    if isinstance(audio, flac.FLAC):
+        audio.add_picture(picture)
+    else:
+        tags['METADATA_BLOCK_PICTURE'] = [base64.b64encode(picture.write()).decode('ascii'),
+                                          *tags.get('METADATA_BLOCK_PICTURE', [])]
 
 
-def _apply_asf(tags, changes: dict, cover):
+def _apply_asf(audio, changes: dict, cover):
+    tags = audio.tags
     for key, value in changes.items():
         if key == 'explicit':
             continue
@@ -1086,12 +1233,18 @@ def _apply_asf(tags, changes: dict, cover):
         if value:
             tags[name] = values
     if cover is not KEEP:
+        others = []
+        if isinstance(cover, FrontCover):
+            old, others = _old_front(audio, 'asf', None), list(tags.get('WM/Picture', []))
+            if old is not None:
+                del others[old]
         _drop(tags, 'WM/Picture')
         if cover is not None:
-            tags['WM/Picture'] = [asf.ASFByteArrayAttribute(_asf_picture_pack(cover, image_mime(cover)))]
+            tags['WM/Picture'] = [asf.ASFByteArrayAttribute(_asf_picture_pack(cover, image_mime(cover))), *others]
 
 
-def _apply_wavpack(tags, changes: dict, cover):
+def _apply_wavpack(audio, changes: dict, cover):
+    tags = audio.tags
     for key, value in changes.items():
         names = APE_KEYS[key]
         stored = next((list(tags[name]) for name in names if name in tags and tags[name].kind == apev2.TEXT), None)
@@ -1100,7 +1253,8 @@ def _apply_wavpack(tags, changes: dict, cover):
         if value:
             tags[names[0]] = _values(key, _advisory(value) if key == 'explicit' else value, stored)
     if cover is not KEEP:
-        for name in _ape_covers(tags):
+        old = _old_front(audio, 'ape', None)
+        for name in ([old] if old else []) if isinstance(cover, FrontCover) else _ape_covers(tags):
             del tags[name]
         if cover is not None:
             name = b'Cover.jpg' if image_mime(cover) == 'image/jpeg' else b'Cover.png'
@@ -1117,9 +1271,9 @@ def apply_fields(audio, kind: str, changes: dict, cover=KEEP):
     elif kind == 'vorbis':
         _apply_vorbis(audio, changes, cover)
     elif kind == 'ape':
-        _apply_wavpack(audio.tags, changes, cover)
+        _apply_wavpack(audio, changes, cover)
     else:
-        _apply_asf(audio.tags, changes, cover)
+        _apply_asf(audio, changes, cover)
 
 
 def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=KEEP,
@@ -1127,7 +1281,8 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     """Edit tags of a file inside the output folder and return what was written.
 
     changes:   {field: value}; an empty value removes that tag.
-    cover:     KEEP (unchanged), None (remove all pictures) or image bytes (replace all with this one).
+    cover:     KEEP (unchanged), None (remove all pictures), a FrontCover (replace the front cover, keep every other
+               picture) or image bytes (replace all with this one).
     clear_all: remove every tag and picture first, then apply ``changes`` and ``cover``.
     id3_version: 3 or 4 for ID3 formats; default keeps the file's version (new tags get 2.3).
     """
@@ -1144,7 +1299,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     if 'bpm' in changes:
         changes['bpm'] = _check_bpm(changes['bpm'])
     if cover is not KEEP and cover is not None:
-        cover = bytes(cover)
+        cover = cover if isinstance(cover, FrontCover) else bytes(cover)
         image_mime(cover)
 
     _refuse_doubts(path, clear_all)

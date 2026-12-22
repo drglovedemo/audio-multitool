@@ -1,4 +1,5 @@
 """A tag that claims more bytes than it has never takes sound with it (v.8.10.0): ``core/soundbytes.py``."""
+import io
 import shutil
 
 import conftest
@@ -133,6 +134,63 @@ def test_sound_that_only_begins_like_an_id3v1_tag_stays(noise, guard):
     path = in_output(guard, noise('v1.mp3'))
     path.write_bytes(path.read_bytes() + b'TAG' + bytes(range(1, 126)))
     refused(guard, path, clear_all=True)
+
+
+def ape_of(length) -> bytes:
+    for size in range(1, length):
+        tag, made = apev2.APEv2(), io.BytesIO()
+        tag['Title'] = 'x' * size
+        tag.save(made)
+        if len(made.getvalue()) == length:
+            return made.getvalue()
+    raise AssertionError('no such tag')
+
+
+V1 = b'TAG' + b'Old\1\2 title'.ljust(30, b'\0') + b'Band'.ljust(30, b'\0') + b'\0' * 34 + b'\x0b\0'.ljust(28, b'\0') + b'\0\5\x11'
+
+
+def saved_and_the_sound_is_whole(guard, path, sound):
+    found = soundbytes.layout(path)
+    assert not found.doubts and found.sound[0][1] - found.sound[0][0] == len(sound)
+    fingerprint = media.packet_fingerprint(path)
+    tags.write_tags(path, guard, {'title': 'New'})
+    assert tags.read_tags(path).fields['title'] == 'New' and sound in path.read_bytes()
+    assert media.packet_fingerprint(path) == fingerprint
+    tags.write_tags(path, guard, clear_all=True)
+    assert sound in path.read_bytes() and media.packet_fingerprint(path) == fingerprint
+
+
+def bare(noise, name='bare.mp3') -> bytes:
+    return noise(name, '-write_id3v1', '0', '-id3v2_version', '0').read_bytes()
+
+
+@pytest.mark.parametrize('length', [130, 131, 132])
+def test_an_ape_tag_of_131_bytes_is_no_id3v1_tag(noise, guard, length):
+    """Its last 128 bytes begin with TAG: the end of the word APETAGEX."""
+    sound = bare(noise)
+    path = guard.folder('Tagged') / 'song.mp3'
+    path.write_bytes(sound + ape_of(length))
+    saved_and_the_sound_is_whole(guard, path, sound)
+
+
+@pytest.mark.parametrize('between', [b'', ape_of(140)])
+def test_an_id3v1_tag_with_control_characters_right_behind_the_sound(noise, guard, between):
+    sound = bare(noise)
+    path = guard.folder('Tagged') / 'song.mp3'
+    path.write_bytes(sound + between + V1)
+    saved_and_the_sound_is_whole(guard, path, sound)
+
+
+def test_such_a_tag_without_proof_is_still_refused(noise, guard):
+    """The sound's last frame is cut or damaged, a wrong APEv2 tag is before it, or it holds hardly any text."""
+    sound = bare(noise)
+    path = guard.folder('Tagged') / 'song.mp3'
+    wrong = bytearray(ape_of(140))
+    wrong[-20] += 40                                                # the footer claims 40 bytes more
+    for before in (sound[:-5], sound + b'\0' * 3, sound[-300:], sound + bytes(wrong)):
+        path.write_bytes(before + V1)
+        assert soundbytes.ID3V1 in soundbytes.layout(path).doubts
+        refused(guard, path, clear_all=True)
 
 
 @pytest.mark.parametrize('how', [{'changes': {'title': 'New'}}, {'clear_all': True}])

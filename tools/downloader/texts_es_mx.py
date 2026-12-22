@@ -151,6 +151,7 @@ LEFT_OVER_FORGET_CONFIRM = Plural('¿Olvidar {count} enlace sin terminar? Las ca
                                   '¿Olvidar {count} enlaces sin terminar? Las canciones que se guardaron se quedan.')
 LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agrégala en Biblioteca y etiquetas.'
 AGAIN_CONTINUE_LEFT_MSG = 'Siguiendo con los enlaces sin terminar…'
+LINKS_NOT_READ = 'Descargas: el archivo de los enlaces sin terminar está en uso, así que se leerá de nuevo en un momento: {reason}'
 LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en su archivo: {reason}'
 
 # ----- an old yt-dlp, mentioned after a failed download -----

@@ -170,10 +170,13 @@ CONVERT_BESIDE_CONFIRM = Plural('{count} archivo se convertirá en su propia car
                                 'recibe “ (1)”).')
 CONVERT_BESIDE_REPLACES = Plural(
     '\n\n{count} de ellos ya tiene este tipo de archivo, así que se reemplaza por la versión recodificada (recodificar '
-    'puede perder calidad). Su versión anterior va a la Papelera de reciclaje, así que puedes recuperarla desde ahí.',
+    'puede perder calidad). Su versión anterior va a la Papelera de reciclaje, así que puedes recuperarla desde ahí. Si el '
+    'archivo nuevo tuviera menos que el original (solo el sonido de un video, por ejemplo), el original se queda y el nuevo '
+    'va junto a él.',
     '\n\n{count} de ellos ya tienen este tipo de archivo, así que cada uno se reemplaza por su versión recodificada '
     '(recodificar puede perder calidad). Las versiones anteriores van a la Papelera de reciclaje, así que puedes '
-    'recuperarlas desde ahí.')
+    'recuperarlas desde ahí. Si un archivo nuevo tuviera menos que su original (solo el sonido de un video, por ejemplo), '
+    'ese original se queda y el nuevo va junto a él.')
 CONVERT_BESIDE_ASK = '\n\n¿Convertir ahora?'
 CONVERTED_BESIDE = Plural('Se convirtió {count} archivo junto a su original.',
                           'Se convirtieron {count} archivos junto a sus originales.')

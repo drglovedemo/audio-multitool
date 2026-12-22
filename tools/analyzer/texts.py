@@ -155,13 +155,23 @@ TAGS_WHERE = ('Tagged copies go to “{folder}”, and files the app made are up
 TAGS_SAVE = Plural('Save {count} song', 'Save {count} songs')
 TAGS_ORIGINAL = 'Save to original'
 TAGS_ORIGINAL_TIP = ('Writes into the files themselves, instead of a copy in “Tagged”. Asks first; the old versions go to the '
-                     'Recycle Bin (Trash on a Mac).')
+                     'Recycle Bin (Trash on a Mac). A song already saved as a copy is updated in that copy; its original '
+                     'stays as it is.')
 TAGS_ORIGINAL_TITLE = 'Change your original files?'
 TAGS_ORIGINAL_CONFIRM = Plural(
     'The BPM and key will be written into {count} of your own files, not into a copy. The old version goes to the Recycle '
     'Bin (Trash on a Mac), so you can get it back from there.\n\nChange this file?',
     'The BPM and key will be written into {count} of your own files, not into copies. The old versions go to the Recycle '
     'Bin (Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+TAGS_OWN_TITLE = 'Update files the app made?'           # none of the songs is an original
+TAGS_OWN = Plural(
+    '{count} of these is a file the app made, such as a copy in “{folder}”. The BPM and key go into that file; any original '
+    'it was made from stays as it is.',
+    '{count} of these are files the app made, such as copies in “{folder}”. The BPM and key go into those files; any '
+    'originals they were made from stay as they are.')
+TAGS_OWN_CONFIRM = Plural(
+    ' The old version goes to the Recycle Bin (Trash on a Mac).\n\nUpdate this file?',
+    ' The old versions go to the Recycle Bin (Trash on a Mac).\n\nUpdate these {count} files?')
 TAGS_NO_PLACE = 'the app cannot write tags in {kind} files'
 TAGS_CHANGED = 'the file or its tags changed after it was analyzed. Analyze it again, then save'
 
@@ -175,6 +185,10 @@ TAGS_SAVING = Plural('Saving the BPM and key of {count} song…', 'Saving the BP
 TAGS_SAVED = Plural('Saved {done} of {count} song to “{folder}” (or updated the app’s own file).',
                     'Saved {done} of {count} songs to “{folder}” (or updated the app’s own files).')   # count = all asked
 TAGS_SAVED_ORIGINAL = Plural('Saved {done} of {count} original file.', 'Saved {done} of {count} original files.')
+TAGS_SAVED_SONGS = Plural('Saved {done} of {count} song.', 'Saved {done} of {count} songs.')     # not all are originals
+TAGS_OWN_SAVED = Plural(
+    ' {count} was saved in the file the app made (such as a copy in “{folder}”), not in an original.',
+    ' {count} were saved in the files the app made (such as copies in “{folder}”), not in originals.')
 TAGS_IN_BIN = Plural(' {count} old version is in the Recycle Bin (Trash on a Mac).',
                      ' {count} old versions are in the Recycle Bin (Trash on a Mac).')
 TAGS_KEPT = Plural(' {count} old version could not go to the Recycle Bin and is kept in “{folder}” in the output folder.',
@@ -185,6 +199,7 @@ TAGS_STOPPED = 'Saving stopped. '              # before TAGS_SAVED…, after Can
 NOTE_SAVED = 'Saved in “{folder}”'
 NOTE_UPDATED = 'Saved in its tags'
 NOTE_SAVED_ORIGINAL = 'Saved to original'
+NOTE_SAVED_OWN = 'Saved in the app’s own file'
 NOTE_NOT_SAVED = 'Not saved: {reason}'
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----

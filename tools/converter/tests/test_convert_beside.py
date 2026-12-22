@@ -84,13 +84,16 @@ def test_a_replaced_original_keeps_its_tags_ratings_and_cue_points(engine, sourc
     assert len(bin_) == 1 and 'Not kept' not in statuses[0]
 
 
-def test_a_tag_lost_from_a_replaced_original_is_a_warning_not_a_note(engine, sources, guard, bin_, monkeypatch):
+def test_an_original_whose_tag_would_be_lost_stays_with_a_warning(engine, sources, guard, bin_, monkeypatch):
     from core import tagcopy
+    before = snapshot(sources)
     monkeypatch.setattr(tagcopy, 'write', lambda *a: ['rating'])
     statuses = {}
-    logic.convert_many([logic.inspect(sources / 'tone.mp3')], logic.build_settings(logic.Choice(preset='MP3')), guard,
-                       engine=engine, beside=True, on_status=lambda i, t: statuses.__setitem__(i, t))
-    assert statuses[0].startswith(texts.STATUS_WARNING) and 'Not kept: rating.' in statuses[0]
+    [output] = logic.convert_many([logic.inspect(sources / 'tone.mp3')], logic.build_settings(logic.Choice(preset='MP3')),
+                                  guard, engine=engine, beside=True, on_status=lambda i, t: statuses.__setitem__(i, t))
+    assert statuses[0].startswith(texts.STATUS_WARNING) and 'not replaced' in statuses[0] and 'rating' in statuses[0]
+    assert output == sources / 'tone (1).mp3' and bin_ == []
+    assert {k: v for k, v in snapshot(sources).items() if k != output.name} == before
 
 
 def test_a_source_changed_while_converting_is_not_replaced(engine, sources, guard, bin_, monkeypatch):

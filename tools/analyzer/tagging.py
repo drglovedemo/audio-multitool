@@ -101,6 +101,7 @@ class Song:
     stamp: memory.Stamp | None          # the file as it was analyzed
     now: InTags = InTags()
     problem: str = ''                   # why it cannot be saved
+    own: bool = False                   # a file the app made (a copy in Tagged, say), not one of the owner's
 
 
 @dataclass

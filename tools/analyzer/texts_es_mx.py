@@ -157,13 +157,23 @@ TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hi
 TAGS_SAVE = Plural('Guardar {count} canción', 'Guardar {count} canciones')
 TAGS_ORIGINAL = 'Guardar en el original'
 TAGS_ORIGINAL_TIP = ('Escribe en los archivos mismos, en lugar de en una copia en “Tagged”. Pregunta antes; las versiones '
-                     'anteriores van a la Papelera de reciclaje (Papelera en Mac).')
+                     'anteriores van a la Papelera de reciclaje (Papelera en Mac). Si una canción ya se guardó como copia, se '
+                     'actualiza esa copia y su original se queda como está.')
 TAGS_ORIGINAL_TITLE = '¿Cambiar tus archivos originales?'
 TAGS_ORIGINAL_CONFIRM = Plural(
     'El BPM y la tonalidad se van a escribir en {count} archivo tuyo, no en una copia. La versión anterior va a la Papelera '
     'de reciclaje (Papelera en Mac), de donde la puedes recuperar.\n\n¿Cambiar este archivo?',
     'El BPM y la tonalidad se van a escribir en {count} archivos tuyos, no en copias. Las versiones anteriores van a la '
     'Papelera de reciclaje (Papelera en Mac), de donde las puedes recuperar.\n\n¿Cambiar estos {count} archivos?')
+TAGS_OWN_TITLE = '¿Actualizar archivos que hizo la app?'
+TAGS_OWN = Plural(
+    '{count} de estas canciones es un archivo que hizo la app, como una copia en “{folder}”. El BPM y la tonalidad se '
+    'escriben en ese archivo; si salió de un original tuyo, el original se queda como está.',
+    '{count} de estas canciones son archivos que hizo la app, como las copias en “{folder}”. El BPM y la tonalidad '
+    'se escriben en esos archivos; si salieron de originales tuyos, los originales se quedan como están.')
+TAGS_OWN_CONFIRM = Plural(
+    ' La versión anterior va a la Papelera de reciclaje (Papelera en Mac).\n\n¿Actualizar este archivo?',
+    ' Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac).\n\n¿Actualizar estos {count} archivos?')
 TAGS_NO_PLACE = 'la app no puede escribir etiquetas en archivos {kind}'
 TAGS_CHANGED = 'el archivo o sus etiquetas cambiaron después del análisis. Analízala otra vez y luego guarda'
 
@@ -179,6 +189,10 @@ TAGS_SAVING = Plural('Guardando el BPM y la tonalidad de {count} canción…',
 TAGS_SAVED = Plural('Guardadas en “{folder}”: {done} de {count} (o se actualizó el archivo de la app).',
                     'Guardadas en “{folder}”: {done} de {count} (o se actualizaron los archivos de la app).')
 TAGS_SAVED_ORIGINAL = Plural('Originales guardados: {done} de {count}.', 'Originales guardados: {done} de {count}.')
+TAGS_SAVED_SONGS = Plural('Canciones guardadas: {done} de {count}.', 'Canciones guardadas: {done} de {count}.')
+TAGS_OWN_SAVED = Plural(
+    ' {count} se guardó en el archivo que hizo la app (como una copia en “{folder}”), no en un original.',
+    ' {count} se guardaron en los archivos que hizo la app (como las copias en “{folder}”), no en originales.')
 TAGS_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje (Papelera en Mac).',
                      ' {count} versiones anteriores están en la Papelera de reciclaje (Papelera en Mac).')
 TAGS_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se conserva en “{folder}”, en la '
@@ -191,6 +205,7 @@ TAGS_STOPPED = 'Se detuvo el guardado. '
 NOTE_SAVED = 'Guardada en “{folder}”'
 NOTE_UPDATED = 'Guardada en sus etiquetas'
 NOTE_SAVED_ORIGINAL = 'Guardada en el original'
+NOTE_SAVED_OWN = 'Guardada en el archivo de la app'
 NOTE_NOT_SAVED = 'No se guardó: {reason}'
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----

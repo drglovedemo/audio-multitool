@@ -666,7 +666,8 @@ Which bytes of a file are tags. A damaged or odd tag can claim a size that reach
 it, and a check that skips "the tag" sees nothing. So: `layout(path) → Layout(sound, ape, ape_readable, doubts)`. A region is
 left out of the sound only when it is **proven** to be a tag (its frames, items or blocks fill it exactly, the rest is zeros,
 no run of MPEG frames in it); everything else is sound. `doubts` names the tags that could not be proven, and
-`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). Leftovers of an older tag after the last
+`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). An ID3v1 tag with a few control characters
+in its text is proven by what is before it: frames, or an APEv2 tag, that end exactly there. Leftovers of an older tag after the last
 frame are accepted only if the sound goes on right behind the tag and no frame in them leads there. `digest` is the hash,
 `stored_id3` the ID3 frames as stored (also those mutagen drops silently), `iff_chunks` the chunks of WAV and AIFF.
 **A new format or a new tag must be added here first.**
@@ -710,7 +711,10 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `read(path, info, stream) → Tags`: the source's tags under neutral names (`fields` = `tags.FIELDS`, `more` = the table
   `MORE`: composer, label, ISRC, remixer, lyrics, sort names…, `custom` = free-text tags by their own name, `pictures`,
   `other` = what only that family holds, by friendly name). Files mutagen can't open (videos) or whose tag is damaged:
-  ffprobe's list, through the same names. Never raises for a bad tag.
+  ffprobe's list, through the same names. Never raises for a bad tag. **Text that cannot be read** (not Unicode, a frame in
+  the wrong encoding) goes into no field: `odd` names it and `raw` keeps its bytes (`tags.StoredText` for FLAC, Ogg, Opus).
+  The same family gets the bytes as they are, and so do a WAV's and AIFF's old text chunks; elsewhere it counts as not kept,
+  and FFmpeg may not copy it either (`Engine.convert`: `-map_metadata -1`).
 - `write(path, tags, muxer) → names not kept`: over what FFmpeg wrote into the finished temporary file. **Same family**
   (ID3: MP3, WAV, AIFF; MP4; Vorbis: FLAC, Ogg, Opus; APE: WavPack; ASF): every tag as it is (POPM, Serato's GEOB…), except
   what describes the old encoding (`_FRAMES_OF_THE_FILE`, iTunSMPB). **Other family:** written under that family's own names.
@@ -718,8 +722,13 @@ rows without changing which song a row represents. In the Player, each run of tr
   `core/tags.py` (`_open`, `_raw_id3`, `_convert_id3`, `_contents`, `_lost`). The result is read back and compared, unknown
   tags included; what is missing or different is returned.
 - `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
-  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"), or a **warning** when the file replaces an
-  original. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"). "Convert next to originals" then does
+  **not replace the original**: the new file goes beside it as "name (1)" and one warning says what it lacks
+  (`ENCODE_NOT_REPLACED`). That also counts what an original holds beside sound and tags: a video, more audio tracks,
+  subtitles (`other_tracks`), a WAV's or AIFF's loop points, cue points, recorder's notes and other programs' chunks
+  (`lost_chunks`, from `soundbytes.extra_chunks`), a FLAC's application block. In a new file elsewhere only lost loop and cue
+  points are worth a note. A result that is too short, or FFmpeg saying it could not read a part (`_UNREADABLE`), keeps the
+  original in its place too. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
 - A tagged file costs two more short ffprobe runs than before; an untagged one none.
 
 ### `core/tags.py` (mutagen)
@@ -734,8 +743,10 @@ rows without changing which song a row represents. In the Player, each run of tr
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
 - `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
-- `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
-  inside the output folder (`guard.check`). Empty value = remove that tag.
+- `write_tags(path, guard, changes, cover=KEEP|None|FrontCover|bytes, clear_all=)`: only allowed on files
+  inside the output folder (`guard.check`). Empty value = remove that tag. A `FrontCover` (every new or cropped cover in
+  Library) replaces the front cover only (`_old_front`), so a back cover and booklet pages stay; plain bytes (exports,
+  downloads: new files with one cover) replace all pictures.
 - `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers, a tempo rounded by
   M4A counts as the same; several artists one by one).
 - **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
@@ -773,7 +784,8 @@ out (40 at most, then "…and N more") in a box that nothing waits for. Library 
 ### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
 `save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
 after, then publishes it: a new file in Tagged, the app's own file in place, or (`to_original=True`) the original through
-`OutputGuard.replace_original`. `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
+`OutputGuard.replace_original`. A song saved before stands for its copy in Tagged, so "Save to original" writes that copy;
+`Saved.own` says so, and both pages name it before (the question) and after (status, row). `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
 Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
 
 ### `core/bus.py`

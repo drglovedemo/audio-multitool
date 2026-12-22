@@ -56,7 +56,8 @@ link**: `Run.drop` for one that waits, else its own `LinkToken`, which the job's
 asked for (links, choices, archive names of the saved songs) of every link that runs, waits or was cancelled; written on a
 helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
 reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
-itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+itself. An album's chosen cover is not kept (the message says so); artwork is not remembered. A file that is in use when it
+should be read is read again a second later, and is neither written over nor removed until then.
 
 **Very many songs (`large.py`, v.8.10.0).** Before a YouTube playlist or channel or a SoundCloud profile or set starts, a job
 counts its songs (yt-dlp's quick list; songs in the history do not count; it stops at 1,000). Links with more than 200 are
@@ -316,7 +317,9 @@ app closes normally. After a crash the page, when first shown (not at start-up),
 them**; `find` only accepts a song whose tags are still the ones the edits were made on, and leaves out one whose edits were
 saved before the crash (in the file itself or in a copy in Tagged, `saved_copies`; only a clear yes counts). Edits that were
 not brought back (drive not connected, tags changed) stay in the file and in the offer until the owner forgets them, and a
-file that cannot be read just now is never written over.
+file that cannot be read just now is never written over. Edits of one song from two crashes are both kept and come back as
+one (`joined`); where they contradict each other the newer ones come back and the older ones stay in the offer. "Rename files…" gives waiting
+edits the new name too.
 
 **`tidy.py`, `tidy_ui.py`** (v.8.10.0): **Names ▾ → Tidy names…** for the selected songs, or all shown. `propose(fields,
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",

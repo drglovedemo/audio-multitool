@@ -342,9 +342,11 @@ def clear_metadata(tracks: list[Track]):
 
 
 def set_cover(tracks: list[Track], image: bytes):
+    """This picture becomes the songs' front cover; a back cover, booklet pages and other pictures they have stay."""
     tags.image_mime(image)   # JPEG or PNG only
+    image = image if isinstance(image, tags.FrontCover) else tags.FrontCover(image)       # one copy for all of them
     for track in tracks:
-        track.cover = bytes(image)
+        track.cover = image
 
 
 def remove_cover(tracks: list[Track]) -> int:
@@ -461,8 +463,12 @@ def apply_saved(track: Track, saved: Saved):
     track.cover = KEEP
     track.clear_all = False
     track.problem = ''
-    track.status = (texts.STATUS_SAVED_ORIGINAL if saved.replaced is not None
-                    else texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED)
+    if saved.replaced is not None and not saved.own:
+        track.status = texts.STATUS_SAVED_ORIGINAL
+    elif not saved.in_place or (saved.own and safety.TAGGED in saved.path.parts):
+        track.status = texts.STATUS_SAVED_TAGGED
+    else:
+        track.status = texts.STATUS_SAVED
 
 
 # ---------- exports ----------
@@ -637,7 +643,7 @@ def crop_covers(tracks: list[Track], guard: OutputGuard, cancel=None) -> list[by
                 key = hashlib.sha256(cover).hexdigest() if cover is not None else ''
                 if key and key not in made:
                     cut, notes = prepare_cover(cover, workspace, True, cancel, limit=None)
-                    made[key] = cut if notes else None          # no note: it is square already
+                    made[key] = tags.FrontCover(cut) if notes else None         # no note: it is square already
                 results.append(made[key] if key else None)
             except Cancelled:
                 raise
