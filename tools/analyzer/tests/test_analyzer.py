@@ -70,6 +70,16 @@ def test_unreadable_files_are_explained(tmp_path, synth, fixture_dir):
     assert isinstance(outcomes[4], logic.Result)    # one bad file doesn't stop the others
 
 
+@pytest.mark.parametrize('name, codec', [('opposite.wav', ['-c:a', 'pcm_s16le']),
+                                         ('opposite.mp3', ['-c:a', 'libmp3lame', '-b:a', '128k'])])
+def test_opposite_phase_stereo_is_not_silent(tmp_path, synth, name, codec):
+    """BPM-4: left and right that cancel each other out in mono; the left side alone has the song."""
+    mono = synth.write_wav(tmp_path / 'mono.wav', synth.song('A minor', 128, 12))
+    ffmpeg('-i', mono, '-af', 'pan=stereo|c0=c0|c1=-1*c0', *codec, tmp_path / name)
+    result = logic.analyze(tmp_path / name)
+    assert (result.bpm, result.key) == (128.0, 'A minor')
+
+
 def test_notes_say_when_unsure(tmp_path):
     result = logic.Result(path=tmp_path / 'x.mp3', bpm=140.0, bpm_alternative=70.0, beat_strength=0.6,
                           key='G minor', camelot='6A', key_alternative='Bb major', key_score=0.7, key_margin=0.01)

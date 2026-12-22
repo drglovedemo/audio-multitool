@@ -22,6 +22,7 @@ from . import texts
 MAX_SECONDS = 600        # longer files (DJ mixes, podcasts): only the first 10 minutes are analyzed
 MIN_SECONDS = 4.0
 SILENT_RMS = 1e-4
+CANCELLED_RMS = 3e-3     # a mono mix this quiet: maybe the left and right sides cancel each other out
 
 AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
@@ -136,15 +137,16 @@ def check_ready():
     _dsp()
 
 
-def decode(path: Path, *, cancel=None):
-    """The first audio stream as mono float32 samples at dsp.RATE (at most MAX_SECONDS)."""
-    dsp = _dsp()
+def _loudness(samples) -> float:
     import numpy as np
-    path = Path(path)
-    if not path.is_file():
-        raise MediaError(texts.NOT_FOUND.format(path=path))
+    return float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) if len(samples) else 0.0
+
+
+def _read(path: Path, *mono, cancel=None):
+    """The first audio stream as mono float32 samples at dsp.RATE; ``mono``: how FFmpeg makes it one channel."""
+    import numpy as np
     args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0',
-            '-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(dsp.RATE), '-f', 'f32le', '-']
+            '-t', str(MAX_SECONDS), *mono, '-ar', str(_dsp().RATE), '-f', 'f32le', '-']
     result = proc.run(args, cancel=cancel, check=False, text=False)
     if result.returncode:
         detail = result.stderr.strip().splitlines()[-1:] or ['']
@@ -152,6 +154,21 @@ def decode(path: Path, *, cancel=None):
             raise MediaError(texts.NO_AUDIO)
         raise MediaError(texts.FFMPEG_CANT_READ.format(detail=detail[0]).strip())
     return np.frombuffer(result.stdout, np.float32)
+
+
+def decode(path: Path, *, cancel=None):
+    """The first audio stream as mono float32 samples at dsp.RATE (at most MAX_SECONDS)."""
+    _dsp()
+    path = Path(path)
+    if not path.is_file():
+        raise MediaError(texts.NOT_FOUND.format(path=path))
+    samples = _read(path, '-ac', '1', cancel=cancel)
+    mixed = _loudness(samples)
+    if mixed < CANCELLED_RMS:       # opposite-phase stereo adds up to (almost) nothing: listen to the left side alone
+        left = _read(path, '-af', 'pan=mono|c0=c0', cancel=cancel)
+        if _loudness(left) > 10 * mixed:
+            return left
+    return samples
 
 
 def fold(bpm: float, low: float, high: float) -> float:
@@ -181,11 +198,10 @@ def in_range(result: Result, bpm_range: str) -> Result:
 def analyze_samples(path: Path, samples) -> Result:
     """BPM and key of already-decoded samples (see ``decode``)."""
     dsp = _dsp()
-    import numpy as np
     seconds = len(samples) / dsp.RATE
     if seconds < MIN_SECONDS:
         raise MediaError(texts.TOO_SHORT.format(seconds=MIN_SECONDS))
-    if float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) < SILENT_RMS:
+    if _loudness(samples) < SILENT_RMS:
         raise MediaError(texts.SILENT)
     tempo = dsp.estimate_tempo(samples)
     key = dsp.estimate_key(samples)
