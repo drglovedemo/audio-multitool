@@ -2,6 +2,7 @@
 import re
 import shutil
 
+import conftest
 import mutagen
 import pytest
 from mutagen import asf, flac, id3, mp4
@@ -332,3 +333,29 @@ def test_several_artists_stay_separate_when_the_artist_is_edited(sources, guard,
 def test_same_fields_still_sees_a_different_artist():
     assert tags.same_fields({'artist': 'A; B'}, {'artist': 'A/B'}) and tags.same_fields({'title': 'A;B'}, {'title': 'A; B'})
     assert tags.same_fields({'artist': 'A; B'}, {'artist': 'A'})
+
+
+# ---------- comments (LIBRARY-9, core-15) ----------
+
+def test_a_comment_written_by_ffmpeg_is_shown_edited_and_removed(sources, guard, tmp_path):
+    made = tmp_path / 'made.mp3'
+    conftest.ffmpeg('-i', sources / 'tone.mp3', '-c', 'copy', '-metadata', 'comment=https://yt', '-metadata',
+                    'description=about it', made)
+    assert 'TXXX:comment' in id3.ID3(made)
+    path = in_output(guard, made)
+    assert tags.read_tags(path).fields['comment'] == 'https://yt' and 'comment' not in tags.other_tags(path)
+    assert tags.write_tags(path, guard, {'title': 'x'}).fields['comment'] == 'https://yt'
+    assert tags.write_tags(path, guard, {'comment': 'mine'}).fields['comment'] == 'mine'
+    assert 'TXXX:comment' not in id3.ID3(path) and id3.ID3(path)['TXXX:description'].text == ['about it']
+    path = in_output(guard, made, 'again.mp3')
+    assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
+    assert b'https' not in path.read_bytes()
+
+
+def test_a_comment_in_another_language_stays(sources, guard):
+    path = in_output(guard, sources / 'tone.mp3')
+    id3_tag(path, id3.COMM(encoding=1, lang='deu', desc='', text=['Notiz']),
+            id3.COMM(encoding=1, lang='eng', desc='', text=['note']), version=3)
+    assert tags.write_tags(path, guard, {'comment': 'new'}).fields['comment'] == 'new'
+    assert id3.ID3(path)['COMM::deu'].text == ['Notiz']
+    assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''

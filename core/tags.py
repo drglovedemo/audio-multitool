@@ -335,6 +335,13 @@ def _first_text(values) -> str:
     return '; '.join(unique)
 
 
+def _comment_frames(tags) -> tuple[list, list]:
+    """The frames shown as Comment: plain COMM frames, English first, and ffmpeg's own TXXX:comment (what yt-dlp's MP3s
+    have), which only counts without the others."""
+    plain = sorted((frame for frame in tags.getall('COMM') if frame.desc == ''), key=lambda f: f.lang != 'eng')
+    return plain, [frame for frame in tags.getall('TXXX') if frame.desc.lower() == 'comment']
+
+
 def _read_id3(tags, fields):
     if tags is None:
         return 0
@@ -346,10 +353,9 @@ def _read_id3(tags, fields):
             fields[key] = '; '.join(frame.genres)
         else:
             fields[key] = _first_text(frame.text)
-    comments = [f for f in tags.getall('COMM') if f.desc == '']
-    if comments:
-        comments.sort(key=lambda f: f.lang != 'eng')
-        fields['comment'] = _first_text(comments[0].text)
+    plain, ffmpeg = _comment_frames(tags)
+    for frame in plain[:1] + ffmpeg:
+        fields['comment'] = fields['comment'] or _first_text(frame.text)
     advisory = tags.getall('TXXX:' + ADVISORY)
     if advisory:
         fields['explicit'] = {'1': 'Explicit', '4': 'Explicit', '2': 'Clean'}.get(_first_text(advisory[0].text).strip(), '')
@@ -543,7 +549,7 @@ def other_tags(path) -> list[str]:
             if frame_id in handled or (frame_id == 'COMM' and frame.desc == ''):
                 continue
             if frame_id in ('TXXX', 'COMM', 'WXXX'):
-                if frame.desc.upper() == ADVISORY:
+                if frame.desc.upper() == ADVISORY or (frame_id, frame.desc.lower()) == ('TXXX', 'comment'):
                     continue
                 keys.append(frame.desc or frame_id)
             elif frame_id.startswith('W'):
@@ -690,9 +696,9 @@ def _id3_date_frames(value: str, version: int) -> list:
 def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
     for key, value in changes.items():
         if key == 'comment':
-            for frame in [f for f in tags.getall('COMM') if f.desc == '']:
-                tags.delall('COMM:' + frame.desc + ':' + frame.lang)
-            tags.delall('COMM::eng')
+            plain, ffmpeg = _comment_frames(tags)
+            for frame in (plain[:1] if value else plain) + ffmpeg:      # a comment in another language stays
+                _drop(tags, frame.HashKey)
             if value:
                 tags.add(id3.COMM(encoding=3, lang='eng', desc='', text=[value]))
         elif key == 'explicit':
