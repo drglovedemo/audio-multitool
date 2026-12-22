@@ -681,14 +681,15 @@ class OutputGuard:
         "name (1).ext"… when taken. Nothing there is ever replaced."""
         temp = self.check(temp)
         original = self._check_original(original)
-        try:
+        if self.contains(original):
+            self._refuse_damaged_list()
+        with _plain_errors():
+            sha = file_sha256(temp, cancel)
             target = self._publish_unique(temp, original.parent, filename, cancel)
-        except OSError as error:
-            raise file_problem(error) or error
+        # The file is in its place: from here on nothing fails and Cancel comes too late.
         if self.contains(target):           # the original lives inside the output folder: list it as the app's
-            self.record(target, source=original, kind=kind)
-        self._log_change({'kind': kind, 'path': str(target), 'source': str(original),
-                          'sha256_after': file_sha256(target, cancel)})
+            self._remember(target, sha, source=original, kind=kind)
+        self._note_change({'kind': kind, 'path': str(target), 'source': str(original), 'sha256_after': sha})
         return target
 
     def _tidy_unfinished(self, max_age: float, now: float):

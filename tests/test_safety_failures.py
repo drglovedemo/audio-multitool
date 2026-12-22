@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from core import safety
-from core.errors import FileProblem
+from core.errors import Cancelled, FileProblem
 from core.safety import MANIFEST, OutputGuard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -458,3 +458,41 @@ def test_the_hidden_files_beside_originals_are_never_listed_as_songs(tmp_path, s
     (song.parent / '.multitool-abc').mkdir()
     (song.parent / '.multitool-abc' / 'temp.flac').write_bytes(b'x')
     assert media.collect([song.parent])[0] == [song]
+
+
+# ---------- "Convert next to originals", and the temporary folder ----------
+
+def test_cancel_during_the_last_step_leaves_no_unlisted_file_beside_the_song(tmp_path, song):
+    guard = OutputGuard(tmp_path / 'Out')
+    target = song.parent / 'song.mp3'
+
+    class PressedOnceItIsThere:
+        @property
+        def cancelled(self):
+            return target.exists()
+
+    class Pressed:
+        cancelled = True
+
+    with guard.workspace(safety.CONVERTED) as work:
+        (work / 'x').write_bytes(b'converted')
+        with pytest.raises(Cancelled):
+            guard.publish_beside(work / 'x', song, 'song.mp3', cancel=Pressed())
+        assert not target.exists() and guard.changes() == []
+        made = guard.publish_beside(work / 'x', song, 'song.mp3', cancel=PressedOnceItIsThere())
+    assert made == target and target.read_bytes() == b'converted'
+    [entry] = guard.changes()
+    assert entry['path'] == str(target) and entry['sha256_after'] == safety.file_sha256(target)
+
+
+def test_a_new_file_beside_the_song_is_not_a_failure_when_the_change_log_is_locked(tmp_path, monkeypatch, notes, song):
+    guard = OutputGuard(tmp_path / 'Out')
+    monkeypatch.setattr(guard, '_log_change', lambda entry: (_ for _ in ()).throw(disk_error(errno.ENOSPC)))
+    with guard.workspace(safety.CONVERTED) as work:
+        (work / 'x').write_bytes(b'converted')
+        assert guard.publish_beside(work / 'x', song, 'song.mp3').read_bytes() == b'converted'
+    assert any('song.mp3' in note for note in notes)
+
+
+def disk_error(code):
+    return OSError(code, 'x')
