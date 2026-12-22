@@ -611,7 +611,13 @@ switching pages. Tools never import the Player; only the Bus connects them.
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`
 (marks a page for the background), `set_role` (change style role at runtime and re-polish),
 `confirm` / `info` / `error` message boxes,
-`style_table` (also styles trees with `RowDelegate`), `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
+`style_table` (also styles trees with `RowDelegate`; gives the list a new header, so call it before setting up columns),
+v.8.10.0: **`ListHeader`** (that header: its words stand on the right over columns of right-aligned numbers, named by
+`Columns(right=…)` or noticed at the first row), `CELL_PAD` (`core/style.py` draws every list cell's words 8 px in from
+both sides, under the header's; a delegate that places something by itself must count it in, as `tools/player/levels.py`
+does), `status_width(view, words)` (a Status column's width for the longest of its words), `BOX_SIGNS` (the app's signs on
+every `QMessageBox`, also handed out by `core/style.py`) and `box_icon`, `confirm(…, yes='Change 2 files', no='')` (a key
+named after what it does), `ICON_GAP` (room between a button's icon and its words); `EmptyHint` (grey text over an empty table), `Segmented` (joined toggle
 buttons, e.g. Audio | Video), `glyph_icon` (icon from the Windows icon font, else drawn by `core.icons`), `CellProgress`.
 v.8.2.0: **`fade_new_rows(view)`** (one `RowFadeIn` per list, found by its object name): on the model's `rowsInserted`
 it follows up to `ROW_FADE_MAX` (60) new rows as `QPersistentModelIndex`es and runs `motion.tween(fade, 'rows', …,
@@ -634,6 +640,13 @@ V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` t
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).
+
+### `core/columns.py`
+`Columns(view, names, …)` sets up a list's columns: which are shown (remembered), their start widths, and who gets the spare
+width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no Qt; a column never gets less
+than its start width, an identifying one never less than `min_identity`), again at every change of the list's width; a
+width the person drags is theirs (`own`), kept in the settings beside the hidden columns (`column_widths`, `{name: px}`)
+and restored at the next start, while the other columns go on sharing; "Reset columns" forgets it.
 V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Tab, not by a mouse click; `button()`,
 `Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
 keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the

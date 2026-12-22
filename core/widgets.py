@@ -6,11 +6,11 @@ import subprocess
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
-from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
-                               QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton, QTreeView,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QHeaderView, QLabel,
+                               QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton,
+                               QTreeView, QWidget)
 
 from . import system, texts
 
@@ -50,25 +50,29 @@ def theme_palette() -> dict:
     return theme.PALETTE
 
 
+ICON_GAP = 4         # px added between a button's icon and its words: with Qt's own 2 it is 6 (spacing scale 4/6/8)
+
+
 def set_icon(widget, key: str, size: int = 16):
-    """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have. Calling it again on the
+    """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have; ``ICON_GAP`` px before the
+    words, if it has any (call it again when a button gets or loses its words). Calling it again on the
     same button replaces the icon and its theme hook (v.8.6.1): before, each call added one more hook, so a button
     whose icon changes often (the update panel, per download step) redrew every icon it ever had at each theme switch."""
-    from PySide6.QtCore import QSize
     from . import icons, theme
     def build():
         p = theme.PALETTE
         role = widget.property('role')
         colour = (p['on_primary'] if role == 'primary' else
                   theme.icon_colour(key, p['muted'] if role in ('ghost', 'icon') else p['key_ink']))
-        widget.setIcon(icons.icon(key, colour, size))
+        gap = ICON_GAP if widget.text() else 0
+        widget.setIcon(icons.icon(key, colour, size, gap=gap))
+        widget.setIconSize(QSize(size + gap, size))
     first = getattr(widget, '_icon_build', None) is None
     widget._icon_build = build
     if first:
         theme.bind(widget, lambda: widget._icon_build())
     else:
         build()
-    widget.setIconSize(QSize(size, size))
 
 
 def tab_focus(widget: QWidget):
@@ -385,7 +389,33 @@ def show_file(path, parent: QWidget | None = None) -> bool:
     return False
 
 
-def confirm(parent, title: str, text: str, default_no: bool = True) -> bool:
+BOX_ICON = 28               # px: a question's sign
+# Qt's four kinds of message box -> (icon, palette colour): core.style hands these out as the standard signs, so every
+# QMessageBox of the app has them, whoever opens it (v.8.10.0; before, Qt's own glossy ones)
+BOX_SIGNS = {'question': ('question', 'text'), 'information': ('info', 'text'), 'warning': ('warning', 'warning'),
+             'critical': ('error', 'danger')}
+
+
+def box_icon(box: QMessageBox, key: str, colour: str = 'text'):
+    """Another Lucide icon on a message box than its kind's own (``BOX_SIGNS``)."""
+    from . import icons
+    pixmap = icons.line_icon(key, theme_palette()[colour], BOX_ICON)
+    if pixmap is not None:
+        box.setIconPixmap(pixmap)
+
+
+def confirm(parent, title: str, text: str, default_no: bool = True, *, yes: str = '', no: str = '') -> bool:
+    """A question answered with Yes or No, or with a key named after what it does (``yes='Change 2 files'``; then the
+    other one says ``no``, or Cancel)."""
+    if yes:
+        box = QMessageBox(QMessageBox.Icon.Question, title, text, parent=parent)
+        do = box.addButton(yes, QMessageBox.ButtonRole.AcceptRole)
+        leave = (box.addButton(no, QMessageBox.ButtonRole.RejectRole) if no else
+                 box.addButton(QMessageBox.StandardButton.Cancel))
+        box.setDefaultButton(leave if default_no else do)
+        box.setEscapeButton(leave)
+        box.exec()
+        return box.clickedButton() is do
     buttons = QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
     default = QMessageBox.StandardButton.No if default_no else QMessageBox.StandardButton.Yes
     return QMessageBox.question(parent, title, text, buttons, default) == QMessageBox.StandardButton.Yes
@@ -407,7 +437,8 @@ HEADER_ROOM = 24     # px around a header's text: the section padding (8 + 8) an
 def header_width(header, column: int) -> int:
     """The width a table header section needs to show its whole text and the sort arrow."""
     text = header.model().headerData(column, Qt.Orientation.Horizontal) if header.model() else ''
-    return header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM
+    # (sectionSizeHint knows the letters the skin gives headers, but not the room for an arrow that is not there yet)
+    return max(header.fontMetrics().horizontalAdvance(str(text or '')) + HEADER_ROOM, header.sectionSizeHint(column) + 8)
 
 
 class RowDelegate(QStyledItemDelegate):
@@ -425,6 +456,45 @@ class RowDelegate(QStyledItemDelegate):
     def paint(self, painter, option, index):
         super().paint(painter, option, index)
         row_line(painter, option.rect)
+
+
+CELL_PAD = 5         # px added on both sides of a list cell: with Qt's own 3 its words start 8 px in, like the header's
+ALIGN_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+
+
+class ListHeader(QHeaderView):
+    """A list's header whose words stand over the column's cells (v.8.10.0): on the right above numbers that line up on
+    the right. ``right``: those columns; one whose cells are right-aligned is also noticed once there are rows."""
+
+    def __init__(self, view):
+        super().__init__(Qt.Orientation.Horizontal, view)
+        self.right: set[int] = set()
+
+    def setModel(self, model):     # noqa: N802 (Qt's name)
+        super().setModel(model)
+        if model is not None:
+            model.rowsInserted.connect(self._look)
+            model.modelReset.connect(self._look)
+
+    def _look(self, _parent=None, first: int = 0, _last=None):
+        """Read the alignment of the first song's cells (a folder row is one title, so its first song counts)."""
+        if first:
+            return                      # more of the same rows
+        model = self.model()
+        parent = row = QModelIndex()
+        while model.rowCount(row):
+            parent, row = row, model.index(0, 0, row)
+        found = {column for column in range(model.columnCount()) if row.isValid() and
+                 int(model.index(0, column, parent).data(Qt.ItemDataRole.TextAlignmentRole) or 0)
+                 & Qt.AlignmentFlag.AlignRight.value}
+        if found - self.right:
+            self.right |= found
+            self.viewport().update()
+
+    def initStyleOptionForIndex(self, option, section):     # noqa: N802 (Qt's name)
+        super().initStyleOptionForIndex(option, section)
+        if section in self.right:
+            option.textAlignment = ALIGN_RIGHT
 
 
 def row_line(painter, rect):
@@ -498,7 +568,7 @@ class TagDelegate(RowDelegate):
         metrics = option.fontMetrics
         height = metrics.height() + 2
         # on whole-pixel positions plus a half, so the 1 px outline is one crisp line (not two half-strength ones)
-        tag = QRectF(option.rect.left() + 6.5, round(option.rect.center().y() - height / 2) + 0.5,
+        tag = QRectF(option.rect.left() + 8.5, round(option.rect.center().y() - height / 2) + 0.5,
                      metrics.horizontalAdvance(text) + 14, height)
         foreground = index.data(Qt.ItemDataRole.ForegroundRole)
         colour = foreground.color() if hasattr(foreground, 'color') else QColor(foreground or theme.LIST_TEXT)
@@ -513,8 +583,9 @@ class TagDelegate(RowDelegate):
 
 
 def style_table(view, row_height: int = 30):
-    """Consistent table look: no grid or row numbers, left-aligned headers, whole-row selection.
-    Also used for tree lists (folders that open), which have no row numbers or grid to hide."""
+    """Consistent table look: no grid or row numbers, headers over their cells (``ListHeader``), whole-row selection.
+    Also used for tree lists (folders that open), which have no row numbers or grid to hide. Call it before setting up
+    the columns: the list gets a new header here."""
     from PySide6.QtWidgets import QAbstractItemView, QTableView
     from . import theme
     if isinstance(view, QTableView):
@@ -526,12 +597,16 @@ def style_table(view, row_height: int = 30):
         theme.bind(view, rows)
         view.setItemDelegate(RowDelegate(view, row_height))
         view.setShowGrid(False)
-        header = view.horizontalHeader()
+        header = ListHeader(view)
+        header.setSectionsClickable(True)
+        view.setHorizontalHeader(header)
     else:
         view.setUniformRowHeights(True)
         view.setItemDelegate(RowDelegate(view, row_height))
         theme.bind(view, view.scheduleDelayedItemsLayout)       # a skin may have lower rows (Tag desk)
-        header = view.header()
+        header = ListHeader(view)
+        header.setSectionsClickable(view.header().sectionsClickable())
+        view.setHeader(header)
     header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     header.setHighlightSections(False)
     header.setMinimumHeight(32)
@@ -1087,7 +1162,7 @@ class MenuButton(QPushButton):
 
     def add_action(self, text: str, slot, tip: str = ''):
         from PySide6.QtGui import QAction
-        action = QAction(text, self.menu)
+        action = QAction(text.replace('&', '&&'), self.menu)        # "R&B": a single & would mark a shortcut letter
         action.triggered.connect(slot)
         if tip:
             action.setToolTip(tip)
@@ -1178,6 +1253,9 @@ class SettingRow(QFrame):
     def add(self, control: QWidget) -> QWidget:
         """A control on the right, after the ones already there."""
         self.line.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
+        if isinstance(control, Switch):
+            # its track lines up with the other rows' controls: the room for its focus ring goes into the row's margin
+            self.line.addSpacing(-Switch.MARGIN)
         return control
 
     def add_below(self, widget: QWidget, at: int | None = None) -> QWidget:
@@ -1378,6 +1456,16 @@ class StatusDelegate(ProgressCellDelegate):
             painter.drawText(words, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                              QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, words.width()))
         painter.restore()
+
+
+def status_width(view, words) -> int:
+    """How wide a ``StatusDelegate`` column must be to show the longest of ``words`` whole, with its icon."""
+    from PySide6.QtGui import QFont, QFontMetrics
+    view.ensurePolished()
+    font = QFont(view.font())
+    font.setWeight(QFont.Weight.DemiBold)               # the widest look (Failed)
+    longest = max((QFontMetrics(font).horizontalAdvance(str(text)) for text in words), default=0)
+    return 8 + StatusDelegate.ICON + 5 + longest + 8 + 1
 
 
 class ElideMiddleDelegate(RowDelegate):
