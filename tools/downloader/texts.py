@@ -21,7 +21,7 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
 AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
-               'original': 'Keep original stream (no re-encoding)',
+               'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}
 MORE_OPTIONS = 'More options'
 MORE_OPTIONS_TIP = ('Playlist links, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '

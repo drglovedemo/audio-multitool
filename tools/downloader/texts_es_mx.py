@@ -14,7 +14,7 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Formato de audio'
 AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
-               'original': 'Conservar el original (sin recodificar)',
+               'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}
 MORE_OPTIONS = 'Más opciones'
 MORE_OPTIONS_TIP = ('Enlaces de listas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '

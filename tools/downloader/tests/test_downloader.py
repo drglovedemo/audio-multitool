@@ -36,7 +36,8 @@ def test_audio_rules(tmp_path):
     assert default[default.index('-o') + 1] == logic.SONG_FOLDER + logic.AUDIO_TEMPLATE       # a folder per song
     assert default[-2:] == ['--', ZOO]
     original = args_for(logic.Request(ZOO, audio_rule='original'), tmp_path)
-    assert '--audio-format' not in original and '-x' in original
+    # nothing is re-encoded, except that WAV/AIFF, which yt-dlp cannot give a cover, become FLAC (the same sound)
+    assert original[original.index('--audio-format') + 1] == 'wav>flac/aiff>flac/aif>flac/best' and '-x' in original
     mp3 = args_for(logic.Request(ZOO, audio_rule='mp3'), tmp_path)
     assert mp3[mp3.index('--audio-format') + 1] == 'mp3'
     for args in (default, original, mp3):

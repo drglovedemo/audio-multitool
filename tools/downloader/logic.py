@@ -33,9 +33,10 @@ TOOL_ID = 'downloader'
 
 # key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name). The last resort "b" is for sites
 # that only offer picture and sound together: -x takes the sound out (from an MP4 as M4A, without re-encoding its AAC).
+# 'original': a WAV or AIFF becomes FLAC (the same sound); yt-dlp cannot put a cover into them and would drop the song.
 AUDIO_RULES = {
     'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a>best/mp4>m4a/mp3', '--audio-quality', '0'],
-    'original': ['-f', 'ba/b', '-x'],
+    'original': ['-f', 'ba/b', '-x', '--audio-format', 'wav>flac/aiff>flac/aif>flac/best'],
     'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
 }
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']

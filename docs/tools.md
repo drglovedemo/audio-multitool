@@ -66,7 +66,8 @@ Tests: `test_publish.py`.
   `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
   - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
-    only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded.
+    only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded. `original` turns WAV/AIFF
+    into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
   - `VIDEO_ARGS`: MP4 video + M4A audio.
   - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
     get a subfolder).
