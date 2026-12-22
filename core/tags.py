@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import functools
 import io
+import math
 import os
 import re
 import struct
@@ -111,7 +112,7 @@ def image_mime(data: bytes) -> str:
         return 'image/jpeg'
     if data[:8] == b'\x89PNG\r\n\x1a\n':
         return 'image/png'
-    raise TagError('Cover art must be a JPEG or PNG image.')
+    raise TagError(texts.TAGS_COVER_TYPE)
 
 
 def split_number(value: str) -> tuple[int, int]:
@@ -127,7 +128,7 @@ def split_number(value: str) -> tuple[int, int]:
             return (int(parts[0]) if parts[0] else 0), int(parts[1])
     except ValueError:
         pass
-    raise TagError(f'Track/disc must look like 3 or 3/12, not {value!r}.')
+    raise TagError(texts.TAGS_NUMBER_FORM.format(value=value))
 
 
 _ID3_DATE = re.compile(r'\d{4}(-\d{2}(-\d{2}([T ]\d{2}(:\d{2}(:\d{2})?)?)?)?)?')
@@ -143,7 +144,7 @@ def id3_date(value: str) -> str:
     year = re.match(r'\s*(\d{4})', value)
     if year:
         return year[1]
-    raise TagError(f'Year must look like 2024 or 2024-05-31, not {value!r}.')
+    raise TagError(texts.TAGS_YEAR_FORM.format(value=value))
 
 
 def join_number(number: int, total: int) -> str:
@@ -838,7 +839,10 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                 for frame in _id3_date_frames(id3_date(value), version) if value else ():
                     tags.add(frame)
             elif value:
-                tags.add(getattr(id3, frame_id)(encoding=3, text=_values(key, value, stored)))
+                frame = getattr(id3, frame_id)(encoding=3, text=_values(key, value, stored))
+                if frame_id == 'TCON' and frame.genres != frame.text:       # '80' would come out as 'Folk'
+                    raise TagError(texts.TAGS_GENRE_CODE.format(value=value, shown='; '.join(frame.genres)))
+                tags.add(frame)
     if cover is not KEEP:
         tags.delall('APIC')
         if cover is not None:
@@ -906,6 +910,8 @@ def _apply_vorbis(audio, changes: dict, cover):
             picture.desc = 'Cover'
             picture.data = cover
             if isinstance(audio, flac.FLAC):
+                if len(picture.write()) >= 1 << 24:         # the most a FLAC block can hold
+                    raise TagError(texts.TAGS_COVER_TOO_BIG.format(size=math.ceil(len(cover) / (1 << 20))))
                 audio.add_picture(picture)
             else:
                 tags['METADATA_BLOCK_PICTURE'] = [base64.b64encode(picture.write()).decode('ascii')]
@@ -936,7 +942,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     id3_version: 3 or 4 for ID3 formats; default keeps the file's version (new tags get 2.3).
     """
     path = guard.check(path)
-    changes = dict(changes or {})
+    changes = {key: (value or '').strip() for key, value in (changes or {}).items()}
     unknown = set(changes) - set(FIELD_KEYS)
     if unknown:
         raise TagError(f'Unknown tag fields: {sorted(unknown)}')
@@ -951,6 +957,10 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
 
     audio = _open(path)
     name, kind = _format_name(audio, path)
+    for key in ('track', 'disc'):
+        numbers = split_number(changes.get(key, ''))
+        if min(numbers) < 0 or kind == 'mp4' and max(numbers) > 65535:
+            raise TagError(texts.TAGS_NUMBER_RANGE.format(value=changes[key]))
 
     if kind == 'id3' and name in ('WAV', 'AIFF'):
         # Fold WAV INFO / AIFF text chunks into ID3 so the file ends up with one consistent tag set. What ID3 cannot
@@ -1039,7 +1049,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     except TagError:
         raise
     except Exception as error:
-        raise TagError(f'Could not write tags to {path.name}: {error}') from error
+        raise TagError(texts.TAGS_NOT_WRITTEN.format(name=path.name, reason=error)) from error
     return read_tags(path)
 
 
@@ -1069,5 +1079,5 @@ def same_fields(expected: dict, actual: dict) -> list[str]:
             if len(dw) >= 4 and len(dg) >= 4 and (dw.startswith(dg) or dg.startswith(dw)):
                 continue
         if want != got and not (key in SEVERAL and _parts(want) == _parts(got)):
-            problems.append(f'{LABELS[key]} came out as {got!r} instead of {want!r}')
+            problems.append(texts.TAGS_CAME_OUT.format(field=texts.TAGS_FIELD_NAMES[key], got=got, want=want))
     return problems

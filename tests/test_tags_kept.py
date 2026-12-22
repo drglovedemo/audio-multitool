@@ -517,3 +517,46 @@ def test_the_fingerprint_still_sees_changed_sound_beside_an_ape_tag(sources, tmp
         changed[place] ^= 1
         made.write_bytes(changed)
         assert media.audio_fingerprint(made) != sound
+
+
+# ---------- limits, in plain words (core-21, LIBRARY-19) ----------
+
+@pytest.mark.parametrize('fmt', ['mp3', 'wav', 'aiff'])
+@pytest.mark.parametrize('genre, shown', [('80', 'Folk'), ('12', 'Other'), ('(17)', 'Rock'), ('RX', 'Remix')])
+def test_a_genre_players_read_as_a_code_is_explained(sources, guard, fmt, genre, shown):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    with pytest.raises(TagError) as error:
+        tags.write_tags(path, guard, {'genre': genre})
+    assert genre in str(error.value) and shown in str(error.value) and 'in words' in str(error.value)
+
+
+def test_other_genres_with_digits_are_fine(sources, guard):
+    for fmt, genres in (('mp3', ('80s', '1984', '(Live) Rock', 'Rock; 80')), ('flac', ('80', '(17)'))):
+        for genre in genres:
+            path = in_output(guard, sources / f'tone.{fmt}')
+            assert tags.write_tags(path, guard, {'genre': genre}).fields['genre'] == genre
+
+
+def test_numbers_and_covers_that_do_not_fit_are_explained(sources, guard):
+    m4a, mp3_file = in_output(guard, sources / 'tone.m4a'), in_output(guard, sources / 'tone.mp3')
+    for path, track in ((m4a, '70000'), (m4a, '3/70000'), (m4a, '-1'), (mp3_file, '-1')):
+        with pytest.raises(TagError, match='65535'):
+            tags.write_tags(path, guard, {'track': track})
+    assert tags.write_tags(mp3_file, guard, {'track': '70000'}).fields['track'] == '70000'
+    big = (sources / 'red.jpg').read_bytes() + bytes((1 << 24) + 5)
+    with pytest.raises(TagError, match='17 MB.*16 MB'):
+        tags.write_tags(in_output(guard, sources / 'tone.flac'), guard, cover=big)
+    assert tags.write_tags(mp3_file, guard, cover=big).cover_count == 1
+
+
+def test_spaces_around_a_value_are_not_written(sources, guard):
+    path = in_output(guard, sources / 'tone.flac')
+    assert tags.write_tags(path, guard, {'title': '  Pasted \n'}).fields['title'] == 'Pasted'
+
+
+def test_the_messages_speak_spanish(sources, guard):
+    from core import language
+    language.use('es-MX')
+    with pytest.raises(TagError, match='El año'):
+        tags.write_tags(in_output(guard, sources / 'tone.mp3'), guard, {'date': 'ayer'})
+    assert tags.same_fields({'title': 'a'}, {'title': 'b'}) == ["Título quedó como 'b' en vez de 'a'"]
