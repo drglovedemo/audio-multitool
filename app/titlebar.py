@@ -94,6 +94,10 @@ class TitleBar(QWidget):
             window.showFullScreen()
         motion.fade_in(window.centralWidget(), key='fullscreen')
 
+    def was_maximized(self) -> bool:
+        """In fullscreen: whether the window behind it was maximized."""
+        return self._was_maximized
+
     def _window_command(self, command: int, fallback: Callable[[], None]):
         """Use the same Windows command as the system menu so Windows can animate it."""
         if QApplication.platformName() == 'windows' and self.window_.isVisible():

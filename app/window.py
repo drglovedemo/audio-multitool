@@ -22,7 +22,7 @@ from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import focus, launch, registry, texts, titlebar, tray
+from . import focus, launch, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -33,6 +33,7 @@ from .update import texts as update_texts
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
+SETTLED_MS = 700                # after the window is first shown: it has its real place on the screen (app/placement.py)
 BUILD_AFTER_SONG_MS = 3000      # a start with songs builds the other pages after the first sound, or after this long
 
 
@@ -296,8 +297,9 @@ class MainWindow(QMainWindow):
 
     def __init__(self, lazy: bool = False, first: str | None = None):
         """``lazy`` (v.8.6.2, only ``app.main``): only the page shown first is built now (``first``, a tool id; else
-        the first in the sidebar); the others wait as empty pages until ``build_rest()`` builds them one per turn of the
-        event loop, or until they are needed. Without it (tests, screenshots) every page is built at once."""
+        the page open last time, ``app/placement.py``, or the first in the sidebar); the others wait as empty pages until
+        ``build_rest()`` builds them one per turn of the event loop, or until they are needed. Without it (tests,
+        screenshots) every page is built at once."""
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
         self.setWindowIcon(app_icon())
@@ -316,7 +318,10 @@ class MainWindow(QMainWindow):
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
         self._waiting: dict[str, tuple] = {}            # tool id → (spec, empty page in its place)
-        self._lazy, self._first = lazy, first
+        # Only the real start opens on the page of last time (not the tests and pictures); never Settings, which starts
+        # every program to ask for its version when it is shown
+        self._lazy, self._first = lazy, first or (placement.last_page(self.settings) if lazy else None)
+        self._last_tool: str | None = None
         self.player_panel = None
         self._warmed_up = False             # warm_up() done (V6.05)
         self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
@@ -388,6 +393,8 @@ class MainWindow(QMainWindow):
         root.addLayout(content, 1)
         self.setCentralWidget(central)
         titlebar.install(self, self.title_bar, (brand_area,))
+        self.placement = placement.Placement(self, self.settings, MINIMUM_SIZE)
+        self.placement.restore()
         # Settings → App → Status bar (redesign step 4): while it is off, new messages pop up in the corner instead.
         self.popup = MessagePopup(central)
         self.popup.activity.connect(self.open_drawer)
@@ -397,6 +404,7 @@ class MainWindow(QMainWindow):
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
         self.tabs.fade_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
+        self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')
         self.tabs.before_open = self._build_at
         self.load_tools()
@@ -573,6 +581,10 @@ class MainWindow(QMainWindow):
                 self.sink.write(traceback.format_exc())
                 return []
         return entries
+
+    def _note_tool(self, index: int):
+        """Remember the tool page shown, for the next start."""
+        self._last_tool = self.stack.widget(index).property('tool_id') or self._last_tool
 
     def _add_shortcuts(self):
         """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac)."""
@@ -966,8 +978,19 @@ class MainWindow(QMainWindow):
         setup window's language step opens once the window is first shown, if no language was chosen meanwhile."""
         self._language_when_shown = True
 
+    def hideEvent(self, event):     # noqa: N802 (Qt's name)
+        """The window closes or goes to the tray (minimizing comes from the system: ``spontaneous``)."""
+        super().hideEvent(event)
+        if not event.spontaneous():
+            maximized = self.title_bar.was_maximized() if self.isFullScreen() else self.isMaximized()
+            try:
+                self.placement.save(self._last_tool, maximized)
+            except OSError as problem:
+                self.sink.write(f'The window\'s place could not be saved: {problem}')
+
     def showEvent(self, event):     # noqa: N802 (Qt's name)
         super().showEvent(event)
+        QTimer.singleShot(SETTLED_MS, self, self.placement.settled)
         if self._language_when_shown:
             self._language_when_shown = False
             QTimer.singleShot(SETUP_AFTER_SHOW_MS, self._offer_language)

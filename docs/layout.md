@@ -35,6 +35,7 @@ audio-multitool/
 │   ├── main.py              main(): hand-over, QApplication, language (use_language), theme, MainWindow, event loop
 │   ├── texts.py             Texts of the window shell and the Settings page (+ texts_es_mx.py: Spanish, v.8.4.0)
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
+│   ├── placement.py         Where the window opens: size, place, maximized, last page (v.8.10.0)
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem

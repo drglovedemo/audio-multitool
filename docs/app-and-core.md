@@ -124,7 +124,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 ### `app/window.py`
 - **`MainWindow`** (QMainWindow, accepts drops). Size: `default_size()` = 1440×900 or smaller to fit
   the screen's free area (`availableGeometry` minus 16×40 for the frame); minimum `MINIMUM_SIZE`
-  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
+  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700). **v.8.10.0 (`app/placement.py`):** that is only
+  the first start; afterwards the window opens at the size and place it had, maximized or not, on the tool page it showed
+  (setting `window`; saved in `hideEvent`, so on closing and on hiding in the tray; fullscreen is never saved). `fit()`
+  moves and shrinks a saved place into the screen that shows most of its title strip; when no screen shows 120 px of it, the
+  first start's size is used. A window nobody moved keeps the place saved before, so an unplugged monitor gets it back.
+  Settings is never the start page (showing it starts every program for its version): the last tool page is.
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
