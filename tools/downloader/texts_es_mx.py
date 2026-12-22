@@ -8,6 +8,8 @@ DESCRIPTION = 'Descarga audio (o video) de YouTube, SoundCloud, Bandcamp y más 
 # ----- the page: link box, choices, More options -----
 LINKS_NAME = 'Enlaces para descargar'
 LINKS_PLACEHOLDER = 'YouTube, SoundCloud, Bandcamp… un enlace por línea'
+ON_CLIPBOARD = Plural('En el portapapeles: {link}. Presiona Pegar para agregarlo.',
+                      'En el portapapeles: {count} enlaces. Presiona Pegar para agregarlos.')
 PASTE = 'Pegar'
 PASTE_TIP = 'Pega los enlaces del portapapeles.'
 MODE_AUDIO = 'Audio'

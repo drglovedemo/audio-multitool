@@ -303,6 +303,15 @@ def download_video(window, temp):
     tab.quality.setCurrentIndex(1)
 
 
+def download_clipboard(window, temp):
+    """A link on the clipboard and an empty box: the box offers it."""
+    from PySide6.QtGui import QGuiApplication
+    tab = _downloader(window)
+    QGuiApplication.clipboard().setText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A&list=PLkhruangbin-con-todo-el-mundo')
+    tab._offer_clipboard()
+    QGuiApplication.clipboard().clear()
+
+
 def download_links(window, temp):
     """Links pasted, nothing downloaded yet."""
     tab = _downloader(window)
@@ -387,6 +396,7 @@ SCENES = {
     'bpm-key-results': bpm_key,
     'bpm-mix': bpm_mix,
     'download-empty': download_empty,
+    'download-clipboard': download_clipboard,
     'download-links': download_links,
     'download-video': download_video,
     'download-offers': download_offers,

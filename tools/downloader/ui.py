@@ -8,13 +8,13 @@ import traceback
 from bisect import bisect_right
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QMenu,
                                QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from core import links, motion, proc, programs, safety, theme
+from core import links, motion, proc, programs, safety, system, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, any_file_problem, explain
@@ -36,6 +36,7 @@ PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelega
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
 KEEP_LINKS_MS = 1000     # at most this long after a song was saved the file of unfinished links knows it
 UPDATE_EVERY = 0.1       # s: a downloading song's row (and the overall bar) changes at most 10 times a second
+CLIPBOARD_MOST = 20_000  # characters: a longer text on the clipboard is not searched for links
 LINKS_IN_TIP = 12        # so many unfinished links are listed in the offer's tooltip
 
 
@@ -411,6 +412,26 @@ class DownloaderTab(QWidget):
     def showEvent(self, event):     # noqa: N802 (Qt's name)
         super().showEvent(event)
         self._look_for_left_over()
+        self._offer_clipboard()
+
+    def changeEvent(self, event):   # noqa: N802 (Qt's name)
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isVisible() and self.isActiveWindow():
+            self._offer_clipboard()         # back from the browser, maybe with a link
+
+    def _offer_clipboard(self):
+        """An empty link box says when a new link is on the clipboard; only Paste puts it in. Not on a Mac: macOS may ask
+        the owner for permission each time an app looks at the clipboard by itself."""
+        words = texts.LINKS_PLACEHOLDER
+        if not system.IS_MAC and not self.urls.toPlainText():
+            text = QGuiApplication.clipboard().text()
+            found = links.find(text).urls if len(text) <= CLIPBOARD_MOST else []
+            shown = {links.same(url) for url in self.batch_urls}
+            new = [url for url in found if links.same(url) not in shown]
+            if new:
+                first = new[0] if len(new[0]) <= 60 else f'{new[0][:35]}…{new[0][-24:]}'
+                words += '\n' + texts.ON_CLIPBOARD.format(count=len(new), link=first)
+        self.urls.setPlaceholderText(words)
 
     def _look_for_left_over(self):
         """Once, when the page is first shown (not while the app starts)."""
@@ -767,6 +788,7 @@ class DownloaderTab(QWidget):
         self._say(message)
         self._update_force_button(busy=True)
         self._keep_links()
+        self._offer_clipboard()
 
     def _start_job(self, links, name: str):
         """One job that sees to these links and to those added while it runs."""

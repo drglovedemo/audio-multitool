@@ -15,6 +15,8 @@ DESCRIPTION = 'Download audio (or video) from YouTube, SoundCloud, Bandcamp and 
 # ----- the page: link box, choices, More options -----
 LINKS_NAME = 'Links to download'
 LINKS_PLACEHOLDER = 'YouTube, SoundCloud, Bandcamp… one link per line'
+ON_CLIPBOARD = Plural('On the clipboard: {link}. Press Paste to add it.',
+                      'On the clipboard: {count} links. Press Paste to add them.')
 PASTE = 'Paste'
 PASTE_TIP = 'Paste links from the clipboard.'
 MODE_AUDIO = 'Audio'
