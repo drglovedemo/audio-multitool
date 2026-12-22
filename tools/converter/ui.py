@@ -127,11 +127,12 @@ class ConverterTab(QWidget):
         self.channels.setEditable(True)
         self.channels.addItems([self._shown(value) for value in logic.CHANNELS])
         self.channels.setCurrentText(self._shown(opts['channels']))
-        for combo in (self.rate, self.channels):
-            combo.setMinimumWidth(120)          # room for “Preserve”
         self.bits = QComboBox()
-        self.bits.addItems(logic.BITS)
-        self.bits.setCurrentText(opts['bits'])
+        self.bits.addItems([self._shown(value) for value in logic.BITS])
+        self.bits.setCurrentText(self._shown(opts['bits']))
+        for combo in (self.rate, self.channels, self.bits):
+            combo.setMinimumWidth(120)          # room for “Preserve”
+        self.rates = opts['rates']              # rate control and its number, remembered per format
         self.mode = QComboBox()
         self.amount = QLineEdit(opts['amount'])
         self.amount.setMaximumWidth(90)
@@ -173,10 +174,11 @@ class ConverterTab(QWidget):
         self.preset.setToolTip(texts.PRESET_TIP)
         layout.addWidget(divider())
         layout.addWidget(box)
-        self.preset.activated.connect(self._preset_changed)
+        self.preset.activated.connect(self._apply_preset)
         self.encoder.activated.connect(self._encoder_changed)
-        for combo in (self.muxer, self.bits, self.mode):
+        for combo in (self.muxer, self.bits):
             combo.activated.connect(self._form_changed)
+        self.mode.activated.connect(self._mode_changed)
         for widget in (self.rate, self.channels):
             widget.currentTextChanged.connect(self._form_changed)
         for edit in (self.extension, self.amount):
@@ -248,7 +250,7 @@ class ConverterTab(QWidget):
         self.encoder.setCurrentText(opts['encoder'])
         self.muxer.setCurrentText(opts['muxer'])
         self._filling = False
-        self._apply_preset(keep_mode=True)
+        self._apply_preset()
         self._say('')
 
     def show_capabilities(self):
@@ -289,32 +291,40 @@ class ConverterTab(QWidget):
         return logic.Choice(preset=self.preset.currentData() or '', encoder=self.encoder.currentText(),
                             muxer=self.muxer.currentText(), extension=self.extension.text(),
                             rate=self._kept(self.rate.currentText()), channels=self._kept(self.channels.currentText()),
-                            bits=self.bits.currentText(), mode=self.mode.currentData() or '', amount=self.amount.text())
+                            bits=self._kept(self.bits.currentText()), mode=self.mode.currentData() or '',
+                            amount=self.amount.text())
 
-    def _apply_preset(self, keep_mode=False):
+    def _apply_preset(self, *_):
         preset = self.preset.currentData() or ''
         self._filling = True
         if preset != logic.ADVANCED and preset:
-            encoder, muxer, extension = logic.preset_format(preset, self.bits.currentText())
+            encoder, muxer, extension = logic.preset_format(preset, self._kept(self.bits.currentText()))
             self.encoder.setCurrentText(encoder)
             self.muxer.setCurrentText(muxer)
             self.extension.setText(extension)
-        self._fill_modes(keep_mode)
+        self._fill_modes()
         self._filling = False
         self._form_changed()
 
-    def _fill_modes(self, keep=False):
-        wanted = (self.mode.currentData() or '') if keep or not self.mode.count() else logic.DEFAULT
-        if keep and not self.mode.count():
-            wanted = self._saved_choice['mode']
-        modes = logic.modes_for(self.encoder.currentText())
-        self.mode.clear()
-        for mode in modes:
-            self.mode.addItem(texts.MODE_NAMES.get(mode, mode), mode)
-        self._select(self.mode, wanted if wanted in modes else logic.DEFAULT)
+    def _rate_key(self) -> str:
+        return logic.rate_key(self.preset.currentData() or '', self.encoder.currentText())
 
-    def _preset_changed(self, *_):
-        self._apply_preset()
+    def _fill_modes(self):
+        """The rate controls of the encoder, with the one (and its number) last used for this format."""
+        encoder = self.encoder.currentText()
+        self.mode.clear()
+        for mode in logic.modes_for(encoder):
+            self.mode.addItem(texts.MODE_NAMES.get(mode, mode), mode)
+        wanted, amount = logic.rate_for(self.rates, self._rate_key(), encoder)
+        self._select(self.mode, wanted)
+        self.amount.setText(amount)
+
+    def _mode_changed(self, *_):
+        """Each rate control has its own number: 320 kbps is no quality value."""
+        _mode, amount = logic.rate_for(self.rates, self._rate_key(), self.encoder.currentText(),
+                                       self.mode.currentData() or '')
+        self.amount.setText(amount)
+        self._form_changed()
 
     def _encoder_changed(self, *_):
         self._filling = True
@@ -327,7 +337,8 @@ class ConverterTab(QWidget):
             return
         if self.preset.currentData() in logic.PCM_PRESETS:
             self._filling = True
-            self.encoder.setCurrentText(logic.preset_format(self.preset.currentData(), self.bits.currentText())[0])
+            self.encoder.setCurrentText(logic.preset_format(self.preset.currentData(),
+                                                            self._kept(self.bits.currentText()))[0])
             self._filling = False
         choice = self.choice()
         note = logic.note_for(choice)
@@ -335,7 +346,10 @@ class ConverterTab(QWidget):
         set_role(self.note, 'dim')
         self.note.setVisible(bool(note))
         if self.engine is not None:
-            logic.save_options(**{key: getattr(choice, key) for key in logic.DEFAULTS})
+            if self.mode.count() > 1:
+                numbers = {} if choice.mode == logic.DEFAULT else {choice.mode: choice.amount}
+                self.rates[self._rate_key()] = {**(self.rates.get(self._rate_key()) or {}), 'mode': choice.mode, **numbers}
+            logic.save_options(rates=self.rates, **{key: getattr(choice, key) for key in logic.DEFAULTS})
         self._set_enabled()
 
     def _set_enabled(self):

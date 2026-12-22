@@ -11,7 +11,7 @@ import os
 import re
 import threading
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import media, proc, tagcopy, texts
@@ -32,7 +32,9 @@ PRESETS = {
 QUALITY = {'libmp3lame': (0, 9), 'aac': (0.1, 5), 'libvorbis': (-1, 10)}
 BITRATE = set('libmp3lame mp3_mf aac aac_mf libvorbis vorbis libopus opus ac3 ac3_fixed ac3_mf eac3 '
               'mp2 mp2fixed libtwolame wmav1 wmav2 libopencore_amrnb'.split())
-LOSSLESS = {'flac', 'alac', 'wavpack', 'tta', 'mlp', 'truehd', 'ape'}
+# kbps an encoder accepts at best (stereo, 44.1 kHz); see ``bitrate_limit`` for mono and low sample rates.
+BITRATE_RANGE = {'libmp3lame': (8, 320), 'aac': (8, 512), 'libvorbis': (32, 480), 'libopus': (6, 510), 'ac3': (32, 640)}
+LOSSLESS = {'flac', 'alac', 'wavpack', 'tta', 'mlp', 'truehd', 'ape', 'wmalossless', 'tak', 'shorten', 'mp4als', 'ralf', 'dst'}
 # Muxers that create secondary files, stream to the network, or don't make audio files.
 UNSAFE = set('dash hls hds segment stream_segment ssegment smoothstreaming webm_chunk webm_dash_manifest '
              'tee fifo rtp rtp_mpegts rtsp sap whip image2 image2pipe null chromaprint'.split())
@@ -62,7 +64,7 @@ def replaces_source(source, extension: str, stem: str | None = None) -> bool:
 
 def is_lossless(codec: str | None) -> bool:
     codec = codec or ''
-    return codec in LOSSLESS or codec.startswith('pcm_')
+    return codec in LOSSLESS or codec.startswith(('pcm_', 'dsd_'))
 
 
 def bit_depth(stream: dict) -> int | None:
@@ -80,6 +82,44 @@ def bit_depth(stream: dict) -> int | None:
     return None
 
 
+def pcm_keeping_depth(encoder: str, stream: dict) -> str:
+    """The PCM encoder (WAV, AIFF; same byte order as ``encoder``) that keeps the source's bit depth: 16, 24 or 32 bit, or
+    floating point. Compressed (lossy) sources have none of their own: 16 bit. DSD: 24 bit."""
+    order, codec, fmt = encoder[-2:], stream.get('codec_name') or '', stream.get('sample_fmt') or ''
+    if codec.startswith('dsd_') or codec == 'dst':
+        return f'pcm_s24{order}'
+    if is_lossless(codec) and fmt.startswith(('flt', 'dbl')):
+        return f'pcm_f{32 if fmt.startswith("flt") else 64}{order}'
+    depth = bit_depth(stream) or 16
+    return f'pcm_s{16 if depth <= 16 else 24 if depth <= 24 else 32}{order}'
+
+
+def bitrate_limit(encoder: str, rate: int | None, channels: int | None) -> int | None:
+    """The highest bitrate (kbps) an encoder takes for this sample rate and number of channels, or None if unknown."""
+    rate, channels = rate or 44100, channels or 2
+    if encoder == 'libmp3lame':
+        return 320 if rate >= 32000 else 160 if rate >= 16000 else 64
+    if encoder == 'libopus':
+        return min(510, 256 * channels)
+    if encoder == 'aac':
+        return min(512, 6 * rate * channels // 1000)
+    if encoder == 'libvorbis':
+        each = next(kbps for least, kbps in ((40000, 240), (26000, 190), (15000, 86), (9000, 44), (0, 32)) if rate >= least)
+        return each * channels
+    return None
+
+
+def source_kbps(info: dict, stream: dict) -> int | None:
+    """The bitrate of the source's audio; for an audio file that only states the whole file's, that one."""
+    value = stream.get('bit_rate')
+    if not value and len([s for s in info.get('streams', []) if s not in media.cover_streams(info)]) == 1:
+        value = (info.get('format') or {}).get('bit_rate')
+    try:
+        return round(int(value) / 1000) or None
+    except (TypeError, ValueError):
+        return None
+
+
 @dataclass(frozen=True)
 class EncodeSettings:
     encoder: str
@@ -89,6 +129,7 @@ class EncodeSettings:
     channels: int | None = None
     bitrate: int | None = None      # kbps
     quality: float | None = None
+    keep_depth: bool = False        # WAV/AIFF: the source's own bit depth instead of ``encoder``'s
 
 
 def run_ffmpeg(args, *, duration=None, progress=None, log=None, cancel=None):
@@ -164,6 +205,9 @@ class Engine:
             raise ConversionError(texts.ENCODE_BAD_BITRATE)
         if s.bitrate is not None and s.encoder not in BITRATE:
             raise ConversionError(texts.ENCODE_NO_BITRATE)
+        low, high = BITRATE_RANGE.get(s.encoder, (1, 10_000))
+        if s.bitrate is not None and not low <= s.bitrate <= high:
+            raise ConversionError(texts.ENCODE_BITRATE_RANGE.format(encoder=s.encoder, low=low, high=high))
         if s.quality is not None:
             limits = QUALITY.get(s.encoder)
             if not limits or not limits[0] <= s.quality <= limits[1]:
@@ -221,6 +265,9 @@ class Engine:
             if stream is None:
                 raise ConversionError(texts.ENCODE_STREAM_GONE)
         self.validate(s)
+        if s.keep_depth:
+            wanted = pcm_keeping_depth(s.encoder, stream)
+            s = replace(s, encoder=wanted if wanted in self.encoders else s.encoder)
 
         song_tags = tagcopy.read(source, data, stream)
         codec_args = ['-c:a', s.encoder]
@@ -237,9 +284,17 @@ class Engine:
         if s.channels:
             codec_args += ['-ac', str(s.channels)]
         if s.bitrate:
+            limit = bitrate_limit(s.encoder, rate, s.channels or int(stream.get('channels') or 0))
+            if limit and s.bitrate > limit:
+                notice(texts.ENCODE_BITRATE_LOWERED.format(before=s.bitrate, after=limit))
+                s = replace(s, bitrate=limit)
             codec_args += ['-b:a', f'{s.bitrate}k']
         if s.quality is not None:
             codec_args += ['-q:a', str(s.quality)]
+        depth_before = bit_depth(stream)
+        if s.encoder.startswith('pcm_s16') and ((depth_before or 99) > 16 or rate != int(stream.get('sample_rate') or 0)):
+            # Fewer bits: a little noise instead of distortion in the quietest parts.
+            codec_args += ['-af', 'aresample=dither_method=triangular']
         if s.encoder in self.experimental:
             codec_args += ['-strict', '-2']
 
@@ -255,6 +310,12 @@ class Engine:
             no_cover = texts.ENCODE_NO_COVER
         if is_lossless(s.encoder) and not is_lossless(stream.get('codec_name')):
             notice(texts.ENCODE_LOSSY_TO_LOSSLESS)
+        elif not is_lossless(stream.get('codec_name')):
+            kbps = source_kbps(data, stream)
+            if s.bitrate and kbps and s.bitrate > kbps * 1.05:
+                notice(texts.ENCODE_LOSSY_BIGGER.format(before=kbps, after=s.bitrate))
+            else:
+                notice(texts.ENCODE_LOSSY_AGAIN)
 
         def command(path, cover_args=()):
             return base + list(cover_args) + codec_args + ['-f', s.muxer, *MUXER_ARGS.get(s.muxer, ()), str(path)]
@@ -310,7 +371,7 @@ class Engine:
                     notice(texts.ENCODE_CHANGED.format(key=texts.ENCODE_KEYS.get(key, key), before=stream.get(key),
                                                       after=checked[key]))
             # Only a real bit-depth change is worth a note; "s16 → fltp" is just how a lossy encoder works.
-            depth_before, depth_after = bit_depth(stream), bit_depth(checked)
+            depth_after = bit_depth(checked)
             if depth_before and depth_after and depth_before != depth_after:
                 notice(texts.ENCODE_BIT_DEPTH.format(before=depth_before, after=depth_after))
             if stated:

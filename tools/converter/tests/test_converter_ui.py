@@ -54,6 +54,25 @@ def test_presets_drive_the_form(tab):
     assert logic.options()['preset'] == logic.ADVANCED
 
 
+def test_each_format_remembers_its_own_bitrate(qtbot, tab):
+    choose(tab.preset, 'MP3')
+    assert (tab.mode.currentText(), tab.amount.text()) == (logic.BITRATE_MODE, '320')
+    tab.amount.setText('256')
+    tab.amount.textEdited.emit('256')
+    choose(tab.preset, 'Opus')
+    assert tab.amount.text() == '160'
+    choose(tab.mode, logic.DEFAULT)
+    choose(tab.preset, 'MP3')
+    assert (tab.mode.currentText(), tab.amount.text()) == (logic.BITRATE_MODE, '256')
+    choose(tab.mode, logic.QUALITY_MODE)
+    assert tab.amount.text() == '0'                             # not the bitrate's number
+    choose(tab.mode, logic.BITRATE_MODE)
+    assert tab.amount.text() == '256'
+    again = logic.options()
+    assert logic.rate_for(again['rates'], 'MP3', 'libmp3lame') == (logic.BITRATE_MODE, '256')
+    assert logic.rate_for(again['rates'], 'Opus', 'libopus')[0] == logic.DEFAULT      # still a choice
+
+
 def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_path):
     before = snapshot(sources)
     multi = tmp_path / 'two.mka'

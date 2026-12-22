@@ -4,13 +4,14 @@ Every output goes to the output folder's ``Converted`` subfolder; sources are on
 """
 from __future__ import annotations
 
+import copy
 import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import media, parallel, safety, settings
-from core.encode import BITRATE, PRESETS, QUALITY, EncodeSettings, Engine
+from core.encode import BITRATE, BITRATE_RANGE, PRESETS, QUALITY, EncodeSettings, Engine
 from core.errors import Cancelled, ConversionError, MultitoolError, explain
 from core.safety import OutputGuard
 
@@ -23,16 +24,56 @@ BITRATE_MODE = 'Bitrate (kbps)'
 QUALITY_MODE = 'Quality'
 RATES = [PRESERVE, '8000', '16000', '22050', '24000', '32000', '44100', '48000', '88200', '96000', '192000']
 CHANNELS = [PRESERVE, '1', '2', '6', '8']
-BITS = ['16', '24', '32']
+BITS = [PRESERVE, '16', '24', '32']
 PCM_PRESETS = {'WAV / PCM': 'le', 'AIFF / PCM': 'be'}
 MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS   # picked up when a folder is added
 
 DEFAULTS = {'preset': 'FLAC', 'encoder': 'flac', 'muxer': 'flac', 'extension': 'flac', 'rate': 'Preserve',
-            'channels': 'Preserve', 'bits': '16', 'mode': DEFAULT, 'amount': '192'}
+            'channels': 'Preserve', 'bits': PRESERVE, 'mode': DEFAULT, 'amount': '192'}
+
+# What a lossy encoder starts with (v.8.10.0): good quality, stated on the page. FFmpeg's own default is about 128 kbps.
+START_MODE = {'libmp3lame': BITRATE_MODE, 'aac': BITRATE_MODE, 'libvorbis': QUALITY_MODE, 'libopus': BITRATE_MODE}
+START_AMOUNT = {BITRATE_MODE: {'libmp3lame': '320', 'aac': '256', 'libopus': '160'},
+                QUALITY_MODE: {'libmp3lame': '0', 'aac': '2', 'libvorbis': '6'}}
+ENCODER_DEFAULT_KBPS = {'libmp3lame': 128, 'aac': 128, 'libvorbis': 112, 'libopus': 96}     # stereo, FFmpeg's own
 
 
 def options() -> dict:
-    return settings.current().section('converter', DEFAULTS)
+    """The remembered form. ``rates``: rate control and its numbers per format (see ``rate_for``).
+
+    Before v.8.10.0 there was one rate control for all formats, which went back to "Encoder default" with every preset. A
+    bitrate or quality saved then was chosen: it stays, for its format. "Encoder default" was not, so the starting values
+    apply. 16 bit stays for whoever last converted to WAV or AIFF (the page showed it); for the others it was never seen
+    and becomes Preserve."""
+    found = settings.current().section('converter', DEFAULTS)
+    if isinstance(found.get('rates'), dict):
+        found['rates'] = copy.deepcopy(found['rates'])      # the page changes it; the saved one only through save_options
+        return found
+    found['rates'] = {}
+    if found['mode'] in (BITRATE_MODE, QUALITY_MODE):
+        key = rate_key(found['preset'], found['encoder'])
+        found['rates'][key] = {'mode': found['mode']}
+        if found['mode'] == BITRATE_MODE or found['amount'] != '192':       # quality used to start at the bitrate's 192
+            found['rates'][key][found['mode']] = found['amount']
+    if found['bits'] == '16' and found['preset'] not in PCM_PRESETS:
+        found['bits'] = PRESERVE
+    return found
+
+
+def rate_key(preset: str, encoder: str) -> str:
+    """What rate control is remembered under: the preset, or the encoder chosen under Advanced."""
+    return encoder if preset == ADVANCED else preset
+
+
+def rate_for(rates: dict, key: str, encoder: str, mode: str = '') -> tuple[str, str]:
+    """(rate control, its number) for a format: as last chosen for it, else a good starting value. ``mode``: the number
+    for this rate control instead of the last one."""
+    mine = rates.get(key)
+    mine = mine if isinstance(mine, dict) else {}
+    mode = mode or mine.get('mode') or ''
+    if mode not in modes_for(encoder):
+        mode = START_MODE.get(encoder, DEFAULT)
+    return mode, str(mine.get(mode) or START_AMOUNT.get(mode, {}).get(encoder, '192' if mode == BITRATE_MODE else ''))
 
 
 def save_options(**values):
@@ -68,15 +109,16 @@ class Choice:
     extension: str = 'flac'
     rate: str = 'Preserve'
     channels: str = 'Preserve'
-    bits: str = '16'
+    bits: str = PRESERVE
     mode: str = DEFAULT
     amount: str = '192'
 
 
-def preset_format(preset: str, bits: str = '16') -> tuple[str, str, str]:
-    """(encoder, muxer, extension) of a preset; WAV/AIFF follow the chosen bit depth."""
+def preset_format(preset: str, bits: str = PRESERVE) -> tuple[str, str, str]:
+    """(encoder, muxer, extension) of a preset; WAV/AIFF follow the chosen bit depth (Preserve: decided per file, see
+    ``EncodeSettings.keep_depth``)."""
     encoder, muxer, extension = PRESETS[preset]
-    if preset in PCM_PRESETS:
+    if preset in PCM_PRESETS and bits != PRESERVE:
         encoder = f'pcm_s{bits}{PCM_PRESETS[preset]}'
     return encoder, muxer, extension
 
@@ -129,31 +171,54 @@ def build_settings(choice: Choice) -> EncodeSettings:
     if not extension:
         raise FieldProblem(texts.TYPE_EXTENSION, 'extension')
     rate = _number(choice.rate, texts.LABEL_RATE, field='rate')
+    if rate is not None and rate <= 0:
+        raise FieldProblem(texts.RATE_ABOVE_ZERO, 'rate')
     channels = _number(choice.channels, texts.LABEL_CHANNELS, field='channels')
+    if channels is not None and not 1 <= channels <= 64:
+        raise FieldProblem(texts.CHANNELS_RANGE, 'channels')
     bitrate = quality = None
     if choice.mode == BITRATE_MODE:
         bitrate = _number(choice.amount, texts.LABEL_BITRATE, field='amount')
         if bitrate is None:
             raise FieldProblem(texts.TYPE_BITRATE, 'amount')
+        low, high = BITRATE_RANGE.get(encoder, (1, 10_000))
+        if not low <= bitrate <= high:
+            name = encoder if choice.preset == ADVANCED else texts.PRESET_NAMES.get(choice.preset, choice.preset)
+            raise FieldProblem(texts.BITRATE_RANGE.format(low=low, high=high, format=name), 'amount')
     elif choice.mode == QUALITY_MODE:
         quality = _number(choice.amount, texts.LABEL_QUALITY, float, field='amount')
         if quality is None:
             raise FieldProblem(texts.TYPE_QUALITY, 'amount')
+        low, high = QUALITY.get(encoder, (quality, quality))
+        if not low <= quality <= high:
+            raise FieldProblem(_quality_note(encoder), 'amount')
     elif choice.mode != DEFAULT:
         raise ConversionError(texts.UNKNOWN_MODE.format(name=choice.mode))
-    return EncodeSettings(encoder, muxer, extension, rate=rate, channels=channels, bitrate=bitrate, quality=quality)
+    return EncodeSettings(encoder, muxer, extension, rate=rate, channels=channels, bitrate=bitrate, quality=quality,
+                          keep_depth=choice.preset in PCM_PRESETS and choice.bits == PRESERVE)
+
+
+def _quality_note(encoder: str) -> str:
+    low, high = QUALITY[encoder]
+    better = texts.NOTE_LOWER_BETTER if encoder in ('libmp3lame',) else texts.NOTE_HIGHER_BETTER
+    return texts.NOTE_QUALITY_RANGE.format(encoder=encoder, low=low, high=high, better=better)
 
 
 def note_for(choice: Choice) -> str:
-    """The hint shown under the settings."""
+    """The hint shown under the settings: what the choice gives."""
     encoder = choice.encoder if choice.preset == ADVANCED else (
         preset_format(choice.preset, choice.bits)[0] if choice.preset in PRESETS else '')
     if choice.mode == QUALITY_MODE and encoder in QUALITY:
-        low, high = QUALITY[encoder]
-        better = texts.NOTE_LOWER_BETTER if encoder in ('libmp3lame',) else texts.NOTE_HIGHER_BETTER
-        return texts.NOTE_QUALITY_RANGE.format(encoder=encoder, low=low, high=high, better=better)
+        return _quality_note(encoder)
     if choice.mode == BITRATE_MODE:
-        return texts.NOTE_BITRATE
+        amount = choice.amount.strip()
+        if not amount.isdigit() or not int(amount):
+            return texts.NOTE_BITRATE
+        return texts.NOTE_SIZE.format(size=f'{int(amount) * 60 / 8000:.1f}')
+    if choice.mode == DEFAULT and encoder in ENCODER_DEFAULT_KBPS:
+        return texts.NOTE_ENCODER_DEFAULT.format(kbps=ENCODER_DEFAULT_KBPS[encoder])
+    if choice.preset in PCM_PRESETS:
+        return texts.NOTE_KEEP_DEPTH if choice.bits == PRESERVE else texts.NOTE_16_BIT if choice.bits == '16' else ''
     return ''
 
 

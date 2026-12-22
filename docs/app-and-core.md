@@ -572,7 +572,7 @@ rows without changing which song a row represents. In the Player, each run of tr
   only probed, as before). Still run every time: the 0.25 s trial encode, its probe (refuses a rate or channel count that
   was not delivered), the full encode. The trial encode and its probe cost ~90 ms of ~340 ms per 30 s MP3 on Windows;
   dropping them needs the owner's OK (not done).
-- `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
+- `EncodeSettings` dataclass (`keep_depth`: WAV/AIFF in the source's own bit depth, chosen per file); `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
 
 ### `core/tagcopy.py` (tags across file types, v.8.10.0)

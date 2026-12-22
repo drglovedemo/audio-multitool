@@ -34,6 +34,11 @@ def test_presets_and_pcm_bit_depth():
 @pytest.mark.parametrize('choice, message', [
     (logic.Choice(rate='fast'), 'Sample rate must be a number'),
     (logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount=''), 'Type a bitrate'),
+    (logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount='500'), 'MP3 must be between 8 and 320 kbps'),
+    (logic.Choice(preset='Opus', mode=logic.BITRATE_MODE, amount='900'), 'between 6 and 510 kbps'),
+    (logic.Choice(preset='MP3', mode=logic.QUALITY_MODE, amount='192'), '0 to 9'),
+    (logic.Choice(rate='0'), 'above 0'),
+    (logic.Choice(channels='0'), 'between 1 and 64'),
     (logic.Choice(preset='Nope'), 'Unknown preset'),
     (logic.Choice(preset=logic.ADVANCED, encoder='', muxer='flac'), 'Choose an encoder'),
 ])
@@ -46,6 +51,79 @@ def test_modes_and_notes():
     assert logic.modes_for('flac') == [logic.DEFAULT]
     assert logic.modes_for('libmp3lame') == [logic.DEFAULT, logic.BITRATE_MODE, logic.QUALITY_MODE]
     assert 'lower is better' in logic.note_for(logic.Choice(preset='MP3', mode=logic.QUALITY_MODE))
+
+
+@pytest.mark.parametrize('preset, mode, amount', [
+    ('MP3', logic.BITRATE_MODE, '320'), ('AAC / M4A', logic.BITRATE_MODE, '256'), ('Ogg Vorbis', logic.QUALITY_MODE, '6'),
+    ('Opus', logic.BITRATE_MODE, '160'), ('FLAC', logic.DEFAULT, '')])
+def test_formats_start_with_good_quality(preset, mode, amount):
+    encoder = logic.PRESETS[preset][0]
+    assert logic.rate_for({}, preset, encoder) == (mode, amount)
+    logic.build_settings(logic.Choice(preset=preset, mode=mode, amount=amount))        # accepted as it is
+
+
+def test_the_note_says_what_the_choice_gives():
+    assert '2.4 MB per minute' in logic.note_for(logic.Choice(preset='MP3', mode=logic.BITRATE_MODE, amount='320'))
+    assert '128 kbps' in logic.note_for(logic.Choice(preset='MP3'))
+    assert 'own bit depth' in logic.note_for(logic.Choice(preset='WAV / PCM'))
+    assert 'reduced to 16' in logic.note_for(logic.Choice(preset='WAV / PCM', bits='16'))
+
+
+def test_choices_saved_before_v8_10_keep_working():
+    old = {'encoder': 'libmp3lame', 'muxer': 'mp3', 'extension': 'mp3', 'rate': 'Preserve', 'channels': 'Preserve'}
+
+    def saved(**values):
+        from core import settings
+        settings.current()._data['converter'] = {**old, **values}
+        return logic.options()
+
+    chosen = saved(preset='MP3', mode=logic.BITRATE_MODE, amount='192', bits='24')
+    assert logic.rate_for(chosen['rates'], 'MP3', 'libmp3lame') == (logic.BITRATE_MODE, '192') and chosen['bits'] == '24'
+    assert logic.rate_for(chosen['rates'], 'Opus', 'libopus') == (logic.BITRATE_MODE, '160')
+    never = saved(preset='MP3', mode=logic.DEFAULT, amount='192', bits='16')
+    assert logic.rate_for(never['rates'], 'MP3', 'libmp3lame') == (logic.BITRATE_MODE, '320')
+    assert never['bits'] == logic.PRESERVE                                            # 16 was never on the page
+    assert saved(preset='WAV / PCM', mode=logic.DEFAULT, amount='192', bits='16')['bits'] == '16'     # it was
+    wrong = saved(preset='MP3', mode=logic.QUALITY_MODE, amount='192', bits='16')     # what Quality used to start with
+    assert logic.rate_for(wrong['rates'], 'MP3', 'libmp3lame') == (logic.QUALITY_MODE, '0')
+
+
+@pytest.mark.parametrize('preset', ['WAV / PCM', 'AIFF / PCM'])
+def test_wav_and_aiff_keep_the_songs_own_bit_depth(engine, sources, tmp_path, guard, preset):
+    deep = ffmpeg('-i', sources / 'tone.wav', '-c:a', 'pcm_s24le', tmp_path / 'deep.wav') and tmp_path / 'deep.wav'
+    ffmpeg('-i', sources / 'tone.wav', '-c:a', 'pcm_f32le', tmp_path / 'float.wav')
+    items = [logic.inspect(p) for p in (sources / 'tone.wav', tmp_path / 'deep.wav', tmp_path / 'float.wav',
+                                        sources / 'tone.mp3')]
+    outputs = logic.convert_many(items, logic.build_settings(logic.Choice(preset=preset)), guard, engine=engine)
+    order = logic.PCM_PRESETS[preset]
+    assert [audio(p)['codec_name'] for p in outputs] == [f'pcm_{kind}{order}' for kind in ('s16', 's24', 'f32', 's16')]
+    [cd] = logic.convert_many(items[1:2], logic.build_settings(logic.Choice(preset=preset, bits='16')), guard, engine=engine)
+    assert audio(cd)['codec_name'] == f'pcm_s16{order}'
+
+
+def test_fewer_bits_are_dithered(engine, tmp_path, guard):
+    """A very quiet tone: without dither its rounding errors are harmonics, i.e. the same error in every period."""
+    import wave
+    import numpy as np
+    quiet = tmp_path / 'quiet.wav'
+    ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=1000:sample_rate=48000:duration=2', '-af', 'volume=-65dB', '-c:a',
+           'pcm_s24le', quiet)
+    [out] = logic.convert_many([logic.inspect(quiet)], logic.build_settings(logic.Choice(preset='WAV / PCM', bits='16')),
+                               guard, engine=engine)
+    with wave.open(str(out)) as made:
+        samples = np.frombuffer(made.readframes(-1), '<i2')
+    periods = samples[:48000].reshape(-1, 48)
+    assert not (periods == periods[0]).all()
+
+
+def test_a_compressed_song_does_not_get_better(engine, sources, guard):
+    notes = {}
+    item = logic.inspect(sources / 'tone.mp3')
+    for amount in ('320', '32'):
+        logic.convert_many([item], logic.build_settings(logic.Choice(preset='AAC / M4A', mode=logic.BITRATE_MODE,
+                                                                     amount=amount)), guard, engine=engine,
+                           on_status=lambda i, text, amount=amount: notes.__setitem__(amount, text))
+    assert 'larger file, not a better one' in notes['320'] and 'loses a little quality' in notes['32']
 
 
 def test_options_are_remembered():
@@ -223,7 +301,7 @@ def test_no_internal_sample_format_notice_but_real_bit_depth(engine, sources, tm
     deep = tmp_path / 'deep.flac'
     ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'flac', '-sample_fmt', 's32', deep)
     notices.clear()
-    engine.convert(deep, guard, safety.CONVERTED, logic.build_settings(logic.Choice(preset='WAV / PCM')),
+    engine.convert(deep, guard, safety.CONVERTED, logic.build_settings(logic.Choice(preset='WAV / PCM', bits='16')),
                    notice=notices.append)
     assert 'Bit depth: 24 → 16 bit' in notices
 

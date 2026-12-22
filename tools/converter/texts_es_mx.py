@@ -56,6 +56,12 @@ BETTER_HIGHER = 'mayor'
 NOTE_QUALITY_RANGE = 'Rango de calidad de {encoder}: de {low} a {high} ({better}).'
 NOTE_LOWER_BETTER = 'menor es mejor'
 NOTE_HIGHER_BETTER = 'mayor es mejor'
+NOTE_SIZE = 'Unos {size} MB por minuto. Una canción ya comprimida no mejora con una tasa de bits más alta.'
+NOTE_ENCODER_DEFAULT = ('El valor propio del codificador, unos {kbps} kbps en estéreo. Elige una tasa de bits para mejor '
+                        'calidad.')
+NOTE_KEEP_DEPTH = ('Conservar mantiene la profundidad de bits de cada canción. Las canciones comprimidas (MP3, AAC…) quedan en '
+                   '16 bits.')
+NOTE_16_BIT = 'Las canciones de 24 o 32 bits se reducen a 16 bits, el estándar del CD.'
 NOTE_BITRATE = 'Tasa de bits en kbps, por ejemplo 128, 192, 256 o 320.'
 
 # ----- problems with a setting (``logic.build_settings``) -----
@@ -70,6 +76,9 @@ LABEL_QUALITY = 'La calidad'
 MUST_BE_NUMBER = '{label} debe ser un número (o Conservar), no “{text}”.'
 TYPE_BITRATE = 'Escribe una tasa de bits en kbps, por ejemplo 192.'
 TYPE_QUALITY = 'Escribe un valor de calidad.'
+RATE_ABOVE_ZERO = 'La frecuencia de muestreo debe ser mayor que 0.'
+CHANNELS_RANGE = 'Los canales deben estar entre 1 y 64.'
+BITRATE_RANGE = 'La tasa de bits para {format} debe estar entre {low} y {high} kbps.'
 CHECK_SETTING = 'Revisa el ajuste marcado debajo de “Convertir a”.'
 CHECK_SETTINGS_TITLE = 'Revisa la configuración'
 

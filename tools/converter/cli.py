@@ -20,16 +20,19 @@ def main(argv=None) -> int:
     parser.add_argument('--extension')
     parser.add_argument('--rate', default='Preserve')
     parser.add_argument('--channels', default='Preserve')
-    parser.add_argument('--bits', default='16', choices=logic.BITS, help='bit depth for WAV / AIFF presets')
+    parser.add_argument('--bits', default=logic.PRESERVE, choices=logic.BITS,
+                        help='bit depth for WAV / AIFF presets (default: the source\'s own)')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--bitrate', help='kbps')
     group.add_argument('--quality')
     args = parser.parse_args(argv)
+    encoder = args.encoder or (logic.PRESETS[args.preset][0] if args.preset in logic.PRESETS else '')
+    mode, amount = logic.rate_for({}, args.preset, encoder)         # --preset MP3 alone: 320 kbps, as on the page
     choice = logic.Choice(preset=logic.ADVANCED if args.encoder else args.preset, encoder=args.encoder or '',
                           muxer=args.muxer or '', extension=args.extension or args.muxer or '', rate=args.rate,
                           channels=args.channels, bits=args.bits,
-                          mode=logic.BITRATE_MODE if args.bitrate else logic.QUALITY_MODE if args.quality else logic.DEFAULT,
-                          amount=args.bitrate or args.quality or '')
+                          mode=logic.BITRATE_MODE if args.bitrate else logic.QUALITY_MODE if args.quality else mode,
+                          amount=args.bitrate or args.quality or amount)
     try:
         settings = logic.build_settings(choice)
         files, skipped = logic.collect(args.files)

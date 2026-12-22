@@ -124,6 +124,12 @@ ENCODE_RATES = '{encoder} admite estas frecuencias de muestreo: {rates}; se pidi
 ENCODE_NO_COVER = 'Este contenedor no admite portada; el audio se convertirá de todos modos.'
 ENCODE_LOSSY_TO_LOSSLESS = ('De formato con pérdida a sin pérdida conserva la calidad actual; no puede recuperar el '
                             'detalle que ya se perdió.')
+ENCODE_LOSSY_AGAIN = 'El original ya está comprimido; convertirlo otra vez pierde un poco de calidad.'
+ENCODE_LOSSY_BIGGER = ('El original ya está comprimido ({before} kbps): con {after} kbps el archivo es más grande, no '
+                       'mejor.')
+ENCODE_BITRATE_RANGE = 'Rango de tasa de bits de {encoder}: de {low} a {high} kbps.'
+ENCODE_BITRATE_LOWERED = ('Tasa de bits: {before} → {after} kbps, lo máximo para esta frecuencia de muestreo y número de '
+                          'canales.')
 ENCODE_REJECTED = 'FFmpeg rechazó este códec/contenedor o esta configuración. {error}'
 ENCODE_COVER_FAILED = 'No se pudo copiar la portada; se convertirá solo el audio.'
 ENCODE_TAGS_LOST = 'No se conservó: {names}.'

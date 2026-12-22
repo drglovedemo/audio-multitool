@@ -263,7 +263,15 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 ### 8.3 Convert (`tools/converter`)
 
 **Settings section `converter`:** preset, encoder, muxer, extension, rate, channels, bits,
-mode, value… (`DEFAULTS`: FLAC).
+mode, amount… (`DEFAULTS`: FLAC), `rates` (v.8.10.0: rate control and its numbers **per format**, `rate_for`).
+
+**Starting values (v.8.10.0):** MP3 320, AAC 256, Opus 160 kbps, Ogg Vorbis quality 6 (`START_MODE`, `START_AMOUNT`); FFmpeg's
+own ~128 kbps is still there as "Encoder default" and the note under the form states it. A bitrate or quality saved by an
+older version stays for its format; its "Encoder default" does not (`options`). WAV/AIFF start with bit depth **Preserve**
+(`EncodeSettings.keep_depth` → `encode.pcm_keeping_depth` per file: 16, 24, 32 or float as the source; lossy sources 16);
+going down to 16 bit is dithered (triangular). Numbers out of range are a `FieldProblem`. A lossy source gets a note that
+converting again loses a little, or that a bitrate above its own only makes the file larger; a bitrate the encoder cannot
+use at that sample rate is lowered with a note (`encode.bitrate_limit`).
 
 **`logic.py`:** `get_engine()` (cached `encode.Engine`, rediscovered when program paths change),
 `Choice` (form values) → `build_settings` → `EncodeSettings` (messages a person can act on),
