@@ -1,4 +1,6 @@
 """Download page: Play buttons on finished songs (no real downloads, no sound)."""
+from pathlib import Path
+
 import pytest
 
 from core.bus import Bus
@@ -92,3 +94,17 @@ def test_artwork_image_rows_have_no_play_button(tab, tmp_path):
     image_row = tab.url_rows[0] + 1
     assert tab.table.cellWidget(image_row, ui.PLAY_COLUMN) is None
     assert tab._playable(image_row) == []
+
+
+def test_a_finished_song_does_not_look_for_the_earlier_ones_on_disk(tab, tmp_path, monkeypatch):
+    """DOWNLOAD-10: every finished song checked all the songs before it, so long playlists stuttered."""
+    files = [tmp_path / f'{n}.mp3' for n in range(20)]
+    for file in files:
+        file.write_bytes(b'x')
+    looked = []
+    real = Path.exists
+    monkeypatch.setattr(ui.Path, 'exists', lambda self, **kw: looked.append(self) or real(self, **kw))
+    playlist(tab, files)
+    assert looked == [] and tab.table.cellWidget(tab.url_rows[0], ui.PLAY_COLUMN) is not None
+    tab.play_row(tab.url_rows[0])
+    assert len(tab.got[0][0]) == 20 and len(looked) == 20

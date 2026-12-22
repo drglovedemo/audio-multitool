@@ -485,11 +485,9 @@ class DownloaderTab(QWidget):
         songs = range(row + 1, row + 1 + len(self.song_order.get(link, [])))
         return [p for p in (cell_path(r) for r in songs) if p]
 
-    def _refresh_play_button(self, row: int):
-        """A Play button in the last column, only on rows whose songs are on disk."""
-        if not self._playable(row):
-            self.table.removeCellWidget(row, PLAY_COLUMN)
-            return
+    def _add_play_button(self, row: int):
+        """A Play button in the last column, once a song of the row was saved. Whether it is still there is looked up
+        when it is pressed: looking for every song after each one made long playlists stutter (v.8.10.0)."""
         if self.table.cellWidget(row, PLAY_COLUMN) is None:
             play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
                 self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP, icon='play')
@@ -797,9 +795,10 @@ class DownloaderTab(QWidget):
             cell.setText(Path(item.file).name)
             cell.setToolTip(item.file)
             cell.setData(Qt.ItemDataRole.UserRole, item.file)
-            self._refresh_play_button(row)
-            if url_row is not None and url_row != row:
-                self._refresh_play_button(url_row)
+            if self.batch_kinds[index] != 'artwork':        # pictures are never played
+                self._add_play_button(row)
+                if url_row is not None and url_row != row:
+                    self._add_play_button(url_row)
 
     def _row_for_song(self, index: int, key, item: logic.Item) -> int:
         """The row of a new song: under its link, where the playlist has it. A link that is just one song shows it in its
@@ -899,8 +898,8 @@ class DownloaderTab(QWidget):
                 cell.setText(str(Path(safety.ALBUMS, folder.name)))
                 cell.setToolTip(str(folder))
                 cell.setData(Qt.ItemDataRole.UserRole, str(folder))
-            if not artwork:
-                self._refresh_play_button(row)
+            if files and not artwork:
+                self._add_play_button(row)
 
     def _reveal_row(self, index):
         cell = self.table.item(index.row(), 5)
