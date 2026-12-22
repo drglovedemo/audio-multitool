@@ -179,7 +179,8 @@ KEEP_FOLDERS_TIP = ('Las copias guardadas en Tagged conservan la carpeta que agr
 SAVE_ORIGINAL = 'Guardar en el original'
 SAVE_ORIGINAL_SHORT = 'En el original'
 SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
-                     '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje.')
+                     '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje. Si una canción ya se '
+                     'guardó como copia, se actualiza esa copia y su original se queda como está.')
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Reproducir'
@@ -299,6 +300,20 @@ SAVE_ORIGINAL_CONFIRM = Plural(
     'de reciclaje, así que puedes recuperarla desde ahí.\n\n¿Cambiar este archivo?',
     'Los cambios se escribirán en {count} de tus propios archivos, no en copias. Las versiones anteriores van a la '
     'Papelera de reciclaje, así que puedes recuperarlas desde ahí.\n\n¿Cambiar estos {count} archivos?')
+SAVE_ORIGINAL_OWN_TITLE = '¿Actualizar archivos que hizo la app?'
+SAVE_ORIGINAL_OWN = Plural(
+    '{count} canción seleccionada es un archivo que hizo la app, como una copia en “{folder}”. Los cambios se escriben en '
+    'ese archivo; si salió de un original tuyo, el original se queda como está.',
+    '{count} canciones seleccionadas son archivos que hizo la app, como las copias en “{folder}”. Los cambios se escriben '
+    'en esos archivos; si salieron de originales tuyos, los originales se quedan como están.')
+SAVE_ORIGINAL_OWN_CONFIRM = Plural(
+    ' La versión anterior va a la Papelera de reciclaje.\n\n¿Actualizar este archivo?',
+    ' Las versiones anteriores van a la Papelera de reciclaje.\n\n¿Actualizar estos {count} archivos?')
+SAVE_ORIGINAL_SONGS = Plural('Se guardaron {done} de {count} canción. {failed} fallaron.',
+                             'Se guardaron {done} de {count} canciones. {failed} fallaron.')
+SAVE_ORIGINAL_OWN_SAVED = Plural(
+    ' {count} se guardó en el archivo que hizo la app (como una copia en “{folder}”), no en un original.',
+    ' {count} se guardaron en los archivos que hizo la app (como las copias en “{folder}”), no en originales.')
 SAVE_ORIGINAL_NOTHING = 'Selecciona las canciones con cambios para guardarlos en sus archivos originales.'
 SAVE_ORIGINAL_RESULT = Plural('Se guardaron {done} de {count} archivo original. {failed} fallaron.',
                               'Se guardaron {done} de {count} archivos originales. {failed} fallaron.')

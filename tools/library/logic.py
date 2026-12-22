@@ -451,8 +451,12 @@ def apply_saved(track: Track, saved: Saved):
     track.cover = KEEP
     track.clear_all = False
     track.problem = ''
-    track.status = (texts.STATUS_SAVED_ORIGINAL if saved.replaced is not None
-                    else texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED)
+    if saved.replaced is not None and not saved.own:
+        track.status = texts.STATUS_SAVED_ORIGINAL
+    elif not saved.in_place or (saved.own and safety.TAGGED in saved.path.parts):
+        track.status = texts.STATUS_SAVED_TAGGED
+    else:
+        track.status = texts.STATUS_SAVED
 
 
 # ---------- exports ----------

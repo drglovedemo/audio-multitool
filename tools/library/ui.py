@@ -2248,7 +2248,16 @@ class LibraryTab(QWidget):
         if not todo:
             self.status.setText(texts.SAVE_ORIGINAL_NOTHING)
             return
-        if confirm(self, texts.SAVE_ORIGINAL_TITLE, texts.SAVE_ORIGINAL_CONFIRM.format(count=len(todo))):
+        # A song saved before stands for its copy in Tagged: that copy is written then, and the question says so.
+        made = rename.made_by_app(self.ctx.guard())
+        own = sum(rename.key_of(t.path) in made for t in todo)
+        title, question = texts.SAVE_ORIGINAL_TITLE, texts.SAVE_ORIGINAL_CONFIRM.format(count=len(todo) - own)
+        if own:
+            note = texts.SAVE_ORIGINAL_OWN.format(count=own, folder=safety.TAGGED)
+            question = f'{note}\n\n{question}'
+            if own == len(todo):
+                title, question = texts.SAVE_ORIGINAL_OWN_TITLE, note + texts.SAVE_ORIGINAL_OWN_CONFIRM.format(count=own)
+        if confirm(self, title, question):
             self.save(todo, to_original=True)
 
     def save(self, tracks, then=None, to_original: bool = False, all_saved=None):
@@ -2305,8 +2314,13 @@ class LibraryTab(QWidget):
             if saved:
                 self.refresh()
                 self.update_editor()
-            self.status.setText((texts.SAVE_ORIGINAL_STOPPED if to_original and saved else texts.SAVE_STOPPED)
-                                .format(count=saved))
+            own = sum(isinstance(r, logic.Saved) and r.own for r in partial)
+            if own:
+                self.status.setText(texts.SAVE_STOPPED.format(count=saved)
+                                    + texts.SAVE_ORIGINAL_OWN_SAVED.format(count=own, folder=safety.TAGGED))
+            else:
+                self.status.setText((texts.SAVE_ORIGINAL_STOPPED if to_original and saved else texts.SAVE_STOPPED)
+                                    .format(count=saved))
             return
         errors = []
         for (track, _), outcome in zip(pairs, results):
@@ -2322,7 +2336,10 @@ class LibraryTab(QWidget):
             replaced = [r.replaced for r in results if isinstance(r, logic.Saved) and r.replaced is not None]
             in_bin = sum(r.in_recycle_bin for r in replaced)
             kept = len(replaced) - in_bin
-            self.status.setText(texts.SAVE_ORIGINAL_RESULT.format(count=len(results), done=done, failed=len(errors))
+            own = sum(isinstance(r, logic.Saved) and r.own for r in results)
+            words = texts.SAVE_ORIGINAL_SONGS if own or errors else texts.SAVE_ORIGINAL_RESULT
+            self.status.setText(words.format(count=len(results), done=done, failed=len(errors))
+                                + (texts.SAVE_ORIGINAL_OWN_SAVED.format(count=own, folder=safety.TAGGED) if own else '')
                                 + (texts.SAVE_ORIGINAL_IN_BIN.format(count=in_bin) if in_bin else '')
                                 + (texts.SAVE_ORIGINAL_KEPT.format(count=kept, folder=safety.ORIGINALS) if kept else ''))
         else:

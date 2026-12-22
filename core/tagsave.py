@@ -24,7 +24,8 @@ class Saved:
     fields: dict
     cover_count: int
     format: str
-    replaced: safety.Replaced | None = None     # "Save to original": the owner's file was changed (old version where)
+    replaced: safety.Replaced | None = None     # "Save to original": the file itself was changed (old version where)
+    own: bool = False       # with ``replaced``: that file was one the app made (a copy in Tagged, say), not an original
 
 
 def _check_cover(after: tags.TagInfo, want_cover, before_count: int, clear_all: bool, label: str):
@@ -96,4 +97,5 @@ def save_song(path, changes: dict, guard: OutputGuard, *, cover=KEEP, clear_all:
             with publish():
                 target = guard.finalize(temp, guard.folder(safety.TAGGED, *parts), source.name, source=source,
                                         kind='tag', cancel=cancel)
-    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced)
+    return Saved(target, own or to_original, dict(after.fields), after.cover_count, after.format, replaced,
+                 to_original and made_by_app)

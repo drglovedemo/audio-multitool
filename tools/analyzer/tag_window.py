@@ -101,7 +101,15 @@ class TagWindow(QDialog):
         self.original_button.setEnabled(bool(count))
 
     def _save_to_original(self):
-        if confirm(self, texts.TAGS_ORIGINAL_TITLE, texts.TAGS_ORIGINAL_CONFIRM.format(count=len(self.plan.changes))):
+        # A song saved before stands for its copy in Tagged: that copy is written then, and the question says so.
+        count, own = len(self.plan.changes), sum(song.own for song, _values in self.plan.changes)
+        title, question = texts.TAGS_ORIGINAL_TITLE, texts.TAGS_ORIGINAL_CONFIRM.format(count=count - own)
+        if own:
+            note = texts.TAGS_OWN.format(count=own, folder=safety.TAGGED)
+            question = f'{note}\n\n{question}'
+            if own == count:
+                title, question = texts.TAGS_OWN_TITLE, note + texts.TAGS_OWN_CONFIRM.format(count=own)
+        if confirm(self, title, question):
             self.to_original = True
             self.accept()
 
@@ -117,6 +125,7 @@ class TagSaver:
         if page.busy() or not entries:
             return
         songs = [tagging.Song(entry.path, entry.result, page.shown_result(entry), entry.stamp) for entry in entries]
+        guard = page.ctx.guard()
 
         def work(job):
             for number, song in enumerate(songs):
@@ -124,6 +133,7 @@ class TagSaver:
                 if number % 10 == 0:
                     job.report(number / len(songs) * 100, texts.READING_OF.format(number=number + 1, total=len(songs)))
                 tagging.look(song)
+                song.own = guard.is_own(song.path)
             return songs
 
         page.run_job(texts.TAGS_JOB_LOOK, work, lambda found: self._ask(entries, found))
@@ -177,8 +187,8 @@ class TagSaver:
                 entry.path, entry.stamp = saved.path, outcome.stamp     # a later save updates the copy, not one more
                 entry.result = dataclasses.replace(entry.result, path=saved.path)
                 entry.in_tags = tagging.InTags(saved.fields['bpm'], saved.fields['key'], song.now.kind)
-                entry.saved = (texts.NOTE_SAVED_ORIGINAL if to_original else texts.NOTE_UPDATED if saved.in_place
-                               else texts.NOTE_SAVED.format(folder=safety.TAGGED))
+                entry.saved = (texts.NOTE_SAVED_OWN if saved.own else texts.NOTE_SAVED_ORIGINAL if to_original
+                               else texts.NOTE_UPDATED if saved.in_place else texts.NOTE_SAVED.format(folder=safety.TAGGED))
                 entry.not_saved = ''
             elif not isinstance(outcome, Cancelled):
                 failed += 1
@@ -191,7 +201,10 @@ class TagSaver:
         if to_original:
             in_bin = sum(saved.replaced.in_recycle_bin for saved in done)
             kept = len(done) - in_bin
-            said += texts.TAGS_SAVED_ORIGINAL.format(count=count, done=len(done))
+            own = sum(saved.own for saved in done)
+            words = texts.TAGS_SAVED_SONGS if own or len(done) < count else texts.TAGS_SAVED_ORIGINAL
+            said += words.format(count=count, done=len(done))
+            said += texts.TAGS_OWN_SAVED.format(count=own, folder=safety.TAGGED) if own else ''
             said += texts.TAGS_IN_BIN.format(count=in_bin) if in_bin else ''
             said += texts.TAGS_KEPT.format(count=kept, folder=safety.ORIGINALS) if kept else ''
         else:

@@ -768,7 +768,8 @@ out (40 at most, then "…and N more") in a box that nothing waits for. Convert 
 ### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
 `save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
 after, then publishes it: a new file in Tagged, the app's own file in place, or (`to_original=True`) the original through
-`OutputGuard.replace_original`. `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
+`OutputGuard.replace_original`. A song saved before stands for its copy in Tagged, so "Save to original" writes that copy;
+`Saved.own` says so, and both pages name it before (the question) and after (status, row). `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
 Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
 
 ### `core/bus.py`

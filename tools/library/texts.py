@@ -182,7 +182,8 @@ KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the fo
 SAVE_ORIGINAL = 'Save to original'
 SAVE_ORIGINAL_SHORT = 'To original'
 SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
-                     'Asks first; the old versions go to the Recycle Bin (Trash on a Mac).')
+                     'Asks first; the old versions go to the Recycle Bin (Trash on a Mac). A song already saved as a copy is '
+                     'updated in that copy; its original stays as it is.')
 
 # ----- the list's right-click menu -----
 MENU_PLAY = 'Play'
@@ -292,6 +293,20 @@ SAVE_ORIGINAL_CONFIRM = Plural(
     '(Trash on a Mac), so you can get it back from there.\n\nChange this file?',
     'The edits will be written into {count} of your own files, not into copies. The old versions go to the Recycle Bin '
     '(Trash on a Mac), so you can get them back from there.\n\nChange these {count} files?')
+SAVE_ORIGINAL_OWN_TITLE = 'Update files the app made?'          # none of the selected songs is an original
+SAVE_ORIGINAL_OWN = Plural(
+    '{count} selected song is a file the app made, such as a copy in “{folder}”. The edits go into that file; any original '
+    'it was made from stays as it is.',
+    '{count} selected songs are files the app made, such as copies in “{folder}”. The edits go into those files; any '
+    'originals they were made from stay as they are.')
+SAVE_ORIGINAL_OWN_CONFIRM = Plural(
+    ' The old version goes to the Recycle Bin (Trash on a Mac).\n\nUpdate this file?',
+    ' The old versions go to the Recycle Bin (Trash on a Mac).\n\nUpdate these {count} files?')
+SAVE_ORIGINAL_SONGS = Plural('Saved {done} of {count} song. {failed} failed.',
+                             'Saved {done} of {count} songs. {failed} failed.')      # not all are originals
+SAVE_ORIGINAL_OWN_SAVED = Plural(
+    ' {count} was saved in the file the app made (such as a copy in “{folder}”), not in an original.',
+    ' {count} were saved in the files the app made (such as copies in “{folder}”), not in originals.')
 SAVE_ORIGINAL_NOTHING = 'Select the songs with edits to save into their original files.'
 SAVE_ORIGINAL_RESULT = Plural('Saved {done} of {count} original file. {failed} failed.',
                               'Saved {done} of {count} original files. {failed} failed.')   # count = all asked
