@@ -167,3 +167,11 @@ def test_bpm_buttons_say_what_they_will_do_and_what_copy_leaves_out(qtbot, tab, 
     assert tab.start_button.text() == 'Analyze 1 selected song'
     tab.copy_results()
     assert tab.status.text().startswith('Copied 1 result (1 without a result left out)')
+
+
+def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, tab, songs):
+    pair = [songs / 'Masse.wav', songs / 'Maße.wav']
+    for path in pair:
+        path.write_bytes((songs / 'b.wav').read_bytes())
+        tab._loaded(([path], [], {}))
+    assert [e.path for e in tab.entries.values()] == pair

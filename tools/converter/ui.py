@@ -10,7 +10,7 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import media, safety, theme
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
@@ -456,12 +456,12 @@ class ConverterTab(QWidget):
             note = busy_note(texts.TOOL_NAME)
             self._say(note)
             return note
-        known = {str(i.path).casefold() for i in self.items}
+        known = media.Places((i.path, True) for i in self.items)
 
         def work(job):
             folder_of = {}
             files, skipped = logic.collect(paths, folder_of=folder_of)
-            fresh = [f for f in files if str(f).casefold() not in known]
+            fresh = [f for f in files if f not in known]
             items, failed = logic.inspect_many(
                 fresh, cancel=job.token,
                 report=lambda done, total: job.report(done / max(1, total) * 100,

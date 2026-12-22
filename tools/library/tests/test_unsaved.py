@@ -206,3 +206,38 @@ def test_the_list_can_be_saved_before_it_is_cleared(qtbot, page, sources, monkey
     tab.clear_list()
     ready(qtbot, tab)
     assert tab.model.tracks == [] and (current_guard().root / safety.TAGGED / 'tone.mp3').is_file()
+
+
+# ---------- "Maße" and "Masse" are two songs ----------
+
+def look_alikes(sources):
+    folder = sources.with_name('Alike')
+    folder.mkdir()
+    pair = [folder / 'Masse.mp3', folder / 'Maße.mp3']
+    for path in pair:
+        path.write_bytes((sources / 'tone.mp3').read_bytes())
+    return pair
+
+
+def test_songs_with_names_that_only_look_alike_are_both_listed(qtbot, page, sources):
+    tab = page()
+    for path in look_alikes(sources):
+        tab.load([path])
+        ready(qtbot, tab)
+    assert [t.path.name for t in tab.model.tracks] == ['Masse.mp3', 'Maße.mp3']
+
+
+def test_brought_back_edits_go_to_their_own_song(qtbot, page, sources):
+    masse, maße = look_alikes(sources)
+    first = page()
+    first.load([maße])
+    ready(qtbot, first)
+    first.view.selectAll()
+    first.genre_preset('Rock')
+    qtbot.waitUntil(lambda: len(first.recovery.read()) == 1, timeout=5000)
+    tab = page()
+    tab.load([masse])
+    ready(qtbot, tab)
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert {t.path.name: t.changed for t in tab.model.tracks} == {'Masse.mp3': False, 'Maße.mp3': True}

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
                                QStyleOptionViewItem, QTreeView, QVBoxLayout, QWidget)
 
-from core import icons, safety, system, tags, theme
+from core import icons, media, safety, system, tags, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
@@ -1123,12 +1123,12 @@ class LibraryTab(QWidget):
             note = busy_note(texts.TOOL_NAME)
             self.status.setText(note)
             return note
-        known = {str(place).casefold() for t in self.model.tracks for place in t.places}
+        known = media.Places((place, True) for t in self.model.tracks for place in t.places)
 
         def work(job):
             folder_of = {}
             found, skipped, _ = logic.collect(paths, folder_of=folder_of)
-            files = [f for f in found if str(f).casefold() not in known]
+            files = [f for f in found if f not in known]
             tracks = []
             for number, file in enumerate(files):
                 job.token.check()
@@ -1392,28 +1392,28 @@ class LibraryTab(QWidget):
             self.status.setText(busy_note(texts.TOOL_NAME))
             return
         entries = list(self._left_behind)
-        listed = {str(place).casefold(): track for track in self.model.tracks for place in track.places}
+        listed = media.Places((place, track) for track in self.model.tracks for place in track.places)
 
         def work(job):
             found = []
             for number, entry in enumerate(entries):
                 job.token.check()
                 job.report(number / len(entries) * 100)
-                track = listed.get(entry['path'].casefold())
+                track = listed.get(entry['path'])
                 found.append((track, '') if track is not None else recovery.find(entry))
             return found
 
         self.job = self.ctx.jobs.submit(texts.JOB_BRING_BACK, 'Library', work,
-                                        on_done=lambda found: self._brought_back(entries, found, listed))
+                                        on_done=lambda found: self._brought_back(entries, found))
         self.set_busy(True)
         self.status.setText(texts.READING_TAGS)
 
-    def _brought_back(self, entries, found, listed):
+    def _brought_back(self, entries, found):
         self.set_busy(False)
         if found is None:                           # cancelled: the offer stays
             self.status.setText('')
             return
-        here = {id(track) for track in listed.values()}
+        here = {id(track) for track in self.model.tracks}
         pairs, left, missing = [], [], 0
         for entry, (track, why) in zip(entries, found):
             if track is not None and not track.changed and recovery.fits(entry, track):     # never over newer edits

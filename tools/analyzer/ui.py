@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QMenu, QMessageBox,
                                QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import media, safety, theme
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled
@@ -317,10 +317,10 @@ class AnalyzerTab(QWidget):
             return
         files, skipped, folder_of = found
         self.mix_bar.show_all()                 # so the added songs are seen
-        known = {str(e.path).casefold() for e in self.entries.values()}
+        known = media.Places((e.path, True) for e in self.entries.values())
         new_ids = []
         self.table.setSortingEnabled(False)
-        fresh = [path for path in files if str(path).casefold() not in known]
+        fresh = [path for path in files if path not in known]
         for folder, found_here in group_by_folder(folder_of, fresh):
             group = self.table.group_for(folder) if folder else None
             for path in found_here:

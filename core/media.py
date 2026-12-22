@@ -68,12 +68,30 @@ def _same_file(a: Path, b: Path) -> bool:
         return False
 
 
+class Places:
+    """Files (with something about each) found again by their place, also when it is written with other capitals."""
+
+    def __init__(self, files=()):
+        self._alike: dict[str, list[tuple]] = {}
+        for path, value in files:
+            self.add(path, value)
+
+    def add(self, path, value=True):
+        self._alike.setdefault(str(path).casefold(), []).append((path, value))
+
+    def get(self, path):
+        return next((value for other, value in self._alike.get(str(path).casefold(), ()) if _same_file(path, other)), None)
+
+    def __contains__(self, path) -> bool:
+        return self.get(path) is not None
+
+
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:
     """Files as given, plus media files inside folders (recursively).
 
     If supplied, ``folder_of`` records which added folder supplied each resolved file.
     """
-    files, skipped, seen = [], [], {}
+    files, skipped, seen = [], [], Places()
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
@@ -84,9 +102,8 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
             skipped.append(texts.MEDIA_NOT_FOUND.format(name=path.name))
             continue
         for resolved in found:
-            alike = seen.setdefault(str(resolved).casefold(), [])
-            if not any(_same_file(resolved, other) for other in alike):
-                alike.append(resolved)
+            if resolved not in seen:
+                seen.add(resolved)
                 files.append(resolved)
                 if folder_of is not None and folder is not None:
                     folder_of[resolved] = folder
