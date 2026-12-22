@@ -1195,6 +1195,9 @@ class LibraryTab(QWidget):
         self._edits_changed()
         self.view.verticalScrollBar().setValue(scrolled)
         if neighbour is not None:
+            home = self.model.group_of(neighbour) if not isinstance(neighbour, Group) else None
+            if home is not None and not self.view.isExpanded(self.model.index_of(home)):
+                neighbour = home                    # in a closed folder: nothing out of sight is chosen
             place = self.model.index_of(neighbour)
             self.view.selectionModel().setCurrentIndex(place, QItemSelectionModel.SelectionFlag.NoUpdate)
             if not isinstance(neighbour, Group):

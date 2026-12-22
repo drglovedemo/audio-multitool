@@ -32,6 +32,7 @@ def tab(qtbot, isolated_settings, monkeypatch):
     widget.model.add([song('b1'), song('b2')], Path('Music', 'B'))
     widget.show()
     qtbot.waitExposed(widget)
+    widget.view.expandAll()
     return widget
 
 
@@ -66,6 +67,14 @@ def test_a_folder_is_never_chosen_by_removing_songs(tab):
     tab.view.select_nodes(list(tab.model.tracks))
     tab.remove_selected()
     assert tab.model.tracks == [] and not tab.view.currentIndex().isValid()
+
+
+def test_a_closed_folder_stays_closed_and_nothing_in_it_is_chosen(tab):
+    tab.view.select_nodes(by(tab, 'a1'))
+    tab.view.collapse(tab.model.index_of(tab.model.groups()[0]))
+    tab.view.select_nodes(by(tab, 'a1'))
+    tab.remove_selected()
+    assert current(tab) == 'A' and chosen(tab) == [] and not tab.view.isExpanded(tab.view.currentIndex())
 
 
 def test_nothing_is_removed_while_a_job_runs(tab):
