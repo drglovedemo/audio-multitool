@@ -28,9 +28,10 @@ from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, Stat
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, label, page,
                           row_line, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import logic, texts
+from . import logic, recovery, texts
 from .export_ui import ExportChoice, ExportDialog
 from .history import History
+from .recovery import RecoveryFile, entry_of
 
 # (key, English header, width). The English header is what is remembered for hidden columns; the header shown comes from
 # ``texts`` (``column_name``). Width 0 = shares the free space. Comment (it is in the editor) and Format (the file name's
@@ -53,6 +54,7 @@ STATUS_COLUMN = next(c for c, (key, _n, _w) in enumerate(COLUMNS) if key == 'sta
 LABEL_WIDTH = 88            # px: the editor's names stand right-aligned in a column this wide (style tile)
 NUMBER_WIDTH = 72           # px: Track, Disc and Year are small boxes (style tile)
 SMALL_FIELDS = ('track', 'disc', 'date')
+KEEP_EDITS_MS = 2000        # at most this long after an edit it is in the recovery file
 COVER_SIZE = 128            # px: the cover picture beside the fields
 QUICK_COVER = 300 * 1024    # bytes: a new cover up to this size is shown at once, a larger one is read on a helper thread
 
@@ -716,6 +718,10 @@ class LibraryTab(QWidget):
         self.boxes: dict[str, QLineEdit] = {}
         self.history = History()      # every unsaved edit goes through ``editing``, so all of them can be undone
         self.next_tip = texts.NEXT_SONG_TIP.format(next=shortcut_text('Ctrl+Down'), previous=shortcut_text('Ctrl+Up'))
+        self.recovery = RecoveryFile(Path(ctx.settings.path).parent)    # unsaved edits, in case the app crashes
+        self._left_behind: list[dict] | None = None   # what a crash left there; None = not looked yet (``showEvent``)
+        self._keep_timer = QTimer(self, singleShot=True, interval=KEEP_EDITS_MS)
+        self._keep_timer.timeout.connect(self._keep_edits)
         self._typing_note = ''        # what the status line says about the text being typed (``_say_while_typing``)
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
@@ -766,6 +772,20 @@ class LibraryTab(QWidget):
         self.counts.setMinimumHeight(self.add_files_button.sizeHint().height())     # level with the buttons
         bar.addWidget(self.counts, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(bar)
+
+        # ----- after a crash: the edits that were not saved -----
+        self.recovery_strip = QFrame()
+        strip_row = QHBoxLayout(self.recovery_strip)
+        strip_row.setContentsMargins(0, 0, 0, 0)
+        strip_row.setSpacing(6)
+        self.recovery_text = label('', wrap=True)
+        strip_row.addWidget(self.recovery_text, 1)
+        self.bring_back_button = button(texts.BRING_BACK, self.bring_back_edits, None, texts.BRING_BACK_TIP, icon='undo')
+        strip_row.addWidget(self.bring_back_button)
+        self.forget_button = button(texts.FORGET_EDITS, self.forget_edits, 'ghost', texts.FORGET_EDITS_TIP)
+        strip_row.addWidget(self.forget_button)
+        self.recovery_strip.setVisible(False)
+        layout.addWidget(self.recovery_strip)
 
         # ----- table -----
         self.model = TrackModel()
@@ -1159,6 +1179,7 @@ class LibraryTab(QWidget):
         self.history.forget(chosen)
         neighbour, scrolled = self._neighbour(chosen), self.view.verticalScrollBar().value()
         self.model.remove(chosen)
+        self._edits_changed()
         self.view.verticalScrollBar().setValue(scrolled)
         if neighbour is not None:
             place = self.model.index_of(neighbour)
@@ -1193,11 +1214,15 @@ class LibraryTab(QWidget):
         if self.busy():
             self.status.setText(busy_note(texts.TOOL_NAME))
             return
-        if any(t.changed for t in self.model.tracks) and not confirm(
-                self, texts.CLEAR_TITLE, texts.CLEAR_CONFIRM):
-            return
+        if any(t.changed for t in self.model.tracks):
+            answer = self.ask_unsaved(texts.CLEAR_TITLE, texts.CLEAR_CONFIRM, texts.CLEAR_ANYWAY)
+            if answer == 'save':
+                self.save(self.model.tracks, all_saved=self.clear_list)
+            if answer != 'drop':
+                return
         self.history.forget(self.model.tracks)
         self.model.remove(list(self.model.tracks))
+        self._edits_changed()
         self.update_editor()
         self.status.setText(texts.CLEARED)
 
@@ -1262,6 +1287,7 @@ class LibraryTab(QWidget):
                                          order=(order, list(self.model.tracks)) if moved else None):
             track.edited()
         self.refresh()
+        self._edits_changed()
 
     def undo(self):
         self._go_back(self.history.undo, texts.UNDONE, texts.NOTHING_TO_UNDO, 0)
@@ -1283,8 +1309,103 @@ class LibraryTab(QWidget):
             place = {id(track): n for n, track in enumerate(step.order[side])}      # songs added since stay behind
             self.model.set_order(sorted(self.model.tracks, key=lambda t: place.get(id(t), len(place))))
         self.refresh()
+        self._edits_changed()
         self.update_editor()
         self.status.setText(said.format(what=step.what, count=step.count))
+
+    # ----- unsaved edits after a crash (``recovery.py``) -----
+    def _edits_changed(self):
+        """Something was edited, saved or removed: the recovery file follows within ``KEEP_EDITS_MS``."""
+        if not self._keep_timer.isActive():
+            self._keep_timer.start()
+
+    def _keep_edits(self):
+        self._look_for_left_behind()
+        self.recovery.write_later(self._entries(), lambda error: self.ctx.log(texts.EDITS_NOT_KEPT.format(reason=error)))
+
+    def _entries(self) -> list[dict]:
+        """The unsaved edits of the list, and those of an earlier crash that nobody decided about yet."""
+        groups = ((track, self.model.group_of(track)) for track in self.model.tracks if track.changed)
+        mine = [entry_of(track, group.folder if group is not None else None) for track, group in groups]
+        paths = {entry['path'] for entry in mine}
+        return [entry for entry in self._left_behind or [] if entry['path'] not in paths] + mine
+
+    def showEvent(self, event):     # noqa: N802 (Qt's name)
+        super().showEvent(event)
+        self._look_for_left_behind()
+
+    def _look_for_left_behind(self):
+        """Once, when the page is first shown (not while the app starts)."""
+        if self._left_behind is None:
+            self._left_behind = self.recovery.read()
+            self._show_left_behind()
+
+    def _show_left_behind(self):
+        left = self._left_behind
+        self.recovery_strip.setVisible(bool(left))
+        self.recovery_text.setText(texts.LEFT_BEHIND.format(count=len(left)) + (
+            ' ' + texts.LEFT_BEHIND_COVERS if any(entry.get('cover') == 'new' for entry in left) else ''))
+
+    def bring_back_edits(self):
+        """Read the songs again and make their edits again: one undo step."""
+        if self.busy():
+            self.status.setText(busy_note(texts.TOOL_NAME))
+            return
+        entries = list(self._left_behind)
+        listed = {str(place).casefold(): track for track in self.model.tracks for place in track.places}
+
+        def work(job):
+            found = []
+            for number, entry in enumerate(entries):
+                job.token.check()
+                job.report(number / len(entries) * 100)
+                track = listed.get(entry['path'].casefold())
+                found.append(track if track is not None else recovery.find(entry))
+            return found
+
+        self.job = self.ctx.jobs.submit(texts.JOB_BRING_BACK, 'Library', work,
+                                        on_done=lambda found: self._brought_back(entries, found, listed))
+        self.set_busy(True)
+        self.status.setText(texts.READING_TAGS)
+
+    def _brought_back(self, entries, found, listed):
+        self.set_busy(False)
+        if found is None:                           # cancelled: the offer stays
+            self.status.setText('')
+            return
+        here = {id(track) for track in listed.values()}
+        pairs = [(entry, track) for entry, track in zip(entries, found) if track is not None
+                 and not track.changed and recovery.fits(entry, track)]       # never over newer edits
+        by_folder: dict[str, list] = {}
+        for entry, track in pairs:
+            if id(track) not in here:
+                by_folder.setdefault(entry['folder'], []).append(track)
+        for folder, tracks in by_folder.items():
+            self.model.add(tracks, Path(folder) if folder else None)
+        self._left_behind = []
+        self._show_left_behind()
+        with self.editing([track for _, track in pairs], texts.WHAT_BROUGHT_BACK):
+            for entry, track in pairs:
+                recovery.bring_back(entry, track)
+        self._edits_changed()                       # also when nothing could be brought back
+        self.update_editor()
+        self.status.setText(texts.BROUGHT_BACK.format(count=len(pairs)) + (
+            ' ' + texts.NOT_BROUGHT_BACK.format(count=len(entries) - len(pairs)) if len(pairs) < len(entries) else ''))
+
+    def forget_edits(self):
+        if confirm(self, texts.FORGET_EDITS_TITLE, texts.FORGET_EDITS_CONFIRM.format(count=len(self._left_behind))):
+            self._left_behind = []
+            self._show_left_behind()
+            self._edits_changed()
+
+    def shutdown(self):
+        """The app closes normally: what is unsaved now was meant to go. Only an offer nobody answered stays."""
+        self._keep_timer.stop()
+        if self._left_behind is not None:
+            try:
+                self.recovery.write(self._left_behind)
+            except OSError as error:
+                self.ctx.log(texts.EDITS_NOT_KEPT.format(reason=error))
 
     # ----- editor -----
     def _field_box(self, key: str) -> QLineEdit:
@@ -1683,10 +1804,11 @@ class LibraryTab(QWidget):
         if confirm(self, texts.SAVE_ORIGINAL_TITLE, texts.SAVE_ORIGINAL_CONFIRM.format(count=len(todo))):
             self.save(todo, to_original=True)
 
-    def save(self, tracks, then=None, to_original: bool = False):
+    def save(self, tracks, then=None, to_original: bool = False, all_saved=None):
         """Save the changed tracks. ``then()`` runs afterwards (the exports use it), unless saving was
-        cancelled, nothing saved, or the person chose not to go on after a failure. ``to_original``: into the files
-        themselves (``save_to_original`` asked first)."""
+        cancelled, nothing saved, or the person chose not to go on after a failure. ``all_saved()`` only runs when
+        nothing went wrong at all (closing the app). ``to_original``: into the files themselves
+        (``save_to_original`` asked first)."""
         if self.busy():
             return
         todo = [t for t in tracks if t.changed]
@@ -1713,11 +1835,12 @@ class LibraryTab(QWidget):
 
         self.job = self.ctx.jobs.submit(texts.JOB_SAVE.format(count=len(todo)), 'Library', work,
                                         on_done=lambda results: self._saved(pairs, results, outcomes, then,
-                                                                            to_original))
+                                                                            to_original, all_saved))
         self.set_busy(True)
         self.status.setText(texts.SAVING.format(count=len(todo)))
 
-    def _saved(self, pairs, results, partial=(), then=None, to_original: bool = False):
+    def _saved(self, pairs, results, partial=(), then=None, to_original: bool = False, all_saved=None):
+        self._edits_changed()
         self.history.forget([track for (track, _), outcome in zip(pairs, results or partial)
                              if isinstance(outcome, logic.Saved)])          # Undo is only about what is not saved yet
         self.set_busy(False)
@@ -1763,6 +1886,8 @@ class LibraryTab(QWidget):
         elif errors:
             QMessageBox.warning(self, texts.SAVE_ERRORS_TITLE,
                                 texts.SAVE_ERRORS.format(errors='\n\n'.join(errors[:30])))
+        elif all_saved is not None:
+            all_saved()
 
     # ----- exports -----
     def export(self, target: logic.ExportTarget):
@@ -1911,6 +2036,26 @@ class LibraryTab(QWidget):
         elif left_out:
             self.status.setText(texts.SENT_TO_CONVERT.format(count=left_out, total=len(tracks)))
 
+    def ask_unsaved(self, title: str, text: str, drop: str) -> str | None:
+        """Unsaved edits would be lost: 'save', 'drop' (the button says ``drop``) or None (cancel, also when the
+        window is closed). A separate method so tests can answer it."""
+        box = QMessageBox(QMessageBox.Icon.Warning, title, text, parent=self)
+        save = None if self.busy() else box.addButton(texts.SAVE_ALL, QMessageBox.ButtonRole.AcceptRole)
+        lose = box.addButton(drop, QMessageBox.ButtonRole.DestructiveRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(save or cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        return 'drop' if clicked is lose else 'save' if save is not None and clicked is save else None
+
     def can_close(self) -> bool:
+        """Asked by the window before the app closes. After Save the window closes by itself, unless a song failed."""
         unsaved = sum(t.changed for t in self.model.tracks)
-        return not unsaved or confirm(self, texts.UNSAVED_CHANGES_TITLE, texts.CLOSE_CONFIRM.format(count=unsaved))
+        if not unsaved:
+            return True
+        answer = self.ask_unsaved(texts.UNSAVED_CHANGES_TITLE, texts.CLOSE_CONFIRM.format(count=unsaved),
+                                  texts.CLOSE_ANYWAY)
+        if answer == 'save':
+            self.save(self.model.tracks, all_saved=self.window().close)
+        return answer == 'drop'

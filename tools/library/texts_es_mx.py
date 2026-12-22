@@ -174,8 +174,9 @@ REMOVE_CONFIRM = Plural('{count} de estas tiene cambios sin guardar. ¿Quitarla 
                         '{count} de estas tienen cambios sin guardar. ¿Quitarlas de todos modos? No se borran '
                         'archivos del disco.')
 CLEAR_TITLE = 'Vaciar la lista'
-CLEAR_CONFIRM = ('¿Descartar los cambios sin guardar de etiquetas y portadas, y vaciar la lista? '
-                 'No se borran archivos del disco.')
+CLEAR_CONFIRM = ('Algunas canciones tienen cambios de etiquetas o portadas sin guardar. ¿Guardarlos antes de vaciar la '
+                 'lista? No se borran archivos del disco.')
+CLEAR_ANYWAY = 'Vaciar sin guardar'
 CLEARED = 'Se vació la lista. No se borró ningún archivo.'
 REORDER_ON = ('Modo reordenar: arrastra las filas seleccionadas, o presiona {key}+Arriba/Abajo. '
               'Las canciones se mueven dentro de su carpeta. Los números de pista las siguen.')
@@ -307,10 +308,32 @@ SENT_TO_CONVERT = Plural('Archivos enviados a Convertir tal como están en el di
                          'Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
                          '{count} ediciones sin guardar.')
 UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
-CLOSE_CONFIRM = Plural('{count} archivo de Biblioteca y etiquetas tiene cambios sin guardar. ¿Cerrar de todos '
-                       'modos?',
-                       '{count} archivos de Biblioteca y etiquetas tienen cambios sin guardar. ¿Cerrar de todos '
-                       'modos?')
+CLOSE_CONFIRM = Plural('{count} canción de Biblioteca y etiquetas tiene cambios sin guardar. ¿Guardarlos antes de '
+                       'cerrar?\n\nAl guardar se crea una copia etiquetada en la carpeta Tagged; tu archivo se queda como '
+                       'está.',
+                       '{count} canciones de Biblioteca y etiquetas tienen cambios sin guardar. ¿Guardarlos antes de '
+                       'cerrar?\n\nAl guardar se crean copias etiquetadas en la carpeta Tagged; tus archivos se quedan '
+                       'como están.')
+CLOSE_ANYWAY = 'Cerrar sin guardar'
+LEFT_BEHIND = Plural('{count} canción tenía cambios sin guardar cuando la app se cerró de forma inesperada.',
+                     '{count} canciones tenían cambios sin guardar cuando la app se cerró de forma inesperada.')
+LEFT_BEHIND_COVERS = 'Las portadas nuevas no se conservaron.'
+BRING_BACK = 'Recuperarlos'
+BRING_BACK_TIP = 'Agrega de nuevo estas canciones a la lista con sus cambios, todavía sin guardar.'
+FORGET_EDITS = 'Olvidarlos'
+FORGET_EDITS_TIP = 'Descarta estos cambios. Las canciones se quedan como están.'
+FORGET_EDITS_TITLE = 'Olvidar los cambios sin guardar'
+FORGET_EDITS_CONFIRM = Plural('¿Olvidar los cambios de {count} canción? Después no se podrán recuperar. El archivo del '
+                              'disco se queda como está.',
+                              '¿Olvidar los cambios de {count} canciones? Después no se podrán recuperar. Los archivos '
+                              'del disco se quedan como están.')
+JOB_BRING_BACK = 'Recuperar cambios sin guardar'
+WHAT_BROUGHT_BACK = 'Cambios recuperados'
+BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía no están guardados.',
+                      'Se recuperaron los cambios de {count} canciones. Todavía no están guardados.')
+NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: su archivo cambió o ya no está.',
+                          '{count} canciones quedaron fuera: sus archivos cambiaron o ya no están.')
+EDITS_NOT_KEPT = 'Biblioteca: no se pudieron escribir los cambios sin guardar en el archivo de recuperación: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Exportar para {target}'

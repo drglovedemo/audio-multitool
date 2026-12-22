@@ -176,8 +176,9 @@ REMOVE_TITLE = 'Remove from list'
 REMOVE_CONFIRM = Plural('{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.',
                         '{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.')
 CLEAR_TITLE = 'Clear list'
-CLEAR_CONFIRM = ('Discard unsaved tag and cover changes and clear the list? '
+CLEAR_CONFIRM = ('Some songs have unsaved tag or cover changes. Save them before clearing the list? '
                  'Files on disk are not deleted.')
+CLEAR_ANYWAY = 'Clear without saving'
 CLEARED = 'Cleared the list. No files were deleted.'
 REORDER_ON = ('Reorder mode: drag the selected rows, or press {key}+Up/Down. '
               'Tracks move inside their folder. Track numbers follow.')
@@ -295,8 +296,30 @@ SEND_SAVED = 'Send saved files'
 SENT_TO_CONVERT = Plural('Files sent to Convert as they are on disk: {total}. {count} unsaved edit not included.',
                          'Files sent to Convert as they are on disk: {total}. {count} unsaved edits not included.')
 UNSAVED_CHANGES_TITLE = 'Unsaved changes'
-CLOSE_CONFIRM = Plural('{count} file in Library & Tags has unsaved changes. Close anyway?',
-                       '{count} files in Library & Tags have unsaved changes. Close anyway?')
+CLOSE_CONFIRM = Plural('{count} song in Library & Tags has unsaved changes. Save them before closing?\n\nSaving puts a '
+                       'tagged copy in the Tagged folder; your own file stays as it is.',
+                       '{count} songs in Library & Tags have unsaved changes. Save them before closing?\n\nSaving puts '
+                       'tagged copies in the Tagged folder; your own files stay as they are.')
+CLOSE_ANYWAY = 'Close without saving'
+LEFT_BEHIND = Plural('{count} song had unsaved edits when the app closed unexpectedly.',
+                     '{count} songs had unsaved edits when the app closed unexpectedly.')
+LEFT_BEHIND_COVERS = 'New cover pictures were not kept.'
+BRING_BACK = 'Bring them back'
+BRING_BACK_TIP = 'Add these songs to the list again with their edits, still unsaved.'
+FORGET_EDITS = 'Forget them'
+FORGET_EDITS_TIP = 'Drop these edits. The songs themselves stay as they are.'
+FORGET_EDITS_TITLE = 'Forget the unsaved edits'
+FORGET_EDITS_CONFIRM = Plural('Forget the edits of {count} song? They cannot be brought back afterwards. The file on disk '
+                              'stays as it is.',
+                              'Forget the edits of {count} songs? They cannot be brought back afterwards. The files on '
+                              'disk stay as they are.')
+JOB_BRING_BACK = 'Bring back unsaved edits'
+WHAT_BROUGHT_BACK = 'Edits brought back'
+BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not saved yet.',
+                      'Brought back the edits of {count} songs. They are not saved yet.')
+NOT_BROUGHT_BACK = Plural('{count} song was left out: its file changed or is gone.',
+                          '{count} songs were left out: their files changed or are gone.')
+EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recovery file: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'
