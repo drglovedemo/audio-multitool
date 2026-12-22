@@ -119,6 +119,7 @@ class ConverterTab(QWidget):
         form.setSpacing(8)
         self.preset = QComboBox()
         self.preset.setMinimumWidth(170)
+        self.preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)   # filled after the page is shown
         self.encoder = QComboBox()
         self.muxer = QComboBox()
         for combo in (self.encoder, self.muxer):

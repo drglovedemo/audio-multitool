@@ -275,6 +275,7 @@ class Engine:
         source = Path(source).resolve()
         stem = Path(filename).stem if filename else source.stem
         replaces = beside and may_replace and replaces_source(source, s.extension, stem)
+        loss = warning if replaces else notice      # worth more than a note when this file takes the original's place
         stamp = guard.stamp_original(source, cancel) if replaces else None
         if probed is None or not probed.current(source):
             probed = media.probe_source(source, cancel=cancel)
@@ -352,7 +353,7 @@ class Engine:
             notice(texts.ENCODE_RF64)
         if data.get('chapters') and not (s.muxer in CHAPTER_MUXERS or s.encoder == 'libopus'
                                          or tagcopy.keeps_chapters(song_tags, s.muxer)):
-            notice(texts.ENCODE_NO_CHAPTERS)
+            loss(texts.ENCODE_NO_CHAPTERS)
 
         def command(path, cover_args=()):
             return base + list(cover_args) + codec_args + ['-f', s.muxer, *muxer_args, str(path)]
@@ -392,10 +393,10 @@ class Engine:
                 raise Cancelled()
             lost = self._carry_tags(partial, song_tags, s.muxer, cancel)
             if no_cover and (tagcopy.COVER in lost or not song_tags.pictures):
-                notice(no_cover)
+                loss(no_cover)
                 lost = [name for name in lost if name != tagcopy.COVER]
-            if lost:        # worth more than a note when this file takes the original's place
-                (warning if replaces else notice)(texts.ENCODE_TAGS_LOST.format(
+            if lost:
+                loss(texts.ENCODE_TAGS_LOST.format(
                     names=', '.join(dict.fromkeys(texts.TAG_NAMES.get(name, name) for name in lost))))
             if not probed.current(source):      # the source changed while converting: compare with it as it is now
                 probed = media.probe_source(source, cancel=cancel)
