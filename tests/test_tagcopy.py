@@ -174,6 +174,51 @@ def test_the_same_family_keeps_ratings_and_cue_points_but_not_the_old_encodings_
     assert not [atom for atom in mutagen.File(made).tags if 'iTunSMPB' in atom]
 
 
+def test_the_same_family_keeps_frames_nobody_knows_and_the_id3_version(songs, tmp_path):
+    song, made = tmp_path / 'old.mp3', tmp_path / 'made.aiff'
+    for version in (3, 4):
+        shutil.copyfile(songs / 'bare.mp3', song)
+        frames = id3.ID3()
+        frames.add(id3.TIT2(encoding=1, text=['T']))
+        frames.add(id3.TPE1(encoding=1, text=['A', 'B']))
+        frames.add(id3.TSOP(encoding=1, text=['Sorted']))
+        frames.add(id3.RVA2(desc='track', channel=1, gain=-3.5, peak=0.5))
+        frames.add(id3.TYER(encoding=1, text=['2020']) if version == 3 else id3.TDRL(encoding=1, text=['2020-05']))
+        frames.unknown_frames = [b'XYZQ' + bytes([0, 0, 0, 5, 0, 0]) + b'hello']
+        frames._unknown_v2_version = version
+        frames.save(song, v2_version=version, v23_sep=None)
+        shutil.copyfile(songs / 'bare.aiff', made)
+        source = tagcopy.read(song)
+        assert tagcopy.write(made, source, 'aiff') == []
+        stored = mutagen.aiff.AIFF(made, translate=False, v2_version=version).tags
+        assert stored.version[1] == version and stored['TPE1'].text == ['A', 'B'] and str(stored['TSOP']) == 'Sorted'
+        assert stored.getall('RVA2') and ('TYER' if version == 3 else 'TDRL') in stored
+        assert [bytes(raw[10:]) for raw in stored.unknown_frames] == [b'hello']
+
+
+def test_an_mp3s_second_tag_is_carried_over(songs, tmp_path):
+    song = tmp_path / 'ape.mp3'
+    shutil.copyfile(songs / 'bare.mp3', song)
+    id3.ID3(song).delete(song)
+    ape = apev2.APEv2()
+    ape['Title'], ape['Artist'], ape['MP3GAIN_UNDO'] = 'From APE', 'Someone', '+003,+003,N'
+    ape['REPLAYGAIN_TRACK_GAIN'] = '-5 dB'
+    ape.save(song)
+    for target in ('flac', 'mp3'):
+        made = tmp_path / f'made.{target}'
+        shutil.copyfile(songs / f'bare.{target}', made)
+        assert tagcopy.write(made, tagcopy.read(song), MUXERS[target]) == []
+        result = tagcopy.read(made)
+        assert (result.fields['title'], result.fields['artist']) == ('From APE', 'Someone')
+        assert {name.lower() for name in result.custom} == {'replaygain_track_gain'}    # not how to undo mp3gain
+
+
+def test_the_contents_decide_which_tags_are_read(songs, tmp_path):
+    misnamed = tmp_path / 'really_m4a.mp3'
+    shutil.copyfile(songs / 'full.m4a', misnamed)
+    assert tagcopy.read(misnamed).kind == 'mp4'
+
+
 def test_values_a_file_type_cannot_hold_are_named_and_cost_only_themselves(songs, tmp_path):
     song = tmp_path / 'vinyl.flac'
     shutil.copyfile(songs / 'bare.flac', song)

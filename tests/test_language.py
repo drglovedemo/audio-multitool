@@ -22,6 +22,7 @@ TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts'
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
+    "core.texts.TAGS_FIELD_NAMES['bpm']",
     "core.texts.SKIN_NAMES['playlist']",      # Playlist 98: a name
     'core.texts.FINDER',                    # the Mac's file manager is called Finder in Spanish too
     'core.texts.MISSING_FILE',              # only the file's name in quotes

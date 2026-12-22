@@ -252,3 +252,8 @@ def test_saving_an_id3v23_file_keeps_its_sort_names(sources, guard):
     frames.save(v2_version=3)
     tags.write_tags(copy, guard, {'title': 'New'})
     assert str(id3.ID3(copy)['TSOP']) == 'Fixture, The'
+
+
+def test_every_field_can_be_named_when_it_came_out_wrong():
+    for key in tags.FIELD_KEYS:
+        assert len(tags.same_fields({key: '5'}, {})) == 1, key

@@ -155,6 +155,26 @@ ENCODE_KEYS = {'sample_rate': 'frecuencia de muestreo', 'channels': 'canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
 
+# ----- tags (core/tags.py) -----
+TAGS_UNREADABLE = 'No se pueden leer las etiquetas de {name}: {reason}'
+TAGS_NOT_AUDIO = '{name} no es un archivo de audio compatible.'
+TAGS_LOST = 'Se habrían perdido otras etiquetas de {name} ({tags}), así que no se guardó nada.'
+TAGS_NOT_WRITTEN = 'No se pudieron escribir las etiquetas en {name}: {reason}'
+TAGS_FIELD_NAMES = {'title': 'Título', 'artist': 'Artista', 'album': 'Álbum', 'album_artist': 'Artista del álbum',
+                    'track': 'Pista', 'disc': 'Disco', 'date': 'Año', 'genre': 'Género', 'comment': 'Comentario',
+                    'bpm': 'BPM', 'key': 'Tonalidad', 'explicit': 'Explícito'}
+TAGS_CAME_OUT = '{field} quedó como {got!r} en vez de {want!r}'
+TAGS_COVER_TYPE = 'La portada debe ser una imagen JPEG o PNG.'
+TAGS_NUMBER_FORM = 'La pista o el disco debe verse como 3 o 3/12, no {value!r}.'
+TAGS_NUMBER_RANGE = ('Los números de pista y disco en este tipo de archivo van de 0 a 65535, así que {value!r} no '
+                     'cabe.')
+TAGS_YEAR_FORM = 'El año debe verse como 2024 o 2024-05-31, no {value!r}.'
+TAGS_BPM_FORM = 'El BPM debe ser un número como 128 o 127.5, no {value!r}.'
+TAGS_GENRE_CODE = ('El género {value!r} no se puede guardar en este tipo de archivo: los reproductores lo leen como un '
+                   'código y muestran {shown!r}. Escribe el género con palabras.')
+TAGS_COVER_TOO_BIG = ('Esta portada pesa {size} MB, y los archivos FLAC admiten portadas de hasta 16 MB. Elige una '
+                      'imagen más pequeña.')
+
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'En cola', 'Running': 'En curso', 'Done': 'Listo', 'Failed': 'Falló',
               'Cancelled': 'Cancelado'}

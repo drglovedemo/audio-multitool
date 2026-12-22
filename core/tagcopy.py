@@ -4,8 +4,8 @@ FFmpeg copies tags by its own names: a FLAC's BPM ends up in an MP3 as a text fr
 in a FLAC as "tkey", an M4A loses both. So the source is read here (``read``) and its tags are written into the finished
 file under that file type's own names (``write``), over what FFmpeg put there:
 
-- the same tag family on both sides (MP3 to AIFF, FLAC to Opus...): every tag as it is, also the ones the app doesn't
-  know (ratings, cue points of DJ programs), except those that describe the old file's encoding;
+- the same tag family on both sides (MP3 to AIFF, FLAC to Opus...): every tag exactly as stored, also the ones the app
+  doesn't know (ratings, cue points of DJ programs), except those that describe the old file's encoding;
 - another family: the app's own fields, the tags in ``MORE``, free-text tags under their own name, and the pictures.
 
 ``write`` reads the result back and returns what is missing or different, so the owner is told. A source or a result
@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import mutagen
-from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
+from mutagen import aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
 
 from . import media, tags
 from .errors import MultitoolError, TagError
@@ -97,11 +97,13 @@ class Tags:
     pictures: list[Picture] = field(default_factory=list)
     other: list[str] = field(default_factory=list)          # what only the same family can hold, by friendly name
     lost: list[str] = field(default_factory=list)           # what no converted file keeps (a FLAC's cue sheet)
-    raw: object = None                                      # mutagen's own tags, for the same family
+    raw: object = None                                      # mutagen's own tags as stored, for the same family
+    version: int = 0                                        # ID3v2.3 or v2.4, as ``raw`` is
     opus: bool = False                                      # its loudness tags count from Opus's own reference
 
     def __bool__(self):
-        return bool(any(self.fields.values()) or self.more or self.custom or self.pictures or self.other or self.lost)
+        return bool(any(self.fields.values()) or self.more or self.custom or self.pictures or self.other or self.lost
+                    or getattr(self.raw, 'unknown_frames', None))
 
     def add(self, name: str, value, *, only_missing: bool = False):
         """One free-text tag: a field, one of MORE, or a tag of its own. ``only_missing``: known names only fill gaps."""
@@ -130,7 +132,7 @@ class Tags:
             if only_missing or place[key] == value or key in ('track', 'disc', 'bpm', 'explicit'):
                 return
         elif (lower in _NAMES_OF_THE_FILE or lower in tags._TECHNICAL or _CHAPTER.match(name)
-              or lower.startswith(('id3v2_priv', '_statistics', 'r128_'))
+              or lower.startswith(('id3v2_priv', '_statistics', 'r128_', 'mp3gain_'))
               or (only_missing and re.fullmatch(r'[TW][A-Z0-9]{3}', name))):
             return
         if not any(known.lower() == lower for known in self.custom):
@@ -170,37 +172,34 @@ def read(path, info: dict | None = None, stream: dict | None = None) -> Tags:
         found = Tags()
         for name, value in listed.items():
             found.add(name, value)
-    elif path.suffix.lower() in ('.wav', '.aif', '.aiff'):          # broadcast details, copyright... of a WAV
+    elif media.container(path) in ('wav', 'aiff'):                  # broadcast details, copyright... of a WAV
         for name, value in listed.items():
             found.add(name, value, only_missing=True)
     return found
 
 
 def _read_file(path: Path) -> Tags | None:
-    audio = aac.AAC(path) if path.suffix.lower() == '.aac' else mutagen.File(path)
-    if audio is None:
-        return None
-    raw = tags._adts_id3(path) if isinstance(audio, aac.AAC) else audio.tags
-    legacy = isinstance(audio, (wave.WAVE, aiff.AIFF)) and tags.read_legacy_text(path)
-    pictures = getattr(audio, 'pictures', None)
-    if not raw and not legacy and not pictures:
-        return None
-    if isinstance(raw, id3.ID3) or legacy:
-        kind, reader = 'id3', _read_id3
-    elif isinstance(raw, mp4.MP4Tags):
-        kind, reader = 'mp4', _read_mp4
-    elif isinstance(raw, apev2.APEv2):
-        kind, reader = 'ape', _read_ape
-    elif isinstance(audio, asf.ASF):
-        kind, reader = 'asf', _read_asf
-    elif isinstance(audio, (flac.FLAC, oggvorbis.OggVorbis, oggopus.OggOpus, oggflac.OggFLAC)):
-        kind, reader = 'vorbis', _read_vorbis
-    else:
-        return None
+    audio = tags._open(path)
+    _name, kind = tags._format_name(audio, path)        # a TagError for what the app cannot tag
+    raw = tags._id3_of(audio, path) if kind == 'id3' else audio.tags
+    tagged = bool(raw or getattr(raw, 'unknown_frames', None))
     found = Tags(kind=kind, raw=raw, opus=isinstance(audio, oggopus.OggOpus))
     found.fields = tags.fields_of(audio, kind, path, raw)[0]
-    if raw:
-        reader(raw, found)
+    ape = tags._read_ape(audio, path)                   # an MP3's second tag, for what the first one does not say
+    pictures = getattr(audio, 'pictures', None)
+    if not tagged and not ape and not pictures and not any(found.fields.values()):
+        return None
+    if tagged:
+        _READERS[kind](raw, found)
+    if ape:
+        _read_ape(ape, found, only_missing=True)
+    if kind == 'id3' and tagged:
+        # As stored: mutagen's own reading and saving loses frames when it changes the version (see tags._raw_id3).
+        stored = raw.version[1]
+        found.version = 4 if stored == 4 else 3
+        _audio, found.raw = tags._raw_id3(audio, path, found.version)
+        if stored != found.version:
+            tags._convert_id3(found.raw, found.version)
     for picture in pictures or []:
         found.pictures.append(Picture(picture.data, picture.type, picture.mime, picture.desc))
     if getattr(audio, 'cuesheet', None):
@@ -277,13 +276,15 @@ def _decoded(text: str) -> bytes | None:
         return None
 
 
-def _read_ape(raw, found: Tags):
+def _read_ape(raw, found: Tags, only_missing: bool = False):
     for name, value in raw.items():
         if name.lower().startswith('cover art'):
+            if only_missing and found.pictures:
+                continue
             data = bytes(value.value).partition(b'\x00')[2]
             found.pictures.append(Picture(data, {'(front)': 3, '(back)': 4}.get(name.lower()[10:], 0)))
         elif value.kind == apev2.TEXT:
-            found.add(name, tags._first_text(list(value)))
+            found.add(name, tags._first_text(list(value)), only_missing=only_missing)
         else:
             found.add_other(name)
 
@@ -306,6 +307,9 @@ def _read_asf(raw, found: Tags):
     found.more = {name: value for name, value in found.more.items() if value}
 
 
+_READERS = {'id3': _read_id3, 'mp4': _read_mp4, 'vorbis': _read_vorbis, 'ape': _read_ape, 'asf': _read_asf}
+
+
 # ---------- writing ----------
 
 def writable(muxer: str) -> bool:
@@ -320,8 +324,8 @@ def write(path, source: Tags, muxer: str, cancel=None) -> list[str]:
     audio = None
     if muxer in _WRITABLE:
         try:
-            audio = mutagen.File(path)          # a WAV over 4 GB, for one, cannot be opened
-        except mutagen.MutagenError:
+            audio = tags._open(path)            # a WAV over 4 GB, for one, cannot be opened
+        except TagError:
             audio = None
     if audio is None or not isinstance(audio, _WRITABLE[muxer]):
         info = media.probe(path, cancel=cancel)
@@ -329,19 +333,19 @@ def write(path, source: Tags, muxer: str, cancel=None) -> list[str]:
         for name, value in (_ogg_or_file_tags(info)).items():
             result.add(name, value)
         return missing(source, result, same=False)
-    kind = next(kind for cls, kind in _KINDS if isinstance(audio, cls))
+    _name, kind = tags._format_name(audio, path)
     same = source.kind == kind
     try:
         if audio.tags is None:
             audio.add_tags()
         _WRITERS[kind](audio, source, same)
-        _save(audio, source, same)
+        unread = _save(audio, path, kind, source if same else None)
     except mutagen.MutagenError as error:
         if error.args and isinstance(error.args[0], OSError):       # disk full, access denied: said in those words
             raise error.args[0] from error
         raise TagError(str(error)) from error
     result = _read_file(path) or Tags()
-    return missing(source, result, same)
+    return list(dict.fromkeys(missing(source, result, same) + unread))
 
 
 def _ogg_or_file_tags(info: dict) -> dict:
@@ -351,19 +355,23 @@ def _ogg_or_file_tags(info: dict) -> dict:
     return found
 
 
-_KINDS = [((mp3.MP3, wave.WAVE, aiff.AIFF), 'id3'), (mp4.MP4, 'mp4'), (wavpack.WavPack, 'ape'), (asf.ASF, 'asf'),
-          ((flac.FLAC, oggvorbis.OggVorbis, oggopus.OggOpus, oggflac.OggFLAC), 'vorbis')]
-
-
-def _save(audio, source: Tags, same: bool):
-    if not isinstance(audio, (mp3.MP3, wave.WAVE, aiff.AIFF)):
+def _save(audio, path: Path, kind: str, same: Tags | None) -> list[str]:
+    """Save, read the file again and compare everything, as ``tags.write_tags`` does. ``same``: a source of the same
+    family. Returns the friendly names of what did not come out as written."""
+    if kind != 'id3':
+        wanted = tags._contents(audio, kind)
         audio.save()
-        return
-    # Version 2.3 is what players, cars and Windows read best; a 2.4 tag copied as it is stays 2.4 (it can hold more).
-    version = 4 if same and source.raw is not None and source.raw.version[1] == 4 else 3
-    if version == 3:
-        tags.make_v23(audio.tags)
-    audio.save(v2_version=version)
+        lost = tags._lost(wanted, tags._contents(tags._open(path), kind))
+    else:
+        # Version 2.3 is what players, cars and Windows read best; a v2.4 tag copied as it is stays v2.4.
+        version = same.version if same is not None and same.version else 3
+        if same is None or not same.version:            # made here, with mutagen's v2.4 names
+            tags._convert_id3(audio.tags, version)
+        wanted = tags._id3_contents(audio.tags)
+        audio.save(v2_version=version, v23_sep=None)
+        lost = tags._lost(wanted, tags._id3_contents(tags._raw_id3(audio, path, version)[1]))
+    names = [key.split(':', 1)[1] if key.startswith(('TXXX:', 'COMM:')) else re.split('[: ]', key)[0] for key in lost]
+    return [name for name in map(_friendly, names) if name]
 
 
 def _each_field(audio, kind: str, source: Tags):
@@ -383,31 +391,40 @@ def _write_id3(audio, source: Tags, same: bool):
     for frame in made:
         if frame.FrameID == 'TSSE' or frame in chapters or (frame.FrameID == 'APIC' and not source.pictures):
             audio.tags.add(frame)
-    if same and source.raw is not None:
+    more, custom, pictures = source.more, source.custom, source.pictures
+    if same and source.version:
         for frame in source.raw.values():
             if (frame.FrameID in _FRAMES_OF_THE_FILE or (chapters and frame.FrameID in ('CHAP', 'CTOC'))
                     or (frame.FrameID in ('COMM', 'TXXX') and frame.desc.lower() == 'itunsmpb')):
                 continue
             audio.tags.add(frame)
-        text_only = Tags(fields={k: v for k, v in source.fields.items()       # what a WAV keeps outside its tag
-                                 if v and k in tags.ID3_FRAMES and not audio.tags.getall(tags.ID3_FRAMES[k])})
-        _each_field(audio, 'id3', text_only)
-        if source.fields['comment'] and not [f for f in audio.tags.getall('COMM') if f.desc == '']:
-            tags.apply_fields(audio, 'id3', {'comment': source.fields['comment']})
-        have = Tags()
-        _read_id3(audio.tags, have)
-        more = {k: v for k, v in source.more.items() if k not in have.more}
-        custom = {k: v for k, v in source.custom.items() if k.lower() not in {n.lower() for n in have.custom}}
+        audio.tags.unknown_frames = list(source.raw.unknown_frames)
+        audio.tags._unknown_v2_version = source.raw._unknown_v2_version
+        # What the source keeps outside this tag (a WAV's text chunks, an MP3's APE tag).
+        have, held = {key: '' for key in tags.FIELD_KEYS}, Tags()
+        tags._read_id3(audio.tags, have)
+        _read_id3(audio.tags, held)
+        for frame in audio.tags.getall('TYER'):         # the year, by its v2.3 name
+            have['date'] = have['date'] or str(frame)
+        for key, value in source.fields.items():
+            if value and not have[key]:
+                try:
+                    tags._apply_id3(audio.tags, {key: value}, tags.KEEP, source.version)
+                except (TagError, ValueError, TypeError):
+                    continue
+        names = {name.lower() for name in held.custom}
+        more = {name: value for name, value in more.items() if name not in held.more and name != 'original date'}
+        custom = {name: value for name, value in custom.items() if name.lower() not in names}
+        pictures = [] if held.pictures else pictures
     else:
         _each_field(audio, 'id3', source)
-        more, custom = source.more, source.custom
-        used = set()
-        for picture in source.pictures:
-            desc = picture.desc
-            while desc in used:                 # one frame per description
-                desc += ' '
-            used.add(desc)
-            audio.tags.add(id3.APIC(encoding=3, mime=_mime(picture), type=picture.type, desc=desc, data=picture.data))
+    used = set()
+    for picture in pictures:
+        desc = picture.desc
+        while desc in used:                     # one frame per description
+            desc += ' '
+        used.add(desc)
+        audio.tags.add(id3.APIC(encoding=3, mime=_mime(picture), type=picture.type, desc=desc, data=picture.data))
     for name, value in more.items():
         frame = MORE[name][0]
         if frame == 'USLT':
@@ -430,6 +447,7 @@ def _write_mp4(audio, source: Tags, same: bool):
         for atom, values in source.raw.items():
             if atom != '\xa9too' and not atom.lower().endswith(':itunsmpb'):
                 audio.tags[atom] = values
+        getattr(audio.tags, '_failed_atoms', {}).update(getattr(source.raw, '_failed_atoms', {}))   # not understood: kept
         return
     _each_field(audio, 'mp4', source)
     for name, value in source.more.items():
