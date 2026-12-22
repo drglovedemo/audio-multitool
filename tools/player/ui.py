@@ -19,12 +19,14 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageR
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
                                QSlider, QVBoxLayout, QWidget)
 
-from core import icons, media, motion, startlog, tags, theme
+from core import icons, media, motion, playlist, startlog, tags, theme
+from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, set_icon, set_role, shortcut_text
+from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
+                          shortcut_text, show_file)
 
 from . import logic, look
 from . import mini_texts, texts
@@ -32,7 +34,7 @@ from . import mini_texts as T
 from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
-from .eq_ui import EqPanel
+from .eq_ui import EqPanel, name_dialog
 from .find import KEYS as FIND_KEYS, FindBox
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
@@ -43,6 +45,7 @@ COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under thes
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
+LONG_STATUS = 80                    # characters: a longer message is also in the status line's tooltip
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
@@ -344,6 +347,7 @@ class PlayerTab(QWidget):
         foot.setSpacing(8)
         self.status = label('', 'dim')
         self.status.setMinimumHeight(look.INLINE_HEIGHT)    # the line keeps its height when the button comes and goes
+        self.status.setMinimumWidth(1)              # a long message is cut off (whole in its tooltip), never the page wider
         foot.addWidget(self.status)
         self.status_button = button('', self._do_status_action, 'ghost')
         self.status_button.setProperty('inline', True)
@@ -390,6 +394,7 @@ class PlayerTab(QWidget):
     def _say(self, text: str, error: bool = False, action=None):
         """The status line. ``action``: (words, what to do), a small button beside the message."""
         self.status.setText(text)
+        self.status.setToolTip(text if len(text) > LONG_STATUS else '')
         set_role(self.status, 'error' if error else 'dim')
         self._status_action = action
         if action is not None:
@@ -410,6 +415,10 @@ class PlayerTab(QWidget):
         menu.clear()
         find = menu.addAction(f'{texts.FIND}\t{shortcut_text(FIND_KEYS)}')
         find.triggered.connect(lambda: self.finder.open())
+        save = menu.addAction(texts.SAVE_LIST)
+        save.setEnabled(bool(len(self.queue)))
+        save.triggered.connect(lambda: self.ask_playlist_name())
+        menu.addSeparator()
         undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
                               + f'\t{shortcut_text(UNDO_KEYS)}')
         undo.setEnabled(bool(undos))
@@ -422,7 +431,7 @@ class PlayerTab(QWidget):
         self.load(paths)
 
     def add_files(self):
-        extensions = ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS))
+        extensions = ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS | playlist.SUFFIXES))
         files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_SONGS_TITLE, '',
                                                 texts.MEDIA_FILTER.format(extensions=extensions))
         if files:
@@ -528,6 +537,27 @@ class PlayerTab(QWidget):
         else:
             self._say(texts.NOTHING_FOUND.format(notes='; '.join(notes[:3])), error=True)
         logic.remember_folders(track.folder for track in tracks if track.folder is not None)
+
+    # ----- saving the list as a playlist file -----
+    def ask_playlist_name(self):
+        """⋯ → Save the list as a playlist: ask for its name (tests replace this method)."""
+        folders = {track.folder for track in self.queue.tracks}
+        only = folders.pop() if len(folders) == 1 else None
+        name = folder_title(only) if only is not None else core_texts.PLAYLIST_NAME
+        self._name_dialog = name_dialog(self, texts.SAVE_LIST, texts.SAVE_LIST_LABEL, name, texts.SAVE_BUTTON,
+                                        self.save_playlist)
+
+    def save_playlist(self, name: str):
+        """Every song of the list, in its order (also while Find hides some), as a file in "Playlists"."""
+        songs = [(track.path, track.artist, track.title, track.length) for track in self.queue.tracks]
+        guard = self.ctx.guard()
+
+        def saved(path):
+            self._say(texts.LIST_SAVED.format(count=len(songs), name=path.name),
+                      action=(texts.MENU_SHOW.format(manager=file_manager_name()), lambda: show_file(path, self)))
+
+        self.ctx.jobs.submit(texts.JOB_SAVE_LIST, 'Player', lambda _job: playlist.save(guard, name, songs),
+                             on_done=saved, on_failed=lambda error: self._say(str(error), error=True))
 
     def add_tracks(self, tracks):
         """Put songs that are already read at the end of the list."""

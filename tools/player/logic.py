@@ -13,10 +13,11 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from functools import cached_property
+from itertools import groupby
 from pathlib import Path
 
-from core import media, parallel, settings, tags
-from core.errors import MultitoolError
+from core import media, parallel, playlist, settings, tags
+from core.errors import Cancelled, MultitoolError
 
 from . import texts
 from .eq_presets import BANDS, MAX_BANDS, MAX_FREQ, MAX_GAIN, MAX_OWN, MIN_BANDS, MIN_FREQ, check_name
@@ -215,17 +216,35 @@ def save_custom_presets(presets) -> None:
 
 
 def load_many(paths, cancel=None) -> tuple[list[PlayerTrack], list[str]]:
-    """Songs for files and folders (media files inside folders, recursively), in the order given; a song
+    """Songs for files, folders (media files inside folders, recursively) and playlists, in the order given; a song
     found inside a folder remembers that folder (``folder``). Returns the songs and plain-language notes
     about what could not be added."""
-    folder_of = {}
-    files, notes = media.collect(paths, folder_of=folder_of)
+    files, folders, notes = [], [], []      # ``folders``: the folder each file was found in, or None
+    for is_list, group in groupby(paths, lambda path: playlist.is_playlist(path) and not Path(path).is_dir()):
+        if is_list:
+            for path in group:
+                try:
+                    listed = playlist.read(path, cancel)
+                except Cancelled:
+                    raise
+                except MultitoolError as error:
+                    notes.append(str(error))
+                    continue
+                files += listed.files       # (a song that is in the playlist twice plays twice)
+                folders += [None] * len(listed.files)
+                notes += listed.notes(Path(path).name)
+        else:
+            folder_of = {}
+            found, missing = media.collect(group, folder_of=folder_of)
+            files += found
+            folders += [folder_of.get(path) for path in found]
+            notes += missing
     outcomes = parallel.run_all(lambda _i, path: load_track(path, cancel), files,
                                 workers=parallel.file_workers(), cancel=cancel)
     tracks = []
-    for path, outcome in zip(files, outcomes):
+    for path, folder, outcome in zip(files, folders, outcomes):
         if isinstance(outcome, PlayerTrack):
-            outcome.folder = folder_of.get(path)
+            outcome.folder = folder
             tracks.append(outcome)
         elif isinstance(outcome, MultitoolError):
             notes.append(texts.NOTE_CANNOT_PLAY.format(name=path.name, reason=str(outcome).splitlines()[0][:120]))

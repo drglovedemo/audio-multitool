@@ -68,6 +68,9 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Left / Right | Back / forward 5 seconds (Player) |
 | Enter | Play the selected song (Player); opens or closes a selected folder |
 | Ctrl+B | Big view / List view (Player) |
+| Ctrl+F | Find in the list; Esc closes it (Player) |
+| Alt+Up / Alt+Down | Move the selected songs up / down (Player) |
+| Ctrl+Z | Put back what Remove or Clear took off the list (Player) |
 | Ctrl+Shift+M | Mini player: open / close (Player). In the mini player: Space, Left / Right, Ctrl+Left / Ctrl+Right (previous / next song), Up / Down (volume), Esc (close) |
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
@@ -83,7 +86,7 @@ Space and Left / Right work for the control you have moved onto with Tab. For ex
 
 By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` (Mac) in your user folder. You can change it in Settings. Inside it:
 
-`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
+`Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Playlists` · `Reports`
 
 ## Packaged app (no Python needed)
 

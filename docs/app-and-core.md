@@ -470,7 +470,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 
 ### `core/safety.py`
 - Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
-  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
+  `Spotify Export`, `Playlists`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
   export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
 - `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
   trailing dots/spaces, length). Valid names are returned unchanged.
@@ -535,6 +535,14 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
 `cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
+
+### `core/playlist.py` (v.8.10.0)
+Playlist files, no Qt, for any page with a list of songs. `read(path)` → `Found(files, missing, web)` + `notes(name)`: `.m3u8` /
+`.m3u`, relative or full paths, `file://`, UTF-8 (with or without a BOM), UTF-16, else the computer's old letter set; accents
+in two parts and `%20` are tried when the name as written is not there. Web addresses and network folders on a server
+outside the home network (a name with a dot, a public number) are counted and **never looked up**: Windows would send
+that server the sign-in name. `save(guard, name, songs)` writes `Playlists\<name>.m3u8` through `OutputGuard` (full paths,
+UTF-8, LF, "name (1)" when taken).
 
 ### `core/parallel.py`
 - `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read

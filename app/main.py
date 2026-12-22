@@ -105,8 +105,8 @@ def main(argv=None) -> int:
     theme.apply(settings.current().get('appearance') or 'system', skin=settings.current().get('skin') or '')
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')
-    from core import media
-    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS for f in files)
+    from core import media, playlist
+    songs = any(Path(f).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES for f in files)
     # Only the page shown first is built before the window appears (v.8.6.2): the Player when songs were opened
     window = MainWindow(lazy=True, first='player' if songs or (queue and files) else None)
     window.listener = incoming                  # Restart now stops it listening first (v.8.4.0)

@@ -663,6 +663,11 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   are added, taken or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
   `selected_tracks()` leaves hidden songs out, so Remove on a folder row takes only what is shown; moving is off while
   finding. ~70-150 ms per letter at 5,000 songs, the first one ~250 ms.
+- **Playlist files (v.8.10.0; `core/playlist.py`):** `logic.load_many` takes `.m3u8` / `.m3u` like files (Add files, drop, Open
+  with), in their order, a repeated song twice; what is missing or a web address is counted in the "Not added" note. A
+  playlist inside an added folder is left alone (its songs are there already). ⋯ → *Save the list as a playlist…* asks for a
+  name and saves the whole list (also what Find hides) in a job into `Playlists`; the message offers *Show in Explorer*. The
+  app does not register itself for playlist files with Windows or the Mac.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.
