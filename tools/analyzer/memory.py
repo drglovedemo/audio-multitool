@@ -1,0 +1,142 @@
+"""Results of songs analyzed before, so the same songs need no second analysis. No window code here.
+
+``bpm-key-results.json`` next to settings.json holds, per song (its full path), the file's size and change time and
+the result. A song counts as known only while both are the same and the analysis is the same version. The file can be
+deleted at any time: the songs are then analyzed again.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from dataclasses import fields
+from pathlib import Path
+
+from core import settings
+
+from . import logic
+from .logic import Result
+
+ANALYSIS_VERSION = 1        # raise it whenever dsp.py or logic.py would give another result: old ones are forgotten
+MAX_SONGS = 20_000          # the songs remembered longest ago go first
+FILE_NAME = 'bpm-key-results.json'
+
+_FIELDS = {field.name: field.default for field in fields(Result) if field.name != 'path'}
+
+Stamp = tuple[int, int]     # a file's size and change time
+
+
+def file_path() -> Path:
+    return settings.config_path().parent / FILE_NAME
+
+
+def stamp(path) -> Stamp | None:
+    """The file as it is now; None when it cannot be read (it is then never known)."""
+    try:
+        found = os.stat(path)
+    except OSError:
+        return None
+    return found.st_size, found.st_mtime_ns
+
+
+def _key(path) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _fits(value, default) -> bool:
+    """Is a stored value of the kind this field of a Result holds?"""
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(value, bool) and isinstance(default, bool)
+    if isinstance(default, str):
+        return isinstance(value, str)
+    return isinstance(value, (int, float)) or (value is None and default is None)
+
+
+class Remembered:
+    """The remembered results. Read it on a background thread (a full one takes a moment); any thread may use it."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path else file_path()
+        self._lock = threading.Lock()
+        self._songs: dict[str, list] = {}       # key: [size, change time, {field: value}], oldest first
+        self._changed = False
+        try:
+            stored = json.loads(self.path.read_bytes())
+            if stored['version'] == ANALYSIS_VERSION and isinstance(stored['songs'], dict):
+                self._songs = stored['songs']
+        except (OSError, ValueError, KeyError, TypeError):
+            pass                    # nothing remembered yet, or a damaged file: the songs are analyzed again
+
+    def __len__(self):
+        return len(self._songs)
+
+    def find(self, path) -> Result | None:
+        """The result of this song, if the file is still the one that was analyzed."""
+        now = stamp(path)
+        with self._lock:
+            song = self._songs.get(_key(path))
+        if now is None or not isinstance(song, list) or len(song) != 3 or tuple(song[:2]) != now:
+            return None
+        values = song[2]
+        if not isinstance(values, dict) or not all(name in _FIELDS and _fits(value, _FIELDS[name])
+                                                   for name, value in values.items()):
+            return None
+        return Result(Path(path), **values)
+
+    def add(self, result: Result, seen: Stamp | None):
+        """Remember a result. ``seen``: the file's stamp from before it was read, so a file that changed meanwhile is
+        analyzed again next time. After the app itself changed the file (tags saved), add the result with the new
+        stamp."""
+        if seen is None:
+            return
+        values = {name: value for name, default in _FIELDS.items() if (value := getattr(result, name)) != default}
+        with self._lock:
+            key = _key(result.path)
+            self._songs.pop(key, None)          # known longest ago = first out: this one goes to the end
+            self._songs[key] = [*seen, values]
+            while len(self._songs) > MAX_SONGS:
+                del self._songs[next(iter(self._songs))]
+            self._changed = True
+
+    def save(self):
+        """Write the file if something was added. Raises OSError when it cannot be written."""
+        with self._lock:
+            if not self._changed:
+                return
+            data = json.dumps({'version': ANALYSIS_VERSION, 'songs': self._songs}, ensure_ascii=False,
+                              separators=(',', ':')).encode('utf-8', 'surrogatepass')
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_suffix('.tmp')
+            temp.write_bytes(data)
+            os.replace(temp, self.path)
+            self._changed = False
+
+
+def analyze_many(paths: list[Path], *, again: bool = False, cancel=None, on_known=lambda results: None,
+                 on_result=lambda index, outcome: None, on_problem=lambda error: None) -> tuple[int, int]:
+    """Analyze the songs that are not known yet (``again``: all of them) and remember their results, also when it is
+    cancelled half-way. ``on_known({index: Result})`` comes first, then ``on_result`` as each other song finishes;
+    ``on_problem`` when the results could not be remembered. Returns (how many were analyzed, how many known)."""
+    store = Remembered()
+    known = {} if again else {index: result for index, path in enumerate(paths) if (result := store.find(path))}
+    if known:
+        on_known(known)
+    rest = [index for index in range(len(paths)) if index not in known]
+    if not rest:
+        return 0, len(known)
+    logic.check_ready()
+    seen = [stamp(paths[index]) for index in rest]          # before they are read
+
+    def finished(number, outcome):
+        if isinstance(outcome, Result):
+            store.add(outcome, seen[number])
+        on_result(rest[number], outcome)
+
+    try:
+        outcomes = logic.analyze_many([paths[index] for index in rest], cancel=cancel, on_result=finished)
+    finally:
+        try:
+            store.save()
+        except OSError as error:
+            on_problem(error)
+    return sum(1 for outcome in outcomes if isinstance(outcome, Result)), len(known)

@@ -323,7 +323,19 @@ goes over the network. Sources are only read; the only file written is an option
      onset curve, magnitudes at the tempo and its 2nd–4th multiples. Within 0.05 of a whole
      number → snapped (most produced music is at whole BPMs).
   4. `alternative`: half or double tempo whose score is ≥ `ALSO_RATIO` (0.4) of the winner's
-     and inside 70–180 → shown as "Could also be …".
+     and inside 70–185 → shown as "Could also be …".
+  5. `_half_speed` (v.8.10.0): slow songs score best at double speed. The snare (heard in the middle and high sounds
+     at once, not in the low ones) plays every second beat; if its pattern repeats after four of the found beats and
+     hardly after two, and there is no kick on every beat, the found beat is half a beat: the half is shown (down to
+     `HALF_LOW`, 74 BPM) and the double goes into the note. Below 74 only the note says so (140 with a half-speed
+     snare is as often called 140 as 70). `tools/analyzer/tests/patterns.py` makes hundreds of songs of known tempo and
+     prints how often the right speed is shown; on 250 songs with random patterns, not used for tuning, slow songs
+     went from 31 to 68 of 100 right, and none of the 150 house, techno, rock and drum & bass songs changed.
+     Made-up songs only: not yet compared with real ones.
+  6. `_changes` (v.8.10.0): a song of a minute or more is heard in 3–8 parts of at least 20 s; each finds its own
+     tempo within 10 % of the song's (parts without a clear beat, and one that agrees with no neighbour, have no say).
+     Fastest 2.5 % above the slowest → `Tempo.changes`, the note "Tempo changes (118–130 BPM)", an unsure BPM, and the
+     middle part's tempo as the BPM. A jump of more than 10 % is not seen.
 - **Key** (`estimate_key → Key(tonic, minor, score, margin, runner_up, tuning_cents)`):
   STFT 16384/hop 4096 (1.35 Hz bins), 52–2000 Hz. `estimate_tuning`: weighted circular mean of
   the 60 strongest spectral peaks' offset from equal temperament (A = 440 Hz). `chroma`: bins
@@ -334,7 +346,11 @@ goes over the network. Sources are only read; the only file written is an option
 
 **`logic.py`:** `check_ready`/`_dsp` (import `dsp` lazily; a missing numpy becomes a
 `MultitoolError` with the install command), `decode` (ffmpeg → `-map 0:a:0 -ac 1 -ar 22050
--f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`),
+-f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`; a mono mix that is (almost)
+silent is read again from the left side alone, for opposite-phase stereo; **a file of 11 minutes or more** is read as one
+minute at each of 10 places spread over it (`_read_places`, never more than 600 s in memory), its tempo is the one
+most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its length is unknown or wrong, the first
+10 minutes as before. `_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
 found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
@@ -343,6 +359,14 @@ range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), 
 (C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
+
+**`memory.py` (v.8.10.0, no Qt):** results are remembered in `bpm-key-results.json` next to settings.json, per full path
+with the file's size and change time, so a known song shows its result at once ("Analyzed 4 songs. 96 were known from
+before."). `memory.analyze_many` looks songs up, analyzes the rest and saves, all on the job's thread; selecting songs and
+pressing Analyze (`again=True`) really analyzes them. Up to 20,000 songs (longest ago out first); failed and cancelled songs
+are not kept; a damaged file is ignored and replaced. **Raise `ANALYSIS_VERSION` whenever `dsp.py` or `logic.py` would give
+other results**, so old ones are forgotten. When the app itself changes a song's file (tags), call `Remembered.add` with
+the new `stamp`, then `save`. The command line does not use it.
 
 **Scope (V4.8, UX-16):** the empty list says "Add songs to analyze them automatically". The main button says what it will do:
 **Analyze selected (N)** or **Analyze remaining (N)** (songs without a result), greyed out when there is nothing to do. **Copy
@@ -359,6 +383,13 @@ CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed aut
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
 error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
 (`show_row_details`, V4.1) shows the whole result and reason.
+
+**Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
+the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot
+code, one step (12–1 too) or the other letter of the same number, and speeds within `MIX_WITHIN` (6 %), also at half or
+double speed; unsure results count, songs without BPM or key don't. Folders with matches open, empty ones hide, and both
+go back with Show all. Play, Remove, Copy and CSV use only what is shown and say so. The bar follows a changed BPM range,
+a new analysis and removed songs; adding songs, Clear or removing the chosen song shows everything again.
 
 ### 8.5 Player (`tools/player`): page, engine, live equalizer and hardening (phases 1-6 of docs/player-roadmap.md)
 

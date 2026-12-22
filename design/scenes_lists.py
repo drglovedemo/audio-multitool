@@ -248,6 +248,19 @@ def bpm_key(window, temp):
     tab.status.setText(texts.ANALYZED.format(count=6) + texts.ANALYZED_FAILED.format(count=1))
 
 
+def bpm_mix(window, temp):
+    """Only the songs that mix with one song (v.8.10.0), a changing tempo and a long mix in the notes."""
+    from tools.analyzer import logic
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    entries = list(tab.entries.values())
+    for entry, bpm, code, more in ((entries[0], 118.0, '9B', {'bpm_slowest': 115.0, 'bpm_fastest': 121.4}),
+                                   (entries[1], 58.5, '10B', {'partial': True, 'places': 10})):
+        tab._show_result(entry.id, logic.Result(entry.path, bpm=bpm, beat_strength=0.9, key='G major', camelot=code,
+                                                key_score=0.9, key_margin=0.9, **more))
+    tab.mix_bar.show_for(next(entry for entry in entries if entry.path.name == LONG_NAME))
+
+
 # ---------- Download ----------
 
 def _downloader(window):
@@ -314,6 +327,7 @@ SCENES = {
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
+    'bpm-mix': bpm_mix,
     'download-links': download_links,
     'download-paste-error': download_paste_error,
     'download-running': download_running,
