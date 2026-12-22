@@ -123,8 +123,29 @@ NOTHING_USABLE = Plural('Nothing was added: {count} {what} could not be used (no
                         'Nothing was added: {count} {what} could not be used (not audio or video, or unreadable).')
 NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
+# ----- core.intake: when adding files brings nothing, or leaves some out -----
+INTAKE_READING = 'Reading files…'
+INTAKE_CANCELLED = 'Adding files was cancelled. Nothing was added.'
+INTAKE_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
+INTAKE_UNKNOWN = 'unknown problem'
+INTAKE_SKIPPED_TITLE = 'Skipped files'
+INTAKE_SKIPPED = Plural('Skipped {count} file:\n\n{listing}', 'Skipped {count} files:\n\n{listing}')
+INTAKE_MORE = '\n…and {count} more'
+
+# ----- core.sendto: "Send to ▸" in the lists' right-click menus -----
+SEND_TO = 'Send to'
+SEND_TARGETS = {'analyzer': 'BPM & Key', 'converter': 'Convert', 'library': 'Library & Tags'}
+SEND_SENT = Plural('Sent {count} file to {tool}.', 'Sent {count} files to {tool}.')
+SEND_NOTHING = 'There is nothing to send.'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
+PLAYLIST_NAME = 'Playlist'
+PLAYLIST_UNREADABLE = '{name} (could not be read; it may be open in another program)'
+PLAYLIST_NOT_ONE = '{name} (not a playlist this app can read)'
+PLAYLIST_EMPTY = '{name} (no songs in it)'
+PLAYLIST_MISSING = Plural('{name} ({count} song not found)', '{name} ({count} songs not found)')
+PLAYLIST_WEB = Plural('{name} ({count} web address)', '{name} ({count} web addresses)')
 MEDIA_NOT_A_FILE = 'Not a file: {path}'
 MEDIA_EMPTY = '{name} is empty (0 bytes).'
 MEDIA_NOT_MEDIA = '{name} could not be read: it is damaged, incomplete, or not an audio or video file.'
@@ -197,6 +218,10 @@ TAGS_BPM_FORM = 'BPM must be a number such as 128 or 127.5, not {value!r}.'
 TAGS_GENRE_CODE = ('The genre {value!r} cannot be saved in this kind of file: players read it as a code and show '
                    '{shown!r}. Write the genre in words.')
 TAGS_COVER_TOO_BIG = 'This cover is {size} MB, and FLAC files take covers of up to 16 MB. Choose a smaller picture.'
+# saving them (core/tagsave.py: Library & Tags, BPM & Key)
+TAGSAVE_GONE = '{name} no longer exists.'
+TAGSAVE_COVER = '{name}: cover art check failed (pictures found: {found}, expected: {expected}).'
+TAGSAVE_AUDIO = '{name}: the audio changed while writing tags, so nothing was saved.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',

@@ -21,14 +21,14 @@ TOOL_NAME = 'Convert'                   # as the busy note names it (the sidebar
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
 REMOVE = 'Remove'
-REMOVE_TIP = 'Take the selected files off the list.'
+REMOVE_TIP = 'Take the selected files off the list (Delete key). Nothing is deleted.'
 CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 CAPABILITIES = 'Capabilities'
-CAPABILITIES_TIP = 'Every audio encoder and container your FFmpeg offers.'
+CAPABILITIES_TIP = 'Every audio format your FFmpeg can write and read.'
 
 # ----- the list -----
-COLUMNS = ('Source file', 'Audio stream', 'Status / output')
+COLUMNS = ('Source file', 'Audio', 'Status / output')
 LIST_NAME = 'Files to convert'
 EMPTY_HINT = 'Add audio or video files to convert — or drop them on this window.'
 ADD_FILES_TITLE = 'Add audio or video files'
@@ -37,6 +37,12 @@ ADD_FOLDER_TITLE = 'Add the audio files in this folder (and subfolders)'
 STREAM_PROMPT = 'This file has several audio streams. Convert:'
 STREAM_NAME = 'Audio stream to convert'
 STREAM_MORE = '  (+{count} more)'
+STREAM_NUMBER = 'Stream {number}'
+STREAM_UNKNOWN = 'unknown format'
+STREAM_CHANNELS = {1: 'mono', 2: 'stereo'}
+STREAM_CHANNELS_MORE = '{count} channels'
+STREAM_BITS = '{bits}-bit'
+STREAM_FLOAT = '{bits}-bit float'
 
 # ----- the format strip -----
 FORMAT_NAME = 'Output format'
@@ -118,18 +124,18 @@ ADD_TO_QUEUE = 'Add to queue'
 # ----- FFmpeg -----
 JOB_CHECK = 'Check FFmpeg encoders'
 FFMPEG_NOT_CHECKED = 'FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.'
-CAPABILITIES_TITLE = 'Installed FFmpeg capabilities'
+CAPABILITIES_TITLE = 'What your FFmpeg can do'
+CAPABILITIES_NOTE = 'Every format this computer’s FFmpeg can write and read. Only needed for the Advanced choice.'
 CAPABILITIES_AGAIN_TIP = 'Use after changing the program paths in Settings.'
-CAPS_ENCODERS = 'Audio encoders'
+CAPS_ENCODERS = 'Audio encoders (what it can write)'
 CAPS_CONTAINERS = 'File containers (not every one accepts every codec)'
-CAPS_DECODERS = 'Installed decoders'
+CAPS_DECODERS = 'Audio decoders (what it can read)'
 
 # ----- adding files -----
 JOB_INSPECT = Plural('Inspect {count} item', 'Inspect {count} items')
 INSPECTED = 'Inspected {done} of {total}'
 ADDED_FILES = Plural('Added {count} file', 'Added {count} files')
 IN_LIST = ' {count} in the list.'
-SKIPPED_TITLE = 'Skipped files'
 NO_AUDIO = '{name} has no audio stream.'
 SKIP_NOT_FOUND = '{name} (not found)'
 

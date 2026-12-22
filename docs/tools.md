@@ -368,10 +368,13 @@ form in the error colour and the field gets the focus (other problems still open
 when FFmpeg could not be checked. **Open folder** opens the folder of the newest converted file in the list (where it really
 went, also after the output folder changed, UX-17), else the current Converted folder. The top and action rows wrap.
 
-**`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
+**`ui.py` (`ConverterTab`):** file tree (Source, Audio, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
-**Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
+**Capabilities** (a window listing the audio formats this ffmpeg can write and read, with a line saying what it is for,
+**Check FFmpeg again** and Close). The Audio column says "FLAC · 44.1 kHz · stereo · 16-bit" (`logic.describe`: no bit depth for
+lossy audio; "Stream 2" first only when a file has several). Delete removes the selected files (list focused, not busy);
+afterwards nothing is selected, because Convert then means every file. On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
 (`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes.
 **V4.2:** each finished file reaches the page at once (`_Relay.output` → `_output_made`), so after **Cancel** its row keeps Play,
@@ -385,9 +388,10 @@ or "Send all to Library (N)". Form columns have a 160 px minimum (was
 ### 8.4 BPM & Key (`tools/analyzer`)
 
 Finds tempo, key and Camelot code. **Fully offline**: ffmpeg decodes, numpy computes, nothing
-goes over the network. Sources are only read; the only file written is an optional CSV.
+goes over the network. Analyzing only reads; written are an optional CSV and, when asked, the songs' tags (**Save to tags**).
 
-**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`).
+**Settings section `analyzer`:** `bpm_range` (`Automatic` or `'70–140'` etc., en dash; `RANGES`), `key_style` (`name` = Am,
+`camelot` = 8A: how Save to tags writes a key).
 
 **`dsp.py`** (numpy only, mono float32 at `RATE` = 22050 Hz):
 - **Tempo** (`estimate_tempo → Tempo(bpm, strength, alternative)`):
@@ -432,7 +436,7 @@ goes over the network. Sources are only read; the only file written is an option
 silent is read again from the left side alone, for opposite-phase stereo; **a file of 11 minutes or more** is read as one
 minute at each of 10 places spread over it (`_read_places`, never more than 600 s in memory), its tempo is the one
 most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its length is unknown or wrong, the first
-10 minutes as before. `_length` reads the length with mutagen (1 ms), else ffprobe),
+10 minutes as before. `song_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
 found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
@@ -455,7 +459,7 @@ the new `stamp`, then `save`. The command line does not use it.
 results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what
 they leave out ("Copy and CSV include the 12 songs with a result; 2 that could not be analyzed are left out."); the status
 after Copy/Save says it again. Copy and CSV use the BPM range shown and include the uncertainty notes. **Open folder** opens
-where the last list was saved (`last_report`), else the current Reports folder. The top and action rows wrap.
+where the last list or song was saved (`last_saved`), else the current Reports folder. The top and action rows wrap.
 
 **`ui.py` (`AnalyzerTab`):** Add files/folder, Remove, Clear, **BPM range** combo, and a sortable
 tree (`COLUMNS`: File, BPM, Key, Camelot, Notes). The tree uses `SORT_ROLE` to sort BPM as numbers
@@ -463,8 +467,32 @@ and keys in Camelot order. The page uses the entry on each song row to read and 
 Added order is kept until a header is clicked. The page also has Open folder (Reports), Copy results, Save as
 CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed automatically**; Analyze re-runs the selected
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
-error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
+error colour. Results arrive per song through `_Relay.result`; during an
+analysis the list shows them together every 250 ms (`_show_late`), because each time it is sorted again. Files left out are
+named in a box that does not wait (`core.intake.show_skipped`): the analysis starts behind it. Delete removes the selected songs. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
 (`show_row_details`, V4.1) shows the whole result and reason.
+
+**BPM and key from the tags (v.8.10.0):** adding songs also reads the BPM and key their own tags hold (`tagging.read`, in the
+same background job). Until the app has its own result the row shows them dim, with "values from its tags" in Notes;
+Details always says what the tags hold. `tagging.parse_key` reads "Am", "F# minor", "8A", "08A" and Open Key "1m"; anything
+else is shown as it stands. They are not results: Copy, CSV and the mix bar do not use them.
+
+**Save to tags (v.8.10.0, `tagging.py` without Qt, `tag_window.py`):** for the selected songs with a result, else all shown.
+1. A job reads each song's tags again (`look`) and refuses songs that changed since the analysis (`memory.stamp`), cannot be
+   read, or are of a kind without a place for tags (.mkv).
+2. `TagWindow` shows what `plan` would write, live: key style, **Include unsure results** (off; a sure BPM is still written
+   beside an unsure key), **Replace a different BPM or key already in the tags** (off, with a line "BPM 120 → 128" per song),
+   how many songs hold exactly this already, and which cannot be saved. A choice nobody needs is hidden.
+3. `save_many` writes through `core.tagsave.save_song`: a copy in Tagged, the app's own file updated in place, or with **Save to
+   original** (asks first, default No) the file itself, its old version in the Recycle Bin. Its `check` compares the file's
+   stamp and the BPM and key in its tags with what the window showed, so nothing is replaced unseen. The BPM is the one
+   shown in the page's BPM range; M4A holds whole BPM only and the window says so.
+4. The results are remembered for the saved files (`Remembered.add` with the new stamp, also after Cancel). The row then stands
+   for the saved copy (`_Entry.path`; `source` keeps the added file, so neither is added twice), so saving again updates it.
+
+**Save playlist… (v.8.10.0, PRODUCT-6):** asks for a name and writes all songs shown, in the order shown (also those without a
+result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title and length come from the songs
+(`tagging.playlist_lines`), else the file name.
 
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot

@@ -446,6 +446,7 @@ class MainWindow(QMainWindow):
             self._connect_player()
         self._sound_started.connect(lambda: QTimer.singleShot(0, self.build_rest))
         self.bus.receiver = self.route_files
+        self.bus.offers = self.takes_files
         self.bus.play.connect(self.route_play)
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
         # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
@@ -673,6 +674,10 @@ class MainWindow(QMainWindow):
         widget = self.settings_page if tool_id == 'settings' else self.tool_widget(tool_id)
         if widget is not None:
             self.tabs.setCurrentWidget(widget)
+
+    def takes_files(self, target: str) -> bool:
+        """Whether files can be sent to this tool: it loaded, or its page is still to be built."""
+        return target in self._waiting or hasattr(self.tool_widgets.get(target), 'accept_files')
 
     def route_files(self, target: str, paths: list) -> str | None:
         """Hand files to a tool (the Bus's ``receiver``). Returns None when it took them, else the plain reason

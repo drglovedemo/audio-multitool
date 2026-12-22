@@ -122,8 +122,29 @@ NOTHING_USABLE = Plural('No se agregó nada: no se pudo usar {count} {what} (no 
                         'no se pueden leer).')
 NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni de video.'
 
+# ----- core.intake -----
+INTAKE_READING = 'Leyendo archivos…'
+INTAKE_CANCELLED = 'Se canceló la carga de archivos. No se agregó nada.'
+INTAKE_FAILED = 'Falló la carga de archivos: {reason} (Actividad → Detalles… tiene más).'
+INTAKE_UNKNOWN = 'problema desconocido'
+INTAKE_SKIPPED_TITLE = 'Archivos omitidos'
+INTAKE_SKIPPED = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
+INTAKE_MORE = '\n…y {count} más'
+
+# ----- core.sendto -----
+SEND_TO = 'Enviar a'
+SEND_TARGETS = {'analyzer': 'BPM y tonalidad', 'converter': 'Convertir', 'library': 'Biblioteca y etiquetas'}
+SEND_SENT = Plural('Se envió {count} archivo a {tool}.', 'Se enviaron {count} archivos a {tool}.')
+SEND_NOTHING = 'No hay nada que enviar.'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (no encontrado)'
+PLAYLIST_NAME = 'Lista'
+PLAYLIST_UNREADABLE = '{name} (no se pudo leer; quizá esté abierto en otro programa)'
+PLAYLIST_NOT_ONE = '{name} (no es una lista que esta app pueda leer)'
+PLAYLIST_EMPTY = '{name} (no tiene canciones)'
+PLAYLIST_MISSING = Plural('{name} ({count} canción no encontrada)', '{name} ({count} canciones no encontradas)')
+PLAYLIST_WEB = Plural('{name} ({count} dirección web)', '{name} ({count} direcciones web)')
 MEDIA_NOT_A_FILE = 'No es un archivo: {path}'
 MEDIA_EMPTY = '{name} está vacío (0 bytes).'
 MEDIA_NOT_MEDIA = 'No se pudo leer {name}: está dañado, incompleto o no es un archivo de audio ni de video.'
@@ -201,6 +222,9 @@ TAGS_GENRE_CODE = ('El género {value!r} no se puede guardar en este tipo de arc
                    'código y muestran {shown!r}. Escribe el género con palabras.')
 TAGS_COVER_TOO_BIG = ('Esta portada pesa {size} MB, y los archivos FLAC admiten portadas de hasta 16 MB. Elige una '
                       'imagen más pequeña.')
+TAGSAVE_GONE = '{name} ya no existe.'
+TAGSAVE_COVER = '{name}: falló la revisión de la portada (imágenes encontradas: {found}, esperadas: {expected}).'
+TAGSAVE_AUDIO = '{name}: el audio cambió al escribir las etiquetas, así que no se guardó nada.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'En cola', 'Running': 'En curso', 'Done': 'Listo', 'Failed': 'Falló',

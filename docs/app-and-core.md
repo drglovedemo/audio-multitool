@@ -521,7 +521,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
     `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
   - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
-    hashed for files that `is_own` (save_track uses it before `replace_own`).
+    hashed for files that `is_own` (`tagsave.save_song` uses it before the checks and again right before `replace_own`).
   - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
@@ -724,6 +724,16 @@ rows without changing which song a row represents. In the Player, each run of tr
   Vorbis/ASF (1 = explicit, 2 = clean). `EXPLICIT_VALUES =
   ('', 'Explicit', 'Clean')`.
 
+### `core/intake.py` (v.8.10.0): around adding files
+`not_added(job)` (cancelled, or failed with the reason) for the status line; `show_skipped(page, skipped)` names the files left
+out (40 at most, then "…and N more") in a box that nothing waits for. Convert and BPM & Key; Library still has its own.
+
+### `core/tagsave.py` (v.8.10.0): one song's edited tags saved with every check
+`save_song(path, changes, guard, …) → Saved`: works on a copy, compares the tags, covers and sound of that copy before and
+after, then publishes it: a new file in Tagged, the app's own file in place, or (`to_original=True`) the original through
+`OutputGuard.replace_original`. `check(before)` gets the tags as they are now and may raise to refuse the song. Used by
+Library & Tags (`logic.save_track`) and BPM & Key (`tagging.save_one`).
+
 ### `core/bus.py`
 `Bus.files(target, paths)` and `Bus.show_tool(target)` signals; `send(target, paths, show=True)`.
 **V4.2 (UX-20): a send can be refused.** `bus.receiver` (the window's `route_files`) hands the files over and returns None
@@ -737,6 +747,12 @@ button. It drops paths that no longer exist and **returns them**, so the tool ca
 now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
 (moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
 switching pages. Tools never import the Player; only the Bus connects them.
+
+### `core/sendto.py` (v.8.10.0): "Send to ▸" in the lists' right-click menus
+`add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`
+and without a tool that did not load: `bus.offers` = `window.takes_files`, which builds no waiting page) and calls
+`send(target)`. The page picks its files and answers with `send_files(bus, target, paths)`: the sentence for its status line
+(sent, the busy tool's answer, files not found). In BPM & Key (selected songs) and Convert (finished files of the selected rows).
 
 ### `core/widgets.py`
 `label(text, role, wrap)`, `heading`, `button(text, slot, role, tip)`, `panel`, `page(widget)`

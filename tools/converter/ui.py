@@ -10,7 +10,8 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import jobs, safety, theme
+from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
@@ -18,6 +19,8 @@ from core.folders import group_by_folder
 from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
+from core.intake import not_added, show_skipped
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
                           button, confirm, divider, fade_new_rows, footer, label, open_folder, page, set_role,
@@ -88,6 +91,8 @@ class ConverterTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
+        add_shortcut(self.table, 'Delete', self.remove_selected, what=texts.REMOVE_TIP).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)      # only while the list has the keyboard
         EmptyState(self.table, texts.EMPTY_HINT, 'file_audio')
         layout.addWidget(self.table, 1)
 
@@ -273,15 +278,28 @@ class ConverterTab(QWidget):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(texts.CAPABILITIES_TITLE)
-        dialog.resize(900, 700)
+        dialog.setMinimumSize(480, 320)
+        dialog.resize(760, 560)
+        box = QVBoxLayout(dialog)
+        box.setContentsMargins(20, 16, 20, 16)
+        box.setSpacing(12)
+        box.addWidget(label(texts.CAPABILITIES_NOTE, 'dim', wrap=True))
         text = QPlainTextEdit(logic.capabilities_text(self.engine))
         text.setReadOnly(True)
-        box = QVBoxLayout(dialog)
-        box.addWidget(text)
-        again = button(texts.RECHECK, lambda: (dialog.accept(), self.discover(refresh=True)), None,
-                       texts.CAPABILITIES_AGAIN_TIP)
-        box.addWidget(again, 0, Qt.AlignmentFlag.AlignRight)
-        dialog.exec()
+        text.setAccessibleName(texts.CAPABILITIES_TITLE)
+        text.setTabChangesFocus(True)
+        box.addWidget(text, 1)
+        foot = QHBoxLayout()
+        foot.addWidget(button(texts.RECHECK, lambda: (dialog.accept(), self.discover(refresh=True)), None,
+                              texts.CAPABILITIES_AGAIN_TIP, icon='refresh'))
+        foot.addStretch()
+        close = button(core_texts.CLOSE, dialog.reject)
+        close.setDefault(True)
+        foot.addWidget(close)
+        box.addLayout(foot)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
+        return dialog
 
     # ----- form -----
     @staticmethod
@@ -472,6 +490,7 @@ class ConverterTab(QWidget):
         self.job = self.ctx.jobs.submit(texts.JOB_INSPECT.format(count=len(paths)), 'Convert', work,
                                         on_done=self._loaded)
         self._set_busy(True)
+        self._say(core_texts.INTAKE_READING)
         return None
 
     def _say(self, text: str, error: bool = False):
@@ -481,6 +500,7 @@ class ConverterTab(QWidget):
     def _loaded(self, result):
         self._set_busy(False)
         if result is None:
+            self._say(not_added(self.job), error=self.job is not None and self.job.state != jobs.CANCELLED)
             return
         groups, skipped, already = result
         added = sum(len(found) for _folder, found in groups)
@@ -494,14 +514,20 @@ class ConverterTab(QWidget):
         self._set_enabled()
         self._say(intake_note(added, already, len(skipped)) + texts.IN_LIST.format(count=len(self.items)),
                   error=not added and bool(skipped))
-        if skipped:
-            QMessageBox.information(self, texts.SKIPPED_TITLE, '\n'.join(skipped[:40]))
+        show_skipped(self, skipped)
 
     @staticmethod
     def _stream_text(item):
-        stream = next((s for s in item.streams if s['index'] == item.stream_index), item.streams[0])
-        extra = texts.STREAM_MORE.format(count=len(item.streams) - 1) if len(item.streams) > 1 else ''
-        return logic.describe(stream) + extra
+        chosen = next((n for n, s in enumerate(item.streams, 1) if s['index'] == item.stream_index), 1)
+        several = len(item.streams) > 1
+        extra = texts.STREAM_MORE.format(count=len(item.streams) - 1) if several else ''
+        return logic.describe(item.streams[chosen - 1], chosen if several else None) + extra
+
+    @staticmethod
+    def _stream_names(item) -> list[str]:
+        """Each audio stream of a file for the choice above the format: with its number when there are several."""
+        several = len(item.streams) > 1
+        return [logic.describe(stream, number if several else None) for number, stream in enumerate(item.streams, 1)]
 
     def _selected_rows(self) -> list[int]:
         """Positions in ``items`` of the selected songs (a selected folder counts as all its songs)."""
@@ -522,8 +548,8 @@ class ConverterTab(QWidget):
             self.path_label.setText('')
             return
         self.path_label.setText(str(item.path))
-        for stream in item.streams:
-            self.stream_box.addItem(logic.describe(stream), stream['index'])
+        for name, stream in zip(self._stream_names(item), item.streams):
+            self.stream_box.addItem(name, stream['index'])
         self.stream_box.setCurrentIndex(max(0, self.stream_box.findData(item.stream_index)))
 
     def _stream_chosen(self, index):
@@ -534,6 +560,8 @@ class ConverterTab(QWidget):
             self._song(rows[0]).setText(1, self._stream_text(item))
 
     def remove_selected(self):
+        if self._busy:                              # the Delete key: the button is dimmed too
+            return
         gone = self.table.selected_payloads()
         self.table.remove_payloads(gone)
         ids = {id(item) for item in gone}
@@ -577,6 +605,7 @@ class ConverterTab(QWidget):
             queue = QAction(texts.ADD_TO_QUEUE, menu)
             queue.triggered.connect(lambda: self.play_outputs(False))
             menu.addAction(queue)
+            add_send_menu(menu, self.ctx.bus, 'converter', self.send_selected)
         if not isinstance(hit, GroupItem):
             add_details_action(menu, lambda: self.show_row_details(hit))
         if not menu.isEmpty():
@@ -603,6 +632,11 @@ class ConverterTab(QWidget):
             self._say(texts.NOTHING_TO_PLAY)
             return
         self._say(play_note(paths, self.ctx.bus.play_files(paths, now=now), now=now))
+
+    def send_selected(self, target: str):
+        """Hand the finished files of the selected rows to another tool."""
+        rows = [self.items[row] for row in self._selected_rows()]
+        self._say(send_files(self.ctx.bus, target, [item.output for item in rows if item.output]))
 
     def _reveal(self, song, _column=0):
         if isinstance(song, GroupItem):
