@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu,
                                QVBoxLayout, QWidget)
 
 from core import playlist, safety, theme
@@ -17,6 +17,7 @@ from core.folders import group_by_folder
 from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
+from core.intake import not_added, show_skipped
 from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
@@ -105,6 +106,11 @@ class AnalyzerTab(QWidget):
         self.relay.known.connect(self._show_known)
         self.relay.stamps.connect(self._keep_stamps)
         self.tag_saver = TagSaver(self)
+        self._late: set[int] = set()        # songs with news that is not in the list yet
+        self._refresh = QTimer(self)        # results are shown a few times a second, not one by one: each time the
+        self._refresh.setSingleShot(True)   # whole list is sorted again (CONV-10)
+        self._refresh.setInterval(250)
+        self._refresh.timeout.connect(self._show_late)
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
@@ -156,6 +162,8 @@ class AnalyzerTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
+        add_shortcut(self.table, 'Delete', self.remove_selected, what=texts.REMOVE_TIP).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)      # only while the list has the keyboard
         EmptyState(self.table, texts.EMPTY_HINT, 'analyzer')
         self.mix_bar = MixBar(self.table, self.shown_result, self._set_enabled)
         add_shortcut(self.table, MIX_KEYS, self.toggle_mix, shown_on=self.mix_bar.all_button)
@@ -362,11 +370,13 @@ class AnalyzerTab(QWidget):
         self.job = self.ctx.jobs.submit(texts.JOB_FIND.format(count=len(paths)), 'BPM & Key',
                                         work, on_done=self._loaded)
         self._set_busy(True)
+        self.status.setText(core_texts.INTAKE_READING)
         return None
 
     def _loaded(self, found):
         self._set_busy(False)
         if found is None:
+            self.status.setText(not_added(self.job))
             return
         fresh, skipped, folder_of, in_tags, already = found
         self.mix_bar.show_all()                 # so the added songs are seen
@@ -386,12 +396,11 @@ class AnalyzerTab(QWidget):
                 new_ids.append(entry_id)
         self.table.setSortingEnabled(True)
         self._set_enabled()
-        if skipped:
-            QMessageBox.information(self, texts.SKIPPED_TITLE, '\n'.join(skipped[:40]))
         if new_ids:
             self.analyze(new_ids)
         else:                   # nothing new: already in the list, nothing usable, or nothing found
             self.status.setText(intake_note(0, already, len(skipped), what='song'))
+        show_skipped(self, skipped)             # last, and without waiting: the analysis is running already (CROSS-3)
 
     # ----- analyzing -----
     def start(self):
@@ -465,11 +474,22 @@ class AnalyzerTab(QWidget):
         elif not isinstance(outcome, Cancelled):
             entry.error = str(outcome)
         self._queued.discard(entry_id)
-        self._refresh_rows({entry_id})
-        self._set_enabled()
+        self._late.add(entry_id)
+        if not self._busy:
+            self._show_late()
+        elif not self._refresh.isActive():
+            self._refresh.start()
+
+    def _show_late(self):
+        self._refresh.stop()
+        late, self._late = self._late, set()
+        if late:
+            self._refresh_rows(late)
+            self._set_enabled()
 
     def _analyzed(self, counts, total):
         self._set_busy(False)
+        self._show_late()
         queued, self._queued = self._queued, set()
         self._refresh_rows(queued)
         self.mix_bar.refresh()
@@ -511,10 +531,12 @@ class AnalyzerTab(QWidget):
 
     # ----- list actions -----
     def remove_selected(self):
+        if self._busy:                          # the Delete key: the button is dimmed too
+            return
         gone = [self.entries[i] for i in self._selected_ids()]
         if self.mix_bar.entry in gone:
             self.mix_bar.show_all()
-        self.table.remove_payloads(gone)
+        self.table.remove_and_go_on(gone)
         for entry in gone:
             del self.entries[entry.id]
         self.mix_bar.refresh()

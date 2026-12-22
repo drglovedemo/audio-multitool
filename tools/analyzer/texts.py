@@ -18,7 +18,7 @@ TOOL_NAME = 'BPM & Key'                 # as the busy note names it (the sidebar
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
 REMOVE = 'Remove'
-REMOVE_TIP = 'Take the selected songs off the list.'
+REMOVE_TIP = 'Take the selected songs off the list (Delete key). Nothing is deleted.'
 CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 RANGE_LABEL = 'BPM range'
@@ -95,7 +95,6 @@ ADD_FILES_TITLE = 'Add songs'
 AUDIO_FILTER = 'Audio and video files ({extensions});;All files (*.*)'
 ADD_FOLDER_TITLE = 'Add the songs in this folder (and subfolders)'
 JOB_FIND = Plural('Find songs in {count} item', 'Find songs in {count} items')
-SKIPPED_TITLE = 'Skipped'
 READING_OF = 'Reading {number} of {total}'
 
 # ----- analyzing -----

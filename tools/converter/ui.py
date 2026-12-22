@@ -10,7 +10,8 @@ from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
-from core import safety, theme
+from core import jobs, safety, theme
+from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
@@ -18,6 +19,7 @@ from core.folders import group_by_folder
 from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
+from core.intake import not_added, show_skipped
 from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
                           button, confirm, divider, fade_new_rows, footer, label, open_folder, page, set_role,
@@ -88,6 +90,8 @@ class ConverterTab(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
+        add_shortcut(self.table, 'Delete', self.remove_selected, what=texts.REMOVE_TIP).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)      # only while the list has the keyboard
         EmptyState(self.table, texts.EMPTY_HINT, 'file_audio')
         layout.addWidget(self.table, 1)
 
@@ -472,6 +476,7 @@ class ConverterTab(QWidget):
         self.job = self.ctx.jobs.submit(texts.JOB_INSPECT.format(count=len(paths)), 'Convert', work,
                                         on_done=self._loaded)
         self._set_busy(True)
+        self._say(core_texts.INTAKE_READING)
         return None
 
     def _say(self, text: str, error: bool = False):
@@ -481,6 +486,7 @@ class ConverterTab(QWidget):
     def _loaded(self, result):
         self._set_busy(False)
         if result is None:
+            self._say(not_added(self.job), error=self.job is not None and self.job.state != jobs.CANCELLED)
             return
         groups, skipped, already = result
         added = sum(len(found) for _folder, found in groups)
@@ -494,8 +500,7 @@ class ConverterTab(QWidget):
         self._set_enabled()
         self._say(intake_note(added, already, len(skipped)) + texts.IN_LIST.format(count=len(self.items)),
                   error=not added and bool(skipped))
-        if skipped:
-            QMessageBox.information(self, texts.SKIPPED_TITLE, '\n'.join(skipped[:40]))
+        show_skipped(self, skipped)
 
     @staticmethod
     def _stream_text(item):
@@ -534,8 +539,10 @@ class ConverterTab(QWidget):
             self._song(rows[0]).setText(1, self._stream_text(item))
 
     def remove_selected(self):
+        if self._busy:                              # the Delete key: the button is dimmed too
+            return
         gone = self.table.selected_payloads()
-        self.table.remove_payloads(gone)
+        self.table.remove_and_go_on(gone)
         ids = {id(item) for item in gone}
         self.items = [item for item in self.items if id(item) not in ids]
         self._set_enabled()

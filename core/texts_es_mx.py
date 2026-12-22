@@ -122,6 +122,15 @@ NOTHING_USABLE = Plural('No se agregó nada: no se pudo usar {count} {what} (no 
                         'no se pueden leer).')
 NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni de video.'
 
+# ----- core.intake -----
+INTAKE_READING = 'Leyendo archivos…'
+INTAKE_CANCELLED = 'Se canceló la carga de archivos. No se agregó nada.'
+INTAKE_FAILED = 'Falló la carga de archivos: {reason} (Actividad → Detalles… tiene más).'
+INTAKE_UNKNOWN = 'problema desconocido'
+INTAKE_SKIPPED_TITLE = 'Archivos omitidos'
+INTAKE_SKIPPED = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
+INTAKE_MORE = '\n…y {count} más'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (no encontrado)'
 PLAYLIST_NAME = 'Lista'

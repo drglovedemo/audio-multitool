@@ -12,7 +12,7 @@ DESCRIPTION = ('Encuentra el tempo (BPM) y la tonalidad de las canciones, con c�
 ADD_FILES = 'Agregar archivos…'
 ADD_FOLDER = 'Agregar carpeta…'
 REMOVE = 'Quitar'
-REMOVE_TIP = 'Quita de la lista las canciones seleccionadas.'
+REMOVE_TIP = 'Quita de la lista las canciones seleccionadas (tecla Supr). No se borra nada.'
 CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 RANGE_LABEL = 'Rango de BPM'
@@ -92,7 +92,6 @@ ADD_FILES_TITLE = 'Agregar canciones'
 AUDIO_FILTER = 'Archivos de audio y video ({extensions});;Todos los archivos (*.*)'
 ADD_FOLDER_TITLE = 'Agregar las canciones de esta carpeta (y sus subcarpetas)'
 JOB_FIND = Plural('Buscar canciones en {count} elemento', 'Buscar canciones en {count} elementos')
-SKIPPED_TITLE = 'Omitidos'
 READING_OF = 'Leyendo {number} de {total}'
 
 # ----- analyzing -----

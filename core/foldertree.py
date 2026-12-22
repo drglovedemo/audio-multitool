@@ -9,7 +9,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
 
@@ -209,6 +209,27 @@ class FolderTree(QTreeWidget):
                     if self._by_folder.get(group.folder) is group:
                         del self._by_folder[group.folder]
                 group = parent
+
+    def remove_and_go_on(self, payloads):
+        """Remove these songs and select the next one (in the same folder row if possible), so Delete, Delete, Delete
+        works (v.8.10.0). A folder row is only made the keyboard's place, not selected: after removing one song, the
+        next Delete must not take a whole folder."""
+        doomed = {id(payload) for payload in payloads}
+        songs = [song for song in self.songs() if not song.isHidden() or id(song.payload) in doomed]
+        last = max((i for i, song in enumerate(songs) if id(song.payload) in doomed), default=None)
+        if last is None:
+            return
+        folder = songs[last].parent()
+        left = [song for song in [*songs[last + 1:], *reversed(songs[:last])] if id(song.payload) not in doomed]
+        goes_on = next((song for song in left if song.parent() is folder), left[0] if left else None)
+        self.remove_payloads(payloads)
+        if goes_on is None:
+            return
+        row, above = goes_on, goes_on.parent()
+        while above is not None:                    # inside a closed folder row: that row
+            row, above = row if above.isExpanded() else above, above.parent()
+        flags = QItemSelectionModel.SelectionFlag
+        self.setCurrentItem(row, 0, flags.Clear if isinstance(row, GroupItem) else flags.ClearAndSelect | flags.Rows)
 
     def clear_all(self):
         self.clear()

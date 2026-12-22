@@ -21,7 +21,7 @@ TOOL_NAME = 'Convert'                   # as the busy note names it (the sidebar
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
 REMOVE = 'Remove'
-REMOVE_TIP = 'Take the selected files off the list.'
+REMOVE_TIP = 'Take the selected files off the list (Delete key). Nothing is deleted.'
 CLEAR = 'Clear'
 CLEAR_TIP = 'Empty the list. Nothing is deleted.'
 CAPABILITIES = 'Capabilities'
@@ -129,7 +129,6 @@ JOB_INSPECT = Plural('Inspect {count} item', 'Inspect {count} items')
 INSPECTED = 'Inspected {done} of {total}'
 ADDED_FILES = Plural('Added {count} file', 'Added {count} files')
 IN_LIST = ' {count} in the list.'
-SKIPPED_TITLE = 'Skipped files'
 NO_AUDIO = '{name} has no audio stream.'
 SKIP_NOT_FOUND = '{name} (not found)'
 

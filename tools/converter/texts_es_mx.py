@@ -12,7 +12,7 @@ DESCRIPTION = ('Convierte audio (o el audio de un video) a MP3, AAC, FLAC, WAV, 
 ADD_FILES = 'Agregar archivos…'
 ADD_FOLDER = 'Agregar carpeta…'
 REMOVE = 'Quitar'
-REMOVE_TIP = 'Quita de la lista los archivos seleccionados.'
+REMOVE_TIP = 'Quita de la lista los archivos seleccionados (tecla Supr). No se borra nada.'
 CLEAR = 'Vaciar'
 CLEAR_TIP = 'Vacía la lista. No se borra nada.'
 CAPABILITIES = 'Capacidades'
@@ -124,7 +124,6 @@ JOB_INSPECT = Plural('Revisar {count} elemento', 'Revisar {count} elementos')
 INSPECTED = 'Revisados {done} de {total}'
 ADDED_FILES = Plural('Se agregó {count} archivo', 'Se agregaron {count} archivos')
 IN_LIST = ' {count} en la lista.'
-SKIPPED_TITLE = 'Archivos omitidos'
 NO_AUDIO = '{name} no tiene flujo de audio.'
 SKIP_NOT_FOUND = '{name} (no encontrado)'
 

@@ -123,6 +123,15 @@ NOTHING_USABLE = Plural('Nothing was added: {count} {what} could not be used (no
                         'Nothing was added: {count} {what} could not be used (not audio or video, or unreadable).')
 NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
+# ----- core.intake: when adding files brings nothing, or leaves some out -----
+INTAKE_READING = 'Reading files…'
+INTAKE_CANCELLED = 'Adding files was cancelled. Nothing was added.'
+INTAKE_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
+INTAKE_UNKNOWN = 'unknown problem'
+INTAKE_SKIPPED_TITLE = 'Skipped files'
+INTAKE_SKIPPED = Plural('Skipped {count} file:\n\n{listing}', 'Skipped {count} files:\n\n{listing}')
+INTAKE_MORE = '\n…and {count} more'
+
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
 PLAYLIST_NAME = 'Playlist'
