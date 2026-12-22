@@ -47,6 +47,11 @@ class _Relay(QObject):
     url_done = Signal(int, object)        # url index, Result
 
 
+def fetch(request: logic.Request | logic.Album, guard, **kw) -> logic.Result:
+    """Download what was asked for: a link, or an album."""
+    return (logic.download_album if isinstance(request, logic.Album) else logic.download)(request, guard, **kw)
+
+
 class LinkBox(QPlainTextEdit):
     """The link box with Paste inside its top-right corner; the links wrap before they reach it."""
 
@@ -95,7 +100,7 @@ class DownloaderTab(QWidget):
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
         self.skipped_links: set[int] = set()              # links with songs skipped (history, or file already there)
         self.failed_links: set[int] = set()               # links with songs that failed
-        self.requests: dict[int, logic.Request] = {}      # link index -> what was asked for (the "again" buttons reuse it)
+        self.requests: dict[int, logic.Request | logic.Album] = {}      # link index -> what was asked for (the "again" buttons reuse it)
         self.results: dict[int, logic.Result] = {}        # link index -> how it went (which songs to leave out)
         self.artwork_count = 0
         # The run in progress (or the last one): its links and what came of them, for the summary line.
@@ -303,8 +308,7 @@ class DownloaderTab(QWidget):
                 return
             requests.append(logic.Request(url, mode, self.rule.currentData(), playlist))
         self.urls.clear()
-        self._run(urls, requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
-                  texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING)
+        self._run(urls, requests, fetch, texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING)
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):
@@ -313,9 +317,12 @@ class DownloaderTab(QWidget):
         self._again([index], lambda i: logic.again(self.requests[i]), texts.AGAIN_DOWNLOAD, texts.AGAIN_DOWNLOAD_MSG)
 
     def retry_failed(self):
-        """Every link with failed songs, as first asked for; the songs that worked are left out."""
-        self._again(sorted(self.failed_links), lambda i: logic.retry(self.requests[i], self.results[i]),
-                    texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG)
+        """Every link (and album) with failed songs, as first asked for; the songs that worked are left out."""
+        self._again(sorted(self.failed_links), self._retry_of, texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG)
+
+    def _retry_of(self, index: int) -> logic.Request | logic.Album:
+        request, result = self.requests[index], self.results[index]
+        return logic.retry_album(request, result) if isinstance(request, logic.Album) else logic.retry(request, result)
 
     def force_download(self):
         """Every link with skipped songs, as first asked for, downloading them anyway (new copies if still there);
@@ -334,13 +341,13 @@ class DownloaderTab(QWidget):
         for index in indexes:                               # they are being fetched now
             self.skipped_links.discard(index)
             self.failed_links.discard(index)
-        self._run([r.url for r in requests], requests, lambda request, guard, **kw: logic.download(request, guard, **kw),
+        self._run([r.name if isinstance(r, logic.Album) else r.url for r in requests], requests, fetch,
                   texts.JOB_AGAIN.format(title=title, count=len(requests)), message)
 
     def _update_force_button(self, busy: bool):
         """Retry failed / Download skipped again: shown only when there is something to do, with how many songs;
         greyed out while downloads are running."""
-        failed = sum(len(self.results[i].errors) for i in self.failed_links if i in self.results)
+        failed = sum(len(self.results[i].missing or self.results[i].errors) for i in self.failed_links if i in self.results)
         skipped = sum(self.results[i].skipped for i in self.skipped_links if i in self.results)
         self.retry_button.setText(texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED)
         self.force_button.setText(texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE)
@@ -348,6 +355,13 @@ class DownloaderTab(QWidget):
         self.force_button.setVisible(bool(self.skipped_links))
         self.retry_button.setEnabled(not busy)
         self.force_button.setEnabled(not busy)
+
+    def _add_retry(self, menu: QMenu, index: int):
+        if index in self.failed_links:
+            retry = QAction(texts.MENU_RETRY_FAILED, menu)
+            retry.triggered.connect(lambda: self._again([index], self._retry_of, texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG))
+            retry.setEnabled(not (self.job is not None and self.job.active))
+            menu.addAction(retry)
 
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
@@ -362,6 +376,8 @@ class DownloaderTab(QWidget):
                     action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                     menu.addAction(action)
                 menu.addSeparator()
+            if index is not None:                       # an album with songs that failed
+                self._add_retry(menu, index)
             add_details_action(menu, lambda: self.show_row_details(row))
             menu.exec(self.table.viewport().mapToGlobal(point))
             return
@@ -373,12 +389,7 @@ class DownloaderTab(QWidget):
                 menu.addAction(action)
             menu.addSeparator()
         busy = self.job is not None and self.job.active
-        if index in self.failed_links:
-            retry = QAction(texts.MENU_RETRY_FAILED, menu)
-            retry.triggered.connect(lambda: self._again([index], lambda i: logic.retry(self.requests[i], self.results[i]),
-                                                        texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG))
-            retry.setEnabled(not busy)
-            menu.addAction(retry)
+        self._add_retry(menu, index)
         again = QAction(texts.MENU_DOWNLOAD_AGAIN, menu)
         again.triggered.connect(lambda: self.download_again(index))
         again.setEnabled(not busy and index in self.requests)
@@ -462,9 +473,8 @@ class DownloaderTab(QWidget):
             return
         album = dialog.album()
         self.urls.clear()
-        self._run([album.name], [album], lambda album, guard, **kw: logic.download_album(album, guard, **kw),
-                  texts.JOB_ALBUM.format(name=album.name, count=len(album.tracks)),
-                  texts.MSG_ALBUM.format(name=album.name), kind='album')
+        self._run([album.name], [album], fetch, texts.JOB_ALBUM.format(name=album.name, count=len(album.tracks)),
+                  texts.MSG_ALBUM.format(name=album.name))
 
     def start_artwork(self) -> bool:
         """Get the artwork of the links in the artwork window; True when it started (the window then closes)."""
@@ -549,7 +559,7 @@ class DownloaderTab(QWidget):
         """Run one job that handles each request in turn, showing progress in the table."""
         base = len(self.batch_urls)
         self.batch_urls.extend(urls)
-        self.batch_kinds.extend([kind] * len(urls))
+        self.batch_kinds.extend('album' if isinstance(request, logic.Album) else kind for request in requests)
         if kind == 'download':
             for offset, request in enumerate(requests):
                 self.requests[base + offset] = request
@@ -766,7 +776,7 @@ class DownloaderTab(QWidget):
                 self.skipped_links.add(index)
         if result.errors:
             parts.append(texts.RESULT_FAILED.format(count=len(result.errors)))
-            if result.kind == 'download' and index in self.requests:
+            if (result.kind == 'download' or result.missing) and index in self.requests:
                 self.failed_links.add(index)
         if row is not None:
             status = self.table.item(row, 1)

@@ -56,6 +56,10 @@ be saved has failed (`NOT_SAVED`), never "Done". **The history** works on a copy
 exists. Price: when the history is missing, songs already in the folder are downloaded once more, then dropped and
 remembered. **Albums** use the same path (without the history); a reused album folder keeps its songs untouched, and a track
 that is there already under its number is not even downloaded (`_in_album`). Only files saved by this run get album tags.
+**Album retry (v.8.10.0):** `Result.missing` holds the numbers of the tracks that did not make it; Retry failed (button and
+right-click) runs `retry_album(album, result)`: the same album with `Album.only`, so numbers and total stay. The page keeps the
+`Album` in `requests` like a `Request`; `ui.fetch` runs either. Cancel still tags the songs that were finished (tagging never
+gets the cancel token). A retry reads the album artist from the whole folder, but does not change the songs already there.
 Tests: `test_publish.py`.
 
 **`logic.py`:**

@@ -435,7 +435,8 @@ class Result:
     errors: list[str] = field(default_factory=list)
     already: int = 0                    # a retry: songs left out because the earlier run had finished them
     exit_code: int = 0
-    kind: str = 'download'              # 'download' or 'artwork'
+    kind: str = 'download'              # 'download', 'artwork' or 'album'
+    missing: list[int] = field(default_factory=list)    # an album: the numbers of the tracks that did not make it
 
 
 def human_bytes(value) -> str:
@@ -949,6 +950,12 @@ class Album:
     tracks: list[AlbumTrack]            # in album order
     audio_rule: str = 'm4a_else_mp3'
     cover: bytes | None = None          # embedded in every song; None keeps each song's own artwork
+    only: tuple[int, ...] = ()          # a retry: just the tracks with these numbers; () = all
+
+
+def retry_album(album: Album, result: Result) -> Album:
+    """Retry failed for an album: the same album, but only the tracks that did not make it, with their own numbers."""
+    return dataclasses.replace(album, only=tuple(result.missing))
 
 
 def title_from_link(url: str) -> str:
@@ -1110,7 +1117,8 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
     album artist, and the album cover if one was chosen.
 
     Tracks are always downloaded (the download history is not used, so an album is never left
-    with holes), but files already in the album folder are never replaced.
+    with holes), but files already in the album folder are never replaced. After Cancel the songs that were finished
+    still get their album tags.
     """
     name = album.name.strip()
     if not name:
@@ -1125,10 +1133,15 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
     total = len(album.tracks)
     width = max(2, len(str(total)))
 
-    def fetch(number, track):
-        position = number + 1
+    wanted = [(number, track) for number, track in enumerate(album.tracks, 1) if not album.only or number in album.only]
+    saved: dict[int, list] = {}                 # track number -> [(path, item)], also of a download that was cancelled
+
+    def fetch(_index, numbered):
+        position, track = numbered
 
         def update(item):
+            if item.status == texts.STATUS_DONE and item.file:
+                saved.setdefault(position, []).append((Path(item.file), item))
             item.playlist_index, item.n_entries = position, total
             item.title = item.title or track.title
             if item.status == texts.STATUS_DONE:
@@ -1144,28 +1157,30 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
                           template=prefix + ALBUM_FILE, thumbnail=cover is None)
         return download(request, guard, on_update=update, log=log, cancel=cancel)
 
-    outcomes = parallel.run_all(fetch, album.tracks, workers=parallel.download_workers(), cancel=cancel)
-    if cancel is not None:
-        cancel.check()
+    outcomes = parallel.run_all(fetch, wanted, workers=parallel.download_workers(), cancel=cancel)
     songs = []                                  # (track number, path, item, link), in album order
-    for number, (track, outcome) in enumerate(zip(album.tracks, outcomes)):
+    for (number, track), outcome in zip(wanted, outcomes):
+        songs += [(number, path, item, track.url) for path, item in saved.get(number, []) if path.is_file()]
         if isinstance(outcome, Result):
             result.items.extend(outcome.items)
-            result.errors.extend(f'{number + 1}. {track.title}: {e}' for e in outcome.errors)
+            result.errors.extend(f'{number}. {track.title}: {e}' for e in outcome.errors)
             result.skipped += outcome.skipped
-            for path in outcome.files:
-                if path.is_file():
-                    item = next((i for i in outcome.items if i.file and Path(i.file) == path), None)
-                    songs.append((number + 1, path, item, track.url))
-        else:
+            if not outcome.files and not outcome.skipped:
+                result.missing.append(number)
+        elif cancel is None or not cancel.cancelled:
             item = Item(title=track.title, status=texts.STATUS_FAILED, error=str(outcome), progress=0.0,
-                        playlist_index=number + 1, n_entries=total)
+                        playlist_index=number, n_entries=total)
             result.items.append(item)
-            result.errors.append(f'{number + 1}. {track.title}: {outcome}')
+            result.errors.append(f'{number}. {track.title}: {outcome}')
+            result.missing.append(number)
             on_update(item)
 
     artists = set()
-    for _, path, _, _ in songs:
+    whole = [path for _, path, _, _ in songs]
+    if album.only and songs:                    # a retry: the album artist is that of the whole album
+        others = tuple(f'{number:0{width}d} - ' for number in range(1, total + 1) if number not in album.only)
+        whole += [path for path in album_folder.iterdir() if path.name.startswith(others)]
+    for path in whole:
         try:
             artists.add(tags.read_tags(path).fields['artist'].strip())
         except MultitoolError:
@@ -1182,9 +1197,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
         if album_artist:
             changes['album_artist'] = album_artist
         try:
-            tag_album_file(path, guard, changes, cover, source=link, cancel=cancel)
-        except Cancelled:
-            raise
+            tag_album_file(path, guard, changes, cover, source=link)
         except MultitoolError as error:
             log(f'{path.name}: album tags not written: {error}')
             result.errors.append(texts.ALBUM_TAGS_FAILED_ERROR.format(position=position, name=path.name, error=error))
@@ -1197,7 +1210,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             item.status, item.progress = texts.STATUS_DONE, 100.0
             on_update(item)
 
-    parallel.run_all(tag, songs, workers=parallel.file_workers(), cancel=cancel)
+    parallel.run_all(tag, songs, workers=parallel.file_workers())       # Cancel never leaves a song half an album's
     if cancel is not None:
         cancel.check()
     result.files = [path for _, path, _, _ in songs]

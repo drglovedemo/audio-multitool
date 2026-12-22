@@ -92,9 +92,9 @@ class Publisher:
         if _names(link, ident) and from_link(there, link, self.guard):
             return True
         try:
-            if self.audio:
-                return media.audio_fingerprint(there) == media.audio_fingerprint(new)
-            return there.stat().st_size == new.stat().st_size and safety.file_sha256(there) == safety.file_sha256(new)
+            if there.stat().st_size == new.stat().st_size and safety.file_sha256(there) == safety.file_sha256(new):
+                return True
+            return self.audio and media.audio_fingerprint(there) == media.audio_fingerprint(new)
         except Exception:       # a damaged or strange file with that name: not this song, whatever reading it raised
             return False
 

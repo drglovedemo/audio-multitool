@@ -206,6 +206,46 @@ def test_album_cancel(guard, fake_site):
     assert not list((guard.root / 'Albums' / 'My Album').glob('*.m4a'))
 
 
+def test_cancel_still_tags_the_finished_songs(guard, fake_site, monkeypatch):
+    """v.8.10.0: they stay in the album folder, so they carry the album's name, number and cover."""
+    token = CancelToken()
+    real = logic.download
+
+    def cancels_after_the_first(request, guard, **kw):
+        if request.url.endswith('/b'):
+            token.cancel()
+            raise Cancelled()
+        return real(request, guard, **kw)
+
+    monkeypatch.setattr(logic, 'download', cancels_after_the_first)
+    monkeypatch.setattr(logic.parallel, 'download_workers', lambda: 1)
+    updates = []
+    with pytest.raises(Cancelled):
+        logic.download_album(album('a', 'b', 'c'), guard, cancel=token, on_update=lambda i: updates.append((i.title, i.status)))
+    song, = (guard.root / 'Albums' / 'My Album').glob('*.m4a')
+    fields = tags.read_tags(song).fields
+    assert (fields['album'], fields['track'], fields['album_artist']) == ('My Album', '1/3', 'Fixture Artist')
+    assert updates[-1] == ('a', 'Done') and not [u for u in updates if u[1] == 'Failed']
+
+
+def test_an_album_retry_gets_only_the_missing_tracks_with_their_own_numbers(guard, fake_site):
+    artists, calls = fake_site
+    artists.update({'one': 'Band A', 'three': 'Band A', 'fail-me': 'Band B'})
+    first = album('one', 'fail-me', 'three')
+    result = logic.download_album(first, guard)
+    assert result.missing == [2]
+    before = snapshot(result.files[0].parent)
+    again = logic.retry_album(first, result)
+    calls.clear()
+    again.tracks[1].url = 'https://site/two'                    # the site works again
+    artists['two'] = 'Band B'
+    second = logic.download_album(again, guard)
+    assert [p.name for p in second.files] == ['02 - Band B - two.m4a'] and second.missing == [] and len(calls) == 1
+    fields = tags.read_tags(second.files[0]).fields
+    assert fields['track'] == '2/3' and fields['album_artist'] == 'Various Artists'     # that of the whole album
+    assert before.items() <= snapshot(result.files[0].parent).items()                   # the others: untouched
+
+
 def test_source_files_untouched(guard, fake_site, sources, fixture_dir):
     before = snapshot(sources)
     logic.download_album(album('a', 'b-mp3', cover=(fixture_dir / 'blue.png').read_bytes()), guard)
@@ -297,6 +337,28 @@ def test_album_button_runs_the_album(qtbot, tab, monkeypatch):
     assert tab.table.item(0, 0).text() == 'Soulhack' and tab.table.item(0, 1).text() == '1 downloaded'
     assert tab.table.item(0, 5).text() == str(Path('Albums', 'Soulhack'))     # the system's own separator
     assert len(tab.result_paths()[0]) == 1 and tab.send_button.isEnabled()
+
+
+@pytest.mark.gui
+def test_retry_failed_works_for_an_album(qtbot, tab, monkeypatch):
+    asked = []
+
+    def fake_album(album, guard, on_update, log, cancel):
+        asked.append(album)
+        if album.only:
+            return logic.Result(album.name, files=[Path(__file__)], kind='album')
+        return logic.Result(album.name, errors=['2. two: Unavailable', '1. one: album tags'], missing=[2], kind='album')
+
+    monkeypatch.setattr(logic, 'download_album', fake_album)
+    from tools.downloader import ui
+    made = logic.Album('Soulhack', [logic.AlbumTrack(f'https://x/{n}', n) for n in ('one', 'two')])
+    tab._run(['Soulhack'], [made], ui.fetch, 'Album', '')
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert not tab.retry_button.isHidden() and tab.retry_button.text() == 'Retry failed (1)'
+    tab.retry_failed()
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert asked[1].only == (2,) and asked[1].tracks == made.tracks and tab.retry_button.isHidden()
+    assert tab.table.item(tab.url_rows[1], 0).text() == 'Soulhack'
 
 
 @pytest.mark.gui
