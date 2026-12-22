@@ -169,7 +169,7 @@ class PlayerTab(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
         layout.setSpacing(12)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
