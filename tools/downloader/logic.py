@@ -210,6 +210,14 @@ def retry(request: Request, result: Result) -> Request:
     return again(request, done=(*request.done, *finished_songs(result)))
 
 
+def proceed(request: Request | Album, result: Result) -> Request | Album:
+    """Continue after Cancel: the same request, without the songs that are finished. Unlike ``retry`` it goes on
+    skipping songs downloaded before, because the owner never asked for those again."""
+    if isinstance(request, Album):
+        return retry_album(request, result) if result.missing else request
+    return dataclasses.replace(request, done=tuple(dict.fromkeys((*request.done, *finished_songs(result)))))
+
+
 def again(request: Request, done=()) -> Request:
     """The same request (link, audio/video, format, playlist choice) for an "again" button: it ignores the download
     history and never skips a song whose file is still there (a new copy is saved). ``done``: songs to leave out."""
@@ -441,6 +449,15 @@ class Item:
     archive_id: str = ''                # how yt-dlp's archive names it ("youtube dQw4w9WgXcQ"); '' if not known
 
 
+class Stopped(Cancelled):
+    """Cancelled, with what was finished until then (``result``): those songs are saved and stay."""
+
+    def __init__(self, result: Result):
+        super().__init__()
+        result.cancelled = True
+        self.result = result
+
+
 @dataclass
 class Result:
     url: str
@@ -452,6 +469,7 @@ class Result:
     exit_code: int = 0
     kind: str = 'download'              # 'download', 'artwork' or 'album'
     missing: list[int] = field(default_factory=list)    # an album: the numbers of the tracks that did not make it
+    cancelled: bool = False             # stopped before its end (``Stopped``)
 
 
 def human_bytes(value) -> str:
@@ -479,12 +497,11 @@ def human_eta(seconds) -> str:
 class OutputParser:
     """Turns yt-dlp's output lines into Item updates. ``on_update(item)`` is called after every change."""
 
-    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, retry: bool = False,
-                 save=None):
+    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, done=(), save=None):
         self.result = result
         self.on_update = on_update
         self.log = log
-        self.retry = retry          # the archive is a retry's list of finished songs, not the download history
+        self.done = {name.split(' ', 1)[-1] for name in done}       # ids of songs an earlier run finished (Request.done)
         self.save = save            # save(item, path): puts a finished song into the real folder, or says why not
         self.current: Item | None = None
 
@@ -543,7 +560,7 @@ class OutputParser:
             self.current = None
         else:
             skip = _ARCHIVE_SKIP.search(line)
-            if skip and self.retry:             # left out on purpose: it was finished by the run being retried
+            if skip and skip[1] in self.done:   # left out on purpose: finished by the run being retried or continued
                 self.result.already += 1
                 self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
                                               status=texts.STATUS_DONE_EARLIER))
@@ -633,6 +650,11 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
         result = Result(request.url)
         problem = None
         for outcome in outcomes:
+            if outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
+                problem = Stopped(result)
+                outcome = getattr(outcome, 'result', None)      # what this part finished before that
+            if outcome is None:
+                continue
             if isinstance(outcome, Result):
                 result.items += outcome.items
                 result.files += outcome.files
@@ -640,8 +662,6 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
                 result.skipped += outcome.skipped
                 result.already += outcome.already
                 result.exit_code = result.exit_code or outcome.exit_code
-            elif outcome is parallel.NOT_RUN or isinstance(outcome, Cancelled):
-                problem = Cancelled()       # every finished file is recorded already (each part does it)
             elif problem is None:
                 problem = outcome
         if problem is not None:
@@ -657,20 +677,17 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
 
 def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, home: Path, archive: Path,
                    items: str | None, on_update, log, cancel) -> Result:
-    """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder."""
+    """One yt-dlp run: the whole link, or one part of a playlist (``items``). Each run has its own temp folder.
+    Raises ``Stopped`` when cancelled."""
     result = Result(request.url)
-    retry = bool(request.done) and not request.use_history
 
     with guard.workspace(subfolder) as temp:
         fresh = temp / 'finished'
         fresh.mkdir()
-        if retry:
-            known = temp / 'finished-before.txt'
-            known.write_bytes(''.join(f'{line}\n' for line in request.done).encode())
-        else:
-            known = temp / 'history.txt'
-            if request.use_history:
-                copy_history(archive, known)
+        known = temp / ('history.txt' if request.use_history else 'finished-before.txt')
+        if request.use_history:
+            copy_history(archive, known)
+        add_to_history(known, request.done)
         publisher = Publisher(guard, fresh, home, request.url, audio=request.mode == 'audio',
                               always_new=request.new_copy, log=log)
 
@@ -698,11 +715,14 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
                 except OSError as error:
                     log(f'Not added to the download history: {explain(error) or error}')
 
-        parser = OutputParser(result, on_update, log, retry=retry, save=save)
+        parser = OutputParser(result, on_update, log, done=request.done, save=save)
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
-        with SLOTS.use(cancel):
-            result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+        try:
+            with SLOTS.use(cancel):
+                result.exit_code = proc.stream(args, on_stdout=parser.stdout, on_stderr=parser.stderr, cancel=cancel)
+        except Cancelled:
+            raise Stopped(result) from None
     return result
 
 
@@ -915,10 +935,12 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
     try:
         result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
         save_finished(limit=0)
+        if cancel is not None:
+            cancel.check()
+    except Cancelled:
+        raise Stopped(result) from None
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    if cancel is not None:
-        cancel.check()
     result.errors.extend(parser_errors)
     if result.exit_code and not result.errors and not result.files:
         result.errors.append(texts.EXIT_CODE.format(code=result.exit_code))
@@ -1188,7 +1210,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
 
     Tracks are always downloaded (the download history is not used, so an album is never left
     with holes), but files already in the album folder are never replaced. After Cancel the songs that were finished
-    still get their album tags.
+    still get their album tags, and ``Stopped`` says which tracks are missing.
     """
     name = album.name.strip()
     if not name:
@@ -1237,7 +1259,11 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             result.skipped += outcome.skipped
             if not outcome.files and not outcome.skipped:
                 result.missing.append(number)
-        elif cancel is None or not cancel.cancelled:
+        elif cancel is not None and cancel.cancelled:
+            result.items.extend(outcome.result.items if isinstance(outcome, Stopped) else ())
+            if number not in saved:
+                result.missing.append(number)
+        else:
             item = Item(title=track.title, status=texts.STATUS_FAILED, error=str(outcome), progress=0.0,
                         playlist_index=number, n_entries=total)
             result.items.append(item)
@@ -1281,7 +1307,7 @@ def download_album(album: Album, guard: safety.OutputGuard, *, on_update=lambda 
             on_update(item)
 
     parallel.run_all(tag, songs, workers=parallel.file_workers())       # Cancel never leaves a song half an album's
-    if cancel is not None:
-        cancel.check()
     result.files = [path for _, path, _, _ in songs]
+    if cancel is not None and cancel.cancelled:
+        raise Stopped(result)
     return result

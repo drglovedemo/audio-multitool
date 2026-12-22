@@ -70,6 +70,10 @@ RETRY_FAILED = 'Retry failed'
 RETRY_FAILED_N = 'Retry failed ({count})'
 RETRY_FAILED_TIP = ('Try the songs that failed again, as they were first asked for (audio or video, format, whole '
                     'playlist or one video). Songs that worked are not downloaded twice.')
+CONTINUE = 'Continue cancelled'
+CONTINUE_N = 'Continue cancelled ({count})'
+CONTINUE_TIP = ('Go on with the links that Cancel stopped, as they were first asked for. Songs that were already saved are '
+                'not downloaded again.')
 FORCE = 'Download skipped again'
 FORCE_N = 'Download skipped again ({count})'
 FORCE_TIP = ('Download the songs that were skipped because they were downloaded before. If the old file is still '
@@ -81,6 +85,7 @@ CLEAR_LIST_TIP = 'Empty the list. Nothing is deleted.'
 MENU_PLAY = 'Play'
 MENU_ADD_TO_QUEUE = 'Add to queue'
 MENU_RETRY_FAILED = 'Retry failed songs'
+MENU_CONTINUE = 'Continue this link'
 MENU_DOWNLOAD_AGAIN = 'Download again (even if downloaded before)'
 MENU_COPY_LINK = 'Copy link'
 DETAILS_TITLE = 'Download details'
@@ -118,6 +123,7 @@ AGAIN_DOWNLOAD = 'Download again'
 AGAIN_DOWNLOAD_MSG = 'Downloading again…'
 AGAIN_RETRY_MSG = 'Trying the failed songs again…'
 AGAIN_FORCE_MSG = 'Downloading the skipped songs…'
+AGAIN_CONTINUE_MSG = 'Going on with the cancelled links…'
 JOB_ALBUM = Plural('Album “{name}” ({count} track)', 'Album “{name}” ({count} tracks)')
 MSG_ALBUM = 'Downloading the album “{name}”…'
 JOB_ARTWORK = Plural('Artwork for {count} link', 'Artwork for {count} links')
@@ -159,6 +165,7 @@ RESULT_EARLIER_RUN = Plural('{count} done in the earlier run', '{count} done in 
 RESULT_DUPLICATE = Plural('{count} duplicate', '{count} duplicate')
 RESULT_DOWNLOADED_BEFORE = Plural('{count} downloaded before', '{count} downloaded before')
 RESULT_FAILED = Plural('{count} failed', '{count} failed')
+RESULT_CANCELLED = '{saved}, then cancelled'                     # {saved} is one of the above
 
 # ----- the summary line under the list -----
 SUMMARY_ARTWORK_SAVED = Plural('{count} artwork image saved', '{count} artwork images saved')

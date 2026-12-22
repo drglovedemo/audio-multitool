@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
 from core import motion, parallel, safety, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
-from core.errors import MultitoolError, explain
+from core.errors import Cancelled, MultitoolError, explain
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
@@ -100,6 +100,7 @@ class DownloaderTab(QWidget):
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
         self.skipped_links: set[int] = set()              # links with songs skipped (history, or file already there)
         self.failed_links: set[int] = set()               # links with songs that failed
+        self.unfinished_links: set[int] = set()           # links that Cancel stopped, or that never started: Continue
         self.requests: dict[int, logic.Request | logic.Album] = {}      # link index -> what was asked for (the "again" buttons reuse it)
         self.results: dict[int, logic.Result] = {}        # link index -> how it went (which songs to leave out)
         self.artwork_count = 0
@@ -226,6 +227,10 @@ class DownloaderTab(QWidget):
         self.retry_button = button(texts.RETRY_FAILED, self.retry_failed, None, texts.RETRY_FAILED_TIP, icon='refresh')
         self.retry_button.setVisible(False)
         bottom.addWidget(self.retry_button)
+        self.continue_button = button(texts.CONTINUE, self.continue_cancelled, None, texts.CONTINUE_TIP,
+                                      icon='downloader')
+        self.continue_button.setVisible(False)
+        bottom.addWidget(self.continue_button)
         self.force_button = button(texts.FORCE, self.force_download, None, texts.FORCE_TIP, icon='downloader')
         self.force_button.setVisible(False)
         bottom.addWidget(self.force_button)
@@ -330,6 +335,13 @@ class DownloaderTab(QWidget):
         request, result = self.requests[index], self.results[index]
         return logic.retry_album(request, result) if isinstance(request, logic.Album) else logic.retry(request, result)
 
+    def continue_cancelled(self):
+        """Every link that Cancel stopped, as first asked for, without the songs that were saved."""
+        self._again(sorted(self.unfinished_links), self._rest_of, texts.CONTINUE, texts.AGAIN_CONTINUE_MSG)
+
+    def _rest_of(self, index: int) -> logic.Request | logic.Album:
+        return logic.proceed(self.requests[index], self.results.get(index) or logic.Result(self.batch_urls[index]))
+
     def force_download(self):
         """Every link with skipped songs, as first asked for, downloading them anyway (new copies if still there);
         the songs that worked are left out."""
@@ -347,27 +359,33 @@ class DownloaderTab(QWidget):
         for index in indexes:                               # they are being fetched now
             self.skipped_links.discard(index)
             self.failed_links.discard(index)
+            self.unfinished_links.discard(index)
         self._run([r.name if isinstance(r, logic.Album) else r.url for r in requests], requests, fetch,
                   texts.JOB_AGAIN.format(title=title, count=len(requests)), message)
 
     def _update_force_button(self, busy: bool):
-        """Retry failed / Download skipped again: shown only when there is something to do, with how many songs;
-        greyed out while downloads are running."""
+        """Retry failed / Continue cancelled / Download skipped again: shown only when there is something to do, with how
+        many songs (links for Continue); greyed out while downloads are running."""
         failed = sum(len(self.results[i].missing or self.results[i].errors) for i in self.failed_links if i in self.results)
         skipped = sum(self.results[i].skipped for i in self.skipped_links if i in self.results)
         self.retry_button.setText(texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED)
         self.force_button.setText(texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE)
-        self.retry_button.setVisible(bool(self.failed_links))
-        self.force_button.setVisible(bool(self.skipped_links))
-        self.retry_button.setEnabled(not busy)
-        self.force_button.setEnabled(not busy)
+        self.continue_button.setText(texts.CONTINUE_N.format(count=len(self.unfinished_links)))
+        for widget, links in ((self.retry_button, self.failed_links), (self.continue_button, self.unfinished_links),
+                              (self.force_button, self.skipped_links)):
+            widget.setVisible(bool(links))
+            widget.setEnabled(not busy)
 
     def _add_retry(self, menu: QMenu, index: int):
-        if index in self.failed_links:
-            retry = QAction(texts.MENU_RETRY_FAILED, menu)
-            retry.triggered.connect(lambda: self._again([index], self._retry_of, texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG))
-            retry.setEnabled(not (self.job is not None and self.job.active))
-            menu.addAction(retry)
+        """Continue this link, or Retry failed songs, on the right-click menu of a link that needs it."""
+        for links, text, make, title, message in (
+                (self.unfinished_links, texts.MENU_CONTINUE, self._rest_of, texts.CONTINUE, texts.AGAIN_CONTINUE_MSG),
+                (self.failed_links, texts.MENU_RETRY_FAILED, self._retry_of, texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG)):
+            if index in links:
+                action = QAction(text, menu)
+                action.triggered.connect(lambda _=False, m=make, t=title, s=message: self._again([index], m, t, s))
+                action.setEnabled(not (self.job is not None and self.job.active))
+                menu.addAction(action)
 
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
@@ -598,6 +616,9 @@ class DownloaderTab(QWidget):
 
                 try:
                     result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
+                except logic.Stopped as stopped:
+                    relay.url_done.emit(index, stopped.result)      # the songs that were saved before Cancel
+                    raise
                 except (MultitoolError, OSError) as error:
                     problem = explain(error)    # disk full, access denied…: only this link fails
                     if problem is None or job.token.cancelled:
@@ -640,13 +661,14 @@ class DownloaderTab(QWidget):
     def _job_finished(self, _result):
         self._show_waiting()
         self._set_busy(False)
-        self._update_force_button(busy=False)
         state = self.job.state if self.job else ''
+        never_done = [index for index in self.run_links if index not in self.run_done] if state == 'Cancelled' else []
         if state == 'Cancelled':
             self._mark_cancelled()
+            self.unfinished_links.update(index for index in never_done if index in self.requests)
+        self._update_force_button(busy=False)
         counts = self.run_counts
-        unfinished = (sum(1 for index in self.run_links if index not in self.run_done)
-                      if state == 'Cancelled' else 0)
+        unfinished = len(never_done)
         text = logic.run_summary(counts['saved'], counts['skipped'], counts['failed'],
                                  artwork=self.run_kind == 'artwork', unfinished=unfinished)
         if state == 'Failed' and self.job.error:
@@ -765,8 +787,10 @@ class DownloaderTab(QWidget):
             self.artwork_count += len(files)
         else:
             self.link_files[index] = files
+        stopped = result.cancelled and bool(result.missing or result.kind != 'album')     # (an album can be complete)
         if index in self.run_links:
-            self.run_done.add(index)
+            if not stopped:
+                self.run_done.add(index)
             self.run_counts['saved'] += len(files)
             self.run_counts['skipped'] += result.skipped
             self.run_counts['failed'] += len(result.errors)
@@ -778,17 +802,23 @@ class DownloaderTab(QWidget):
         if result.skipped:
             parts.append((texts.RESULT_DUPLICATE if artwork else texts.RESULT_DOWNLOADED_BEFORE)
                          .format(count=result.skipped))
-            if result.kind == 'download':
+            if result.kind == 'download' and not stopped:       # (Continue sees to a link that was cancelled)
                 self.skipped_links.add(index)
         if result.errors:
             parts.append(texts.RESULT_FAILED.format(count=len(result.errors)))
-            if (result.kind == 'download' or result.missing) and index in self.requests:
+            if (result.kind == 'download' or result.missing) and index in self.requests and not stopped:
                 self.failed_links.add(index)
         if row is not None:
             status = self.table.item(row, 1)
-            status.setText(', '.join(parts))
+            text = ', '.join(parts)
+            if stopped:
+                text = (texts.RESULT_CANCELLED.format(saved=text) if files or result.skipped or result.errors
+                        else texts.STATUS_CANCELLED)
+                progress.stop(self.table.item(row, PROGRESS_COLUMN))
+            else:
+                progress.set_value(self.table.item(row, PROGRESS_COLUMN), 100)
+            status.setText(text)
             status.setToolTip('\n'.join(result.errors) or status.text())
-            progress.set_value(self.table.item(row, PROGRESS_COLUMN), 100)
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
             status.setData(STATUS_ROLE, ('warning' if files else 'failed') if result.errors else 'done' if files
@@ -838,6 +868,7 @@ class DownloaderTab(QWidget):
         self.batch_kinds.clear()
         self.skipped_links.clear()
         self.failed_links.clear()
+        self.unfinished_links.clear()
         self.requests.clear()
         self.results.clear()
         self._update_force_button(busy=False)

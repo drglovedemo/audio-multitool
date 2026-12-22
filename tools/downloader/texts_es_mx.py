@@ -63,6 +63,10 @@ RETRY_FAILED = 'Reintentar fallidas'
 RETRY_FAILED_N = 'Reintentar fallidas ({count})'
 RETRY_FAILED_TIP = ('Vuelve a intentar las canciones que fallaron, tal como se pidieron al principio (audio o video, '
                     'formato, toda la lista o un solo video). Las que sí se descargaron no se descargan dos veces.')
+CONTINUE = 'Continuar canceladas'
+CONTINUE_N = 'Continuar canceladas ({count})'
+CONTINUE_TIP = ('Sigue con los enlaces que Cancelar detuvo, tal como se pidieron al principio. Las canciones que ya se '
+                'guardaron no se descargan otra vez.')
 FORCE = 'Descargar omitidas otra vez'
 FORCE_N = 'Descargar omitidas otra vez ({count})'
 FORCE_TIP = ('Descarga las canciones que se omitieron porque ya se habían descargado antes. Si el archivo anterior '
@@ -74,6 +78,7 @@ CLEAR_LIST_TIP = 'Vacía la lista. No se borra nada.'
 MENU_PLAY = 'Reproducir'
 MENU_ADD_TO_QUEUE = 'Agregar a la cola'
 MENU_RETRY_FAILED = 'Reintentar las canciones fallidas'
+MENU_CONTINUE = 'Continuar este enlace'
 MENU_DOWNLOAD_AGAIN = 'Descargar otra vez (aunque ya se haya descargado)'
 MENU_COPY_LINK = 'Copiar enlace'
 DETAILS_TITLE = 'Detalles de la descarga'
@@ -111,6 +116,7 @@ AGAIN_DOWNLOAD = 'Descargar otra vez'
 AGAIN_DOWNLOAD_MSG = 'Descargando otra vez…'
 AGAIN_RETRY_MSG = 'Reintentando las canciones fallidas…'
 AGAIN_FORCE_MSG = 'Descargando las canciones omitidas…'
+AGAIN_CONTINUE_MSG = 'Siguiendo con los enlaces cancelados…'
 JOB_ALBUM = Plural('Álbum “{name}” ({count} canción)', 'Álbum “{name}” ({count} canciones)')
 MSG_ALBUM = 'Descargando el álbum “{name}”…'
 JOB_ARTWORK = Plural('Portadas de {count} enlace', 'Portadas de {count} enlaces')
@@ -153,6 +159,7 @@ RESULT_EARLIER_RUN = Plural('{count} lista en la ejecución anterior', '{count} 
 RESULT_DUPLICATE = Plural('{count} repetida', '{count} repetidas')
 RESULT_DOWNLOADED_BEFORE = Plural('{count} ya descargada antes', '{count} ya descargadas antes')
 RESULT_FAILED = Plural('{count} fallida', '{count} fallidas')
+RESULT_CANCELLED = '{saved}, luego se canceló'
 
 # ----- the summary line under the list -----
 SUMMARY_ARTWORK_SAVED = Plural('{count} portada guardada', '{count} portadas guardadas')
