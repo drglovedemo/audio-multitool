@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox
 
 from core.bus import Bus, busy_note
@@ -84,3 +85,29 @@ def test_nothing_is_removed_while_a_job_runs(tab):
     tab.set_busy(False)
     tab.remove_selected()
     assert len(tab.model.tracks) == 6
+
+
+def test_ctrl_down_and_up_go_from_song_to_song_in_the_same_box(qtbot, tab):
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    [last_of_a] = by(tab, 'a3')
+    tab.view.collapseAll()
+    tab.view.select_nodes([last_of_a])
+    box = tab.boxes['title']
+    box.setFocus()
+    box.selectAll()
+    qtbot.keyClicks(box, 'New')
+    qtbot.keyClick(box, Qt.Key.Key_Down, ctrl)
+    assert chosen(tab) == ['x'] and current(tab) == 'x' and box.hasFocus() and box.selectedText() == 'x'
+    qtbot.keyClicks(box, 'Two')                                     # typing replaces the title at once
+    for _ in range(2):
+        qtbot.keyClick(box, Qt.Key.Key_Down, ctrl)
+    assert chosen(tab) == ['b1'] and tab.view.isExpanded(tab.model.index_of(tab.model.groups()[1]))
+    assert [t.current['title'] for t in tab.model.tracks] == ['a1', 'a2', 'New', 'Two', 'y', 'b1', 'b2']
+    for _ in range(2):
+        qtbot.keyClick(box, Qt.Key.Key_Down, ctrl)
+    assert chosen(tab) == ['b2'] and tab.status.text() == texts.LAST_SONG
+    tab.view.select_nodes(by(tab, 'a1', 'a2'))
+    qtbot.keyClick(box, Qt.Key.Key_Up, ctrl)
+    assert chosen(tab) == ['a1', 'a2'] and tab.status.text() == texts.FIRST_SONG
+    tab.undo()                                                      # each song's title is an edit of its own
+    assert [t.current['title'] for t in by(tab, 'a3', 'x')] == ['New', 'x']

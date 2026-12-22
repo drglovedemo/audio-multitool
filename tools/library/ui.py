@@ -26,7 +26,7 @@ from core.foldertree import folder_icon
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
                           add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, label, page,
-                          row_line, set_icon, set_role, show_file, style_table)
+                          row_line, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from . import logic, texts
 from .export_ui import ExportChoice, ExportDialog
@@ -653,6 +653,7 @@ class FieldEdit(QLineEdit):
     lines to."""
     undo_asked = Signal()
     redo_asked = Signal()
+    song_asked = Signal(int)            # Ctrl+Down (1), Ctrl+Up (-1): the same field of the next or previous song
 
     def __init__(self):
         super().__init__()
@@ -668,6 +669,9 @@ class FieldEdit(QLineEdit):
             self.undo_asked.emit()
         elif event.matches(QKeySequence.StandardKey.Redo):
             self.redo_asked.emit()
+        elif event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up) and \
+                event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier == Qt.KeyboardModifier.ControlModifier:
+            self.song_asked.emit(1 if event.key() == Qt.Key.Key_Down else -1)
         else:
             super().keyPressEvent(event)
 
@@ -711,6 +715,7 @@ class LibraryTab(QWidget):
         self.mixed: set[str] = set()  # the fields whose selected songs have different values
         self.boxes: dict[str, QLineEdit] = {}
         self.history = History()      # every unsaved edit goes through ``editing``, so all of them can be undone
+        self.next_tip = texts.NEXT_SONG_TIP.format(next=shortcut_text('Ctrl+Down'), previous=shortcut_text('Ctrl+Up'))
         self._typing_note = ''        # what the status line says about the text being typed (``_say_while_typing``)
 
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
@@ -1294,6 +1299,7 @@ class LibraryTab(QWidget):
         box.editingFinished.connect(lambda key=key: self._typed(key))
         box.undo_asked.connect(self.undo)
         box.redo_asked.connect(self.redo)
+        box.song_asked.connect(lambda step, key=key: self.edit_next(step, key))
         box.can_undo, box.can_redo = lambda: bool(self.history.done), lambda: bool(self.history.undone)
         box.extend_menu = lambda menu, key=key: self._field_menu(key, menu)
         if key not in SMALL_FIELDS:             # no room in those: their right-click menu has it
@@ -1344,7 +1350,7 @@ class LibraryTab(QWidget):
             box.setText(value)
             mixed = key in self.mixed
             box.setPlaceholderText((texts.MIXED_SHORTEST if key in SMALL_FIELDS else texts.MIXED_SHORT) if mixed else '')
-            box.setToolTip(texts.MIXED_TEXT if mixed else '')
+            box.setToolTip(texts.MIXED_TEXT if mixed else self.next_tip if has else '')
             box.setCursorPosition(0)
             self._show_box_button(key, 'clear' if mixed else None)
             edited = value and any(t.current.get(key) != t.original.get(key) for t in chosen)
@@ -1491,6 +1497,28 @@ class LibraryTab(QWidget):
         if not problem and not text and edited:
             problem = texts.FIELD_REMOVED.format(field=texts.FIELD_LABELS[key], count=len(edited))
         self._say_while_typing(problem)
+
+    def edit_next(self, step: int, key: str):
+        """Ctrl+Down / Ctrl+Up in a box: choose the next or previous song of the list and stay in the same box."""
+        chosen, tracks = self.selected(), self.model.tracks
+        if not chosen or self.busy():
+            return
+        places = [self.model.flat_position(track) for track in chosen]
+        place = max(places) + 1 if step > 0 else min(places) - 1
+        if not 0 <= place < len(tracks):
+            self.status.setText(texts.LAST_SONG if step > 0 else texts.FIRST_SONG)
+            return
+        self._typed(key)                            # says so if what was typed here cannot be saved
+        track = tracks[place]
+        group = self.model.group_of(track)
+        if group is not None:
+            self.view.expand(self.model.index_of(group))
+        index = self.model.index_of(track)
+        self.view.selectionModel().setCurrentIndex(index, QItemSelectionModel.SelectionFlag.NoUpdate)
+        self.view.select_nodes([track])
+        self.view.scrollTo(index)
+        self.boxes[key].setFocus()
+        self.boxes[key].selectAll()
 
     def _show_problem(self, key: str, problem: str):
         box = self.boxes[key]
