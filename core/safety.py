@@ -59,6 +59,7 @@ LIST_TROUBLE = 10             # s; after such a wait was in vain, the next files
 LIST_WAIT = 1.5                # s; how long to try again while another program has the app's own list open
 LONG_PREFIX = '\\\\?\\'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_STAGED_NAME = re.compile(re.escape(WORKSPACE_PREFIX) + '[0-9a-f]{8}')
 _RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
 
 
@@ -148,14 +149,25 @@ def move_to_trash(path: Path) -> Path | None:
 
 
 def _restore_copy(backup: Path, target: Path):
-    """Copy the backup back to the original's place, never replacing a file that appeared there."""
-    with open(backup, 'rb') as origin, open(target, 'xb') as out:
-        shutil.copyfileobj(origin, out, 1024 * 1024)
-    shutil.copystat(backup, target)
+    """Copy the backup back to the original's place, never replacing a file that appeared there. All of it or nothing:
+    a cut-off song in its place would look fine."""
+    OutputGuard._exclusive_copy(backup, target, None)
+    try:
+        shutil.copystat(backup, target)
+    except OSError:
+        pass                                # the song is back; only its date is new
 
 
 def _move_into_place(staged: Path, target: Path):
     """Rename ``staged`` to ``target`` without ever replacing a file there (FileExistsError if one appeared)."""
+    if os.name == 'nt':
+        try:
+            os.rename(staged, target)       # one step, and Windows' rename never replaces an existing file
+            return
+        except FileExistsError:
+            raise
+        except OSError:                     # e.g. antivirus is reading the new file: a second name for it still works
+            pass
     try:
         os.link(staged, target)             # fails with FileExistsError if the name is taken
     except FileExistsError:
@@ -344,10 +356,12 @@ class OutputGuard:
 
         Only folders named ``.multitool-*`` directly inside the standard output subfolders are
         considered, and only if no job of this app is using them and nothing in them changed in the
-        last ``max_age`` seconds (another copy of the app may still be working in a newer one).
+        last ``max_age`` seconds (another copy of the app may still be working in a newer one). Hidden files that
+        old, left beside an original by an interrupted "Save to original", go too (``_tidy_unfinished``).
         """
         now = time.time() if now is None else now
         removed = []
+        self._tidy_unfinished(max_age, now)
         for path in self.root.glob(MANIFEST + '*.tmp'):     # a list being saved when the app was ended: never used
             try:
                 if now - path.stat().st_mtime >= max_age:
@@ -410,14 +424,18 @@ class OutputGuard:
 
     @staticmethod
     def _exclusive_copy(temp: Path, target: Path, cancel):
-        with open(target, 'xb') as out, open(temp, 'rb') as origin:
+        with open(temp, 'rb') as origin, open(target, 'xb') as out:
             try:
                 while block := origin.read(1024 * 1024):
                     if cancel is not None and cancel.cancelled:
                         raise Cancelled()
                     out.write(block)
+                _to_disk(out)               # a full drive can show only now
             except BaseException:
-                out.close()
+                try:
+                    out.close()             # on a full drive this fails too, and still closes the file
+                except OSError:
+                    pass
                 target.unlink(missing_ok=True)
                 raise
 
@@ -514,13 +532,17 @@ class OutputGuard:
         """Put the finished ``temp`` in place of the owner's file ``stamp.path`` (the owner asked for it: "Save to
         original" and the like). The old version is never lost:
 
+        0. the hidden file of step 2 is noted in the change log first, so one left by a crash is found and removed later
+           (``sweep_workspaces``);
         1. refused if the original changed since ``copy_original_in`` (size, time or SHA-256) or is read-only;
         2. a backup copy of the original is published in ``Originals backup`` (a normal, listed file: a crash or a
            failure from here on leaves it there), and the new version is written next to the original under a
-           hidden name (same drive, so the last step is one rename) and checked;
+           hidden name (same drive, so the last step is one rename) and checked. Both are flushed to the drive, and what
+           is about to happen is in the change log, before the original is touched;
         3. the original goes to the Recycle Bin / Trash. If the system refuses (file in use, no Recycle Bin), the
            hidden file and the backup are removed and the original stays as it was;
-        4. the new version is renamed into the original's place. If that fails, the old version is put back;
+        4. the new version is renamed into the original's place: nothing else is done between 3 and 4, the only moment the
+           song has no file in its folder (a crash there: ``changes()`` shows it, with where both versions are). If that fails, the old version is put back;
         5. only when the old version is found in the Recycle Bin, byte for byte, is the backup copy removed.
 
         ``trash``: moves a file to the Recycle Bin and returns where it is now (or None); tests pass a stand-in."""
@@ -535,13 +557,14 @@ class OutputGuard:
             backup = self._publish_backup(original, stamp, cancel)
             staged, started, touched, change_id = None, False, False, os.urandom(6).hex()
             try:
-                staged = self._stage_beside(temp, original, new_sha, cancel)
+                staged = self._stage_beside(temp, original, new_sha, cancel, change_id)
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled()
                 with self._swap_lock:
                     self._still_as_loaded(original, stamp)      # again: another save may have finished meanwhile
                     self._log_change({'id': change_id, 'kind': kind, 'step': 'started', 'path': str(original),
-                                      'backup': str(backup), 'new_version': str(staged)})
+                                      'backup': str(backup), 'new_version': str(staged),
+                                      'sha256_before': stamp.sha256, 'sha256_after': new_sha})
                     started = True
                     touched = True
                     try:
@@ -607,10 +630,13 @@ class OutputGuard:
         except (OSError, MultitoolError) as error:
             _note(f'The backup copy {backup} is no longer needed but could not be removed ({error}).')
 
-    def _stage_beside(self, temp: Path, original: Path, sha: str, cancel) -> Path:
+    def _stage_beside(self, temp: Path, original: Path, sha: str, cancel, change_id: str) -> Path:
         """The new version, written next to the original under a hidden name and checked byte for byte."""
         for _ in range(100):
             staged = original.parent / f'{WORKSPACE_PREFIX}{os.urandom(4).hex()}{original.suffix}'
+            if os.path.lexists(staged):
+                continue
+            self._log_change({'id': change_id, 'step': 'staging', 'path': str(original), 'new_version': str(staged)})
             try:
                 self._exclusive_copy(temp, staged, cancel)
                 break
@@ -664,6 +690,47 @@ class OutputGuard:
                           'sha256_after': file_sha256(target, cancel)})
         return target
 
+    def _tidy_unfinished(self, max_age: float, now: float):
+        """Replacements the app was ended in the middle of (crash, power cut): remove its hidden file beside the original
+        and close the change. Only where the original is in its place, holding the old or the new version; if it is
+        missing or something else, nothing is touched (``changes()`` keeps showing it)."""
+        ends = {}
+        for entry in self._change_lines():
+            if entry.get('id'):
+                ends[entry['id']] = entry   # the last line of each change
+        for change_id, entry in ends.items():
+            step = entry.get('step')
+            if step not in ('staging', 'started'):
+                continue
+            try:
+                original, staged = Path(entry['path']), Path(entry['new_version'])
+                if now - datetime.fromisoformat(entry['time']).timestamp() < max_age:
+                    continue
+            except (KeyError, TypeError, ValueError):
+                continue
+            if staged.parent != original.parent or not _STAGED_NAME.fullmatch(staged.stem):
+                continue
+            if step == 'staging':           # the original was not touched yet
+                if staged.is_file() and original.is_file():
+                    _remove_staged(staged)
+                continue
+            before, after = entry.get('sha256_before'), entry.get('sha256_after')
+            if not before or not after or (staged.exists() and not _holds(staged, after)):
+                continue
+            finished = _holds(original, after)
+            if not finished and not _holds(original, before):
+                continue
+            _remove_staged(staged)
+            if staged.exists():
+                continue                    # in use: next time
+            line = {'id': change_id, 'kind': entry.get('kind', ''), 'step': 'undone', 'path': str(original)}
+            if finished:
+                backup = str(entry.get('backup') or '')
+                kept = bool(backup) and Path(backup).is_file()
+                line.update(step='done', sha256_before=before, sha256_after=after, in_recycle_bin=not kept,
+                            old_version=backup if kept else '')
+            self._note_change(line)
+
     def _log_change(self, entry: dict):
         """Add a line to the change log. OSError if it cannot be written."""
         line = _json({'time': datetime.now().isoformat(timespec='seconds'), **entry}) + b'\n'
@@ -685,11 +752,8 @@ class OutputGuard:
         except OSError as error:
             _note(f'{Path(entry["path"]).name} is in its place, but the list of changes could not be written: {error}')
 
-    def changes(self) -> list[dict]:
-        """Every change to the owner's files, newest first (lines that cannot be read are skipped). A replacement
-        shows once, as its "done" line (an "undone" one, when it was refused or put back, shows nothing); a "started"
-        line without either (the app stopped halfway) shows too: it says
-        where the backup and the new version are."""
+    def _change_lines(self) -> list[dict]:
+        """Every line of the change log, oldest first (lines that cannot be read are skipped)."""
         try:
             lines = _patiently(lambda: (self.root / CHANGES_LOG).read_text('utf-8', 'replace')).split('\n')
         except OSError:
@@ -702,6 +766,15 @@ class OutputGuard:
                 continue
             if isinstance(entry, dict):
                 found.append(entry)
+        return found
+
+    def changes(self) -> list[dict]:
+        """Every change to the owner's files, newest first. A replacement
+        shows once, as its "done" line (an "undone" one, when it was refused or put back, shows nothing); a "started"
+        line without either (the app stopped halfway) shows too: it says
+        where the backup and the new version are."""
+        found = [entry for entry in self._change_lines() if entry.get('step') != 'staging']
+
         def same(a, b):                     # one change: same id (lines from before ids: same file)
             return a.get('id') == b.get('id') if a.get('id') or b.get('id') else a.get('path') == b.get('path')
 

@@ -489,6 +489,13 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     wait in vain the next ones are short (`LIST_TROUBLE`). A newer entry in the list is never replaced by a set-aside one,
     and a file is only taken off the list when it is gone. `finalize` and `replace_own` hash the temp file before publishing.
   - Only a **damaged list that cannot be backed up** still stops a save, and before the file is published.
+  - **`replace_original`** ("Save to original"; steps in its docstring): the change log gets `staging` (the hidden file's name,
+    before it exists; `changes()` leaves it out), `started` (backup, new version, both SHA-256), then `done` or `undone`. The
+    backup, the new version and the log are flushed to the drive before the original is touched, and on Windows the last
+    step is a single rename. If the app stops in between, `changes()` shows the `started` entry; the song can be missing
+    only between "in the Recycle Bin" and "renamed". `sweep_workspaces` (v.8.10.0) removes the hidden file and closes the
+    entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
+    itself. Entries whose `path` is missing are the ones to tell the owner about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)

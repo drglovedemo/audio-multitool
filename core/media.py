@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import proc, texts
 from .errors import MediaError
+from .safety import WORKSPACE_PREFIX
 
 # Extensions picked up when a folder is added (single files are always offered to FFmpeg).
 MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.oga', '.opus', '.wav', '.aif', '.aiff',
@@ -21,7 +22,7 @@ AUDIO_EXTENSIONS = MEDIA_EXTENSIONS - VIDEO_CONTAINERS
 
 def folder_files(path, suffixes) -> tuple[Path, list[Path]]:
     """An added folder, resolved, and the files inside it at any depth whose extension is in ``suffixes``
-    (Mac ``._`` copies left out), sorted by path, each as a full resolved path.
+    (Mac ``._`` copies and the app's own ``.multitool-*`` left out), sorted by path, each as a full resolved path.
 
     The folder is resolved once and the names found are joined to it: ``Path.resolve()`` on every file was
     ~70 % of the time on Windows (V8.6.1). A file that is itself a link is still resolved on its own, and a Windows
@@ -35,6 +36,8 @@ def folder_files(path, suffixes) -> tuple[Path, list[Path]]:
         try:
             with os.scandir(pending.pop()) as entries:
                 for entry in entries:
+                    if entry.name.startswith(WORKSPACE_PREFIX):     # the app's own temporary files and folders
+                        continue
                     try:
                         if entry.is_junction():
                             real = str(Path(entry.path).resolve())

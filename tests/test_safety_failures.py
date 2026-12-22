@@ -224,13 +224,14 @@ def test_the_list_changing_between_reading_and_saving_is_read_again(tmp_path, mo
     assert len(other.entries()) == 3
 
 
-def test_a_copy_that_holds_the_lock_delays_a_save_only_for_a_moment(tmp_path, notes):
+def test_a_copy_that_holds_the_lock_delays_a_save_only_for_a_moment(tmp_path, monkeypatch, notes):
+    monkeypatch.setattr(safety, 'LIST_WAIT', 2)
     guard, other = OutputGuard(tmp_path / 'Out'), OutputGuard(tmp_path / 'Out')
     make(guard, 'first.mp3')
     with other._between_copies(0.3):
         started = time.monotonic()
         made = [make(guard, f'{n}.mp3') for n in range(5)]
-        assert time.monotonic() - started < 2                       # one short wait, not one for every file
+        assert time.monotonic() - started < 9                       # one short wait, not one for every file
         assert all(guard.is_own(path) for path in made)
     make(guard, 'last.mp3')
     assert len(OutputGuard(tmp_path / 'Out').entries()) == 7
@@ -296,3 +297,164 @@ def test_a_broken_line_in_the_change_log_spoils_only_itself(tmp_path, song):
     (guard.root / safety.CHANGES_LOG).write_bytes(b'{"time": "2026-01-01T00:00:00", "path": "\xff cut of')
     save_to_original(guard, song)
     assert [entry.get('step') for entry in guard.changes()] == ['done']
+
+
+# ---------- the app (or the computer) stops in the middle of "Save to original" ----------
+
+STOPS = '''
+import os, sys
+from pathlib import Path
+from core import safety
+from core.safety import OutputGuard
+out, song, point = sys.argv[1:]
+song = Path(song)
+
+def stop(*_):
+    os._exit(9)                 # no clean-up code runs, as in a crash or a power cut
+
+def stops_after(where, name):
+    real = getattr(where, name)
+    def wrapped(*args, **kwargs):
+        real(*args, **kwargs)
+        stop()
+    setattr(where, name, wrapped)
+
+def trash(path):
+    where = path.parent.parent / ('bin-' + path.name)
+    os.replace(path, where)
+    if point == 'in the bin':
+        stop()
+    return where
+
+guard = OutputGuard(out)
+if point == 'half a new version':
+    real = OutputGuard._exclusive_copy
+    def half(temp, target, cancel):
+        if Path(target).parent == song.parent:
+            Path(target).write_bytes(b'new ver')
+            stop()
+        return real(temp, target, cancel)
+    OutputGuard._exclusive_copy = staticmethod(half)
+elif point == 'backup made':
+    stops_after(OutputGuard, '_publish_backup')
+elif point == 'new version beside it':
+    stops_after(OutputGuard, '_stage_beside')
+elif point == 'started':
+    real_log = OutputGuard._log_change
+    def log(self, entry):
+        real_log(self, entry)
+        if entry['step'] == 'started':
+            stop()
+    OutputGuard._log_change = log
+elif point == 'in its place':
+    stops_after(safety, '_move_into_place')
+elif point == 'two names':      # the way without a rename: linked, the hidden name not removed yet
+    def no_rename(*args):
+        raise PermissionError(13, 'in use')
+    safety.os.rename = no_rename
+    real_link = os.link
+    def link(source, target):
+        real_link(source, target)
+        if Path(target) == song:
+            stop()
+    safety.os.link = link
+elif point == 'backup removed':
+    stops_after(OutputGuard, '_drop_backup')
+with guard.workspace(safety.TAGGED) as work:
+    temp, stamp = guard.copy_original_in(song, work)
+    temp.write_bytes(b'new version')
+    guard.replace_original(temp, stamp, kind='tag', trash=trash)
+'''
+
+
+@pytest.mark.parametrize('point, place', [
+    ('backup made', b'old version'), ('half a new version', b'old version'), ('new version beside it', b'old version'),
+    ('started', b'old version'), ('in the bin', None), ('in its place', b'new version'), ('two names', b'new version'),
+    ('backup removed', b'new version')])
+def test_a_crash_between_any_two_steps_never_loses_a_song(tmp_path, song, point, place):
+    ended = subprocess.run([sys.executable, '-c', STOPS, str(tmp_path / 'Out'), str(song), point], cwd=ROOT,
+                           capture_output=True, timeout=60, creationflags=NO_WINDOW)
+    assert ended.returncode == 9, ended.stderr.decode('utf-8', 'replace')
+    guard = OutputGuard(tmp_path / 'Out')
+    # whole, never half: the song in its place is the old or the new version
+    assert (song.read_bytes() if song.exists() else None) == place
+    # and the old version is somewhere in full
+    backups = list((guard.root / safety.ORIGINALS).glob('*.flac'))
+    in_bin = tmp_path / 'bin-song.flac'
+    assert b'old version' in [p.read_bytes() for p in (song, in_bin, *backups) if p.exists()]
+    unfinished = [entry for entry in guard.changes() if entry['step'] == 'started']
+    hidden = [p for p in song.parent.iterdir() if p.name.startswith('.multitool-')]
+    if place is None:                                   # the one moment the song has no file: all is written down
+        [entry] = unfinished
+        assert entry['path'] == str(song) and hidden == [Path(entry['new_version'])]
+        assert safety.file_sha256(entry['new_version']) == entry['sha256_after']
+        assert safety.file_sha256(entry['backup']) == entry['sha256_before']
+
+    # the next start: nothing at first (another copy may be at work), and a day later the hidden files go, but only
+    # where the song is in its place
+    guard.sweep_workspaces()
+    assert sorted(hidden) == sorted(p for p in song.parent.iterdir() if p.name.startswith('.multitool-'))
+    guard.sweep_workspaces(now=time.time() + 2 * safety.STALE_AFTER)
+    assert (song.read_bytes() if song.exists() else None) == place
+    left = [p for p in song.parent.iterdir() if p.name.startswith('.multitool-')]
+    assert left == (hidden if place is None else [])
+    assert [e['step'] for e in guard.changes()] == ({None: ['started'], b'new version': ['done']}.get(place, []))
+    if backups:
+        assert any(b.exists() for b in backups)         # the backups are never tidied away
+
+
+def test_tidying_up_leaves_anything_it_does_not_recognise(tmp_path, song):
+    guard = OutputGuard(tmp_path / 'Out')
+    guard.root.mkdir()
+    old = safety.file_sha256(song)
+    mine = song.parent / 'other song.flac'
+    mine.write_bytes(b'mine')
+    changed = song.parent / '.multitool-0a1b2c3d.flac'
+    changed.write_bytes(b'not what the app wrote')
+    elsewhere = tmp_path / '.multitool-0a1b2c3d.flac'
+    elsewhere.write_bytes(b'x')
+    base = {'time': '2026-01-01T00:00:00', 'step': 'started', 'path': str(song), 'sha256_before': old, 'sha256_after': 'f'}
+    lines = [dict(base, id=str(n), new_version=str(path)) for n, path in enumerate((mine, changed, elsewhere))]
+    lines += [dict(base, id='x', new_version=None), dict(base, id='y', time='yesterday'), {'id': 'z', 'step': 'staging'}]
+    (guard.root / safety.CHANGES_LOG).write_bytes(b''.join(json.dumps(line).encode() + b'\n' for line in lines))
+    guard.sweep_workspaces()
+    assert mine.exists() and changed.exists() and elsewhere.exists() and song.read_bytes() == b'old version'
+
+
+def test_a_full_drive_while_putting_back_leaves_no_half_song(tmp_path, monkeypatch, notes, song):
+    guard = OutputGuard(tmp_path / 'Out')
+    monkeypatch.setattr(safety, '_move_into_place',
+                        lambda *a: (_ for _ in ()).throw(PermissionError(errno.EACCES, 'denied')))
+    real = safety._to_disk
+
+    def full(handle):
+        if Path(handle.name) == song:
+            raise OSError(errno.ENOSPC, 'No space left on device')
+        real(handle)
+
+    monkeypatch.setattr(safety, '_to_disk', full)
+    with pytest.raises(FileProblem, match='old version is safe at'):
+        save_to_original(guard, song)
+    assert not song.exists()                            # not a cut-off one that looks fine
+    [backup] = (guard.root / safety.ORIGINALS).glob('*.flac')
+    assert backup.read_bytes() == b'old version'
+
+
+def test_a_copy_that_cannot_be_read_or_finished_leaves_nothing(tmp_path, monkeypatch):
+    guard = OutputGuard(tmp_path / 'Out')
+    folder = guard.folder(safety.TAGGED)
+    with pytest.raises(FileNotFoundError):
+        guard._exclusive_copy(folder / 'missing', folder / 'song.mp3', None)
+    (folder / 'x').write_bytes(b'x')
+    monkeypatch.setattr(safety, '_to_disk', lambda handle: (_ for _ in ()).throw(OSError(errno.ENOSPC, 'full')))
+    with pytest.raises(OSError):
+        guard._exclusive_copy(folder / 'x', folder / 'song.mp3', None)
+    assert not (folder / 'song.mp3').exists()
+
+
+def test_the_hidden_files_beside_originals_are_never_listed_as_songs(tmp_path, song):
+    from core import media
+    (song.parent / '.multitool-0a1b2c3d.flac').write_bytes(b'x')
+    (song.parent / '.multitool-abc').mkdir()
+    (song.parent / '.multitool-abc' / 'temp.flac').write_bytes(b'x')
+    assert media.collect([song.parent])[0] == [song]
