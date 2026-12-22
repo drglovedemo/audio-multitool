@@ -219,3 +219,17 @@ def test_ogg_and_opus_tags_reach_every_other_format(engine, sources, guard, fmt)
         out = engine.convert(sources / f'tone.{fmt}', guard, 'Converted', preset(name))
         fields = tags.read_tags(out).fields
         assert (fields['title'], fields['album'][:7]) == ('Fixture Title', 'Fixture'), name
+
+
+def test_aiff_keeps_every_tag_and_the_cover(engine, sources, tmp_path, guard):
+    from conftest import ffmpeg
+    from core import tags
+    covered = tmp_path / 'covered.mp3'
+    ffmpeg('-i', sources / 'tone.mp3', '-i', sources / 'red.jpg', '-map', '0:a', '-map', '1:v', '-c', 'copy',
+           '-disposition:v:0', 'attached_pic', '-metadata', 'genre=House', '-metadata', 'date=2020', covered)
+    notices = []
+    out = engine.convert(covered, guard, 'Converted', preset('AIFF / PCM'), notice=notices.append)
+    info = tags.read_tags(out)
+    assert info.fields['artist'] == 'Fixture Artist' and info.fields['track'] == '3/12'
+    assert info.fields['genre'] == 'House' and info.fields['date'] == '2020' and info.cover_count == 1
+    assert not any('cover' in n.lower() for n in notices)

@@ -36,7 +36,9 @@ LOSSLESS = {'flac', 'alac', 'wavpack', 'tta', 'mlp', 'truehd', 'ape'}
 # Muxers that create secondary files, stream to the network, or don't make audio files.
 UNSAFE = set('dash hls hds segment stream_segment ssegment smoothstreaming webm_chunk webm_dash_manifest '
              'tee fifo rtp rtp_mpegts rtsp sap whip image2 image2pipe null chromaprint'.split())
-COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska'}
+COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska', 'aiff'}
+# What a file type needs beyond FFmpeg's defaults: without its ID3 tag an AIFF holds only a title and a comment.
+MUXER_ARGS = {'aiff': ['-write_id3v2', '1']}
 # Seconds the converted audio may be shorter than the length the source file states. A damaged source
 # decodes short (the decoder skips what it can't read), so the output is shorter than the file says.
 SHORTER_TOLERANCE = 0.5
@@ -235,7 +237,7 @@ class Engine:
             notice(texts.ENCODE_LOSSY_TO_LOSSLESS)
 
         def command(path, cover_args=()):
-            return base + list(cover_args) + codec_args + ['-f', s.muxer, str(path)]
+            return base + list(cover_args) + codec_args + ['-f', s.muxer, *MUXER_ARGS.get(s.muxer, ()), str(path)]
 
         with guard.workspace(subfolder) as tmp:
             partial = tmp / ('converted.' + s.extension)
