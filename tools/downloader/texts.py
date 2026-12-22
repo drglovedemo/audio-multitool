@@ -99,6 +99,7 @@ NOT_ON_DISK = 'That song is not on disk (moved or deleted), so it cannot be play
 
 # ----- questions and messages on the page -----
 CLIPBOARD_EMPTY = 'The clipboard has no links.'
+LINES_WITHOUT_LINK = Plural('{count} line had no link and stays in the box.', '{count} lines had no link and stay in the box.')
 PLAYLIST_ASK_TITLE = 'Video inside a playlist'
 PLAYLIST_ASK_TEXT = ('This link points to one video and to the playlist it belongs to:\n\n{url}\n\n'
                      'Download just this video, or the whole playlist?')

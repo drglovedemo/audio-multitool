@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QMenu, QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
-from core import motion, parallel, safety, theme
+from core import links, motion, parallel, safety, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, explain
@@ -303,6 +303,12 @@ class DownloaderTab(QWidget):
             self.playlist.setCurrentIndex(self.playlist.findData(choice))
         return choice
 
+    def _take_links(self) -> str:
+        """The links in the box are on their way: only the lines without a link stay in it, and are named."""
+        left = links.find(self.urls.toPlainText()).others
+        self.urls.setPlainText('\n'.join(left))
+        return ' ' + texts.LINES_WITHOUT_LINK.format(count=len(left)) if left else ''
+
     def start(self):
         if self.job is not None and self.job.active:
             return
@@ -318,8 +324,8 @@ class DownloaderTab(QWidget):
             except KeyError:
                 return
             requests.append(logic.Request(url, mode, self.rule.currentData(), playlist, tidy=self.tidy.isChecked()))
-        self.urls.clear()
-        self._run(urls, requests, fetch, texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING)
+        left = self._take_links()
+        self._run(urls, requests, fetch, texts.JOB_DOWNLOAD.format(count=len(urls)), texts.MSG_DOWNLOADING + left)
 
     # ----- the "again" buttons (UX-10): the original request, never a skip -----
     def download_again(self, index: int):
@@ -371,17 +377,17 @@ class DownloaderTab(QWidget):
         self.retry_button.setText(texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED)
         self.force_button.setText(texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE)
         self.continue_button.setText(texts.CONTINUE_N.format(count=len(self.unfinished_links)))
-        for widget, links in ((self.retry_button, self.failed_links), (self.continue_button, self.unfinished_links),
-                              (self.force_button, self.skipped_links)):
-            widget.setVisible(bool(links))
+        for widget, indexes in ((self.retry_button, self.failed_links), (self.continue_button, self.unfinished_links),
+                                (self.force_button, self.skipped_links)):
+            widget.setVisible(bool(indexes))
             widget.setEnabled(not busy)
 
     def _add_retry(self, menu: QMenu, index: int):
         """Continue this link, or Retry failed songs, on the right-click menu of a link that needs it."""
-        for links, text, make, title, message in (
+        for indexes, text, make, title, message in (
                 (self.unfinished_links, texts.MENU_CONTINUE, self._rest_of, texts.CONTINUE, texts.AGAIN_CONTINUE_MSG),
                 (self.failed_links, texts.MENU_RETRY_FAILED, self._retry_of, texts.RETRY_FAILED, texts.AGAIN_RETRY_MSG)):
-            if index in links:
+            if index in indexes:
                 action = QAction(text, menu)
                 action.triggered.connect(lambda _=False, m=make, t=title, s=message: self._again([index], m, t, s))
                 action.setEnabled(not (self.job is not None and self.job.active))
@@ -496,9 +502,9 @@ class DownloaderTab(QWidget):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         album = dataclasses.replace(dialog.album(), tidy=self.tidy.isChecked())
-        self.urls.clear()
+        left = self._take_links()
         self._run([album.name], [album], fetch, texts.JOB_ALBUM.format(name=album.name, count=len(album.tracks)),
-                  texts.MSG_ALBUM.format(name=album.name))
+                  texts.MSG_ALBUM.format(name=album.name) + left)
 
     def start_artwork(self) -> bool:
         """Get the artwork of the links in the artwork window; True when it started (the window then closes)."""

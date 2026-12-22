@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from core import media, parallel, proc, safety, settings, system, tags
+from core import links, media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
 from . import texts, tidy
@@ -131,16 +131,8 @@ def save_options(**values):
 # ---------- URLs ----------
 
 def parse_urls(text: str) -> list[str]:
-    """One URL per line (or separated by spaces). Keeps order, drops duplicates and non-links."""
-    seen, urls = set(), []
-    for token in re.split(r'\s+', text or ''):
-        token = token.strip().strip('"\'<>')
-        if not re.match(r'https?://', token, re.I):
-            continue
-        if token not in seen:
-            seen.add(token)
-            urls.append(token)
-    return urls
+    """The links in a text (``core.links``), in order, each once."""
+    return links.find(text).urls
 
 
 def is_video_in_playlist(url: str) -> bool:

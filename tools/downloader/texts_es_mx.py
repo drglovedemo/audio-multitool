@@ -92,6 +92,8 @@ NOT_ON_DISK = 'Esa canción ya no está en el disco (la moviste o la borraste), 
 
 # ----- questions and messages on the page -----
 CLIPBOARD_EMPTY = 'El portapapeles no tiene enlaces.'
+LINES_WITHOUT_LINK = Plural('{count} línea no tenía enlace y se queda en el cuadro.',
+                            '{count} líneas no tenían enlace y se quedan en el cuadro.')
 PLAYLIST_ASK_TITLE = 'Video dentro de una lista'
 PLAYLIST_ASK_TEXT = ('Este enlace apunta a un video y a la lista a la que pertenece:\n\n{url}\n\n'
                      '¿Descargar solo este video o toda la lista?')

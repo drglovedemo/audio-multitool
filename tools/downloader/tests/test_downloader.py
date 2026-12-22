@@ -800,3 +800,22 @@ def test_cancel_marks_unfinished_rows_cancelled(qtbot, monkeypatch, isolated_set
     assert statuses == ['Cancelled', 'Done', 'Cancelled', 'Cancelled']
     from tools.downloader.progress import BAR_ROLE
     assert tab.table.item(3, 2).data(BAR_ROLE) == 0               # no endless "busy" bar (it had no number yet)
+
+
+@pytest.mark.gui
+def test_lines_without_a_link_stay_in_the_box_and_are_named(qtbot, monkeypatch, isolated_settings, in_language):
+    from core.bus import Bus
+    from core.jobs import JobManager
+    from core.safety import current_guard
+    from core.toolkit import Context
+    from tools.downloader.ui import DownloaderTab
+    asked = []
+    monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: asked.append(request.url) or logic.Result('u'))
+    tab = DownloaderTab(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
+    qtbot.addWidget(tab)
+    tab.urls.setPlainText('that song by Bonobo\nwww.youtube.com/watch?v=abc\nanother one')
+    tab.start()
+    assert tab.urls.toPlainText() == 'that song by Bonobo\nanother one'
+    assert tab.summary.text() == f'{texts.MSG_DOWNLOADING} {texts.LINES_WITHOUT_LINK.format(count=2)}'
+    qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
+    assert asked == ['https://www.youtube.com/watch?v=abc']
