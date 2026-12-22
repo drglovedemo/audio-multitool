@@ -104,6 +104,8 @@ NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (no encontrado)'
 MEDIA_NOT_A_FILE = 'No es un archivo: {path}'
+MEDIA_EMPTY = '{name} está vacío (0 bytes).'
+MEDIA_NOT_MEDIA = 'No se pudo leer {name}: está dañado, incompleto o no es un archivo de audio ni de video.'
 MEDIA_FFPROBE_FAILED = 'ffprobe no pudo leer {name}: {reason}'
 MEDIA_FFPROBE_UNREADABLE = 'ffprobe devolvió datos ilegibles de {name}'
 MEDIA_NO_AUDIO = 'No se encontró ningún flujo de audio en este archivo.'
@@ -130,6 +132,10 @@ ENCODE_LOSSY_BIGGER = ('El original ya está comprimido ({before} kbps): con {af
 ENCODE_BITRATE_RANGE = 'Rango de tasa de bits de {encoder}: de {low} a {high} kbps.'
 ENCODE_BITRATE_LOWERED = ('Tasa de bits: {before} → {after} kbps, lo máximo para esta frecuencia de muestreo y número de '
                           'canales.')
+ENCODE_AIFF_TOO_BIG = ('Sería un archivo AIFF de unos {size} GB, y los AIFF no pueden pasar de 4 GB. Elige FLAC, ALAC o WAV en su '
+                       'lugar.')
+ENCODE_RF64 = 'Pesa más de 4 GB, así que es un WAV de tipo RF64; algunos programas antiguos no pueden abrirlo.'
+ENCODE_NO_CHAPTERS = 'No se conservó: capítulos (este tipo de archivo no tiene).'
 ENCODE_REJECTED = 'FFmpeg rechazó este códec/contenedor o esta configuración. {error}'
 ENCODE_COVER_FAILED = 'No se pudo copiar la portada; se convertirá solo el audio.'
 ENCODE_TAGS_LOST = 'No se conservó: {names}.'
@@ -149,9 +155,9 @@ TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album 
              'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
              'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
              'extra pictures': 'imágenes adicionales'}
-ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key}={requested}; produjo {produced}.'
+ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key} {requested}; produjo {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
-ENCODE_KEYS = {'sample_rate': 'frecuencia de muestreo', 'channels': 'canales'}
+ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
 

@@ -55,7 +55,7 @@ FIELD_ENCODER = 'Audio encoder'
 FIELD_CONTAINER = 'Container'
 FIELD_EXTENSION = 'Extension'
 PRESET_TIP = ('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
-              'A quarter-second test conversion checks the settings before the full file.\n'
+              'Every converted file is checked before it is saved.\n'
               'Sample rate and channels are kept when the format supports them; changes are reported.')
 PRESERVE = 'Preserve'                   # shown for logic.PRESERVE in the sample rate and channels boxes
 PRESET_NAMES = {'Car or phone': 'Car or phone (MP3 320)',

@@ -571,9 +571,12 @@ rows without changing which song a row represents. In the Player, each run of tr
 - **Program runs per file (v.8.6.1):** 4 instead of 7. The source probe (`media.probe_source`) also gives the stated length;
   `convert(probed=…)` reuses the probe Convert made when the file was added while `SourceProbe.current` holds (else it reads
   the file again); the result is read back and decoded whole in one run (`media.decoded_audio`; with no stated length it is
-  only probed, as before). Still run every time: the 0.25 s trial encode, its probe (refuses a rate or channel count that
-  was not delivered), the full encode. The trial encode and its probe cost ~90 ms of ~340 ms per 30 s MP3 on Windows;
-  dropping them needs the owner's OK (not done).
+  only probed, as before). The trial encode
+  is gone since v.8.6.2: every check is made on the finished file.
+- **Limits (v.8.10.0):** `pcm_bytes` works out a WAV/AIFF's size before the work: over ~4 GB a WAV is written as RF64
+  (`-rf64 auto`, only then: it leaves a placeholder in smaller files) with a note, an AIFF is refused. `drive_problem` turns
+  FFmpeg's "No space left on device" / "Permission denied" into the app's own texts, before any retry without the cover.
+  Chapters are kept in MP3, M4A, AIFF and Opus; elsewhere there is a note (`CHAPTER_MUXERS`, `tagcopy.keeps_chapters`).
 - `EncodeSettings` dataclass (`keep_depth`: WAV/AIFF in the source's own bit depth, chosen per file); `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
 

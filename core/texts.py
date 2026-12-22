@@ -106,6 +106,8 @@ NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
 MEDIA_NOT_A_FILE = 'Not a file: {path}'
+MEDIA_EMPTY = '{name} is empty (0 bytes).'
+MEDIA_NOT_MEDIA = '{name} could not be read: it is damaged, incomplete, or not an audio or video file.'
 MEDIA_FFPROBE_FAILED = 'ffprobe could not read {name}: {reason}'
 MEDIA_FFPROBE_UNREADABLE = 'ffprobe returned unreadable data for {name}'
 MEDIA_NO_AUDIO = 'No audio stream found in this file.'
@@ -130,6 +132,10 @@ ENCODE_LOSSY_BIGGER = ('The original is already compressed ({before} kbps): {aft
                        'one.')
 ENCODE_BITRATE_RANGE = 'Bitrate range for {encoder}: {low} to {high} kbps.'
 ENCODE_BITRATE_LOWERED = 'Bitrate: {before} → {after} kbps, the most for this sample rate and number of channels.'
+ENCODE_AIFF_TOO_BIG = ('This would be an AIFF file of about {size} GB, and AIFF files cannot be larger than 4 GB. Choose FLAC, ALAC '
+                       'or WAV instead.')
+ENCODE_RF64 = 'Larger than 4 GB, so it is a WAV of the RF64 type; some older programs cannot open those.'
+ENCODE_NO_CHAPTERS = 'Not kept: chapters (this file type has none).'
 ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {error}'
 ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
 ENCODE_TAGS_LOST = 'Not kept: {names}.'
@@ -148,9 +154,9 @@ TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album arti
              'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
              'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
              'extra pictures': 'extra pictures'}
-ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key}={requested}; it produced {produced}.'
+ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
-ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note
+ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 

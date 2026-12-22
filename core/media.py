@@ -13,9 +13,9 @@ from .errors import MediaError
 
 # Extensions picked up when a folder is added (single files are always offered to FFmpeg).
 MEDIA_EXTENSIONS = {'.mp3', '.m4a', '.m4b', '.mp4', '.aac', '.flac', '.ogg', '.oga', '.opus', '.wav', '.aif', '.aiff',
-                    '.wma', '.wv', '.ape', '.tta', '.ac3', '.eac3', '.dts', '.mka', '.mkv', '.webm', '.mov', '.caf',
+                    '.wma', '.wv', '.ape', '.tta', '.aifc', '.mp2', '.dsf', '.dff', '.m4v', '.wmv', '.ac3', '.eac3', '.dts', '.mka', '.mkv', '.webm', '.mov', '.caf',
                     '.amr', '.au', '.w64', '.mpc', '.alac', '.avi', '.flv', '.3gp'}
-VIDEO_CONTAINERS = {'.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.3gp'}
+VIDEO_CONTAINERS = {'.mp4', '.m4v', '.wmv', '.mkv', '.webm', '.mov', '.avi', '.flv', '.3gp'}
 # Audio files only (V5.1): what the app offers to open from Explorer/Finder and sends to the Player when opened that way.
 AUDIO_EXTENSIONS = MEDIA_EXTENSIONS - VIDEO_CONTAINERS
 
@@ -80,6 +80,11 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
     return files, skipped
 
 
+# How ffprobe says that a file holds no audio or video it can make out, and the memory address it puts before its lines.
+_NOT_MEDIA = ('Invalid data found when processing input', 'moov atom not found', 'End of file')
+_ADDRESS = re.compile(r'\[[^\]\n]* @ [0-9a-fA-Fx]+\]\s*')
+
+
 def _probe(path, chapters: bool, cancel, level: str) -> tuple[dict, str]:
     """ffprobe's streams and format as JSON, and what it wrote to stderr at ``level``."""
     path = Path(path)
@@ -91,7 +96,12 @@ def _probe(path, chapters: bool, cancel, level: str) -> tuple[dict, str]:
         args.append('-show_chapters')
     result = proc.run(args + ['-of', 'json', str(path)], cancel=cancel, check=False)
     if result.returncode:
-        raise MediaError(texts.MEDIA_FFPROBE_FAILED.format(name=path.name, reason=result.stderr.strip()[-400:]))
+        if not path.stat().st_size:
+            raise MediaError(texts.MEDIA_EMPTY.format(name=path.name))
+        if any(sign in result.stderr for sign in _NOT_MEDIA):
+            raise MediaError(texts.MEDIA_NOT_MEDIA.format(name=path.name))
+        reason = _ADDRESS.sub('', result.stderr).strip()[-400:]
+        raise MediaError(texts.MEDIA_FFPROBE_FAILED.format(name=path.name, reason=reason))
     try:
         return json.loads(result.stdout or '{}'), result.stderr
     except ValueError as error:
@@ -130,9 +140,9 @@ class SourceProbe:
 
 
 def probe_source(path, *, cancel=None) -> SourceProbe:
-    """``probe`` with ffprobe's warnings kept, so the stated length can be taken from the same run."""
+    """``probe`` with the chapters and ffprobe's warnings, so the stated length can be taken from the same run."""
     signature = _signature(path) if Path(path).is_file() else ()
-    info, stderr = _probe(path, False, cancel, 'warning')
+    info, stderr = _probe(path, True, cancel, 'warning')
     return SourceProbe(info, _GUESSED in stderr.lower(), signature)
 
 

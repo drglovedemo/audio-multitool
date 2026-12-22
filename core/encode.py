@@ -6,6 +6,7 @@ through OutputGuard, so sources are never modified and nothing is overwritten.
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import media, proc, tagcopy, texts
-from .errors import Cancelled, ConversionError, ProcessFailed, TagError
+from .errors import Cancelled, ConversionError, FileProblem, ProcessFailed, TagError, file_problem
 from .safety import OutputGuard
 
 PRESETS = {
@@ -41,6 +42,10 @@ UNSAFE = set('dash hls hds segment stream_segment ssegment smoothstreaming webm_
 COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska', 'aiff'}
 # What a file type needs beyond FFmpeg's defaults: without its ID3 tag an AIFF holds only a title and a comment.
 MUXER_ARGS = {'aiff': ['-write_id3v2', '1']}
+# The most a WAV or AIFF file can hold (its sizes are 32-bit numbers), with room for tags and a cover.
+BIGGEST_IFF = 2 ** 32 - 64 * 2 ** 20
+# Containers FFmpeg writes chapters into (Ogg: only with Opus inside).
+CHAPTER_MUXERS = {'mp3', 'aiff', 'ipod', 'mp4', 'mov', 'opus', 'matroska', 'webm', 'asf'}
 # An MP4's facts about itself, which FFmpeg would hand on as if they were the song's tags.
 NOT_TAGS = ('major_brand', 'minor_version', 'compatible_brands')
 # Seconds the converted audio may be shorter than the length the source file states. A damaged source
@@ -92,6 +97,22 @@ def pcm_keeping_depth(encoder: str, stream: dict) -> str:
         return f'pcm_f{32 if fmt.startswith("flt") else 64}{order}'
     depth = bit_depth(stream) or 16
     return f'pcm_s{16 if depth <= 16 else 24 if depth <= 24 else 32}{order}'
+
+
+def pcm_bytes(encoder: str, rate: int | None, channels: int, seconds: float) -> int:
+    """The size of uncompressed audio (``pcm_s24le``...), 0 when the encoder is not a plain PCM one."""
+    bits = re.match(r'pcm_[suf](8|16|24|32|64)', encoder)
+    return int(seconds * (rate or 0) * channels * int(bits[1]) / 8) if bits else 0
+
+
+def drive_problem(error: ProcessFailed, source: Path, name: str) -> FileProblem | None:
+    """The plain-language problem when FFmpeg failed because of the drive (full, not allowed), not the settings."""
+    for text, code in (('No space left on device', errno.ENOSPC), ('Permission denied', errno.EACCES)):
+        line = next((line for line in str(error).splitlines() if text in line), None)
+        if line is not None:
+            reading = code == errno.EACCES and 'input' in line.lower()
+            return file_problem(OSError(code, text, source.name if reading else name))
+    return None
 
 
 def bitrate_limit(encoder: str, rate: int | None, channels: int | None) -> int | None:
@@ -320,8 +341,21 @@ class Engine:
             else:
                 notice(texts.ENCODE_LOSSY_AGAIN)
 
+        muxer_args = list(MUXER_ARGS.get(s.muxer, ()))
+        size = pcm_bytes(s.encoder, rate, s.channels or int(stream.get('channels') or 0),
+                         probed.stated_length(stream['index']) or 0)
+        if size > BIGGEST_IFF and s.muxer == 'aiff':
+            raise ConversionError(texts.ENCODE_AIFF_TOO_BIG.format(size=f'{size / 1e9:.1f}'))
+        if size > BIGGEST_IFF and s.muxer == 'wav':
+            # Only for these: "auto" would put a placeholder in every WAV, which some players stumble over.
+            muxer_args += ['-rf64', 'auto']
+            notice(texts.ENCODE_RF64)
+        if data.get('chapters') and not (s.muxer in CHAPTER_MUXERS or s.encoder == 'libopus'
+                                         or tagcopy.keeps_chapters(song_tags, s.muxer)):
+            notice(texts.ENCODE_NO_CHAPTERS)
+
         def command(path, cover_args=()):
-            return base + list(cover_args) + codec_args + ['-f', s.muxer, *MUXER_ARGS.get(s.muxer, ()), str(path)]
+            return base + list(cover_args) + codec_args + ['-f', s.muxer, *muxer_args, str(path)]
 
         with guard.workspace(subfolder) as tmp:
             partial = tmp / ('converted.' + s.extension)
@@ -336,6 +370,9 @@ class Engine:
             except ProcessFailed as error:
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled() from error
+                problem = drive_problem(error, source, f'{stem}.{s.extension}')
+                if problem is not None:         # another try, or other settings, would not help
+                    raise problem from error
                 if not art:
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error)) from error
                 no_cover = texts.ENCODE_COVER_FAILED
@@ -347,6 +384,9 @@ class Engine:
                 except ProcessFailed as error2:
                     if cancel is not None and cancel.cancelled:
                         raise Cancelled() from error2
+                    problem = drive_problem(error2, source, f'{stem}.{s.extension}')
+                    if problem is not None:
+                        raise problem from error2
                     raise ConversionError(texts.ENCODE_REJECTED.format(error=error2)) from error2
             if cancel is not None and cancel.cancelled:
                 raise Cancelled()

@@ -106,6 +106,19 @@ def test_convert_selected_stream_and_send_to_library(qtbot, tab, sources, tmp_pa
     assert received and received[0][0] == 'library' and len(received[0][1]) == 2
 
 
+def test_many_finished_files_do_not_redo_the_buttons_one_by_one(qtbot, tab, sources, monkeypatch):
+    tab.load([sources / 'tone.flac'])
+    wait(qtbot, tab)
+    calls = []
+    real = tab.result_paths
+    monkeypatch.setattr(tab, 'result_paths', lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(200):
+        tab._output_made((tab.items[0], None, False), sources / 'tone.flac')
+    assert not calls
+    qtbot.waitUntil(lambda: tab.send_button.isEnabled(), timeout=2000)
+    assert len(calls) == 1
+
+
 def test_bad_combination_is_reported_per_file(qtbot, tab, sources):
     tab.load([sources / 'tone.wav'])
     wait(qtbot, tab)

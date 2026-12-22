@@ -317,6 +317,13 @@ def writable(muxer: str) -> bool:
     return muxer in _WRITABLE
 
 
+def keeps_chapters(source: Tags, muxer: str) -> bool:
+    """Whether chapters travel as ordinary tags: ID3 to WAV, Vorbis comments to FLAC and Ogg."""
+    names = [key.upper() for key in source.raw.keys()] if source.raw else []
+    return (source.kind == 'id3' and muxer == 'wav' and any(name.startswith('CHAP') for name in names)
+            or source.kind == 'vorbis' and muxer in ('flac', 'ogg', 'oga') and any(name.startswith('CHAPTER') for name in names))
+
+
 def write(path, source: Tags, muxer: str, cancel=None) -> list[str]:
     """Write ``source`` into a finished conversion (a temporary file nothing else uses) and return the friendly names
     of the tags it does not hold afterwards. Raises TagError when saving fails (the file may then be damaged)."""

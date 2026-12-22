@@ -46,7 +46,7 @@ FIELD_ENCODER = 'Codificador de audio'
 FIELD_CONTAINER = 'Contenedor'
 FIELD_EXTENSION = 'Extensión'
 PRESET_TIP = ('Elige un formato común, o Avanzado para usar cualquier codificador y contenedor que ofrezca FFmpeg.\n'
-              'Una conversión de prueba de un cuarto de segundo revisa la configuración antes del archivo completo.\n'
+              'Cada archivo convertido se revisa antes de guardarse.\n'
               'La frecuencia de muestreo y los canales se conservan cuando el formato lo permite; los cambios se '
               'avisan.')
 PRESERVE = 'Conservar'
