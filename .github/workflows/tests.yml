@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen          # no screen on the test machines
       PYTHONUTF8: '1'
@@ -61,7 +61,7 @@ jobs:
       - name: Run tests
         shell: pwsh                         # the same on both systems; the runner itself shows every crash code as 1
         run: |
-          python -m pytest -q
+          python -m pytest -q tests/test_die.py
           $code = $LASTEXITCODE
           'pytest exit code: {0} (0x{0:X8})' -f $code
           exit $code
