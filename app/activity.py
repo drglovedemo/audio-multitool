@@ -95,6 +95,9 @@ class ActivityPanel(QWidget):
         cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
         cancel.clicked.connect(job.cancel)
+        keep = cancel.sizePolicy()              # every row is as high as the first one: a finished job on top, without
+        keep.setRetainSizeWhenHidden(True)      # its Cancel, made the rows below too low for theirs
+        cancel.setSizePolicy(keep)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
         # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
         holder = QWidget()

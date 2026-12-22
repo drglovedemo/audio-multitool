@@ -146,3 +146,23 @@ def test_the_counts_read_right_for_one_song():
     assert es.BOX_FAILED.format(count=1) == 'Con error (1):'
     assert es.SAVE_ORIGINAL_RESULT.format(count=1, done=1, failed=0) == 'Originales guardados: 1 de 1. Con error: 0.'
     assert en.REMOVE_CONFIRM.format(count=1).startswith('1 song you are removing has unsaved changes.')
+
+
+def test_a_finished_job_on_top_does_not_cut_the_cancel_button_of_a_running_one(window, qtbot):
+    """Every row of the job list is as high as the first one; a finished job's hidden Cancel keeps its place."""
+    window.toggle_drawer()
+    panel = window.drawer.panel
+    running, short = (jobs.Job(title, 'Convert', None, window.jobs) for title in ('Converting', 'Read'))
+    for job in (running, short):                                    # the newest job is shown on top
+        job.state = jobs.RUNNING
+        panel.add(job)
+        panel.cancel_button(job).setMinimumHeight(32)               # higher than a line of text, as with the app's look
+    button = panel.cancel_button(running)
+    qtbot.waitUntil(button.isVisible, timeout=5000)
+    short.state = jobs.DONE
+    panel.update_job(short)
+    panel.tree.doItemsLayout()                                      # as when a job is added or the window resized
+    qtbot.wait(50)
+    row = panel.tree.visualItemRect(panel.items[running])
+    assert not panel.cancel_button(short).isVisible() and button.isVisible()
+    assert row.height() >= 32
