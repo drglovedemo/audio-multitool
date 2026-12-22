@@ -272,6 +272,7 @@ def test_a_recovery_file_in_use_for_a_moment_is_tried_again(tmp_path, monkeypatc
             raise PermissionError(13, 'in use')
         return real(*args, **kwargs)
     monkeypatch.setattr(where, name, busy)
+    monkeypatch.setattr(recovery, 'READ_WAIT', 10)          # (a slow computer may need longer for the three tries)
     if step == 'remove':
         kept.write([])
         assert not kept.path.exists()

@@ -435,3 +435,15 @@ def test_cancel_stands_whole_beside_its_own_job_when_a_newer_one_has_finished(qt
     top = cancel.mapTo(panel.tree.viewport(), QPoint(0, 0)).y()
     assert row.top() <= top and top + cancel.height() <= row.bottom() + 1 and cancel.height() >= cancel.sizeHint().height()
     assert not panel.cancel_button(finished).isVisible()
+
+
+def test_a_button_that_loses_its_words_loses_the_space_before_them_too(qtbot, look):
+    """Library's rows drop words in a small window: the icons left over took 4 px each, too much for the line."""
+    alone, button = widgets.button('', None, 'ghost', icon='sort'), widgets.button('Sort', None, 'ghost', icon='sort')
+    qtbot.addWidget(alone)
+    qtbot.addWidget(button)
+    with_words = button.iconSize()
+    widgets.set_words(button, '')
+    assert button.iconSize() == alone.iconSize() == QSize(16, 16) and button.sizeHint() == alone.sizeHint()
+    widgets.set_words(button, 'Sort')
+    assert button.iconSize() == with_words == QSize(16 + widgets.ICON_GAP, 16)

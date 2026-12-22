@@ -55,7 +55,7 @@ ICON_GAP = 4         # px added between a button's icon and its words: with Qt's
 
 def set_icon(widget, key: str, size: int = 16):
     """Put a Lucide icon (``core.icons``) on a button, in the colour its kind's words have; ``ICON_GAP`` px before the
-    words, if it has any (call it again when a button gets or loses its words). Calling it again on the
+    words, if it has any (``set_words`` for a button that gets or loses them later). Calling it again on the
     same button replaces the icon and its theme hook (v.8.6.1): before, each call added one more hook, so a button
     whose icon changes often (the update panel, per download step) redrew every icon it ever had at each theme switch."""
     from . import icons, theme
@@ -73,6 +73,14 @@ def set_icon(widget, key: str, size: int = 16):
         theme.bind(widget, lambda: widget._icon_build())
     else:
         build()
+
+
+def set_words(widget, words: str):
+    """New words for a button that has an icon: with none, the icon stands alone, without the space before the words."""
+    changed = bool(words) != bool(widget.text())
+    widget.setText(words)
+    if changed and getattr(widget, '_icon_build', None) is not None:
+        widget._icon_build()
 
 
 def tab_focus(widget: QWidget):

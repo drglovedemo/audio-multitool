@@ -26,7 +26,7 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
 from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
-                          shortcut_text, show_file)
+                          set_words, shortcut_text, show_file)
 
 from . import logic, look, mediakeys
 from . import mini_texts, texts
@@ -1146,7 +1146,7 @@ class PlayerTab(QWidget):
             shown, words = texts.OUTPUT_MISSING.format(name=name), texts.OUTPUT_MISSING.format(name=short)
         else:
             shown, words = name, short
-        self.output_button.setText(words.replace('&', '&&'))          # "&" is not a shortcut key
+        set_words(self.output_button, words.replace('&', '&&'))         # "&" is not a shortcut key
         self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
         self.output_button.setAccessibleName(f'{texts.OUTPUT_NAME}: {shown}')
 

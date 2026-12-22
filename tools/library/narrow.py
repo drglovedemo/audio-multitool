@@ -8,6 +8,7 @@ from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from core.flow import FlowRow
+from core.widgets import set_words
 
 
 class OneLine(QObject):
@@ -59,7 +60,7 @@ class OneLine(QObject):
                 shown.update(step)
             for button, words in shown.items():
                 if button.text() != words:
-                    button.setText(words)
+                    set_words(button, words)
             self.row.invalidate()
             if self.row.sizeHint().width() <= room:
                 break
