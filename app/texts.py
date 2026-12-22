@@ -223,6 +223,9 @@ SETTINGS_DAMAGED_NOT_KEPT = ('Your settings file was damaged and could not be se
 SETTINGS_UNREADABLE = ('Your settings file could not be read right now (another program may be using it), so '
                        'Audio Multitool started with the standard settings and will not save changes this time. '
                        'Close the app and open it again.')
+SETTINGS_NOT_SAVED = ('Your settings could not be saved: another program may be using the settings file, or the disk is '
+                      'full. They stay as you set them while the app is open, and saving is tried again with your next '
+                      'change and when you close the app.')
 FILES_NO_TOOL = 'That tool is not available, so the files were not added.'
 FILES_NOT_ADDED = 'The files could not be added (the technical log under Activity says why).'
 PLAYER_UNAVAILABLE_SONG = 'The Player is not available, so the song cannot be played.'

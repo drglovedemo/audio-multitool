@@ -150,7 +150,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
     jobs with `ask_before_close=True` are running asks "cancel them and close?", then hides the window, calls each
-    tool's optional `shutdown()` (the Player stops its sound and ffmpeg) and `finish_work()`.
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg) and `finish_work()`. Each step runs through `_anyway`: a failing one is logged and
+    the rest still happens (v.8.10.0), so the app never stays open with its window hidden.
   - `finish_work()` (v.8.10.0): stops listening for other copies (a new start opens its own copy meanwhile), then
     `JobManager.stop`: cancels every job and waits for the job threads, so a song that "Save to original" is just
     replacing is never left between its old and new version. At most `CLOSE_WAIT_S` (15 s), or `SWAP_WAIT_S` (45 s; an
@@ -463,6 +464,9 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
   block (v.8.6.1: writes and notifies nothing when every value is already the same, compared as saved, so `True`
   and `1` differ), `on_change(listener)`.
+- Saving never raises for a file that is busy (v.8.10.0): the value stays in use and the listeners are told; 3 quick tries,
+  then a `save-settings` thread for `RETRY_S` (5 s), then `save_failed(error)` once (the window says so in the bottom bar).
+  The next change tries again, and closing calls `flush()`.
 - `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
 
 ### `core/safety.py`

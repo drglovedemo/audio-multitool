@@ -294,6 +294,7 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    settings_not_saved = Signal(str)        # saving settings.json keeps failing (any thread): the reason
     songs_lost = Signal(object)             # lostsongs.find()'s answer, when there is anything to say
     _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
 
@@ -313,6 +314,8 @@ class MainWindow(QMainWindow):
         self.sink.line.connect(self.log_view.append_line)
         safety.set_log(self.sink.write)
         self.settings = settings.current()
+        self.settings_not_saved.connect(self.tell_settings_not_saved)
+        self.settings.save_failed = self._settings_failed
         self.bus = Bus()
         self.jobs = JobManager(log=self.sink.write)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
@@ -900,6 +903,17 @@ class MainWindow(QMainWindow):
         self.bottom_bar.show_message(text, error=True)
         self.sink.write(f'{text} ({detail})')
 
+    def _settings_failed(self, error):          # on the settings' own thread
+        try:
+            self.settings_not_saved.emit(str(error))
+        except RuntimeError:                    # the window was closed meanwhile
+            pass
+
+    def tell_settings_not_saved(self, reason: str):
+        """Saving settings.json keeps failing (core.settings.save): said once, until a save works again."""
+        self.bottom_bar.show_message(texts.SETTINGS_NOT_SAVED, error=True)
+        self.sink.write(f'{texts.SETTINGS_NOT_SAVED} ({reason})')
+
     # ----- self-update (V7.45) -----
     def show_update_note(self):
         note = self.settings_page.updates.note
@@ -1062,7 +1076,19 @@ class MainWindow(QMainWindow):
         runs. Another start of the app opens a copy of its own meanwhile instead of waiting for this one."""
         if self.listener is not None:
             self.listener.stop_listening()
-        return self.jobs.stop(CLOSE_WAIT_S, SWAP_WAIT_S, safety.swap_running)
+        ended = self.jobs.stop(CLOSE_WAIT_S, SWAP_WAIT_S, safety.swap_running)
+        if not self.settings.flush():
+            self.sink.write('The last changes to the settings could not be saved.')
+        return ended
+
+    def _anyway(self, step, *, otherwise=None):
+        """One step of closing. A step that fails is logged and the rest still happens: else the app would stay open with
+        its window hidden (v.8.10.0)."""
+        try:
+            return step()
+        except Exception:
+            self.sink.write('A step of closing the app failed:\n' + traceback.format_exc())
+            return otherwise
 
     def closeEvent(self, event):
         if self.hides_on_close(event.spontaneous()):
@@ -1071,7 +1097,7 @@ class MainWindow(QMainWindow):
             return
         for widget in self.tool_widgets.values():
             check = getattr(widget, 'can_close', None)
-            if check and not check():
+            if check and not self._anyway(check, otherwise=True):
                 event.ignore()
                 return
         active = [job for job in self.jobs.active() if job.ask_before_close]
@@ -1083,11 +1109,11 @@ class MainWindow(QMainWindow):
         for widget in self.tool_widgets.values():       # e.g. the Player stops its sound and ffmpeg
             stop = getattr(widget, 'shutdown', None)
             if stop:
-                stop()
+                self._anyway(stop)
         tray_icon, self.tray = self.tray, None
         if tray_icon is not None:
-            tray_icon.remove()
-        self.finish_work()
+            self._anyway(tray_icon.remove)
+        self._anyway(self.finish_work)
         event.accept()
         if tray_icon is not None:               # with a tray the app does not end by itself when its window closes
             QApplication.instance().quit()

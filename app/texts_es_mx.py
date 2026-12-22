@@ -225,6 +225,9 @@ SETTINGS_DAMAGED_NOT_KEPT = ('Tu archivo de ajustes estaba dañado y no se pudo 
 SETTINGS_UNREADABLE = ('Tu archivo de ajustes no se pudo leer en este momento (quizá otro programa lo está usando), '
                        'así que Audio Multitool inició con los ajustes estándar y esta vez no guardará cambios. '
                        'Cierra la app y ábrela de nuevo.')
+SETTINGS_NOT_SAVED = ('No se pudieron guardar tus ajustes: quizá otro programa está usando el archivo de ajustes o el disco '
+                      'está lleno. Siguen como los dejaste mientras la app esté abierta, y se intentará guardarlos de '
+                      'nuevo con tu próximo cambio y cuando cierres la app.')
 FILES_NO_TOOL = 'Esa herramienta no está disponible, así que no se agregaron los archivos.'
 FILES_NOT_ADDED = 'No se pudieron agregar los archivos (el registro técnico en Actividad dice por qué).'
 PLAYER_UNAVAILABLE_SONG = 'El Reproductor no está disponible, así que no se puede reproducir la canción.'
