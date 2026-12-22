@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
                                QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton, QTreeView,
@@ -1094,7 +1094,7 @@ class MenuButton(QPushButton):
 
     def add_action(self, text: str, slot, tip: str = ''):
         from PySide6.QtGui import QAction
-        action = QAction(text, self.menu)
+        action = QAction(text.replace('&', '&&'), self.menu)        # "&" marks a letter otherwise ("R&B/Soul")
         action.triggered.connect(slot)
         if tip:
             action.setToolTip(tip)
@@ -1185,6 +1185,9 @@ class SettingRow(QFrame):
     def add(self, control: QWidget) -> QWidget:
         """A control on the right, after the ones already there."""
         self.line.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
+        margins = self.outer.contentsMargins()          # a switch keeps room for its focus ring: its track still ends
+        margins.setRight(16 - (Switch.MARGIN if isinstance(control, Switch) else 0))    # where the other controls do
+        self.outer.setContentsMargins(margins)
         return control
 
     def add_below(self, widget: QWidget, at: int | None = None) -> QWidget:
@@ -1199,7 +1202,9 @@ class SettingRow(QFrame):
 class FoldRow(SettingRow):
     """A row that folds out more rows under it (Programs, Files created, Run tests). Click anywhere on it (or Tab to
     its › and press Space): ``body`` opens by height over ``motion.NORMAL`` and the › turns down; with Reduce Motion
-    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``)."""
+    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``).
+    ``opening``: just before the body shows, for a body that is only filled when someone looks."""
+    opening = Signal()
 
     def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget):
         super().__init__(title, note, *controls)
@@ -1240,6 +1245,8 @@ class FoldRow(SettingRow):
             return
         self._open = show
         self.chevron.set_open(show)
+        if show:
+            self.opening.emit()
         body = self.body
 
         def done():

@@ -157,6 +157,9 @@ class JobManager(QObject):
     def _let_go(self, job: Job):
         """After everyone has had a finished job's answer (v.8.10.0): forget its work and its result, which can hold a
         whole library, and take the oldest finished jobs off a long list. Its title, state and log lines stay."""
+        if job.thread is not None and job.thread.is_alive():        # still telling the others that it finished
+            QTimer.singleShot(20, self, lambda: self._let_go(job))
+            return
         job.fn = job.result = None
         finished = [j for j in self.jobs if not j.active]
         for old in finished[:-KEPT_JOBS]:

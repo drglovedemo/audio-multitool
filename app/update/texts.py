@@ -53,10 +53,10 @@ RESTART_QUESTION = ('Version {version} is downloaded and tested. Restart to fini
 BUTTON_LATER = 'Later'
 
 # ----- the bottom bar -----
-NOTE_AVAILABLE = 'Update available: {version}. Settings → Updates'
-NOTE_READY = 'Update {version} is ready: press Restart now in Settings → Updates'
+NOTE_AVAILABLE = 'New version {version}'              # short: the bottom bar shares its line; the tooltip says where
+NOTE_READY = 'Version {version} is ready'
 NOTE_UPDATED = 'Updated to {version}'
-NOTE_NOT_FINISHED = 'The update to {version} did not finish. Settings → Updates'
+NOTE_NOT_FINISHED = 'Update to {version} not finished'
 NOTE_TIP = 'Open Settings → Updates.'
 
 # ----- why an update cannot start or stopped (nothing is changed in any of these cases) -----

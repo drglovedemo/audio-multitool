@@ -30,7 +30,7 @@ EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas e
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
 FROM_TAGS = 'datos de sus etiquetas'
-FROM_TAGS_TIP = 'De las etiquetas de la canción; la aplicación no lo ha analizado.'
+FROM_TAGS_TIP = 'Viene de las etiquetas de la canción; la app no la ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
 
 # ----- the buttons under the list -----
@@ -107,7 +107,7 @@ ALL_KNOWN = Plural('Esta canción ya se había analizado; se muestra su resultad
                    'Estas {count} canciones ya se habían analizado; se muestran sus resultados. Selecciona canciones y '
                    'presiona Analizar para repetirlas.')
 NOT_REMEMBERED = 'Los resultados se muestran, pero no se pudieron recordar para la próxima vez: {reason}'
-ANALYZED_FAILED = ' {count} no se pudieron leer; mira Notas.'
+ANALYZED_FAILED = ' No se pudieron leer: {count}; mira Notas.'
 
 # ----- the Details window and the results -----
 DETAILS_TITLE = 'Detalles de BPM y tonalidad'
@@ -152,7 +152,7 @@ TAGS_SAME = Plural('{count} canción ya tiene exactamente esto en sus etiquetas.
 TAGS_ROUNDED = 'Los archivos M4A solo guardan BPM enteros: ahí 127.5 se vuelve 128.'
 TAGS_PROBLEMS = Plural('{count} canción no se puede guardar: {first}',
                        '{count} canciones no se pueden guardar. La primera: {first}')
-TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la aplicación se actualizan en su lugar. Tus '
+TAGS_WHERE = ('Las copias etiquetadas van a “{folder}” y los archivos que hizo la app se actualizan en su lugar. Tus '
               'originales no cambian, a menos que elijas “Guardar en el original”.')
 TAGS_SAVE = Plural('Guardar {count} canción', 'Guardar {count} canciones')
 TAGS_ORIGINAL = 'Guardar en el original'
@@ -164,7 +164,7 @@ TAGS_ORIGINAL_CONFIRM = Plural(
     'de reciclaje (Papelera en Mac), de donde la puedes recuperar.\n\n¿Cambiar este archivo?',
     'El BPM y la tonalidad se van a escribir en {count} archivos tuyos, no en copias. Las versiones anteriores van a la '
     'Papelera de reciclaje (Papelera en Mac), de donde las puedes recuperar.\n\n¿Cambiar estos {count} archivos?')
-TAGS_NO_PLACE = 'la aplicación no puede escribir etiquetas en archivos {kind}'
+TAGS_NO_PLACE = 'la app no puede escribir etiquetas en archivos {kind}'
 TAGS_CHANGED = 'el archivo o sus etiquetas cambiaron después del análisis. Analízala otra vez y luego guarda'
 
 # ----- Save to tags: while saving and after -----
@@ -176,10 +176,9 @@ TAGS_JOB_SAVE = Plural('Guardar el BPM y la tonalidad de {count} canción',
 TAGS_PROGRESS = 'Guardadas {done} de {total}: {name}'
 TAGS_SAVING = Plural('Guardando el BPM y la tonalidad de {count} canción…',
                      'Guardando el BPM y la tonalidad de {count} canciones…')
-TAGS_SAVED = Plural('Se guardaron {done} de {count} canción en “{folder}” (o se actualizó el archivo de la aplicación).',
-                    'Se guardaron {done} de {count} canciones en “{folder}” (o se actualizaron los archivos de la aplicación).')
-TAGS_SAVED_ORIGINAL = Plural('Se guardaron {done} de {count} archivo original.',
-                             'Se guardaron {done} de {count} archivos originales.')
+TAGS_SAVED = Plural('Guardadas en “{folder}”: {done} de {count} (o se actualizó el archivo de la app).',
+                    'Guardadas en “{folder}”: {done} de {count} (o se actualizaron los archivos de la app).')
+TAGS_SAVED_ORIGINAL = Plural('Originales guardados: {done} de {count}.', 'Originales guardados: {done} de {count}.')
 TAGS_IN_BIN = Plural(' {count} versión anterior está en la Papelera de reciclaje (Papelera en Mac).',
                      ' {count} versiones anteriores están en la Papelera de reciclaje (Papelera en Mac).')
 TAGS_KEPT = Plural(' {count} versión anterior no pudo ir a la Papelera de reciclaje y se conserva en “{folder}”, en la '
@@ -208,7 +207,7 @@ RESULT_DONE = 'Listo'
 
 # ----- problems with a file -----
 NUMPY_MISSING = ('BPM y tonalidad necesita el paquete numpy, que no está instalado. Abre una terminal en la carpeta '
-                 'de la aplicación y ejecuta:  python -m pip install -r requirements.txt')
+                 'de la app y ejecuta:  python -m pip install -r requirements-lock.txt')
 NOT_FOUND = 'No encontrado: {path}'
 NO_AUDIO = 'Este archivo no tiene audio.'
 FFMPEG_CANT_READ = 'FFmpeg no pudo leer este archivo. {detail}'

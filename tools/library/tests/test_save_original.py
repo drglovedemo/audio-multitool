@@ -119,7 +119,7 @@ def test_the_button_asks_first_and_no_changes_nothing(qtbot, tab, sources, bin_,
     tab.update_editor()
     assert tab.save_original_button.isEnabled()
     tab.save_original_button.click()
-    assert asked and asked[0][0] == texts.SAVE_ORIGINAL_TITLE and '1 of your own files' in asked[0][1]
+    assert asked and asked[0][0] == texts.SAVE_ORIGINAL_TITLE and 'into your own file, not into a copy' in asked[0][1]
     assert snapshot(sources) == before and bin_ == [] and tab.model.tracks[0].changed
 
 

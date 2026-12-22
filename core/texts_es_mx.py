@@ -124,8 +124,8 @@ NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni
 
 # ----- core.intake -----
 INTAKE_READING = 'Leyendo archivos…'
-INTAKE_CANCELLED = 'Se canceló la carga de archivos. No se agregó nada.'
-INTAKE_FAILED = 'Falló la carga de archivos: {reason} (Actividad → Detalles… tiene más).'
+INTAKE_CANCELLED = 'Cancelado. No se agregó nada.'
+INTAKE_FAILED = 'No se pudieron agregar los archivos: {reason} (Actividad → Detalles… dice más).'
 INTAKE_UNKNOWN = 'problema desconocido'
 INTAKE_SKIPPED_TITLE = 'Archivos omitidos'
 INTAKE_SKIPPED = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
@@ -160,7 +160,7 @@ ENCODE_NOT_AVAILABLE = 'Ese codificador o contenedor no está disponible en esta
 ENCODE_BAD_EXTENSION = 'La extensión debe tener de 1 a 16 letras o números, sin punto.'
 ENCODE_BAD_RATE = 'La frecuencia de muestreo debe ser positiva y los canales deben estar entre 1 y 64.'
 ENCODE_BAD_BITRATE = 'La tasa de bits debe ser positiva.'
-ENCODE_NO_BITRATE = 'Este codificador no tiene control de tasa de bits en esta aplicación; usa "Predeterminado del codificador".'
+ENCODE_NO_BITRATE = 'Este codificador no tiene control de tasa de bits en esta app; usa "Predeterminado del codificador".'
 ENCODE_QUALITY_RANGE = 'Rango de calidad de {encoder}: {limits}'
 ENCODE_NOT_AVAILABLE_LIMITS = 'no disponible'
 ENCODE_STREAM_GONE = 'El flujo de audio seleccionado ya no existe.'
@@ -182,7 +182,7 @@ ENCODE_REJECTED = 'FFmpeg rechazó este códec/contenedor o esta configuración.
 ENCODE_COVER_FAILED = 'No se pudo copiar la portada; se convertirá solo el audio.'
 ENCODE_TAGS_LOST = 'No se conservó: {names}.'
 ENCODE_TAGS_FAILED = 'No se pudieron escribir las etiquetas, así que no se guardó nada. {error}'
-ENCODE_TAGS_DAMAGED = 'Al escribir las etiquetas cambió el audio, así que no se guardó nada.'
+ENCODE_TAGS_DAMAGED = 'Al escribir las etiquetas cambió el audio, así que no se guardó nada. Elige otro formato.'
 TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album artist': 'artista del álbum',
              'track': 'número de pista', 'disc': 'número de disco', 'year': 'año', 'genre': 'género',
              'comment': 'comentario', 'key': 'tonalidad', 'explicit': 'marca de explícito', 'composer': 'compositor',
@@ -197,7 +197,8 @@ TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album 
              'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
              'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
              'extra pictures': 'imágenes adicionales'}
-ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key} {requested}; produjo {produced}.'
+ENCODE_CANNOT_DELIVER = ('{key}: {requested} no funciona con este formato (el resultado tuvo {produced}). Elige otro '
+                         'valor en Opciones avanzadas, u otro formato.')
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'

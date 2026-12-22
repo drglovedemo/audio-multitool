@@ -434,9 +434,10 @@ class ConverterTab(QWidget):
         return [row for row, item in enumerate(self.items) if not self._already_made(item, settings)]
 
     def _update_start_text(self):
-        """The main button says what it will do: "Convert 3 files" (redesign step 6)."""
+        """The main button says what it will do: "Convert 3 files", "Convert 1 selected file" (redesign step 6)."""
         count = len(self._to_convert()) if self.items else 0
-        self.start_button.setText(texts.CONVERT_COUNT.format(count=count) if count else texts.CONVERT)
+        words = texts.CONVERT_SELECTED if self._selected_rows() else texts.CONVERT_COUNT
+        self.start_button.setText(words.format(count=count) if count else texts.CONVERT)
 
     def _set_busy(self, busy):
         self._busy = busy

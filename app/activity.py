@@ -95,6 +95,9 @@ class ActivityPanel(QWidget):
         cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
         cancel.clicked.connect(job.cancel)
+        keep = cancel.sizePolicy()              # every row is as high as the first one: a finished job on top, without
+        keep.setRetainSizeWhenHidden(True)      # its Cancel, made the rows below too low for theirs
+        cancel.setSizePolicy(keep)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
         # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
         holder = QWidget()
@@ -432,15 +435,20 @@ class BottomBar(QFrame):
             set_role(self.text, role)
 
     def _button_text(self) -> str:
-        running = len(self.manager.active())
-        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
+        active = self.manager.active()
+        running = sum(job.state == jobs_module.RUNNING for job in active)
+        if 0 < running < len(active):
+            return texts.ACTIVITY_BOTH.format(running=running, count=len(active))
+        if active:
+            return (texts.ACTIVITY_RUNNING if running else texts.ACTIVITY_WAITING).format(count=len(active))
+        return texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
         opened = self._opened
         if active:
             self._clear_dot()
-            job = active[-1]
+            job = next((j for j in reversed(active) if j.state == jobs_module.RUNNING), active[-1])   # not one that waits
             self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)
