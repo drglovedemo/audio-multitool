@@ -32,7 +32,7 @@ from core import links, media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
 from . import texts, tidy
-from .publish import SONG_FOLDER, Earlier, Publisher, add_to_history, copy_history, from_link
+from .publish import SONG_FOLDER, Earlier, Publisher, add_to_history, copy_history, from_link, save_playlist
 
 TOOL_ID = 'downloader'
 
@@ -60,7 +60,7 @@ VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
 DEFAULTS = {'video_quality': 'best', 'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
-            'more_open': False, 'tidy': True}
+            'more_open': False, 'tidy': True, 'playlist_file': False}
 
 PROGRESS_TEMPLATE = ('download:MT_PROGRESS %(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,'
                      'speed,eta,fragment_index,fragment_count})j')
@@ -197,6 +197,7 @@ class Request:
     done: tuple[str, ...] = ()
     quality: str = 'best'               # of a video: a key of VIDEO_QUALITY
     tidy: bool = False                  # correct names, release date and cover of songs (``tidy.py``); never of videos
+    playlist_file: bool = False         # a playlist's songs also as an .m3u8 file in "Playlists" (``publish.save_playlist``)
 
 
 def asked_for(request: Request) -> tuple:
@@ -496,6 +497,7 @@ class Result:
     kind: str = 'download'              # 'download', 'artwork' or 'album'
     missing: list[int] = field(default_factory=list)    # an album: the numbers of the tracks that did not make it
     cancelled: bool = False             # stopped before its end (``Stopped``)
+    playlist_note: str = ''             # what came of its playlist file, for the summary line
 
 
 def human_bytes(value) -> str:
@@ -722,6 +724,8 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
                                        or any(i.status.startswith(texts.STATUS_SKIPPED) for i in result.items)):
         # Success, but no file, no "already downloaded" and no error: yt-dlp's output has changed.
         result.errors.append(texts.UNREADABLE)
+    if request.playlist_file:
+        result.playlist_note = save_playlist(result.items, guard)
     return result
 
 

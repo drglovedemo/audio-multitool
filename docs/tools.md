@@ -20,7 +20,8 @@ A tool page can implement:
 ### 8.1 Download (`tools/downloader`)
 
 **Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`.
+`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`,
+`playlist_file` (off).
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -56,6 +57,17 @@ asked for (links, choices, archive names of the saved songs) of every link that 
 helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
 reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
 itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+
+**Very many songs (`large.py`, v.8.10.0).** Before a YouTube playlist or channel or a SoundCloud profile or set starts, a job
+counts its songs (yt-dlp's quick list; songs in the history do not count; it stops at 1,000). Links with more than 200 are
+asked about in one question: all, only the other links, or Cancel, which puts the links back into the box. Songs, videos and
+other sites start at once. A link that cannot be counted downloads without a question. It is a second question after "just the
+video or the whole playlist?", because only that answer says what to count; "again" and Continue never ask.
+
+**Playlist file (v.8.10.0).** More options → **Save a playlist file (.m3u8) too** (off): when a link that is a playlist ends,
+`publish.save_playlist` writes its songs in order, also those an earlier download saved, to "Playlists" (`core/playlist.py`,
+through the guard, never over another file). A problem with it shows in the summary line and never costs a song. Not for a link
+that was cancelled, nor for Download as album.
 
 **An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
 is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
