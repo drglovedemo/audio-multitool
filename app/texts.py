@@ -185,6 +185,17 @@ LOG_TESTS_RUNNING_ONLINE = 'Running tests: {suite} (with online tests)'
 LOG_TESTS_FINISHED = 'Tests finished: {summary}'
 
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+CLOSE_ACTIVITY = 'Close Activity'
+FULLSCREEN = 'Fullscreen, on or off'
+
+# ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
+SHORTCUTS = 'Keyboard shortcuts'
+SHORTCUTS_SETTING_NOTE = 'Every key you can use, page by page. {key} opens the list from anywhere.'
+SHORTCUTS_SHOW = 'Show shortcuts'
+SHORTCUTS_NOTE = 'A page’s shortcuts work while that page is open.'
+SHORTCUTS_COLUMNS = ('What it does', 'Keys')
+SHORTCUTS_EVERYWHERE = 'Everywhere'
+
 ACTIVITY = 'Activity'
 ACTIVITY_TIP = 'Show every job and the technical log.'
 MESSAGE_TIP = 'Click to open Activity.'             # the bottom bar's words (v.8.10.0)

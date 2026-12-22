@@ -408,6 +408,14 @@ def title_bar(window, temp):
     return Shot()
 
 
+def shortcuts(window, temp):
+    """The list of keyboard shortcuts (F1, v.8.10.0), built hidden and photographed."""
+    from app import keys_window
+    window._shortcuts = _hidden(keys_window.ShortcutsDialog(window, keys_window.groups(window)))
+    window._shortcuts.show()
+    return window._shortcuts
+
+
 SCENES = {
     'app-settings-top': settings_top,
     'app-settings-folded': settings_folded,
@@ -430,4 +438,5 @@ SCENES = {
     'app-tool-error': tool_error,
     'app-title-bar': title_bar,
     'app-settings-programs': settings_programs,
+    'app-shortcuts': shortcuts,
 }

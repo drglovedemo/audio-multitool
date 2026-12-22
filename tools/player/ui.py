@@ -200,13 +200,13 @@ class PlayerTab(QWidget):
         self.edit_button = button(texts.EDIT_TAGS, self.edit_tags, 'ghost', texts.EDIT_TAGS_TIP, icon='edit')
         acts.addWidget(self.edit_button)
         self.view_button = button(texts.BIG_VIEW, self.toggle_big_view, 'ghost', icon='big_view')
-        add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view)
+        add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view, what=f'{texts.BIG_VIEW} / {texts.LIST_VIEW}')
         acts.addWidget(self.view_button)
         self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
                                   mini_texts.OPEN_TIP + '\n' + mini_texts.SHORTCUT.format(keys=shortcut_text(MINI_KEYS)),
                                   icon='mini_player')
         self.mini_button.setAccessibleName(mini_texts.OPEN)
-        add_shortcut(self, MINI_KEYS, self.toggle_mini_player)
+        add_shortcut(self, MINI_KEYS, self.toggle_mini_player, what=mini_texts.OPEN)
         acts.addWidget(self.mini_button)
         layout.addLayout(now)
 
@@ -309,7 +309,8 @@ class PlayerTab(QWidget):
         self.table.setItemDelegateForColumn(TITLE, LevelDelegate(self.table, self.levels))
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
-            add_shortcut(self.table, keys, self._play_current).setContext(Qt.ShortcutContext.WidgetShortcut)
+            add_shortcut(self.table, keys, self._play_current, what=texts.PLAY_SELECTED).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, texts.EMPTY_HINT)
@@ -318,10 +319,10 @@ class PlayerTab(QWidget):
         self.status = label('', 'dim')
         layout.addWidget(self.status)
 
-        add_shortcut(self, 'Space', self.toggle_play)
-        add_shortcut(self, 'Left', lambda: self.skip(-SKIP_SECONDS))
-        add_shortcut(self, 'Right', lambda: self.skip(SKIP_SECONDS))
-        add_shortcut(self, 'Delete', self.remove_selected)
+        add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
+        add_shortcut(self, 'Left', lambda: self.skip(-SKIP_SECONDS), what=T.KEY_BACK.format(seconds=SKIP_SECONDS))
+        add_shortcut(self, 'Right', lambda: self.skip(SKIP_SECONDS), what=T.KEY_FORWARD.format(seconds=SKIP_SECONDS))
+        add_shortcut(self, 'Delete', self.remove_selected, what=texts.REMOVE_TIP)
 
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
@@ -1032,10 +1033,17 @@ class PlayerTab(QWidget):
 
     def show_mini_player(self):
         """Open the mini player (built now the first time: nothing of it exists before)."""
+        self._built_mini().open()
+
+    def _built_mini(self):
         if self.mini is None:
             from .mini import MiniPlayer
             self.mini = MiniPlayer(self)
-        self.mini.open()
+        return self.mini
+
+    def shortcut_windows(self):
+        """Windows of the Player's own that have shortcuts, for the list of them (F1, app/keys_window.py)."""
+        return [(mini_texts.WINDOW_TITLE, self._built_mini())]
 
     # ----- shuffle, repeat, volume -----
     def toggle_shuffle(self):

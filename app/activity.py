@@ -63,7 +63,8 @@ class ActivityPanel(QWidget):
         layout.addWidget(self.tree)
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
         for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
-            add_shortcut(self.tree, keys, self.show_details).setContext(Qt.ShortcutContext.WidgetShortcut)
+            add_shortcut(self.tree, keys, self.show_details, what=core_texts.DETAILS_KEY).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
         add_details_key(self.tree, self.show_details)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)

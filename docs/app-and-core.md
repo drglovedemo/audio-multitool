@@ -146,6 +146,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
+    **v.8.10.0:** F1 (and Settings → App → Keyboard shortcuts) opens `app/keys_window.py`, the list of them all: read from
+    the window's `QShortcut`s, grouped by the page each sits on, then Activity and the windows a tool offers with
+    `shortcut_windows()` (the Player's mini player, built for it but not shown). Keys in the computer's own spelling.
   - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
     hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
     `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
@@ -650,7 +653,9 @@ indents it inside a fold-out. **`FoldRow`**: a row whose `body` (rows in `body_l
 start. **`SettingGroup(title)`**: heading + one frame (`QFrame#SettingGroup`); `line_up()` sets each shown row's `place`
 property (first/mid/last/only: the thin line above and the rounded hover corners). Not `pos`: that is Qt's own position
 property and silently ignores a text value.
-V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
+V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button, what='')` (`what`, v.8.10.0: its words in F1's list, kept as
+the shortcut's `whatsThis`; without it the button's name; `tests/test_keys_window.py` fails for a shortcut with neither;
+a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).

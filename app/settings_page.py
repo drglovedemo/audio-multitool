@@ -21,7 +21,7 @@ from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, focus, rightclick, selftest, texts, tray
+from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
 from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
@@ -66,6 +66,8 @@ def _together(one, names) -> dict:
 class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
     restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
+
+    shortcuts_wanted = Signal()                 # the list of keyboard shortcuts (v.8.10.0): the window shows it
 
     def __init__(self, ctx: Context, parent=None):
         super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
@@ -251,6 +253,9 @@ class SettingsPage(QWidget):
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
         app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
                                  self.status_bar))
+        self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
+        app_group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
+                                 self.shortcuts_button))
         # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
         self.skins = SkinPicker(ctx.settings)
         self.skins.setMaximumWidth(600)         # small pictures are enough: the row stays below half a window

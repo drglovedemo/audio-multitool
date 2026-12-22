@@ -67,6 +67,7 @@ COPY_DETAILS_TIP = 'Copia todo lo que se muestra aquí, para pegarlo en otro lug
 COPIED = 'Copiado'
 COPIED_NAME = 'Detalles copiados'
 CLOSE = 'Cerrar'
+DETAILS_KEY = 'Detalles de la fila seleccionada'
 DETAILS_MENU = 'Detalles…'
 JOB_LOG_HEADING = 'Lo que este trabajo escribió en el registro:'
 

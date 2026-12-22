@@ -187,6 +187,17 @@ LOG_TESTS_RUNNING_ONLINE = 'Ejecutando pruebas: {suite} (con pruebas en línea)'
 LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'
 
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+CLOSE_ACTIVITY = 'Cerrar Actividad'
+FULLSCREEN = 'Activar o quitar la pantalla completa'
+
+# ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
+SHORTCUTS = 'Atajos de teclado'
+SHORTCUTS_SETTING_NOTE = 'Todas las teclas que puedes usar, página por página. {key} abre la lista desde cualquier lugar.'
+SHORTCUTS_SHOW = 'Mostrar atajos'
+SHORTCUTS_NOTE = 'Los atajos de una página funcionan mientras esa página está abierta.'
+SHORTCUTS_COLUMNS = ('Qué hace', 'Teclas')
+SHORTCUTS_EVERYWHERE = 'En toda la app'
+
 ACTIVITY = 'Actividad'
 ACTIVITY_TIP = 'Muestra todos los trabajos y el registro técnico.'
 MESSAGE_TIP = 'Haz clic para abrir Actividad.'

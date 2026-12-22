@@ -70,6 +70,7 @@ COPY_DETAILS_TIP = 'Copy everything shown here, to paste it elsewhere.'
 COPIED = 'Copied'
 COPIED_NAME = 'Details copied'
 CLOSE = 'Close'
+DETAILS_KEY = 'Details of the selected row'            # in the list of shortcuts (F1)
 DETAILS_MENU = 'Details…'                           # right-click menu entry
 JOB_LOG_HEADING = 'What this job wrote to the log:'
 

@@ -23,6 +23,7 @@ DOCK_OPEN_NAME = 'Open Player'
 # ----- the top row and the list -----
 ADD_FILES = 'Add files…'
 ADD_FOLDER = 'Add folder…'
+PLAY_SELECTED = 'Play the selected song'         # in the list of shortcuts (F1)
 REMOVE = 'Remove'
 REMOVE_TIP = 'Take the selected songs off the list.'
 CLEAR = 'Clear'

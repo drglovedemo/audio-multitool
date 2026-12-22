@@ -22,7 +22,7 @@ from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import focus, launch, placement, registry, texts, titlebar, tray
+from . import focus, keys_window, launch, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -380,7 +380,8 @@ class MainWindow(QMainWindow):
         self.drawer = ActivityDrawer(self.jobs, self.log_view, open_settings=lambda: self.show_tool('settings'))
         self.drawer.setVisible(False)
         self._focus_before_drawer = None        # where the focus was when Activity opened (keyboard users only)
-        add_shortcut(self.drawer, 'Escape', self.toggle_drawer).setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        add_shortcut(self.drawer, 'Escape', self.toggle_drawer, what=texts.CLOSE_ACTIVITY).setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.split.addWidget(self.drawer)
         self.split.setStretchFactor(0, 1)
         self._drawer_sized = False
@@ -442,6 +443,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(200, self.check_programs_in_background)
         self.settings_page.installs.changed.connect(self.check_programs)
         self.settings_page.restart_wanted.connect(self.restart_app)
+        self.settings_page.shortcuts_wanted.connect(self.show_shortcuts)
         # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
         self.update_question = None
         updates = self.settings_page.updates
@@ -587,16 +589,23 @@ class MainWindow(QMainWindow):
         self._last_tool = self.stack.widget(index).property('tool_id') or self._last_tool
 
     def _add_shortcuts(self):
-        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac)."""
+        """Ctrl+1 … Ctrl+5: the tools in sidebar order; Ctrl+6: Settings; Ctrl+J: Activity (Cmd on a Mac);
+        F1: the list of all shortcuts."""
         settings_index = self.tabs.count() - 1
         pairs = [(f'Ctrl+{n + 1}', n) for n in range(min(5, settings_index))] + [(f'Ctrl+{settings_index + 1}', settings_index)]
         for keys, index in pairs:
             add_shortcut(self, keys, lambda i=index: self.tabs.setCurrentIndex(i),
                          shown_on=self.tabs.buttons[index])
-        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button)
+        add_shortcut(self, ACTIVITY_KEYS, self.toggle_drawer, shown_on=self.bottom_bar.button,
+                     what=texts.ACTIVITY)
         if titlebar.IS_WINDOWS:
-            add_shortcut(self, 'F11', self.title_bar.toggle_fullscreen).setAutoRepeat(False)
+            add_shortcut(self, 'F11', self.title_bar.toggle_fullscreen, what=texts.FULLSCREEN).setAutoRepeat(False)
+        add_shortcut(self, keys_window.KEY, self.show_shortcuts, what=texts.SHORTCUTS).setAutoRepeat(False)
         self.popup.button.setToolTip(self.bottom_bar.button.toolTip())
+
+    def show_shortcuts(self):
+        """F1, or Settings → App (v.8.10.0): every keyboard shortcut, page by page."""
+        keys_window.show(self)
 
     # ----- status bar or pop-up messages (redesign step 4) -----
     def status_bar_on(self) -> bool:
