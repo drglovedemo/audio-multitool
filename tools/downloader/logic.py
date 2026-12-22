@@ -28,7 +28,7 @@ from core import links, media, parallel, proc, safety, settings, system, tags
 from core.errors import Cancelled, MultitoolError, ProcessFailed, TagError, explain
 
 from . import texts, tidy
-from .publish import SONG_FOLDER, Publisher, add_to_history, copy_history, from_link
+from .publish import SONG_FOLDER, Earlier, Publisher, add_to_history, copy_history, from_link
 
 TOOL_ID = 'downloader'
 
@@ -468,6 +468,7 @@ class Item:
     link: str = ''                      # the song's own page
     info: dict = field(default_factory=dict, repr=False)    # what yt-dlp said about it (ITEM_PRINT)
     archive_id: str = ''                # how yt-dlp's archive names it ("youtube dQw4w9WgXcQ"); '' if not known
+    there: str = ''                     # a skipped song: its file from an earlier download (never ``file``), if found
 
 
 class Stopped(Cancelled):
@@ -519,8 +520,9 @@ class OutputParser:
     """Turns yt-dlp's output lines into Item updates. ``on_update(item)`` is called after every change."""
 
     def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, done=(), save=None,
-                 items: str | None = None):
+                 items: str | None = None, find=lambda ident, link: ''):
         self.result = result
+        self.find = find            # find(id, link): where an earlier download put this song ('' if not known)
         self.on_update = on_update
         self.log = log
         self.done = {name.split(' ', 1)[-1] for name in done}       # ids of songs an earlier run finished (Request.done)
@@ -528,6 +530,13 @@ class OutputParser:
         self.current: Item | None = None
         self.place: dict = {}       # where yt-dlp is in a playlist, for a song it skips or fails before MT_ITEM
         self.part = tuple(map(int, items.split('::'))) if items else None       # "2::3": songs 2, 5, 8…
+
+    def _skipped(self, ident: str, title: str, status: str):
+        """A song yt-dlp left out because it is in its archive: say so, and where it is."""
+        there = self.find(ident, '' if self.place else self.result.url)
+        title = title or (Path(there).stem if there else ident)
+        self.result.items.append(Item(id=ident, title=title, progress=100.0, status=status, there=there, **self.place))
+        self.on_update(self.result.items[-1])
 
     def _playlist_place(self, number: int, count: int) -> dict:
         if self.part is None:
@@ -593,14 +602,10 @@ class OutputParser:
             skip = _ARCHIVE_SKIP.search(line)
             if skip and skip[1] in self.done:   # left out on purpose: finished by the run being retried or continued
                 self.result.already += 1
-                self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_DONE_EARLIER, **self.place))
-                self.on_update(self.result.items[-1])
+                self._skipped(skip[1], skip[2], texts.STATUS_DONE_EARLIER)
             elif skip:
                 self.result.skipped += 1
-                self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_SKIPPED_HISTORY, **self.place))
-                self.on_update(self.result.items[-1])
+                self._skipped(skip[1], skip[2], texts.STATUS_SKIPPED_HISTORY)
             elif live := _LIVE_NOW.search(line):
                 item = Item(title=live[1], status=texts.STATUS_FAILED, error=texts.ERRORS['live'], **self.place)
                 self.result.items.append(item)
@@ -746,6 +751,7 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
                 return
             if saved is None:
                 item.status, item.progress = texts.STATUS_SKIPPED_EXISTS, 100.0
+                item.there = str(publisher.there or '')
                 result.skipped += 1
             else:
                 parser._saved(item, saved)
@@ -755,7 +761,8 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
                 except OSError as error:
                     log(f'Not added to the download history: {explain(error) or error}')
 
-        parser = OutputParser(result, on_update, log, done=request.done, save=save, items=items)
+        parser = OutputParser(result, on_update, log, done=request.done, save=save, items=items,
+                              find=Earlier(guard, audio=request.mode == 'audio').find)
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
         try:

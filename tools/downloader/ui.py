@@ -21,7 +21,8 @@ from core.errors import Cancelled, MultitoolError, any_file_problem, explain
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
-                          Segmented, SplitButton, StatusDelegate, button, confirm, fade_new_rows, footer, label, open_folder, page,
+                          Segmented, SplitButton, StatusDelegate, button, confirm, fade_new_rows,
+                          file_manager_name, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
 from . import columns, logic, progress, rows, texts
@@ -525,6 +526,13 @@ class DownloaderTab(QWidget):
         else:
             self.tokens[index].cancel()
 
+    def _add_show_file(self, menu: QMenu, row: int):
+        path = self.table.item(row, 5).data(Qt.ItemDataRole.UserRole)
+        if path:
+            action = QAction(texts.MENU_SHOW_FILE.format(manager=file_manager_name()), menu)
+            action.triggered.connect(lambda: show_file(path, self))
+            menu.addAction(action)
+
     def _add_cancel(self, menu: QMenu, index: int):
         if index in self._under_way():
             action = QAction(texts.MENU_CANCEL_LINK, menu)
@@ -547,6 +555,7 @@ class DownloaderTab(QWidget):
             if index is not None:                       # an album with songs that failed
                 self._add_cancel(menu, index)
                 self._add_retry(menu, index)
+            self._add_show_file(menu, row)
             add_details_action(menu, lambda: self.show_row_details(row))
             menu.exec(self.table.viewport().mapToGlobal(point))
             return
@@ -564,6 +573,7 @@ class DownloaderTab(QWidget):
         again.triggered.connect(lambda: self.download_again(index))
         again.setEnabled(not busy and index in self.requests)
         menu.addAction(again)
+        self._add_show_file(menu, row)
         copy = QAction(texts.MENU_COPY_LINK, menu)
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
         menu.addAction(copy)
@@ -954,11 +964,14 @@ class DownloaderTab(QWidget):
         if item.file and item.archive_id and item.archive_id not in self.saved_ids.setdefault(index, []):
             self.saved_ids[index].append(item.archive_id)
             self._links_changed()
-        if item.file:
+        place = item.file or item.there             # (a skipped song: where an earlier download put it)
+        if place:
+            if item.there:
+                self.table.item(row, 1).setToolTip(f'{item.status}\n{place}')
             cell = self.table.item(row, 5)
-            cell.setText(Path(item.file).name)
-            cell.setToolTip(item.file)
-            cell.setData(Qt.ItemDataRole.UserRole, item.file)
+            cell.setText(Path(place).name)
+            cell.setToolTip(place)
+            cell.setData(Qt.ItemDataRole.UserRole, place)
             if self.batch_kinds[index] != 'artwork':        # pictures are never played
                 self._add_play_button(row)
                 if url_row is not None and url_row != row:
@@ -1060,7 +1073,9 @@ class DownloaderTab(QWidget):
             song = self.single[index][1] if index in self.single else None
             if song is None or not song.status.startswith(finished_statuses()):      # its one song has said it already
                 status.setText(text)
-            status.setToolTip('\n'.join(result.errors) or status.text())
+                status.setToolTip(text)
+            if result.errors:
+                status.setToolTip('\n'.join(result.errors))
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
             status.setData(STATUS_ROLE, ('warning' if files else 'failed') if result.errors else 'done' if files

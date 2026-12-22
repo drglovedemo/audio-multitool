@@ -14,7 +14,7 @@ import re
 import threading
 from pathlib import Path
 
-from core import media, safety, tags
+from core import links, media, safety, tags
 from core.errors import MultitoolError
 
 from . import texts
@@ -36,7 +36,8 @@ class Publisher:
         self.guard, self.fresh, self.home, self.url, self.log = guard, fresh, home, url, log
         self.audio = audio
         self.always_new = always_new        # an "again" download: a song that is already there gets a new copy
-        self._saved = set()                 # (folder, link, id) of the songs this run saved
+        self._saved = {}                    # (folder, link, id) of the songs this run saved -> where
+        self.there: Path | None = None      # after ``save`` returned None: the song's file that was there already
 
     def save(self, path: Path, link: str = '', ident: str = '', *, untidied: str = '') -> Path | None:
         """Move a finished song into the real folder (playlist subfolders kept) and record it. Returns where it is, or
@@ -51,6 +52,7 @@ class Publisher:
         folder.mkdir(parents=True, exist_ok=True)
         with _publishing:
             if (link or ident) and (folder, link, ident) in self._saved:        # listed twice in one playlist
+                self.there = self._saved[(folder, link, ident)]
                 return None
             target = self._free_place(path, path.name, folder, link, ident)
             if untidied not in ('', path.name) and self._free_place(path, untidied, folder, link, ident) is None:
@@ -59,7 +61,7 @@ class Publisher:
                 self.log(f'{path.name} is already there; it was left as it is.')
                 return None
             saved = self.guard.finalize(path, folder, path.name, source=link or self.url, kind='download')
-            self._saved.add((folder, link, ident))
+            self._saved[(folder, link, ident)] = saved
         if saved.name != path.name:
             self.log(f'{path.name} was already there: saved the new download as {saved.name}.')
         try:
@@ -74,6 +76,7 @@ class Publisher:
         stem, suffix, number = Path(name).stem, Path(name).suffix, 0
         while os.path.lexists(target := folder / (f'{stem} ({number}){suffix}' if number else name)):
             if not self.always_new and self._same_song(target, path, link, ident):
+                self.there = target
                 return None
             number += 1
         return target
@@ -109,6 +112,39 @@ def from_link(path: Path, link: str, guard: safety.OutputGuard) -> bool:
     wanted = os.path.normcase(str(path))
     return any(entry.get('source') == link and os.path.normcase(str(guard.root / str(entry.get('path')))) == wanted
                for entry in guard.entries())
+
+
+class Earlier:
+    """Where the songs of earlier downloads are, from the app's list of created files (read once, when first needed)."""
+
+    def __init__(self, guard: safety.OutputGuard, *, audio: bool):
+        self.guard, self.audio = guard, audio
+        self._by_id: dict[str, list[Path]] | None = None
+        self._by_link: dict[tuple, list[Path]] = {}
+
+    def find(self, ident: str, link: str = '') -> str:
+        """The song's newest file that is still there, or ''. ``link``: also try it, for a link that is one song (its
+        file only counts when it is the only one: a page can hold several)."""
+        if self._by_id is None:
+            self._read()
+        for path in self._by_id.get(ident, []):
+            if path.is_file():
+                return str(path)
+        made = [path for path in self._by_link.get(links.same(link), []) if path.is_file()] if link else []
+        return str(made[0]) if len(made) == 1 else ''
+
+    def _read(self):
+        self._by_id = {}
+        for entry in self.guard.entries():                          # newest first
+            place, source = Path(str(entry.get('path') or '')), str(entry.get('source') or '')
+            if (entry.get('kind') != 'download' or not source.startswith('http')
+                    or (place.parts[:1] == (safety.VIDEOS,)) == self.audio):
+                continue
+            path = self.guard.root / place
+            self._by_link.setdefault(links.same(source), []).append(path)
+            for word in set(re.split(r'[^\w-]+', source)):          # an id is a part of the link (``_names``)
+                if len(word) >= 6:
+                    self._by_id.setdefault(word, []).append(path)
 
 
 # ---------- the download history ----------
