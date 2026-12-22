@@ -380,3 +380,70 @@ def test_the_description_stays_when_the_comment_is_edited(sources, guard, fmt):
     assert 'description' not in tags.other_tags(path)
     assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''
     assert 'DESCRIPTION' not in mutagen.File(path) and media.audio_fingerprint(path) == prints
+
+
+# ---------- old text chunks in WAV and AIFF (core-16) ----------
+
+def with_info(source, target, *entries):
+    """A copy of a WAV whose LIST/INFO chunk (before the sound) holds exactly these (id, text) entries."""
+    data = source.read_bytes()
+    start = data.index(b'fmt ')
+    end = start + 8 + int.from_bytes(data[start + 4:start + 8], 'little')
+    sound = data[data.index(b'data'):]
+    body = b'INFO'
+    for name, text in entries:
+        raw = text.encode() + b'\0'
+        body += name + len(raw).to_bytes(4, 'little') + raw + b'\0' * (len(raw) & 1)
+    rest = b'WAVE' + data[start:end] + b'LIST' + len(body).to_bytes(4, 'little') + body + sound
+    target.write_bytes(b'RIFF' + len(rest).to_bytes(4, 'little') + rest)
+    return target
+
+
+@pytest.mark.parametrize('extra', [0, 1, 2, 3])
+@pytest.mark.parametrize('entries', [(), ((b'INAM', 'Old'), (b'ICOP', '(c) me'))])
+def test_a_cut_off_recording_can_be_tagged(sources, guard, tmp_path, entries, extra):
+    whole = with_info(sources / 'tone.wav', tmp_path / 'cut.wav', *entries) if entries else sources / 'tone.wav'
+    data = whole.read_bytes()
+    if not entries:
+        data = with_info(whole, tmp_path / 'x.wav').read_bytes()
+    (tmp_path / 'cut.wav').write_bytes(data[:len(data) // 2 // 4 * 4 + extra])
+    path = in_output(guard, tmp_path / 'cut.wav')
+    prints = media.audio_fingerprint(path)
+    after = tags.write_tags(path, guard, {'artist': 'New'})
+    assert after.fields['artist'] == 'New' and after.fields['title'] == ('Old' if entries else '')
+    assert media.audio_fingerprint(path) == prints
+    assert tags.write_tags(path, guard, {'artist': ''}).fields['artist'] == ''
+    assert media.audio_fingerprint(path) == prints
+
+
+def test_old_wav_text_the_app_cannot_move_stays(sources, guard, tmp_path):
+    made = with_info(sources / 'tone.wav', tmp_path / 'old.wav', (b'ICRD', 'unknown'), (b'INAM', 'Song'),
+                     (b'ICOP', '(c) me'), (b'IENG', 'engineer'), (b'IGNR', '12'), (b'ICMT', 'odd'))
+    path = in_output(guard, made)
+    prints, before = media.audio_fingerprint(path), tags.read_tags(path).fields
+    assert (before['date'], before['genre'], before['title']) == ('unknown', '12', 'Song')
+    after = tags.write_tags(path, guard, {'artist': 'New'})
+    assert after.fields == {**before, 'artist': 'New'}
+    data = path.read_bytes()
+    assert b'(c) me' in data and b'engineer' in data and tags.read_legacy_text(path) == {'date': 'unknown', 'genre': '12'}
+    assert mutagen.File(path).tags['TIT2'].text == ['Song']
+    after = tags.write_tags(path, guard, {'date': '2024', 'genre': ''})
+    assert (after.fields['date'], after.fields['genre']) == ('2024', '') and tags.read_legacy_text(path) == {}
+    assert b'(c) me' in path.read_bytes() and media.audio_fingerprint(path) == prints
+    assert int.from_bytes(path.read_bytes()[4:8], 'little') == path.stat().st_size - 8
+    tags.write_tags(path, guard, clear_all=True)
+    assert b'(c) me' not in path.read_bytes() and media.audio_fingerprint(path) == prints
+
+
+def test_a_second_aiff_note_stays(sources, guard):
+    path = in_output(guard, sources / 'tone.aiff')
+    data = path.read_bytes()
+    notes = b''.join(b'ANNO' + len(text).to_bytes(4, 'big') + text for text in (b'first ', b'second'))
+    data = data[:4] + (len(data) - 8 + len(notes)).to_bytes(4, 'big') + data[8:12] + notes + data[12:]
+    path.write_bytes(data)
+    prints, before = media.audio_fingerprint(path), tags.read_tags(path).fields
+    assert before['comment'] == 'first'
+    for title in ('a', 'b'):
+        assert tags.write_tags(path, guard, {'title': title}).fields == {**before, 'title': title}
+    assert path.read_bytes().count(b'second') == 1 and media.audio_fingerprint(path) == prints
+    assert tags.write_tags(path, guard, {'comment': ''}).fields['comment'] == ''

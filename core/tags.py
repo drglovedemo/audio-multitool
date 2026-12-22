@@ -21,6 +21,7 @@ from pathlib import Path
 
 import mutagen
 from mutagen import aac, aiff, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave
+from mutagen._util import resize_bytes
 
 from . import media, texts
 from .errors import MultitoolError, TagError, file_problem
@@ -213,24 +214,52 @@ def _id3_of(audio, path: Path):
 AIFF_TEXT = {b'NAME': 'title', b'AUTH': 'artist', b'ANNO': 'comment'}
 
 
-def _iff_chunks(data: bytes):
-    """Top-level chunks of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file."""
-    if data[:4] == b'RIFF' and data[8:12] == b'WAVE':
+def _splice(handle, start: int, end: int, new: bytes):
+    """Replace the bytes start..end of an open file, moving the rest without reading it all into memory."""
+    resize_bytes(handle, end - start, len(new), start)
+    handle.seek(start)
+    handle.write(new)
+
+
+def _iff_chunks(handle):
+    """(byte order, top-level chunks, file length) of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file; the
+    order is None for anything else. A chunk is (id, start, end, whole); only the headers are read. In a recording that
+    was cut off the last chunk claims more than the file has: it ends where the file ends and is not whole."""
+    length = os.fstat(handle.fileno()).st_size
+    handle.seek(0)
+    head = handle.read(12)
+    if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
         order = '<I'
-    elif data[:4] == b'FORM' and data[8:12] in (b'AIFF', b'AIFC'):
+    elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
         order = '>I'
     else:
-        return None, []
+        return None, [], length
     chunks, pos = [], 12
-    while pos + 8 <= len(data):
-        cid = data[pos:pos + 4]
-        size = struct.unpack(order, data[pos + 4:pos + 8])[0]
+    while pos + 8 <= length:
+        handle.seek(pos)
+        header = handle.read(8)
+        size = struct.unpack(order, header[4:])[0]
         end = pos + 8 + size
-        if end > len(data):
-            break
-        chunks.append((cid, pos, end + (size & 1)))
+        chunks.append((header[:4], pos, min(end + (size & 1), length), end <= length))
         pos = end + (size & 1)
-    return order, chunks
+    return order, chunks, length
+
+
+def _mend_cut_off(path: Path):
+    """Make the sizes in a cut-off WAV/AIFF copy say what is really there. Until then a tag written after the sound
+    counts as sound (v.8.10.0). The sound itself is not touched."""
+    with open(path, 'r+b') as handle:
+        order, chunks, length = _iff_chunks(handle)
+        if not chunks or chunks[-1][3] or chunks[-1][0] not in (b'data', b'SSND'):
+            return
+        start = chunks[-1][1]
+        handle.seek(start + 4)
+        handle.write(struct.pack(order, length - start - 8))
+        if length & 1:
+            handle.seek(length)
+            handle.write(b'\x00')
+        handle.seek(4)
+        handle.write(struct.pack(order, length + (length & 1) - 8))
 
 
 def _decode(raw: bytes) -> str:
@@ -241,12 +270,6 @@ def _decode(raw: bytes) -> str:
         except UnicodeDecodeError:
             continue
     return ''
-
-
-def _is_legacy(data: bytes, order: str, cid: bytes, start: int) -> bool:
-    if order == '<I':
-        return cid == b'LIST' and data[start + 8:start + 12] == b'INFO'
-    return cid in AIFF_TEXT
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
@@ -290,16 +313,53 @@ def read_legacy_text(path: Path) -> dict[str, str]:
     return {k: v for k, v in found.items() if v}
 
 
-def strip_legacy_text(path: Path) -> bool:
-    """Remove legacy text chunks from a WAV/AIFF copy. Returns True if any were removed."""
-    data = path.read_bytes()
-    order, chunks = _iff_chunks(data)
-    keep = [(cid, s, e) for cid, s, e in chunks if not _is_legacy(data, order, cid, s)]
-    if order is None or len(keep) == len(chunks):
+def _info_left(body: bytes, gone) -> bytes:
+    """The entries of a LIST/INFO chunk that stay: those ``gone(field, text)`` says no to (field None: not one of ours)."""
+    left, at = b'', 0
+    while at + 8 <= len(body):
+        size = struct.unpack('<I', body[at + 4:at + 8])[0]
+        entry = body[at:at + 8 + size + (size & 1)]
+        if not gone(RIFF_INFO.get(entry[:4]), _decode(entry[8:8 + size])):
+            left += entry + b'\x00' * (len(entry) & 1)
+        at += 8 + size + (size & 1)
+    return left
+
+
+def strip_legacy_text(path: Path, gone=lambda field, text: True) -> bool:
+    """Remove legacy text from a WAV/AIFF copy: all of it, or the entries ``gone`` says yes to. True if any was removed.
+    Everything else in the file stays, also what comes after a damaged chunk (v.8.10.0)."""
+    with open(path, 'r+b') as handle:
+        order, chunks, length = _iff_chunks(handle)
+        change = 0
+        for cid, start, end, whole in reversed(chunks):
+            handle.seek(start + 8)
+            if order == '<I' and cid == b'LIST' and whole and handle.read(4) == b'INFO':
+                body = handle.read(end - start - 12)
+                left = _info_left(body, gone)
+                new = b'LIST' + struct.pack('<I', len(left) + 4) + b'INFO' + left if left else b''
+            elif order == '>I' and cid in AIFF_TEXT and whole:
+                new = b'' if gone(AIFF_TEXT[cid], _decode(handle.read(end - start - 8))) else None
+            else:
+                continue
+            if new is not None and len(new) < end - start:
+                _splice(handle, start, end, new)
+                change += len(new) - (end - start)
+        if change:
+            handle.seek(4)
+            size = struct.unpack(order, handle.read(4))[0]
+            handle.seek(4)
+            handle.write(struct.pack(order, min(size, length - 8) + change))
+    return bool(change)
+
+
+def _fits_id3(key: str, value: str) -> bool:
+    """Whether ID3 can hold this old text (not a year like 'unknown', nor a genre it would read as a number code)."""
+    if key == 'genre':
+        return '; '.join(id3.TCON(encoding=3, text=[value]).genres) == value
+    try:
+        return key != 'date' or bool(id3_date(value))
+    except TagError:
         return False
-    body = data[8:12] + b''.join(data[s:e] for _, s, e in keep)
-    path.write_bytes(data[:4] + struct.pack(order, len(body)) + body)
-    return True
 
 
 # ---------- ASF picture structure ----------
@@ -834,15 +894,20 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     name, kind = _format_name(audio, path)
 
     if kind == 'id3' and name in ('WAV', 'AIFF'):
-        # Fold WAV INFO / AIFF text chunks into ID3 so the file ends up with one consistent tag set.
-        info = read_legacy_text(path)
-        if info and strip_legacy_text(path):
-            if not clear_all:
-                current = read_tags(path).fields
-                for key, value in info.items():
-                    if key not in changes and not current.get(key):
-                        changes[key] = value
-            audio = _open(path)
+        # Fold WAV INFO / AIFF text chunks into ID3 so the file ends up with one consistent tag set. What ID3 cannot
+        # hold, or what says something else, stays where it is (v.8.10.0).
+        _mend_cut_off(path)
+        if clear_all:
+            strip_legacy_text(path)
+        else:
+            current = {key: '' for key in FIELD_KEYS}
+            _read_id3(audio.tags, current)
+            folded = {key: value for key, value in read_legacy_text(path).items()
+                      if key not in changes and not current[key] and _fits_id3(key, value)}
+            current.update(folded)
+            strip_legacy_text(path, lambda key, text: key in changes or key is not None and text == current[key])
+            changes = {**folded, **changes}
+        audio = _open(path)
 
     try:
         if kind == 'id3':
