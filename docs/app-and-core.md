@@ -661,7 +661,8 @@ Which bytes of a file are tags. A damaged or odd tag can claim a size that reach
 it, and a check that skips "the tag" sees nothing. So: `layout(path) → Layout(sound, ape, ape_readable, doubts)`. A region is
 left out of the sound only when it is **proven** to be a tag (its frames, items or blocks fill it exactly, the rest is zeros,
 no run of MPEG frames in it); everything else is sound. `doubts` names the tags that could not be proven, and
-`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). Leftovers of an older tag after the last
+`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). An ID3v1 tag with a few control characters
+in its text is proven by what is before it: frames, or an APEv2 tag, that end exactly there. Leftovers of an older tag after the last
 frame are accepted only if the sound goes on right behind the tag and no frame in them leads there. `digest` is the hash,
 `stored_id3` the ID3 frames as stored (also those mutagen drops silently), `iff_chunks` the chunks of WAV and AIFF.
 **A new format or a new tag must be added here first.**

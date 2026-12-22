@@ -45,6 +45,7 @@ _KBPS = {'1-1': (32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 4
 _KBPS['2-2'] = _KBPS['2-3']
 _SYNC = re.compile(rb'\xff(?=[\xe0-\xff])')
 FRAMES_IN_A_ROW = 4         # that many, each where the one before ends, are sound and no coincidence
+ODD_LETTERS = 8             # an ID3v1 tag with so many control characters at most still counts as text, given more proof
 
 
 def _frame(data: bytes, at: int) -> tuple[int, tuple] | None:
@@ -197,10 +198,22 @@ def stored_id3(path) -> tuple[object, list[StoredFrame], bytes] | None:
 
 # ---------- the tags at the end ----------
 
-def _is_id3v1(tag: bytes) -> bool:
-    """128 bytes that begin with TAG: readable text up to the first zero in every field, as sound never is."""
+def _odd_letters(tag: bytes) -> int:
+    """128 bytes that begin with TAG: how many control characters its fields hold before their first zero. 0: readable
+    text, as sound never is."""
     fields = (tag[3:33], tag[33:63], tag[63:93], tag[93:97], tag[97:127])
-    return all(byte >= 32 or byte in b'\t\n\r' for field in fields for byte in field.partition(b'\0')[0])
+    return sum(byte < 32 and byte not in b'\t\n\r' for field in fields for byte in field.partition(b'\0')[0])
+
+
+def _sound_ends_with(data: bytes) -> bool:
+    """Do several frames of one kind in a row end exactly where ``data`` ends?"""
+    for found in _SYNC.finditer(data):
+        kind, count, at = None, 0, found.start()
+        while (frame := _frame(data, at)) and kind in (None, frame[1]):
+            kind, count, at = frame[1], count + 1, at + frame[0]
+        if at == len(data) and count >= FRAMES_IN_A_ROW:
+            return True
+    return False
 
 
 def _ape_entries(body: bytes) -> int | None:
@@ -214,6 +227,22 @@ def _ape_entries(body: bytes) -> int | None:
             return None
         at, count = end + 1 + size, count + 1
     return count
+
+
+def _ape(at, start: int, end: int) -> tuple[int, bool] | None:
+    """(where the APEv2 tag that ends at ``end`` begins, are its entries whole) or None: there is none that is proven."""
+    footer = at(end - 32, 32)
+    if len(footer) < 32 or footer[:8] != b'APETAGEX':
+        return None
+    size, stated = struct.unpack('<II', footer[12:20])      # the size counts the footer, not the header
+    begin = end - size
+    body = at(begin, size - 32) if size >= 32 and begin >= start else None
+    readable = body is not None and _ape_entries(body) == stated
+    header = at(begin - 32, 32)
+    has_header = header[:8] == b'APETAGEX' and header[8:20] == footer[8:20]
+    if body is None or not (readable or has_header) or holds_frames(body):
+        return None
+    return begin - (32 if has_header else 0), readable
 
 
 def _tagged_stream(handle, length: int) -> Layout:
@@ -236,26 +265,22 @@ def _tagged_stream(handle, length: int) -> Layout:
         start, first = end, False
     end = length
     last = at(end - 128, 128)
-    if last[:3] == b'TAG':
-        if _is_id3v1(last):
+    if last[:3] == b'TAG' and at(end - 131, 8) != b'APETAGEX':      # else it is an APEv2 tag of 131 bytes
+        odd, before = _odd_letters(last), end - 128
+        near = max(start, before - FRAMES_IN_A_ROW * 4096)
+        if not odd or odd <= ODD_LETTERS and (_ape(at, start, before) or _sound_ends_with(at(near, before - near))):
             end -= 128
         else:
             doubts.add(ID3V1)
     tag_end = end
     if at(end - 9, 9) == b'LYRICS200' and at(end - 15, 6).isdigit():
         tag_end -= 15 + int(at(end - 15, 6))
-    footer = at(tag_end - 32, 32)
-    if footer[:8] != b'APETAGEX' or len(footer) < 32:
+    if at(tag_end - 32, 8) != b'APETAGEX':
         return Layout(((start, end),), doubts=frozenset(doubts))
-    size, stated = struct.unpack('<II', footer[12:20])      # the size counts the footer, not the header
-    begin = tag_end - size
-    body = at(begin, size - 32) if size >= 32 and begin >= start else None
-    readable = body is not None and _ape_entries(body) == stated
-    header = at(begin - 32, 32)
-    has_header = header[:8] == b'APETAGEX' and header[8:20] == footer[8:20]
-    if body is None or not (readable or has_header) or holds_frames(body):
+    found = _ape(at, start, tag_end)
+    if found is None:
         return Layout(((start, end),), doubts=frozenset(doubts | {APE}))
-    begin -= 32 if has_header else 0
+    begin, readable = found
     return Layout(((start, begin), (tag_end, end)), (begin, tag_end), readable, frozenset(doubts))
 
 
