@@ -7,7 +7,9 @@ from PySide6.QtWidgets import QMessageBox, QPushButton
 
 from conftest import snapshot
 from core import safety, tags
+from core import texts as core_texts
 from core.bus import Bus
+from core.details import DetailsDialog
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
@@ -316,6 +318,18 @@ def test_disk_full_on_one_file_keeps_the_others_saved(qtbot, tab, sources, monke
     tagged = current_guard().root / safety.TAGGED
     assert mp3.path.parent == tagged and m4a.path.parent == tagged and not mp3.changed and not m4a.changed
     assert flac.status == texts.STATUS_FAILED and flac.changed and flac.path.parent == sources
+    # v.8.10.0: the reason stays with the song (its tooltip, and Details…) until it is edited or saved
+    why = tab.model.data(tab.model.index_of(flac, ui.STATUS_COLUMN), ui.Qt.ItemDataRole.ToolTipRole)
+    assert flac.problem and why == f'{texts.STATUS_FAILED}: {flac.problem}'
+    menu = tab.row_menu(flac)
+    [details] = [a for a in menu.actions() if a.text() == core_texts.DETAILS_MENU]
+    details.trigger()
+    dialog = tab.findChild(DetailsDialog)
+    assert flac.problem in dialog.text() and str(flac.path) in dialog.text() and 'Title: Saved?' in dialog.text()
+    dialog.reject()
+    with tab.editing([flac], 'Title'):
+        flac.current['title'] = 'Again'
+    assert flac.problem == '' and not flac.status
     assert texts.SAVE_RESULT.format(count=3, done=2, folder=safety.TAGGED, failed=1) == tab.status.text()
 
 
@@ -522,3 +536,19 @@ def test_export_window_says_when_edits_will_be_saved(qtbot, tab, sources):
     assert dialog.save_note.text().startswith('1 ticked track has unsaved edits')
     dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)       # the edited one is unticked
     assert dialog.ok_button.text() == 'Export for Spotify' and dialog.save_note.isHidden()
+
+
+def test_details_of_a_folder_name_its_failed_songs(qtbot, tab, sources):
+    """v.8.10.0, Ctrl+I: a closed folder hides its rows, so its own Details say which songs failed and why."""
+    folder = make_album(sources / 'Album One', [('x.mp3', sources / 'tone.mp3'), ('y.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder])
+    tab.show_row_details()
+    assert tab.status.text() == texts.SELECT_FOR_DETAILS and tab.findChild(DetailsDialog) is None
+    bad = tab.model.tracks[1]
+    bad.status, bad.problem = texts.STATUS_FAILED, 'the disk is full'
+    tab.refresh()
+    tab.view.setCurrentIndex(tab.model.index(0, 0))
+    tab.show_row_details()
+    dialog = tab.findChild(DetailsDialog)
+    assert 'y.flac: the disk is full' in dialog.text() and 'x.mp3' not in dialog.text() and str(folder) in dialog.text()
+    dialog.reject()

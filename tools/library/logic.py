@@ -50,6 +50,7 @@ class Track:
     cover: object = KEEP             # pending cover change: KEEP, None (remove) or image bytes
     clear_all: bool = False          # pending "Clear All Metadata"
     status: str = ''
+    problem: str = ''                # why the last save failed, in full (the status only has room for "Failed")
     source: Path | None = None       # the file that was added; ``path`` moves to the copy in Tagged once it is saved
 
     @property
@@ -81,6 +82,7 @@ class Track:
         """The song is no longer as it was when a save failed: that word would only mislead."""
         if self.status.startswith(texts.STATUS_FAILED):
             self.status = ''
+        self.problem = ''
 
     def snapshot(self) -> 'Track':
         """An independent copy for a background job (the window keeps editing its own)."""
@@ -505,6 +507,7 @@ def apply_saved(track: Track, saved: Saved):
     track.format = saved.format
     track.cover = KEEP
     track.clear_all = False
+    track.problem = ''
     track.status = (texts.STATUS_SAVED_ORIGINAL if saved.replaced is not None
                     else texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED)
 

@@ -21,6 +21,7 @@ from core.bus import busy_note, intake_note, play_note
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
 from core.columns import Columns
+from core.details import add_details_action, add_details_key, show_details
 from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.toolkit import Context
@@ -66,6 +67,18 @@ def column_name(key: str) -> str:
     return texts.COLUMN_EXTRA.get(key) or texts.FIELD_LABELS[key]
 
 
+def details_text(track: logic.Track) -> str:
+    """A song's Details: where the file is, then every column that says something, hidden ones too."""
+    lines = [str(track.path)]
+    if track.source not in (None, track.path):
+        lines.append(texts.MADE_FROM.format(path=track.source))
+    for key, _name, _width in COLUMNS:
+        value = '' if key in ('file', 'status') else TrackModel.text(track, key)
+        if value:
+            lines.append(f'{column_name(key)}: {value}')
+    return '\n'.join(lines)
+
+
 def audio_filter() -> str:
     return (f'{texts.AUDIO_FILES} (' + ' '.join('*' + e for e in tags.SUPPORTED_EXTENSIONS)
             + f');;{texts.ALL_FILES} (*.*)')
@@ -82,7 +95,10 @@ class Group:
 
     def recount(self):
         self.unsaved = sum(t.changed for t in self.tracks)
-        self.failed = sum(t.status.startswith(texts.STATUS_FAILED) for t in self.tracks)
+        self.failed = len(self.failed_tracks())
+
+    def failed_tracks(self) -> list[logic.Track]:
+        return [t for t in self.tracks if t.status.startswith(texts.STATUS_FAILED)]
 
     def title(self) -> str:
         """The folder's name and size; unsaved and failed tracks are counted here too, since a closed
@@ -231,7 +247,7 @@ class TrackModel(QAbstractItemModel):
             if key == 'file':
                 return str(track.path)
             if key == 'status' and track.status:
-                return track.status
+                return f'{track.status}: {track.problem}' if track.problem else track.status
             return self.text(track, key) or None
         if role == Qt.ItemDataRole.BackgroundRole and self.edited(track, key):
             return QColor(theme.CHANGED)            # only the cells edited (the Status column says "Unsaved")
@@ -828,6 +844,7 @@ class LibraryTab(QWidget):
         self.view.customContextMenuRequested.connect(self.context_menu)
         EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
         add_shortcut(self.view, 'Delete', self.remove_selected, what=texts.MENU_REMOVE)
+        add_details_key(self.view, self.show_row_details)
 
         # ----- editor (style tile): no box around it, a line above. A header line ("Editing 2 songs · 1 not saved
         # yet" with the tag tools on its right), then two columns of right-aligned names + boxes (Title, Artist, Album,
@@ -1825,7 +1842,22 @@ class LibraryTab(QWidget):
         remove.triggered.connect(self.remove_selected)
         remove.setEnabled(not self.busy())
         menu.addAction(remove)
+        add_details_action(menu, lambda: self.show_row_details(node))
         return menu
+
+    def show_row_details(self, node=None):
+        """The Details window of a row: everything the list says about a song, also in hidden columns, and in full why it
+        could not be saved. For a folder: the songs in it that could not be saved."""
+        node = node or self.model.node_at(self.view.currentIndex())
+        if node is None:
+            self.status.setText(texts.SELECT_FOR_DETAILS)
+        elif isinstance(node, Group):
+            show_details(self, folder_title(node.folder), node.title(), '\n\n'.join(
+                [str(node.folder), *(f'{t.path.name}: {t.problem or t.status}' for t in node.failed_tracks())]))
+        else:
+            show_details(self, node.path.name, self.model.data(self.model.index_of(node, STATUS_COLUMN),
+                                                               Qt.ItemDataRole.ToolTipRole) or node.path.name,
+                         details_text(node))
 
     # ----- saving -----
     def save_to_original(self):
@@ -1901,7 +1933,7 @@ class LibraryTab(QWidget):
             if isinstance(outcome, logic.Saved):
                 logic.apply_saved(track, outcome)
             else:
-                track.status = texts.STATUS_FAILED
+                track.status, track.problem = texts.STATUS_FAILED, str(outcome)
                 errors.append(f'{track.path.name}: {outcome}')
         self.refresh()
         self.update_editor()

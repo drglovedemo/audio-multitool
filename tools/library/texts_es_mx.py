@@ -153,6 +153,8 @@ MENU_PLAY = 'Reproducir'
 MENU_QUEUE = 'Agregar a la cola'
 MENU_REVEAL = 'Mostrar en {manager}'
 MENU_REMOVE = 'Quitar de la lista'
+MADE_FROM = 'Hecho a partir de: {path}'
+SELECT_FOR_DETAILS = 'Elige primero una canción.'
 
 # ----- adding files -----
 ADD_AUDIO_FILES = 'Agregar archivos de audio'

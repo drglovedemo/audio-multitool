@@ -157,6 +157,8 @@ MENU_PLAY = 'Play'
 MENU_QUEUE = 'Add to queue'
 MENU_REVEAL = 'Show in {manager}'
 MENU_REMOVE = 'Remove from list'
+MADE_FROM = 'Made from: {path}'                 # Details of a saved copy
+SELECT_FOR_DETAILS = 'Choose a song first.'
 
 # ----- adding files -----
 ADD_AUDIO_FILES = 'Add audio files'
