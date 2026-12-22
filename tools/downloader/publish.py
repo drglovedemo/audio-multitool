@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 
 from core import media, safety, tags
-from core.errors import MultitoolError, explain
+from core.errors import MultitoolError
 
 from . import texts
 
@@ -58,7 +58,7 @@ class Publisher:
             if target is None:
                 self.log(f'{path.name} is already there; it was left as it is.')
                 return None
-            saved = self._finalize(path, folder, target, link or self.url)
+            saved = self.guard.finalize(path, folder, path.name, source=link or self.url, kind='download')
             self._saved.add((folder, link, ident))
         if saved.name != path.name:
             self.log(f'{path.name} was already there: saved the new download as {saved.name}.')
@@ -78,15 +78,6 @@ class Publisher:
             number += 1
         return target
 
-    def _finalize(self, path: Path, folder: Path, target: Path, source: str) -> Path:
-        try:
-            return self.guard.finalize(path, folder, path.name, source=source, kind='download')
-        except (MultitoolError, OSError) as error:
-            # Saved, and only the list of the app's files could not be written? Then the song is not a failure.
-            if not (target.is_file() and safety.file_sha256(target) == safety.file_sha256(path)):
-                raise
-            self.log(f'Not recorded: {target.name}: {explain(error) or error}')
-            return target
 
     def _same_song(self, there: Path, new: Path, link: str, ident: str) -> bool:
         """Is the file already there this very song? Yes if it came from the same link (also when the owner edited it
