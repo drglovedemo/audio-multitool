@@ -1479,6 +1479,10 @@ class LibraryTab(QWidget):
         elif left_out:
             self.status.setText(texts.SENT_TO_CONVERT.format(count=left_out, total=len(tracks)))
 
+    def has_unsaved(self) -> bool:
+        """``can_close`` will ask: a window hidden in the tray comes forward first (v.8.10.0)."""
+        return any(t.changed for t in self.model.tracks)
+
     def can_close(self) -> bool:
         unsaved = sum(t.changed for t in self.model.tracks)
         return not unsaved or confirm(self, texts.UNSAVED_CHANGES_TITLE, texts.CLOSE_CONFIRM.format(count=unsaved))

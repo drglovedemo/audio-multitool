@@ -751,13 +751,15 @@ class MainWindow(QMainWindow):
         else:
             self.close()
 
-    def quit_app(self):
-        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs."""
+    def quit_app(self) -> bool:
+        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs.
+        False: the owner chose to stay (a window hidden in the tray is never visible, so only this answer tells)."""
         self._quitting = True
         try:
-            if self.jobs.active():
+            unsaved = [getattr(widget, 'has_unsaved', None) for widget in self.tool_widgets.values()]
+            if self.jobs.active() or any(check() for check in unsaved if check is not None):
                 self.bring_forward()            # the question must be seen
-            self.close()
+            return self.close()
         finally:
             self._quitting = False
 
@@ -927,8 +929,7 @@ class MainWindow(QMainWindow):
             updates.finish_failed(str(error))
             self.show_updates()
             return False
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app():
             updates.abort_finish(helper)
             return False
         self._quit_application()
@@ -978,8 +979,7 @@ class MainWindow(QMainWindow):
         """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
         jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
         after all, nothing happens."""
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app():
             return False
         if self.listener is not None:
             self.listener.stop_listening()          # else the new copy would hand its start back to this one

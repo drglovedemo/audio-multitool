@@ -125,3 +125,48 @@ def test_a_job_cancelled_before_it_begins_does_nothing(qtbot):
     assert job.state == CANCELLED and ran == []
     with pytest.raises(Cancelled):
         job.token.check()
+
+
+# ----- "No, don't close" while the window is hidden in the tray -----
+@pytest.fixture
+def hidden_window(window, monkeypatch):
+    """In the tray, with tag edits not saved yet; the owner answers No."""
+    from types import SimpleNamespace
+    library = window.tool_widget('library')
+    monkeypatch.setattr(type(library.model), 'tracks', [SimpleNamespace(changed=True)])
+    window.asked = []
+    monkeypatch.setattr(library, 'can_close', lambda: window.asked.append(window.isVisible()) or False)
+    window.show()
+    window.hide()
+    window.ended = []
+    monkeypatch.setattr(window, '_quit_application', lambda: window.ended.append('quit'))
+    monkeypatch.setattr(window_module.launch, 'start_new_copy', lambda: window.ended.append('new copy'))
+    return window
+
+
+def test_no_keeps_the_app_open_when_it_restarts_from_the_tray(hidden_window):
+    window = hidden_window
+    assert window.restart_app() is False
+    assert window.ended == [] and window.asked == [True]        # and the question was asked in a window that is seen
+
+
+def test_no_stops_the_update_when_the_app_is_in_the_tray(hidden_window, monkeypatch):
+    window, stopped = hidden_window, []
+    updates = window.settings_page.updates
+    monkeypatch.setattr(updates, 'finish', lambda: 'helper')
+    monkeypatch.setattr(updates, 'abort_finish', stopped.append)
+    assert window.restart_for_update() is False
+    assert stopped == ['helper'] and window.ended == []
+
+
+def test_a_job_in_the_tray_and_no_keeps_the_app_open(window, monkeypatch):
+    monkeypatch.setattr(window_module, 'confirm', lambda *a, **k: False)
+    release = threading.Event()
+    window.show()
+    window.hide()
+    window.jobs.submit('Convert', 'Convert', lambda job: release.wait(20))
+    try:
+        assert window.quit_app() is False and window.isVisible()
+    finally:
+        monkeypatch.setattr(window_module, 'confirm', lambda *a, **k: True)
+        release.set()

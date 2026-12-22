@@ -325,6 +325,9 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   must not end the app). `closeEvent` hides instead of closing only when `hides_on_close(event.spontaneous())`: the
   close button / Alt+F4 with the setting on; Quit from the tray (`quit_app`, sets `_quitting`) and system quits
   (Cmd+Q, sign-out: not spontaneous) really close, with the usual running-jobs question, then `QApplication.quit()`.
+  `quit_app()` returns False when the owner answered No (v.8.10.0): Restart now and the update's restart must go by that
+  answer, since a window in the tray is never visible. It comes forward first when a question is due (running jobs, or a
+  tool whose optional `has_unsaved()` says so).
 - **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
   `state()` is on/off/moved (another folder or Python). `main()` with `--background` calls `window.start_hidden()` and
   shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
