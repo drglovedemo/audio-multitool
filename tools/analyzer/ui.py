@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
 from core import safety, theme
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
-from core.errors import Cancelled
+from core.errors import Cancelled, MultitoolError
 from core.folders import group_by_folder
 from core.columns import Columns
 from core.flow import FlowRow
@@ -20,7 +20,7 @@ from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
-from . import logic, memory, texts
+from . import logic, memory, tagging, texts
 from .mixbar import MixBar
 
 MIX_KEYS = 'Ctrl+Shift+M'
@@ -78,6 +78,7 @@ class _Entry:
         self.path = path
         self.result: logic.Result | None = None
         self.error = ''
+        self.in_tags: tagging.InTags | None = None      # the BPM and key its own tags hold
 
 
 class AnalyzerTab(QWidget):
@@ -232,13 +233,9 @@ class AnalyzerTab(QWidget):
             cell.setForeground(QColor(theme.LIST_TEXT))
             cell.setToolTip('')
         if result is None:
-            cells[BPM].setText('')
-            cells[BPM].setData(SORT_ROLE, (1, 0.0))
-            cells[KEY].setText('')
-            cells[KEY].setData(SORT_ROLE, logic.camelot_order(''))
-            cells[CAMELOT].setText('')
-            cells[CAMELOT].setData(SORT_ROLE, logic.camelot_order(''))
-            cells[NOTES].setText(entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE))
+            from_tags = self._fill_from_tags(cells, entry)
+            state = entry.error or (texts.STATUS_WAITING if entry_id in self._queued else texts.STATUS_NOT_DONE)
+            cells[NOTES].setText(f'{state} · {texts.FROM_TAGS}' if from_tags else state)
             cells[NOTES].setToolTip(entry.error)
             cells[NOTES].setForeground(QColor(theme.ERROR if entry.error else theme.LIST_DIM))
             return
@@ -257,6 +254,24 @@ class AnalyzerTab(QWidget):
         cells[NOTES].setText(' · '.join(notes))
         cells[NOTES].setToolTip('\n'.join(notes))
         cells[NOTES].setForeground(QColor(theme.LIST_DIM if result.bpm_sure else theme.WARNING))
+
+    @staticmethod
+    def _fill_from_tags(cells, entry) -> bool:
+        """A song without a result: the BPM and key its own tags hold, dim. True when there are any."""
+        found = entry.in_tags or tagging.InTags()
+        name, code = tagging.parse_key(found.key)
+        bpm = found.tempo
+        cells[BPM].setText(logic.bpm_text(bpm) if bpm else '')
+        cells[BPM].setData(SORT_ROLE, (0, bpm) if bpm else (1, 0.0))
+        cells[KEY].setText(logic.shown_key(name) or found.key)
+        cells[CAMELOT].setText(code)
+        for column in (KEY, CAMELOT):
+            cells[column].setData(SORT_ROLE, logic.camelot_order(code))
+        if found:
+            for cell in cells[BPM:NOTES]:
+                cell.setForeground(QColor(theme.LIST_DIM))
+                cell.setToolTip(texts.FROM_TAGS_TIP)
+        return bool(found)
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)
@@ -301,10 +316,21 @@ class AnalyzerTab(QWidget):
             self.status.setText(note)
             return note
 
+        known = {str(e.path).casefold() for e in self.entries.values()}
+
         def work(job):
-            folder_of = {}
+            folder_of, in_tags = {}, {}
             files, skipped = logic.collect(paths, folder_of=folder_of)
-            return files, skipped, folder_of
+            fresh = [path for path in files if str(path).casefold() not in known]
+            for number, path in enumerate(fresh):
+                job.token.check()
+                if number % 10 == 0:
+                    job.report(number / len(fresh) * 100, texts.READING_OF.format(number=number + 1, total=len(fresh)))
+                try:
+                    in_tags[path] = tagging.read(path)
+                except (MultitoolError, OSError) as error:      # the analysis says it if the song itself is damaged
+                    job.log(f'{path.name}: {error}')
+            return fresh, skipped, folder_of, in_tags, len(files) - len(fresh)
 
         self.job = self.ctx.jobs.submit(texts.JOB_FIND.format(count=len(paths)), 'BPM & Key',
                                         work, on_done=self._loaded)
@@ -315,18 +341,17 @@ class AnalyzerTab(QWidget):
         self._set_busy(False)
         if found is None:
             return
-        files, skipped, folder_of = found
+        fresh, skipped, folder_of, in_tags, already = found
         self.mix_bar.show_all()                 # so the added songs are seen
-        known = {str(e.path).casefold() for e in self.entries.values()}
         new_ids = []
         self.table.setSortingEnabled(False)
-        fresh = [path for path in files if str(path).casefold() not in known]
         for folder, found_here in group_by_folder(folder_of, fresh):
             group = self.table.group_for(folder) if folder else None
             for path in found_here:
                 entry_id = self._next_id
                 self._next_id += 1
                 entry = self.entries[entry_id] = _Entry(entry_id, path)
+                entry.in_tags = in_tags.get(path)
                 song = self.table.add_song([''] * len(COLUMN_KEYS), entry, group)
                 song.setText(FILE, path.name)
                 song.setToolTip(FILE, str(path))
@@ -341,7 +366,7 @@ class AnalyzerTab(QWidget):
         if new_ids:
             self.analyze(new_ids)
         else:                   # nothing new: already in the list, nothing usable, or nothing found
-            self.status.setText(intake_note(0, len(files), len(skipped), what='song'))
+            self.status.setText(intake_note(0, already, len(skipped), what='song'))
 
     # ----- analyzing -----
     def start(self):
@@ -498,7 +523,11 @@ class AnalyzerTab(QWidget):
         entry = song.payload
         state = texts.DETAILS_FAILED if entry.error else texts.DETAILS_DONE if entry.result else song.text(NOTES)
         summary = texts.DETAILS_SUMMARY.format(name=entry.path.name, state=state)
-        return show_details(self, texts.DETAILS_TITLE, summary, tree_item_text(song, texts.COLUMNS))  # File: its full path
+        details = tree_item_text(song, texts.COLUMNS)           # File: its full path
+        if entry.in_tags:
+            values = ', '.join(filter(None, (entry.in_tags.bpm and f'{entry.in_tags.bpm} BPM', entry.in_tags.key)))
+            details += '\n' + texts.DETAILS_IN_TAGS.format(values=values)
+        return show_details(self, texts.DETAILS_TITLE, summary, details)
 
     def play_selected(self, now: bool = True):
         """Play (or only queue) the selected songs in the Player."""

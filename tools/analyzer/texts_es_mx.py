@@ -29,6 +29,8 @@ CAMELOT_TIP = ('Código de tonalidad para DJ. Las canciones con el mismo código
 EMPTY_HINT = 'Agrega canciones para analizarlas automáticamente, o suéltalas en esta ventana.'
 STATUS_WAITING = 'En espera'
 STATUS_NOT_DONE = 'Sin analizar'
+FROM_TAGS = 'BPM y tonalidad de sus etiquetas'
+FROM_TAGS_TIP = 'De las etiquetas de la canción; la aplicación no lo ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
 
 # ----- the buttons under the list -----
@@ -80,6 +82,7 @@ AUDIO_FILTER = 'Archivos de audio y video ({extensions});;Todos los archivos (*.
 ADD_FOLDER_TITLE = 'Agregar las canciones de esta carpeta (y sus subcarpetas)'
 JOB_FIND = Plural('Buscar canciones en {count} elemento', 'Buscar canciones en {count} elementos')
 SKIPPED_TITLE = 'Omitidos'
+READING_OF = 'Leyendo {number} de {total}'
 
 # ----- analyzing -----
 ALL_HAVE_RESULT = 'Todas las canciones ya tienen resultado. Selecciona canciones para analizarlas otra vez.'
@@ -101,6 +104,7 @@ DETAILS_TITLE = 'Detalles de BPM y tonalidad'
 DETAILS_SUMMARY = '{name}: {state}'
 DETAILS_FAILED = 'no se pudo analizar'
 DETAILS_DONE = 'analizada'
+DETAILS_IN_TAGS = 'En sus etiquetas: {values}'
 SELECT_FIRST = 'Primero selecciona las canciones que quieres reproducir.'
 COPIED = Plural('Se copió {count} resultado', 'Se copiaron {count} resultados')
 COPIED_LEFT = ' (quedaron fuera {left} sin resultado)'

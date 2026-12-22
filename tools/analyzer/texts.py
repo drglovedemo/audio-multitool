@@ -35,6 +35,8 @@ CAMELOT_TIP = ('DJ key code. Songs with the same code, or one step apart (8A–9
 EMPTY_HINT = 'Add songs to analyze them automatically — or drop them on this window.'
 STATUS_WAITING = 'Waiting'
 STATUS_NOT_DONE = 'Not analyzed'
+FROM_TAGS = 'BPM and key from its tags'          # beside the state, when the values shown are the tags' own
+FROM_TAGS_TIP = 'From the song’s own tags; not analyzed by the app.'
 KEY_MODES = {'major': 'major', 'minor': 'minor'}    # the shown words after the note's letter ("A minor")
 
 # ----- the buttons under the list -----
@@ -84,6 +86,7 @@ AUDIO_FILTER = 'Audio and video files ({extensions});;All files (*.*)'
 ADD_FOLDER_TITLE = 'Add the songs in this folder (and subfolders)'
 JOB_FIND = Plural('Find songs in {count} item', 'Find songs in {count} items')
 SKIPPED_TITLE = 'Skipped'
+READING_OF = 'Reading {number} of {total}'
 
 # ----- analyzing -----
 ALL_HAVE_RESULT = 'Every song already has a result. Select songs to analyze them again.'
@@ -104,6 +107,7 @@ DETAILS_TITLE = 'BPM & Key details'
 DETAILS_SUMMARY = '{name}: {state}'
 DETAILS_FAILED = 'could not be analyzed'
 DETAILS_DONE = 'analyzed'
+DETAILS_IN_TAGS = 'In its tags: {values}'
 SELECT_FIRST = 'Select the songs to play first.'
 COPIED = Plural('Copied {count} result', 'Copied {count} results')
 COPIED_LEFT = ' ({left} without a result left out)'
