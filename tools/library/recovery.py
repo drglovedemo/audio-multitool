@@ -13,13 +13,14 @@ import os
 import threading
 from pathlib import Path
 
+from core import tags
 from core.errors import MultitoolError
 from core.tags import FIELD_KEYS, KEEP
 
 from . import logic
 
 NAME = 'library-unsaved.json'
-NOT_REACHED, CHANGED = 'not reached', 'changed'         # why edits were not brought back (``find``)
+NOT_REACHED, CHANGED, SAVED = 'not reached', 'changed', 'saved'        # why edits were not brought back (``find``)
 
 
 def entry_of(track: logic.Track, folder: Path | None) -> dict:
@@ -75,19 +76,64 @@ class RecoveryFile:
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_suffix('.tmp')
-            temp.write_text(json.dumps(entries, ensure_ascii=False), 'utf-8')
+            with open(temp, 'wb') as out:               # plain letters only: a file name may hold half a character
+                out.write(json.dumps(entries).encode('ascii'))
+                out.flush()
+                os.fsync(out.fileno())
             os.replace(temp, self.path)
 
 
-def find(entry: dict) -> tuple[logic.Track | None, str]:
-    """(the song these edits belong to, read again without the edits; '') or (None, why not): NOT_REACHED when it cannot
-    be read now, CHANGED when its tags are no longer the ones the edits were made on."""
+def saved_copies(guard) -> dict[str, list[Path]]:
+    """Every song a tagged copy was made of (its place, normcased), with those copies."""
+    found: dict[str, list[Path]] = {}
+    for made in guard.entries():
+        if made.get('kind') == 'tag' and made.get('source') and made.get('path'):
+            found.setdefault(os.path.normcase(made['source']), []).append(guard.root / made['path'])
+    return found
+
+
+def find(entry: dict, copies: dict[str, list[Path]], listed: logic.Track | None = None) -> tuple[logic.Track | None, str]:
+    """(the song these edits belong to: ``listed``, or read again without the edits; '') or (None, why not):
+    NOT_REACHED when it cannot be read now, CHANGED when its tags are no longer the ones the edits were made on, SAVED
+    when the app had saved these edits and ended before this file followed (``copies``: from ``saved_copies``)."""
+    track = listed
     try:
-        track = logic.load_track(entry['path'])
+        if track is None:
+            track = logic.load_track(entry['path'])
+            track.source = Path(entry['source'])
+        if not fits(entry, track):
+            return None, SAVED if _same_text(entry, track) and (not _no_cover(entry) or not track.cover_count) else CHANGED
+        own = os.path.normcase(entry['path'])
+        if any(_is_saved_in(entry, track, copy) for copy in copies.get(own, ()) if os.path.normcase(copy) != own):
+            return None, SAVED
     except (MultitoolError, OSError):
         return None, NOT_REACHED
-    track.source = Path(entry['source'])
-    return (track, '') if fits(entry, track) else (None, CHANGED)
+    return track, ''
+
+
+def _no_cover(entry: dict) -> bool:
+    return bool(entry.get('clear_all')) or entry.get('cover') == 'removed'
+
+
+def _same_text(entry: dict, track: logic.Track) -> bool:
+    wanted = {**entry['current'], **({} if track.can_explicit else {'explicit': ''})}
+    return not tags.same_fields(wanted, track.original)
+
+
+def _is_saved_in(entry: dict, track: logic.Track, copy: Path) -> bool:
+    """Does ``copy`` hold every one of the edits? Only a clear yes counts: a song offered twice costs nothing."""
+    try:
+        made = logic.load_track(copy)
+        if not _same_text(entry, made):
+            return False
+        if _no_cover(entry):
+            return not made.cover_count and not (entry.get('clear_all') and tags.other_tags(copy))
+        if entry.get('cover') == 'new':
+            picture = tags.read_cover(copy)
+            return picture is not None and picture != tags.read_cover(track.path)
+        return bool(made.cover_count) == bool(track.cover_count)
+    except (MultitoolError, OSError):
+        return False
 
 
 def fits(entry: dict, track: logic.Track) -> bool:
@@ -95,7 +141,7 @@ def fits(entry: dict, track: logic.Track) -> bool:
 
 
 def bring_back(entry: dict, track: logic.Track):
-    """Make the edits again. A new cover picture was not kept: the song keeps the one it has."""
+    """Make the edits again. A new cover picture was not kept: the song keeps the one it has (none after Clear all)."""
     track.current = {key: entry['current'].get(key, '') for key in track.current}
     track.clear_all = bool(entry.get('clear_all'))
-    track.cover = None if entry.get('cover') == 'removed' else KEEP
+    track.cover = None if _no_cover(entry) else KEEP

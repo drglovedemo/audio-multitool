@@ -344,6 +344,8 @@ BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía 
                       'Se recuperaron los cambios de {count} canciones. Todavía no están guardados.')
 NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.',
                           '{count} canciones quedaron fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.')
+SAVED_ALREADY = Plural('{count} canción ya estaba guardada con sus cambios.',
+                       '{count} canciones ya estaban guardadas con sus cambios.')
 NOT_REACHED = Plural('{count} canción no se puede leer ahora. ¿Está conectada su unidad? Sus cambios siguen aquí: inténtalo más tarde.',
                      '{count} canciones no se pueden leer ahora. ¿Está conectada su unidad? Sus cambios siguen aquí: inténtalo más tarde.')
 EDITS_NOT_READ = 'Biblioteca: el archivo de recuperación está en uso, así que se leerá de nuevo en un momento: {reason}'

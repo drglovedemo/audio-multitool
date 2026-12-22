@@ -1392,15 +1392,15 @@ class LibraryTab(QWidget):
             self.status.setText(busy_note(texts.TOOL_NAME))
             return
         entries = list(self._left_behind)
+        guard = self.ctx.guard()
         listed = media.Places((place, track) for track in self.model.tracks for place in track.places)
 
         def work(job):
-            found = []
+            found, copies = [], recovery.saved_copies(guard)
             for number, entry in enumerate(entries):
                 job.token.check()
                 job.report(number / len(entries) * 100)
-                track = listed.get(entry['path'])
-                found.append((track, '') if track is not None else recovery.find(entry))
+                found.append(recovery.find(entry, copies, listed.get(entry['path'])))
             return found
 
         self.job = self.ctx.jobs.submit(texts.JOB_BRING_BACK, 'Library', work,
@@ -1414,10 +1414,12 @@ class LibraryTab(QWidget):
             self.status.setText('')
             return
         here = {id(track) for track in self.model.tracks}
-        pairs, left, missing = [], [], 0
+        pairs, left, missing, saved = [], [], 0, 0
         for entry, (track, why) in zip(entries, found):
             if track is not None and not track.changed and recovery.fits(entry, track):     # never over newer edits
                 pairs.append((entry, track))
+            elif why == recovery.SAVED:
+                saved += 1
             else:                                   # they stay in the offer: only the owner forgets them
                 left.append(entry)
                 missing += why == recovery.NOT_REACHED
@@ -1434,7 +1436,7 @@ class LibraryTab(QWidget):
                 recovery.bring_back(entry, track)
         self._edits_changed()                       # also when nothing could be brought back
         self.update_editor()
-        said = ((texts.BROUGHT_BACK, len(pairs)), (texts.NOT_REACHED, missing),
+        said = ((texts.BROUGHT_BACK, len(pairs)), (texts.SAVED_ALREADY, saved), (texts.NOT_REACHED, missing),
                 (texts.NOT_BROUGHT_BACK, len(left) - missing))
         self.status.setText(' '.join(text.format(count=count) for text, count in said if count))
 

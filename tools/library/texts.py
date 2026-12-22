@@ -328,6 +328,8 @@ BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not save
                       'Brought back the edits of {count} songs. They are not saved yet.')
 NOT_BROUGHT_BACK = Plural('{count} song was left out: its tags changed since. Its edits stay here until you forget them.',
                           '{count} songs were left out: their tags changed since. Their edits stay here until you forget them.')
+SAVED_ALREADY = Plural('{count} song had already been saved with its edits.',
+                       '{count} songs had already been saved with their edits.')
 NOT_REACHED = Plural('{count} song cannot be read now. Is its drive connected? Its edits stay here: try again later.',
                      '{count} songs cannot be read now. Is their drive connected? Their edits stay here: try again later.')
 EDITS_NOT_READ = 'Library: the recovery file is in use, so it is read again in a moment: {reason}'

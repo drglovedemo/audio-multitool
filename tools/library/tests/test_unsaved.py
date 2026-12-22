@@ -241,3 +241,85 @@ def test_brought_back_edits_go_to_their_own_song(qtbot, page, sources):
     tab.bring_back_edits()
     ready(qtbot, tab)
     assert {t.path.name: t.changed for t in tab.model.tracks} == {'Masse.mp3': False, 'Maße.mp3': True}
+
+
+# ---------- odd names, Clear all and songs that were saved already ----------
+
+def test_a_name_that_is_not_plain_text_does_not_stop_the_recovery_file(tmp_path):
+    kept = recovery.RecoveryFile(tmp_path)
+    entry = {'path': 'C:/Music/odd \ud800.mp3', 'source': 'C:/Music/odd \ud800.mp3', 'folder': '', 'clear_all': False,
+             'original': {'title': ''}, 'current': {'title': 'Été'}, 'cover': ''}
+    kept.write([entry])
+    assert kept.read() == [entry]
+
+
+def test_the_recovery_file_is_on_the_drive_before_it_replaces_the_old_one(tmp_path, monkeypatch):
+    steps = []
+    monkeypatch.setattr(recovery.os, 'fsync', lambda number, real=recovery.os.fsync: steps.append('flushed') or real(number))
+    monkeypatch.setattr(recovery.os, 'replace', lambda a, b, real=recovery.os.replace: steps.append('replaced') or real(a, b))
+    recovery.RecoveryFile(tmp_path).write([{'path': 'x'}])
+    assert steps == ['flushed', 'replaced']
+
+
+def test_clear_all_with_a_new_cover_comes_back_as_no_cover(sources):
+    track = logic.load_track(sources / 'tone.mp3')
+    logic.set_cover([track], b'\xff\xd8\xff')
+    track.clear_all = True
+    track.current = dict.fromkeys(track.current, '')
+    entry = recovery.entry_of(track, None)
+    back, why = recovery.find(entry, {})
+    assert not why
+    recovery.bring_back(entry, back)
+    assert back.clear_all and back.cover is None                    # the new picture was not kept: the save has none
+
+
+def crash_after_saving(sources, change):
+    """The app saved this song and ended before the recovery file followed. Returns what that file still says."""
+    track = logic.load_track(sources / 'tone.mp3')
+    change(track)
+    entry = recovery.entry_of(track, None)
+    saved = logic.save_track(track, current_guard())
+    return entry, saved
+
+
+def cover(track, picture):
+    logic.set_cover([track], picture.read_bytes())
+
+
+@pytest.mark.parametrize('kind', ['text', 'cover too', 'no cover', 'clear all'])
+def test_a_song_that_was_saved_already_is_not_offered_again(sources, isolated_settings, fixture_dir, kind):
+    def change(track):
+        track.current['title'] = 'Evening work'
+        if kind == 'cover too':
+            cover(track, fixture_dir / 'red.jpg')
+        elif kind == 'no cover':
+            track.cover = None
+        elif kind == 'clear all':
+            logic.clear_metadata([track])
+    entry, saved = crash_after_saving(sources, change)
+    assert not saved.in_place
+    assert recovery.find(entry, recovery.saved_copies(current_guard())) == (None, recovery.SAVED)
+    # another edit made after that save is still offered
+    later = {**entry, 'current': {**entry['current'], 'genre': 'Something else'}}
+    assert recovery.find(later, recovery.saved_copies(current_guard()))[0] is not None
+    saved.path.unlink()                                             # the copy is gone: the edits are needed again
+    assert recovery.find(entry, recovery.saved_copies(current_guard()))[0] is not None
+
+
+def test_a_cover_that_was_not_saved_is_not_called_saved(sources, isolated_settings, fixture_dir):
+    entry, _saved = crash_after_saving(sources, lambda track: track.current.update(title='Evening work'))
+    for change in ({'cover': 'new'}, {'clear_all': True}):
+        assert recovery.find({**entry, **change}, recovery.saved_copies(current_guard()))[0] is not None
+
+
+def test_a_song_saved_in_its_own_place_is_not_offered_again(qtbot, page, sources):
+    _crashed, track = edited(qtbot, page, sources)
+    file = EasyID3(track.path)                              # as "Save to original" does, just before the crash
+    file['title'] = 'Evening work'
+    file.save()
+    tab = page()
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert tab.model.tracks == [] and tab.status.text() == texts.SAVED_ALREADY.format(count=1)
+    assert tab.recovery_strip.isHidden()
+    qtbot.waitUntil(lambda: not tab.recovery.path.exists(), timeout=5000)
