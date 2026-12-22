@@ -1581,11 +1581,11 @@ class LibraryTab(QWidget):
         self.recovery.write_later(self._entries(), lambda error: self.ctx.log(texts.EDITS_NOT_KEPT.format(reason=error)))
 
     def _entries(self) -> list[dict]:
-        """The unsaved edits of the list, and those of an earlier crash that nobody decided about yet."""
+        """The unsaved edits of the list, after those of earlier crashes that nobody decided about yet (also when it is
+        the same song: it has other edits now)."""
         groups = ((track, self.model.group_of(track)) for track in self.model.tracks if track.changed)
         mine = [entry_of(track, group.folder if group is not None else None) for track, group in groups]
-        paths = {entry['path'] for entry in mine}
-        return [entry for entry in self._left_behind or [] if entry['path'] not in paths] + mine
+        return [entry for entry in self._left_behind or [] if entry not in mine] + mine
 
     def showEvent(self, event):     # noqa: N802 (Qt's name)
         super().showEvent(event)
@@ -1607,8 +1607,11 @@ class LibraryTab(QWidget):
     def _show_left_behind(self):
         left = self._left_behind
         self.recovery_strip.setVisible(bool(left))
-        self.recovery_text.setText(texts.LEFT_BEHIND.format(count=len(left)) + (
+        self.recovery_text.setText(texts.LEFT_BEHIND.format(count=self._songs_left_behind()) + (
             ' ' + texts.LEFT_BEHIND_COVERS if any(entry.get('cover') == 'new' for entry in left) else ''))
+
+    def _songs_left_behind(self) -> int:
+        return len({rename.key_of(entry['path']) for entry in self._left_behind})
 
     def bring_back_edits(self):
         """Read the songs again and make their edits again: one undo step."""
@@ -1638,15 +1641,24 @@ class LibraryTab(QWidget):
             self.status.setText('')
             return
         here = {id(track) for track in self.model.tracks}
-        pairs, left, missing, saved = [], [], 0, 0
-        for entry, (track, why) in zip(entries, found):
+        songs, left, missing, saved, older = {}, [], 0, 0, 0
+        for entry, (track, why) in reversed(list(zip(entries, found))):                     # the newest edits first
             if track is not None and not track.changed and recovery.fits(entry, track):     # never over newer edits
-                pairs.append((entry, track))
+                place = rename.key_of(entry['path'])
+                newer, first = songs.get(place, (None, track))
+                both = recovery.joined(entry, newer) if newer else entry
+                if both is None:
+                    left.append(entry)
+                    older += 1
+                else:
+                    songs[place] = both, first
             elif why == recovery.SAVED:
                 saved += 1
             else:                                   # they stay in the offer: only the owner forgets them
                 left.append(entry)
                 missing += why == recovery.NOT_REACHED
+        pairs = list(reversed(songs.values()))
+        left.reverse()
         self.show_all()
         by_folder: dict[str, list] = {}
         for entry, track in pairs:
@@ -1661,12 +1673,12 @@ class LibraryTab(QWidget):
                 recovery.bring_back(entry, track)
         self._edits_changed()                       # also when nothing could be brought back
         self.update_editor()
-        said = ((texts.BROUGHT_BACK, len(pairs)), (texts.SAVED_ALREADY, saved), (texts.NOT_REACHED, missing),
-                (texts.NOT_BROUGHT_BACK, len(left) - missing))
+        said = ((texts.BROUGHT_BACK, len(pairs)), (texts.OLDER_EDITS, older), (texts.SAVED_ALREADY, saved),
+                (texts.NOT_REACHED, missing), (texts.NOT_BROUGHT_BACK, len(left) - missing - older))
         self.status.setText(' '.join(text.format(count=count) for text, count in said if count))
 
     def forget_edits(self):
-        if confirm(self, texts.FORGET_EDITS_TITLE, texts.FORGET_EDITS_CONFIRM.format(count=len(self._left_behind))):
+        if confirm(self, texts.FORGET_EDITS_TITLE, texts.FORGET_EDITS_CONFIRM.format(count=self._songs_left_behind())):
             self._left_behind = []
             self._show_left_behind()
             self._edits_changed()

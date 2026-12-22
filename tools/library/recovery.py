@@ -155,6 +155,17 @@ def fits(entry: dict, track: logic.Track) -> bool:
     return {k: v for k, v in track.original.items() if v} == {k: v for k, v in entry['original'].items() if v}
 
 
+def joined(older: dict, newer: dict) -> dict | None:
+    """The edits of two crashes on one song as one entry, or None when they contradict each other (both changed a field, or
+    the cover, in another way, or one is a Clear all): then only one of them can be made again."""
+    changed = {key: value for key, value in older['current'].items() if value != older['original'].get(key, '')}
+    clash = any(newer['current'].get(key, '') not in (value, newer['original'].get(key, '')) for key, value in changed.items())
+    covers = {older.get('cover') or '', newer.get('cover') or ''} - {''}
+    if clash or len(covers) > 1 or older.get('clear_all') or newer.get('clear_all'):
+        return None
+    return {**newer, 'current': {**newer['current'], **changed}, 'cover': covers.pop() if covers else ''}
+
+
 def bring_back(entry: dict, track: logic.Track):
     """Make the edits again. A new cover picture was not kept: the song keeps the one it has (none after Clear all)."""
     track.current = {key: entry['current'].get(key, '') for key in track.current}

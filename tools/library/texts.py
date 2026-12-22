@@ -383,6 +383,10 @@ JOB_BRING_BACK = 'Bring back unsaved edits'
 WHAT_BROUGHT_BACK = 'Edits brought back'
 BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not saved yet.',
                       'Brought back the edits of {count} songs. They are not saved yet.')
+OLDER_EDITS = Plural('{count} song was edited before two crashes: the newer edits are back, the older ones stay here until you '
+                     'forget them.',
+                     '{count} songs were edited before two crashes: the newer edits are back, the older ones stay here until '
+                     'you forget them.')
 NOT_BROUGHT_BACK = Plural('{count} song was left out: its tags changed since. Its edits stay here until you forget them.',
                           '{count} songs were left out: their tags changed since. Their edits stay here until you forget them.')
 SAVED_ALREADY = Plural('{count} song had already been saved with its edits.',

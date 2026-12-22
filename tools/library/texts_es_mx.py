@@ -400,6 +400,10 @@ JOB_BRING_BACK = 'Recuperar cambios sin guardar'
 WHAT_BROUGHT_BACK = 'Cambios recuperados'
 BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía no están guardados.',
                       'Se recuperaron los cambios de {count} canciones. Todavía no están guardados.')
+OLDER_EDITS = Plural('{count} canción tenía cambios de dos cierres inesperados: volvieron los más nuevos y los anteriores siguen '
+                     'aquí hasta que los olvides.',
+                     '{count} canciones tenían cambios de dos cierres inesperados: volvieron los más nuevos y los anteriores '
+                     'siguen aquí hasta que los olvides.')
 NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.',
                           '{count} canciones quedaron fuera: sus etiquetas cambiaron después. Sus cambios siguen aquí hasta que los olvides.')
 SAVED_ALREADY = Plural('{count} canción ya estaba guardada con sus cambios.',

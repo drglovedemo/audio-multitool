@@ -352,3 +352,58 @@ def test_a_song_saved_in_its_own_place_is_not_offered_again(qtbot, page, sources
     assert tab.model.tracks == [] and tab.status.text() == texts.SAVED_ALREADY.format(count=1)
     assert tab.recovery_strip.isHidden()
     qtbot.waitUntil(lambda: not tab.recovery.path.exists(), timeout=5000)
+
+
+def crash_again(qtbot, page, sources, key, text):
+    """After a crash the offer is overlooked, the same song gets another edit, and the app crashes once more."""
+    tab = page()
+    tab.load([sources])
+    ready(qtbot, tab)
+    track = next(t for t in tab.model.tracks if t.path.name == 'tone.mp3')
+    tab.view.select_nodes([track])
+    with tab.editing([track], key):
+        track.current[key] = text
+    qtbot.waitUntil(lambda: any(e['current'][key] == text for e in tab.recovery.read()), timeout=5000)
+
+
+def test_a_second_crash_keeps_the_edits_of_the_first(qtbot, page, sources):
+    edited(qtbot, page, sources)
+    crash_again(qtbot, page, sources, 'genre', 'House')
+    tab = page()
+    assert len(tab._left_behind) == 2 and tab.recovery_text.text() == texts.LEFT_BEHIND.format(count=1)     # one song
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    [back] = tab.model.tracks                                                           # once in the list, both edits
+    assert (back.current['title'], back.current['genre']) == ('Evening work', 'House') and tab.recovery_strip.isHidden()
+    assert tab.status.text() == texts.BROUGHT_BACK.format(count=1)
+    tab.undo()
+    assert not back.changed
+
+
+def test_the_same_field_typed_twice_brings_the_newer_and_keeps_the_older(qtbot, page, sources):
+    edited(qtbot, page, sources)
+    crash_again(qtbot, page, sources, 'title', 'Late work')
+    tab = page()
+    tab.load([sources])                                                                 # also when the song is listed
+    ready(qtbot, tab)
+    count = len(tab.model.tracks)
+    tab.bring_back_edits()
+    ready(qtbot, tab)
+    assert len(tab.model.tracks) == count
+    assert [t.current['title'] for t in tab.model.tracks if t.changed] == ['Late work']
+    assert [e['current']['title'] for e in tab._left_behind] == ['Evening work'] and not tab.recovery_strip.isHidden()
+    assert texts.OLDER_EDITS.format(count=1) in tab.status.text()
+    qtbot.waitUntil(lambda: len(tab.recovery.read()) == 2, timeout=5000)                # and neither is lost on disk
+
+
+def test_edits_that_can_be_joined():
+    def entry(cover='', clear=False, **fields):
+        return {'path': 'a', 'original': {'title': 'T', 'genre': ''}, 'cover': cover, 'clear_all': clear,
+                'current': {'title': 'T', 'genre': '', **fields}}
+    joined = recovery.joined(entry(title='A', cover='removed'), entry(genre='B'))
+    assert joined['current'] == {'title': 'A', 'genre': 'B'} and joined['cover'] == 'removed'
+    assert recovery.joined(entry(title='A'), entry(title='A', genre='B'))['current'] == {'title': 'A', 'genre': 'B'}
+    assert recovery.joined(entry(title='A'), entry(title='B')) is None
+    assert recovery.joined(entry(title=''), entry(title='B')) is None                   # emptied is an edit too
+    assert recovery.joined(entry(cover='removed'), entry(cover='new')) is None
+    assert recovery.joined(entry(clear=True, title=''), entry(genre='B')) is None
