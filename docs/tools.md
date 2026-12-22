@@ -113,6 +113,8 @@ Tests: `test_publish.py`.
   - `items=` (V6.4): `--playlist-items <part>` for one part of a playlist (below).
   - Machine-readable output via `--print` / `--progress-template` with prefixes:
     `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
+    `_in_order` (v.8.10.0) handles the lines of both outputs one by one in the order they came: yt-dlp goes on while a song is
+    being saved, and an error it reports meanwhile belongs to a later one.
   - `--match-filters !is_live` (v.8.10.0): a stream that is on now is not downloaded (it may never end); its row says why.
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
@@ -255,7 +257,7 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
   workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
   fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
-  (`guard.unchanged_since_recorded`) is replaced in place; anything else, including an own file
+  (`guard.unchanged_since_recorded`) is replaced in place (checked again right before, `replace_own(loaded=)`); anything else, including an own file
   another program changed, becomes a new copy in `Tagged\` (with a log line). Afterwards the track points at the saved copy, so
   further edits update that copy instead of making another.
   **Keep folders in Tagged (v.8.10.0, setting `library.keep_folders`, off by default, a checkbox beside the status line):**
@@ -295,7 +297,10 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 **`recovery.py`** (v.8.10.0, no Qt): `RecoveryFile` keeps the unsaved edits in `library-unsaved.json` beside settings.json
 (text only, no new cover pictures), written on a helper thread within 2 s of an edit, removed when nothing is unsaved or the
 app closes normally. After a crash the page, when first shown (not at start-up), offers **Bring them back** / **Forget
-them**; `find` only accepts a song whose tags are still the ones the edits were made on. An unanswered offer is kept.
+them**; `find` only accepts a song whose tags are still the ones the edits were made on, and leaves out one whose edits were
+saved before the crash (in the file itself or in a copy in Tagged, `saved_copies`; only a clear yes counts). Edits that were
+not brought back (drive not connected, tags changed) stay in the file and in the offer until the owner forgets them, and a
+file that cannot be read just now is never written over.
 
 **`tidy.py`, `tidy_ui.py`** (v.8.10.0): **Names ▾ → Tidy names…** for the selected songs, or all shown. `propose(fields,
 file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",

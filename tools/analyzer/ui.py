@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QMenu,
                                QVBoxLayout, QWidget)
 
-from core import playlist, safety, theme
+from core import media, playlist, safety, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
@@ -352,12 +352,12 @@ class AnalyzerTab(QWidget):
             self.status.setText(note)
             return note
 
-        known = {str(place).casefold() for e in self.entries.values() for place in (e.path, e.source)}
+        known = media.Places((place, True) for e in self.entries.values() for place in (e.path, e.source))
 
         def work(job):
             folder_of, in_tags = {}, {}
             files, skipped = logic.collect(paths, folder_of=folder_of)
-            fresh = [path for path in files if str(path).casefold() not in known]
+            fresh = [path for path in files if path not in known]
             for number, path in enumerate(fresh):
                 job.token.check()
                 if number % 10 == 0:

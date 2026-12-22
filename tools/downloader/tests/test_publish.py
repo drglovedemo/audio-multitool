@@ -255,3 +255,81 @@ def test_steps_of_the_whole_playlist_make_no_row_of_their_own():
     parser.stdout('MT_FILE "Song.m4a"')
     parser.stdout('MT_PP {"status": "started", "postprocessor": "MetadataParser"}')
     assert [i.title for i in result.items] == ['Song']
+
+
+# ---------- which song an error belongs to (v.8.10.0) ----------
+
+def error_while_saving(monkeypatch, sound, during_the_save):
+    """yt-dlp goes on while the first song is tidied and saved: ``during_the_save(on_stdout, on_stderr)`` arrives then."""
+    started, arrived = threading.Event(), threading.Event()
+    in_time = []
+
+    def slow(path, *args, **kwargs):
+        started.set()
+        in_time.append(arrived.wait(5))
+        return path
+    monkeypatch.setattr(logic.tidy, 'tidy_song', slow)
+
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        home = Path(args[args.index('-P') + 1].split(':', 1)[1])
+
+        def others():
+            started.wait(5)
+            during_the_save(on_stdout, on_stderr)
+            arrived.set()
+        helper = threading.Thread(target=others)
+        helper.start()
+        shutil.copy(sound, home / 'one.m4a')
+        on_stdout('MT_ITEM ' + json.dumps({'id': 'aaaaaaaaaaa', 'title': 'First', 'extractor_key': 'Youtube'}))
+        on_stdout('MT_FILE ' + json.dumps(str(home / 'one.m4a')))
+        helper.join()
+        return 1
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    return in_time
+
+
+def test_an_error_during_a_save_is_not_put_on_the_song_being_saved(guard, monkeypatch, sounds):
+    error_while_saving(monkeypatch, sounds[0], lambda out, err: (
+        err('ERROR: [youtube] bbbbbbbbbbb: Private video. Sign in if you have been granted access'),
+        out('MT_ITEM ' + json.dumps({'id': 'ccccccccccc', 'title': 'Third', 'extractor_key': 'Youtube'})),
+        err('ERROR: unable to download video data: HTTP Error 403: Forbidden')))
+    result = logic.download(logic.Request(LIVE_A, tidy=True), guard)
+    assert [(i.title, i.status) for i in result.items] == [('First', 'Done'), ('bbbbbbbbbbb', 'Failed'), ('Third', 'Failed')]
+    assert not result.items[0].error and result.items[1].error.startswith('Private video')
+    assert len(result.files) == 1 and len(result.errors) == 2
+
+
+def test_an_error_with_another_songs_name_gets_its_own_row():
+    result = logic.Result('u')
+    parser = logic.OutputParser(result)
+    parser.stdout('MT_ITEM {"id": "aaaaaaaaaaa", "title": "First"}')
+    parser.stderr('ERROR: unable to download video data: HTTP Error 403: Forbidden')
+    first = result.items[0].error
+    parser.stderr('ERROR: [youtube] bbbbbbbbbbb: Private video. Sign in if you have been granted access')
+    assert [(i.title, i.status) for i in result.items] == [('First', 'Failed'), ('bbbbbbbbbbb', 'Failed')]
+    assert result.items[0].error == first != result.items[1].error
+    parser.stdout('MT_ITEM {"id": "ccccccccccc", "title": "Third"}')
+    parser.stderr('ERROR: [youtube] ddddddddddd: Private video. Sign in if you have been granted access')
+    parser.stdout('MT_FILE "C:/Out/Third.m4a"')
+    assert [(i.title, i.status) for i in result.items[2:]] == [('Third', 'Done'), ('ddddddddddd', 'Failed')]
+
+
+def test_a_song_saved_after_cancel_is_still_saved_and_a_fault_is_not_swallowed(guard, monkeypatch, sounds):
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        home = Path(args[args.index('-P') + 1].split(':', 1)[1])
+        shutil.copy(sounds[0], home / 'one.m4a')
+        on_stdout('MT_ITEM ' + json.dumps({'id': 'a', 'title': 'First', 'extractor_key': 'Youtube'}))
+        on_stdout('MT_FILE ' + json.dumps(str(home / 'one.m4a')))
+        raise Cancelled()
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    with pytest.raises(Cancelled):
+        logic.download(logic.Request(LIVE_A), guard)
+    assert downloads(guard) == ['one.m4a'] and history() == ['youtube a']
+
+    def odd(self, line):
+        raise RuntimeError('a fault in the app')
+    monkeypatch.setattr(logic.OutputParser, 'stdout', odd)
+    monkeypatch.setattr(logic.proc, 'stream', lambda args, on_stdout, **kwargs: on_stdout('MT_ITEM {}') or 0)
+    with pytest.raises(RuntimeError, match='a fault in the app'):
+        logic._download_part(logic.Request(LIVE_A), guard, 'Downloads', guard.folder('Downloads'),
+                             logic.archive_path('audio'), None, lambda item: None, lambda line: None, None)

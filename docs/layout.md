@@ -83,6 +83,7 @@ audio-multitool/
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
 │   ├── links.py             Finding web links in pasted text; which links are the same thing
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
+│   ├── soundbytes.py        which bytes of a file are proven tags; everything else counts as sound
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)

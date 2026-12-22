@@ -26,9 +26,10 @@ import mutagen
 from mutagen import aac, aiff, apev2, asf, flac, id3, mp3, mp4, oggflac, oggopus, oggvorbis, wave, wavpack
 from mutagen._util import resize_bytes
 
-from . import media, texts
+from . import media, soundbytes, texts
 from .errors import MultitoolError, TagError, file_problem
 from .safety import OutputGuard
+from .soundbytes import AIFF_TEXT, iff_chunks
 
 FIELDS = [
     ('title', 'Title'), ('artist', 'Artist'), ('album', 'Album'), ('album_artist', 'Album Artist'),
@@ -258,9 +259,6 @@ def _id3_of(audio, path: Path):
 
 # ---------- legacy text chunks (WAV LIST/INFO, AIFF NAME/AUTH/ANNO) ----------
 
-AIFF_TEXT = {b'NAME': 'title', b'AUTH': 'artist', b'ANNO': 'comment'}
-
-
 def _splice(handle, start: int, end: int, new: bytes):
     """Replace the bytes start..end of an open file, moving the rest without reading it all into memory."""
     resize_bytes(handle, end - start, len(new), start)
@@ -268,38 +266,14 @@ def _splice(handle, start: int, end: int, new: bytes):
     handle.write(new)
 
 
-def _iff_chunks(handle):
-    """(byte order, top-level chunks, file length) of a RIFF/WAVE (little-endian) or FORM/AIFF (big-endian) file; the
-    order is None for anything else. A chunk is (id, start, end, whole); only the headers are read. In a recording that
-    was cut off the last chunk claims more than the file has: it ends where the file ends and is not whole."""
-    length = os.fstat(handle.fileno()).st_size
-    handle.seek(0)
-    head = handle.read(12)
-    if head[:4] == b'RIFF' and head[8:12] == b'WAVE':
-        order = '<I'
-    elif head[:4] == b'FORM' and head[8:12] in (b'AIFF', b'AIFC'):
-        order = '>I'
-    else:
-        return None, [], length
-    chunks, pos = [], 12
-    while pos + 8 <= length:
-        handle.seek(pos)
-        header = handle.read(8)
-        size = struct.unpack(order, header[4:])[0]
-        end = pos + 8 + size
-        chunks.append((header[:4], pos, min(end + (size & 1), length), end <= length))
-        pos = end + (size & 1)
-    return order, chunks, length
-
-
 def _mend_cut_off(path: Path):
     """Make the sizes in a cut-off WAV/AIFF copy say what is really there. Until then a tag written after the sound
     counts as sound (v.8.10.0). The sound itself is not touched."""
     with open(path, 'r+b') as handle:
-        order, chunks, length = _iff_chunks(handle)
-        if not chunks or chunks[-1][3] or chunks[-1][0] not in (b'data', b'SSND'):
+        order, chunks, length = iff_chunks(handle)
+        if not chunks or chunks[-1].whole or chunks[-1].id not in (b'data', b'SSND'):
             return
-        start = chunks[-1][1]
+        start = chunks[-1].start
         handle.seek(start + 4)
         handle.write(struct.pack(order, length - start - 8))
         if length & 1:
@@ -309,14 +283,22 @@ def _mend_cut_off(path: Path):
         handle.write(struct.pack(order, length + (length & 1) - 8))
 
 
+def _decoded(raw: bytes) -> tuple[str | None, bool]:
+    """(old text, is it certain?). Certain: Unicode, and nothing else in there. Other programs wrote it in the computer's
+    own language, which the file does not name: read as Western European it can come out as nonsense; None: not even that."""
+    text, _, rest = raw.partition(b'\x00')
+    try:
+        return text.decode('utf-8').strip(), not rest.strip(b'\x00')
+    except UnicodeDecodeError:
+        pass
+    try:
+        return text.decode('cp1252').strip(), False
+    except UnicodeDecodeError:
+        return None, False
+
+
 def _decode(raw: bytes) -> str:
-    raw = raw.split(b'\x00')[0]
-    for encoding in ('utf-8', 'cp1252'):
-        try:
-            return raw.decode(encoding).strip()
-        except UnicodeDecodeError:
-            continue
-    return ''
+    return _decoded(raw)[0] or ''
 
 
 def read_legacy_text(path: Path) -> dict[str, str]:
@@ -361,31 +343,36 @@ def read_legacy_text(path: Path) -> dict[str, str]:
 
 
 def _info_left(body: bytes, gone) -> bytes:
-    """The entries of a LIST/INFO chunk that stay: those ``gone(field, text)`` says no to (field None: not one of ours)."""
+    """The entries of a LIST/INFO chunk that stay: those ``gone(field, raw text)`` says no to (field None: not one of
+    ours), and everything from an entry on that claims more than there is: it may cover others."""
     left, at = b'', 0
     while at + 8 <= len(body):
         size = struct.unpack('<I', body[at + 4:at + 8])[0]
+        if at + 8 + size > len(body):
+            break
         entry = body[at:at + 8 + size + (size & 1)]
-        if not gone(RIFF_INFO.get(entry[:4]), _decode(entry[8:8 + size])):
+        if not gone(RIFF_INFO.get(entry[:4]), entry[8:8 + size]):
             left += entry + b'\x00' * (len(entry) & 1)
         at += 8 + size + (size & 1)
-    return left
+    rest = body[at:] if body[at:].strip(b'\x00') else b''
+    return left + rest + b'\x00' * (len(rest) & 1)
 
 
-def strip_legacy_text(path: Path, gone=lambda field, text: True) -> bool:
-    """Remove legacy text from a WAV/AIFF copy: all of it, or the entries ``gone`` says yes to. True if any was removed.
+def strip_legacy_text(path: Path, gone=None) -> bool:
+    """Remove legacy text from a WAV/AIFF copy: all of it, or the entries ``gone(field, raw text)`` says yes to. True if any was removed.
     Everything else in the file stays, also what comes after a damaged chunk (v.8.10.0)."""
     with open(path, 'r+b') as handle:
-        order, chunks, length = _iff_chunks(handle)
+        order, chunks, length = iff_chunks(handle)
         change = 0
-        for cid, start, end, whole in reversed(chunks):
+        for chunk in reversed(chunks):
+            cid, start, end = chunk.id, chunk.start, chunk.end
             handle.seek(start + 8)
-            if order == '<I' and cid == b'LIST' and whole and handle.read(4) == b'INFO':
+            if order == '<I' and cid == b'LIST' and chunk.whole and handle.read(4) == b'INFO':
                 body = handle.read(end - start - 12)
-                left = _info_left(body, gone)
+                left = _info_left(body, gone) if gone is not None else b''
                 new = b'LIST' + struct.pack('<I', len(left) + 4) + b'INFO' + left if left else b''
-            elif order == '>I' and cid in AIFF_TEXT and whole:
-                new = b'' if gone(AIFF_TEXT[cid], _decode(handle.read(end - start - 8))) else None
+            elif order == '>I' and cid in AIFF_TEXT and chunk.whole:
+                new = b'' if gone is None or gone(AIFF_TEXT[cid], handle.read(end - start - 8)) else None
             else:
                 continue
             if new is not None and len(new) < end - start:
@@ -412,10 +399,11 @@ def fits_id3(key: str, value: str) -> bool:
 # ---------- APEv2 tags in MP3 ----------
 
 def _read_ape(audio, path: Path):
-    """An MP3's APEv2 tag, or None (none there, or one that cannot be read)."""
-    region = media.ape_region(path) if isinstance(audio, mp3.MP3) else None
-    if region is None:
+    """An MP3's APEv2 tag, or None (none there, or one that cannot be read whole)."""
+    found = soundbytes.layout(path) if isinstance(audio, mp3.MP3) else None
+    if found is None or not found.ape_readable:
         return None
+    region = found.ape
     with open(path, 'rb') as handle:
         handle.seek(region[0])
         try:
@@ -792,12 +780,45 @@ _ID3V22_NAMES = {'TDS': 'TDES', 'TCT': 'TCAT', 'TKW': 'TKWD', 'TID': 'TGID', 'WF
 
 def _raw_id3(audio, path: Path, version: int):
     """The file opened again with its ID3 frames exactly as stored: (audio, tags). mutagen's normal reading translates
-    them to ID3v2.4, and translating back to v2.3 deletes sort orders, mood, RVA2, release dates and more."""
+    them to ID3v2.4, and translating back to v2.3 deletes sort orders, mood, RVA2, release dates and more. Frames it
+    cannot read (a title in the wrong encoding, say) it drops without a word: they are kept as they are."""
     options = {'translate': False, 'v2_version': version}
     if isinstance(audio, aac.AAC):
-        return audio, id3.ID3(path, **options)
-    raw = type(audio)(path, **options)
-    return raw, raw.tags
+        raw, tags = audio, id3.ID3(path, **options)
+    else:
+        raw = type(audio)(path, **options)
+        tags = raw.tags
+    if tags is not None:
+        tags.unknown_frames = [*tags.unknown_frames, *_unreadable_frames(path)]
+    return raw, tags
+
+
+def _unreadable_frames(path: Path) -> list[bytes]:
+    """The stored ID3 frames mutagen knows but cannot read, header and all."""
+    stored = soundbytes.stored_id3(path)
+    if stored is None:
+        return []
+    header, frames, _rest = stored
+    version, found = header.version[1], []
+    for frame in frames:
+        known = header.known_frames.get(frame.name) or id3.Frames_2_2.get(frame.name)
+        if known is None or not frame.data.strip(b'\0\1\2\3'):
+            continue
+        try:
+            known._fromData(header, frame.flags, frame.data)
+        except NotImplementedError:
+            continue                            # encrypted: mutagen keeps it itself
+        except Exception:
+            name, size = frame.name.encode('ascii'), len(frame.data)
+            if version == 2:
+                found.append(name + size.to_bytes(3) + frame.data)
+                continue
+            flags = frame.flags
+            if version == 4 and header.f_unsynch:
+                flags |= id3.Frame.FLAG24_UNSYNCH       # said for the whole tag before
+            length = size if version == 3 else int.from_bytes(bytes(size >> 7 * n & 0x7F for n in (3, 2, 1, 0)))
+            found.append(struct.pack('>4sLH', name.ljust(4, b'\0'), length, flags) + frame.data)
+    return found
 
 
 def _convert_id3(tags: id3.ID3, version: int):
@@ -871,6 +892,36 @@ def _refuse_losses(path: Path, wanted: dict, found: dict):
         raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
 
 
+def _refuse_odd_text(path: Path, tags):
+    """FLAC and Ogg text that is not Unicode is read with a sign in place of every letter it cannot read, and saving
+    would write those signs over the owner's text. Not when the sign itself is in the file, or the field is edited."""
+    odd = [(key, value) for key, value in tags if '\ufffd' in key + value]
+    if not odd:
+        return
+    data = path.read_bytes()
+    lost = dict.fromkeys(key.lower() for key, value in odd if value.encode() not in data)
+    if lost:
+        raise TagError(texts.TAGS_ODD_TEXT.format(name=path.name, tags=', '.join(lost)))
+
+
+def _refuse_doubts(path: Path, clear_all: bool):
+    """Before a write: no tag that may have sound in it is written over or removed (``soundbytes``)."""
+    try:
+        found = soundbytes.layout(path)
+    except OSError as error:
+        raise file_problem(error) or error
+    doubts = set(found.doubts) if found is not None else set()
+    if not clear_all and not _is_wavpack(path):
+        doubts.discard(soundbytes.APE)          # an edit leaves a damaged second tag of an MP3 where it is
+    if doubts:
+        raise TagError(texts.TAGS_MAY_BE_SOUND.format(name=path.name))
+
+
+def _is_wavpack(path: Path) -> bool:
+    with open(path, 'rb') as handle:
+        return handle.read(4) == b'wvpk'
+
+
 # ---------- writing ----------
 
 def _drop(tags, key):
@@ -902,6 +953,14 @@ def _id3_date_frames(value: str, version: int) -> list:
     return list(tag.values())
 
 
+def _drop_unreadable(tags: id3.ID3, frame_id: str):
+    """A field gets a new value: an unreadable frame for it (``_unreadable_frames``) goes, or there would be two."""
+    names = {frame_id.encode(), *(old.encode() for old, new in id3.Frames_2_2.items() if new.__base__.__name__ == frame_id)}
+    tags.unknown_frames = [raw for raw in tags.unknown_frames
+                           if raw[:4].rstrip(b'\0') not in names and not (
+                               getattr(tags, '_unknown_v2_version', 4) == 2 and raw[:3] in names)]
+
+
 def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
     for key, value in changes.items():
         if key == 'comment':
@@ -916,6 +975,7 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                 tags.add(id3.TXXX(encoding=3, desc=ADVISORY, text=['1' if value == 'Explicit' else '2']))
         else:
             frame_id = ID3_FRAMES[key]
+            _drop_unreadable(tags, frame_id)
             old = tags.get(frame_id)
             stored = old.genres if frame_id == 'TCON' and old else getattr(old, 'text', None)
             tags.delall(frame_id)
@@ -933,6 +993,7 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                     raise TagError(texts.TAGS_GENRE_CODE.format(value=value, shown='; '.join(frame.genres)))
                 tags.add(frame)
     if cover is not KEEP:
+        _drop_unreadable(tags, 'APIC')
         tags.delall('APIC')
         if cover is not None:
             tags.add(id3.APIC(encoding=3, mime=image_mime(cover), type=3, desc='Cover', data=cover))
@@ -1086,6 +1147,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
         cover = bytes(cover)
         image_mime(cover)
 
+    _refuse_doubts(path, clear_all)
     audio = _open(path)
     name, kind = _format_name(audio, path)
     for key in ('track', 'disc'):
@@ -1102,10 +1164,19 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
         else:
             current = {key: '' for key in FIELD_KEYS}
             _read_id3(audio.tags, current)
-            folded = {key: value for key, value in read_legacy_text(path).items()
+            shown = read_legacy_text(path)
+            folded = {key: value for key, value in shown.items()
                       if key not in changes and not current[key] and fits_id3(key, value)}
             current.update(folded)
-            strip_legacy_text(path, lambda key, text: key in changes or key is not None and text == current[key])
+
+            def gone(key, raw):
+                text, certain = _decoded(raw)
+                if key is None or not text:             # not ours, or the owner was shown nothing: it stays
+                    return False
+                if key in changes:                      # a second one (AIFF notes) was not shown, and not edited
+                    return not changes[key] or text == shown.get(key)
+                return certain and text == current[key]
+            strip_legacy_text(path, gone)
             changes = {**folded, **changes}
         audio = _open(path)
 
@@ -1168,6 +1239,8 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 if isinstance(audio, flac.FLAC):
                     audio.clear_pictures()
             apply_fields(audio, kind, changes, None if clear_all and cover is KEEP else cover)
+            if kind == 'vorbis':
+                _refuse_odd_text(path, audio.tags)
             wanted = _contents(audio, kind)
             audio.save()
             _refuse_losses(path, wanted, _contents(_open(path), kind))
