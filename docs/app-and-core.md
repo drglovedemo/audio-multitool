@@ -534,8 +534,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   Settings (0 = automatic). `MAX_WORKERS = 32`.
 - `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
   one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
-  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
-  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  for any OSError (disk full, access denied, drive unplugged…; one without its own words is also logged in full,
+  v.8.10.0), or `NOT_RUN` (cancelled before starting). Any other exception is re-raised after the running items finish. `workers == 1` is
   a plain loop.
 - `Progress(total, report)`: overall % from per-item %.
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,

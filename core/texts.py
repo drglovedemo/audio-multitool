@@ -16,6 +16,14 @@ IN_USE = '“{name}” is open in another program. Close it there and try again.
 TOO_LONG = ('The name or folder path of “{name}” is too long. Use a shorter file name or an output folder closer to the '
             'top of the drive.')
 READ_ONLY = 'The drive is read-only, so “{name}” could not be written. Choose another output folder in Settings.'
+FILE_GONE = ('“{name}” could not be found. If it is on an external or network drive, check that the drive is connected, then '
+             'try again.')
+CONNECTION_LOST = 'The connection was lost while working with “{name}”. Check the network or the drive and try again.'
+DRIVE_ERROR = ('The drive reported an error while working with “{name}”. Check its cable and the drive itself, then try '
+               'again.')
+BAD_NAME = ('The system does not accept the name “{name}”. It may be too long or have a character that is not allowed there: '
+            'rename the file or folder and try again.')
+UNKNOWN_FILE_PROBLEM = 'Something went wrong with “{name}”: {reason}'
 A_FILE = 'a file'                                   # {name} when the system did not say which file
 A_TEMPORARY_FILE = 'a temporary file in {folder}'   # {name} for a file in the app's own temporary folder
 

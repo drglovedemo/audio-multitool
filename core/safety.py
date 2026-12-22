@@ -102,7 +102,8 @@ def set_log(write) -> None:
     _log = write
 
 
-def _note(text: str) -> None:
+def note(text: str) -> None:
+    """Write a line to the app's log (nothing on the command line)."""
     if _log is not None:
         try:
             _log(text)
@@ -183,7 +184,7 @@ def _move_into_place(staged: Path, target: Path):
     try:
         staged.unlink()
     except OSError:                         # the new version is in place; only a hidden leftover stays beside it
-        _note(f'{target.name} was saved, but a hidden temporary copy could not be removed: {staged}')
+        note(f'{target.name} was saved, but a hidden temporary copy could not be removed: {staged}')
 
 
 def _patiently(action, seconds: float | None = None):
@@ -263,7 +264,7 @@ def _remove_staged(staged: Path):
     try:
         staged.unlink(missing_ok=True)
     except OSError as error:
-        _note(f'A hidden temporary copy could not be removed ({error}): {staged}')
+        note(f'A hidden temporary copy could not be removed ({error}): {staged}')
 
 
 def _holds(where, sha: str) -> bool:
@@ -628,7 +629,7 @@ class OutputGuard:
         try:
             self._forget_own(backup)
         except (OSError, MultitoolError) as error:
-            _note(f'The backup copy {backup} is no longer needed but could not be removed ({error}).')
+            note(f'The backup copy {backup} is no longer needed but could not be removed ({error}).')
 
     def _stage_beside(self, temp: Path, original: Path, sha: str, cancel, change_id: str) -> Path:
         """The new version, written next to the original under a hidden name and checked byte for byte."""
@@ -750,7 +751,7 @@ class OutputGuard:
         try:
             self._log_change(entry)
         except OSError as error:
-            _note(f'{Path(entry["path"]).name} is in its place, but the list of changes could not be written: {error}')
+            note(f'{Path(entry["path"]).name} is in its place, but the list of changes could not be written: {error}')
 
     def _change_lines(self) -> list[dict]:
         """Every line of the change log, oldest first (lines that cannot be read are skipped)."""
@@ -863,12 +864,12 @@ class OutputGuard:
                 number += 1
             except OSError as error:
                 self._unsaved_damage = True
-                _note(f'The list of files the app created ({MANIFEST} in the output folder) is damaged, and a '
+                note(f'The list of files the app created ({MANIFEST} in the output folder) is damaged, and a '
                       f'backup copy could not be made ({error}). The app will not change the list until '
                       'the problem is fixed.')
                 return
         self._unsaved_damage = False
-        _note(f'The list of files the app created ({MANIFEST} in the output folder) was damaged and could '
+        note(f'The list of files the app created ({MANIFEST} in the output folder) was damaged and could '
               f'not be read. A copy was kept as {name}, and a new list is started. Files made before are no '
               'longer marked as made by the app, so saving tags on them makes a new copy in Tagged.')
 
@@ -933,7 +934,7 @@ class OutputGuard:
             except OSError:
                 pass                        # it is still remembered until the app is closed
             if not trouble:
-                _note(f'The list of files the app created ({MANIFEST} in the output folder) could not be changed just '
+                note(f'The list of files the app created ({MANIFEST} in the output folder) could not be changed just '
                       f'now ({problem}). The files are fine and will be added to it later.')
 
     def _save_list(self, changes: dict, wait: float):
@@ -1065,7 +1066,7 @@ class OutputGuard:
         if problem is not None:
             cache = self._cache
             data = dict(cache[1]) if cache is not None else {}
-            _note(f'The list of files the app created could not be read just now ({problem}), so it may be shown '
+            note(f'The list of files the app created could not be read just now ({problem}), so it may be shown '
                   'incomplete. Nothing in it was changed.')
         return sorted(data.values(), key=lambda e: e.get('time', ''), reverse=True)
 

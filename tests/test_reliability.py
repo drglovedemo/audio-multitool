@@ -21,6 +21,12 @@ class FakeWindowsError(OSError):
     winerror = 32       # ERROR_SHARING_VIOLATION: the file is open in another program
 
 
+def windows_error(code, name='song.flac'):
+    error = FakeWindowsError(None, 'x', name)
+    error.winerror = code
+    return error
+
+
 def disk_full(name='song.flac'):
     return OSError(errno.ENOSPC, 'No space left on device', name)
 
@@ -51,6 +57,27 @@ def test_windows_codes_win_over_errno():
         assert words in str(file_problem(error))
 
 
+@pytest.mark.parametrize('words, codes', [
+    ('could not be found', (2, 3, 21, 53, 67, 1167)), ('connection was lost', (59, 64, 121, 1231)),
+    ('drive reported an error', (23, 1117, 1392)), ('does not accept the name', (123,))])
+def test_unplugged_and_network_drives_get_plain_messages(words, codes):
+    for code in codes:
+        assert words in str(file_problem(windows_error(code)))
+
+
+def test_a_missing_drive_is_named():
+    assert '“Q:' in str(file_problem(FileNotFoundError(errno.ENOENT, 'No such file', 'Q:\\'))).replace('\\', '')
+    assert 'could not be found' in str(file_problem(FileNotFoundError(errno.ENOENT, 'No such file', 'a.mp3')))
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows names')
+def test_a_name_windows_does_not_accept_gets_a_plain_message(tmp_path):
+    for name in ('a?b.mp3', '\U0001F3B5' * 180 + '.mp3'):
+        with pytest.raises(OSError) as caught:
+            open(tmp_path / name, 'xb')
+        assert file_problem(caught.value) is not None, (caught.value, name)
+
+
 def test_file_names_and_unexpected_errors():
     temp = os.path.join('Out', 'Tagged', '.multitool-abc123', 'song.flac')
     assert 'a temporary file in Tagged' in str(file_problem(disk_full(temp)))
@@ -78,10 +105,30 @@ def test_disk_full_fails_only_that_item(workers):
 @pytest.mark.parametrize('workers', [1, 4])
 def test_other_errors_are_still_bugs(workers):
     def broken(index, item):
-        raise OSError(errno.EINVAL, 'Invalid argument')
+        raise ValueError('a real bug')
 
-    with pytest.raises(OSError):
+    with pytest.raises(ValueError):
         parallel.run_all(broken, [1, 2], workers=workers)
+
+
+@pytest.mark.parametrize('workers', [1, 4])
+def test_a_file_error_the_app_has_no_words_for_fails_only_that_item(workers, monkeypatch):
+    """v.8.10.0: before, one odd error of a network drive ended the whole batch and lost what was already done."""
+    logged = []
+    monkeypatch.setattr(safety, '_log', logged.append)
+
+    def work(index, item):
+        if item == 2:
+            raise OSError(errno.EINVAL, 'Invalid argument')
+        if item == 3:
+            raise windows_error(64, 'Z:/a.mp3')
+        return item
+
+    outcomes = parallel.run_all(work, [1, 2, 3, 4], workers=workers)
+    assert outcomes[0] == 1 and outcomes[3] == 4
+    assert isinstance(outcomes[1], FileProblem) and 'Invalid argument' in str(outcomes[1])
+    assert isinstance(outcomes[2], FileProblem) and 'connection was lost' in str(outcomes[2])
+    assert len(logged) == 1 and 'Traceback' in logged[0]            # only the unknown one needs its details
 
 
 @pytest.mark.gui
