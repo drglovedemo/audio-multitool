@@ -211,11 +211,16 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
    `open_folder(guard.folder())` (the guard makes the root if needed).
 2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
-   working: …" in red, which also folds the row out by itself) with **Check again**. Folded out: a row per program with its
+   working: …" in red, which also folds the row out by itself, or yt-dlp's age in the warning colour) with **Check again**. Folded out: a row per program with its
    status label (`self.status[name]`, `self.deno`), path box (`tool_paths`; empty = the app's programs folder, then PATH),
    Browse… and V7.3's **Install** (`install_buttons`, shown when it is missing and this computer has a download for it,
    "Cancel" while its group installs; ffmpeg and ffprobe share one install), and *Setup* with **Run setup again**
-   (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs` (`app/setup/runner.Installs`) is
+   (`open_setup`: one `SetupWindow`, made on first use, shown again). **v.8.10.0:** the same button says **Reinstall** next to
+   a copy of the app's own that is there but does not start, and **Update** next to one that works (ffmpeg and ffprobe: one
+   Update; for yt-dlp also when the computer's own copy is used: the newest goes into the app's folder and is used from
+   then on; never for a path set in Settings). yt-dlp's version is a date, so its row says "2026.08.01 · 4 months old"
+   (`_with_age`), in the warning colour from `programs.OLD_DAYS` (60) on, unless this run of the app found it to be the
+   newest. deno is started for its version like the others. `self.installs` (`app/setup/runner.Installs`) is
    shared with the setup window; after an install ends, the path boxes are re-read and the programs checked again. Where
    nothing can be downloaded (Intel Mac, Linux) the deno hint is `system.DENO_INSTALL` (`brew install deno` on a Mac).
    Checks run in the background (see section 5): `check_programs()` bumps a check number, starts a thread running
@@ -341,11 +346,14 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ffmpeg comes from Gyan's GitHub releases first (gyan.dev is the mirror), a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
   `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `shown(publisher)` (in the language in use),
   `VERSION_CHECK`, `RIEDL_TEAM`.
-- `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
+- `install.py` (no Qt): `install(unit, only=, replace=, newest=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
   `published_sha256(text, file)`; `_release_file` (GitHub API listing); `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
-  replaces a file); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
-- `runner.py`: `Installs` (QObject): `start(unit)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  replaces a file); `_Aside` (v.8.10.0, `replace=True`: the app's own old copy waits in `.setup-old-…` while the checked new
+  one moves in; put back on failure); `_is_version` (`newest=True`: skip the download when the copy already is the offered
+  version); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
+- `runner.py`: `Installs` (QObject): `offer(program)` = what can be done for a program (`INSTALL`, `REINSTALL`, `UPDATE` or
+  ''), `needed(unit)`, `broken` (set by Settings' program check, signal `checked`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
@@ -485,6 +493,10 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 - `NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')`; `folder()` = `programs` next to settings.json (follows
   `AUDIO_MULTITOOL_CONFIG`, so tests use their own); `file_name(name)` (`.exe` on Windows); `installed(name)` (the app's
   copy, if it may be started); `find(name)` (`proc.exe` without raising); `missing(names=NEEDED)`. Fast, no Qt.
+- v.8.10.0, yt-dlp's age: `age_days('2026.08.01')` (None for a version that is no date), `age_text(days)` ("4 months old"),
+  `OLD_DAYS`; `note_version(name, version)` / `seen_version(name)`: the version last seen for the copy in use (setting
+  `program_versions`, with the file's path, time and size, so it is forgotten when the file changes). A page can ask
+  `age_days(seen_version('yt-dlp'))` on the window's thread: nothing is started.
 
 ### `core/proc.py`
 - `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')` (the ones with a path box in Settings).

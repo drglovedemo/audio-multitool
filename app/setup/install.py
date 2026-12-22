@@ -12,6 +12,11 @@ For each download (``app.setup.sources``):
 7. only then move them into the programs folder, never over an existing file.
 Anything that fails, and Cancel, leaves nothing behind: the temporary folder is always deleted, and programs this
 install already moved in are taken out again. Messages are in ``app.setup.texts``.
+
+v.8.10.0, ``replace``: the app's own copy may give way to the new one (a broken copy, or a newer version). It is only
+touched after step 6: it is set aside in a ``.setup-old-…`` folder, the new one moves in, and only then is the old one
+deleted. If moving in fails, the old copy is put back. ``newest``: nothing is downloaded when the app's own copy already
+is the version the publisher offers.
 """
 from __future__ import annotations
 
@@ -43,9 +48,11 @@ MAX_BYTES = 400 * 1024 * 1024       # far above any of these downloads (ffmpeg f
 MAX_TEXT = 1024 * 1024              # checksum files are a few kB
 RUN_TIMEOUT_S = 120                 # a first start can be slow while a virus scanner looks at the new program
 WORK_PREFIX = '.setup-'
+OLD_PREFIX = WORK_PREFIX + 'old-'     # the app's own copies set aside while their new ones move in (``_Aside``)
 STALE_S = 24 * 3600                 # temporary folders left by a crash are deleted by a later install after this
 USER_AGENT = 'Audio-Multitool-setup'
 HEX64 = re.compile(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])')
+VERSION_NUMBER = re.compile(r'\d+(?:\.\d+)+')
 REDIRECTS = (301, 302, 303, 307, 308)
 
 
@@ -344,6 +351,53 @@ def _place(source: Path, target: Path, program: str) -> None:
             time.sleep(0.5)                         # a virus scanner is still looking at the program that just ran
 
 
+def _move(source: Path, target: Path) -> None:
+    """Rename one of the app's own programs, waiting a few seconds for a virus scanner to let go of it."""
+    for attempt in range(10):
+        try:
+            os.rename(source, target)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.5)
+
+
+class _Aside:
+    """The app's own copies a new one takes the place of (v.8.10.0): renamed into a ``.setup-old-…`` folder beside them,
+    then deleted once every new program is in place, or put back when that failed."""
+
+    def __init__(self, target: Path, log):
+        self.target, self.log = target, log
+        self.folder: Path | None = None
+        self.moved: list[tuple[Path, Path, str]] = []
+
+    def take(self, path: Path, program: str) -> None:
+        if not os.path.lexists(path):
+            return
+        if self.folder is None:
+            self.folder = Path(tempfile.mkdtemp(prefix=OLD_PREFIX, dir=self.target))
+        kept = self.folder / path.name
+        try:
+            _move(path, kept)
+        except PermissionError as error:        # Windows: a program in that folder is running (a download)
+            raise SetupFailed(texts.BUSY.format(program=program)) from error
+        self.moved.append((path, kept, program))
+
+    def put_back(self) -> None:
+        for path, kept, program in reversed(self.moved):
+            try:
+                _move(kept, path)
+            except OSError as error:            # its folder stays, so nothing is lost before the next clean-up
+                self.log(texts.LOG_NOT_PUT_BACK.format(program=program, folder=self.folder, reason=error))
+                self.folder = None
+        self.drop()
+
+    def drop(self) -> None:
+        if self.folder is not None:
+            _remove_tree(self.folder)
+
+
 # ---------- installing ----------
 
 class _Progress:
@@ -385,9 +439,17 @@ def _release_file(web, download, publisher: str) -> tuple[str, str, str | None]:
     return str(matches[0].get('browser_download_url', '')), str(matches[0]['name']), expected
 
 
+def _is_version(version: str | None, address: str) -> bool:
+    """Is ``version`` (a program's answer: "deno 2.5.4 (stable…)") the one in a download's exact address?"""
+    number = VERSION_NUMBER.search(version or '')
+    return number is not None and re.search(rf'(?<![\d.]){re.escape(number.group())}(?!\.?\d)',
+                                            urlparse(address).path) is not None
+
+
 def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, index: int, progress: _Progress, cancel,
-           log) -> dict:
-    """Steps 1-5 for one download; returns {program: checked file in the temporary folder}."""
+           log, have: dict) -> dict:
+    """Steps 1-5 for one download; returns {program: checked file in the temporary folder}. ``have``: versions of the
+    app's own copies; nothing is downloaded when they already are the one offered."""
     unit = texts.UNIT_NAMES[unit_key]
     if download.asset:                              # a GitHub release: its file and checksum come from GitHub's list
         pinned, file, expected = _release_file(web, download, publisher)
@@ -399,6 +461,11 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
         raise SetupFailed(texts.NOT_HTTPS.format(host=_host(download.url)))
     if _host(pinned) != home:
         raise SetupFailed(texts.MOVED.format(unit=unit, host=_host(pinned)))
+    ours = [program for program, _ in download.files if program in wanted]
+    if all(_is_version(have.get(program), pinned) for program in ours):
+        for program in ours:
+            log(texts.LOG_ALREADY_NEWEST.format(program=program, version=have[program]))
+        return {}
     log(texts.LOG_SOURCE.format(file=file, url=pinned))
     if not download.asset:
         expected = published_sha256(web.text(download.checksum_url(pinned)), file)
@@ -435,18 +502,36 @@ def _fetch(web, download, unit_key: str, publisher: str, wanted, work: Path, ind
     return ready
 
 
-def _fetch_all(web, downloads, unit: str, publisher: str, wanted, work: Path, report, cancel, log) -> dict:
+def _fetch_all(web, downloads, unit: str, publisher: str, wanted, work: Path, report, cancel, log, have) -> dict:
     work.mkdir()
     progress = _Progress(report, len(downloads))
     ready = {}
     for index, download in enumerate(downloads):
-        ready.update(_fetch(web, download, unit, publisher, wanted, work, index, progress, cancel, log))
+        ready.update(_fetch(web, download, unit, publisher, wanted, work, index, progress, cancel, log, have))
     return ready
 
 
-def install(unit: str, *, only=None, cancel=None, report=lambda progress, message=None: None,
+def _own_versions(downloads, wanted, target: Path, cancel) -> dict[str, str]:
+    """What the app's own copies answer when asked for their version (one that does not start is left out)."""
+    have = {}
+    for download in downloads:
+        for program, _ in download.files:
+            path = (target / program if download.whole else target) / programs.file_name(program)
+            if program in wanted and path.is_file():
+                try:
+                    have[program] = check_runs(path, program, cancel)
+                except SetupFailed:
+                    pass
+    return have
+
+
+def install(unit: str, *, only=None, replace=False, newest=False, cancel=None, report=lambda progress, message=None: None,
             log=lambda text: None, web=None, folder=None) -> list[Path]:
     """Install a group's programs (``only``: just these of them) into the programs folder; return where they went.
+
+    ``replace``: the app's own copy of these programs may be replaced (see the top of this file); without it one that
+    is already there is an error. ``newest``: a copy that already is the newest version is left alone (then it is not in
+    the returned list).
 
     Raises SetupFailed with a plain message, or Cancelled; either way nothing new is left behind. Runs in a
     background job: ``report(percent or None, message)`` and ``log(text)`` are the job's, ``cancel`` its token."""
@@ -462,17 +547,19 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
     web = web or Web()
     target = Path(folder) if folder else programs.folder()
     folder_build = {program for d in downloads if d.whole for program, _ in d.files}
-    for program in wanted:
+    for program in () if replace else wanted:
         if (target / (program if program in folder_build else programs.file_name(program))).exists():
             raise SetupFailed(texts.ALREADY_THERE.format(program=program, folder=target))
     target.mkdir(parents=True, exist_ok=True)
     _sweep(target)
     work = Path(tempfile.mkdtemp(prefix=WORK_PREFIX, dir=target))
     placed: list[Path] = []
+    aside = _Aside(target, log)
     try:
+        have = _own_versions(downloads, wanted, target, cancel) if newest else {}
         try:
             ready = _fetch_all(web, downloads, unit, sources.shown(recipe.publisher), wanted, work / 'first', report,
-                               cancel, log)
+                               cancel, log, have)
         except SetupFailed as error:
             mirror = [d for d in recipe.mirror if any(program in wanted for program, _ in d.files)]
             if not (error.unreachable and mirror):
@@ -480,18 +567,24 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
             log(texts.LOG_MIRROR.format(publisher=sources.shown(recipe.publisher), reason=error.reason,
                                         mirror=sources.shown(recipe.mirror_publisher)))
             ready = _fetch_all(web, mirror, unit, sources.shown(recipe.mirror_publisher), wanted, work / 'mirror',
-                               report, cancel, log)
+                               report, cancel, log, have)
         for program, (path, _) in ready.items():
             report(92, texts.STATUS_TESTING.format(program=program))
             log(texts.LOG_RUNS.format(program=program, version=check_runs(path, program, cancel)))
         cancel.check()
+        if not ready:
+            report(100, texts.ALREADY_NEWEST.format(unit=texts.UNIT_NAMES[unit]))
+            return []
         report(98, texts.STATUS_PLACING)
         for program, (path, whole) in ready.items():
             source = path.parent if whole else path
             destination = target / (program if whole else programs.file_name(program))
+            if replace:
+                aside.take(destination, program)
             _place(source, destination, program)
             placed.append(destination)
             log(texts.LOG_PLACED.format(program=program, folder=target))
+        aside.drop()
         return placed
     except BaseException:
         for path in placed:                 # this install's own programs: all or nothing
@@ -502,6 +595,7 @@ def install(unit: str, *, only=None, cancel=None, report=lambda progress, messag
                     path.unlink()
             except OSError:
                 pass
+        aside.put_back()
         raise
     finally:
         _remove_tree(work)

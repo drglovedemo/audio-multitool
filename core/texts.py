@@ -39,6 +39,13 @@ CANNOT_START = 'Cannot start {program}: {reason}'
 TOO_SLOW = '{program} took longer than {seconds} s and was stopped.'
 FAILED = '{program} failed (exit code {code}): {output}'
 
+# ----- core.programs: how old a program is (yt-dlp), shown after its version -----
+AGE_TODAY = 'new today'
+AGE_DAYS = Plural('{count} day old', '{count} days old')
+AGE_WEEKS = Plural('{count} week old', '{count} weeks old')
+AGE_MONTHS = Plural('{count} month old', '{count} months old')
+AGE_YEARS = Plural('{count} year old', '{count} years old')
+
 # ----- core.widgets -----
 SHORTCUT = 'Shortcut: {keys}'                       # added to a button's tooltip
 OPEN = 'Open'                                       # screen readers: a fold-out's state

@@ -124,6 +124,20 @@ def settings_missing(window, temp):
     page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 40)
 
 
+def settings_programs(window, temp):
+    """The app's own copies (v.8.10.0): an old yt-dlp with Update, a deno that does not start with Reinstall."""
+    from core import programs
+    for name in ('yt-dlp', 'deno'):             # stand-in files in the pictures' own programs folder, never started
+        path = programs.folder() / programs.file_name(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'')
+        path.chmod(0o755)
+    page = _settings(window, {**ALL_FOUND, 'yt-dlp': (True, '2025.10.22'),
+                              'deno': (False, 'Cannot start deno.exe: the file is damaged and cannot be opened')})
+    _settle()
+    page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 60)
+
+
 def settings_advanced(window, temp):
     """Advanced → Run tests folded out after a failed run; the updates row offering a new version."""
     from app.update import releases, runner
@@ -412,4 +426,5 @@ SCENES = {
     'app-setup-all-found': setup_all_found,
     'app-tool-error': tool_error,
     'app-title-bar': title_bar,
+    'app-settings-programs': settings_programs,
 }

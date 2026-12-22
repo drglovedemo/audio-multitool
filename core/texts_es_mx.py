@@ -36,6 +36,13 @@ CANNOT_START = 'No se puede iniciar {program}: {reason}'
 TOO_SLOW = '{program} tardó más de {seconds} s y se detuvo.'
 FAILED = '{program} falló (código de salida {code}): {output}'
 
+# ----- core.programs -----
+AGE_TODAY = 'de hoy'
+AGE_DAYS = Plural('de hace {count} día', 'de hace {count} días')
+AGE_WEEKS = Plural('de hace {count} semana', 'de hace {count} semanas')
+AGE_MONTHS = Plural('de hace {count} mes', 'de hace {count} meses')
+AGE_YEARS = Plural('de hace {count} año', 'de hace {count} años')
+
 # ----- core.widgets -----
 STEP_LESS = 'Menos'
 STEP_MORE = 'Más'

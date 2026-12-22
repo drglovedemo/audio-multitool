@@ -73,6 +73,9 @@ DENO_FOUND_NAME = 'deno: found'
 DENO_MISSING_NAME = 'deno: not found. {text}'
 PROGRAMS_MISSING = 'Missing or not working: {names}'
 PROGRAMS_ALL_FOUND = 'All four found'
+PROGRAMS_OLD = 'All four found. yt-dlp is {age}: update it if downloads fail.'
+VERSION_NEWEST = '{version} · newest version'       # yt-dlp's version is its release date (v.8.10.0)
+VERSION_AGE_ELSEWHERE = '{version} · {age}. Update it on the Download page: More options → Update yt-dlp'
 
 # ----- Downloads -----
 SIGN_IN = 'Use sign-in from browser'

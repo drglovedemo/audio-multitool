@@ -70,6 +70,9 @@ DENO_FOUND_NAME = 'deno: encontrado'
 DENO_MISSING_NAME = 'deno: no encontrado. {text}'
 PROGRAMS_MISSING = 'Faltan o no funcionan: {names}'
 PROGRAMS_ALL_FOUND = 'Se encontraron los cuatro'
+PROGRAMS_OLD = 'Se encontraron los cuatro. yt-dlp es {age}: actualízalo si fallan las descargas.'
+VERSION_NEWEST = '{version} · versión más nueva'
+VERSION_AGE_ELSEWHERE = '{version} · {age}. Actualízalo en la página Descargar: Más opciones → Actualizar yt-dlp'
 
 # ----- Downloads -----
 SIGN_IN = 'Usar la sesión del navegador'
