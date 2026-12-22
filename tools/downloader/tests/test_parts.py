@@ -132,7 +132,7 @@ def test_songs_are_numbered_out_of_the_whole_playlist():
 # ----- downloading in parts -----
 
 def test_a_playlist_downloads_in_parts_each_song_once_and_all_are_recorded(guard, monkeypatch, fixture_dir):
-    fake = FakeYtdlp(fixture_dir, titles(7))
+    fake = FakeYtdlp(fixture_dir, titles(7), pause=0.4)              # long enough to overlap on a busy computer too
     monkeypatch.setattr(logic.proc, 'stream', fake)
     seen = []
     result = logic.download(logic.Request(PL), guard, on_update=lambda item: seen.append(item))
@@ -164,7 +164,7 @@ def test_downloads_at_once_caps_parts_and_links_together(guard, monkeypatch, fix
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(30)
+        thread.join(120)                                             # a limit for a hang, not a speed test
     assert len(outcomes) == 2 and fake.most <= 2                     # two playlists, two parts each: never 4 at once
     assert sorted(items_of(c) for c in fake.commands) == ['1::2', '1::2', '2::2', '2::2']
 
