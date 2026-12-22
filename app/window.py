@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, language, media, motion, programs, safety, settings, startlog, theme
+from core import applog, icons, language, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -50,10 +50,15 @@ def default_size() -> tuple[int, int]:
 
 
 class LogSink(QObject):
-    """Thread-safe log: any thread may call write(); lines are shown on the GUI thread."""
+    """Thread-safe log: any thread may call write(); lines go to the log file and are shown on the GUI thread."""
     line = Signal(str)
 
     def write(self, text: str):
+        applog.write(str(text))         # the file first: it also hears what comes after the window is gone
+        self.show(text)
+
+    def show(self, text: str):
+        """Only the Log tab: a job's lines (``Job.log`` writes them into the file itself)."""
         self.line.emit(str(text))
 
 
@@ -317,7 +322,7 @@ class MainWindow(QMainWindow):
         self.settings_not_saved.connect(self.tell_settings_not_saved)
         self.settings.save_failed = self._settings_failed
         self.bus = Bus()
-        self.jobs = JobManager(log=self.sink.write)
+        self.jobs = JobManager(log=self.sink.show)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
@@ -1123,8 +1128,19 @@ class MainWindow(QMainWindow):
 
 
 def install_excepthook(window: MainWindow):
-    """Unexpected errors in the window are logged instead of closing the app."""
+    """Unexpected errors in the window, and in plain background threads (v.8.10.0), are logged instead of closing the app
+    or getting lost."""
     def hook(kind, value, tb):
         window.sink.write(''.join(traceback.format_exception(kind, value, tb)))
         window.bottom_bar.show_message(texts.UNEXPECTED_ERROR.format(error=value), error=True)
     sys.excepthook = hook
+
+    def thread_hook(args):
+        if args.exc_type is SystemExit:
+            return
+        details = ''.join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        try:
+            window.sink.write(f'Unexpected error in the background ({args.thread.name if args.thread else "?"}):\n{details}')
+        except RuntimeError:                    # the window is gone; the log file has it
+            pass
+    threading.excepthook = thread_hook

@@ -54,11 +54,29 @@ def use_language(app):
     return translator
 
 
+def start_log():
+    """Activity → Log also goes into a file from now on (core/applog.py), beginning with what is running where."""
+    import platform
+
+    import core
+    from core import applog, settings
+
+    from . import launch
+    applog.start(settings.config_path().parent)
+    kind = 'packaged' if launch.packaged() else 'source'
+    applog.write(f'===== Audio Multitool {core.shown_version()} started ({kind}, Python {platform.python_version()}, '
+                 f'{sys.platform}) =====')
+
+
 def leave(code: int, window) -> int:
     """The event loop ended. Wait for the jobs here too: a sign-out or Cmd+Q ends it without closing a window that is
     hidden in the tray (closing the window already waited; then this returns at once). A job that is still running after
     that hangs, and Python would wait for its worker threads for ever: end the program without them."""
-    if not window.finish_work():
+    ended = window.finish_work()
+    from core import applog
+    applog.write('Closed.' if ended else 'Closed; a job that no longer answered was ended.')
+    applog.stop()
+    if not ended:
         os._exit(code)
     return code
 
@@ -105,6 +123,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
     """Build and show the window and run it until the app closes."""
     from . import single
     from core import startlog
+    start_log()
     single.watch_file_open(app, incoming)       # the Mac's "open these files" events (Finder, Open with)
     use_language(app)
 

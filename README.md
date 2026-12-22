@@ -82,6 +82,14 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
 
+## If something goes wrong
+
+**Activity → Log** (Ctrl+J, on a Mac ⌘J) shows what the app did, with times; **Copy** copies it and **Open file** opens the log
+file, which also has the earlier runs. The file is `activity.log` in `%APPDATA%\Audio Multitool` (Windows) or
+`~/Library/Application Support/Audio Multitool` (Mac). If the app cannot start at all, it says why and writes
+`start-error.log` in the same folder. These files hold the names and folders of your songs, stay on your computer and are never
+sent anywhere.
+
 ## Packaged app (no Python needed)
 
 GitHub builds a ready-to-run copy for Windows and for Macs with Apple silicon (M1 or newer) from every change. It needs

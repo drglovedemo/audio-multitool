@@ -203,6 +203,15 @@ TAB_LOG = 'Log'
 JOBS_COLUMNS = ('Job', 'Status', 'Progress')       # (the last column holds the Cancel buttons: no title)
 JOBS_NAME = 'Jobs'
 LOG_NAME = 'Technical log'
+LOG_COPY = 'Copy'
+LOG_COPY_TIP = 'Copy the whole log, to paste it elsewhere.'
+LOG_COPY_NAME = 'Copy the log'
+LOG_COPIED = 'Copied'
+LOG_OPEN = 'Open file'
+LOG_OPEN_TIP = ('Open the log file. It also has the lines of earlier runs, with their dates, and stays on this computer '
+                '({path}).')
+LOG_OPEN_NAME = 'Open the log file'
+LOG_NO_FILE = 'There is no log file yet.'
 JOB_TOOLS = {'Download': 'Download', 'Library': 'Library & Tags', 'Convert': 'Convert', 'BPM & Key': 'BPM & Key',
              'Player': 'Player'}                    # the tool a job belongs to, as its tooltip names it
 JOB_TOOLTIP = '{tool}: {title}'

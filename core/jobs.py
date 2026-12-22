@@ -14,7 +14,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from . import texts
+from . import applog, texts
 from .errors import Cancelled, MultitoolError, file_problem
 from .proc import CancelToken
 
@@ -63,7 +63,9 @@ class Job(QObject):
     def log(self, text: str):
         with self._lines_lock:
             self._lines.append(text)
-        self.logged.emit(f'[{self.title}] {text}')
+        line = f'[{self.title}] {text}'
+        applog.write(line)                  # from here, not from the window: it is in the file even if the app dies now
+        self.logged.emit(line)
 
     def lines(self) -> list[str]:
         """What this job wrote to the log (its last ``KEPT_LINES`` lines), oldest first. Safe from any thread."""

@@ -166,8 +166,10 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   A page with `sidebar_menu()` gets an arrow at the right of its sidebar button. The menu asks the
   page for its entries on every opening. Picking an entry switches to that page and runs the entry's action.
 - **`ToolError`**: page shown instead of a tool that failed to import or construct.
-- **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
-- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
+- **`LogSink`**: thread-safe log; `write()` from any thread goes into the log file (`core/applog.py`) and emits a signal
+  shown in `LogView`; `show()` only shows (jobs write their lines into the file themselves).
+- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running; errors in plain
+  background threads (`threading.excepthook`, v.8.10.0) → log.
 
 ### `app/lostsongs.py` (v.8.10.0): a song the app was replacing when it was stopped
 - `OutputGuard.lost_originals()` lists the "started" lines of the list of changes with no end, whose file is missing while its
@@ -196,7 +198,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
   once too. `ACTIVITY_KEYS` (`Ctrl+J`, ⌘J on a Mac) opens and closes Activity in both modes.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
-  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
+  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log; each entry
+  starts with its time). v.8.10.0: while the Log tab is open the corner also has **Copy** and **Open file**.
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
   after its window closed). v.8.1.0: each row's Cancel sits in a holder widget (`cancel_button(job)` finds it), because the list
   re-shows row widgets whenever it lays out its rows: a Cancel hidden directly came back on finished jobs.
@@ -530,6 +533,13 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
+### `core/applog.py` (v.8.10.0): the log on disk
+- `activity.log` next to settings.json: every log line with date and time; at 1 MB it becomes `activity.old.log`. Started
+  only by `app.main` (`start_log`), so tests and the command line write nothing. `write()` returns at once; a thread writes,
+  and a locked file is tried again later. `file()` flushes and gives the path (Open file); `stop()` ends it (`app.main.leave`).
+- `crash.log` beside it: `faulthandler`'s file (hard crashes); normally empty, its content is copied into the log at the
+  next start.
+
 ### `core/jobs.py`
 See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
@@ -750,6 +760,7 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 |---|---|
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
+| Log | `activity.log`, `activity.old.log` (1 MB each at most), `crash.log` and `start-error.log` (a start that failed) next to settings.json. They hold file names and folders and never leave the computer |
 | Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |

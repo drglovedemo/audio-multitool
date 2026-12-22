@@ -205,6 +205,15 @@ TAB_LOG = 'Registro'
 JOBS_COLUMNS = ('Trabajo', 'Estado', 'Progreso')
 JOBS_NAME = 'Trabajos'
 LOG_NAME = 'Registro técnico'
+LOG_COPY = 'Copiar'
+LOG_COPY_TIP = 'Copia todo el registro, para pegarlo en otro lugar.'
+LOG_COPY_NAME = 'Copiar el registro'
+LOG_COPIED = 'Copiado'
+LOG_OPEN = 'Abrir archivo'
+LOG_OPEN_TIP = ('Abre el archivo del registro. También tiene las líneas de las veces anteriores, con su fecha, y se queda en '
+                'esta computadora ({path}).')
+LOG_OPEN_NAME = 'Abrir el archivo del registro'
+LOG_NO_FILE = 'Todavía no hay archivo de registro.'
 JOB_TOOLS = {'Download': 'Descargar', 'Library': 'Biblioteca y etiquetas', 'Convert': 'Convertir',
              'BPM & Key': 'BPM y tonalidad', 'Player': 'Reproductor'}
 JOB_TOOLTIP = '{tool}: {title}'
