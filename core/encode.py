@@ -42,6 +42,13 @@ COVER_MUXERS = {'mp3', 'flac', 'ipod', 'mp4', 'mov', 'matroska'}
 SHORTER_TOLERANCE = 0.5
 
 
+def file_tags_from(info: dict, stream_index: int) -> str:
+    """FFmpeg's ``-map_metadata`` source for the new file's tags. Ogg files (Vorbis, Opus) keep title, artist… on the
+    audio stream, every other kind on the file itself (where a video's stream only has a language and the like)."""
+    ogg = (info.get('format') or {}).get('format_name') == 'ogg'
+    return f'0:s:{stream_index}' if ogg else '0'
+
+
 def replaces_source(source, extension: str, stem: str | None = None) -> bool:
     """True when converting ``source`` "next to originals" gives a file of its own name (its own file type), so the
     result takes its place. Letter case does not count, on Windows and the Mac alike (both drives ignore it)."""
@@ -217,7 +224,7 @@ class Engine:
 
         base = [self.ffmpeg, '-hide_banner', '-nostdin', '-v', 'warning', '-n',
                 '-protocol_whitelist', 'file,pipe', '-i', str(source), '-map', f'0:{stream["index"]}',
-                '-map_metadata', '0', '-map_metadata:s:a:0', f'0:s:{stream["index"]}']
+                '-map_metadata', file_tags_from(data, stream['index']), '-map_metadata:s:a:0', f'0:s:{stream["index"]}']
         covers = media.cover_streams(data)
         art = []
         if covers and s.muxer in COVER_MUXERS:

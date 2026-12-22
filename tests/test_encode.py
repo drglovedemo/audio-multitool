@@ -207,3 +207,15 @@ def test_a_guessed_source_length_is_not_used_but_the_result_is_still_read(engine
     warnings = []
     engine.convert(raw, guard, 'Converted', preset('MP3'), warning=warnings.append)
     assert not decoded and not warnings and 'converted.mp3' in probed
+
+
+# ---------- v.8.10.0: tags survive a conversion ----------
+
+@pytest.mark.parametrize('fmt', ['ogg', 'opus'])
+def test_ogg_and_opus_tags_reach_every_other_format(engine, sources, guard, fmt):
+    """Ogg files keep their tags on the audio stream; copying "file to file" made a nameless MP3 out of them."""
+    from core import tags
+    for name in ('MP3', 'FLAC', 'AAC / M4A', 'WAV / PCM', 'AIFF / PCM'):
+        out = engine.convert(sources / f'tone.{fmt}', guard, 'Converted', preset(name))
+        fields = tags.read_tags(out).fields
+        assert (fields['title'], fields['album'][:7]) == ('Fixture Title', 'Fixture'), name
