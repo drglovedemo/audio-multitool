@@ -575,6 +575,22 @@ def test_the_quiet_check_asks_github_once_a_day_and_never_shows_its_problems(qtb
 
 
 @pytest.mark.gui
+def test_an_app_that_stays_open_checks_again_after_a_day(qtbot, isolated_settings, installed, github, monkeypatch):
+    monkeypatch.setattr(runner, 'QUIET_CHECK_MS', 0)
+    monkeypatch.setattr(runner, 'AGAIN_MS', 30)
+    isolated_settings.set(runner.CHECKED_KEY, time.time())
+    page = make_page(isolated_settings)
+    qtbot.addWidget(page)
+    page.updates.startup()
+    qtbot.wait(300)
+    assert github.asked == 0                                                    # not before a day has passed
+    isolated_settings.set(runner.CHECKED_KEY, time.time() - 25 * 3600)
+    qtbot.waitUntil(lambda: page.updates.state == runner.AVAILABLE, timeout=10000)
+    qtbot.wait(150)
+    assert github.asked == 1
+
+
+@pytest.mark.gui
 def test_a_release_found_earlier_shows_without_asking_again(qtbot, isolated_settings, installed, github):
     isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of(NEWER)))
     page = make_page(isolated_settings)

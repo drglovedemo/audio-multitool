@@ -151,7 +151,8 @@ answer), also in the setup window.
 7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
 
 **The quiet check** (`runner.Updates.quiet_check`, 5 s after the window is up, on a thread): only when the last check
-(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). Problems only
+(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). While the app stays
+open (close to tray), it looks every `AGAIN_MS` (3 hours) whether a day has passed (v.8.10.0). Problems only
 go to Activity → Log. A newer release it finds is kept in settings.json (`update_found`), so the note and the Update
 button show at the next start without asking again. Never in the tests or the start-up check (both skip `main()`'s
 start-up steps).

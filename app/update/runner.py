@@ -25,6 +25,7 @@ from . import releases, texts, where
 
 TOOL = 'Updates'                    # the job's tool name in Activity
 QUIET_CHECK_MS = 5000               # the quiet check waits this long after start-up (never slows it down)
+AGAIN_MS = 3 * 3600 * 1000          # an app left open for weeks looks again this often whether a day has passed (v.8.10.0)
 CHECKED_KEY = 'update_checked'      # settings.json: when the app last asked GitHub (seconds since 1970)
 FOUND_KEY = 'update_found'          # settings.json: the newer release found then (or None)
 
@@ -64,6 +65,9 @@ class Updates(QObject):
         finished update to its helper, show what the last update reported, then the quiet check a few seconds later."""
         self.after_update()
         QTimer.singleShot(QUIET_CHECK_MS, self.quiet_check)
+        again = QTimer(self)
+        again.timeout.connect(self.quiet_check)
+        again.start(AGAIN_MS)
 
     def after_update(self):
         from . import swap
