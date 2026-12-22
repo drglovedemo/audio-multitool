@@ -46,7 +46,8 @@ def request_of(entry) -> logic.Request | logic.Album | None:
             request.done = tuple(request.done)
             links = [request.url]
             fits = (request.mode in ('audio', 'video') and request.quality in logic.VIDEO_QUALITY
-                    and all(isinstance(song, str) for song in request.done) and request.playlist in (None, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL))
+                    and all(isinstance(song, str) for song in request.done)
+                    and request.playlist in (None, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL))
         web = all(isinstance(link, str) and link.lower().startswith(('http://', 'https://')) for link in links)
         return request if web and fits and request.audio_rule in logic.AUDIO_RULES else None
     except (TypeError, KeyError):

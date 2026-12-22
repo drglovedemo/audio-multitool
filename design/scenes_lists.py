@@ -321,6 +321,9 @@ def _downloader(window):
     window.show_tool('downloader')
     tab._set_busy(False)
     tab.clear_list()
+    tab.left_over.say('')
+    tab.old_ytdlp.say('')
+    tab.mode_switch.buttons['audio'].click()
     tab.urls.clear()
     return tab
 
