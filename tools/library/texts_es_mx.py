@@ -36,7 +36,7 @@ COVER_YES_COUNT = 'Sí ({count})'
 # ----- counts -----
 TRACKS_COUNT = Plural('{count} canción', '{count} canciones')
 SHOWN_COUNT = Plural('{count} de {total} canciones', '{count} de {total} canciones')
-SELECTED_COUNT = Plural('{count} seleccionada', '{count} seleccionadas')
+SELECTED_COUNT = Plural('{count} elegida', '{count} elegidas')       # ("seleccionadas" does not fit in a small window)
 UNSAVED_COUNT = Plural('{count} sin guardar', '{count} sin guardar')
 FAILED_COUNT = Plural('{count} fallida', '{count} fallidas')
 
