@@ -307,6 +307,9 @@ def test_a_song_that_was_saved_already_is_not_offered_again(sources, isolated_se
 
 
 def test_a_cover_that_was_not_saved_is_not_called_saved(sources, isolated_settings, fixture_dir):
+    file = EasyID3(sources / 'tone.mp3')
+    file['composer'] = 'Someone'                                    # still in the copy: nothing was cleared there
+    file.save()
     entry, _saved = crash_after_saving(sources, lambda track: track.current.update(title='Evening work'))
     for change in ({'cover': 'new'}, {'clear_all': True}):
         assert recovery.find({**entry, **change}, recovery.saved_copies(current_guard()))[0] is not None

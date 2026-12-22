@@ -516,12 +516,16 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     may be working in it). Returns the deleted folders. Run once in the background after start-up.
   - `finalize(temp, folder, filename, source=, kind=, cancel=)`: publish without replacing
     (hard link `os.link`, fall back to exclusive `'xb'` copy), then `record`.
-  - `replace_own(temp, target)`: `os.replace` only if `is_own(target)`.
+  - `replace_own(temp, target, loaded=)`: `os.replace` only if `is_own(target)` and, looked at right before (v.8.10.0), the
+    file still holds what the manifest says and what `temp` was made from (`loaded`: the SHA-256 in the stamp of
+    `copy_original_in`). Otherwise a `FileProblem` ("was changed by another program"): its old contents would be gone.
+  - Replacing a file in its place happens in one copy of the app at a time (`_swap_turn`, `.multitool-swap.lock`), and every
+    file is flushed to the drive before it gets its name (`_file_to_disk`): a power cut leaves no empty song.
   - `rename_own(path, filename)`, `copy_in(source, workspace)` (read-only copy of a source).
   - Manifest: `record(path, source, kind)` (path, sha256, source, kind, time), `is_own`,
     `entries()` (newest first). Cached and only re-read when the file's mtime/size changes.
   - `unchanged_since_recorded(path)`: the file's SHA-256 still equals the recorded one. Only
-    hashed for files that `is_own` (save_track uses it before `replace_own`).
+    hashed for files that `is_own` (save_track uses it to choose between in place and a new copy).
   - **Damaged manifest** (not JSON, or not a dict): before anything can overwrite it, it is copied
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
@@ -543,7 +547,9 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     step is a single rename. If the app stops in between, `changes()` shows the `started` entry; the song can be missing
     only between "in the Recycle Bin" and "renamed". `sweep_workspaces` (v.8.10.0) removes the hidden file and closes the
     entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
-    itself. Entries whose `path` is missing are the ones to tell the owner about.
+    itself. The original is looked at once more after `started` is written, and again in the bin: if another program saved it
+    in that moment, that version goes back and nothing is replaced. If a put-back fails too, the hidden new version stays, so
+    `lost_originals` tells the owner at every start. Entries whose `path` is missing are the ones to tell the owner about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
@@ -626,11 +632,23 @@ as `stated_length` without another run; `current(path)` = size and change time u
 `AVReplayGain`, which made every file with ReplayGain tags fail before V3.2),
 `decoded_audio(path) → (samples, stream)` (v.8.6.1: the full decode and the first audio stream's codec, rate and channels in
 one ffprobe run; fails like `probe` + `decoded_samples` would),
-`packet_fingerprint` (SHA-256 of all compressed audio packets), `audio_fingerprint` (for MP3:
-hash of the exact bytes between ID3v2 and ID3v1, without an APEv2 tag; otherwise packet fingerprint; the contents
-decide which, not the file name, v.8.10.0). Used to **prove tag edits didn't touch the audio**.
+`packet_fingerprint` (SHA-256 of the compressed packets of every audio track), `audio_fingerprint` (for MP3: hash of every
+byte that is not proven to be a tag; otherwise the packet fingerprint, for AAC, FLAC, WAV, AIFF and WavPack together with
+that hash; the contents decide which, not the file name, v.8.10.0). Used to **prove tag edits didn't touch the audio**.
+`Places` (v.8.10.0): files found again by their place ("Maße.mp3" and "Masse.mp3" are two; other capitals are the same file
+where the drive says so). Every "already in the list" uses it.
 `container(path)` (v.8.10.0): what a file really is from its first bytes ('mp3', 'aac', 'flac', 'wav', 'aiff', 'ogg',
 'mp4', 'wma'; None = the name decides). `ape_region(path)`: where an MP3's APEv2 tag is.
+
+### `core/soundbytes.py` (v.8.10.0, no Qt)
+Which bytes of a file are tags. A damaged or odd tag can claim a size that reaches into the sound; mutagen then writes over
+it, and a check that skips "the tag" sees nothing. So: `layout(path) → Layout(sound, ape, ape_readable, doubts)`. A region is
+left out of the sound only when it is **proven** to be a tag (its frames, items or blocks fill it exactly, the rest is zeros,
+no run of MPEG frames in it); everything else is sound. `doubts` names the tags that could not be proven, and
+`tags.write_tags` refuses such a file before it opens it (`TAGS_MAY_BE_SOUND`). Leftovers of an older tag after the last
+frame are accepted only if the sound goes on right behind the tag and no frame in them leads there. `digest` is the hash,
+`stored_id3` the ID3 frames as stored (also those mutagen drops silently), `iff_chunks` the chunks of WAV and AIFF.
+**A new format or a new tag must be added here first.**
 
 ### `core/folders.py` and `core/foldertree.py`
 
@@ -704,7 +722,9 @@ rows without changing which song a row represents. In the Player, each run of tr
   `update_to_v23` deletes those). Only v2.2 and brand-new tags are converted (`_convert_id3`, to v2.3; frames v2.3 has no
   name for become PRIV frames). After every write, in every format, `_refuse_losses` reads the file again and compares
   **all** its tags, also unknown ones, with what should be there; a difference is a `TagError` and nothing is saved.
-  Exception: ID3 frames too damaged for mutagen to read are still dropped without a message.
+  **Text that cannot be read stays (v.8.10.0):** ID3 frames mutagen drops are carried over byte for byte
+  (`_unreadable_frames`), and go only when that field is edited or with Clear all. FLAC/Ogg/Opus text that is not Unicode
+  cannot be kept by mutagen, so such a file is refused (`_refuse_odd_text`) unless Clear all is on.
 - **Several values (v.8.10.0):** shown as `A; B`. ID3v2.3 is saved with `v23_sep=None`, so they stay separate. When artist,
   album artist or genre held several values, an edit is split at `;` again (`_values`); one value stays one text.
 - **The contents decide, not the name (v.8.10.0):** `_open` picks the reader by `media.container`, so an M4A named .mp3 can
@@ -712,7 +732,8 @@ rows without changing which song a row represents. In the Player, each run of tr
 - **Comment:** COMM with no description, English first; without one, ffmpeg's `TXXX:comment` (what yt-dlp's MP3s have). In
   FLAC/Ogg/Opus a DESCRIPTION beside a COMMENT is a tag of its own and is kept.
 - **WAV/AIFF text chunks:** folded into ID3 on the first edit. Entries ID3 cannot hold (year "unknown", genre "12"), that
-  say something else than ID3, or that the app does not know (copyright, engineer) stay in the chunk. A WAV cut off while
+  say something else than ID3, that are in another alphabet than Unicode or Western (only guessed at), or that the app does
+  not know (copyright, engineer) stay in the chunk; an edited field takes away only the text that was shown for it. A WAV cut off while
   recording first gets correct sizes in its headers (`_mend_cut_off`; only in the copy, the sound is not touched).
 - **APEv2** (`APE_KEYS`): WavPack's own tags, edited like any other. In an MP3 it is a second tag, used for fields ID3 leaves empty; an edit also changes the APE items that exist, and copies
   its other fields into ID3; ReplayGain/mp3gain items stay; Clear all removes the whole tag.

@@ -82,6 +82,7 @@ audio-multitool/
 │   ├── applog.py            The log on disk (activity.log, crash.log next to settings.json), written by its own thread
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
+│   ├── soundbytes.py        which bytes of a file are proven tags; everything else counts as sound
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
