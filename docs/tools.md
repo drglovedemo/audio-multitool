@@ -83,7 +83,9 @@ Tests: `test_publish.py`.
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
-  (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`).
+  (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`: patterns
+  tried in order, without the "[site] id:" in front and without links). Those a sign-in can solve name the setting, so
+  Details offers Open Settings (v.8.10.0).
   `friendly_error` turns typographic apostrophes (’ ‘ ʼ) into `'` before matching. Sign-in
   problems (`COOKIE_ERRORS`: browser data not found, database locked, Safari needing Full Disk
   Access on macOS, encrypted data) are checked first, also on non-`ERROR:` lines (Safari's

@@ -9,6 +9,7 @@ from core.errors import Cancelled
 from tools.downloader import logic, texts
 
 ZOO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+BOT = texts.ERRORS['bot'].format(setting=texts.BROWSER_SETTING)
 
 
 def test_parse_urls():
@@ -118,19 +119,46 @@ def test_output_parser():
     assert result.files == [Path('C:\\Out\\jawed - Me at the zoo.m4a')]
     assert result.skipped == 2 and result.items[1].status.startswith('Skipped')
     assert result.items[2].title == 'sixbill - house on it (cade + zuko)' and result.items[2].id == '2279638496'
-    assert result.items[3].status == 'Failed' and result.items[3].error == 'Private video'
-    assert result.errors == ['Private video']
+    assert result.items[3].status == 'Failed' and result.items[3].error.startswith('Private video')
+    assert result.errors == [result.items[3].error] and logic.is_sign_in_problem(result.errors[0])
     assert any(u.progress == 25 for u in updates) or True
 
 
 @pytest.mark.parametrize('line, expected', [
     ('ERROR: [soundcloud] 1: This track is not available', 'Unavailable'),
     ('ERROR: [generic] Unsupported URL: https://example.com', 'This link or site is not supported'),
-    ('ERROR: [youtube] x: Sign in to confirm you\'re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
+    ('ERROR: [youtube] x: Sign in to confirm you\'re not a bot', BOT),
     ('ERROR: \x1b[0;31msomething odd\x1b[0m', 'something odd'),
 ])
 def test_friendly_errors(line, expected):
     assert logic.friendly_error(line) == expected
+
+
+@pytest.mark.parametrize('line, key', [
+    ("[youtube] a: Video unavailable. This content isn't available, try again later. The current session has been "
+     'rate-limited by YouTube for up to an hour.', 'rate'),
+    ('[youtube] a: Unable to download API page: HTTP Error 429: Too Many Requests', 'rate'),
+    ('[youtube] a: This live event will begin in 3 hours.', 'upcoming'),
+    ('[youtube] a: Premieres in 2 hours', 'upcoming'),
+    ('[youtube] a: The uploader has not made this video available in your country', 'geo'),
+    ('[x] a: This video is only available for registered users. Use --cookies for the authentication', 'login'),
+    ('[youtube] a: Private video. Sign in if you have been granted access. Use --cookies', 'private'),
+    ('[youtube:tab] PLx: YouTube said: The playlist does not exist.', 'no_playlist'),
+    ('unable to write data: [Errno 28] No space left on device', 'disk'),
+    ('Postprocessing: ffprobe and ffmpeg not found. Please install', 'ffmpeg'),
+    ('You have requested merging of multiple formats but ffmpeg is not installed.', 'ffmpeg'),
+    ('[site] a: This video is DRM protected', 'drm'),
+    ('[youtube] a: This video is only available to Music Premium members', 'premium'),
+    ('[generic] Unsupported URL: https://site/premium-drm', 'unsupported'),
+])
+def test_errors_say_what_is_really_wrong(line, key, in_language):
+    assert logic.friendly_error('ERROR: ' + line) == texts.ERRORS[key].format(setting=texts.BROWSER_SETTING)
+
+
+def test_an_id_or_link_is_not_read_as_the_problem():
+    assert logic.friendly_error('ERROR: [youtube] xDrM1234567: Odd thing') == '[youtube] xDrM1234567: Odd thing'
+    assert 'DRM' not in logic.friendly_error('ERROR: [x] a: Odd thing at https://site/drm-premium')[:12]
+    assert logic.friendly_error('ERROR: [x] a: Odd at https://site/a-drm-b/premium').startswith('[x] a: Odd')
 
 
 def test_download_records_files_in_output(guard, monkeypatch, fixture_dir):
@@ -531,7 +559,7 @@ def test_failed_download_still_records_finished_files(guard, monkeypatch, fixtur
 
     monkeypatch.setattr(logic.proc, 'stream', fake_ytdlp(fixture_dir, fails))
     result = logic.download(logic.Request(ZOO), guard)
-    assert result.errors == ['Private video'] and guard.is_own(result.files[0])
+    assert len(result.errors) == 1 and result.errors[0].startswith('Private video') and guard.is_own(result.files[0])
 
 
 def test_cancelled_album_still_records_finished_files(guard, monkeypatch, fixture_dir):
@@ -596,9 +624,9 @@ def test_success_without_any_recognised_output_is_explained(guard, monkeypatch, 
 
 
 @pytest.mark.parametrize('line, expected', [
-    ('ERROR: [youtube] x: Sign in to confirm you’re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
-    ('ERROR: [youtube] x: Sign in to confirm you‘re not a bot', "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry."),
-    ('ERROR: [youtube] x: Sign in to confirm your age', 'Age-restricted (needs a signed-in account)'),
+    ('ERROR: [youtube] x: Sign in to confirm you’re not a bot', BOT),
+    ('ERROR: [youtube] x: Sign in to confirm you‘re not a bot', BOT),
+    ('ERROR: [youtube] x: Sign in to confirm your age', texts.ERRORS['age'].format(setting=texts.BROWSER_SETTING)),
 ])
 def test_curly_apostrophes_are_matched(line, expected):
     assert logic.friendly_error(line) == expected

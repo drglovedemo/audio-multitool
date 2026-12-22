@@ -213,10 +213,15 @@ ARTWORK_GET = 'Obtener portadas'
 # ----- problems yt-dlp reports -----
 BROWSER_SETTING = 'Configuración → Usar la sesión del navegador'
 ERRORS = {
-    'private': 'Video privado',
-    'members': 'Solo para miembros',
-    'bot': 'El sitio pidió confirmar que no eres un robot. Prueba Actualizar yt-dlp y reintenta.',
-    'age': 'Con restricción de edad (necesita una cuenta con sesión iniciada)',
+    'rate': 'El sitio está limitando las descargas en este momento. Espera como una hora y reintenta.',
+    'upcoming': 'Todavía no sale: es un estreno o una transmisión en vivo que no ha empezado. Inténtalo más tarde.',
+    'private': 'Video privado. Si tu cuenta puede verlo, elige el navegador donde iniciaste sesión: {setting}',
+    'members': 'Solo para miembros. Si eres miembro, elige el navegador donde iniciaste sesión: {setting}',
+    'bot': ('El sitio pidió confirmar que no eres un robot. Elige el navegador donde iniciaste sesión ({setting}) o '
+            'prueba Actualizar yt-dlp, y reintenta.'),
+    'age': ('Con restricción de edad: necesita una cuenta con sesión iniciada. Elige el navegador donde iniciaste '
+            'sesión: {setting}'),
+    'login': 'Solo para usuarios con sesión iniciada. Elige el navegador donde iniciaste sesión: {setting}',
     'drm': 'Protegido con DRM: no se puede descargar',
     'geo': 'Bloqueado en tu país',
     'unsupported': 'Este enlace o sitio no es compatible',
@@ -225,6 +230,9 @@ ERRORS = {
     'http403': 'Acceso denegado (403). Prueba Actualizar yt-dlp y reintenta.',
     'unavailable': 'No disponible',
     'premium': 'Necesita una suscripción de pago',
+    'no_playlist': 'Esta lista no existe (quizá es privada o la borraron)',
+    'disk': 'El disco está lleno. Libera espacio y reintenta.',
+    'ffmpeg': 'No se encontró FFmpeg. Instálalo en Configuración → Programas y reintenta.',
     'network': 'Falló la descarga (¿la red?)',
 }
 COOKIE_ERRORS = {

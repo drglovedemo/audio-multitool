@@ -219,10 +219,14 @@ ARTWORK_GET = 'Get artwork'
 # ----- problems yt-dlp reports (matched in logic.ERRORS; the key is the one in logic) -----
 BROWSER_SETTING = 'Settings → Use sign-in from browser'
 ERRORS = {
-    'private': 'Private video',
-    'members': 'Members-only',
-    'bot': "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry.",
-    'age': 'Age-restricted (needs a signed-in account)',
+    'rate': 'The site is limiting downloads right now. Wait about an hour, then retry.',
+    'upcoming': 'Not out yet: a premiere or live stream that has not started. Try again later.',
+    'private': 'Private video. If your account can see it, choose the browser you are signed in with: {setting}',
+    'members': 'Members-only. If you are a member, choose the browser you are signed in with: {setting}',
+    'bot': ("The site asked to confirm you're not a bot. Choose the browser you are signed in with ({setting}), or try "
+            'Update yt-dlp, then retry.'),
+    'age': 'Age-restricted: it needs a signed-in account. Choose the browser you are signed in with: {setting}',
+    'login': 'Only for signed-in users. Choose the browser you are signed in with: {setting}',
     'drm': "DRM-protected: this can't be downloaded",
     'geo': 'Blocked in your country',
     'unsupported': 'This link or site is not supported',
@@ -231,6 +235,9 @@ ERRORS = {
     'http403': 'Access denied (403). Try Update yt-dlp, then retry.',
     'unavailable': 'Unavailable',
     'premium': 'Needs a paid subscription',
+    'no_playlist': 'This playlist does not exist (it may be private or deleted)',
+    'disk': 'The drive is full. Free up some space, then retry.',
+    'ffmpeg': 'FFmpeg was not found. Install it in Settings → Programs, then retry.',
     'network': 'Download failed (network?)',
 }
 COOKIE_ERRORS = {

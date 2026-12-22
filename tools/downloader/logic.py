@@ -70,15 +70,17 @@ COOKIE_ERRORS = [
     ('operation not permitted', 'cookies', 'safari'),
     ('failed to decrypt', '', 'encrypted'),
 ]
-ERRORS = [
-    ('private video', 'private'),
+ERRORS = [              # searched as regular expressions, in this order
+    ('rate-limited|too many requests|http error 429', 'rate'),      # YouTube says "video unavailable" in it too
+    ('live event will begin|premieres in|premiere will begin|has not started', 'upcoming'),
+    ('private video|video is private', 'private'),
     ('members-only', 'members'),
     ('join this channel', 'members'),
     ("confirm you're not a bot", 'bot'),
     ('confirm your age', 'age'),
-    ('drm', 'drm'),
-    ('not available in your country', 'geo'),
-    ('geo restrict', 'geo'),
+    (r'\bdrm\b', 'drm'),
+    ('available in your country', 'geo'),       # "not available in…", "has not made this video available in…"
+    ('geo.?restrict', 'geo'),
     ('unsupported url', 'unsupported'),
     ('requested format is not available', 'format'),
     ('http error 404', 'http404'),
@@ -86,6 +88,10 @@ ERRORS = [
     ('video unavailable', 'unavailable'),
     ('this track is not available', 'unavailable'),
     ('premium', 'premium'),
+    ('only available for registered users|use --cookies', 'login'),
+    ('playlist does not exist', 'no_playlist'),
+    ('no space left|errno 28|not enough space', 'disk'),
+    ('ff(mpeg|probe) (is not installed|not found)', 'ffmpeg'),
     ('unable to download', 'network'),
 ]
 
@@ -335,6 +341,8 @@ def _split_plan(request: Request, log, cancel) -> list[str]:
 
 # ---------- output parsing ----------
 
+# "[youtube] dQw4w9WgXcQ: " in front of a message, and links in it: an id or a name may contain "drm" or "premium".
+_NOT_THE_MESSAGE = re.compile(r'^\s*(?:error:\s*)?(?:\[[^\]]+\]\s+(?:\S+:\s)?)?|https?://\S+')
 # Typographic apostrophes some yt-dlp messages use; matched as a plain ' (e.g. "you’re not a bot").
 _APOSTROPHES = str.maketrans({'\u2019': "'", '\u2018': "'", '\u02bc': "'"})
 
@@ -345,9 +353,10 @@ def friendly_error(line: str) -> str:
     message = cookie_error(lower)
     if message:
         return message
-    for needle, key in ERRORS:
-        if needle in lower:
-            return texts.ERRORS[key]
+    lower = _NOT_THE_MESSAGE.sub('', lower)
+    for pattern, key in ERRORS:
+        if re.search(pattern, lower):
+            return texts.ERRORS[key].format(setting=texts.BROWSER_SETTING)
     text = re.sub(r'^ERROR:\s*', '', text).strip()
     return text[:200] or texts.ERROR_FALLBACK
 
