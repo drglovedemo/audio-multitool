@@ -87,10 +87,12 @@ SELECT_SONGS = 'Select songs to edit'
 NOT_SAVED_YET = '· {count} not saved yet'
 CHANGES_KEPT = '· changes are kept until you save'
 NAMES = 'Names'                                 # the menu with Tidy names… and Rename files…
-NAMES_TIP = 'Tidy the names of the selected songs (or all).'
+NAMES_TIP = 'Tidy the names of the selected songs (or all), or name their files.'
 TIDY_NAMES = 'Tidy names…'
 TIDY_NAMES_TIP = ('Takes “(Official Video)” and the like out of titles, fills empty tags from the file’s name, finds and '
                   'replaces words. You see every change first.')
+RENAME_FILES = 'Rename files…'
+RENAME_FILES_TIP = 'Gives the files this app made names from their tags. You see every new name first.'
 NUMBER_TRACKS = 'Number tracks'
 NUMBER_TRACKS_TIP = 'The selected rows, top to bottom, become track 1, 2, 3…'
 REVERT = 'Revert selected edits'
@@ -379,6 +381,39 @@ TIDY_NOTE = 'Only the tags in the list change. Nothing is written to a file unti
 TIDY_APPLY = Plural('Change {count} song', 'Change {count} songs')
 TIDY_NONE_TICKED = 'No song ticked'
 TIDIED = Plural('Tidied {count} song. Save to write it.', 'Tidied {count} songs. Save to write them.')
+
+# ----- the Rename files… window (rename_ui.py) and names from tags in exports -----
+RENAME_WINDOW_TITLE = 'Rename files'
+NAME_PATTERN = 'File name'
+NAME_PATTERNS = {'artist_title': 'Artist - Title', 'track_title': '01 - Title', 'track_artist_title': '01 - Artist - Title'}
+RENAME_LOOKING = 'Looking at the files…'
+RENAME_NO_LOOK = 'The files could not be looked at: {reason}'
+RENAME_LIST_NAME = 'Files and their new names'
+RENAME_COLUMNS = ('File now', 'New name')
+RENAME_COUNT = Plural('{count} of {total} files gets a new name.', '{count} of {total} files get a new name.')
+RENAME_NOTE = ('Only files this app made are renamed; your own files never change. Playlists and the Player’s list still '
+               'look for the old names.')
+RENAME_APPLY = Plural('Rename {count} file', 'Rename {count} files')
+RENAME_NONE = 'Nothing to rename'
+STAYS_ORIGINAL = 'Stays: not made by this app. Save a copy first.'
+STAYS_BACKUP = 'Stays: a safety copy of one of your originals.'
+STAYS_GONE = 'Stays: the file is not there any more.'
+STAYS_UNSAVED = 'Stays: save its edits first.'
+STAYS_MISSING = 'Stays: no {fields}.'
+STAYS_NAMED = 'Already has this name.'
+STAYS_CHANGED = 'stays as it is: another program changed it since this app made it.'
+STAYS_IN_USE = 'stays as it is: another program is using it.'
+RENAME_FAILED = '{name} could not be renamed: {reason}'
+JOB_RENAME = Plural('Rename {count} file', 'Rename {count} files')
+RENAMING = Plural('Renaming {count} file…', 'Renaming {count} files…')
+RENAME_PROGRESS = 'Renamed {done} of {total}: {name}'
+RENAMED = Plural('Renamed {count} file.', 'Renamed {count} files.')
+RENAME_LEFT = Plural('Stopped: {count} file keeps its name.', 'Stopped: {count} files keep their names.')
+RENAME_BOTH = Plural('{count} is still there under its old name too: another program has it open.',
+                     '{count} are still there under their old names too: another program has them open.')
+RENAME_NOT = Plural('{count} file could not be renamed.', '{count} files could not be renamed.')
+NAME_FROM_TAGS = 'Name files from tags'
+NAME_FROM_TAGS_TIP = 'A song without the tags it needs keeps its own file’s name.'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'

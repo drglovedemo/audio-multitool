@@ -26,15 +26,16 @@ from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
-                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, label, page,
+                          add_shortcut, button, confirm, divider, fade_new_rows, file_manager_name, footer, info, label, page,
                           row_line, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import logic, recovery, texts
+from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
 from .find import FindBar, matches
 from .history import History
 from .narrow import OneLine
 from .recovery import RecoveryFile, entry_of
+from .rename_ui import RenameDialog
 from .tidy_ui import TidyDialog
 
 # (key, English header, width). The English header is what is remembered for hidden columns; the header shown comes from
@@ -958,6 +959,9 @@ class LibraryTab(QWidget):
             next_song.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)     # in the list they are Qt's own
         self.names_button = MenuButton(texts.NAMES, 'ghost', texts.NAMES_TIP)
         self.tidy_action = self.names_button.add_action(texts.TIDY_NAMES, self.tidy_names, texts.TIDY_NAMES_TIP)
+        self.rename_action = self.names_button.add_action(texts.RENAME_FILES, self.rename_files, texts.RENAME_FILES_TIP)
+        self.name_pattern = 'artist_title'      # chosen in the rename or export window, remembered for the next one
+        self.export_names = ''                  # the same while exports are named from tags
         self.number_button = button(texts.NUMBER_TRACKS, self.number_tracks, 'ghost', texts.NUMBER_TRACKS_TIP,
                                     icon='number')
         self.revert_button = button(texts.REVERT, self.revert_selected, 'ghost', texts.REVERT_TIP, icon='revert')
@@ -1934,6 +1938,64 @@ class LibraryTab(QWidget):
         self.update_editor()
         self.status.setText(texts.TIDIED.format(count=len(chosen)))
 
+    def rename_files(self):
+        """Rename files…: the files of the selected songs (or all) get names from their tags. Only files the app made
+        (``rename.py``), after a window that shows every name (``rename_ui.py``), in the background."""
+        songs = self.wanted()
+        if not songs or self.busy():
+            return
+        dialog = RenameDialog(self, self.ctx, songs, self.name_pattern)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        self.name_pattern = dialog.pattern.currentData()
+        chosen = dialog.chosen() if accepted else []
+        dialog.deleteLater()
+        if not chosen:
+            return
+        guard, items, outcomes = self.ctx.guard(), [(track.path, name) for track, name in chosen], []
+
+        def work(job):
+            def report(done, total, name):
+                job.report(done / total * 100, texts.RENAME_PROGRESS.format(done=done, total=total, name=name))
+            for outcome in rename.rename_many(items, guard, job.token, report):
+                outcomes.append(outcome)                # also read after Cancel: those files have their new names
+                if isinstance(outcome, Exception):
+                    job.log(str(outcome))
+            job.token.check()
+            job.report(100, texts.RENAMED.format(count=sum(isinstance(one, Path) for one in outcomes)))
+
+        self.job = self.ctx.jobs.submit(texts.JOB_RENAME.format(count=len(items)), 'Library', work,
+                                        on_done=lambda _result: self._renamed(chosen, items, outcomes))
+        self.set_busy(True)
+        self.status.setText(texts.RENAMING.format(count=len(items)))
+
+    def _renamed(self, chosen, items, outcomes):
+        """The list follows the files, also those renamed before Cancel or a problem."""
+        new_path, tracks = {}, []
+        for (track, _name), (old, _new), outcome in zip(chosen, items, outcomes):
+            if isinstance(outcome, Path):
+                new_path[rename.key_of(old)] = track.path = outcome
+                tracks.append(track)
+        for track in self.model.tracks:                 # an edited copy knows the file it was made from
+            if track.source is not None:
+                track.source = new_path.get(rename.key_of(track.source), track.source)
+        self.history.forget(tracks)
+        self._edits_changed()
+        self.set_busy(False)
+        self.refresh()
+        failed = [str(outcome) for outcome in outcomes if not isinstance(outcome, Path)]
+        said = texts.RENAMED.format(count=len(tracks))
+        left = len(items) - len(outcomes)
+        if left:
+            said += ' ' + texts.RENAME_LEFT.format(count=left)
+        both = sum(os.path.lexists(old) and not rename.same_name(old, new) for (old, _), new in zip(items, outcomes)
+                   if isinstance(new, Path))
+        if both:
+            said += ' ' + texts.RENAME_BOTH.format(count=both)
+        self.status.setText(said + (' ' + texts.RENAME_NOT.format(count=len(failed)) if failed else ''))
+        if failed:
+            info(self, texts.RENAME_WINDOW_TITLE, texts.RENAME_NOT.format(count=len(failed)) + '\n\n'
+                 + '\n'.join(failed[:15]))
+
     def number_tracks(self):
         chosen = self.selected()
         if chosen:
@@ -2183,7 +2245,8 @@ class LibraryTab(QWidget):
         if not tracks:
             self.status.setText(texts.ADD_FILES_FIRST)
             return
-        dialog = ExportDialog(self, self.ctx, target, tracks, explicit=self.explicit_choice)
+        dialog = ExportDialog(self, self.ctx, target, tracks, explicit=self.explicit_choice,
+                              names=self.export_names, pattern=self.name_pattern)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             unsaved = sum(t.changed for t in tracks)
             self.status.setText(texts.EXPORT_CANCELLED_EDITS.format(target=target.name, count=unsaved) if unsaved
@@ -2191,6 +2254,7 @@ class LibraryTab(QWidget):
             return
         choice = dialog.choice()
         self.explicit_choice = choice.explicit
+        self.export_names, self.name_pattern = choice.names, choice.names or self.name_pattern
         changed = [t for t in choice.tracks if t.changed]
         if changed:     # save just these; a file that cannot be saved is named and left out (save asks first)
             self.save(changed, then=lambda: self._export_saved(target, choice))
@@ -2213,7 +2277,8 @@ class LibraryTab(QWidget):
                 job.report(message=texts.EXPORT_PROGRESS.format(number=done + 1, total=total, name=name))
             results, path = logic.export_many(copies, target, guard, explicit=choice.explicit, cancel=job.token,
                                               log=job.log, report=report, progress=lambda p: job.report(p),
-                                              folder_name=choice.name, album=choice.name, cover=choice.cover)
+                                              folder_name=choice.name, album=choice.name, cover=choice.cover,
+                                              names=choice.names)
             failed = sum(bool(r.error) for r in results)
             job.report(100, (texts.EXPORT_DONE_FAILED if failed else texts.EXPORT_DONE).format(
                 count=len(results) - failed, failed=failed))

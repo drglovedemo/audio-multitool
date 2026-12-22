@@ -81,10 +81,12 @@ SELECT_SONGS = 'Selecciona canciones para editar'
 NOT_SAVED_YET = '· {count} sin guardar'
 CHANGES_KEPT = '· los cambios se conservan hasta que guardes'
 NAMES = 'Nombres'
-NAMES_TIP = 'Arregla los nombres de las canciones seleccionadas (o de todas).'
+NAMES_TIP = 'Arregla los nombres de las canciones seleccionadas (o de todas) o los de sus archivos.'
 TIDY_NAMES = 'Arreglar nombres…'
 TIDY_NAMES_TIP = ('Quita “(Official Video)” y cosas así de los títulos, llena las etiquetas vacías con el nombre del '
                   'archivo, busca y reemplaza palabras. Antes ves cada cambio.')
+RENAME_FILES = 'Renombrar archivos…'
+RENAME_FILES_TIP = 'Da a los archivos que hizo esta app un nombre según sus etiquetas. Antes ves cada nombre nuevo.'
 NUMBER_TRACKS = 'Numerar pistas'
 NUMBER_TRACKS_TIP = 'Las filas seleccionadas, de arriba abajo, se numeran como pista 1, 2, 3…'
 REVERT = 'Descartar cambios'
@@ -399,6 +401,41 @@ TIDY_APPLY = Plural('Cambiar {count} canción', 'Cambiar {count} canciones')
 TIDY_NONE_TICKED = 'Ninguna canción marcada'
 TIDIED = Plural('Se arregló {count} canción. Guarda para escribir los cambios.',
                 'Se arreglaron {count} canciones. Guarda para escribir los cambios.')
+
+# ----- the Rename files… window (rename_ui.py) and names from tags in exports -----
+RENAME_WINDOW_TITLE = 'Renombrar archivos'
+NAME_PATTERN = 'Nombre del archivo'
+NAME_PATTERNS = {'artist_title': 'Artista - Título', 'track_title': '01 - Título',
+                 'track_artist_title': '01 - Artista - Título'}
+RENAME_LOOKING = 'Revisando los archivos…'
+RENAME_NO_LOOK = 'No se pudieron revisar los archivos: {reason}'
+RENAME_LIST_NAME = 'Archivos y sus nombres nuevos'
+RENAME_COLUMNS = ('Archivo actual', 'Nombre nuevo')
+RENAME_COUNT = Plural('{count} de {total} archivos recibe un nombre nuevo.',
+                      '{count} de {total} archivos reciben un nombre nuevo.')
+RENAME_NOTE = ('Solo se renombran los archivos que hizo esta app; los tuyos nunca cambian. Las listas guardadas y la del '
+               'Reproductor siguen buscando los nombres anteriores.')
+RENAME_APPLY = Plural('Renombrar {count} archivo', 'Renombrar {count} archivos')
+RENAME_NONE = 'Nada que renombrar'
+STAYS_ORIGINAL = 'Se queda: no lo hizo esta app. Guarda una copia primero.'
+STAYS_BACKUP = 'Se queda: es una copia de seguridad de un original tuyo.'
+STAYS_GONE = 'Se queda: el archivo ya no está ahí.'
+STAYS_UNSAVED = 'Se queda: guarda primero sus cambios.'
+STAYS_MISSING = 'Se queda: le falta {fields}.'
+STAYS_NAMED = 'Ya tiene este nombre.'
+STAYS_CHANGED = 'se queda como está: otro programa lo cambió después de que lo hizo esta app.'
+STAYS_IN_USE = 'se queda como está: otro programa lo está usando.'
+RENAME_FAILED = 'No se pudo renombrar {name}: {reason}'
+JOB_RENAME = Plural('Renombrar {count} archivo', 'Renombrar {count} archivos')
+RENAMING = Plural('Renombrando {count} archivo…', 'Renombrando {count} archivos…')
+RENAME_PROGRESS = 'Renombrados {done} de {total}: {name}'
+RENAMED = Plural('Se renombró {count} archivo.', 'Se renombraron {count} archivos.')
+RENAME_LEFT = Plural('Se detuvo: {count} archivo conserva su nombre.', 'Se detuvo: {count} archivos conservan su nombre.')
+RENAME_BOTH = Plural('{count} sigue también con su nombre anterior: otro programa lo tiene abierto.',
+                     '{count} siguen también con su nombre anterior: otro programa los tiene abiertos.')
+RENAME_NOT = Plural('No se pudo renombrar {count} archivo.', 'No se pudieron renombrar {count} archivos.')
+NAME_FROM_TAGS = 'Nombrar los archivos según sus etiquetas'
+NAME_FROM_TAGS_TIP = 'Una canción sin las etiquetas necesarias conserva el nombre de su archivo.'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Exportar para {target}'

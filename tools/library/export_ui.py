@@ -13,6 +13,7 @@ from core.toolkit import Context
 from core.widgets import button, label
 
 from . import logic, texts
+from .rename_ui import pattern_box
 
 
 @dataclass
@@ -21,6 +22,7 @@ class ExportChoice:
     tracks: list
     cover: bytes | None
     explicit: bool
+    names: str = ''             # name the files from their tags: a pattern of ``rename.PATTERNS``
 
 
 def track_text(track: logic.Track) -> str:
@@ -34,7 +36,8 @@ class _FactsRelay(QObject):
 
 
 class ExportDialog(QDialog):
-    def __init__(self, parent, ctx: Context, target: logic.ExportTarget, tracks: list, *, explicit: bool = False):
+    def __init__(self, parent, ctx: Context, target: logic.ExportTarget, tracks: list, *, explicit: bool = False,
+                 names: str = '', pattern: str = ''):
         super().__init__(parent)
         self.ctx = ctx
         self.target = target
@@ -93,6 +96,19 @@ class ExportDialog(QDialog):
         self.explicit.setToolTip(texts.EXPLICIT_TIPS[target.key])
         layout.addWidget(self.explicit)
         layout.addWidget(label(texts.EXPLICIT_TIPS[target.key], 'dim', wrap=True))
+
+        naming = QHBoxLayout()
+        naming.setSpacing(8)
+        self.name_files = QCheckBox(texts.NAME_FROM_TAGS)
+        self.name_files.setToolTip(texts.NAME_FROM_TAGS_TIP)
+        self.name_files.setChecked(bool(names))
+        self.pattern = pattern_box(names or pattern)
+        self.pattern.setEnabled(bool(names))
+        self.name_files.toggled.connect(self.pattern.setEnabled)
+        naming.addWidget(self.name_files)
+        naming.addWidget(self.pattern)
+        naming.addStretch(1)
+        layout.addLayout(naming)
 
         # Before anything is written: which files keep their audio as it is, and which tags are not carried over.
         self.preview = label(texts.CHECKING_FILES, 'dim', wrap=True)
@@ -174,4 +190,4 @@ class ExportDialog(QDialog):
 
     def choice(self) -> ExportChoice:
         return ExportChoice(self.name.text().strip(), self.selected_tracks(), self.cover_picker.cover,
-                            self.explicit.isChecked())
+                            self.explicit.isChecked(), self.pattern.currentData() if self.name_files.isChecked() else '')

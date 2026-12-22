@@ -26,7 +26,7 @@ from core.folders import natural_key
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
 
-from . import texts
+from . import rename, texts
 
 NUMBER_MAX = 65535        # the largest track or disc number an .m4a file can hold
 KEEP_TEXT = '<keep>'      # shown when selected tracks have different values; leaves each one's value alone
@@ -699,13 +699,15 @@ class PreparedCovers:
 
 def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                  cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext,
-                 folder: Path | None = None, album: str = '', covers: PreparedCovers | None = None) -> Exported:
+                 folder: Path | None = None, album: str = '', covers: PreparedCovers | None = None,
+                 name: str = '') -> Exported:
     """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
     using its current (possibly unsaved) tags and cover.
 
     folder: where the file goes (default: the target's export folder).
     album:  album name for a track whose Album tag is empty (a filled-in Album tag is kept).
-    covers: the batch's covers already prepared (``export_many`` shares one between its tracks)."""
+    covers: the batch's covers already prepared (``export_many`` shares one between its tracks).
+    name:   the finished file's name (default: the song's own, with the target's extension)."""
     source = track.path.resolve()
     result = Exported(source)
     info = media.probe(source, cancel=cancel)
@@ -801,7 +803,7 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
             raise Cancelled()
         with publish():
             result.path = guard.finalize(output, folder or guard.folder(target.subfolder),
-                                         f'{source.stem}.{target.extension}', source=source, kind=target.kind,
+                                         name or f'{source.stem}.{target.extension}', source=source, kind=target.kind,
                                          cancel=cancel)
     progress(100.0)
     return result
@@ -849,10 +851,17 @@ def default_export_name(tracks: list[Track]) -> str:
     return ''
 
 
+def export_name(track: Track, target: ExportTarget, pattern: str = '', folder: Path = Path()) -> str:
+    """The exported file's name: from the tags (``pattern``) where they are filled in, else the song's own."""
+    suffix = f'.{target.extension}'
+    named = rename.file_name(track.current, pattern, suffix, folder) if pattern else ''
+    return named or safety.safe_filename(track.path.resolve().stem + suffix)
+
+
 def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                 cancel=None, log=lambda line: None, report=lambda done, total, name: None,
                 progress=lambda p: None, workers: int | None = None, folder_name: str | None = None,
-                album: str = '', cover: bytes | None = None) -> tuple[list[Exported], Path]:
+                album: str = '', cover: bytes | None = None, names: str = '') -> tuple[list[Exported], Path]:
     """Export several tracks, several at a time (one failure doesn't stop the rest), and save a report.
 
     Results keep the order of ``tracks``. After Cancel, files already finished are kept and
@@ -862,6 +871,8 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
                  ("Name (1)" if the name is taken). It is removed again if nothing could be exported.
     album:       album name for tracks whose Album tag is empty.
     cover:       image embedded in every exported file instead of each track's own cover.
+    names:       a pattern of ``rename.PATTERNS``: files are named from their tags ('' = as the songs' own files; so
+                 is a song without the tags the pattern needs).
     """
     proc.exe('ffmpeg')
     proc.exe('ffprobe')
@@ -872,7 +883,8 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
     total = len(tracks)
     meter = parallel.Progress(total, progress)
     folder = guard.new_folder(target.subfolder, folder_name.strip()) if folder_name is not None else None
-    order = parallel.NameOrder(safety.safe_filename(f'{t.path.resolve().stem}.{target.extension}') for t in tracks)
+    file_names = [export_name(t, target, names, folder or guard.root / target.subfolder) for t in tracks]
+    order = parallel.NameOrder(file_names)
     covers = PreparedCovers()
 
     def one(number, track):
@@ -882,7 +894,8 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
             report(number, total, track.path.name)
             return export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
                                 progress=lambda p, n=number: meter.set(n, p),
-                                publish=lambda: order.turn(number), folder=folder, album=album, covers=covers)
+                                publish=lambda: order.turn(number), folder=folder, album=album, covers=covers,
+                                name=file_names[number])
         finally:
             order.finish(number)
 

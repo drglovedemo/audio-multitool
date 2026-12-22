@@ -159,6 +159,23 @@ MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('L
          ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
 
 
+def library_rename(window, temp):
+    """The Rename files… window: new names, one taken, an original, one without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library import rename
+    from tools.library.rename_ui import RenameDialog
+    tab = _library(window, temp)
+    songs = list(tab.model.tracks)
+    seen = rename.Look({rename.key_of(song.path): {} for song in songs[1:]},
+                       {rename.key_of(song.path.parent): set() for song in songs}, set())
+    rename.look = lambda _paths, _guard: seen           # (the pictures' songs are on no list)
+    dialog = RenameDialog(tab, tab.ctx, songs, 'track_artist_title')
+    dialog._looked(seen)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
 def library_find(window, temp):
     """Some songs hidden by Find: the counts and the buttons say so."""
     tab = library_edits(window, temp) or window.tool_widgets['library']
@@ -389,6 +406,7 @@ SCENES = {
     'library-saving': library_saving,
     'library-recovery': library_recovery,
     'library-tidy': library_tidy,
+    'library-rename': library_rename,
     'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,

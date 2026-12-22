@@ -130,7 +130,7 @@ class FakeExportDialog:
     keep = None             # a test can untick tracks: only those for which keep(track) is true are exported
     unsaved_when_shown = []
 
-    def __init__(self, parent, ctx, target, tracks, *, explicit=False):
+    def __init__(self, parent, ctx, target, tracks, *, explicit=False, **_naming):
         FakeExportDialog.shown.append((target, list(tracks), explicit))
         FakeExportDialog.unsaved_when_shown = [t.changed for t in tracks]
         self.tracks = [t for t in tracks if FakeExportDialog.keep is None or FakeExportDialog.keep(t)]
