@@ -19,29 +19,38 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageR
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
                                QSlider, QVBoxLayout, QWidget)
 
-from core import icons, media, motion, startlog, tags, theme
+from core import icons, media, motion, playlist, startlog, system, tags, theme
+from core import texts as core_texts
 from core.folders import folder_title, natural_key
+from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
-from core.widgets import EmptyHint, add_shortcut, button, label, page, set_icon, set_role, shortcut_text
+from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
+                          shortcut_text, show_file)
 
-from . import logic, look
+from . import logic, look, mediakeys
 from . import mini_texts, texts
 from . import mini_texts as T
 from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
-from .eq_ui import EqPanel
+from .eq_ui import EqPanel, name_dialog
+from .find import KEYS as FIND_KEYS, FindBox
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
+from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
+from .reopen import LastList
+from .sleep import SleepTimer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
+LONG_STATUS = 80                    # characters: a longer message is also in the status line's tooltip
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
+MUTE_KEYS = 'Meta+M' if system.IS_MAC else 'Ctrl+M'     # ⌃M on a Mac, where ⌘M is for minimizing windows
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
 COVER_LIMIT = 1024                  # px: covers are kept at most this big, or the biggest screen's height if larger
@@ -109,6 +118,7 @@ class PlayerTab(QWidget):
     # the position in seconds. full_window_wanted: its "full window" button; the window shows itself and this page.
     shown = Signal()
     position_shown = Signal(float)
+    silence_shown = Signal()                    # ``silent`` may have changed: the compact views' speaker follows
     full_window_wanted = Signal()
     @property
     def mini_player_text(self) -> str:
@@ -130,6 +140,7 @@ class PlayerTab(QWidget):
         self._ahead_token = 0               # its number: one more each time the engine is told
         self._stale_token = 0               # an answer about this number or a lower one is about an earlier song
         self._asked: float | None = None    # the place last asked for (a start or a seek), until the engine is there
+        self._held: float | None = None     # the current song waits here, paused, without being loaded (see _hold)
         self._folder_rows = []
         self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
         self._marked = None                 # the song whose row shows the play marks (see _mark_playing)
@@ -145,6 +156,8 @@ class PlayerTab(QWidget):
         self._eq_timer.setSingleShot(True)
         self._eq_timer.setInterval(400)
         self._eq_timer.timeout.connect(self._save_eq)
+        self.last_list = LastList(self)
+        self.media_keys = None              # mediakeys.MediaKeys once the window is up (Windows only)
         self.relay = _Relay()
         self.relay.cover.connect(self._show_cover)
         saved = logic.options()
@@ -160,13 +173,11 @@ class PlayerTab(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
         layout.setSpacing(12)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
-        top = QHBoxLayout(self.add_row)
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(8)
+        top = FlowRow(self.add_row)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -176,7 +187,12 @@ class PlayerTab(QWidget):
         top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
         top.addWidget(self.clear_button)
-        top.addStretch()
+        self.more_button = button('', self._show_more, 'icon', texts.MORE_TIP)     # what is not needed every day
+        set_icon(self.more_button, 'more')
+        self.more_button.setAccessibleName(texts.MORE)
+        self.more_menu = QMenu(self)
+        top.addWidget(self.more_button)
+        top.add_stretch()
         layout.addWidget(self.add_row)
 
         # now playing
@@ -257,7 +273,7 @@ class PlayerTab(QWidget):
         transport.addLayout(volume, 1)
         # the Player's own sound output (v.8.8.0). v.8.8.1: a quiet key with the speaker and the output's name
         # ("Windows default", "Speakers"), at the right end of the equalizer row under the volume, so it is found
-        self.output_button = button('', self._show_outputs, 'ghost', icon='speaker')
+        self.output_button = button('', self._show_outputs, 'ghost', icon='output')
         self._output_choice = logic.output_choice()     # (id, name), or None: the system default
         self._outputs = None                            # [(id, name)] once the sound thread has listed them
         self.outputs_menu = None
@@ -269,6 +285,13 @@ class PlayerTab(QWidget):
         self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
+        self.muted = False                              # not kept when the app closes
+        self._audible = saved['volume'] or logic.DEFAULTS['volume']      # what the speaker brings back from 0
+        self.mute_button = button('', self.toggle_mute, 'icon')
+        self._show_mute()
+        # Ctrl+M: a plain M belongs to the list, where typing letters goes to a song
+        add_shortcut(self, MUTE_KEYS, self.toggle_mute, what=f'{texts.MUTE} / {texts.UNMUTE}')
+        volume.addWidget(self.mute_button)
         volume.addWidget(self.volume_slider)
         layout.addLayout(transport)
 
@@ -321,14 +344,37 @@ class PlayerTab(QWidget):
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, texts.EMPTY_HINT)
         layout.addWidget(self.table, 1)
+        self.finder = FindBox(self)
+        top.addWidget(self.finder)
+        add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
+        self.list_menu = ListMenu(self)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.list_menu.show)
+        for keys, step, what in ((UP_KEYS, -1, texts.MENU_UP), (DOWN_KEYS, 1, texts.MENU_DOWN)):
+            add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
+                Qt.ShortcutContext.WidgetShortcut)
 
+        foot = QHBoxLayout()                        # the message, and at most one thing to do about it (Undo)
+        foot.setSpacing(8)
         self.status = label('', 'dim')
-        layout.addWidget(self.status)
+        self.status.setMinimumHeight(look.INLINE_HEIGHT)    # the line keeps its height when the button comes and goes
+        self.status.setMinimumWidth(1)              # a long message is cut off (whole in its tooltip), never the page wider
+        foot.addWidget(self.status)
+        self.status_button = button('', self._do_status_action, 'ghost')
+        self.status_button.setProperty('inline', True)
+        foot.addWidget(self.status_button)
+        foot.addStretch()
+        self.sleep = SleepTimer(self)
+        foot.addWidget(self.sleep.button)
+        self.status_button.setVisible(False)
+        self._status_action = None
+        layout.addLayout(foot)
 
         add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
         add_shortcut(self, 'Left', lambda: self.skip(-SKIP_SECONDS), what=T.KEY_BACK.format(seconds=SKIP_SECONDS))
         add_shortcut(self, 'Right', lambda: self.skip(SKIP_SECONDS), what=T.KEY_FORWARD.format(seconds=SKIP_SECONDS))
         add_shortcut(self, 'Delete', self.remove_selected, what=texts.REMOVE_TIP)
+        add_shortcut(self, UNDO_KEYS, self.list_menu.undo, what=texts.UNDO_WHAT)
 
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
@@ -358,16 +404,48 @@ class PlayerTab(QWidget):
         widget.setIcon(icon(name, theme.DIM, look.ICON))
         return widget
 
-    def _say(self, text: str, error: bool = False):
+    def _say(self, text: str, error: bool = False, action=None):
+        """The status line. ``action``: (words, what to do), a small button beside the message."""
         self.status.setText(text)
+        self.status.setToolTip(text if len(text) > LONG_STATUS else '')
         set_role(self.status, 'error' if error else 'dim')
+        self._status_action = action
+        if action is not None:
+            self.status_button.setText(action[0])
+            self.status_button.setAccessibleName(action[0])
+        self.status_button.setVisible(action is not None)
+
+    def _do_status_action(self):
+        if self._status_action is not None:
+            self._status_action[1]()
+
+    def _show_more(self):
+        self._fill_more_menu()
+        self.more_menu.popup(self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
+
+    def _fill_more_menu(self):
+        menu, undos = self.more_menu, self.list_menu.undos
+        menu.clear()
+        find = menu.addAction(f'{texts.FIND}\t{shortcut_text(FIND_KEYS)}')
+        find.triggered.connect(lambda: self.finder.open())
+        save = menu.addAction(texts.SAVE_LIST)
+        save.setEnabled(bool(len(self.queue)))
+        save.triggered.connect(lambda: self.ask_playlist_name())
+        menu.addMenu(self.sleep.menu)
+        menu.addSeparator()
+        undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
+                              + f'\t{shortcut_text(UNDO_KEYS)}')
+        undo.setEnabled(bool(undos))
+        undo.triggered.connect(lambda: self.list_menu.undo())
+        if self.last_list.can_bring_back():
+            menu.addAction(texts.BRING_BACK).triggered.connect(lambda: self.last_list.bring_back())
 
     # ----- adding songs -----
     def accept_files(self, paths):
         self.load(paths)
 
     def add_files(self):
-        extensions = ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS))
+        extensions = ' '.join('*' + e for e in sorted(media.MEDIA_EXTENSIONS | playlist.SUFFIXES))
         files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_SONGS_TITLE, '',
                                                 texts.MEDIA_FILTER.format(extensions=extensions))
         if files:
@@ -387,6 +465,7 @@ class PlayerTab(QWidget):
         """Songs the computer asked the app to open (Explorer/Finder; through the window, V5.1). The first plays at once
         and the rest queue after it. ``more``: the rest of the same selection, arriving late (V5.3): they join that
         selection's songs in name order and never interrupt the one playing."""
+        self.last_list.opened()
         self._open_requests.append((paths, more))
         if len(self._open_requests) == 1:
             self._read_next_open()
@@ -434,6 +513,8 @@ class PlayerTab(QWidget):
             return
         tracks, notes = found
         before = self.queue.tracks
+        if tracks and not opened:
+            self.last_list.added()
         listed = None
         if opened and tracks:                   # songs opened from Explorer/Finder that are already in the list are
             tracks, listed = self._skip_listed(tracks)  # not added again; the first of them plays (v.8.7.2)
@@ -471,6 +552,49 @@ class PlayerTab(QWidget):
             self._say(texts.NOTHING_FOUND.format(notes='; '.join(notes[:3])), error=True)
         logic.remember_folders(track.folder for track in tracks if track.folder is not None)
 
+    # ----- saving the list as a playlist file -----
+    def ask_playlist_name(self):
+        """⋯ → Save the list as a playlist: ask for its name (tests replace this method)."""
+        folders = {track.folder for track in self.queue.tracks}
+        only = folders.pop() if len(folders) == 1 else None
+        name = folder_title(only) if only is not None else core_texts.PLAYLIST_NAME
+        self._name_dialog = name_dialog(self, texts.SAVE_LIST, texts.SAVE_LIST_LABEL, name, texts.SAVE_BUTTON,
+                                        self.save_playlist)
+
+    def save_playlist(self, name: str):
+        """Every song of the list, in its order (also while Find hides some), as a file in "Playlists"."""
+        songs = [(track.path, track.artist, track.title, track.length) for track in self.queue.tracks]
+        guard = self.ctx.guard()
+
+        def saved(path):
+            self._say(texts.LIST_SAVED.format(count=len(songs), name=path.name),
+                      action=(texts.MENU_SHOW.format(manager=file_manager_name()), lambda: show_file(path, self)))
+
+        self.ctx.jobs.submit(texts.JOB_SAVE_LIST, 'Player', lambda _job: playlist.save(guard, name, songs),
+                             on_done=saved, on_failed=lambda error: self._say(str(error), error=True))
+
+    def add_tracks(self, tracks):
+        """Put songs that are already read at the end of the list."""
+        before = self.queue.tracks
+        self.queue.add(tracks)
+        self._show_added(before, tracks)
+
+    def reopen(self, saved):
+        """The list as it was when the app closed (``reopen.LastList``), its song paused where it was. Songs added since
+        the start stay after it, and one that plays already goes on playing."""
+        busy = self.queue.current is not None
+        self.queue.put_first(saved.tracks)
+        if not busy and saved.current is not None:
+            self.queue.select(saved.current)
+            self.queue.finished = saved.finished
+        self._refill()
+        self._spare_memory_checks(saved.tracks)
+        if not busy and saved.current is not None:
+            if saved.finished:
+                self._show_now_playing(self.queue.current)
+            else:
+                self._hold(saved.position)
+
     def _skip_listed(self, opened):
         """Songs opened from Explorer/Finder, less those already in the list (matched by file path, letter case
         ignored on Windows), and the list's entry for the first opened song if it is already there (the first in list
@@ -491,11 +615,20 @@ class PlayerTab(QWidget):
         self._marked, self._marked_groups = self.queue.current, []     # the rows that had the marks are gone
         self._add_rows(self.queue.tracks)
         self._open_folders.intersection_update(group.folder for group in self._folder_rows)
-        for group in self._folder_rows:
-            group.setExpanded(group.folder in self._open_folders)
+        self.restore_open_folders()
+        self.finder.apply()
         self._mark_folders()
         self._update_buttons()
         self._look_ahead()
+
+    def folder_rows(self) -> list:
+        """Every folder row, each before the folder rows inside it."""
+        return list(self._folder_rows)
+
+    def restore_open_folders(self):
+        """The folder rows open and closed as the person left them."""
+        for group in self._folder_rows:
+            group.setExpanded(group.folder in self._open_folders)
 
     def _show_added(self, before, tracks):
         """Show songs just put in the queue (``before``: the list as it was). Songs that went in at the end get rows
@@ -507,6 +640,10 @@ class PlayerTab(QWidget):
             self._append_rows(tracks)
         else:
             self._refill()
+        self._spare_memory_checks(tracks)
+
+    @staticmethod
+    def _spare_memory_checks(tracks):
         if len(tracks) >= BIG_LOAD:
             # Python now and then looks through every object there is for unused ones and holds up the sound thread
             # meanwhile: with 5,000 songs up to 89 ms on a busy PC, and the output holds 40 ms (a tick in the music).
@@ -521,6 +658,7 @@ class PlayerTab(QWidget):
         self._add_rows(tracks)
         for group in self._folder_rows[known:]:
             group.setExpanded(group.folder in self._open_folders)
+        self.finder.apply()
         self._mark_folders()
         self._update_buttons()
         self._look_ahead()
@@ -567,7 +705,7 @@ class PlayerTab(QWidget):
         return group
 
     def _folder_toggled(self, item):
-        if isinstance(item, GroupItem):
+        if isinstance(item, GroupItem) and not self.finder.finding:     # (finding opens folders by itself)
             (self._open_folders.add if item.isExpanded() else self._open_folders.discard)(item.folder)
 
     @staticmethod
@@ -635,10 +773,24 @@ class PlayerTab(QWidget):
         self._marked = self.queue.current
         self._mark_folders(every=True)
 
+    def rows_moved(self):
+        """Rows were moved to other places in the list (``ListMenu``), and the queue has the same new order."""
+        self._folder_rows = folders = list(self.table.groups())
+        for at, group in enumerate(folders):            # grows while it is read: each folder's own folders follow it
+            folders[at + 1:at + 1] = [group.child(i) for i in range(group.childCount())
+                                      if isinstance(group.child(i), GroupItem)]
+        self._tail = self._find_tail()
+        self._look_ahead()
+
+    def selected_tracks(self) -> list:
+        """The selected songs in the order shown (a selected folder counts as all its songs; while finding, only
+        those found)."""
+        return self.finder.shown(self.table.selected_payloads())
+
     def _selected_indexes(self) -> list[int]:
-        """Positions in the queue of the selected songs (a selected folder counts as all its songs)."""
+        """Positions in the queue of the selected songs."""
         position = {id(track): i for i, track in enumerate(self.queue.tracks)}
-        return sorted(position[id(track)] for track in self.table.selected_payloads())
+        return sorted(position[id(track)] for track in self.selected_tracks())
 
     def _double_clicked(self, item, _column=0):
         if not isinstance(item, GroupItem):             # a folder row opens and closes
@@ -660,6 +812,8 @@ class PlayerTab(QWidget):
         gone = [tracks[row] for row in rows]
         folders = any(isinstance(item, GroupItem) for item in self.table.selectedItems())
         neighbour = self._neighbour(gone)
+        current = self.queue.current
+        self.list_menu.remember(tracks, gone, current if any(track is current for track in gone) else None)
         stopped = self.queue.remove(rows)
         if stopped:                         # the playing song went: stop and show nothing (as before)
             self._stop()
@@ -668,12 +822,13 @@ class PlayerTab(QWidget):
             self._select_song(neighbour, folder_too=folders)
         if stopped:
             self._show_now_playing(None)    # another song went: the playing one keeps its title, cover and place
+        self._say(texts.REMOVED.format(count=len(gone)), action=self.list_menu.undo_action())
 
     def _neighbour(self, gone):
         """The song to select once ``gone`` are removed: the next one in the same folder row, else the one before
         there, else the next or the one before anywhere. None when no song is left."""
         doomed = {id(track) for track in gone}
-        songs = self.table.songs()
+        songs = [song for song in self.table.songs() if not song.isHidden()]
         last = max(i for i, song in enumerate(songs) if id(song.payload) in doomed)
         folder = songs[last].parent()
         after = [song for song in songs[last + 1:] if id(song.payload) not in doomed]
@@ -711,6 +866,7 @@ class PlayerTab(QWidget):
         self._marked_groups = [group for group in self._marked_groups if group.song_count]
         self._marked = self.queue.current
         self._open_folders.intersection_update(group.folder for group in self._folder_rows)
+        self.finder.apply()
         self._mark_folders()
         self._tail = self._find_tail()
         self._update_buttons()
@@ -747,12 +903,16 @@ class PlayerTab(QWidget):
         return tracks[-1].folder, {group.folder: group for group in self._folder_rows[start:]}, {}
 
     def clear_list(self):
+        gone = self.queue.tracks
+        if gone:
+            self.list_menu.remember(gone, gone, self.queue.current)
+        self.last_list.own = False
         self._stop()
         self.queue.clear()
         self._open_folders.clear()
         self._refill()
         self._show_now_playing(None)
-        self._say('')
+        self._say(texts.REMOVED.format(count=len(gone)) if gone else '', action=self.list_menu.undo_action() if gone else None)
 
     # ----- playing -----
     def warm_up(self):
@@ -763,6 +923,18 @@ class PlayerTab(QWidget):
         audio = self._ensure_output()
         if self.eq_panel.on():
             audio.preload_eq()
+        self.last_list.start()
+        if mediakeys.available():
+            self.media_keys = mediakeys.MediaKeys(self)
+
+    @property
+    def waiting(self) -> bool:
+        """The current song is only shown, paused, and was not loaded yet (see ``_hold``)."""
+        return self._held is not None
+
+    def hot_key(self, number: int) -> bool:
+        """The window got a media key from Windows. True when it was one of the Player's."""
+        return self.media_keys is not None and self.media_keys.pressed(number)
 
     def _ensure_output(self):
         """The sound engine, created by ``warm_up`` or on the first Play (it loads Qt Multimedia, so not before the
@@ -781,7 +953,7 @@ class PlayerTab(QWidget):
             if self._output_choice is not None:
                 self.audio.set_output(*self._output_choice)     # before the first Play: commands keep their order
             self.audio.list_outputs()                           # on the sound thread; the menu uses the answer
-            self.audio.set_volume(self.volume_slider.value() / 100)
+            self.send_volume()
             self._send_eq()
             QApplication.instance().aboutToQuit.connect(self.shutdown)
         return self.audio
@@ -816,11 +988,31 @@ class PlayerTab(QWidget):
         track = self.queue.current
         if track is None:
             return
+        self._held = None
         audio = self._ensure_output()
         audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
         audio.play(track.path, start)
         self._show_started(start)
         self._asked = start
+
+    def _hold(self, position: float = 0.0):
+        """Show the queue's current song paused at ``position`` seconds without loading it: Play starts it there
+        (v.8.10.0). The sound output stays closed, so headphones are not woken by a list that only came back."""
+        track = self.queue.current
+        self._held = self._inside(track, position)
+        self._asked = None
+        self.state = 'paused'
+        self.levels.set_playing(False)
+        self._show_now_playing(track)
+        self._position_changed(self._held)
+        self._mark_playing()
+
+    @staticmethod
+    def _inside(track, seconds: float) -> float:
+        """A place in the song at least half a second before its end."""
+        if track.length:
+            seconds = min(seconds, max(0.0, track.length - 0.5))
+        return max(0.0, float(seconds))
 
     def _show_started(self, start: float = 0.0):
         """The queue's current song has begun: show it, and tell the engine what comes after it."""
@@ -835,9 +1027,10 @@ class PlayerTab(QWidget):
     def _look_ahead(self):
         """Tell the engine which song follows the one playing, so it can join them without a gap (v.8.10.0). Called
         after everything that may change that: another song, the list, shuffle, repeat."""
+        self.last_list.changed()
         if self.audio is None:
             return
-        track = self.queue.upcoming()
+        track = None if self.sleep.after_song else self.queue.upcoming()
         if track is not self._ahead:
             self._ahead = track
             self._ahead_token += 1
@@ -847,7 +1040,10 @@ class PlayerTab(QWidget):
         if not len(self.queue):
             self._say(texts.NO_SONGS)
             return
-        if self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
+        if self._held is not None:
+            self._failures = 0
+            self._start(self._held)
+        elif self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
             self.audio.pause()
         elif self.state == 'paused':
             self.audio.resume()
@@ -877,35 +1073,49 @@ class PlayerTab(QWidget):
         track = self.queue.current
         if track is None or self.state not in ('playing', 'paused'):
             return
-        if track.length:
-            seconds = min(seconds, max(0.0, track.length - 0.5))
-        self._asked = seconds = max(0.0, float(seconds))
-        self.audio.seek(seconds)
+        seconds = self._inside(track, seconds)
+        if self._held is not None:
+            self._held = seconds
+        else:
+            self._asked = seconds
+            self.audio.seek(seconds)
         self._position_changed(seconds)
 
     def skip(self, seconds: float):
-        if self.audio is not None and self.state in ('playing', 'paused'):
+        if self.state in ('playing', 'paused'):
             self.seek(self._place() + seconds)
 
     def _place(self) -> float:
         """Where the song is: the place just asked for while the engine is still on its way there, so quick presses of
         an arrow key add up (v.8.10.0)."""
+        if self._held is not None:
+            return self._held
         if self._asked is not None:
             return self._asked
         return self.audio.position if self.audio is not None else 0.0
 
+    def place_to_remember(self) -> float:
+        """Where the current song goes on at the next start."""
+        return self._place() if self.state != 'stopped' else 0.0
+
     def _stop(self):
         self._ahead, self._stale_token = None, self._ahead_token
         self._asked = None
-        if self.audio is not None:
+        if self._held is not None:              # the engine never had this song: it has no news to send
+            self._held, self.state = None, 'stopped'
+        elif self.audio is not None:
             self.audio.stop()
         self._position_changed(0.0)
 
     # ----- what the engine tells us -----
     def _state_changed(self, state: str):
+        if self._held is not None:
+            return                              # late news about the song before
         self.state = state
         if state == 'stopped':
             self._asked = None
+        elif state == 'paused':
+            self.last_list.changed()            # the place in the song
         self.levels.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
@@ -992,6 +1202,8 @@ class PlayerTab(QWidget):
     def _engine_position(self, seconds: float):
         """The engine says how far the song has got. After a start or a seek, places it sent before it got there are
         left out (the bar jumped back for a moment); it always reports the place asked for once it is there."""
+        if self._held is not None:
+            return
         if self._asked is not None:
             if abs(seconds - self._asked) > 1e-6:
                 return
@@ -1010,13 +1222,22 @@ class PlayerTab(QWidget):
 
     def _song_ended(self, path):
         track = self.queue.current
-        if track is None or path != track.path:
+        if track is None or path != track.path or self._held is not None:
             return                              # an older song's end, arriving just after Next was pressed
         self._failures = 0                      # a song played right to its end: the run of failures is over
+        rest = self.sleep.song_over()
         if self.queue.song_ended() is None:
             self._list_over()
-            return
-        self._start()
+        elif rest:
+            self._rest()
+        else:
+            self._start()
+
+    def _rest(self):
+        """The sleep timer: the song is over and the next one waits, paused at its start."""
+        self._stop()
+        self._hold()
+        self._say(texts.SLEEP_PAUSED)
 
     def _list_over(self):
         self._position_changed(0.0)
@@ -1026,13 +1247,16 @@ class PlayerTab(QWidget):
     def _song_joined(self, token: int):
         """A song ended and the engine went straight on to the one it was told (``_look_ahead``). If something else
         should play by now (the list, shuffle or repeat changed in its last 40 ms), that starts instead."""
-        if token <= self._stale_token:
+        if token <= self._stale_token or self._held is not None:
             return                              # Next, a pick or Stop came just before
         told = self._ahead if token == self._ahead_token else None
         self._failures = 0
+        rest = self.sleep.song_over()           # (chosen in those last 40 ms)
         if self.queue.song_ended() is None:
             self._stop()
             self._list_over()
+        elif rest:
+            self._rest()
         elif self.queue.current is told:
             self._show_started()
         else:
@@ -1043,7 +1267,7 @@ class PlayerTab(QWidget):
         self._say(message, error=True)
         self.ctx.log(f'Player: {message}')
         track = self.queue.current
-        if track is None or not message.startswith(f'“{track.path.name}”'):
+        if track is None or self._held is not None or not message.startswith(f'“{track.path.name}”'):
             return                              # the sound output or ffmpeg is the problem (skipping would not help),
                                                 # or an older song's error arriving just after Next was pressed
         track.problem = message
@@ -1118,6 +1342,8 @@ class PlayerTab(QWidget):
         return self._cover_image
 
     def _update_buttons(self):
+        if self.media_keys is not None:
+            self.media_keys.update()
         playing = self.state in ('playing', 'connecting')
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
@@ -1152,6 +1378,10 @@ class PlayerTab(QWidget):
             widget.style().polish(widget)
 
     # ----- the big "now playing" view -----
+    def set_list_view(self):
+        if self.big_view:
+            self.set_big_view(False)
+
     def toggle_big_view(self):
         self.set_big_view(not self.big_view)
 
@@ -1215,9 +1445,37 @@ class PlayerTab(QWidget):
         self._look_ahead()
 
     def _volume_changed(self, value: int):
-        if self.audio is not None:
-            self.audio.set_volume(value / 100)
+        self.muted = False                      # moving the slider is asking for sound
+        self._audible = value or self._audible
+        self.send_volume()
+        self._show_mute()
         self._volume_timer.start()              # saved a moment after the slider stops moving
+
+    def send_volume(self):
+        """Tell the engine how loud to play: the slider, softer while the sleep timer ends, nothing while muted."""
+        if self.audio is not None:
+            self.audio.set_volume(0.0 if self.muted else self.volume_slider.value() / 100 * self.sleep.factor)
+
+    def toggle_mute(self):
+        """The speaker beside the volume: no sound, and back. The slider and the saved volume stay as they are; at 0 it
+        brings back the last volume that could be heard."""
+        if not self.volume_slider.value():
+            self.volume_slider.setValue(self._audible)
+            return
+        self.muted = not self.muted
+        self.send_volume()
+        self._show_mute()
+
+    @property
+    def silent(self) -> bool:
+        return self.muted or not self.volume_slider.value()
+
+    def _show_mute(self):
+        words = texts.UNMUTE if self.silent else texts.MUTE
+        set_icon(self.mute_button, 'speaker_off' if self.silent else 'speaker')
+        self.mute_button.setAccessibleName(words)
+        self.mute_button.setToolTip(words + '\n' + T.SHORTCUT.format(keys=shortcut_text(MUTE_KEYS)))
+        self.silence_shown.emit()
 
     def _save_volume(self):
         logic.save_options(volume=self.volume_slider.value())
@@ -1238,13 +1496,16 @@ class PlayerTab(QWidget):
 
     # ----- other tools -----
     def edit_tags(self):
-        track = self.queue.current
-        if track is None:
+        if self.queue.current is not None:
+            self.send_to_library([self.queue.current])
+
+    def send_to_library(self, tracks):
+        """Open these songs in Library & Tags."""
+        there = [track.path for track in tracks if track.path.is_file()]
+        if not there:
+            self._say(texts.FILE_GONE.format(name=tracks[0].path.name), error=True)
             return
-        if not Path(track.path).is_file():
-            self._say(texts.FILE_GONE.format(name=track.path.name), error=True)
-            return
-        refusal = self.ctx.bus.send('library', [track.path])
+        refusal = self.ctx.bus.send('library', there)
         if refusal:
             self._say(refusal, error=True)
 
@@ -1278,6 +1539,11 @@ class PlayerTab(QWidget):
         self._eq_timer.stop()
         self._save_volume()
         self._save_eq()
+        self.last_list.close()
+        self.sleep.close()
+        if self.media_keys is not None:
+            self.media_keys.close()
+            self.media_keys = None
         if self.mini is not None:                   # a window of its own: it would outlive the main window
             self.mini.close()
             self.mini.deleteLater()

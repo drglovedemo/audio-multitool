@@ -263,7 +263,9 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    (`app/update/panel.UpdatesBox`, a `SettingRow`): version and status as notes, Check for updates; release notes and
    Update / Cancel, progress, Restart now, Open the releases page under the row. The source version shows only "updated
    with git". `show_updates()` scrolls to it (the bottom bar's note). *Files at once* (`parallel_files`, 0 = Automatic).
-   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Animations* (V5.2,
+   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
+   `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
+   `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
@@ -498,7 +500,7 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 
 ### `core/safety.py`
 - Output subfolders: `Downloads`, `Videos`, `Tagged`, `Converted`, `Apple Export`,
-  `Spotify Export`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
+  `Spotify Export`, `Playlists`, `Edited`, `Reports`, `Artwork`, `Albums`. (`Edited` is defined but unused;
   export reports go into the export's own folder; `Reports` holds BPM & Key CSV lists.)
 - `safe_filename(name)`: valid Windows file name (bad characters, reserved names like `CON`,
   trailing dots/spaces, length). Valid names are returned unchanged.
@@ -598,6 +600,14 @@ signals are off from then on, so no late answer opens a box). v.8.10.0: once eve
 and `result` are dropped (read `job.result` in the handler, not later), and only the newest `KEPT_JOBS` (200) finished
 jobs stay in the list (`removed` tells Activity). V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
+
+### `core/playlist.py` (v.8.10.0)
+Playlist files, no Qt, for any page with a list of songs. `read(path)` → `Found(files, missing, web)` + `notes(name)`: `.m3u8` /
+`.m3u`, relative or full paths, `file://`, UTF-8 (with or without a BOM), UTF-16, else the computer's old letter set; accents
+in two parts and `%20` are tried when the name as written is not there. Web addresses and network folders on a server
+outside the home network (a name with a dot, a public number) are counted and **never looked up**: Windows would send
+that server the sign-in name. `save(guard, name, songs)` writes `Playlists\<name>.m3u8` through `OutputGuard` (full paths,
+UTF-8, LF, "name (1)" when taken).
 
 ### `core/parallel.py`
 - `auto_files()` = half the CPU threads, 2–8. `file_workers()` / `download_workers()` read

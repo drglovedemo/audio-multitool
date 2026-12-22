@@ -741,7 +741,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
 - **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
-  headphones for gaming):** the speaker by the volume opens a menu: "Follow the Windows default" (macOS on a Mac) and every
+  headphones for gaming):** the key with the output's name (icon `output`) at the end of the equalizer row opens a menu: "Follow the Windows default" (macOS on a Mac) and every
   output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
   `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
   connected stays in the menu, ticked, as "<name> (not connected)". Choosing posts `output(id, name)`; the page remembers it
@@ -782,9 +782,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
-Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯** (and the Find box while it is open);
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume slider on the right: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three amber level marks beside its title (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them in the title cell's icon room, `LevelClock` moves them while playing and the
 list shows, with motion on; still otherwise); its folder row shows the play mark. A song that failed is red with
@@ -845,7 +845,54 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
-  sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+  sound plays. The same file may be added twice. Songs are added at the end.
+- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; owner's switch in Settings → App, on; before, on purpose
+  not, because of slow starts and moved files):** `warm_up()` (the window is up) reads `player-list.json` (next to settings.json: per song path, title,
+  artist, album, length, cover, folder; then the current song, place, `finished`, `own`) on a thread and `reopen()` shows it.
+  No song file is opened or checked: one on a drive that is not there stays and says so when played. The song is **held**
+  (`_hold`, `_held`): shown as paused at its place while the engine has nothing and the output stays closed; Play starts it
+  there, seeking moves `_held`, and late news from the engine is ignored meanwhile. Saved 2 s after a change
+  (`_look_ahead` and a pause call `LastList.changed`) on a thread, atomically, and in `shutdown`; never before the old list was
+  read. An empty list has no file; a damaged file is ignored with a note.
+  **Started by songs from Explorer/Finder** (`open_files` before the list is back): they play alone and the file stays as it is
+  (`aside`); `bring_back()` adds the old songs after them. When the owner adds songs of his own, the old file becomes
+  `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
+  Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
+- **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
+  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Show in Explorer/Finder, Remove; shown with `popup()`, never
+  `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
+  moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
+  its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move
+  that joins two parts of a folder is redrawn. **Undo** (**Ctrl+Z**, the button beside the message, the ⋯ menu; last 20): Remove
+  and Clear `remember()` the list as it was and `Queue.put_back` puts the songs after the neighbours still there; if the
+  current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
+  one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
+  needed every day.
+- **Find (v.8.10.0; `find.py`, `FindBox`):** **Ctrl+F** or ⋯ shows a box on the add row (Esc or ✕ closes it; Enter plays the
+  first match, Down goes to the songs). Every word must be in the title, artist, album or file name (`PlayerTrack.find_text`,
+  `logic.folded`: no accents, capitals, or curly quotes). It only hides rows, never the queue: `apply()` runs again after rows
+  are added, taken or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
+  `selected_tracks()` leaves hidden songs out, so Remove on a folder row takes only what is shown; moving is off while
+  finding. ~70-150 ms per letter at 5,000 songs, the first one ~250 ms.
+- **Playlist files (v.8.10.0; `core/playlist.py`):** `logic.load_many` takes `.m3u8` / `.m3u` like files (Add files, drop, Open
+  with), in their order, a repeated song twice; what is missing or a web address is counted in the "Not added" note. A
+  playlist inside an added folder is left alone (its songs are there already). ⋯ → *Save the list as a playlist…* asks for a
+  name and saves the whole list (also what Find hides) in a job into `Playlists`; the message offers *Show in Explorer*. The
+  app does not register itself for playlist files with Windows or the Mac.
+- **Media keys (v.8.10.0, Windows only; `mediakeys.py`):** Play/Pause, Next and Previous through `RegisterHotKey` on the main
+  window. `warm_up()` makes `MediaKeys` only in a real Windows window (`available()`), so tests and pictures never take the
+  owner's keys; tests use a fake. `_update_buttons` calls `update()`: the keys are held while a song plays or is paused, not
+  for a list that only came back, and given back on stop, switch off and close. `WM_HOTKEY` → `titlebar.native_event` →
+  `MainWindow.hot_key` → the page's `hot_key` → a moment later the same slots as the buttons. A key another program has is
+  only logged. Not covered: buttons on Bluetooth headphones (they go through Windows' own media session).
+- **Sleep timer (v.8.10.0; `sleep.py`, `SleepTimer`; ⋯ → *Sleep timer*):** 15 / 30 / 45 / 60 minutes, or after this song. What is
+  set shows at the right end of the status line (moon icon); a click turns it off. Minutes: the last 20 s get softer, then
+  pause, then the volume is back (the engine takes orders in turn). The fade is `factor` in `send_volume()`, the one place that
+  tells the engine how loud to play; the slider and the saved volume never move. After this song: `_look_ahead` tells the
+  engine that nothing follows, and `_song_ended` holds the next song paused at its start (`_rest`). Not kept between starts.
+- **Mute (v.8.10.0, VIS-18):** the speaker left of the volume slider, or **Ctrl+M** (⌃M on a Mac; a plain M goes to a song in the
+  list). `send_volume()` sends 0; the slider and the saved volume stay, moving the slider turns the sound on, and at 0 the
+  speaker brings back the last volume heard. The compact views' speaker follows (`silence_shown`). Not kept between starts.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

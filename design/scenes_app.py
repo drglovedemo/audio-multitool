@@ -91,6 +91,13 @@ def settings_top(window, temp):
     _settings(window, ALL_FOUND)
 
 
+def settings_start(window, temp):
+    """The rows about starting, closing and the Player (v.8.10.0)."""
+    page = _settings(window, ALL_FOUND)
+    _settle()
+    page.scroll.ensureWidgetVisible(page.media_keys, 0, 120)
+
+
 def settings_folded(window, temp):
     """Programs and Files created folded out, a few created files in the list."""
     from PySide6.QtWidgets import QTableWidgetItem
@@ -447,6 +454,7 @@ def shortcuts(window, temp):
 
 SCENES = {
     'app-settings-top': settings_top,
+    'app-settings-start': settings_start,
     'app-settings-folded': settings_folded,
     'app-settings-missing': settings_missing,
     'app-settings-start': settings_start,

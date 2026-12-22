@@ -206,6 +206,22 @@ class BandColumn(QWidget):
         self.box.setAccessibleName(texts.FREQUENCY_NAME.format(name=frequency_name(self.freq)))
 
 
+def name_dialog(parent, title: str, prompt: str, text: str, ok: str, done) -> QInputDialog:
+    """Ask for a name; ``done(name)`` runs only on the ``ok`` button. Opens without waiting."""
+    dialog = QInputDialog(parent)
+    dialog.setWindowTitle(title)
+    dialog.setLabelText(prompt)
+    for words in dialog.findChildren(QLabel):
+        words.setTextFormat(Qt.TextFormat.PlainText)               # a name is shown as typed, never as markup
+    dialog.setTextValue(text)
+    dialog.setOkButtonText(ok)
+    dialog.setCancelButtonText(texts.CANCEL)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    dialog.textValueSelected.connect(done)
+    dialog.open()
+    return dialog
+
+
 class EqPanel(QWidget):
     """The equalizer controls. ``changed(gains, on)`` is emitted for every change made by the user (not for
     ``set_state``); ``gains`` is a list of whole dB values, one per band, low to high (``freqs()`` gives the bands'
@@ -665,19 +681,8 @@ class EqPanel(QWidget):
     def ask_name(self, title: str, prompt: str, text: str, ok: str, done):
         """Ask for a preset's name; ``done(name)`` runs only on Save/Rename. Opens without waiting (tests replace this
         method)."""
-        dialog = QInputDialog(self)
-        dialog.setWindowTitle(title)
-        dialog.setLabelText(prompt)
-        for words in dialog.findChildren(QLabel):
-            words.setTextFormat(Qt.TextFormat.PlainText)           # a name is shown as typed, never as markup
-        dialog.setTextValue(text)
-        dialog.setOkButtonText(ok)
-        dialog.setCancelButtonText(texts.CANCEL)
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.textValueSelected.connect(done)
-        dialog.open()
-        self._name_dialog = dialog
-        return dialog
+        self._name_dialog = name_dialog(self, title, prompt, text, ok, done)
+        return self._name_dialog
 
     def ask_delete(self, name: str, yes):
         """Ask before deleting one of the owner's presets; ``yes()`` runs only if they agree. Opens without waiting

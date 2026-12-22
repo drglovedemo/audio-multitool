@@ -159,6 +159,7 @@ position and length. The first real listening check waits for phase 2.
       30 s / Home), and Enter plays the focused song.
 - [x] Remember volume, shuffle and repeat in the settings section `player`. Do **not** reopen
       the old queue at start-up (nothing slow at start-up, and files may have moved).
+  (Changed in v.8.10.0: the list comes back, paused, read in the background after the window is up; docs/tools.md 8.5.)
 - [x] **Never blocks the window:** all decoding and output on background threads. Closing the
       window stops playback and kills ffmpeg (`closeEvent`, `can_close` not needed).
 - [x] **Start-up stays fast:** `scipy`, `QtMultimedia` and the sound code are imported on the first
