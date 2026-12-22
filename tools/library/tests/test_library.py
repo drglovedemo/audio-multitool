@@ -105,6 +105,29 @@ def test_track_column_sorts_numerically():
     assert [t.path.name for t in sorted(tracks, key=logic.column_key('file'))] == ['a.mp3', 'b.mp3', 'c.mp3']
 
 
+def names(tracks):
+    return [t.path.stem for t in tracks]
+
+
+def test_file_names_sort_with_their_numbers_as_numbers():
+    tracks = [fake(f'{n}.mp3') for n in ('Song 10', 'Song 2', 'song 1', 'x²3')]
+    wanted = ['song 1', 'Song 2', 'Song 10', 'x²3']
+    assert names(logic.sort_by_column(tracks, 'file')) == names(logic.album_order(tracks)) == wanted
+    assert names(logic.sort_by_column(tracks, 'file', True)) == wanted[::-1]
+
+
+def test_songs_without_a_value_come_last_in_both_directions():
+    tracks = [fake('no.mp3'), fake('b.mp3', title='B', track='2'), fake('a.mp3', title='a', track='1')]
+    for column in ('title', 'track'):
+        assert names(logic.sort_by_column(tracks, column)) == ['a', 'b', 'no']
+        assert names(logic.sort_by_column(tracks, column, True)) == ['b', 'a', 'no']
+
+
+def test_sorting_by_track_keeps_the_discs_apart():
+    tracks = [fake(f'{d}{n}.mp3', disc=f'{d}/2', track=f'{n}/12') for n in (1, 2) for d in (2, 1)]
+    assert names(logic.sort_by_column(tracks, 'track')) == ['11', '12', '21', '22']
+
+
 def test_reorder_moves_a_block_and_renumbers_per_album():
     a1, a2, a3 = (fake(f'a{i}.mp3', album='A', track=f'{i}/3') for i in (1, 2, 3))
     b1, b2 = fake('b1.mp3', album='B', track='1'), fake('b2.mp3', album='B', track='2')

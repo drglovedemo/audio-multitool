@@ -22,6 +22,7 @@ from pathlib import Path
 
 from core import encode, media, parallel, proc, safety, tags
 from core.errors import Cancelled, ConversionError, MultitoolError, ProcessFailed, TagError
+from core.folders import natural_key
 from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
 
@@ -147,22 +148,36 @@ def album_key(track: Track) -> tuple:
 
 def album_order(tracks: list[Track]) -> list[Track]:
     """Album artist, album, disc, track number, path: how a folder of albums is shown after loading."""
-    return sorted(tracks, key=lambda t: (*album_key(t), track_order(t), str(t.path).casefold()))
+    return sorted(tracks, key=lambda t: (*album_key(t), track_order(t), natural_key(t.path)))
 
 
 def column_key(column: str):
     """Sort key for a table column ('file', 'format' or a tag field). Numbers sort as numbers."""
-    if column == 'track':
-        return lambda t: (track_order(t), str(t.path).casefold())
+    if column == 'track':               # disc 1 from its first to its last song, then disc 2
+        return lambda t: (track_order(t) == math.inf, disc_number(t), track_order(t), natural_key(t.path))
     if column == 'disc':
         return lambda t: (disc_number(t), track_order(t))
     if column == 'file':
-        return lambda t: t.path.name.casefold()
+        return lambda t: natural_key(t.path.name)
     if column == 'format':
         return lambda t: t.format.casefold()
     if column == 'cover':
         return lambda t: cover_label(t)
     return lambda t: ((t.current.get(column) or '') == '', (t.current.get(column) or '').casefold())
+
+
+def sort_by_column(tracks: list[Track], column: str, descending: bool = False) -> list[Track]:
+    """The tracks in the order of a table column. Songs with nothing in that column come last, in both directions."""
+    if column == 'track':
+        blank = lambda t: track_order(t) == math.inf
+    elif column in ('file', 'format'):
+        blank = lambda t: False
+    elif column == 'cover':
+        blank = lambda t: not cover_label(t)
+    else:
+        blank = lambda t: not (t.current.get(column) or '').strip()
+    return [*sorted((t for t in tracks if not blank(t)), key=column_key(column), reverse=descending),
+            *(t for t in tracks if blank(t))]
 
 
 def track_total(value: str) -> int:

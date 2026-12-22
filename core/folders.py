@@ -14,7 +14,7 @@ def natural_key(path) -> tuple:
     """Sort key: folder, then file name with numbers compared as numbers ("2 song" before "10 song"), case ignored."""
     path = Path(path)
     parts = re.split(r'(\d+)', path.name.casefold())
-    return str(path.parent).casefold(), [int(part) if part.isdigit() else part for part in parts]
+    return str(path.parent).casefold(), [int(part) if part.isdecimal() else part for part in parts]
 
 
 def folder_title(folder) -> str:

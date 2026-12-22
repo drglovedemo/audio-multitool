@@ -374,9 +374,7 @@ class TrackModel(QAbstractItemModel):
     def sort(self, column, order=Qt.SortOrder.AscendingOrder):
         if not 0 <= column < len(COLUMNS) or COLUMNS[column][0] == 'status':
             return
-        ordered = sorted(self.tracks, key=logic.column_key(COLUMNS[column][0]),
-                         reverse=order == Qt.SortOrder.DescendingOrder)
-        self.set_order(ordered)
+        self.set_order(logic.sort_by_column(self.tracks, COLUMNS[column][0], order == Qt.SortOrder.DescendingOrder))
 
     def can_move(self, moving: list[logic.Track], target: int) -> bool:
         """Tracks can only be moved inside their own folder (or among the tracks that are on their own).
