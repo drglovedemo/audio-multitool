@@ -57,12 +57,22 @@ def folder_files(path, suffixes) -> tuple[Path, list[Path]]:
     return folder, found
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    """For two paths that differ at most in capitals: "Maße.mp3" and "Masse.mp3" look alike that way but are two files."""
+    if os.path.normcase(a) == os.path.normcase(b):
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str]]:
     """Files as given, plus media files inside folders (recursively).
 
     If supplied, ``folder_of`` records which added folder supplied each resolved file.
     """
-    files, skipped, seen = [], [], set()
+    files, skipped, seen = [], [], {}
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
@@ -73,9 +83,9 @@ def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[P
             skipped.append(texts.MEDIA_NOT_FOUND.format(name=path.name))
             continue
         for resolved in found:
-            key = str(resolved).casefold()
-            if key not in seen:
-                seen.add(key)
+            alike = seen.setdefault(str(resolved).casefold(), [])
+            if not any(_same_file(resolved, other) for other in alike):
+                alike.append(resolved)
                 files.append(resolved)
                 if folder_of is not None and folder is not None:
                     folder_of[resolved] = folder

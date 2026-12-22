@@ -43,6 +43,15 @@ def test_files_added_one_by_one_have_no_folder_even_when_their_folder_is_added(t
     assert folders.group_by_folder(folder_of, files) == [(None, [inner]), (inner_folder.resolve(), [other])]
 
 
+def test_names_that_only_look_alike_are_two_songs(tmp_path):
+    for name in ('Masse.mp3', 'Maße.mp3'):
+        (tmp_path / name).write_bytes(b'x')
+    assert len(collect([tmp_path])[0]) == 2
+    assert len(collect([tmp_path, tmp_path / 'Masse.mp3', tmp_path])[0]) == 2       # still each one only once
+    if (tmp_path / 'MASSE.mp3').exists():                       # Windows, most Macs: the same file in other capitals
+        assert len(collect([tmp_path / 'MASSE.mp3', tmp_path / 'Masse.mp3'])[0]) == 1
+
+
 def test_folder_title_and_counts(tmp_path):
     assert folders.folder_title(tmp_path / 'Album') == 'Album'
     assert folders.folder_title(tmp_path.anchor) == tmp_path.anchor
