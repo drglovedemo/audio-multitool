@@ -91,6 +91,8 @@ class TrackModel(QAbstractItemModel):
     """The tracks as a tree: a folder that was added is one row with its tracks under it; tracks added by
     themselves are rows of their own. ``tracks`` is every track in the order shown (folders opened or not)."""
     redraw = Signal()                     # the values changed, the rows did not
+    reordering = Signal()                 # just before and just after ``set_order``
+    reordered = Signal()
 
     def __init__(self):
         super().__init__()
@@ -351,6 +353,7 @@ class TrackModel(QAbstractItemModel):
         """Show the same tracks in the order given, keeping the selection on the same tracks. Inside a folder
         the tracks follow that order; folders keep their places, and tracks that are on their own take
         turns in their own places."""
+        self.reordering.emit()
         self.layoutAboutToBeChanged.emit()
         old = self.persistentIndexList()
         moved = [(self.node_at(i), i.column()) for i in old]
@@ -363,6 +366,7 @@ class TrackModel(QAbstractItemModel):
         self._changed_structure()
         self.changePersistentIndexList(old, [self.index_of(node, column) for node, column in moved])
         self.layoutChanged.emit()
+        self.reordered.emit()
 
     def sort(self, column, order=Qt.SortOrder.AscendingOrder):
         if not 0 <= column < len(COLUMNS) or COLUMNS[column][0] == 'status':
@@ -400,6 +404,7 @@ class TrackView(QTreeView):
         self._dragging = False
         self._drop: tuple[int, int] | None = None       # (place to land before, y of the line)
         self._open: set[int] = set()
+        self._kept: list = []                           # the selected rows while the list is put in another order
         self.setRootIsDecorated(True)
         self.setIndentation(20)
         self.setAllColumnsShowFocus(True)
@@ -412,6 +417,27 @@ class TrackView(QTreeView):
         model.modelReset.connect(self._span_folders)
         model.rowsInserted.connect(self._span_folders)
         model.redraw.connect(self.viewport().update)
+        model.reordering.connect(self._put_selection_aside)
+        model.reordered.connect(self._put_selection_back)
+
+    def _put_selection_aside(self):
+        """Before a new order: with rows selected, Qt follows every selected cell to its new place, which froze the
+        window for seconds with everything selected. So the selection is taken off and put back afterwards, without
+        telling anyone: the same songs stay selected."""
+        selection = self.selectionModel()
+        self._kept = [node for block in selection.selection()
+                      for node in self.model().nodes_between(block.parent(), block.top(), block.bottom())]
+        blocked = selection.blockSignals(True)
+        selection.clearSelection()
+        selection.blockSignals(blocked)
+
+    def _put_selection_back(self):
+        selection = self.selectionModel()
+        blocked = selection.blockSignals(True)
+        self.select_nodes(self._kept)
+        selection.blockSignals(blocked)
+        self._kept = []
+        self.viewport().update()
 
     def _span_folders(self, *_):
         """A folder's row is one wide cell (its name would not fit in the narrow File column)."""
@@ -675,7 +701,7 @@ class LibraryTab(QWidget):
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
         self._selected: list[logic.Track] | None = None     # ``selected()``'s answer, until something moves
-        for signal in (self.view.selectionModel().selectionChanged, self.model.modelReset, self.model.layoutChanged,
+        for signal in (self.view.selectionModel().selectionChanged, self.model.modelReset, self.model.reordered,
                        self.model.rowsInserted):
             signal.connect(self._forget_selected)
         self.view.selectionModel().selectionChanged.connect(self.update_editor)

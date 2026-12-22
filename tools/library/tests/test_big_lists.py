@@ -66,6 +66,24 @@ def test_selecting_and_typing_with_everything_selected_asks_little(qtbot, tab, a
     assert work(asked, tab.selected) == 0                   # nothing moved: the answer is kept
 
 
+def test_sorting_with_everything_selected_costs_what_it_costs_with_nothing_selected(tab, asked):
+    title = next(c for c, (key, _n, _w) in enumerate(ui.COLUMNS) if key == 'title')
+    descending, ascending = Qt.SortOrder.DescendingOrder, Qt.SortOrder.AscendingOrder
+    plain = work(asked, lambda: tab.model.sort(title, descending))
+    tab.view.selectAll()
+    current = tab.model.groups()[0].tracks[700]
+    tab.view.selectionModel().setCurrentIndex(tab.model.index_of(current),
+                                              QItemSelectionModel.SelectionFlag.NoUpdate)
+    assert work(asked, lambda: tab.model.sort(title, ascending)) < plain + FEW
+    assert len(tab.selected()) == SONGS and tab.selected() == tab.model.tracks          # in the new order
+    assert tab.model.track_at(tab.view.currentIndex()) is current
+
+    some = tab.model.tracks[3:1500:7]
+    tab.view.select_nodes(some)
+    tab.sort_by_album()
+    assert set(map(id, tab.selected())) == set(map(id, some))
+
+
 def test_moving_one_song_changes_only_its_album(tab):
     first = tab.model.groups()[0].tracks[600]
     tab.view.select_nodes([first])
