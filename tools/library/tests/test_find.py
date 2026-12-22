@@ -23,8 +23,8 @@ def test_what_matches():
     bare = song('track.mp3', covers=0)
     ask = lambda track, text='', kind='all': find.matches(track, find.folded(text).split(), kind)
     assert ask(halo, 'BEYONCE halo') and ask(halo, '01') and ask(halo, 'i am') and not ask(halo, 'halo adele')
-    assert [ask(bare, kind=kind) for kind in find.KINDS] == [True, False, True, True, True]
-    assert [ask(halo, kind=kind) for kind in find.KINDS] == [True, False, False, False, False]
+    assert [ask(bare, kind=kind) for kind in find.KINDS] == [True, False, False, True, True, True, False]
+    assert [ask(halo, kind=kind) for kind in find.KINDS] == [True, False, False, False, False, False, False]
     halo.current['album'] = ' '
     halo.cover = None                                               # the cover goes when it is saved
     assert ask(halo, kind='unsaved') and ask(halo, kind='no_album') and ask(halo, kind='no_cover')
@@ -32,6 +32,18 @@ def test_what_matches():
     assert not ask(bare, kind='no_cover')
     halo.cover, halo.clear_all = logic.KEEP, True
     assert ask(halo, kind='no_cover')
+
+
+def test_failed_and_several_with_the_same_title():
+    names = ['Halo', 'HALO (Official Video)', 'Halo (Live)', 'Intro', '', '', '夜に駆ける', '夜に駆ける']
+    songs = [song(f'{n}.mp3', title=title) for n, title in enumerate(names)]
+    assert find.found(songs, [], 'same_title') == [songs[0], songs[1], songs[6], songs[7]]
+    assert find.found(songs, ['official'], 'same_title') == [songs[1]]
+    assert find.found(songs, [], 'failed') == []
+    songs[3].status = texts.STATUS_FAILED
+    assert find.found(songs, [], 'failed') == [songs[3]]
+    songs[3].edited()                                               # changed since: no longer "failed"
+    assert find.found(songs, [], 'failed') == []
 
 
 pytestmark = pytest.mark.gui

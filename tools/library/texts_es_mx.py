@@ -69,8 +69,10 @@ FIND_TIP = ('Título, artista, álbum o nombre del archivo. Deben estar todas la
 FIND_CLOSE = 'Cerrar la búsqueda y mostrar todas las canciones'
 FIND_TO_LIST = 'Buscar: ir a las canciones encontradas'
 FIND_KIND = 'Qué canciones mostrar'
-FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'no_cover': 'Sin portada', 'no_artist': 'Sin artista',
-              'no_album': 'Sin álbum'}
+FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'failed': 'Fallaron', 'no_cover': 'Sin portada',
+              'no_artist': 'Sin artista', 'no_album': 'Sin álbum', 'same_title': 'Mismo título'}
+FIND_KIND_TIPS = {'failed': 'Canciones que no se pudieron guardar la última vez.',
+                  'same_title': 'Varias canciones con el mismo título: quizá la misma dos veces.'}
 FIND_NOTHING = 'Ninguna canción coincide. Esc las muestra todas otra vez.'
 WITH_COUNT = '{words}: {count}'
 HIDDEN_UNSAVED = Plural('{count} de ellas no se ve ahora.', '{count} de ellas no se ven ahora.')

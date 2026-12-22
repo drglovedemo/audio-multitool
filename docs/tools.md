@@ -327,6 +327,8 @@ updated.
 row. "The selected songs (or all)" is `LibraryTab.wanted()` = never a hidden song; only Save all changes saves hidden
 ones, and its button and tooltip say how many. A song edited out of the match stays until the next search. Adding songs,
 undoing a hidden song's edit and bringing edits back end the search. Reorder and Number tracks are off meanwhile.
+"Failed" is `Track.failed` (the last save); "Same title" is `same_titles` (extras like "(Official Video)" do
+not count, "(Live)" does). The choices' words stay short: the box is as wide as the longest, and the page must fit 960 px.
 
 **`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
 words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,

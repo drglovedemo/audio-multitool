@@ -79,9 +79,14 @@ class Track:
         self.clear_all = False
         self.edited()
 
+    @property
+    def failed(self) -> bool:
+        """Its last save did not work."""
+        return self.status.startswith(texts.STATUS_FAILED)
+
     def edited(self):
         """The song is no longer as it was when a save failed: that word would only mislead."""
-        if self.status.startswith(texts.STATUS_FAILED):
+        if self.failed:
             self.status = ''
         self.problem = ''
 

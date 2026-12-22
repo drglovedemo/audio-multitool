@@ -75,8 +75,10 @@ FIND_TIP = 'Title, artist, album or file name. Every word must be there; accents
 FIND_CLOSE = 'Close Find and show every song'
 FIND_TO_LIST = 'Find: go to the songs found'
 FIND_KIND = 'Which songs to show'
-FIND_KINDS = {'all': 'All songs', 'unsaved': 'Unsaved', 'no_cover': 'No cover', 'no_artist': 'No artist',
-              'no_album': 'No album'}
+FIND_KINDS = {'all': 'All songs', 'unsaved': 'Unsaved', 'failed': 'Failed', 'no_cover': 'No cover',
+              'no_artist': 'No artist', 'no_album': 'No album', 'same_title': 'Same title'}
+FIND_KIND_TIPS = {'failed': 'Songs whose last save did not work.',
+                  'same_title': 'Several songs with the same title: maybe the same one twice.'}
 FIND_NOTHING = 'No song matches. Esc shows every song again.'
 WITH_COUNT = '{words} ({count})'                # a button's words while some songs are hidden: "Export for (4)"
 HIDDEN_UNSAVED = Plural('{count} of them is not shown now.', '{count} of them are not shown now.')

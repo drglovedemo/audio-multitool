@@ -31,7 +31,7 @@ from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, Stat
 
 from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
-from .find import FindBar, matches
+from .find import FindBar, found
 from .history import History
 from .narrow import OneLine
 from .recovery import RecoveryFile, entry_of
@@ -1211,7 +1211,7 @@ class LibraryTab(QWidget):
             if self.view.reorder:                   # places in a list with gaps would mean nothing
                 self.reorder_button.setChecked(False)
                 self.toggle_reorder()
-            self.model.show_only([t for t in self.model.tracks if matches(t, words, kind)])
+            self.model.show_only(found(self.model.tracks, words, kind))
             self.view.open_folders()
         else:
             self.model.show_only(None)
