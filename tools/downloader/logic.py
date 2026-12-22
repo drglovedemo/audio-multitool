@@ -31,10 +31,12 @@ from .publish import SONG_FOLDER, Publisher, add_to_history, copy_history, from_
 
 TOOL_ID = 'downloader'
 
-AUDIO_RULES = {         # key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name)
-    'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba', '-x', '--audio-format', 'm4a>best/mp3', '--audio-quality', '0'],
-    'original': ['-f', 'ba', '-x'],
-    'mp3': ['-f', 'ba', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
+# key -> the yt-dlp arguments; the name shown is texts.AUDIO_RULES[key] (see rule_name). The last resort "b" is for sites
+# that only offer picture and sound together: -x takes the sound out (from an MP4 as M4A, without re-encoding its AAC).
+AUDIO_RULES = {
+    'm4a_else_mp3': ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a>best/mp4>m4a/mp3', '--audio-quality', '0'],
+    'original': ['-f', 'ba/b', '-x'],
+    'mp3': ['-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0'],
 }
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
 # Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.

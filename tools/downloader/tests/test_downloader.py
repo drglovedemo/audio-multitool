@@ -31,8 +31,8 @@ def args_for(request, tmp_path):
 
 def test_audio_rules(tmp_path):
     default = args_for(logic.Request(ZOO), tmp_path)
-    assert default[default.index('-f') + 1] == 'ba[ext=m4a]/ba'
-    assert default[default.index('--audio-format') + 1] == 'm4a>best/mp3'
+    assert default[default.index('-f') + 1] == 'ba[ext=m4a]/ba/b'
+    assert default[default.index('--audio-format') + 1] == 'm4a>best/mp4>m4a/mp3'       # an MP4's AAC is taken out as it is
     assert default[default.index('-o') + 1] == logic.SONG_FOLDER + logic.AUDIO_TEMPLATE       # a folder per song
     assert default[-2:] == ['--', ZOO]
     original = args_for(logic.Request(ZOO, audio_rule='original'), tmp_path)
@@ -40,6 +40,7 @@ def test_audio_rules(tmp_path):
     mp3 = args_for(logic.Request(ZOO, audio_rule='mp3'), tmp_path)
     assert mp3[mp3.index('--audio-format') + 1] == 'mp3'
     for args in (default, original, mp3):
+        assert args[args.index('-f') + 1].endswith('ba/b')       # v.8.10.0: sites without a separate sound track
         for flag in ('--embed-metadata', '--embed-thumbnail', '--no-overwrites', '--no-post-overwrites'):
             assert flag in args
         assert args[args.index('--download-archive') + 1] == str(tmp_path / 'a.txt')

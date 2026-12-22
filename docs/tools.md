@@ -65,7 +65,8 @@ Tests: `test_publish.py`.
 - `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
   `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
-  - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0.
+  - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
+    only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded.
   - `VIDEO_ARGS`: MP4 video + M4A audio.
   - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
     get a subfolder).
