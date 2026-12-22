@@ -11,7 +11,7 @@ from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
 from core.toolkit import Context
-from tools.library import logic, ui
+from tools.library import export_ui, logic, ui
 
 pytestmark = pytest.mark.gui
 SONGS = 2000
@@ -89,6 +89,21 @@ def test_moving_one_song_changes_only_its_album(tab):
     tab.view.select_nodes([first])
     tab.move_selected_by(1)
     assert sum(t.changed for t in tab.model.tracks) == 2 and tab.selected() == [first]
+
+
+def test_ticking_every_song_in_the_export_window_updates_it_once(qtbot, tab, monkeypatch):
+    monkeypatch.setattr(logic, 'export_facts_many', lambda tracks, **k: [logic.ExportFacts() for _ in tracks])
+    dialog = export_ui.ExportDialog(tab, tab.ctx, logic.APPLE, tab.model.tracks)
+    qtbot.addWidget(dialog)
+    updates = []
+    real = dialog._update
+    monkeypatch.setattr(dialog, '_update', lambda: updates.append(1) or real())
+    dialog._check_all(False)
+    assert len(updates) == 1 and dialog.selected_tracks() == [] and not dialog.ok_button.isEnabled()
+    dialog._check_all(True)
+    assert len(updates) == 2 and len(dialog.selected_tracks()) == SONGS
+    dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)        # one tick by hand still updates the window
+    assert len(updates) == 3 and dialog.status.text() == f'{SONGS - 1} of {SONGS} selected'
 
 
 def test_selected_follows_folders_mixed_selections_and_the_list(tab):
