@@ -496,3 +496,21 @@ def test_a_new_file_beside_the_song_is_not_a_failure_when_the_change_log_is_lock
 
 def disk_error(code):
     return OSError(code, 'x')
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='only Windows refuses to delete a file that is open')
+def test_a_temporary_file_that_stays_open_is_not_a_failure(tmp_path):
+    guard = OutputGuard(tmp_path / 'Out')
+    with guard.workspace(safety.TAGGED) as work:
+        (work / 'x').write_bytes(b'x')
+        left = open(work / 'left.tmp', 'wb')
+        made = guard.finalize(work / 'x', guard.folder(safety.TAGGED), 'song.mp3')
+    assert made.exists()
+    with pytest.raises(Cancelled):                      # and Cancel stays Cancel
+        with guard.workspace(safety.TAGGED) as second:
+            other = open(second / 'left.tmp', 'wb')
+            raise Cancelled()
+    left.close()
+    other.close()
+    assert len(guard.sweep_workspaces(now=time.time() + 2 * safety.STALE_AFTER)) == 2       # cleaned up later
+    assert [p.name for p in (guard.root / safety.TAGGED).iterdir()] == ['song.mp3']

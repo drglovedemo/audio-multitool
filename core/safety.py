@@ -340,9 +340,11 @@ class OutputGuard:
 
     @contextmanager
     def workspace(self, *parts: str):
-        """A temporary folder inside an output folder, deleted afterwards (even on failure)."""
+        """A temporary folder inside an output folder, deleted afterwards (even on failure). A file in it that another
+        program (antivirus, say) still has open is no reason to call the work failed: ``sweep_workspaces`` removes what
+        is left of the folder later."""
         folder = self.folder(*parts)
-        with tempfile.TemporaryDirectory(prefix=WORKSPACE_PREFIX, dir=folder) as temp:
+        with tempfile.TemporaryDirectory(prefix=WORKSPACE_PREFIX, dir=folder, ignore_cleanup_errors=True) as temp:
             key = os.path.normcase(str(resolve(temp)))
             with _busy_lock:
                 _busy_workspaces.add(key)        # the clean-up sweep never touches it
