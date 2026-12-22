@@ -1,6 +1,7 @@
 """Small mismatches between the pages, put right in v.8.10.0 (findings VIS-7, 9, 19, 20, 21, CROSS-2, 9, 11, 17)."""
 import importlib
 import inspect
+import sys
 import re
 
 import pytest
@@ -87,7 +88,8 @@ def test_library_says_why_nothing_was_added_like_the_other_pages(qtbot, window, 
     library.load([sources / 'tone.flac', broken])
     qtbot.waitUntil(lambda: not library.busy(), timeout=20000)
     [box] = [b for b in library.findChildren(QMessageBox) if b.isVisible()]         # it does not wait for an answer
-    assert box.windowTitle() == core_texts.INTAKE_SKIPPED_TITLE and 'broken.mp3' in box.text()
+    assert 'broken.mp3' in box.text()
+    assert box.windowTitle() == ('' if sys.platform == 'darwin' else core_texts.INTAKE_SKIPPED_TITLE)   # none on a Mac
     box.close()
     library.job.state = jobs.CANCELLED
     library._loaded(None)
