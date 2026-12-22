@@ -282,6 +282,11 @@ def _downloader(window):
     return tab
 
 
+def download_empty(window, temp):
+    """Nothing pasted yet: the empty list says what to do first."""
+    _downloader(window)
+
+
 def download_links(window, temp):
     """Links pasted, nothing downloaded yet."""
     tab = _downloader(window)
@@ -365,6 +370,7 @@ SCENES = {
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
     'bpm-mix': bpm_mix,
+    'download-empty': download_empty,
     'download-links': download_links,
     'download-options': download_options,
     'download-album': download_album,

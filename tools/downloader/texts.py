@@ -28,7 +28,8 @@ MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork a
                     'start failing).')
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
-ADD_TO_DOWNLOADS = 'Add to downloads'                  # the same button while others are downloading
+ADD_TO_DOWNLOADS = 'Add'                  # the same button while others are downloading
+ADD_TO_DOWNLOADS_TIP = 'Download these links too, as soon as there is room.'
 DOWNLOAD_MENU_NAME = 'Other ways to download'
 ALBUM_ACTION = 'Download as album'
 ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered '
@@ -49,7 +50,7 @@ UPDATE_YTDLP_TIP = 'Run this first when downloads suddenly start failing.'
 # ----- the list -----
 COLUMNS = ('Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File')     # (the last column holds Play buttons)
 LIST_NAME = 'Downloads'
-LIST_EMPTY = 'Downloads will show up here.'
+LIST_EMPTY = 'Paste a link above and press Download. Songs show up here.'
 ROW_TITLE_DEFAULT = 'Item'
 ROW_SUBJECT_DEFAULT = 'Link'
 ARTWORK_TITLE_DEFAULT = 'Track'

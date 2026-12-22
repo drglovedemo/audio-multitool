@@ -21,7 +21,8 @@ MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundClo
                     'descargas empiecen a fallar de pronto).')
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
-ADD_TO_DOWNLOADS = 'Agregar a las descargas'
+ADD_TO_DOWNLOADS = 'Agregar'
+ADD_TO_DOWNLOADS_TIP = 'Descarga también estos enlaces, en cuanto haya lugar.'
 DOWNLOAD_MENU_NAME = 'Otras formas de descargar'
 ALBUM_ACTION = 'Descargar como álbum'
 ALBUM_ACTION_TIP = ('Descarga los enlaces (un set, una lista o canciones sueltas) en una sola carpeta dentro de '
@@ -42,7 +43,7 @@ UPDATE_YTDLP_TIP = 'Hazlo primero cuando las descargas empiecen a fallar de pron
 # ----- the list -----
 COLUMNS = ('Título', 'Estado', 'Progreso', 'Velocidad', 'Falta', 'Archivo')
 LIST_NAME = 'Descargas'
-LIST_EMPTY = 'Aquí aparecerán las descargas.'
+LIST_EMPTY = 'Pega un enlace arriba y presiona Descargar. Las canciones aparecerán aquí.'
 ROW_TITLE_DEFAULT = 'Elemento'
 ROW_SUBJECT_DEFAULT = 'Enlace'
 ARTWORK_TITLE_DEFAULT = 'Canción'
