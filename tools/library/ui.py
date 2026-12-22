@@ -41,19 +41,21 @@ from .recovery import RecoveryFile, entry_of
 COLUMNS = [('file', 'File', 200), ('title', 'Title', 0), ('artist', 'Artist', 0), ('album', 'Album', 0),
            ('album_artist', 'Album Artist', 0), ('track', 'Track', 54), ('disc', 'Disc', 48),
            ('date', 'Year', 64), ('genre', 'Genre', 96), ('comment', 'Comment', 90),
+           ('bpm', 'BPM', 56), ('key', 'Key', 56),
            ('explicit', 'Explicit', 76), ('cover', 'Cover', 64), ('format', 'Format', 84), ('status', 'Status', 96)]
-HIDDEN_COLUMNS = {'album_artist', 'disc', 'comment', 'explicit', 'cover', 'format'}
+HIDDEN_COLUMNS = {'album_artist', 'disc', 'comment', 'bpm', 'key', 'explicit', 'cover', 'format'}
+ADDED_COLUMNS = {'bpm', 'key'}       # new in v.8.10.0: hidden also for someone who chose his columns before
 PAGE_MARGINS = 56           # px: the page's left + right margins (28 + 28)
 MIN_IDENTITY = 110          # px: Title, Artist, Album and Album Artist start at least this wide
 IDENTITY_COLUMNS = ('title', 'artist', 'album', 'album_artist')   # they share the spare width
-RIGHT_ALIGNED = {'track', 'disc', 'date'}                           # numbers line up on the right (UX-12)
+RIGHT_ALIGNED = {'track', 'disc', 'date', 'bpm'}                        # numbers line up on the right (UX-12)
 # The editor's text boxes, in reading order (two to a row; Track, Disc and Year share one row's cell).
-FIELD_ORDER = ('title', 'artist', 'album', 'album_artist', 'track', 'disc', 'date', 'genre', 'comment')
+FIELD_ORDER = ('title', 'artist', 'album', 'album_artist', 'track', 'disc', 'date', 'genre', 'comment', 'bpm', 'key')
 EDITED_MARK = ' •'                            # after a field's name while it has unsaved edits
 STATUS_COLUMN = next(c for c, (key, _n, _w) in enumerate(COLUMNS) if key == 'status')
 LABEL_WIDTH = 88            # px: the editor's names stand right-aligned in a column this wide (style tile)
 NUMBER_WIDTH = 72           # px: Track, Disc and Year are small boxes (style tile)
-SMALL_FIELDS = ('track', 'disc', 'date')
+SMALL_FIELDS = ('track', 'disc', 'date', 'bpm', 'key')
 KEEP_EDITS_MS = 2000        # at most this long after an edit it is in the recovery file
 COVER_SIZE = 128            # px: the cover picture beside the fields
 QUICK_COVER = 300 * 1024    # bytes: a new cover up to this size is shown at once, a larger one is read on a helper thread
@@ -805,6 +807,7 @@ class LibraryTab(QWidget):
                                widths={c: w for c, (_k, _n, w) in enumerate(COLUMNS) if w},
                                identity=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in IDENTITY_COLUMNS],
                                hidden=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in HIDDEN_COLUMNS],
+                               added=[c for c, (k, _n, _w) in enumerate(COLUMNS) if k in ADDED_COLUMNS],
                                key=('library', 'hidden_columns'), min_identity=MIN_IDENTITY)
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
@@ -907,13 +910,22 @@ class LibraryTab(QWidget):
         holder.addWidget(self.explicit_box, 1)
         self.explicit_box.setMaximumWidth(NUMBER_WIDTH * 2)
         holder.addStretch(0)
-        # (name, field) two to a row: the even ones make the left column (Title, Artist, Album, Album Artist), the odd
-        # ones the right (Track Disc Year, Genre, Comment, Explicit), so each column reads top to bottom.
+        small = {}
+        for key in ('bpm', 'key'):              # small boxes too, in a row of their own (v.8.10.0)
+            small[key] = QWidget()
+            holder = QHBoxLayout(small[key])
+            holder.setContentsMargins(0, 0, 0, 0)
+            self.boxes[key].setMaximumWidth(NUMBER_WIDTH)
+            holder.addWidget(self.boxes[key], 1)
+            holder.addStretch(0)
+        # (name, field) two to a row: the even ones make the left column (Title, Artist, Album, Album Artist, BPM), the
+        # odd ones the right (Track Disc Year, Genre, Comment, Explicit, Key), so each column reads top to bottom.
         self.editor_cells: list[tuple[QLabel, QWidget]] = [
             (self.field_labels['title'], self.boxes['title']), (self.field_labels['track'], numbers),
             (self.field_labels['artist'], self.boxes['artist']), (self.field_labels['genre'], genre),
             (self.field_labels['album'], self.boxes['album']), (self.field_labels['comment'], self.boxes['comment']),
-            (self.field_labels['album_artist'], self.boxes['album_artist']), (explicit_name, explicit)]
+            (self.field_labels['album_artist'], self.boxes['album_artist']), (explicit_name, explicit),
+            (self.field_labels['bpm'], small['bpm']), (self.field_labels['key'], small['key'])]
         for number, (name, field) in enumerate(self.editor_cells):
             row, col = divmod(number, 2)
             name.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)

@@ -238,7 +238,7 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - Sample rate kept where allowed (hi-res → 44.1/48 kHz), >2 channels → stereo, lossy
     source noted. Tags written fresh from the track's current (even unsaved) values; optional
     album name, cover for every song and Explicit.
-  - Tags outside the ten fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
+  - Tags outside the app's fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
     `tags.other_tags` lists them per file as the note "Not carried over: …" (in `Exported.notes`
     and the report). Not listed after *Clear all metadata*.
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
@@ -277,14 +277,14 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
   `add_stretch()`). **Editor (redesign step 6):** a header line (`editor_heading` "Editing 2 songs", `editor_hint` "· 1 not
   saved yet") with Number tracks, Revert selected edits and Clear all metadata… on its right; the fields in two columns of
   name + box (`editor_cells`: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre with its ▾ presets
-  `MenuButton`, Comment | Explicit), the boxes sharing the width equally above a minimum; the cover on the right. Under the
+  `MenuButton`, Comment | Explicit, BPM | Key in small boxes), the boxes sharing the width equally above a minimum; the cover on the right. Under the
   list and editor one `FlowRow`: Play, Send to Convert, **Export for ▾** (Apple Music / Spotify) left, Save selected and
   Save all changes right (dimmed until there is something to save, `_update_saves`); the status line under it.
   **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
   `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width
   (at least `MIN_IDENTITY`, 110 px); Track, Disc and Year are right-aligned.
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
-  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format (hidden since
+  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), BPM and Key (hidden, v.8.10.0), Explicit, Cover, Format (hidden since
   step 6) and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
   within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows with a warm
@@ -329,7 +329,23 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
 ### 8.3 Convert (`tools/converter`)
 
 **Settings section `converter`:** preset, encoder, muxer, extension, rate, channels, bits,
-mode, value… (`DEFAULTS`: FLAC).
+mode, amount… (`DEFAULTS`: FLAC), `rates` (v.8.10.0: rate control and its numbers **per format**, `rate_for`).
+
+**Car or phone (MP3 320)** (v.8.10.0, `CAR`, first in "Convert to"): MP3 at 320 kbps, every other field hidden and ignored.
+**Keep album folders** (v.8.10.0, a tick, off, remembered as `keep_folders`): songs added through a folder go to
+`Converted/<that folder's name>/<its subfolders>` (`album_folders`, `Engine.convert(folders=…)`); files added one by one stay in
+`Converted`; no effect with "Convert next to originals". Two added folders of the same name get "Hits" and "Hits (1)"; a
+folder converted before is found again through the record of made files (`OutputGuard.recorded_sources`). An album folder is
+made when its first song is finished. Changing the tick counts the songs of added folders as not yet converted. **Open
+folder** opens the folder all albums are in.
+
+**Starting values (v.8.10.0):** MP3 320, AAC 256, Opus 160 kbps, Ogg Vorbis quality 6 (`START_MODE`, `START_AMOUNT`); FFmpeg's
+own ~128 kbps is still there as "Encoder default" and the note under the form states it. A bitrate or quality saved by an
+older version stays for its format; its "Encoder default" does not (`options`). WAV/AIFF start with bit depth **Preserve**
+(`EncodeSettings.keep_depth` → `encode.pcm_keeping_depth` per file: 16, 24, 32 or float as the source; lossy sources 16);
+going down to 16 bit is dithered (triangular). Numbers out of range are a `FieldProblem`. A lossy source gets a note that
+converting again loses a little, or that a bitrate above its own only makes the file larger; a bitrate the encoder cannot
+use at that sample rate is lowered with a note (`encode.bitrate_limit`).
 
 **`logic.py`:** `get_engine()` (cached `encode.Engine`, rediscovered when program paths change),
 `Choice` (form values) → `build_settings` → `EncodeSettings` (messages a person can act on),

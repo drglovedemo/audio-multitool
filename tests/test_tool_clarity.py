@@ -54,6 +54,8 @@ def test_each_preset_shows_only_the_controls_that_apply(qtbot, convert):
     choose(convert.preset, 'WAV / PCM')
     assert shown(convert) == {'preset', 'bits', 'rate', 'channels'}
     choose(convert.preset, 'MP3')
+    assert shown(convert) == {'preset', 'mode', 'amount', 'rate', 'channels'}      # v.8.10.0: starts at 320 kbps
+    choose(convert.mode, converter_logic.DEFAULT)
     assert shown(convert) == {'preset', 'mode', 'rate', 'channels'}          # the encoder default needs no number
     choose(convert.mode, converter_logic.BITRATE_MODE)
     assert shown(convert) == {'preset', 'mode', 'amount', 'rate', 'channels'}

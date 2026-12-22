@@ -25,15 +25,18 @@ class Columns:
     ``hidden``: columns hidden until the person shows them; ``key``: (settings section, entry) remembering hidden
     columns, or None. ``fixed``: columns that must keep their width (a column of buttons). ``min_identity``: the
     narrowest the identifying columns start (a page with many of them, Library & Tags, uses less). ``keys``: what is
-    remembered for each column (default: its name); a page whose names change with the language gives fixed ones."""
+    remembered for each column (default: its name); a page whose names change with the language gives fixed ones.
+    ``added``: columns a later version brought: they stay hidden for someone whose remembered choice is older than
+    them, instead of turning up by surprise."""
 
     def __init__(self, view, names: list[str], *, widths: dict[int, int] | None = None, identity=(), hidden=(),
                  key: tuple[str, str] | None = None, fixed=(), locked=(0,), fill: int | None = None,
-                 min_identity: int = MIN_IDENTITY, keys: list[str] | None = None):
+                 min_identity: int = MIN_IDENTITY, keys: list[str] | None = None, added=()):
         self.view, self.names, self.key = view, list(names), key
         self.keys = list(keys) if keys is not None else self.names
         self.min_identity = min_identity
         self.widths, self.identity, self.default_hidden = dict(widths or {}), tuple(identity), set(hidden)
+        self.added = tuple(added)
         self.locked = set(locked)                  # never hidden (the column that names the row)
         self.user_sized = False                    # once the person drags a column, widths are theirs
         self._dragging = False
@@ -68,7 +71,9 @@ class Columns:
         saved = settings.current().section(section).get(entry)
         if not isinstance(saved, list):
             return set(self.default_hidden)
-        return {self.keys.index(name) for name in saved if name in self.keys} - self.locked
+        known = settings.current().section(section).get(entry + '_known') or []
+        unasked = {column for column in self.added if self.keys[column] not in known} & self.default_hidden
+        return ({self.keys.index(name) for name in saved if name in self.keys} | unasked) - self.locked
 
     def set_shown(self, column: int, shown: bool):
         self.view.setColumnHidden(column, not shown)
@@ -91,6 +96,8 @@ class Columns:
             section, entry = self.key
             settings.current().update_section(section, **{entry: [
                 self.keys[c] for c in range(len(self.names)) if self.view.isColumnHidden(c)]})
+            if self.added:
+                settings.current().update_section(section, **{entry + '_known': [self.keys[c] for c in self.added]})
 
     def menu(self) -> QMenu:
         """Show/hide each column (the one naming the row always stays), and Reset columns."""

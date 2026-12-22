@@ -31,7 +31,7 @@ def lengths(tmp_path):
 def test_stated_length_from_the_first_probe_matches_its_own_run(lengths):
     for name, path in lengths.items():
         probed = media.probe_source(path)
-        assert probed.info == media.probe(path), name
+        assert probed.info == media.probe(path, chapters=True), name     # v.8.10.0: chapters too
         assert probed.stated_length(0) == media.stated_length(path, 0), name
 
 

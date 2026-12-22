@@ -157,6 +157,8 @@ def column_key(column: str):
         return lambda t: (track_order(t) == math.inf, disc_number(t), track_order(t), natural_key(t.path))
     if column == 'disc':
         return lambda t: (disc_number(t), track_order(t))
+    if column == 'bpm':
+        return lambda t: tags.bpm_number(t.current.get('bpm')) or math.inf      # songs without one last
     if column == 'file':
         return lambda t: natural_key(t.path.name)
     if column == 'format':

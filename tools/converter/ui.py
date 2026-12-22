@@ -1,10 +1,14 @@
 """Convert tab: file list, audio stream choice, presets or Advanced encoder/container, rate control."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Qt, Signal
+import os
+from collections import Counter
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
-                               QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+                               QMenu, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from core import safety, theme
 from core.bus import busy_note, intake_note, play_note
@@ -45,6 +49,10 @@ class ConverterTab(QWidget):
         self.relay = _Relay()
         self.relay.status.connect(self._row_status)
         self.relay.output.connect(self._output_made)
+        self._refresh = QTimer(self)        # finished files update the buttons a few times a second, not one by one
+        self._refresh.setSingleShot(True)
+        self._refresh.setInterval(250)
+        self._refresh.timeout.connect(self._refresh_buttons)
         opts = logic.options()
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
@@ -111,6 +119,7 @@ class ConverterTab(QWidget):
         form.setSpacing(8)
         self.preset = QComboBox()
         self.preset.setMinimumWidth(170)
+        self.preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)   # filled after the page is shown
         self.encoder = QComboBox()
         self.muxer = QComboBox()
         for combo in (self.encoder, self.muxer):
@@ -127,11 +136,12 @@ class ConverterTab(QWidget):
         self.channels.setEditable(True)
         self.channels.addItems([self._shown(value) for value in logic.CHANNELS])
         self.channels.setCurrentText(self._shown(opts['channels']))
-        for combo in (self.rate, self.channels):
-            combo.setMinimumWidth(120)          # room for “Preserve”
         self.bits = QComboBox()
-        self.bits.addItems(logic.BITS)
-        self.bits.setCurrentText(opts['bits'])
+        self.bits.addItems([self._shown(value) for value in logic.BITS])
+        self.bits.setCurrentText(self._shown(opts['bits']))
+        for combo in (self.rate, self.channels, self.bits):
+            combo.setMinimumWidth(120)          # room for “Preserve”
+        self.rates = opts['rates']              # rate control and its number, remembered per format
         self.mode = QComboBox()
         self.amount = QLineEdit(opts['amount'])
         self.amount.setMaximumWidth(90)
@@ -155,6 +165,11 @@ class ConverterTab(QWidget):
                                    ('amount', texts.FIELD_BITRATE, self.amount), ('bits', texts.FIELD_BITS, self.bits),
                                    ('rate', texts.FIELD_RATE, self.rate), ('channels', texts.FIELD_CHANNELS, self.channels)):
             basic.addWidget(pair(key, text, control))
+        self.keep_folders = QCheckBox(texts.KEEP_FOLDERS)
+        self.keep_folders.setToolTip(texts.KEEP_FOLDERS_TIP)
+        self.keep_folders.setChecked(bool(opts['keep_folders']))
+        self.keep_folders.toggled.connect(self._keep_folders_changed)
+        basic.addWidget(self.keep_folders)
         form.addLayout(basic)
         self.advanced = QWidget()
         advanced = QVBoxLayout(self.advanced)
@@ -173,10 +188,11 @@ class ConverterTab(QWidget):
         self.preset.setToolTip(texts.PRESET_TIP)
         layout.addWidget(divider())
         layout.addWidget(box)
-        self.preset.activated.connect(self._preset_changed)
+        self.preset.activated.connect(self._apply_preset)
         self.encoder.activated.connect(self._encoder_changed)
-        for combo in (self.muxer, self.bits, self.mode):
+        for combo in (self.muxer, self.bits):
             combo.activated.connect(self._form_changed)
+        self.mode.activated.connect(self._mode_changed)
         for widget in (self.rate, self.channels):
             widget.currentTextChanged.connect(self._form_changed)
         for edit in (self.extension, self.amount):
@@ -241,14 +257,14 @@ class ConverterTab(QWidget):
         self.muxer.clear()
         self.muxer.addItems(sorted(engine.muxers))
         self.preset.clear()
-        for name in list(engine.presets()) + [logic.ADVANCED]:
+        for name in logic.preset_names(engine):
             self.preset.addItem(texts.PRESET_NAMES.get(name, name), name)      # shown name; the English one is the key
         opts = self._saved_choice
         self._select(self.preset, opts['preset'] if self.preset.findData(opts['preset']) >= 0 else 'FLAC')
         self.encoder.setCurrentText(opts['encoder'])
         self.muxer.setCurrentText(opts['muxer'])
         self._filling = False
-        self._apply_preset(keep_mode=True)
+        self._apply_preset()
         self._say('')
 
     def show_capabilities(self):
@@ -289,32 +305,40 @@ class ConverterTab(QWidget):
         return logic.Choice(preset=self.preset.currentData() or '', encoder=self.encoder.currentText(),
                             muxer=self.muxer.currentText(), extension=self.extension.text(),
                             rate=self._kept(self.rate.currentText()), channels=self._kept(self.channels.currentText()),
-                            bits=self.bits.currentText(), mode=self.mode.currentData() or '', amount=self.amount.text())
+                            bits=self._kept(self.bits.currentText()), mode=self.mode.currentData() or '',
+                            amount=self.amount.text())
 
-    def _apply_preset(self, keep_mode=False):
+    def _apply_preset(self, *_):
         preset = self.preset.currentData() or ''
         self._filling = True
         if preset != logic.ADVANCED and preset:
-            encoder, muxer, extension = logic.preset_format(preset, self.bits.currentText())
+            encoder, muxer, extension = logic.preset_format(preset, self._kept(self.bits.currentText()))
             self.encoder.setCurrentText(encoder)
             self.muxer.setCurrentText(muxer)
             self.extension.setText(extension)
-        self._fill_modes(keep_mode)
+        self._fill_modes()
         self._filling = False
         self._form_changed()
 
-    def _fill_modes(self, keep=False):
-        wanted = (self.mode.currentData() or '') if keep or not self.mode.count() else logic.DEFAULT
-        if keep and not self.mode.count():
-            wanted = self._saved_choice['mode']
-        modes = logic.modes_for(self.encoder.currentText())
-        self.mode.clear()
-        for mode in modes:
-            self.mode.addItem(texts.MODE_NAMES.get(mode, mode), mode)
-        self._select(self.mode, wanted if wanted in modes else logic.DEFAULT)
+    def _rate_key(self) -> str:
+        return logic.rate_key(self.preset.currentData() or '', self.encoder.currentText())
 
-    def _preset_changed(self, *_):
-        self._apply_preset()
+    def _fill_modes(self):
+        """The rate controls of the encoder, with the one (and its number) last used for this format."""
+        encoder = self.encoder.currentText()
+        self.mode.clear()
+        for mode in logic.modes_for(encoder):
+            self.mode.addItem(texts.MODE_NAMES.get(mode, mode), mode)
+        wanted, amount = logic.rate_for(self.rates, self._rate_key(), encoder)
+        self._select(self.mode, wanted)
+        self.amount.setText(amount)
+
+    def _mode_changed(self, *_):
+        """Each rate control has its own number: 320 kbps is no quality value."""
+        _mode, amount = logic.rate_for(self.rates, self._rate_key(), self.encoder.currentText(),
+                                       self.mode.currentData() or '')
+        self.amount.setText(amount)
+        self._form_changed()
 
     def _encoder_changed(self, *_):
         self._filling = True
@@ -327,7 +351,8 @@ class ConverterTab(QWidget):
             return
         if self.preset.currentData() in logic.PCM_PRESETS:
             self._filling = True
-            self.encoder.setCurrentText(logic.preset_format(self.preset.currentData(), self.bits.currentText())[0])
+            self.encoder.setCurrentText(logic.preset_format(self.preset.currentData(),
+                                                            self._kept(self.bits.currentText()))[0])
             self._filling = False
         choice = self.choice()
         note = logic.note_for(choice)
@@ -335,13 +360,23 @@ class ConverterTab(QWidget):
         set_role(self.note, 'dim')
         self.note.setVisible(bool(note))
         if self.engine is not None:
-            logic.save_options(**{key: getattr(choice, key) for key in logic.DEFAULTS})
+            if self.mode.count() > 1 and choice.preset != logic.CAR:
+                numbers = {} if choice.mode == logic.DEFAULT else {choice.mode: choice.amount}
+                self.rates[self._rate_key()] = {**(self.rates.get(self._rate_key()) or {}), 'mode': choice.mode, **numbers}
+            logic.save_options(rates=self.rates, keep_folders=self.keep_folders.isChecked(),
+                               **{key: getattr(choice, key) for key in logic.DEFAULTS if key != 'keep_folders'})
         self._set_enabled()
+
+    def _keep_folders_changed(self, on):
+        logic.save_options(keep_folders=on)
+        self._update_start_text()
 
     def _set_enabled(self):
         ready = self.engine is not None and not self._busy
         advanced = self.preset.currentData() == logic.ADVANCED
         pcm = self.preset.currentData() in logic.PCM_PRESETS
+        car = self.preset.currentData() == logic.CAR
+        modes = self.mode.count() > 1 and not car
         self.form.setEnabled(ready)
         for widget in (self.encoder, self.muxer, self.extension):
             widget.setEnabled(advanced)
@@ -349,11 +384,13 @@ class ConverterTab(QWidget):
         self.mode.setEnabled(self.mode.count() > 1)
         self.amount.setEnabled(self.mode.currentData() != logic.DEFAULT)
         # Only what applies is shown (UX-15): MP3 shows rate control (and the number when it is not the default),
-        # FLAC and WAV do not; PCM bit depth only for WAV/AIFF; the encoder fields only for Advanced.
+        # FLAC and WAV do not; PCM bit depth only for WAV/AIFF; the encoder fields only for Advanced; nothing for Car.
         self.advanced.setVisible(advanced)
         self.fields['bits'][0].setVisible(pcm)
-        self.fields['mode'][0].setVisible(self.mode.count() > 1)
-        self.fields['amount'][0].setVisible(self.mode.count() > 1 and self.mode.currentData() != logic.DEFAULT)
+        self.fields['mode'][0].setVisible(modes)
+        self.fields['amount'][0].setVisible(modes and self.mode.currentData() != logic.DEFAULT)
+        for key in ('rate', 'channels'):
+            self.fields[key][0].setVisible(not car)
         self.fields['amount'][1].setText(logic.amount_label(self.encoder.currentText(), self.mode.currentData() or ''))
         self.amount.setAccessibleName(self.fields['amount'][1].text())
         self.recheck_button.setVisible(self.engine is None and not self._busy)
@@ -450,6 +487,7 @@ class ConverterTab(QWidget):
         for folder, found in groups:
             group = self.table.group_for(folder) if folder else None
             for item in found:
+                item.folder = folder
                 self.items.append(item)
                 song = self.table.add_song([item.path.name, self._stream_text(item), texts.STATUS_READY], item, group)
                 song.setToolTip(0, str(item.path))
@@ -601,12 +639,13 @@ class ConverterTab(QWidget):
         items = [self.items[r] for r in rows]
         if beside:
             paths = [item.path for item in items]
-            same = sum(replaces_source(p, settings.extension) for p in set(paths) if paths.count(p) == 1)
+            same = sum(replaces_source(p, settings.extension) for p, count in Counter(paths).items() if count == 1)
             question = (texts.CONVERT_BESIDE_CONFIRM.format(count=len(items))
                         + (texts.CONVERT_BESIDE_REPLACES.format(count=same) if same else '') + texts.CONVERT_BESIDE_ASK)
             if not confirm(self, texts.CONVERT_BESIDE_TITLE, question):
                 return
         guard = self.ctx.guard()
+        keep_folders = self.keep_folders.isChecked()
         engine = self.engine
         relay = self.relay
 
@@ -617,8 +656,10 @@ class ConverterTab(QWidget):
                     job.report(message=texts.JOB_PROGRESS.format(number=index + 1, total=len(items),
                                                                  name=items[index].path.name))
             outputs = logic.convert_many(items, settings, guard, engine=engine, cancel=job.token, on_status=status,
-                                         on_output=lambda index, path: relay.output.emit((items[index], settings), path),
-                                         progress=lambda p: job.report(p), log=job.log, beside=beside)
+                                         on_output=lambda index, path: relay.output.emit(
+                                             (items[index], settings, keep_folders), path),
+                                         progress=lambda p: job.report(p), log=job.log, beside=beside,
+                                         keep_folders=keep_folders)
             done = sum(1 for o in outputs if o)
             job.report(100, texts.JOB_DONE.format(done=done, total=len(items)))
             return list(zip(rows, outputs))
@@ -656,14 +697,19 @@ class ConverterTab(QWidget):
             return 'done'
         return None
 
-    @staticmethod
-    def _already_made(item, settings) -> bool:
+    def _already_made(self, item, settings) -> bool:
+        if item.folder is not None and item.made_folders != self.keep_folders.isChecked():
+            return False                            # it would go to another folder now
         return item.made_with == settings and item.output is not None and item.output.is_file()
 
     def _output_made(self, made, path):
         """A file finished (even if Cancel comes later): its row can Play, Send and Show it from now on."""
-        item, settings = made
-        item.output, item.made_with = path, settings
+        item, item.made_with, item.made_folders = made
+        item.output = path
+        if not self._refresh.isActive():
+            self._refresh.start()
+
+    def _refresh_buttons(self):
         self._update_result_buttons()
         self._update_start_text()
 
@@ -725,9 +771,15 @@ class ConverterTab(QWidget):
 
     def open_results_folder(self):
         """The folder the newest converted file in the list really went to (also after the output folder was changed
-        in Settings, UX-17), or the current output's "Converted" folder when there is none."""
-        made = [item.output for item in self.items if item.output is not None and item.output.is_file()]
-        open_folder(made[-1].parent if made else self.ctx.guard().folder(safety.CONVERTED), self)
+        in Settings, UX-17), or the current output's "Converted" folder when there is none. With several album folders:
+        the folder they are all in."""
+        made = [item.output.parent for item in self.items if item.output is not None and item.output.is_file()]
+        if not made:
+            open_folder(self.ctx.guard().folder(safety.CONVERTED), self)
+            return
+        top = next((folder for folder in (made[-1], *made[-1].parents) if folder.name == safety.CONVERTED), None)
+        together = [folder for folder in made if top is not None and folder.is_relative_to(top)]
+        open_folder(Path(os.path.commonpath(together)) if together else made[-1], self)
 
     def send_to_library(self):
         """Send the converted files shown in the list (the selected rows', or all) to Library & Tags."""

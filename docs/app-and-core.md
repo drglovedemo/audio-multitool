@@ -644,7 +644,8 @@ rows without changing which song a row represents. In the Player, each run of tr
 ### `core/encode.py` (FFmpeg engine)
 - `PRESETS` (MP3, AAC/M4A, FLAC, WAV/PCM, ALAC/M4A, Ogg, Opus, AIFF, WavPack…:
   encoder, muxer, extension), `QUALITY` ranges, `BITRATE` encoders, `LOSSLESS`, `UNSAFE`
-  muxers (never offered), `COVER_MUXERS`.
+  muxers (never offered), `COVER_MUXERS`, `MUXER_ARGS` (AIFF needs `-write_id3v2 1` for its tags and cover).
+- `file_tags_from`: Ogg/Opus keep their tags on the audio stream, everything else on the file.
 - `Engine(ffmpeg, ffprobe)`: `discover()` lists encoders/muxers/decoders from ffmpeg;
   `presets()`, `encoder_help()`, `validate(settings)`, `convert(...)` (workspace → ffmpeg →
   checks → `finalize`, with `publish()` for `NameOrder`).
@@ -657,23 +658,47 @@ rows without changing which song a row represents. In the Player, each run of tr
 - **Program runs per file (v.8.6.1):** 4 instead of 7. The source probe (`media.probe_source`) also gives the stated length;
   `convert(probed=…)` reuses the probe Convert made when the file was added while `SourceProbe.current` holds (else it reads
   the file again); the result is read back and decoded whole in one run (`media.decoded_audio`; with no stated length it is
-  only probed, as before). Still run every time: the 0.25 s trial encode, its probe (refuses a rate or channel count that
-  was not delivered), the full encode. The trial encode and its probe cost ~90 ms of ~340 ms per 30 s MP3 on Windows;
-  dropping them needs the owner's OK (not done).
-- `EncodeSettings` dataclass; `run_ffmpeg(args, duration, progress, log, cancel)` parses
+  only probed, as before). The trial encode
+  is gone since v.8.6.2: every check is made on the finished file.
+- **Limits (v.8.10.0):** `pcm_bytes` works out a WAV/AIFF's size before the work: over ~4 GB a WAV is written as RF64
+  (`-rf64 auto`, only then: it leaves a placeholder in smaller files) with a note, an AIFF is refused. `drive_problem` turns
+  FFmpeg's "No space left on device" / "Permission denied" into the app's own texts, before any retry without the cover.
+  Chapters are kept in MP3, M4A, AIFF and Opus; elsewhere there is a note (`CHAPTER_MUXERS`, `tagcopy.keeps_chapters`).
+- `EncodeSettings` dataclass (`keep_depth`: WAV/AIFF in the source's own bit depth, chosen per file); `run_ffmpeg(args, duration, progress, log, cancel)` parses
   `-progress` output into percentages.
+
+### `core/tagcopy.py` (tags across file types, v.8.10.0)
+- `read(path, info, stream) → Tags`: the source's tags under neutral names (`fields` = `tags.FIELDS`, `more` = the table
+  `MORE`: composer, label, ISRC, remixer, lyrics, sort names…, `custom` = free-text tags by their own name, `pictures`,
+  `other` = what only that family holds, by friendly name). Files mutagen can't open (videos) or whose tag is damaged:
+  ffprobe's list, through the same names. Never raises for a bad tag.
+- `write(path, tags, muxer) → names not kept`: over what FFmpeg wrote into the finished temporary file. **Same family**
+  (ID3: MP3, WAV, AIFF; MP4; Vorbis: FLAC, Ogg, Opus; APE: WavPack; ASF): every tag as it is (POPM, Serato's GEOB…), except
+  what describes the old encoding (`_FRAMES_OF_THE_FILE`, iTunSMPB). **Other family:** written under that family's own names.
+  New ID3 tags are v2.3; a copied one keeps its version, frames as stored and unknown frames too. Uses the functions of
+  `core/tags.py` (`_open`, `_raw_id3`, `_convert_id3`, `_contents`, `_lost`). The result is read back and compared, unknown
+  tags included; what is missing or different is returned.
+- `Engine.convert` reads before and writes after the encode, fingerprints the audio before and after, then runs its usual
+  checks on the tagged file. Losses are a note ("Not kept: rating, Serato data…"), or a **warning** when the file replaces an
+  original. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
+- A tagged file costs two more short ffprobe runs than before; an untagged one none.
 
 ### `core/tags.py` (mutagen)
 - One field table for all formats: `FIELDS` = title, artist, album, album_artist, track,
-  disc, date, genre, comment, explicit (+ cover handled separately).
+  disc, date, genre, comment, bpm, key, explicit (+ cover handled separately).
+- **BPM and key (v.8.10.0):** ID3 `TBPM`/`TKEY`, MP4 `tmpo` (whole numbers only: 127.5 → 128) and
+  `----:com.apple.iTunes:initialkey`, Vorbis `BPM`/`INITIALKEY`, ASF `WM/BeatsPerMinute`/`WM/InitialKey`. Also read (never
+  written) from `TXXX:BPM`, `TXXX:INITIALKEY` and Vorbis `TBPM`, `TKEY`, `KEY`, which older conversions left. `bpm_text`
+  is the one way a tempo is written ("127.5", never "127.50"); `bpm_number` / `whole_bpm` for comparing and rounding.
 - Format families: **ID3** (MP3, WAV, AIFF, ADTS AAC), **MP4** atoms (M4A/MP4/M4B),
-  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA). Plus old WAV `LIST/INFO` and AIFF
+  **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA), **APEv2** (WavPack, v.8.10.0). Plus old WAV `LIST/INFO` and AIFF
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
 - `KEEP`: sentinel meaning "leave unchanged" (survives copy/deepcopy/pickle as the same object).
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
 - `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
   inside the output folder (`guard.check`). Empty value = remove that tag.
-- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers, several artists one by one).
+- `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers, a tempo rounded by
+  M4A counts as the same; several artists one by one).
 - **Nothing the owner didn't edit disappears (v.8.10.0).** ID3 tags are edited with their frames exactly as stored
   (`_raw_id3`, mutagen's `translate=False`): v2.3 stays v2.3 with its sort orders, mood, RVA2, release dates… (mutagen's own
   `update_to_v23` deletes those). Only v2.2 and brand-new tags are converted (`_convert_id3`, to v2.3; frames v2.3 has no
@@ -689,10 +714,10 @@ rows without changing which song a row represents. In the Player, each run of tr
 - **WAV/AIFF text chunks:** folded into ID3 on the first edit. Entries ID3 cannot hold (year "unknown", genre "12"), that
   say something else than ID3, or that the app does not know (copyright, engineer) stay in the chunk. A WAV cut off while
   recording first gets correct sizes in its headers (`_mend_cut_off`; only in the copy, the sound is not touched).
-- **APEv2 in MP3** (`APE_KEYS`): used for fields ID3 leaves empty; an edit also changes the APE items that exist, and copies
+- **APEv2** (`APE_KEYS`): WavPack's own tags, edited like any other. In an MP3 it is a second tag, used for fields ID3 leaves empty; an edit also changes the APE items that exist, and copies
   its other fields into ID3; ReplayGain/mp3gain items stay; Clear all removes the whole tag.
 - `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
-  cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
+  cover (lyrics, composer, ReplayGain, ISRC, sort order, TXXX descriptions…), alphabetical,
   each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
   gapless info, store IDs…) is never listed. Used by the exports' "Not carried over" note.
 - Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in

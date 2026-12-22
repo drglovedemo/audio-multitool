@@ -22,6 +22,7 @@ TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts'
 
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
+    "core.texts.TAGS_FIELD_NAMES['bpm']",
     "core.texts.SKIN_NAMES['playlist']",      # Playlist 98: a name
     'core.texts.FINDER',                    # the Mac's file manager is called Finder in Spanish too
     'core.texts.MISSING_FILE',              # only the file's name in quotes
@@ -41,6 +42,7 @@ SAME_IN_SPANISH = {
     'app.texts.JOB_STATUS',
     'app.texts.JOB_RUNNING_LINE',
     'app.texts.NAV_MORE_NAME',
+    "tools.library.texts.FIELD_LABELS['bpm']",
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
     'tools.analyzer.texts.CSV_HEADER[1]',

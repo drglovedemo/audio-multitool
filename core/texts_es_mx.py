@@ -125,6 +125,8 @@ NOTHING_FOUND = 'No se agregó nada: ahí no se encontraron archivos de audio ni
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (no encontrado)'
 MEDIA_NOT_A_FILE = 'No es un archivo: {path}'
+MEDIA_EMPTY = '{name} está vacío (0 bytes).'
+MEDIA_NOT_MEDIA = 'No se pudo leer {name}: está dañado, incompleto o no es un archivo de audio ni de video.'
 MEDIA_FFPROBE_FAILED = 'ffprobe no pudo leer {name}: {reason}'
 MEDIA_FFPROBE_UNREADABLE = 'ffprobe devolvió datos ilegibles de {name}'
 MEDIA_NO_AUDIO = 'No se encontró ningún flujo de audio en este archivo.'
@@ -145,11 +147,38 @@ ENCODE_RATES = '{encoder} admite estas frecuencias de muestreo: {rates}; se pidi
 ENCODE_NO_COVER = 'Este contenedor no admite portada; el audio se convertirá de todos modos.'
 ENCODE_LOSSY_TO_LOSSLESS = ('De formato con pérdida a sin pérdida conserva la calidad actual; no puede recuperar el '
                             'detalle que ya se perdió.')
+ENCODE_LOSSY_AGAIN = 'El original ya está comprimido; convertirlo otra vez pierde un poco de calidad.'
+ENCODE_LOSSY_BIGGER = ('El original ya está comprimido ({before} kbps): con {after} kbps el archivo es más grande, no '
+                       'mejor.')
+ENCODE_BITRATE_RANGE = 'Rango de tasa de bits de {encoder}: de {low} a {high} kbps.'
+ENCODE_BITRATE_LOWERED = ('Tasa de bits: {before} → {after} kbps, lo máximo para esta frecuencia de muestreo y número de '
+                          'canales.')
+ENCODE_AIFF_TOO_BIG = ('Sería un archivo AIFF de unos {size} GB, y los AIFF no pueden pasar de 4 GB. Elige FLAC, ALAC o WAV en su '
+                       'lugar.')
+ENCODE_RF64 = 'Pesa más de 4 GB, así que es un WAV de tipo RF64; algunos programas antiguos no pueden abrirlo.'
+ENCODE_NO_CHAPTERS = 'No se conservó: capítulos (este tipo de archivo no tiene).'
 ENCODE_REJECTED = 'FFmpeg rechazó este códec/contenedor o esta configuración. {error}'
 ENCODE_COVER_FAILED = 'No se pudo copiar la portada; se convertirá solo el audio.'
-ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key}={requested}; produjo {produced}.'
+ENCODE_TAGS_LOST = 'No se conservó: {names}.'
+ENCODE_TAGS_FAILED = 'No se pudieron escribir las etiquetas, así que no se guardó nada. {error}'
+ENCODE_TAGS_DAMAGED = 'Al escribir las etiquetas cambió el audio, así que no se guardó nada.'
+TAG_NAMES = {'title': 'título', 'artist': 'artista', 'album': 'álbum', 'album artist': 'artista del álbum',
+             'track': 'número de pista', 'disc': 'número de disco', 'year': 'año', 'genre': 'género',
+             'comment': 'comentario', 'key': 'tonalidad', 'explicit': 'marca de explícito', 'composer': 'compositor',
+             'label': 'sello', 'remixer': 'remezclador', 'conductor': 'director de orquesta', 'lyricist': 'letrista',
+             'lyrics': 'letra', 'synced lyrics': 'letra sincronizada', 'copyright': 'derechos de autor',
+             'grouping': 'agrupación', 'subtitle': 'subtítulo', 'mood': 'ambiente', 'language': 'idioma',
+             'original date': 'fecha original', 'encoded by': 'codificado por', 'compilation': 'marca de compilación',
+             'title sort': 'orden de clasificación', 'artist sort': 'orden de clasificación',
+             'album sort': 'orden de clasificación', 'album artist sort': 'orden de clasificación',
+             'composer sort': 'orden de clasificación', 'sort order': 'orden de clasificación', 'rating': 'calificación',
+             'play count': 'número de reproducciones', 'description': 'descripción', 'web link': 'enlace web',
+             'credits': 'créditos', 'Serato data': 'datos de Serato (puntos cue, loops)',
+             'embedded files': 'archivos incrustados', 'cue sheet': 'hoja de cortes (cue)', 'cover art': 'portada',
+             'extra pictures': 'imágenes adicionales'}
+ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key} {requested}; produjo {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
-ENCODE_KEYS = {'sample_rate': 'frecuencia de muestreo', 'channels': 'canales'}
+ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
 
@@ -160,13 +189,14 @@ TAGS_LOST = 'Se habrían perdido otras etiquetas de {name} ({tags}), así que no
 TAGS_NOT_WRITTEN = 'No se pudieron escribir las etiquetas en {name}: {reason}'
 TAGS_FIELD_NAMES = {'title': 'Título', 'artist': 'Artista', 'album': 'Álbum', 'album_artist': 'Artista del álbum',
                     'track': 'Pista', 'disc': 'Disco', 'date': 'Año', 'genre': 'Género', 'comment': 'Comentario',
-                    'explicit': 'Explícito'}
+                    'bpm': 'BPM', 'key': 'Tonalidad', 'explicit': 'Explícito'}
 TAGS_CAME_OUT = '{field} quedó como {got!r} en vez de {want!r}'
 TAGS_COVER_TYPE = 'La portada debe ser una imagen JPEG o PNG.'
 TAGS_NUMBER_FORM = 'La pista o el disco debe verse como 3 o 3/12, no {value!r}.'
 TAGS_NUMBER_RANGE = ('Los números de pista y disco en este tipo de archivo van de 0 a 65535, así que {value!r} no '
                      'cabe.')
 TAGS_YEAR_FORM = 'El año debe verse como 2024 o 2024-05-31, no {value!r}.'
+TAGS_BPM_FORM = 'El BPM debe ser un número como 128 o 127.5, no {value!r}.'
 TAGS_GENRE_CODE = ('El género {value!r} no se puede guardar en este tipo de archivo: los reproductores lo leen como un '
                    'código y muestran {shown!r}. Escribe el género con palabras.')
 TAGS_COVER_TOO_BIG = ('Esta portada pesa {size} MB, y los archivos FLAC admiten portadas de hasta 16 MB. Elige una '

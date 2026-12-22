@@ -11,7 +11,7 @@ DESCRIPTION = ('Edita etiquetas y portadas (se guardan como copias), numera y re
 # ----- table: column headers and the editor's field names (by key) -----
 FIELD_LABELS = {'title': 'Título', 'artist': 'Artista', 'album': 'Álbum', 'album_artist': 'Artista álbum',
                 'track': 'Pista', 'disc': 'Disco', 'date': 'Año', 'genre': 'Género', 'comment': 'Comentario',
-                'explicit': 'Explícito'}
+                'bpm': 'BPM', 'key': 'Tonalidad', 'explicit': 'Explícito'}
 COLUMN_EXTRA = {'file': 'Archivo', 'cover': 'Portada', 'format': 'Formato', 'status': 'Estado'}
 EXPLICIT_NAMES = {'Explicit': 'Explícito', 'Clean': 'Limpio'}
 NONE_TEXT = '(ninguno)'

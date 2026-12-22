@@ -1075,6 +1075,12 @@ class OutputGuard:
             'time': datetime.now().isoformat(timespec='seconds'),
         }})
 
+    def recorded_sources(self, folder) -> list[Path]:
+        """The sources of the files this app made inside ``folder`` (at any depth), as the list has them (``entries``)."""
+        inside = self._key(self.check(folder)) + os.sep
+        return [Path(entry['source']) for entry in self.entries()
+                if entry.get('source') and os.path.normcase(str(entry.get('path', ''))).startswith(inside)]
+
     def unchanged_since_recorded(self, path, cancel=None) -> bool:
         """True if the file is still exactly as the app recorded it (same SHA-256 as in the manifest)."""
         resolved = self.check(path)

@@ -126,6 +126,8 @@ NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 # ----- reading media (core/media.py) and converting (core/encode.py): messages that reach a page -----
 MEDIA_NOT_FOUND = '{name} (not found)'
 MEDIA_NOT_A_FILE = 'Not a file: {path}'
+MEDIA_EMPTY = '{name} is empty (0 bytes).'
+MEDIA_NOT_MEDIA = '{name} could not be read: it is damaged, incomplete, or not an audio or video file.'
 MEDIA_FFPROBE_FAILED = 'ffprobe could not read {name}: {reason}'
 MEDIA_FFPROBE_UNREADABLE = 'ffprobe returned unreadable data for {name}'
 MEDIA_NO_AUDIO = 'No audio stream found in this file.'
@@ -145,11 +147,36 @@ ENCODE_STREAM_GONE = 'The selected audio stream no longer exists.'
 ENCODE_RATES = '{encoder} supports these sample rates: {rates}; requested {requested}.'
 ENCODE_NO_COVER = 'Cover art is not supported for this container; the audio will still convert.'
 ENCODE_LOSSY_TO_LOSSLESS = 'Lossy → lossless keeps the current quality; it cannot restore detail that was already lost.'
+ENCODE_LOSSY_AGAIN = 'The original is already compressed; converting it again loses a little quality.'
+ENCODE_LOSSY_BIGGER = ('The original is already compressed ({before} kbps): {after} kbps makes a larger file, not a better '
+                       'one.')
+ENCODE_BITRATE_RANGE = 'Bitrate range for {encoder}: {low} to {high} kbps.'
+ENCODE_BITRATE_LOWERED = 'Bitrate: {before} → {after} kbps, the most for this sample rate and number of channels.'
+ENCODE_AIFF_TOO_BIG = ('This would be an AIFF file of about {size} GB, and AIFF files cannot be larger than 4 GB. Choose FLAC, ALAC '
+                       'or WAV instead.')
+ENCODE_RF64 = 'Larger than 4 GB, so it is a WAV of the RF64 type; some older programs cannot open those.'
+ENCODE_NO_CHAPTERS = 'Not kept: chapters (this file type has none).'
 ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {error}'
 ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
-ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key}={requested}; it produced {produced}.'
+ENCODE_TAGS_LOST = 'Not kept: {names}.'
+ENCODE_TAGS_FAILED = 'The tags could not be written, so nothing was saved. {error}'
+ENCODE_TAGS_DAMAGED = 'Writing the tags changed the audio, so nothing was saved.'
+# The tags named in ENCODE_TAGS_LOST (core/tagcopy.py); one that is not here is shown by its own name.
+TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album artist': 'album artist', 'track': 'track number',
+             'disc': 'disc number', 'year': 'year', 'genre': 'genre', 'comment': 'comment', 'key': 'key',
+             'explicit': 'explicit mark', 'composer': 'composer', 'label': 'label', 'remixer': 'remixer',
+             'conductor': 'conductor', 'lyricist': 'lyricist', 'lyrics': 'lyrics', 'synced lyrics': 'synced lyrics',
+             'copyright': 'copyright', 'grouping': 'grouping', 'subtitle': 'subtitle', 'mood': 'mood',
+             'language': 'language', 'original date': 'original date', 'encoded by': 'encoded by',
+             'compilation': 'compilation mark', 'title sort': 'sort order', 'artist sort': 'sort order',
+             'album sort': 'sort order', 'album artist sort': 'sort order', 'composer sort': 'sort order',
+             'sort order': 'sort order', 'rating': 'rating', 'play count': 'play count', 'description': 'description',
+             'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
+             'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
+             'extra pictures': 'extra pictures'}
+ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
-ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note
+ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
@@ -160,12 +187,13 @@ TAGS_LOST = 'Other tags of {name} would have been lost ({tags}), so nothing was 
 TAGS_NOT_WRITTEN = 'Could not write tags to {name}: {reason}'
 TAGS_FIELD_NAMES = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
                     'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
-                    'explicit': 'Explicit'}
+                    'bpm': 'BPM', 'key': 'Key', 'explicit': 'Explicit'}
 TAGS_CAME_OUT = '{field} came out as {got!r} instead of {want!r}'
 TAGS_COVER_TYPE = 'Cover art must be a JPEG or PNG image.'
 TAGS_NUMBER_FORM = 'Track/disc must look like 3 or 3/12, not {value!r}.'
 TAGS_NUMBER_RANGE = 'Track and disc numbers in this kind of file go from 0 to 65535, so {value!r} does not fit.'
 TAGS_YEAR_FORM = 'Year must look like 2024 or 2024-05-31, not {value!r}.'
+TAGS_BPM_FORM = 'BPM must be a number such as 128 or 127.5, not {value!r}.'
 TAGS_GENRE_CODE = ('The genre {value!r} cannot be saved in this kind of file: players read it as a code and show '
                    '{shown!r}. Write the genre in words.')
 TAGS_COVER_TOO_BIG = 'This cover is {size} MB, and FLAC files take covers of up to 16 MB. Choose a smaller picture.'

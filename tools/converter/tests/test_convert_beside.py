@@ -68,6 +68,31 @@ def test_the_same_format_replaces_the_original_and_the_old_one_goes_to_the_bin(e
     assert [p.name for p in sources.iterdir() if p.name.startswith(safety.WORKSPACE_PREFIX)] == []
 
 
+def test_a_replaced_original_keeps_its_tags_ratings_and_cue_points(engine, sources, guard, bin_):
+    from mutagen import id3
+    source = sources / 'tone.mp3'
+    frames = id3.ID3(source)
+    frames.add(id3.POPM(email='me', rating=196, count=7))
+    frames.add(id3.GEOB(encoding=0, mime='application/octet-stream', filename='', desc='Serato Markers2', data=b'cues'))
+    frames.add(id3.APIC(encoding=3, mime='image/jpeg', type=3, desc='', data=(sources / 'red.jpg').read_bytes()))
+    frames.save()
+    before = {key: frame.pprint() for key, frame in id3.ID3(source).items() if key != 'TSSE'}
+    statuses = {}
+    logic.convert_many([logic.inspect(source)], logic.build_settings(logic.Choice(preset='MP3')), guard, engine=engine,
+                       beside=True, on_status=lambda i, t: statuses.__setitem__(i, t))
+    assert {key: frame.pprint() for key, frame in id3.ID3(source).items() if key != 'TSSE'} == before
+    assert len(bin_) == 1 and 'Not kept' not in statuses[0]
+
+
+def test_a_tag_lost_from_a_replaced_original_is_a_warning_not_a_note(engine, sources, guard, bin_, monkeypatch):
+    from core import tagcopy
+    monkeypatch.setattr(tagcopy, 'write', lambda *a: ['rating'])
+    statuses = {}
+    logic.convert_many([logic.inspect(sources / 'tone.mp3')], logic.build_settings(logic.Choice(preset='MP3')), guard,
+                       engine=engine, beside=True, on_status=lambda i, t: statuses.__setitem__(i, t))
+    assert statuses[0].startswith(texts.STATUS_WARNING) and 'Not kept: rating.' in statuses[0]
+
+
 def test_a_source_changed_while_converting_is_not_replaced(engine, sources, guard, bin_, monkeypatch):
     source = sources / 'tone.mp3'
     real = media.decoded_audio

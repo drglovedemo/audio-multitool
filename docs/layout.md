@@ -84,7 +84,8 @@ audio-multitool/
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
-│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
+│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
+│   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
