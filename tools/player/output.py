@@ -50,6 +50,7 @@ STALL_SECONDS = 1.5             # s: an output that holds sound this long withou
 MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER of good sound) before giving up
 RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count as "working again"
 RATES = (48000, 44100)          # tried when an output refuses its own sample rate
+LET_GO_AFTER = 1.0              # s: an output nothing plays on is closed after this (the next song usually starts sooner)
 BUSY_RETRY = 60.0               # s: a chosen output that refused to open (another app holds it) is tried again after this
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
 
@@ -171,6 +172,7 @@ class Feeder:
         self._read = 0                  # decoder bytes taken since the song (or seek) started
         self._played = 0                # sink bytes heard since then
         self._progress_at = 0.0         # when the output last played something
+        self._quiet_since = None        # when the playing stopped with the output still open (closed after LET_GO_AFTER)
         self._recoveries = 0            # output reopenings in a row without RECOVERED_AFTER of good sound
         self.position = 0.0
         self.state = STOPPED
@@ -188,12 +190,14 @@ class Feeder:
             self.wake()
 
     def try_sleep(self) -> bool:
-        """Called on the sound thread after a tick: True when nothing needs ticks until the next command (stopped or
-        paused, nothing queued, no output check or equalizer setting waiting), so the thread may stop its timer.
+        """Called on the sound thread after a tick: True when nothing needs ticks until the next command (stopped with
+        the output closed, or paused, nothing queued, no output check or equalizer setting waiting), so the thread may
+        stop its timer.
         ``post`` then calls ``wake``. Under the lock, so a command posted at the same moment is never missed."""
         with self._wake_lock:
             self._asleep = (self.state in (STOPPED, PAUSED) and self._device_check_at is None
-                            and not self._eq_waiting and self._seek_wanted is None and self._commands.empty())
+                            and not self._eq_waiting and self._seek_wanted is None and self._commands.empty()
+                            and not (self.state == STOPPED and self._sink is not None))
             return self._asleep
 
     # --- the sound thread ----------------------------------------------------------------------
@@ -217,6 +221,12 @@ class Feeder:
             self._safely(self._apply_eq)
         if self.state == PLAYING:
             self._safely(self._feed)
+        if self.state != STOPPED or self._sink is None:
+            self._quiet_since = None
+        elif self._quiet_since is None:
+            self._quiet_since = self._clock()
+        elif self._clock() - self._quiet_since >= LET_GO_AFTER:
+            self._close_sink()          # the list is over: an open output can keep the computer and headphones awake
 
     def _safely(self, action, *args):
         try:

@@ -232,6 +232,30 @@ def test_the_next_song_reuses_the_open_output(fakes):
     assert len(backend.sink.played) == 2 * 44100 * 8
 
 
+def test_the_output_is_let_go_a_moment_after_the_last_song(fakes):
+    """An output left open can keep the computer from going to sleep and Bluetooth headphones awake."""
+    feeder, backend, clock, events, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 1.2)
+    assert feeder.state == output.STOPPED and not backend.sink.closed    # the next song would use it at once
+    assert not feeder.try_sleep()                                        # still has to close it
+    run(feeder, clock, output.LET_GO_AFTER)
+    assert backend.sink.closed and feeder.try_sleep()
+    assert len(backend.sink.played) == 44100 * 8                         # nothing cut off
+    feeder.post('play', 'two.mp3')                                       # and Play opens it again
+    run(feeder, clock, 0.2)
+    assert len(backend.opened) == 2 and feeder.state == output.PLAYING
+
+
+def test_a_paused_song_keeps_its_output(fakes):
+    feeder, backend, clock, _, _ = make(fakes)
+    feeder.post('play', 'song.mp3')
+    run(feeder, clock, 0.3)
+    feeder.post('pause')
+    run(feeder, clock, 5.0)
+    assert not backend.sink.closed and feeder.state == output.PAUSED
+
+
 def test_volume_reaches_the_output_and_new_outputs(fakes):
     feeder, backend, clock, _, _ = make(fakes)
     feeder.post('volume', 0.3)
