@@ -277,19 +277,22 @@ def _set_odd_aside(audio, path: Path, found: Tags):
     if not any('\ufffd' in value or '?' in name for name, value in audio.tags):
         return
     entries = tags.stored_text(audio, path)
-    odd = [entry for entry in entries if any(isinstance(part, tags.StoredText) for part in entry)]
+    odd = [entry for entry in entries if _is_odd(entry)]
     if odd:
         found.raw = VCommentDict()
         found.raw.extend(entries)
-        audio.tags[:] = [entry for entry in entries if entry not in odd]
+        audio.tags[:] = [entry for entry in entries if not _is_odd(entry)]
         for name, _value in odd:
             found.add_odd(name)
 
 
+def _is_odd(entry) -> bool:
+    return any(isinstance(part, tags.StoredText) for part in entry)
+
+
 def _odd_entries(raw) -> list[tuple[bytes, bytes]]:
     """The entries of FLAC or Ogg tags that cannot be read, as stored."""
-    return [(name.encode(), value.encode()) for name, value in raw or ()
-            if isinstance(name, tags.StoredText) or isinstance(value, tags.StoredText)]
+    return [(name.encode(), value.encode()) for name, value in raw or () if _is_odd((name, value))]
 
 
 def _read_id3(raw, found: Tags):

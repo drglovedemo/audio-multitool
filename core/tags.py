@@ -982,7 +982,10 @@ def _comment_block(audio, path: Path) -> bytes:
 def stored_text(audio, path: Path) -> list[tuple[str, str]]:
     """The entries of an opened FLAC, Ogg or Opus file as mutagen has them, each name and value that it could not read
     as a ``StoredText``."""
-    data, found = _comment_block(audio, path), []
+    try:
+        data, found = _comment_block(audio, path), []
+    except (EOFError, IndexError, mutagen.MutagenError) as error:
+        raise TagError(f'{path.name}: {error}') from error
     if len(data) < 4:
         return list(audio.tags or [])
     at = 4 + int.from_bytes(data[:4], 'little')             # after the name of the program that wrote them
