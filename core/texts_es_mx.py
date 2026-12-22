@@ -145,6 +145,13 @@ PLAY_SENT = Plural('Se envió {count} canción al Reproductor para reproducirla.
 PLAY_ADDED = Plural('Se agregó {count} canción a la lista del Reproductor.',
                     'Se agregaron {count} canciones a la lista del Reproductor.')
 
+# ----- core.safety: a folder typed for Settings → Output folder that cannot be used -----
+FOLDER_EMPTY = 'Escribe una carpeta o usa Elegir….'
+FOLDER_NOT_WHOLE_WINDOWS = 'Escribe la ruta completa, empezando con la letra de la unidad (por ejemplo, C:\\).'
+FOLDER_NOT_WHOLE_MAC = 'Escribe la ruta completa, empezando con / (o ~ para tu carpeta personal).'
+FOLDER_IS_A_FILE = '“{name}” es un archivo, no una carpeta.'
+FOLDER_NOT_ALLOWED = 'Esta app no tiene permiso para escribir en “{folder}”. Elige otra carpeta.'
+
 # ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
 SKIN_NAMES = {'silver': 'Hi-fi plata', 'mono': 'Monocromo', 'tagger': 'Escritorio', 'playlist': 'Playlist 98',
               'jukebox': 'Rocola', 'pocket': 'Sinte de bolsillo'}

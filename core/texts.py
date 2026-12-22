@@ -144,6 +144,13 @@ PLAY_NOTHING = 'Nothing to play.'
 PLAY_SENT = Plural('Sent {count} song to the Player to play.', 'Sent {count} songs to the Player to play.')
 PLAY_ADDED = Plural('Added {count} song to the Player’s list.', 'Added {count} songs to the Player’s list.')
 
+# ----- core.safety: a folder typed for Settings → Output folder that cannot be used -----
+FOLDER_EMPTY = 'Type a folder, or use Choose….'
+FOLDER_NOT_WHOLE_WINDOWS = 'Type the whole path, starting with a drive letter (such as C:\\).'
+FOLDER_NOT_WHOLE_MAC = 'Type the whole path, starting with / (or ~ for your home folder).'
+FOLDER_IS_A_FILE = '“{name}” is a file, not a folder.'
+FOLDER_NOT_ALLOWED = 'This app is not allowed to write in “{folder}”. Choose another folder.'
+
 # ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
 SKIN_NAMES = {'silver': 'Hi-fi silver', 'mono': 'Monochrome', 'tagger': 'Tag desk', 'playlist': 'Playlist 98',
               'jukebox': 'Jukebox', 'pocket': 'Pocket synth'}

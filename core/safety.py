@@ -769,19 +769,18 @@ def check_output_folder(text: str) -> tuple[Path | None, str]:
     whole path, not a file, and somewhere this app may write."""
     text = (text or '').strip()
     if not text:
-        return None, 'Type a folder, or use Choose….'
+        return None, texts.FOLDER_EMPTY
     path = Path(os.path.expanduser(text))
     if not path.is_absolute():
-        return None, ('Type the whole path, starting with a drive letter such as C:\\' if os.name == 'nt'
-                      else 'Type the whole path, starting with / (or ~ for your home folder).')
+        return None, texts.FOLDER_NOT_WHOLE_WINDOWS if os.name == 'nt' else texts.FOLDER_NOT_WHOLE_MAC
     path = Path(os.path.normpath(str(path)))
     if path.exists() and not path.is_dir():
-        return None, f'“{path.name}” is a file, not a folder.'
+        return None, texts.FOLDER_IS_A_FILE.format(name=path.name)
     existing = path
     while not existing.exists() and existing.parent != existing:
         existing = existing.parent
     if not existing.is_dir() or not os.access(existing, os.W_OK):
-        return None, f'This app is not allowed to write in “{existing}”. Choose another folder.'
+        return None, texts.FOLDER_NOT_ALLOWED.format(folder=existing)
     return path, ''
 
 
