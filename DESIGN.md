@@ -88,7 +88,7 @@ hidden; all in the editor, Columns… shows them). New component or colour? Add 
 `design/scenes_<area>.py` (lists, player, app), with real content and every state.
 
 ## Approvals
-- Skins (v.8.9.0): built 21 December 2026 while the owner was away; **waiting for the owner's look and yes**.
+- Skins (v.8.9.0): built 21 December 2026 while the owner was away; the owner was sent pictures of all of them and said "Merge the skins" the same day.
 - Style tile approved by owner: 15 December 2026 (tile B); "looks AI-made?": not raised by the owner.
 - All screens built (v.8.5.0, 15 December 2026). Polish gate: see the v.8.5.0 summary; owner-only judgements: mood,
   "looks AI-made?", the real title bar and tray menu, animation feel, the light-green progress and Camelot chips.
