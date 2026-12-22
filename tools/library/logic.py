@@ -157,12 +157,19 @@ def track_total(value: str) -> int:
     return int(match[1]) if match else 0
 
 
-def renumber(tracks: list[Track]) -> list[Track]:
-    """Number each album (album artist + album + disc) 1, 2, 3… in the order given; keep totals like /12."""
+def renumber(tracks: list[Track], moved: list[Track] | None = None) -> list[Track]:
+    """Number each album (album artist + album + disc) 1, 2, 3… in the order given; keep totals like /12. With
+    ``moved``, only the albums those songs belong to. Singles (no Album tag) are not an album: only the ones that have
+    a number already keep counting. Returns the songs whose number changed."""
     counts: dict[tuple, int] = {}
     changed = []
+    wanted = None if moved is None else {album_key(track) for track in moved}
     for track in tracks:
         key = album_key(track)
+        if wanted is not None and key not in wanted:
+            continue
+        if not (track.current.get('album') or '').strip() and not (track.current.get('track') or '').strip():
+            continue
         counts[key] = counts.get(key, 0) + 1
         new = tags.join_number(counts[key], track_total(track.current.get('track', '')))
         if track.current.get('track') != new:

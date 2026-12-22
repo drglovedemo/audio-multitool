@@ -433,6 +433,23 @@ def test_reordering_stays_inside_a_folder(qtbot, tab, sources):
     assert names() == before
 
 
+def test_moving_a_song_numbers_only_its_own_album_in_its_own_folder(qtbot, tab, sources):
+    one = make_album(sources / 'One', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
+    two = make_album(sources / 'Two', [('c.mp3', sources / 'tone.mp3'), ('d.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [one, two, sources / 'tone.wma'])
+    first, second = (g.tracks for g in tab.model.groups())
+    for track, number in zip([*first, *second], ('1/2', '2/2', '4/20', '9/20')):    # the same album in two folders
+        track.current['track'] = track.original['track'] = number
+    single = tab.model.tracks[-1]
+    single.current.update(album='', track='')
+    single.original.update(album='', track='')
+    select_tracks(tab, [first[1]])
+    tab.move_selected_by(-1)
+    assert [t.current['track'] for t in tab.model.tracks] == ['1/2', '2/2', '4/20', '9/20', '']
+    assert sum(t.changed for t in tab.model.tracks) == 2
+    assert tab.status.text() == 'Moved 1 song. 2 track numbers changed. Save to write them.'
+
+
 def test_sorting_keeps_each_folder_together(qtbot, tab, sources):
     one = make_album(sources / 'One', [('b.mp3', sources / 'tone.mp3'), ('a.flac', sources / 'tone.flac')])
     load(qtbot, tab, [sources / 'tone.wav', one, sources / 'tone.m4a'])

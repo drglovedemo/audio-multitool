@@ -61,8 +61,8 @@ SORT_BY_ALBUM = 'Sort by album'
 SORT_BY_ALBUM_TIP = ('Album artist, album, disc, then track number (or the number at the start '
                      'of the filename).')
 REORDER = 'Reorder'
-REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers '
-               'follow: each album is numbered 1, 2, 3… in the order shown.')
+REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers follow: the album of the songs '
+               'you move is numbered 1, 2, 3… in the order shown. Other albums and folders stay as they are.')
 COLUMNS_BUTTON = 'Columns…'
 COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
 EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
@@ -163,6 +163,10 @@ CLEARED = 'Cleared the list. No files were deleted.'
 REORDER_ON = ('Reorder mode: drag the selected rows, or press {key}+Up/Down. '
               'Tracks move inside their folder. Track numbers follow.')
 REORDER_OFF = 'Reorder mode off.'
+MOVED = Plural('Moved {count} song.', 'Moved {count} songs.')
+NUMBERS_CHANGED = Plural('{count} track number changed. Save to write it.',
+                         '{count} track numbers changed. Save to write them.')
+NUMBERS_SAME = 'No track numbers changed.'
 CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the tracks '
                'that were added one by one).')
 

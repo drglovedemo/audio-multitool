@@ -118,6 +118,19 @@ def test_reorder_moves_a_block_and_renumbers_per_album():
     assert set(map(id, changed)) == {id(a3), id(a1), id(a2), id(b2), id(b1)}
 
 
+def test_renumbering_leaves_other_albums_and_unnumbered_singles_alone():
+    """v.8.10.0: moving one song numbered every album and single in the list again."""
+    a1, a2 = fake('a1.mp3', album='A', track='2/2'), fake('a2.mp3', album='A', track='1/2')
+    b1, b2 = fake('b1.mp3', album='B', track='4/20'), fake('b2.mp3', album='B', track='9/20')
+    single = fake('s.mp3')
+    tracks = [a1, b1, a2, b2, single]
+    assert logic.renumber(tracks, [a1]) == [a1, a2]
+    assert [t.current.get('track', '') for t in tracks] == ['1/2', '4/20', '2/2', '9/20', '']
+    s1, s2, s3 = fake('1.mp3', track='2'), fake('2.mp3'), fake('3.mp3', track='1')      # singles: only numbered ones count
+    assert logic.renumber([s1, s2, s3], [s2]) == [s1, s3]
+    assert [t.current.get('track', '') for t in (s1, s2, s3)] == ['1', '', '2']
+
+
 def test_snapshot_keeps_the_keep_marker():
     t = fake('a.mp3')
     assert t.snapshot().cover is tags.KEEP and not t.snapshot().changed

@@ -66,6 +66,13 @@ def test_selecting_and_typing_with_everything_selected_asks_little(qtbot, tab, a
     assert work(asked, tab.selected) == 0                   # nothing moved: the answer is kept
 
 
+def test_moving_one_song_changes_only_its_album(tab):
+    first = tab.model.groups()[0].tracks[600]
+    tab.view.select_nodes([first])
+    tab.move_selected_by(1)
+    assert sum(t.changed for t in tab.model.tracks) == 2 and tab.selected() == [first]
+
+
 def test_selected_follows_folders_mixed_selections_and_the_list(tab):
     model, group = tab.model, tab.model.groups()[0]
     loose = model.tracks[-10:]

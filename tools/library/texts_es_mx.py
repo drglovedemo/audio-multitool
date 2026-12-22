@@ -53,7 +53,8 @@ SORT_BY_ALBUM_TIP = ('Artista del álbum, álbum, disco y luego número de pista
                      'del archivo).')
 REORDER = 'Reordenar'
 REORDER_TIP = ('Arrastra las filas (o presiona {key}+Arriba/Abajo) para cambiar el orden. Los números de pista lo '
-               'siguen: cada álbum se numera 1, 2, 3… en el orden mostrado.')
+               'siguen: el álbum de las canciones que mueves se numera 1, 2, 3… en el orden mostrado. Los demás '
+               'álbumes y carpetas no cambian.')
 COLUMNS_BUTTON = 'Columnas…'
 COLUMNS_TIP = ('Muestra u oculta columnas (también: clic derecho en los títulos de las columnas). Todos los '
                'campos siguen en el editor de abajo.')
@@ -159,6 +160,10 @@ CLEARED = 'Se vació la lista. No se borró ningún archivo.'
 REORDER_ON = ('Modo reordenar: arrastra las filas seleccionadas, o presiona {key}+Arriba/Abajo. '
               'Las canciones se mueven dentro de su carpeta. Los números de pista las siguen.')
 REORDER_OFF = 'Modo reordenar desactivado.'
+MOVED = Plural('Se movió {count} canción.', 'Se movieron {count} canciones.')
+NUMBERS_CHANGED = Plural('Cambió {count} número de pista. Guarda para escribirlo.',
+                         'Cambiaron {count} números de pista. Guarda para escribirlos.')
+NUMBERS_SAME = 'No cambió ningún número de pista.'
 CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (o entre las que se agregaron '
                'una por una).')
 

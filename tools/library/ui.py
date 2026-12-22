@@ -128,6 +128,11 @@ class TrackModel(QAbstractItemModel):
     def group_of(self, track) -> Group | None:
         return self._group_of.get(id(track))
 
+    def beside(self, track) -> list[logic.Track]:
+        """The songs in the same folder as this one, or, for a song on its own, all the songs on their own."""
+        group = self.group_of(track)
+        return group.tracks if group is not None else [n for n in self.nodes if not isinstance(n, Group)]
+
     def flat_position(self, track) -> int:
         self._ensure()
         return self._flat_position[id(track)]
@@ -1059,11 +1064,15 @@ class LibraryTab(QWidget):
         self._apply_order(logic.move_block(self.model.tracks, moving, target), moving)
 
     def _apply_order(self, order, moving):
+        """Show the new order and number the moved songs' albums again, inside their own folder only: other folders,
+        other albums and singles without numbers stay as they are."""
         self.model.set_order(order)
-        logic.renumber(self.model.tracks)
+        numbered = logic.renumber(self.model.beside(moving[0]), moving)
         self.view.select_nodes(moving)
         self.refresh()
         self.update_editor()
+        self.status.setText(texts.MOVED.format(count=len(moving)) + ' '
+                            + (texts.NUMBERS_CHANGED.format(count=len(numbered)) if numbered else texts.NUMBERS_SAME))
 
     # ----- editor -----
     def _field_box(self, key: str) -> QLineEdit:
