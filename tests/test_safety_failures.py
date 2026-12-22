@@ -415,7 +415,8 @@ def test_tidying_up_leaves_anything_it_does_not_recognise(tmp_path, song):
     elsewhere.write_bytes(b'x')
     base = {'time': '2026-01-01T00:00:00', 'step': 'started', 'path': str(song), 'sha256_before': old, 'sha256_after': 'f'}
     lines = [dict(base, id=str(n), new_version=str(path)) for n, path in enumerate((mine, changed, elsewhere))]
-    lines += [dict(base, id='x', new_version=None), dict(base, id='y', time='yesterday'), {'id': 'z', 'step': 'staging'}]
+    lines += [dict(base, id='x', new_version=None), dict(base, id='y', time='yesterday'), {'id': 'z', 'step': 'staging'},
+              dict(base, id=['odd']), dict(base, id='w', time='0001-01-01T00:00:00', new_version=str(changed))]
     (guard.root / safety.CHANGES_LOG).write_bytes(b''.join(json.dumps(line).encode() + b'\n' for line in lines))
     guard.sweep_workspaces()
     assert mine.exists() and changed.exists() and elsewhere.exists() and song.read_bytes() == b'old version'

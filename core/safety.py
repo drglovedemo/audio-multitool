@@ -464,7 +464,8 @@ class OutputGuard:
         if name == path.name:
             return path
         renamed = path.with_name(name)
-        if name.casefold() == path.name.casefold() and renamed.exists() and os.path.samefile(renamed, path):
+        if name.casefold() == path.name.casefold() and os.path.lexists(renamed) \
+                and os.path.samestat(os.lstat(renamed), os.lstat(path)):
             try:                            # only the capitals differ: the name is "taken" by the file itself
                 os.rename(path, renamed)
             except OSError as error:
@@ -715,7 +716,7 @@ class OutputGuard:
         missing or something else, nothing is touched (``changes()`` keeps showing it)."""
         ends = {}
         for entry in self._change_lines():
-            if entry.get('id'):
+            if isinstance(entry.get('id'), str):
                 ends[entry['id']] = entry   # the last line of each change
         for change_id, entry in ends.items():
             step = entry.get('step')
@@ -725,7 +726,7 @@ class OutputGuard:
                 original, staged = Path(entry['path']), Path(entry['new_version'])
                 if now - datetime.fromisoformat(entry['time']).timestamp() < max_age:
                     continue
-            except (KeyError, TypeError, ValueError):
+            except (KeyError, TypeError, ValueError, OverflowError, OSError):     # OSError: a date Windows cannot use
                 continue
             if staged.parent != original.parent or not _STAGED_NAME.fullmatch(staged.stem):
                 continue
@@ -883,13 +884,13 @@ class OutputGuard:
             except OSError as error:
                 self._unsaved_damage = True
                 note(f'The list of files the app created ({MANIFEST} in the output folder) is damaged, and a '
-                      f'backup copy could not be made ({error}). The app will not change the list until '
-                      'the problem is fixed.')
+                     f'backup copy could not be made ({error}). The app will not change the list until '
+                     'the problem is fixed.')
                 return
         self._unsaved_damage = False
         note(f'The list of files the app created ({MANIFEST} in the output folder) was damaged and could '
-              f'not be read. A copy was kept as {name}, and a new list is started. Files made before are no '
-              'longer marked as made by the app, so saving tags on them makes a new copy in Tagged.')
+             f'not be read. A copy was kept as {name}, and a new list is started. Files made before are no '
+             'longer marked as made by the app, so saving tags on them makes a new copy in Tagged.')
 
     def _list_wait(self) -> float:
         return LIST_WAIT if time.monotonic() >= self._no_wait_until else LIST_WAIT / 10
@@ -953,7 +954,7 @@ class OutputGuard:
                 pass                        # it is still remembered until the app is closed
             if not trouble:
                 note(f'The list of files the app created ({MANIFEST} in the output folder) could not be changed just '
-                      f'now ({problem}). The files are fine and will be added to it later.')
+                     f'now ({problem}). The files are fine and will be added to it later.')
 
     def _save_list(self, changes: dict, wait: float):
         """The list as it is on disk now, with everything set aside and ``changes``, saved. Call with the lock held."""
@@ -1085,7 +1086,7 @@ class OutputGuard:
             cache = self._cache
             data = dict(cache[1]) if cache is not None else {}
             note(f'The list of files the app created could not be read just now ({problem}), so it may be shown '
-                  'incomplete. Nothing in it was changed.')
+                 'incomplete. Nothing in it was changed.')
         return sorted(data.values(), key=lambda e: e.get('time', ''), reverse=True)
 
 
