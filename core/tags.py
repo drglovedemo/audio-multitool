@@ -602,6 +602,12 @@ def _read_asf(tags, fields):
     return len(tags.get('WM/Picture', []))
 
 
+def ape_picture_kind(key: str) -> int:
+    """'Cover Art (Front)' → FRONT; without a kind, or '(Other)' → OTHER; '(Leaflet)', '(Artist)'... → ANOTHER."""
+    kinds = {'(front)': FRONT, '(back)': BACK, '(other)': OTHER, '': OTHER}
+    return kinds.get(key.lower()[len('cover art'):].strip(), ANOTHER)
+
+
 def _ape_covers(tags) -> list[str]:
     return [key for key in (tags or {}).keys() if key.lower().startswith('cover art')]
 
@@ -649,6 +655,7 @@ def read_tags(path) -> TagInfo:
 
 
 FRONT, BACK, OTHER = 3, 4, 0            # kinds of pictures (the ID3 numbers, used by every family that has them)
+ANOTHER = 5                             # a leaflet, an artist...: a picture with a purpose of its own, never the cover
 
 
 def _images(audio, kind: str, tags) -> list[tuple[int, bytes, object]]:
@@ -675,7 +682,7 @@ def _images(audio, kind: str, tags) -> list[tuple[int, bytes, object]]:
     elif kind == 'ape':
         for key in _ape_covers(audio.tags):         # a file name, a zero byte, then the picture
             data = bytes(audio.tags[key].value).partition(b'\x00')[2]
-            images.append(({'(front)': FRONT, '(back)': BACK}.get(key.lower()[10:], OTHER), data, key))
+            images.append((ape_picture_kind(key), data, key))
     else:
         for index, value in enumerate((audio.tags or {}).get('WM/Picture', [])):
             data = _asf_picture_unpack(bytes(value.value))

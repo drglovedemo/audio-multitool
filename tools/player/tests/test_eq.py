@@ -344,11 +344,11 @@ def test_one_second_of_sound_takes_a_small_fraction_of_a_second():
     e = eq.Equalizer(rate, 2, [6, -3, 4, 2, -5, 1, 3, -2, 6, 4])
     x = noise(1.0, rate)
     e.process(x)
-    began = time.perf_counter()
+    began = time.thread_time()
     for k in range(5):
         e.set_gains([k - 2] * 10)                             # includes the cost of spreading out a change
         e.process(x)
-    assert (time.perf_counter() - began) / 5 < 0.1
+    assert (time.thread_time() - began) / 5 < 0.1
 
 
 # --- idle: when the Player may skip the equalizer (EQ off) ---
@@ -537,11 +537,11 @@ def test_twenty_bands_cost_a_small_fraction_of_the_time():
     e = eq.Equalizer(rate, 2, [6 if i % 2 else -4 for i in range(20)], freqs=freqs)
     x = noise(1.0, rate)
     e.process(x)
-    began = time.perf_counter()
+    began = time.thread_time()
     for k in range(5):
         e.set_gains([(k + i) % 7 - 3 for i in range(20)])
         e.process(x)
-    assert (time.perf_counter() - began) / 5 < 0.1
+    assert (time.thread_time() - began) / 5 < 0.1               # its own work, not the waiting for its turn
 
 
 def test_passes_through_needs_the_limiter_fully_out():

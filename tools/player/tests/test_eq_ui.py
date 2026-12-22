@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from core import fonts, settings, theme
 from core.style import AppStyle
-from tools.player import ui, eq_presets, eq_ui, logic, texts
+from tools.player import eq, ui, eq_presets, eq_ui, logic, texts
 
 from .test_ui import fill, make_tab, tab, wait_state    # noqa: F401  (make_tab and tab are fixtures)
 
@@ -191,6 +191,7 @@ def test_remembered_gains_are_made_whole_and_kept_within_12_db():
 
 
 def test_the_sound_engine_gets_the_sliders_when_it_starts_and_when_they_move(qtbot, make_tab):   # noqa: F811
+    eq.load_filters()                       # as the app does early; on a busy computer it can take over ten seconds
     tab = make_tab(seconds=30.0, speed=1.0)
     tab.eq_panel.set_state(BASS_BOOST, True)                       # as if loaded from the settings
     fill(tab, 'a.mp3')

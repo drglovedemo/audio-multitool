@@ -153,6 +153,20 @@ class Tags:
         if not any(known.lower() == lower for known in self.custom):
             self.custom[name] = value
 
+    def says_otherwise(self, name: str, value: str) -> bool:
+        """Is something else stored for this tag than ``value``? (One of them is lost.) Capitals do not count, nor does
+        a loudness measured twice (mp3gain)."""
+        key = _ALIASES.get(name.lower())
+        if name.lower().startswith('replaygain'):
+            return False
+        if key in self.fields:
+            if key in ('track', 'disc') and '/' not in value:           # "3" says no more than "3/12"
+                value += self.fields[key].partition('/')[1] + self.fields[key].partition('/')[2]
+            return bool(tags.same_fields({**self.fields, key: value.lower()}, {**self.fields, key: self.fields[key].lower()}))
+        held = self.more.get(key, '') if key else next(
+            (text for known, text in self.custom.items() if known.lower() == name.lower()), '')
+        return bool(held) and not _same_text(held.lower(), value.lower())
+
     def add_other(self, key: str):
         name = _friendly(key)
         if name and name not in self.other:
@@ -218,7 +232,43 @@ def read(path, info: dict | None = None, stream: dict | None = None) -> Tags:
         found.listed = False
     if old and found.odd:
         found.old_text = tags.unreadable_legacy_text(path)
+    if found.kind in ('', 'vorbis') and _id3_says_more(path, found):
+        found.lost.append(SECOND_TAG)
     return found
+
+
+def _id3_says_more(path: Path, found: Tags) -> bool:
+    """Does a FLAC have an ID3 tag, before or behind it, with something its own tags (``found``) do not say?"""
+    if path.suffix.lower() != '.flac':
+        return False
+    known = {part.strip().lower() for value in (*found.fields.values(), *found.more.values(), *found.custom.values())
+             for part in (value, *value.split('/'))}
+    pictures = [picture.data for picture in found.pictures]
+    with open(path, 'rb') as handle:
+        front = handle.read(3) == b'ID3'
+        handle.seek(-min(128, path.stat().st_size), 2)
+        behind = handle.read()
+    frames = {}
+    if front:
+        try:
+            frames = id3.ID3(path, load_v1=False)
+        except (mutagen.MutagenError, ValueError, KeyError, IndexError, TypeError):
+            return True                                             # it cannot be read: say so rather than guess
+    for frame in frames.values():
+        if frame.FrameID == 'APIC':
+            if found.kind and frame.data not in pictures:           # (without tags of its own, FFmpeg copies them)
+                return True
+        elif frame.FrameID not in _FRAMES_OF_THE_FILE:
+            said = getattr(frame, 'genres', None) or getattr(frame, 'text', '\0')         # '\0': no text at all, so more
+            said = [str(text).strip().lower() for text in (said if isinstance(said, list) else [said])]
+            if any(text and text not in known and text.split('/')[0] not in known for text in said):
+                return True
+    if behind[:3] == b'TAG':                                        # its texts are cut off after 30 letters
+        for field_ in (behind[3:33], behind[33:63], behind[63:93], behind[93:97], behind[97:125]):
+            text = field_.split(b'\0')[0].decode('latin-1').strip().lower()
+            if text and not any(value.startswith(text) for value in known):
+                return True
+    return False
 
 
 def _read_file(path: Path) -> Tags | None:
@@ -367,12 +417,20 @@ def _decoded(text: str) -> bytes | None:
 def _read_ape(raw, found: Tags, only_missing: bool = False):
     for name, value in raw.items():
         if name.lower().startswith('cover art'):
-            if only_missing and found.pictures:
-                continue
             data = bytes(value.value).partition(b'\x00')[2]
-            found.pictures.append(Picture(data, {'(front)': 3, '(back)': 4}.get(name.lower()[10:], 0)))
+            if only_missing and found.pictures:
+                if all(picture.data != data for picture in found.pictures):
+                    found.lost.append(MORE_PICTURES)
+                continue
+            found.pictures.append(Picture(data, tags.ape_picture_kind(name)))
         elif value.kind == apev2.TEXT:
-            found.add(name, tags._first_text(list(value)), only_missing=only_missing)
+            text = tags._first_text(list(value))
+            found.add(name, text, only_missing=only_missing)
+            if only_missing and found.says_otherwise(name, text):
+                found.lost.append(SECOND_TAG)
+        elif only_missing:                              # an MP3's second tag: no converted file gets such an entry
+            if other := _friendly(name):
+                found.lost.append(other)
         else:
             found.add_other(name)
 

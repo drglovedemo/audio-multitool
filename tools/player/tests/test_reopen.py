@@ -37,6 +37,14 @@ def start(qtbot, tab):
     return tab
 
 
+def saved_now():
+    """The saved list, or None while the app is just replacing the file (Windows refuses to open it for that moment)."""
+    try:
+        return remember.read(remember.list_file())
+    except PermissionError:
+        return None
+
+
 # --- the file --------------------------------------------------------------------------------------
 
 def test_what_is_saved_comes_back_the_same():
@@ -162,7 +170,7 @@ def test_the_list_is_saved_a_moment_after_a_change_and_clear_forgets_it(qtbot, m
     tab.add_tracks([track('a.mp3'), track('b.mp3')])
     qtbot.waitUntil(remember.list_file().is_file, timeout=5000)
     tab.play_row(1)
-    qtbot.waitUntil(lambda: remember.read(remember.list_file()).current == 1, timeout=5000)
+    qtbot.waitUntil(lambda: (now := saved_now()) and now.current == 1, timeout=5000)
     tab.clear_list()
     qtbot.waitUntil(lambda: not remember.list_file().exists(), timeout=5000)
 
@@ -185,7 +193,7 @@ def test_switched_off_nothing_comes_back_and_nothing_is_kept(qtbot, make_tab, is
     tab.last_list.save(wait=True)
     assert remember.read(remember.list_file()).tracks[0].title == 'a'       # switched off by hand in the file: untouched
     isolated_settings.set(REOPEN_LIST, True)
-    qtbot.waitUntil(lambda: remember.read(remember.list_file()).tracks[0].title == 'b', timeout=5000)
+    qtbot.waitUntil(lambda: (now := saved_now()) and now.tracks[0].title == 'b', timeout=5000)
     isolated_settings.set(REOPEN_LIST, False)
     assert not remember.list_file().exists()
     tab.shutdown()

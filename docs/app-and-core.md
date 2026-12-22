@@ -726,7 +726,8 @@ rows without changing which song a row represents. In the Player, each run of tr
   **not replace the original**: the new file goes beside it as "name (1)" and one warning says what it lacks
   (`ENCODE_NOT_REPLACED`). That also counts what an original holds beside sound and tags: a video, more audio tracks,
   subtitles (`other_tracks`), a WAV's or AIFF's loop points, cue points, recorder's notes and other programs' chunks
-  (`lost_chunks`, from `soundbytes.extra_chunks`), a FLAC's application block. In a new file elsewhere only lost loop and cue
+  (`lost_chunks`, from `soundbytes.extra_chunks`; also in RF64 files, empty ones do not count), a FLAC's application block,
+  and what only a second tag says (APE in an MP3, ID3 around a FLAC: `SECOND_TAG`). In a new file elsewhere only lost loop and cue
   points are worth a note. A result that is too short, or FFmpeg saying it could not read a part (`_UNREADABLE`), keeps the
   original in its place too. FFmpeg's own copy (`-map_metadata`, first cover) is the fallback for containers `write` doesn't handle.
 - A tagged file costs two more short ffprobe runs than before; an untagged one none.

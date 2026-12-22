@@ -345,14 +345,54 @@ _PLAIN = {b'fmt ', b'data', b'fact', b'ds64', b'PEAK', b'JUNK', b'junk', b'PAD '
           b'(c) '}                                  # the sound, facts about it, padding, and text FFmpeg reads
 
 
+def _named_chunks(handle, order: str):
+    """``iff_chunks`` one by one, also of a WAV made for more than 4 GB (RF64, BW64: the sound's length is in 'ds64').
+    Ends at the first one without a proper name: stray bytes, or the sound of a recording that was cut off."""
+    length = os.fstat(handle.fileno()).st_size
+    at, sound = 12, None
+    while at + 8 <= length:
+        handle.seek(at)
+        header = handle.read(8)
+        if not all(0x20 <= byte < 0x7F for byte in header[:4]):
+            return
+        size = struct.unpack(order, header[4:])[0]
+        if header[:4] == b'ds64':
+            sound = int.from_bytes(handle.read(16)[8:], 'little')
+        elif header[:4] == b'data' and size == 0xFFFFFFFF and sound is not None:
+            size = sound
+        last = at + 8 + size
+        yield Chunk(header[:4], at, min(last, length), min(last + (size & 1), length), last <= length)
+        at = last + (size & 1)
+
+
+def _says_nothing(handle, chunk: Chunk) -> bool:
+    """A sampler's or a recorder's chunk that is there but empty: no loops, no cue points, only zeros."""
+    if chunk.last - chunk.start > 64 * 1024:
+        return False
+    handle.seek(chunk.start + 8)
+    data = handle.read(chunk.last - chunk.start - 8)
+    if chunk.id == b'smpl' and len(data) >= 36:         # the root note (60 = not set), its fine tuning, loops, own data
+        note, tuning, loops, own = (struct.unpack_from('<I', data, at)[0] for at in (12, 16, 28, 32))
+        return note in (0, 60) and not (tuning or loops or own)
+    if chunk.id == b'cue ':
+        return not any(data[:4])
+    if chunk.id == b'bext':
+        data = data[:346] + data[348:]                  # without its version number
+    return not any(data)
+
+
 def extra_chunks(path) -> list[bytes]:
     """The kinds of chunks in a WAV or AIFF file that are neither sound nor tags nor padding, each once: loop points
-    (b'smpl'), a recorder's notes (b'iXML'), cue labels (b'adtl', the kind of list)... [] for any other file."""
+    (b'smpl'), a recorder's notes (b'iXML'), cue labels (b'adtl', the kind of list)... Empty ones do not count. [] for
+    any other file."""
     found = []
     with open(path, 'rb') as handle:
-        order, chunks, _length = iff_chunks(handle)
-        for chunk in chunks:
-            if chunk.id in _PLAIN or _is_text(handle, order, chunk):
+        head = handle.read(12)
+        order = {b'WAVE': '<I', b'AIFF': '>I', b'AIFC': '>I'}.get(head[8:])
+        if order is None or head[:4] not in ((b'FORM',) if order == '>I' else (b'RIFF', b'RF64', b'BW64')):
+            return []
+        for chunk in _named_chunks(handle, order):
+            if chunk.id in _PLAIN or _is_text(handle, order, chunk) or _says_nothing(handle, chunk):
                 continue
             handle.seek(chunk.start + 8)
             found.append(handle.read(4) if chunk.id == b'LIST' else chunk.id)
