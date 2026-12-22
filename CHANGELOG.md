@@ -25,6 +25,10 @@ A full check of the whole app, and the repairs and additions that came out of it
 - **Unsaved edits come back** after a crash, and closing offers to save them.
 - **Download never touches a file that was already there.** Two different songs with the same name are both kept.
 - The list of files the app made can no longer be lost when it is busy for a moment.
+- **Convert next to originals leaves the original alone** when the new file would hold less (a video, a second sound track,
+  loop points, shorter sound): the result goes beside it and the row says why.
+- **Save to original says which file it writes.** For a song you saved before, that is the app's copy in Tagged, not the
+  original. A new or cropped cover replaces only the front cover.
 
 **Download**
 - **Add links while others download**, cancel one link, and **Continue** what was cancelled or was unfinished when the app

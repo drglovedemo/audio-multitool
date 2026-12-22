@@ -124,7 +124,7 @@ Deliberate design decisions. Don't break them without the owner agreeing.
    Recycle Bin / Trash, then the new version takes its place; any failure, also a crash at any step, puts the old version
    back or is finished at the next start. BPM & Key's "Save to original" uses the same path (`core/tagsave.py`).
    Convert's "next to originals" uses `publish_beside` (rule 3 still holds), and for a file already in the target
-   format `stamp_original` + `replace_original`. Both are logged in `.multitool-changes.jsonl`.
+   format `stamp_original` + `replace_original`, only when nothing would be lost (`ENCODE_NOT_REPLACED`). Both are logged in `.multitool-changes.jsonl`.
 2. **Every media, artwork and report write goes through `core.safety.OutputGuard`**, inside the output folder
    (`OutputGuard.check` raises `UnsafePath`). Settings, history, launchers and installed programs use their own
    locations (section 10).
@@ -312,6 +312,7 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 | [docs/look-and-feel.md](docs/look-and-feel.md) | 11 full look-and-feel notes: colours, buttons, icon, motion, main window frame |
 | [docs/skins.md](docs/skins.md) | The six skins: sources, how switching works, adding or removing one |
 | [docs/design.md](docs/design.md) | 11 theme, style roles, design research, Player/EQ direction, motion |
+| [docs/AUDIT-2026-12-22.md](docs/AUDIT-2026-12-22.md) | The full audit: 171 findings and their state, what changed on purpose, open decisions |
 | [docs/tests.md](docs/tests.md) | 12 every recorded test run, what was and wasn't checked |
 | [docs/platforms.md](docs/platforms.md) | 15 full Windows/macOS table and Mac notes |
 | [docs/lessons.md](docs/lessons.md) | 16 gotchas and lessons learned |
