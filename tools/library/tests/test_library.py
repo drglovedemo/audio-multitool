@@ -467,6 +467,19 @@ def test_export_lists_tags_it_does_not_carry_over(tmp_path, guard):
     assert [source.read_bytes(), plain.read_bytes()] == before      # sources untouched
 
 
+@pytest.mark.parametrize('target', [logic.APPLE, logic.SPOTIFY], ids=lambda t: t.key)
+def test_exports_keep_bpm_and_key(tmp_path, guard, target):
+    """v.8.10.0: they used to be left behind, with a "Not carried over" note."""
+    from conftest import make_tone
+    source = make_tone(tmp_path / 'song.flac', seconds=1, metadata={'title': 'T', 'BPM': '127.5', 'INITIALKEY': 'F#m'})
+    facts = logic.export_facts(logic.load_track(source))
+    assert facts.left_out == []
+    [result], _report = logic.export_many([logic.load_track(source)], target, guard)
+    assert result.error == '' and not [n for n in result.notes if n.startswith('Not carried over')]
+    fields = tags.read_tags(result.path).fields
+    assert fields['key'] == 'F#m' and fields['bpm'] == ('128' if target is logic.APPLE else '127.5')
+
+
 # ---------- v.8.6.1: fewer program runs, same checks ----------
 
 def test_an_album_cover_is_prepared_once_per_export(sources, guard, monkeypatch):

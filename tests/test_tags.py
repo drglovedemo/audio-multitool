@@ -36,7 +36,8 @@ def test_round_trip_every_field_without_touching_audio(sources, guard, fmt):
     cover = (sources / 'red.jpg').read_bytes()
     info = tags.read_tags(copy)
     changes = {'title': 'Título 日本', 'artist': 'A$AP & Co', 'album': 'Album', 'album_artist': 'Various',
-               'track': '2/12', 'disc': '1/2', 'date': '2024', 'genre': 'Hip-Hop/Rap', 'comment': 'note'}
+               'track': '2/12', 'disc': '1/2', 'date': '2024', 'genre': 'Hip-Hop/Rap', 'comment': 'note',
+               'bpm': '127.5', 'key': 'F#m'}
     if info.can_explicit:
         changes['explicit'] = 'Explicit'
     result = tags.write_tags(copy, guard, changes, cover=cover)
@@ -97,6 +98,62 @@ def test_id3_version_kept_or_forced(sources, guard):
     tags.write_tags(copy, guard, {'title': 'v3'}, id3_version=3)
     assert ID3(copy).version[:2] == (2, 3)
     assert tags.read_tags(copy).fields['title'] == 'v3'
+
+
+# ---------- BPM and key (v.8.10.0) ----------
+
+@pytest.mark.parametrize('fmt', ALL)
+def test_bpm_and_key_use_the_names_other_programs_read(sources, guard, fmt):
+    import mutagen
+    copy = tagged_copy(guard, sources / f'tone.{fmt}')
+    result = tags.write_tags(copy, guard, {'bpm': '127.50', 'key': 'F#m'})
+    raw = mutagen.File(copy).tags if fmt != 'aac' else mutagen.id3.ID3(copy)
+    if result.kind == 'id3':
+        assert (str(raw['TBPM']), str(raw['TKEY'])) == ('127.5', 'F#m')
+    elif result.kind == 'mp4':          # whole numbers only
+        assert raw['tmpo'] == [128] and bytes(raw['----:com.apple.iTunes:initialkey'][0]) == b'F#m'
+    elif result.kind == 'vorbis':
+        assert (raw['BPM'], raw['INITIALKEY']) == (['127.5'], ['F#m'])
+    else:
+        assert (str(raw['WM/BeatsPerMinute'][0]), str(raw['WM/InitialKey'][0])) == ('127.5', 'F#m')
+    assert result.fields['bpm'] == ('128' if result.kind == 'mp4' else '127.5') and result.fields['key'] == 'F#m'
+    assert not {'BPM', 'key'} & set(tags.other_tags(copy))
+    cleared = tags.write_tags(copy, guard, {'bpm': '', 'key': ''})
+    assert cleared.fields['bpm'] == cleared.fields['key'] == ''
+
+
+def test_bpm_and_key_are_read_from_the_names_an_older_conversion_left(sources, guard):
+    """FFmpeg turned FLAC's BPM into a text frame, and MP3's TBPM into a Vorbis comment of that name. Writing cleans up."""
+    from mutagen import id3
+    from mutagen.flac import FLAC
+    mp3_copy = tagged_copy(guard, sources / 'tone.mp3')
+    audio = id3.ID3(mp3_copy)
+    audio.add(id3.TXXX(encoding=3, desc='BPM', text=['128']))
+    audio.add(id3.TXXX(encoding=3, desc='INITIALKEY', text=['8A']))
+    audio.save()
+    flac_copy = tagged_copy(guard, sources / 'tone.flac')
+    audio = FLAC(flac_copy)
+    audio['tbpm'], audio['tkey'] = '128', '8A'
+    audio.save()
+    for copy in (mp3_copy, flac_copy):
+        fields = tags.read_tags(copy).fields
+        assert (fields['bpm'], fields['key']) == ('128', '8A')
+        assert not {'BPM', 'key'} & set(tags.other_tags(copy))
+        assert tags.write_tags(copy, guard, {'bpm': '', 'key': ''}).fields['bpm'] == ''
+
+
+def test_bpm_values():
+    assert [tags.bpm_text(v) for v in ('128', '128.00', '127,5', '87.5 BPM', '0', '', 'fast', '99999')] == \
+        ['128', '128', '127.5', '87.5', '', '', '', '']
+    want = {'bpm': '127.5'}
+    assert tags.same_fields(want, {'bpm': '128'}) == [] == tags.same_fields(want, {'bpm': '127.50'})
+    assert tags.same_fields(want, {'bpm': '127'}) and tags.same_fields(want, {'bpm': ''})
+    assert tags.same_fields({'bpm': ''}, {'bpm': '1'})
+
+
+def test_a_bpm_that_is_no_number_is_refused(sources, guard):
+    with pytest.raises(TagError, match='128'):
+        tags.write_tags(tagged_copy(guard, sources / 'tone.mp3'), guard, {'bpm': 'fast'})
 
 
 def test_wav_and_aiff_text_chunks_fold_into_id3(sources, guard):

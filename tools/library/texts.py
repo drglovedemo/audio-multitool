@@ -20,7 +20,7 @@ DESCRIPTION = ('Edit tags and cover art (saved as copies), number and reorder tr
 # ----- table: column headers and the editor's field names (by key) -----
 FIELD_LABELS = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
                 'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
-                'explicit': 'Explicit'}
+                'bpm': 'BPM', 'key': 'Key', 'explicit': 'Explicit'}
 COLUMN_EXTRA = {'file': 'File', 'cover': 'Cover', 'format': 'Format', 'status': 'Status'}
 EXPLICIT_NAMES = {'Explicit': 'Explicit', 'Clean': 'Clean'}        # the flag's two values, as shown
 NONE_TEXT = '(none)'

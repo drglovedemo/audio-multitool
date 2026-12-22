@@ -197,7 +197,7 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - Sample rate kept where allowed (hi-res → 44.1/48 kHz), >2 channels → stereo, lossy
     source noted. Tags written fresh from the track's current (even unsaved) values; optional
     album name, cover for every song and Explicit.
-  - Tags outside the ten fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
+  - Tags outside the app's fields (lyrics, composer, ReplayGain…) are **not** copied across formats;
     `tags.other_tags` lists them per file as the note "Not carried over: …" (in `Exported.notes`
     and the report). Not listed after *Clear all metadata*.
   - Each export goes into a **new** folder `Apple Export/<name>` or `Spotify Export/<name>`
@@ -219,14 +219,14 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   `add_stretch()`). **Editor (redesign step 6):** a header line (`editor_heading` "Editing 2 songs", `editor_hint` "· 1 not
   saved yet") with Number tracks, Revert selected edits and Clear all metadata… on its right; the fields in two columns of
   name + box (`editor_cells`: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre with its ▾ presets
-  `MenuButton`, Comment | Explicit), the boxes sharing the width equally above a minimum; the cover on the right. Under the
+  `MenuButton`, Comment | Explicit, BPM | Key in small boxes), the boxes sharing the width equally above a minimum; the cover on the right. Under the
   list and editor one `FlowRow`: Play, Send to Convert, **Export for ▾** (Apple Music / Spotify) left, Save selected and
   Save all changes right (dimmed until there is something to save, `_update_saves`); the status line under it.
   **Columns…** (and right-clicking the header) shows/hides columns (`core.columns.Columns`, remembered in
   `library.hidden_columns`); every column can be dragged; Title, Artist, Album and Album Artist share the spare width
   (at least `MIN_IDENTITY`, 110 px); Track, Disc and Year are right-aligned.
 - `TrackModel` (QAbstractItemModel over folders and tracks) and `TrackView` (QTreeView). `COLUMNS` are File,
-  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), Explicit, Cover, Format (hidden since
+  Title, Artist, Album, Album Artist, Track, Disc, Year, Genre, Comment (hidden), BPM and Key (hidden, v.8.10.0), Explicit, Cover, Format (hidden since
   step 6) and Status.
   Folder rows show track counts and summaries of unsaved changes and failures. Sorting and reordering keep tracks
   within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows with a warm

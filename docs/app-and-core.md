@@ -576,7 +576,11 @@ rows without changing which song a row represents. In the Player, each run of tr
 
 ### `core/tags.py` (mutagen)
 - One field table for all formats: `FIELDS` = title, artist, album, album_artist, track,
-  disc, date, genre, comment, explicit (+ cover handled separately).
+  disc, date, genre, comment, bpm, key, explicit (+ cover handled separately).
+- **BPM and key (v.8.10.0):** ID3 `TBPM`/`TKEY`, MP4 `tmpo` (whole numbers only: 127.5 → 128) and
+  `----:com.apple.iTunes:initialkey`, Vorbis `BPM`/`INITIALKEY`, ASF `WM/BeatsPerMinute`/`WM/InitialKey`. Also read (never
+  written) from `TXXX:BPM`, `TXXX:INITIALKEY` and Vorbis `TBPM`, `TKEY`, `KEY`, which older conversions left. `bpm_text`
+  is the one way a tempo is written ("127.5", never "127.50"); `bpm_number` / `whole_bpm` for comparing and rounding.
 - Format families: **ID3** (MP3, WAV, AIFF, ADTS AAC), **MP4** atoms (M4A/MP4/M4B),
   **Vorbis comments** (FLAC, Ogg, Opus), **ASF** (WMA). Plus old WAV `LIST/INFO` and AIFF
   `NAME/AUTH/ANNO` text chunks (`read_legacy_text`, `strip_legacy_text`).
@@ -584,9 +588,10 @@ rows without changing which song a row represents. In the Player, each run of tr
 - `read_tags(path) → TagInfo` (fields, cover count, format, `can_explicit`…), `read_cover`.
 - `write_tags(path, guard, changes, cover=KEEP|None|bytes, clear_all=)`: only allowed on files
   inside the output folder (`guard.check`). Empty value = remove that tag.
-- `expected_fields` / `same_fields`: used to verify a write (track numbers compared as numbers).
+- `expected_fields` / `same_fields`: used to verify a write (track numbers and tempos compared as numbers; a tempo rounded by
+  M4A counts as the same).
 - `other_tags(path)` (V3.2): friendly names of the tags in a file **outside** `FIELDS` and the
-  cover (lyrics, composer, ReplayGain, BPM, ISRC, sort order, TXXX descriptions…), alphabetical,
+  cover (lyrics, composer, ReplayGain, ISRC, sort order, TXXX descriptions…), alphabetical,
   each once. `_OTHER_NAMES` maps common keys of every format to one name; `_TECHNICAL` (encoder,
   gapless info, store IDs…) is never listed. Used by the exports' "Not carried over" note.
 - Explicit: iTunes advisory: the `rtng` atom in MP4, `TXXX:ITUNESADVISORY` in ID3, `ITUNESADVISORY` in

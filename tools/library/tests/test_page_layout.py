@@ -148,7 +148,7 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     assert {place(n, tab).x() for n in names[0::2]} == {place(names[0], tab).x()}
     assert {place(n, tab).x() for n in names[1::2]} == {place(names[1], tab).x()}
     rows = {place(n, tab).y() for n in names}
-    assert len(rows) == 4                                           # Title/Artist … Comment/Explicit
+    assert len(rows) == 5                                           # Title/Track … Album Artist/Explicit, BPM/Key
     track, disc, year = (place(tab.boxes[k], tab) for k in ('track', 'disc', 'date'))
     assert track.y() == disc.y() == year.y()                       # three short numbers share a cell
     genre, presets = place(tab.boxes['genre'], tab), place(tab.genre_presets, tab)

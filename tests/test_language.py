@@ -41,6 +41,7 @@ SAME_IN_SPANISH = {
     'app.texts.JOB_STATUS',
     'app.texts.JOB_RUNNING_LINE',
     'app.texts.NAV_MORE_NAME',
+    "tools.library.texts.FIELD_LABELS['bpm']",
     'tools.analyzer.texts.COLUMNS[1]',      # BPM and Camelot are names
     'tools.analyzer.texts.COLUMNS[3]',
     'tools.analyzer.texts.CSV_HEADER[1]',

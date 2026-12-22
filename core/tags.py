@@ -27,7 +27,7 @@ from .safety import OutputGuard
 FIELDS = [
     ('title', 'Title'), ('artist', 'Artist'), ('album', 'Album'), ('album_artist', 'Album Artist'),
     ('track', 'Track'), ('disc', 'Disc'), ('date', 'Year'), ('genre', 'Genre'), ('comment', 'Comment'),
-    ('explicit', 'Explicit'),
+    ('bpm', 'BPM'), ('key', 'Key'), ('explicit', 'Explicit'),
 ]
 FIELD_KEYS = [key for key, _ in FIELDS]
 LABELS = dict(FIELDS)
@@ -56,22 +56,28 @@ KEEP = _Keep()   # "leave the cover art as it is"
 # ---------- format tables ----------
 
 ID3_FRAMES = {'title': 'TIT2', 'artist': 'TPE1', 'album': 'TALB', 'album_artist': 'TPE2',
-              'track': 'TRCK', 'disc': 'TPOS', 'date': 'TDRC', 'genre': 'TCON'}
+              'track': 'TRCK', 'disc': 'TPOS', 'date': 'TDRC', 'genre': 'TCON', 'bpm': 'TBPM', 'key': 'TKEY'}
+# Where other programs (and FFmpeg, converting from FLAC) put these two when the proper frame is missing: read, never written.
+ID3_TEXT_NAMES = {'bpm': ('BPM', 'TBPM'), 'key': ('INITIALKEY', 'TKEY')}
 ADVISORY = 'ITUNESADVISORY'   # iTunes' explicit/clean tag for non-MP4 formats: 1 explicit, 2 clean
 
 MP4_KEYS = {'title': '\xa9nam', 'artist': '\xa9ART', 'album': '\xa9alb', 'album_artist': 'aART',
             'date': '\xa9day', 'genre': '\xa9gen', 'comment': '\xa9cmt'}
+MP4_BPM = 'tmpo'                # a whole number: 127.5 is stored as 128
+MP4_FREEFORM = '----:com.apple.iTunes:'
+MP4_KEY = MP4_FREEFORM + 'initialkey'       # found whatever its letter case (INITIALKEY, initialkey)
 
 VORBIS_KEYS = {'title': ['TITLE'], 'artist': ['ARTIST'], 'album': ['ALBUM'],
                'album_artist': ['ALBUMARTIST', 'ALBUM ARTIST', 'ALBUM_ARTIST'],
                'track': ['TRACKNUMBER'], 'disc': ['DISCNUMBER'], 'date': ['DATE', 'YEAR'],
-               'genre': ['GENRE'], 'comment': ['COMMENT', 'DESCRIPTION'], 'explicit': [ADVISORY]}
+               'genre': ['GENRE'], 'comment': ['COMMENT', 'DESCRIPTION'],
+               'bpm': ['BPM', 'TBPM'], 'key': ['INITIALKEY', 'TKEY', 'KEY'], 'explicit': [ADVISORY]}
 VORBIS_TOTALS = {'track': ['TRACKTOTAL', 'TOTALTRACKS'], 'disc': ['DISCTOTAL', 'TOTALDISCS']}
 VORBIS_PICTURE_KEYS = ['METADATA_BLOCK_PICTURE', 'COVERART', 'COVERARTMIME']
 
 ASF_KEYS = {'title': 'Title', 'artist': 'Author', 'album': 'WM/AlbumTitle', 'album_artist': 'WM/AlbumArtist',
             'track': 'WM/TrackNumber', 'disc': 'WM/PartOfSet', 'date': 'WM/Year', 'genre': 'WM/Genre',
-            'comment': 'Description'}
+            'comment': 'Description', 'bpm': 'WM/BeatsPerMinute', 'key': 'WM/InitialKey'}
 
 # RIFF INFO chunk ids (some WAV files carry tags here instead of, or as well as, ID3)
 RIFF_INFO = {b'INAM': 'title', b'IART': 'artist', b'IPRD': 'album', b'ICRD': 'date', b'IGNR': 'genre',
@@ -135,6 +141,36 @@ def id3_date(value: str) -> str:
     if year:
         return year[1]
     raise TagError(f'Year must look like 2024 or 2024-05-31, not {value!r}.')
+
+
+BPM_MAX = 9999
+
+
+def bpm_number(value) -> float | None:
+    """The tempo in a BPM tag's text ("128", "127,5", "128.00 BPM"), or None when there is none (empty, 0, no number)."""
+    match = re.match(r'\s*(\d+(?:[.,]\d+)?)', str(value or ''))
+    number = float(match[1].replace(',', '.')) if match else 0.0
+    return number if 0 < number <= BPM_MAX else None
+
+
+def bpm_text(value) -> str:
+    """A tempo as the app shows and writes it: "128", "127.5" (never "128.00"); '' when there is none."""
+    number = bpm_number(value)
+    return '' if number is None else f'{number:.3f}'.rstrip('0').rstrip('.')
+
+
+def whole_bpm(value) -> int:
+    """The nearest whole tempo (M4A holds only whole numbers); at least 1, because 0 means "no tempo"."""
+    return max(1, int((bpm_number(value) or 0) + 0.5))
+
+
+def _check_bpm(value: str) -> str:
+    """The BPM to write, as ``bpm_text``. Raises TagError when it isn't a tempo."""
+    if not value.strip():
+        return ''
+    if bpm_number(value) is None or not re.fullmatch(r'\s*\d+(?:[.,]\d+)?\s*', value):
+        raise TagError(f'BPM must be a number such as 128 or 127.5, not {value!r}.')
+    return bpm_text(value)
 
 
 def join_number(number: int, total: int) -> str:
@@ -323,10 +359,18 @@ def _read_id3(tags, fields):
     if comments:
         comments.sort(key=lambda f: f.lang != 'eng')
         fields['comment'] = _first_text(comments[0].text)
+    for key, names in ID3_TEXT_NAMES.items():
+        for frame in tags.getall('TXXX'):
+            if not fields[key] and frame.desc.upper() in names:
+                fields[key] = _first_text(frame.text)
     advisory = tags.getall('TXXX:' + ADVISORY)
     if advisory:
         fields['explicit'] = {'1': 'Explicit', '4': 'Explicit', '2': 'Clean'}.get(_first_text(advisory[0].text).strip(), '')
     return len(tags.getall('APIC'))
+
+
+def _mp4_key_atoms(tags) -> list[str]:
+    return [name for name in tags.keys() if name.lower() == MP4_KEY.lower()]
 
 
 def _read_mp4(tags, fields):
@@ -339,6 +383,10 @@ def _read_mp4(tags, fields):
         if tags.get(atom):
             number, total = tags[atom][0]
             fields[key] = join_number(number, total)
+    if tags.get(MP4_BPM):
+        fields['bpm'] = str(tags[MP4_BPM][0])
+    for atom in _mp4_key_atoms(tags):
+        fields['key'] = fields['key'] or _first_text([bytes(v).decode('utf-8', 'replace') for v in tags[atom]])
     if tags.get('rtng'):
         fields['explicit'] = {1: 'Explicit', 4: 'Explicit', 2: 'Clean'}.get(tags['rtng'][0], '')
     return len(tags.get('covr', []))
@@ -395,6 +443,7 @@ def read_tags(path) -> TagInfo:
         covers = _read_vorbis(audio, fields)
     else:
         covers = _read_asf(audio.tags, fields)
+    fields['bpm'] = bpm_text(fields['bpm'])
     info = audio.info
     return TagInfo(
         path=path, format=name, kind=kind, fields=fields, cover_count=covers,
@@ -500,7 +549,7 @@ def _other_name(key: str) -> str | None:
 
 def other_tags(path) -> list[str]:
     """Friendly names of the tags in a file that the app doesn't edit or export (lyrics, composer,
-    ReplayGain…), each once, in alphabetical order. The ten FIELDS and the cover are not listed."""
+    ReplayGain…), each once, in alphabetical order. The FIELDS and the cover are not listed."""
     path = Path(path)
     audio = _open(path)
     _, kind = _format_name(audio, path)
@@ -508,12 +557,13 @@ def other_tags(path) -> list[str]:
     if kind == 'id3':
         tags = _id3_of(audio, path)
         handled = set(ID3_FRAMES.values()) | {'APIC'}
+        text_handled = {ADVISORY, *(name for names in ID3_TEXT_NAMES.values() for name in names)}
         for frame in (tags.values() if tags is not None else []):
             frame_id = frame.FrameID
             if frame_id in handled or (frame_id == 'COMM' and frame.desc == ''):
                 continue
             if frame_id in ('TXXX', 'COMM', 'WXXX'):
-                if frame.desc.upper() == ADVISORY:
+                if frame.desc.upper() in text_handled and frame_id == 'TXXX':
                     continue
                 keys.append(frame.desc or frame_id)
             elif frame_id.startswith('W'):
@@ -521,7 +571,7 @@ def other_tags(path) -> list[str]:
             else:
                 keys.append(frame_id)
     elif kind == 'mp4':
-        handled = set(MP4_KEYS.values()) | {'trkn', 'disk', 'rtng', 'covr'}
+        handled = set(MP4_KEYS.values()) | {'trkn', 'disk', 'rtng', 'covr', MP4_BPM, *_mp4_key_atoms(audio.tags or {})}
         for key in (audio.tags or {}).keys():
             if key not in handled:
                 keys.append(key.rsplit(':', 1)[-1] if key.startswith('----:') else key)
@@ -566,6 +616,9 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover):
         else:
             frame_id = ID3_FRAMES[key]
             tags.delall(frame_id)
+            for frame in tags.getall('TXXX'):
+                if frame.desc.upper() in ID3_TEXT_NAMES.get(key, ()):
+                    tags.delall(frame.HashKey)
             if frame_id == 'TDRC':
                 tags.delall('TYER')
                 tags.delall('TDAT')
@@ -593,6 +646,15 @@ def _apply_mp4(tags, changes: dict, cover):
             number, total = split_number(value)
             if number or total:
                 tags[atom] = [(number, total)]
+        elif key == 'bpm':
+            _drop(tags, MP4_BPM)
+            if value:
+                tags[MP4_BPM] = [whole_bpm(value)]
+        elif key == 'key':
+            for atom in _mp4_key_atoms(tags):
+                del tags[atom]
+            if value:
+                tags[MP4_KEY] = [mp4.MP4FreeForm(value.encode('utf-8'))]
         elif key == 'explicit':
             _drop(tags, 'rtng')
             if value:
@@ -672,6 +734,8 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
     for key in ('track', 'disc'):
         if key in changes:
             split_number(changes[key])   # validates
+    if 'bpm' in changes:
+        changes['bpm'] = _check_bpm(changes['bpm'])
     if cover is not KEEP and cover is not None:
         cover = bytes(cover)
         image_mime(cover)
@@ -748,7 +812,8 @@ def expected_fields(before: dict, changes: dict, clear_all: bool, can_explicit: 
 
 
 def same_fields(expected: dict, actual: dict) -> list[str]:
-    """Differences between expected and actual tag values (track numbers compared numerically)."""
+    """Differences between expected and actual tag values (track numbers and tempos compared as numbers; a tempo a
+    format could only store whole counts as the same)."""
     problems = []
     for key in FIELD_KEYS:
         want, got = (expected.get(key) or '').strip(), (actual.get(key) or '').strip()
@@ -758,6 +823,8 @@ def same_fields(expected: dict, actual: dict) -> list[str]:
                     continue
             except TagError:
                 pass
+        if key == 'bpm' and bpm_text(want) and bpm_text(got) in (bpm_text(want), str(whole_bpm(want))):
+            continue
         if key == 'date' and want and got:
             dw, dg = re.sub(r'\D', '', want), re.sub(r'\D', '', got)
             if len(dw) >= 4 and len(dg) >= 4 and (dw.startswith(dg) or dg.startswith(dw)):
