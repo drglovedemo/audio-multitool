@@ -96,7 +96,7 @@ def test_settings_created_files_list_with_a_deleted_file(qtbot, isolated_setting
     published.unlink()                                  # moved or deleted outside the app
     page = SettingsPage(Context(isolated_settings, jobs.JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(page)
-    page.refresh()
+    page.created_row.set_open(True)                     # fills the list
     before = everything_in(guard.root)
     page.reveal(page.table.model().index(0, 2))
     assert everything_in(guard.root) == before and not published.exists()

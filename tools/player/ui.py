@@ -127,8 +127,8 @@ class PlayerTab(QWidget):
 
     MINI_KEYS = MINI_KEYS
 
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.setStyleSheet(look.page_sheet())      # the transport keys, times and EQ numbers ("Hi-fi silver", look.py)
         self.ctx = ctx

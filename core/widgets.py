@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QLabel, QMessageBox,
                                QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton, QTreeView,
@@ -1199,7 +1199,9 @@ class SettingRow(QFrame):
 class FoldRow(SettingRow):
     """A row that folds out more rows under it (Programs, Files created, Run tests). Click anywhere on it (or Tab to
     its › and press Space): ``body`` opens by height over ``motion.NORMAL`` and the › turns down; with Reduce Motion
-    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``)."""
+    or the Animations setting off it jumps. Starts closed. Put rows in ``body_layout`` (``SettingRow(..., sub=True)``).
+    ``opening``: just before the body shows, for a body that is only filled when someone looks."""
+    opening = Signal()
 
     def __init__(self, title: str, note: str | QLabel = '', *controls: QWidget):
         super().__init__(title, note, *controls)
@@ -1243,6 +1245,8 @@ class FoldRow(SettingRow):
         body = self.body
 
         def done():
+        if show:
+            self.opening.emit()
             body.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
             body.setVisible(show)
         if not self.isVisible():

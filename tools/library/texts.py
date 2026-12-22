@@ -48,7 +48,6 @@ SHOWN_COUNT = Plural('{count} of {total} tracks', '{count} of {total} tracks')  
 SELECTED_COUNT = Plural('{count} selected', '{count} selected')
 UNSAVED_COUNT = Plural('{count} unsaved', '{count} unsaved')
 FAILED_COUNT = Plural('{count} failed', '{count} failed')
-IN_THE_LIST = Plural('{count} in the list.', '{count} in the list.')
 
 # ----- toolbar -----
 ADD_FILES = 'Add files…'
@@ -202,12 +201,6 @@ READING_OF = 'Reading {number} of {total}'
 READ_DONE = Plural('Read {count} file', 'Read {count} files')
 READ_DONE_SKIPPED = Plural('Read {count} file, skipped {skipped}', 'Read {count} files, skipped {skipped}')
 READING_TAGS = 'Reading tags…'
-ADD_CANCELLED = 'Adding files was cancelled. Nothing was added.'
-ADD_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
-UNKNOWN_PROBLEM = 'unknown problem'
-SKIPPED_TITLE = 'Skipped files'
-SKIPPED_BODY = Plural('Skipped {count} file:\n\n{listing}', 'Skipped {count} files:\n\n{listing}')
-SKIPPED_MORE = '\n…and {count} more'
 SKIP_NOT_FOUND = '{name} (not found)'
 SKIP_UNSUPPORTED = '{name} (unsupported type)'
 SKIP_REASON = '{name} ({reason})'
@@ -241,7 +234,8 @@ FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.
 NUMBERED = Plural('Numbered {count} track. Save to write it.', 'Numbered {count} tracks. Save to write them.')
 CLEAR_META_TITLE = 'Clear all metadata'
 _CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '
-                    'kept.\n\nNothing happens until you click Save, and your originals are never changed.')
+                    'kept.\n\nNothing is written until you save. “Save selected” and “Save all changes” write a copy; “Save to '
+                    'original” changes the original, and its old version goes to the Recycle Bin (Trash on a Mac).')
 CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected track?' + _CLEAR_META_REST,
                             'Clear ALL metadata from {count} selected tracks?' + _CLEAR_META_REST)
 CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Save to apply.',

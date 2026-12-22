@@ -39,7 +39,8 @@ GROUP_ADVANCED = 'Avanzado'
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
-OUTPUT_FOLDER_NOTE = 'Todo lo que crea la app va a esta carpeta. Tus originales nunca se cambian.'
+OUTPUT_FOLDER_NOTE = ('Todo lo que crea la app va a esta carpeta. Tus originales no cambian, a menos que elijas “Guardar en el '
+                      'original” o “Convertir junto a los originales”.')
 BUTTON_OPEN = 'Abrir'
 OPEN_NAME = 'Abrir la carpeta de salida'
 BUTTON_CHOOSE = 'Elegir…'

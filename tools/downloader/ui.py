@@ -88,8 +88,8 @@ class LinkBox(QPlainTextEdit):
 
 
 class DownloaderTab(QWidget):
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.ctx = ctx
         self.relay = _Relay()

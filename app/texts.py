@@ -42,7 +42,8 @@ GROUP_ADVANCED = 'Advanced'
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
-OUTPUT_FOLDER_NOTE = 'Everything the app makes goes into this folder. Your originals are never changed.'
+OUTPUT_FOLDER_NOTE = ('Everything the app makes goes into this folder. Your originals are not changed, unless you choose “Save to '
+                      'original” or “Convert next to originals”.')
 BUTTON_OPEN = 'Open'
 OPEN_NAME = 'Open the output folder'
 BUTTON_CHOOSE = 'Choose…'

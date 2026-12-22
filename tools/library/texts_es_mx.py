@@ -39,7 +39,6 @@ SHOWN_COUNT = Plural('{count} de {total} canciones', '{count} de {total} cancion
 SELECTED_COUNT = Plural('{count} elegida', '{count} elegidas')
 UNSAVED_COUNT = Plural('{count} sin guardar', '{count} sin guardar')
 FAILED_COUNT = Plural('{count} fallida', '{count} fallidas')
-IN_THE_LIST = Plural('{count} en la lista.', '{count} en la lista.')
 
 # ----- toolbar -----
 ADD_FILES = 'Agregar archivos…'
@@ -200,12 +199,6 @@ READ_DONE = Plural('Se leyó {count} archivo', 'Se leyeron {count} archivos')
 READ_DONE_SKIPPED = Plural('Se leyó {count} archivo, se omitieron {skipped}',
                            'Se leyeron {count} archivos, se omitieron {skipped}')
 READING_TAGS = 'Leyendo etiquetas…'
-ADD_CANCELLED = 'Se canceló la carga de archivos. No se agregó nada.'
-ADD_FAILED = 'Falló la carga de archivos: {reason} (Actividad → Detalles… tiene más).'
-UNKNOWN_PROBLEM = 'problema desconocido'
-SKIPPED_TITLE = 'Archivos omitidos'
-SKIPPED_BODY = Plural('Se omitió {count} archivo:\n\n{listing}', 'Se omitieron {count} archivos:\n\n{listing}')
-SKIPPED_MORE = '\n…y {count} más'
 SKIP_NOT_FOUND = '{name} (no se encontró)'
 SKIP_UNSUPPORTED = '{name} (tipo no compatible)'
 SKIP_REASON = '{name} ({reason})'
@@ -243,8 +236,9 @@ NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.
                   'Se numeraron {count} canciones. Guarda para escribir los números.')
 CLEAR_META_TITLE = 'Borrar metadatos'
 _CLEAR_META_REST = ('\n\nSe quitan los títulos, los artistas, las marcas de Explícito, las portadas y todas las demás '
-                    'etiquetas. El audio se conserva.\n\nNo pasa nada hasta que hagas clic en Guardar, y tus '
-                    'originales nunca se modifican.')
+                    'etiquetas. El audio se conserva.\n\nNo se escribe nada hasta que guardes. “Guardar selección” y “Guardar '
+                    'todos los cambios” escriben una copia; “Guardar en el original” cambia el original, y su versión anterior '
+                    'va a la Papelera de reciclaje (Papelera en Mac).')
 CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción seleccionada?' + _CLEAR_META_REST,
                             '¿Borrar TODOS los metadatos de {count} canciones seleccionadas?' + _CLEAR_META_REST)
 CLEAR_META_QUEUED = Plural('Borrado de metadatos pendiente para {count} canción. Haz clic en Guardar para aplicarlo.',

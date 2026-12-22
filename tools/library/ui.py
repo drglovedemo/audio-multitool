@@ -24,6 +24,7 @@ from core.columns import Columns
 from core.details import add_details_action, add_details_key, show_details
 from core.flow import FlowRow
 from core.foldertree import folder_icon
+from core.intake import not_added, show_skipped
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
@@ -1371,11 +1372,7 @@ class LibraryTab(QWidget):
     def _loaded(self, result):
         self.set_busy(False)
         if result is None:
-            if self.job is not None and self.job.state == 'Cancelled':
-                self.status.setText(texts.ADD_CANCELLED)
-            else:
-                self.status.setText(texts.ADD_FAILED.format(
-                    reason=(self.job.error if self.job else '') or texts.UNKNOWN_PROBLEM))
+            self.status.setText(not_added(self.job))
             return
         tracks, skipped, folder_of, already = result
         if tracks:
@@ -1384,16 +1381,11 @@ class LibraryTab(QWidget):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
-        self.status.setText(intake_note(len(tracks), already, len(skipped)) + ' '
-                            + texts.IN_THE_LIST.format(count=len(self.model.tracks)))
+        self.status.setText(intake_note(len(tracks), already, len(skipped)))
         wanted, self._select_after = getattr(self, '_select_after', set()), set()
         if wanted:
             self.select_paths(wanted)
-        if skipped:
-            listing = '\n'.join(skipped[:40]) + (texts.SKIPPED_MORE.format(count=len(skipped) - 40)
-                                                 if len(skipped) > 40 else '')
-            QMessageBox.information(self, texts.SKIPPED_TITLE,
-                                    texts.SKIPPED_BODY.format(count=len(skipped), listing=listing))
+        show_skipped(self, skipped)
 
     def select_paths(self, wanted: set[str]):
         """Select (and scroll to) the tracks at these paths (normalised with normcase + realpath), new or not."""
@@ -2410,7 +2402,7 @@ class LibraryTab(QWidget):
                 self.status.setText(texts.EXPORT_CANCELLED_EARLY.format(target=target.name))
             else:
                 self.status.setText(texts.EXPORT_FAILED.format(
-                    target=target.name, reason=(job.error if job else '') or texts.UNKNOWN_PROBLEM))
+                    target=target.name, reason=(job.error if job else '') or core_texts.INTAKE_UNKNOWN))
             return
         results, report = result
         done = [r for r in results if r.path]

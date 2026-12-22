@@ -58,12 +58,12 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Media and encode messages (`core/media.py`, `core/encode.py`), job states and the Play / Add to queue note (`core/bus.py`) | `core/texts.py` |
 | Activity (job list, log tab), the bottom bar and pop-up message, the window's own messages, the close question, the tray menu | `app/texts.py` |
 
-**Still English on purpose:** OutputGuard's messages (`core/safety.py`: it protects the owner's files, so it is only touched
-with the owner's OK), the lines written to the log, the Library export report file, and the sound engine's log lines.
+OutputGuard's messages (`core/safety.py`), the ones about the output folder too, are in `core/texts.py` since v.8.10.0.
 
-**Shown as it comes (never translated):** output of external programs (ffmpeg, yt-dlp, pytest's summary line), system
-error texts inside a message (`{reason}`, `{error}`), and the output-folder problem from `core/safety.py`
-(OutputGuard: not touched by this work; its sentence stays English inside the Spanish note).
+**Still English on purpose:** the lines written to the log, the Library export report file, and the sound engine's log lines.
+
+**Shown as it comes (never translated):** output of external programs (ffmpeg, yt-dlp, pytest's summary line), and
+system error texts inside a message (`{reason}`, `{error}`).
 
 ## 4. Translating one more tool (how-to)
 
