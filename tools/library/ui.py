@@ -7,8 +7,8 @@ import threading
 
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QModelIndex, QPoint, QRect, QSize, Qt,
-                            QObject, QTimer, QUrl, Signal)
+from PySide6.QtCore import (QAbstractItemModel, QItemSelection, QItemSelectionModel, QItemSelectionRange, QModelIndex,
+                            QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFrame,
                                QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QScrollArea, QSizePolicy, QStyle,
@@ -90,6 +90,7 @@ class Group:
 class TrackModel(QAbstractItemModel):
     """The tracks as a tree: a folder that was added is one row with its tracks under it; tracks added by
     themselves are rows of their own. ``tracks`` is every track in the order shown (folders opened or not)."""
+    redraw = Signal()                     # the values changed, the rows did not
 
     def __init__(self):
         super().__init__()
@@ -138,10 +139,35 @@ class TrackModel(QAbstractItemModel):
         node = self.node_at(index)
         return None if node is None or isinstance(node, Group) else node
 
+    def nodes_between(self, parent: QModelIndex, first: int, last: int) -> list:
+        """The folders and tracks in these rows (``last`` included) of the list, or of a folder's row."""
+        group = self.node_at(parent)
+        return (group.tracks if isinstance(group, Group) else self.nodes)[first:last + 1]
+
     def index_of(self, node, column: int = 0) -> QModelIndex:
         """The index of a Group or of a track (wherever it is)."""
         self._ensure()
         return self.createIndex(self._rows[id(node)], column, node)
+
+    def rows_of(self, nodes) -> QItemSelection:
+        """These folders and tracks as a selection of whole rows, neighbours joined into one block: Qt then has a few
+        blocks to look after instead of thousands of rows."""
+        self._ensure()
+        homes: dict[int, tuple[Group | None, list[int]]] = {}
+        for node in nodes:
+            group = None if isinstance(node, Group) else self._group_of.get(id(node))
+            homes.setdefault(id(group), (group, []))[1].append(self._rows[id(node)])
+        selection, last = QItemSelection(), len(COLUMNS) - 1
+        for group, rows in homes.values():
+            parent = QModelIndex() if group is None else self.index_of(group)
+            rows.sort()
+            first = 0
+            for at in range(1, len(rows) + 1):
+                if at == len(rows) or rows[at] != rows[at - 1] + 1:
+                    selection.append(QItemSelectionRange(self.index(rows[first], 0, parent),
+                                                         self.index(rows[at - 1], last, parent)))
+                    first = at
+        return selection
 
     # ----- shape -----
     def index(self, row, column, parent=QModelIndex()):
@@ -308,16 +334,13 @@ class TrackModel(QAbstractItemModel):
         self._changed_structure()
         self.endResetModel()
 
-    def refresh(self, tracks=None):
-        """Redraw every row (after an edit or a save), and recount each folder's unsaved and failed tracks."""
-        last = len(COLUMNS) - 1
+    def refresh(self):
+        """Redraw the rows (after an edit or a save), and recount each folder's unsaved and failed tracks. Not with
+        ``dataChanged``: for a large block of rows Qt then measures every row again, on every letter typed; the rows
+        in sight read their values anew whenever they are drawn."""
         for group in self.groups():
             group.recount()
-        if self.nodes:
-            self.dataChanged.emit(self.index(0, 0), self.index(len(self.nodes) - 1, last))
-        for group in self.groups():
-            self.dataChanged.emit(self.index(0, 0, self.index_of(group)),
-                                  self.index(len(group.tracks) - 1, last, self.index_of(group)))
+        self.redraw.emit()
 
     def set_order(self, tracks: list[logic.Track]):
         """Show the same tracks in the order given, keeping the selection on the same tracks. Inside a folder
@@ -383,6 +406,7 @@ class TrackView(QTreeView):
         model.modelReset.connect(self._restore_open)
         model.modelReset.connect(self._span_folders)
         model.rowsInserted.connect(self._span_folders)
+        model.redraw.connect(self.viewport().update)
 
     def _span_folders(self, *_):
         """A folder's row is one wide cell (its name would not fit in the narrow File column)."""
@@ -398,6 +422,17 @@ class TrackView(QTreeView):
         for group in self.model().groups():
             if id(group) in self._open:
                 self.expand(self.model().index_of(group))
+
+    def select_nodes(self, nodes):
+        """Select exactly these folders and tracks."""
+        self.selectionModel().select(self.model().rows_of(nodes), QItemSelectionModel.SelectionFlag.ClearAndSelect)
+
+    def selectAll(self):     # noqa: N802 (Qt's name)
+        """Every row that can be reached: the top level and what is in the open folders. As blocks: Qt's own way asks
+        about every row many times (a pause of a second with 2,000 songs)."""
+        model = self.model()
+        opened = [t for group in model.groups() if self.isExpanded(model.index_of(group)) for t in group.tracks]
+        self.select_nodes([*model.nodes, *opened])
 
     def keyPressEvent(self, event):
         if self.reorder and event.modifiers() & Qt.KeyboardModifier.AltModifier and \
@@ -632,6 +667,10 @@ class LibraryTab(QWidget):
                                key=('library', 'hidden_columns'), min_identity=MIN_IDENTITY)
         header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
         self.view.setSortingEnabled(True)
+        self._selected: list[logic.Track] | None = None     # ``selected()``'s answer, until something moves
+        for signal in (self.view.selectionModel().selectionChanged, self.model.modelReset, self.model.layoutChanged,
+                       self.model.rowsInserted):
+            signal.connect(self._forget_selected)
         self.view.selectionModel().selectionChanged.connect(self.update_editor)
         self.view.doubleClicked.connect(self._double_clicked)
         self.view.move_requested.connect(self.move_selected_to)
@@ -804,13 +843,19 @@ class LibraryTab(QWidget):
 
     # ----- helpers -----
     def selected(self) -> list[logic.Track]:
-        """The selected tracks in the order shown; a selected folder counts as all its tracks."""
-        chosen: set[int] = set()
-        for index in self.view.selectionModel().selectedRows():
-            node = self.model.node_at(index)
-            for track in (node.tracks if isinstance(node, Group) else [node]):
-                chosen.add(id(track))
-        return [track for track in self.model.tracks if id(track) in chosen]
+        """The selected tracks in the order shown; a selected folder counts as all its tracks. Read from the
+        selection's blocks of rows (Qt's own ``selectedRows`` asks the model about every single row, which froze the
+        window with thousands selected) and kept until the selection or the list changes."""
+        if self._selected is None:
+            chosen: set[int] = set()
+            for block in self.view.selectionModel().selection():
+                for node in self.model.nodes_between(block.parent(), block.top(), block.bottom()):
+                    chosen.update(map(id, node.tracks if isinstance(node, Group) else [node]))
+            self._selected = [track for track in self.model.tracks if id(track) in chosen]
+        return list(self._selected)
+
+    def _forget_selected(self, *_):
+        self._selected = None
 
     def _double_clicked(self, index):
         track = self.model.track_at(index)
@@ -822,21 +867,20 @@ class LibraryTab(QWidget):
         return self._busy
 
     def update_counts(self):
-        tracks = self.model.tracks
+        tracks, chosen = self.model.tracks, self.selected()
         changed = sum(t.changed for t in tracks)
         parts = [texts.TRACKS_COUNT.format(count=len(tracks))] if tracks else []
-        if self.selected():
-            parts.append(texts.SELECTED_COUNT.format(count=len(self.selected())))
+        if chosen:
+            parts.append(texts.SELECTED_COUNT.format(count=len(chosen)))
         if changed:
             parts.append(texts.UNSAVED_COUNT.format(count=changed))
         self.counts.setText('  ·  '.join(parts))
         self.counts.setVisible(bool(parts))
-        self._update_saves(changed)
+        self._update_saves(changed, chosen)
 
-    def _update_saves(self, changed: int):
+    def _update_saves(self, changed: int, chosen: list[logic.Track]):
         """The editor's header line and the Save buttons follow the unsaved edits: "Editing 2 songs · 1 not saved
         yet", and Save selected / Save all changes stay dimmed until there is something to save."""
-        chosen = self.selected()
         if changed:
             self.editor_hint.setText(texts.NOT_SAVED_YET.format(count=changed))
         else:
@@ -951,16 +995,12 @@ class LibraryTab(QWidget):
         found = [t for t in self.model.tracks if os.path.normcase(os.path.realpath(t.path)) in wanted]
         if not found:
             return
-        selection = QItemSelection()
-        for track in found:
-            index = self.model.index_of(track)
-            selection.select(index, index.siblingAtColumn(len(COLUMNS) - 1))
         for track in found:                         # a song inside a closed folder row: open the row
             parent = self.model.parent(self.model.index_of(track))
             if parent.isValid():
                 self.view.expand(parent)
-        self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
         self.view.setCurrentIndex(self.model.index_of(found[0]))
+        self.view.select_nodes(found)
         self.view.scrollTo(self.model.index_of(found[0]))
         self.update_editor()
 
@@ -1019,10 +1059,7 @@ class LibraryTab(QWidget):
     def _apply_order(self, order, moving):
         self.model.set_order(order)
         logic.renumber(self.model.tracks)
-        selection = QItemSelection()
-        for track in moving:
-            selection.select(self.model.index_of(track, 0), self.model.index_of(track, len(COLUMNS) - 1))
-        self.view.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+        self.view.select_nodes(moving)
         self.refresh()
         self.update_editor()
 
