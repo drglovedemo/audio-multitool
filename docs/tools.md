@@ -20,7 +20,7 @@ A tool page can implement:
 ### 8.1 Download (`tools/downloader`)
 
 **Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `archives_imported`.
+`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`.
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -39,7 +39,27 @@ video, format, whole playlist or one video), whatever the controls say now:
 - An "again" request has `use_history=False` and **`new_copy=True`**: a song whose file is still there is saved next to it as
   "name (1).ext". A retry's `done` list is written to `<workspace>/finished-before.txt` and passed as `--download-archive`
   (never the long-term history); its archive lines are counted as `Result.already` ("done in the earlier run"), not as
-  skipped (`OutputParser(retry=True)`). What an "again" download saves is added to the history too (v.8.10.0).
+  skipped (`OutputParser(done=…)`). What an "again" download saves is added to the history too (v.8.10.0).
+
+- **Continue cancelled (N)** (v.8.10.0; links in `unfinished_links`): Cancel raises `Stopped`, a `Cancelled` that carries the
+  `Result` so far (parts of a playlist are merged, an album fills `missing`). The page counts those songs, and
+  `logic.proceed(request, result)` asks for the rest: the same request, history included, with the saved songs in `done`.
+
+**Adding links while others download (`run.py`, v.8.10.0).** `Run` is a list of links that grows: one Job works through it, at
+most `download_workers()` at a time. While it runs the main button reads **Add** and is enabled when the box holds a link;
+`_run` calls `Run.add`, or starts a second job in `_job_finished` when the last link had just ended. A link that is already
+under way (`logic.asked_for`) is not added twice. A problem in one link never stops the others. Right-click → **Cancel this
+link**: `Run.drop` for one that waits, else its own `LinkToken`, which the job's token also stops.
+
+**Links that were not finished (`unfinished.py`, v.8.10.0).** `unfinished-downloads.json` next to settings.json holds what was
+asked for (links, choices, archive names of the saved songs) of every link that runs, waits or was cancelled; written on a
+helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
+reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
+itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+
+**An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
+is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
+downloads run.
 
 **Saving a finished song (`publish.py`, v.8.10.0).** yt-dlp never sees the real folder: after "has already been downloaded"
 it still writes tags and the cover into the file it found (another song of that name, or one corrected by hand). Every run
@@ -71,10 +91,11 @@ gets the cancel token). A retry reads the album artist from the whole folder, bu
 Tests: `test_publish.py`.
 
 **`logic.py`:**
-- `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
+- `parse_urls(text)` = `core.links.find(text).urls`: links are found in ordinary text, one video counts once. Lines without a
+  link stay in the box and are counted in the message (`_take_links`).
 - `is_video_in_playlist(url)`: `watch?v=X&list=Y` links → the UI asks "just this video or the
-  whole playlist?".
-- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
+  whole playlist?", once for all of them (`_playlist_choices`), or for each.
+- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3; `quality`).
   `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
   - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
@@ -82,7 +103,8 @@ Tests: `test_publish.py`.
     into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
   - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
     never changes how the app downloads, and the sign-in from Settings (v.8.10.0: for listing and artwork too).
-  - `VIDEO_ARGS`: MP4 video + M4A audio.
+  - `VIDEO_ARGS`: MP4 video + M4A audio. `VIDEO_QUALITY` (v.8.10.0) adds `-S lang,res:1080` (or 720): the largest picture up to
+    that size, else the smallest there is; `lang` first keeps the original language.
   - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
     and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".
   - `--no-overwrites --no-post-overwrites`, `-P home:<workspace>/finished -P temp:<workspace>`,
@@ -94,6 +116,9 @@ Tests: `test_publish.py`.
   - `--match-filters !is_live` (v.8.10.0): a stream that is on now is not downloaded (it may never end); its row says why.
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
+- `Earlier` (`publish.py`, v.8.10.0) finds a skipped song's file in the app's list of created files (by the id in its link, or by
+  the link when only one file came from it). It goes into `Item.there`, never `Item.file` (`finished_songs` relies on that);
+  the row then has File, Play and Show in Explorer.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
   (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`: patterns
@@ -119,7 +144,7 @@ Tests: `test_publish.py`.
   saved in the playlist's order ("name", "name (1)"). Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
   `OutputParser` and `Result`, own archive copy, own `Publisher`); `download`
   runs them with `run_all`, merges the Results (items, files, errors, skipped, already, first non-zero exit code) and
-  raises `Cancelled` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
+  raises `Stopped` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
   yt-dlp itself names the playlist folder, and tags and numbers are the same as in one go (checked on a real 16-song
   album: identical names, tags, covers and audio fingerprints; 31.1 s → 15.6 s with 3 parts). `ITEM_PRINT` carries
   `playlist_count` and `Item.n_entries` prefers it: with `--playlist-items`, yt-dlp's `n_entries` counts only the part.
@@ -175,10 +200,14 @@ window the row wraps; Download stays on the right. **More options** folds out a 
 folder (Artwork) and Get artwork; it closes once the artwork job starts, or shows why not) and Update yt-dlp. Under the
 list one `FlowRow`: **Open folder ▾** (`widgets.MenuButton`, opens upwards: Output folder = `open_results_folder`, Albums
 folder = `open_albums`), Send to Library, Retry failed and Download skipped again (hidden until needed), and Clear list on
-the right; the summary line under them. `_set_busy` greys Download, its ▾, Get artwork and Clear list while a job runs.
+the right; the summary line under them. `_set_busy` greys Get artwork and Clear list while a job runs. In Video mode the
+quality list stands in the format list's place. An empty link box names a new link on the clipboard (`_offer_clipboard`; not on
+a Mac, where macOS may ask for permission each time) and leaves taking it to Paste.
 And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
-ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
-submits **one Job** that downloads the links `download_workers()` at a time; updates reach
+ETA, File, and an unlabelled Play-button column) where each link is a bold row and its songs stand under it in the playlist's order
+(`rows.RowMap` keeps title cells, not row numbers, so rows can be put in between; v.8.10.0). A link with one song is one row
+(`single`). `columns.FitColumns` shares out the width: under 900 px Speed and File are hidden, so the title keeps its room.
+Updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
 **Long lists stay fast (v.8.6.1, speed round).** The Progress column has no widgets: each row's cell holds a number
@@ -192,6 +221,7 @@ the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `
 Done, Failed or a file shows at once, and `_on_url_done` / `_job_finished` show what waited first. The worker's
 `on_update` moves the overall bar (`parallel.Progress`) at most every `UPDATE_EVERY` too (100% always). A playlist's own
 row averages `song_progress[index]` (finished songs count 100) instead of reading every row.
+A song's Play button appears when it is saved; the disk is only looked at when it is pressed (v.8.10.0).
 **Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
 every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
 each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with

@@ -113,6 +113,7 @@ class ActivityPanel(QWidget):
         state = _state(job.state)
         status = state if not job.message else texts.JOB_STATUS.format(state=state, message=job.message)
         try:
+            item.setText(0, job.title)          # (links added to a running download change it)
             item.setText(1, status)
         except RuntimeError:        # the window was closed while the job was still finishing
             self.items.pop(job, None)
@@ -124,6 +125,7 @@ class ActivityPanel(QWidget):
         holder = self.tree.itemWidget(item, 2)
         bar = holder.findChild(QProgressBar) if holder else None
         if bar is not None:
+            bar.setVisible(job.state != jobs_module.FAILED)     # (its last value says nothing)
             if job.progress is None and job.active:
                 bar.setRange(0, 0)          # busy indicator
             else:

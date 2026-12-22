@@ -321,8 +321,41 @@ def _downloader(window):
     window.show_tool('downloader')
     tab._set_busy(False)
     tab.clear_list()
+    tab.left_over.say('')
+    tab.old_ytdlp.say('')
+    tab.mode_switch.buttons['audio'].click()
     tab.urls.clear()
     return tab
+
+
+def download_empty(window, temp):
+    """Nothing pasted yet: the empty list says what to do first."""
+    _downloader(window)
+
+
+def download_offers(window, temp):
+    """The two quiet lines above the list: links left over from the last time, and an old yt-dlp after a failure."""
+    from core import programs
+    from tools.downloader import texts
+    tab = _downloader(window)
+    tab.left_over.say(texts.LEFT_OVER.format(count=3))
+    tab.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(200)))
+
+
+def download_video(window, temp):
+    """Video chosen: the quality limit stands where the audio format was."""
+    tab = _downloader(window)
+    tab.mode_switch.buttons['video'].click()
+    tab.quality.setCurrentIndex(1)
+
+
+def download_clipboard(window, temp):
+    """A link on the clipboard and an empty box: the box offers it."""
+    from PySide6.QtGui import QGuiApplication
+    tab = _downloader(window)
+    QGuiApplication.clipboard().setText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A&list=PLkhruangbin-con-todo-el-mundo')
+    tab._offer_clipboard()
+    QGuiApplication.clipboard().clear()
 
 
 def download_links(window, temp):
@@ -411,7 +444,11 @@ SCENES = {
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,
+    'download-empty': download_empty,
+    'download-clipboard': download_clipboard,
     'download-links': download_links,
+    'download-video': download_video,
+    'download-offers': download_offers,
     'download-options': download_options,
     'download-album': download_album,
     'download-paste-error': download_paste_error,

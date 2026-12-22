@@ -15,11 +15,16 @@ DESCRIPTION = 'Download audio (or video) from YouTube, SoundCloud, Bandcamp and 
 # ----- the page: link box, choices, More options -----
 LINKS_NAME = 'Links to download'
 LINKS_PLACEHOLDER = 'YouTube, SoundCloud, Bandcamp… one link per line'
+ON_CLIPBOARD = Plural('On the clipboard: {link}. Press Paste to add it.',
+                      'On the clipboard: {count} links. Press Paste to add them.')
 PASTE = 'Paste'
 PASTE_TIP = 'Paste links from the clipboard.'
 MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
+QUALITY_NAME = 'Video quality'
+QUALITY_TIP = 'The largest picture a video may have. Smaller ones download faster and take less space.'
+VIDEO_QUALITIES = {'best': 'Best quality', '1080': 'Up to 1080p', '720': 'Up to 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
                'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}
@@ -28,6 +33,8 @@ MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork a
                     'start failing).')
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
+ADD_TO_DOWNLOADS = 'Add'                  # the same button while others are downloading
+ADD_TO_DOWNLOADS_TIP = 'Download these links too, as soon as there is room.'
 DOWNLOAD_MENU_NAME = 'Other ways to download'
 ALBUM_ACTION = 'Download as album'
 ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered '
@@ -48,7 +55,7 @@ UPDATE_YTDLP_TIP = 'Run this first when downloads suddenly start failing.'
 # ----- the list -----
 COLUMNS = ('Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File')     # (the last column holds Play buttons)
 LIST_NAME = 'Downloads'
-LIST_EMPTY = 'Downloads will show up here.'
+LIST_EMPTY = 'Paste a link above and press Download. Songs show up here.'
 ROW_TITLE_DEFAULT = 'Item'
 ROW_SUBJECT_DEFAULT = 'Link'
 ARTWORK_TITLE_DEFAULT = 'Track'
@@ -70,6 +77,10 @@ RETRY_FAILED = 'Retry failed'
 RETRY_FAILED_N = 'Retry failed ({count})'
 RETRY_FAILED_TIP = ('Try the songs that failed again, as they were first asked for (audio or video, format, whole '
                     'playlist or one video). Songs that worked are not downloaded twice.')
+CONTINUE = 'Continue cancelled'
+CONTINUE_N = 'Continue cancelled ({count})'
+CONTINUE_TIP = ('Go on with the links that Cancel stopped, as they were first asked for. Songs that were already saved are '
+                'not downloaded again.')
 FORCE = 'Download skipped again'
 FORCE_N = 'Download skipped again ({count})'
 FORCE_TIP = ('Download the songs that were skipped because they were downloaded before. If the old file is still '
@@ -81,8 +92,11 @@ CLEAR_LIST_TIP = 'Empty the list. Nothing is deleted.'
 MENU_PLAY = 'Play'
 MENU_ADD_TO_QUEUE = 'Add to queue'
 MENU_RETRY_FAILED = 'Retry failed songs'
+MENU_CANCEL_LINK = 'Cancel this link'
+MENU_CONTINUE = 'Continue this link'
 MENU_DOWNLOAD_AGAIN = 'Download again (even if downloaded before)'
 MENU_COPY_LINK = 'Copy link'
+MENU_SHOW_FILE = 'Show in {manager}'
 DETAILS_TITLE = 'Download details'
 DETAILS_LINK = 'Link: {url}'
 DETAILS_SAVED_AS = 'Saved as: {file}'
@@ -94,9 +108,15 @@ NOT_ON_DISK = 'That song is not on disk (moved or deleted), so it cannot be play
 
 # ----- questions and messages on the page -----
 CLIPBOARD_EMPTY = 'The clipboard has no links.'
+LINES_WITHOUT_LINK = Plural('{count} line had no link and stays in the box.', '{count} lines had no link and stay in the box.')
 PLAYLIST_ASK_TITLE = 'Video inside a playlist'
 PLAYLIST_ASK_TEXT = ('This link points to one video and to the playlist it belongs to:\n\n{url}\n\n'
                      'Download just this video, or the whole playlist?')
+PLAYLIST_ASK_MANY = ('{count} of {total} links point to a video and also to the playlist it belongs to.\n\n'
+                     'Download just the videos, or the whole playlists?')
+PLAYLIST_JUST_VIDEOS = 'Just the videos'
+PLAYLIST_WHOLES = 'Whole playlists'
+PLAYLIST_EACH = 'Ask for each'
 PLAYLIST_JUST_VIDEO = 'Just this video'
 PLAYLIST_WHOLE = 'Whole playlist'
 PLAYLIST_REMEMBER = 'Remember my choice'
@@ -110,19 +130,41 @@ RIGHT_CLICK_FOR_DETAILS = ' Right-click a row → Details… to see why.'
 UPDATING_YTDLP = 'Updating yt-dlp…'
 YTDLP_SAYS = 'yt-dlp: {message}'
 
+# ----- links that were not finished, offered at the next start -----
+LEFT_OVER = Plural('{count} link was not finished the last time.', '{count} links were not finished the last time.')
+LEFT_OVER_CONTINUE = 'Continue'
+LEFT_OVER_CONTINUE_TIP = 'Download what is still missing, as it was first asked for. Songs that were saved are left out.'
+LEFT_OVER_FORGET = 'Forget them'
+LEFT_OVER_FORGET_TIP = 'Drop these links. Songs that were saved stay.'
+LEFT_OVER_FORGET_TITLE = 'Forget unfinished links'
+LEFT_OVER_FORGET_CONFIRM = Plural('Forget {count} unfinished link? Songs that were saved stay.',
+                                  'Forget {count} unfinished links? Songs that were saved stay.')
+LEFT_OVER_COVER = 'The album cover you had chosen was not kept: add it in Library & Tags.'
+AGAIN_CONTINUE_LEFT_MSG = 'Going on with the unfinished links…'
+LINKS_NOT_KEPT = 'Download: the unfinished links could not be written to their file: {reason}'
+
+# ----- an old yt-dlp, mentioned after a failed download -----
+OLD_YTDLP = 'yt-dlp, the program that downloads, is {age}. An update may solve what just failed.'
+NOT_NOW = 'Not now'
+OLD_YTDLP_NOT_NOW_TIP = 'Do not mention it again until the app is started the next time.'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
 MSG_DOWNLOADING = 'Downloading…'
+MSG_ADDED = Plural('{count} link added to the downloads.', '{count} links added to the downloads.')
+ALREADY_UNDER_WAY = Plural('That link is already in the downloads.', 'Those links are already in the downloads.')
 JOB_AGAIN = Plural('{title}: {count} link', '{title}: {count} links')
 AGAIN_DOWNLOAD = 'Download again'
 AGAIN_DOWNLOAD_MSG = 'Downloading again…'
 AGAIN_RETRY_MSG = 'Trying the failed songs again…'
 AGAIN_FORCE_MSG = 'Downloading the skipped songs…'
+AGAIN_CONTINUE_MSG = 'Going on with the cancelled links…'
 JOB_ALBUM = Plural('Album “{name}” ({count} track)', 'Album “{name}” ({count} tracks)')
 MSG_ALBUM = 'Downloading the album “{name}”…'
 JOB_ARTWORK = Plural('Artwork for {count} link', 'Artwork for {count} links')
 MSG_ARTWORK = 'Getting artwork…'
 JOB_UPDATE_YTDLP = 'Update yt-dlp'
+JOB_YTDLP_AGE = 'Check how old yt-dlp is'
 JOB_PROGRESS = '{number} of {total}: {url}'
 JOB_LINKS_FINISHED = Plural('{finished} of {count} link finished', '{finished} of {count} links finished')
 
@@ -159,6 +201,7 @@ RESULT_EARLIER_RUN = Plural('{count} done in the earlier run', '{count} done in 
 RESULT_DUPLICATE = Plural('{count} duplicate', '{count} duplicate')
 RESULT_DOWNLOADED_BEFORE = Plural('{count} downloaded before', '{count} downloaded before')
 RESULT_FAILED = Plural('{count} failed', '{count} failed')
+RESULT_CANCELLED = '{saved}, then cancelled'                     # {saved} is one of the above
 
 # ----- the summary line under the list -----
 SUMMARY_ARTWORK_SAVED = Plural('{count} artwork image saved', '{count} artwork images saved')
@@ -262,6 +305,7 @@ COOKIE_ERRORS = {
     'encrypted': 'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {setting}.',
 }
 ERROR_FALLBACK = 'Failed'
+UNEXPECTED = 'Something went wrong in the app: {error}. The Technical log has the details.'
 NOT_SAVED = 'Downloaded, but it could not be saved: {error}'
 FINISHED_FILE_GONE = 'the finished file “{name}” disappeared (an antivirus program may have taken it).'
 UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'

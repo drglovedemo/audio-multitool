@@ -8,11 +8,16 @@ DESCRIPTION = 'Descarga audio (o video) de YouTube, SoundCloud, Bandcamp y más 
 # ----- the page: link box, choices, More options -----
 LINKS_NAME = 'Enlaces para descargar'
 LINKS_PLACEHOLDER = 'YouTube, SoundCloud, Bandcamp… un enlace por línea'
+ON_CLIPBOARD = Plural('En el portapapeles: {link}. Presiona Pegar para agregarlo.',
+                      'En el portapapeles: {count} enlaces. Presiona Pegar para agregarlos.')
 PASTE = 'Pegar'
 PASTE_TIP = 'Pega los enlaces del portapapeles.'
 MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Formato de audio'
+QUALITY_NAME = 'Calidad del video'
+QUALITY_TIP = 'El tamaño de imagen más grande que puede tener un video. Los más chicos se descargan más rápido y ocupan menos.'
+VIDEO_QUALITIES = {'best': 'La mejor calidad', '1080': 'Hasta 1080p', '720': 'Hasta 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
                'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}
@@ -21,6 +26,8 @@ MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundClo
                     'descargas empiecen a fallar de pronto).')
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
+ADD_TO_DOWNLOADS = 'Agregar'
+ADD_TO_DOWNLOADS_TIP = 'Descarga también estos enlaces, en cuanto haya lugar.'
 DOWNLOAD_MENU_NAME = 'Otras formas de descargar'
 ALBUM_ACTION = 'Descargar como álbum'
 ALBUM_ACTION_TIP = ('Descarga los enlaces (un set, una lista o canciones sueltas) en una sola carpeta dentro de '
@@ -41,7 +48,7 @@ UPDATE_YTDLP_TIP = 'Hazlo primero cuando las descargas empiecen a fallar de pron
 # ----- the list -----
 COLUMNS = ('Título', 'Estado', 'Progreso', 'Velocidad', 'Falta', 'Archivo')
 LIST_NAME = 'Descargas'
-LIST_EMPTY = 'Aquí aparecerán las descargas.'
+LIST_EMPTY = 'Pega un enlace arriba y presiona Descargar. Las canciones aparecerán aquí.'
 ROW_TITLE_DEFAULT = 'Elemento'
 ROW_SUBJECT_DEFAULT = 'Enlace'
 ARTWORK_TITLE_DEFAULT = 'Canción'
@@ -63,6 +70,10 @@ RETRY_FAILED = 'Reintentar fallidas'
 RETRY_FAILED_N = 'Reintentar fallidas ({count})'
 RETRY_FAILED_TIP = ('Vuelve a intentar las canciones que fallaron, tal como se pidieron al principio (audio o video, '
                     'formato, toda la lista o un solo video). Las que sí se descargaron no se descargan dos veces.')
+CONTINUE = 'Continuar canceladas'
+CONTINUE_N = 'Continuar canceladas ({count})'
+CONTINUE_TIP = ('Sigue con los enlaces que Cancelar detuvo, tal como se pidieron al principio. Las canciones que ya se '
+                'guardaron no se descargan otra vez.')
 FORCE = 'Descargar omitidas otra vez'
 FORCE_N = 'Descargar omitidas otra vez ({count})'
 FORCE_TIP = ('Descarga las canciones que se omitieron porque ya se habían descargado antes. Si el archivo anterior '
@@ -74,8 +85,11 @@ CLEAR_LIST_TIP = 'Vacía la lista. No se borra nada.'
 MENU_PLAY = 'Reproducir'
 MENU_ADD_TO_QUEUE = 'Agregar a la cola'
 MENU_RETRY_FAILED = 'Reintentar las canciones fallidas'
+MENU_CANCEL_LINK = 'Cancelar este enlace'
+MENU_CONTINUE = 'Continuar este enlace'
 MENU_DOWNLOAD_AGAIN = 'Descargar otra vez (aunque ya se haya descargado)'
 MENU_COPY_LINK = 'Copiar enlace'
+MENU_SHOW_FILE = 'Mostrar en {manager}'
 DETAILS_TITLE = 'Detalles de la descarga'
 DETAILS_LINK = 'Enlace: {url}'
 DETAILS_SAVED_AS = 'Guardado como: {file}'
@@ -87,9 +101,16 @@ NOT_ON_DISK = 'Esa canción ya no está en el disco (la moviste o la borraste), 
 
 # ----- questions and messages on the page -----
 CLIPBOARD_EMPTY = 'El portapapeles no tiene enlaces.'
+LINES_WITHOUT_LINK = Plural('{count} línea no tenía enlace y se queda en el cuadro.',
+                            '{count} líneas no tenían enlace y se quedan en el cuadro.')
 PLAYLIST_ASK_TITLE = 'Video dentro de una lista'
 PLAYLIST_ASK_TEXT = ('Este enlace apunta a un video y a la lista a la que pertenece:\n\n{url}\n\n'
                      '¿Descargar solo este video o toda la lista?')
+PLAYLIST_ASK_MANY = ('{count} de {total} enlaces apuntan a un video y también a la lista a la que pertenece.\n\n'
+                     '¿Descargar solo los videos o las listas completas?')
+PLAYLIST_JUST_VIDEOS = 'Solo los videos'
+PLAYLIST_WHOLES = 'Listas completas'
+PLAYLIST_EACH = 'Preguntar por cada uno'
 PLAYLIST_JUST_VIDEO = 'Solo este video'
 PLAYLIST_WHOLE = 'Toda la lista'
 PLAYLIST_REMEMBER = 'Recordar mi elección'
@@ -103,19 +124,41 @@ RIGHT_CLICK_FOR_DETAILS = ' Clic derecho en una fila → Detalles… para ver el
 UPDATING_YTDLP = 'Actualizando yt-dlp…'
 YTDLP_SAYS = 'yt-dlp: {message}'
 
+# ----- links that were not finished, offered at the next start -----
+LEFT_OVER = Plural('{count} enlace no se terminó la última vez.', '{count} enlaces no se terminaron la última vez.')
+LEFT_OVER_CONTINUE = 'Continuar'
+LEFT_OVER_CONTINUE_TIP = 'Descarga lo que falta, tal como se pidió al principio. Las canciones que ya se guardaron se dejan fuera.'
+LEFT_OVER_FORGET = 'Olvidarlos'
+LEFT_OVER_FORGET_TIP = 'Descarta estos enlaces. Las canciones que se guardaron se quedan.'
+LEFT_OVER_FORGET_TITLE = 'Olvidar los enlaces sin terminar'
+LEFT_OVER_FORGET_CONFIRM = Plural('¿Olvidar {count} enlace sin terminar? Las canciones que se guardaron se quedan.',
+                                  '¿Olvidar {count} enlaces sin terminar? Las canciones que se guardaron se quedan.')
+LEFT_OVER_COVER = 'La portada que elegiste para el álbum no se conservó: agrégala en Biblioteca y etiquetas.'
+AGAIN_CONTINUE_LEFT_MSG = 'Siguiendo con los enlaces sin terminar…'
+LINKS_NOT_KEPT = 'Descargas: no se pudieron escribir los enlaces sin terminar en su archivo: {reason}'
+
+# ----- an old yt-dlp, mentioned after a failed download -----
+OLD_YTDLP = 'yt-dlp, el programa que descarga, es {age}. Actualizarlo puede resolver lo que acaba de fallar.'
+NOT_NOW = 'Ahora no'
+OLD_YTDLP_NOT_NOW_TIP = 'No lo menciona otra vez hasta la próxima vez que se abra la app.'
+
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Descargar {count} enlace', 'Descargar {count} enlaces')
 MSG_DOWNLOADING = 'Descargando…'
+MSG_ADDED = Plural('{count} enlace agregado a las descargas.', '{count} enlaces agregados a las descargas.')
+ALREADY_UNDER_WAY = Plural('Ese enlace ya está en las descargas.', 'Esos enlaces ya están en las descargas.')
 JOB_AGAIN = Plural('{title}: {count} enlace', '{title}: {count} enlaces')
 AGAIN_DOWNLOAD = 'Descargar otra vez'
 AGAIN_DOWNLOAD_MSG = 'Descargando otra vez…'
 AGAIN_RETRY_MSG = 'Reintentando las canciones fallidas…'
 AGAIN_FORCE_MSG = 'Descargando las canciones omitidas…'
+AGAIN_CONTINUE_MSG = 'Siguiendo con los enlaces cancelados…'
 JOB_ALBUM = Plural('Álbum “{name}” ({count} canción)', 'Álbum “{name}” ({count} canciones)')
 MSG_ALBUM = 'Descargando el álbum “{name}”…'
 JOB_ARTWORK = Plural('Portadas de {count} enlace', 'Portadas de {count} enlaces')
 MSG_ARTWORK = 'Obteniendo portadas…'
 JOB_UPDATE_YTDLP = 'Actualizar yt-dlp'
+JOB_YTDLP_AGE = 'Ver qué tan viejo es yt-dlp'
 JOB_PROGRESS = '{number} de {total}: {url}'
 JOB_LINKS_FINISHED = Plural('{finished} de {count} enlace terminado', '{finished} de {count} enlaces terminados')
 
@@ -153,6 +196,7 @@ RESULT_EARLIER_RUN = Plural('{count} lista en la ejecución anterior', '{count} 
 RESULT_DUPLICATE = Plural('{count} repetida', '{count} repetidas')
 RESULT_DOWNLOADED_BEFORE = Plural('{count} ya descargada antes', '{count} ya descargadas antes')
 RESULT_FAILED = Plural('{count} fallida', '{count} fallidas')
+RESULT_CANCELLED = '{saved}, luego se canceló'
 
 # ----- the summary line under the list -----
 SUMMARY_ARTWORK_SAVED = Plural('{count} portada guardada', '{count} portadas guardadas')
@@ -258,6 +302,7 @@ COOKIE_ERRORS = {
                   '{setting}.'),
 }
 ERROR_FALLBACK = 'Falló'
+UNEXPECTED = 'Algo salió mal en la app: {error}. El Registro técnico tiene los detalles.'
 NOT_SAVED = 'Se descargó, pero no se pudo guardar: {error}'
 FINISHED_FILE_GONE = 'el archivo terminado “{name}” desapareció (quizá lo quitó un antivirus).'
 UNREADABLE = ('yt-dlp terminó, pero la app no pudo entender lo que respondió. Prueba Actualizar yt-dlp.')

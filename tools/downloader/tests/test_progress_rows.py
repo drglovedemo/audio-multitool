@@ -158,3 +158,16 @@ def test_busy_bars_slide_only_while_shown(window, qtbot):
     progress.set_value(table.item(row, 2), None)
     window.show_tool('library')                                                  # off screen: it stops too
     qtbot.waitUntil(lambda: not delegate.busy_running(), timeout=2000)
+
+
+def test_a_failed_link_has_no_full_bar(tab):
+    """VIS-3: red "Failed" stood beside a full green 100 %."""
+    failed = logic.Item(id='x', title='x', status=texts.STATUS_FAILED, error='Private video', progress=None)
+    tab._on_item(0, 'x', song('x', texts.STATUS_DOWNLOADING, 40.0))
+    tab._on_item(0, 'x', failed)
+    assert bar(tab, tab.rows[(0, 'x')]) == 40
+    tab._on_url_done(0, logic.Result('https://example.com/playlist', errors=['Private video']))
+    assert bar(tab, tab.url_rows[0]) < 100
+    tab._on_item(0, 'y', logic.Item(id='y', title='y', status=texts.STATUS_DOWNLOADING, progress=None))     # busy, then failed
+    tab._on_item(0, 'y', failed)
+    assert bar(tab, tab.rows[(0, 'y')]) == 0

@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, media, motion, programs, safety, settings, startlog, theme
+from core import applog, icons, language, links, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -872,7 +872,8 @@ class MainWindow(QMainWindow):
 
     # ----- drag and drop (files, folders or web links) -----
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls() or event.mimeData().hasText():
+        """Files and links. Text without a link is refused at once (the mouse shows it), not taken and forgotten."""
+        if event.mimeData().hasUrls() or links.find(event.mimeData().text()).urls:
             event.acceptProposedAction()
 
     def dropEvent(self, event):
@@ -881,7 +882,7 @@ class MainWindow(QMainWindow):
         for url in data.urls():
             (local if url.isLocalFile() else web).append(url.toLocalFile() if url.isLocalFile() else url.toString())
         if not data.hasUrls() and data.hasText():
-            web = [line.strip() for line in data.text().splitlines() if line.strip().startswith('http')]
+            web = links.find(data.text()).urls
         current = self.tabs.currentWidget()
         refusals = []
         if web:
