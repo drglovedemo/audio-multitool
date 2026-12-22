@@ -178,3 +178,16 @@ def fakes():
     FakeDecoder.made, FakeDecoder.seconds, FakeDecoder.fail = [], 1.0, None
     return SimpleNamespace(Clock=Clock, FakeSink=FakeSink, FakeBackend=FakeBackend, FakeDecoder=FakeDecoder,
                            tone=tone, SPEAKERS=SPEAKERS, AIRPODS=AIRPODS, INTERFACE=INTERFACE)
+
+
+@pytest.fixture(autouse=True)
+def no_key_stays_down():
+    """Qt remembers Ctrl or Alt from a test's last key press; in the next test ``setCurrentItem`` would then switch a
+    selected row off, as a Ctrl+click does. A plain key press ends that."""
+    yield
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QWidget
+    if QApplication.instance() is not None and QApplication.keyboardModifiers() != Qt.KeyboardModifier.NoModifier:
+        QTest.keyClick(QWidget(), Qt.Key.Key_F35)
+        assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier

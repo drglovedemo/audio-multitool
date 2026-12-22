@@ -338,11 +338,14 @@ def test_same_fields_still_sees_a_different_artist():
 
 # ---------- comments (LIBRARY-9, core-15) ----------
 
-def test_a_comment_written_by_ffmpeg_is_shown_edited_and_removed(sources, guard, tmp_path):
+@pytest.mark.parametrize('frame', [id3.TXXX(encoding=3, desc='comment', text=['https://yt']),       # FFmpeg until 2025
+                                   id3.COMM(encoding=3, lang='und', desc='', text=['https://yt'])], ids=['old', 'new'])
+def test_a_comment_written_by_ffmpeg_is_shown_edited_and_removed(sources, guard, tmp_path, frame):
     made = tmp_path / 'made.mp3'
-    conftest.ffmpeg('-i', sources / 'tone.mp3', '-c', 'copy', '-metadata', 'comment=https://yt', '-metadata',
-                    'description=about it', made)
-    assert 'TXXX:comment' in id3.ID3(made)
+    conftest.ffmpeg('-i', sources / 'tone.mp3', '-c', 'copy', '-metadata', 'description=about it', made)
+    written = id3.ID3(made)
+    written.add(frame)
+    written.save(made)
     path = in_output(guard, made)
     assert tags.read_tags(path).fields['comment'] == 'https://yt' and 'comment' not in tags.other_tags(path)
     assert tags.write_tags(path, guard, {'title': 'x'}).fields['comment'] == 'https://yt'

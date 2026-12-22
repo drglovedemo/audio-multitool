@@ -81,6 +81,7 @@ audio-multitool/
 │   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
 │   ├── applog.py            The log on disk (activity.log, crash.log next to settings.json), written by its own thread
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
+│   ├── links.py             Finding web links in pasted text; which links are the same thing
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
 │   ├── soundbytes.py        which bytes of a file are proven tags; everything else counts as sound
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
@@ -109,7 +110,9 @@ audio-multitool/
 │
 ├── tools/                   Each tool: __init__.py, tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py +
 │   │                        __main__.py (not the Player), tests/
-│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
+│   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window), run.py (the
+│   │                        links that download now, a list that can grow), unfinished.py (links kept for the next start),
+│   │                        rows.py and columns.py (the list's rows and widths), notice.py (a quiet offer above the list),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
 │   │                        recovery.py (unsaved edits kept in case of a crash), texts.py (every text of the tool; Spanish in

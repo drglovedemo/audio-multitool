@@ -20,7 +20,7 @@ A tool page can implement:
 ### 8.1 Download (`tools/downloader`)
 
 **Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `archives_imported`.
+`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`.
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -39,7 +39,27 @@ video, format, whole playlist or one video), whatever the controls say now:
 - An "again" request has `use_history=False` and **`new_copy=True`**: a song whose file is still there is saved next to it as
   "name (1).ext". A retry's `done` list is written to `<workspace>/finished-before.txt` and passed as `--download-archive`
   (never the long-term history); its archive lines are counted as `Result.already` ("done in the earlier run"), not as
-  skipped (`OutputParser(retry=True)`). What an "again" download saves is added to the history too (v.8.10.0).
+  skipped (`OutputParser(done=…)`). What an "again" download saves is added to the history too (v.8.10.0).
+
+- **Continue cancelled (N)** (v.8.10.0; links in `unfinished_links`): Cancel raises `Stopped`, a `Cancelled` that carries the
+  `Result` so far (parts of a playlist are merged, an album fills `missing`). The page counts those songs, and
+  `logic.proceed(request, result)` asks for the rest: the same request, history included, with the saved songs in `done`.
+
+**Adding links while others download (`run.py`, v.8.10.0).** `Run` is a list of links that grows: one Job works through it, at
+most `download_workers()` at a time. While it runs the main button reads **Add** and is enabled when the box holds a link;
+`_run` calls `Run.add`, or starts a second job in `_job_finished` when the last link had just ended. A link that is already
+under way (`logic.asked_for`) is not added twice. A problem in one link never stops the others. Right-click → **Cancel this
+link**: `Run.drop` for one that waits, else its own `LinkToken`, which the job's token also stops.
+
+**Links that were not finished (`unfinished.py`, v.8.10.0).** `unfinished-downloads.json` next to settings.json holds what was
+asked for (links, choices, archive names of the saved songs) of every link that runs, waits or was cancelled; written on a
+helper thread at most once a second and when the app closes, removed when nothing is left or the list is cleared. The page
+reads it when it is first shown and offers **Continue** / **Forget them** in a `notice.Notice` above the list; nothing starts by
+itself. An album's chosen cover is not kept (the message says so); artwork is not remembered.
+
+**An old yt-dlp (v.8.10.0).** After a failure an update may solve (`logic.update_may_help`), `programs.seen_version` (or, when none
+is noted, one quiet job) tells yt-dlp's age; from `OLD_DAYS` a second `Notice` offers Update yt-dlp, which refuses while
+downloads run.
 
 **Saving a finished song (`publish.py`, v.8.10.0).** yt-dlp never sees the real folder: after "has already been downloaded"
 it still writes tags and the cover into the file it found (another song of that name, or one corrected by hand). Every run
@@ -71,10 +91,11 @@ gets the cancel token). A retry reads the album artist from the whole folder, bu
 Tests: `test_publish.py`.
 
 **`logic.py`:**
-- `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
+- `parse_urls(text)` = `core.links.find(text).urls`: links are found in ordinary text, one video counts once. Lines without a
+  link stay in the box and are counted in the message (`_take_links`).
 - `is_video_in_playlist(url)`: `watch?v=X&list=Y` links → the UI asks "just this video or the
-  whole playlist?".
-- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
+  whole playlist?", once for all of them (`_playlist_choices`), or for each.
+- `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3; `quality`).
   `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
   - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
@@ -82,7 +103,8 @@ Tests: `test_publish.py`.
     into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
   - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
     never changes how the app downloads, and the sign-in from Settings (v.8.10.0: for listing and artwork too).
-  - `VIDEO_ARGS`: MP4 video + M4A audio.
+  - `VIDEO_ARGS`: MP4 video + M4A audio. `VIDEO_QUALITY` (v.8.10.0) adds `-S lang,res:1080` (or 720): the largest picture up to
+    that size, else the smallest there is; `lang` first keeps the original language.
   - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
     and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".
   - `--no-overwrites --no-post-overwrites`, `-P home:<workspace>/finished -P temp:<workspace>`,
@@ -96,6 +118,9 @@ Tests: `test_publish.py`.
   - `--match-filters !is_live` (v.8.10.0): a stream that is on now is not downloaded (it may never end); its row says why.
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
+- `Earlier` (`publish.py`, v.8.10.0) finds a skipped song's file in the app's list of created files (by the id in its link, or by
+  the link when only one file came from it). It goes into `Item.there`, never `Item.file` (`finished_songs` relies on that);
+  the row then has File, Play and Show in Explorer.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
   (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`: patterns
@@ -121,7 +146,7 @@ Tests: `test_publish.py`.
   saved in the playlist's order ("name", "name (1)"). Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
   `OutputParser` and `Result`, own archive copy, own `Publisher`); `download`
   runs them with `run_all`, merges the Results (items, files, errors, skipped, already, first non-zero exit code) and
-  raises `Cancelled` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
+  raises `Stopped` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
   yt-dlp itself names the playlist folder, and tags and numbers are the same as in one go (checked on a real 16-song
   album: identical names, tags, covers and audio fingerprints; 31.1 s → 15.6 s with 3 parts). `ITEM_PRINT` carries
   `playlist_count` and `Item.n_entries` prefers it: with `--playlist-items`, yt-dlp's `n_entries` counts only the part.
@@ -177,10 +202,14 @@ window the row wraps; Download stays on the right. **More options** folds out a 
 folder (Artwork) and Get artwork; it closes once the artwork job starts, or shows why not) and Update yt-dlp. Under the
 list one `FlowRow`: **Open folder ▾** (`widgets.MenuButton`, opens upwards: Output folder = `open_results_folder`, Albums
 folder = `open_albums`), Send to Library, Retry failed and Download skipped again (hidden until needed), and Clear list on
-the right; the summary line under them. `_set_busy` greys Download, its ▾, Get artwork and Clear list while a job runs.
+the right; the summary line under them. `_set_busy` greys Get artwork and Clear list while a job runs. In Video mode the
+quality list stands in the format list's place. An empty link box names a new link on the clipboard (`_offer_clipboard`; not on
+a Mac, where macOS may ask for permission each time) and leaves taking it to Paste.
 And a table (`COLUMNS`: Title/link, Status, Progress, Speed,
-ETA, File, and an unlabelled Play-button column) where each link is a bold row and playlist items appear under it. `_run(...)`
-submits **one Job** that downloads the links `download_workers()` at a time; updates reach
+ETA, File, and an unlabelled Play-button column) where each link is a bold row and its songs stand under it in the playlist's order
+(`rows.RowMap` keeps title cells, not row numbers, so rows can be put in between; v.8.10.0). A link with one song is one row
+(`single`). `columns.FitColumns` shares out the width: under 900 px Speed and File are hidden, so the title keeps its room.
+Updates reach
 the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `Item` object
 (`id(item)`), so code feeding the table must keep its items alive (a `Result` does).
 **Long lists stay fast (v.8.6.1, speed round).** The Progress column has no widgets: each row's cell holds a number
@@ -194,6 +223,7 @@ the table through `_Relay` signals (`item`, `url_done`). Rows are keyed by the `
 Done, Failed or a file shows at once, and `_on_url_done` / `_job_finished` show what waited first. The worker's
 `on_update` moves the overall bar (`parallel.Progress`) at most every `UPDATE_EVERY` too (100% always). A playlist's own
 row averages `song_progress[index]` (finished songs count 100) instead of reading every row.
+A song's Play button appears when it is saved; the disk is only looked at when it is pressed (v.8.10.0).
 **Send to Library (V4.2, UX-02)** uses only rows shown in the list: `result_paths()` = the selected rows' files (a link's row:
 every file its download made, `link_files[index]`; a song's row: its File cell), else every link's files; still on disk,
 each once; never artwork. The button says "Send selected to Library (N)" / "Send all to Library (N)" and is greyed out with
@@ -221,7 +251,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - **Values a file can hold (v.8.10.0):** `value_problem` says while typing why a track number, year or genre could not be
   saved ("3/" and "20" only count once the box is left); `shown_date` shows 20240531 as 2024-05-31 without marking the song
   unsaved; `export_fields` simplifies such values for an export (with a line in the report) instead of failing the song.
-- **Covers (v.8.10.0):** `cover_fits` (JPEG/PNG go in as they are), `make_cover` (anything else → JPEG, also smaller; slow).
+- **Covers (v.8.10.0):** `cover_fits` (JPEG/PNG go in as they are), `make_cover` (anything else → JPEG, also smaller; slow),
+  `crop_covers` (each song's own cover cut to its centred square at full size, one cut per picture; slow). `has_cover`:
+  will the song have one once saved. `Track.problem` keeps the whole reason of a failed save (status tooltip, Details).
 - **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
   workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
   fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
@@ -250,6 +282,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - **One album cover, prepared once (v.8.6.1):** `export_many` shares a `PreparedCovers` between its tracks: the same image
     (by SHA-256, and the target's shape) is probed and re-encoded once per batch, kept in memory for that batch only; a
     failure is not remembered. Every file is still checked for exactly one cover.
+  - v.8.10.0: `square=True` crops covers for Apple Music too, at any size (`prepare_cover(limit=None)`; Spotify always gets
+    a square of at most 1000 px); `names=<pattern>` names the files from their tags (`export_name`, `rename.file_name`; a
+    song without the tags the pattern needs keeps its own name). Both are ticks in the window, off at first.
   - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
     a helper thread, several files at a time with `export_facts_many` since v.8.6.1: 20 files 1.74 → 0.62 s on Windows) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
     current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
@@ -267,6 +302,36 @@ saved before the crash (in the file itself or in a copy in Tagged, `saved_copies
 not brought back (drive not connected, tags changed) stay in the file and in the offer until the owner forgets them, and a
 file that cannot be read just now is never written over.
 
+**`tidy.py`, `tidy_ui.py`** (v.8.10.0): **Names ▾ → Tidy names…** for the selected songs, or all shown. `propose(fields,
+file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
+"VEVO"; the rules Download uses too are in `core/tidynames.py`), "Artist - Title" split, empty tags filled from the file's
+name (`from_file_name`; "99 Problems" and "7 rings" are no track numbers), capitals (off at first), find and replace.
+`Proposal.sure` is False when the Artist tag says somebody else: that row starts without a tick. The window
+(`TidyDialog`) shows before and after and changes nothing; the page makes the ticked rows one undoable, unsaved edit.
+A title is never left empty; versions (Live, Remaster, Remix) are never taken for a title.
+
+**`rename.py`, `rename_ui.py`** (v.8.10.0): **Names ▾ → Rename files…**: "Artist - Title", "01 - Title", "01 - Artist -
+Title". Rules: only files on the app's list (`made_by_app`), never safety copies of originals (`BACKUP`: they are found
+again by name), only while they are exactly as recorded (`unchanged_since_recorded`), in their own folder, never over
+another file (" (1)"), through `guard.rename_own` with the list entry's own source and kind (Download looks links up there).
+`plan` works out every name first, in order, with a reason for each file that stays; unsaved songs stay (save first).
+`rename_many` runs in a job; `_renamed` then updates `path`, any `source` with the old name, and forgets their undo steps.
+A file another program has open keeps its old name as well, and the page says so. The Player's list and playlists are not
+updated.
+
+**`find.py`** (v.8.10.0): the Find box and chooser over the list (Ctrl+F; Esc shows everything). Finding hides rows in the
+**model** (`TrackModel.show_only`): `tracks` is always every song, `shown_tracks` / `rows()` / `is_shown` are the ones with a
+row. "The selected songs (or all)" is `LibraryTab.wanted()` = never a hidden song; only Save all changes saves hidden
+ones, and its button and tooltip say how many. A song edited out of the match stays until the next search. Adding songs,
+undoing a hidden song's edit and bringing edits back end the search. Reorder and Number tracks are off meanwhile.
+
+**`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
+words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,
+never `setText`. Used by the toolbar, the editor's header and the bottom row.
+
+**`pictures.py`** (v.8.10.0): the bytes of a copied or dropped picture (`picture_in(QMimeData)`): one picture file, the
+JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
+
 **`ui.py`:**
 - **Every edit goes through `LibraryTab.editing(tracks, what, group=, moved=)`** (v.8.10.0): `with self.editing(songs,
   "Genre"): …change the tracks…` records the undo step, drops "Failed", redraws and updates the recovery file. A new edit
@@ -277,8 +342,10 @@ file that cannot be read just now is never written over.
   `TrackView.select_nodes(nodes)`, which makes blocks; `set_order` puts the selection aside (`reordering` / `reordered`).
   `tests/test_big_lists.py` counts the questions Qt asks the model for 2,000 songs, so a slow way back in fails a test.
 - **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
-  Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
-  `FlowRow` (counts at the right; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
+  Activity open it scrolls instead of squeezing the list (at least `LIST_HEIGHT`, 128 px) or overlapping the editor. v.8.10.0: at 960×600
+  every row of buttons is one line, the fields are in sight and nothing scrolls sideways, in both languages (`_fit_page`:
+  smaller cover and gaps; `tests/test_layout.py`). The top buttons are a `FlowRow` (Find and the counts are in a row of
+  their own under it; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
   `add_stretch()`). **Editor (redesign step 6):** a header line (`editor_heading` "Editing 2 songs", `editor_hint` "· 1 not
   saved yet") with Number tracks, Revert selected edits and Clear all metadata… on its right; the fields in two columns of
   name + box (`editor_cells`: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre with its ▾ presets
@@ -296,11 +363,13 @@ file that cannot be read just now is never written over.
   tint (`TrackView.drawRow` adds a 3 px amber edge at the row's left, step 6), and
   (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes; v.8.10.0: **Ctrl+Down / Ctrl+Up** in a box = the
-  same box of the next / previous song (`edit_next`), undo and redo as above. After removing songs the next one in the same
+  same box of the next / previous song (`edit_next`), undo and redo as above, **Ctrl+I** = Details of a song or folder
+  (`details_text`), Ctrl+F, Ctrl+V. After removing songs the next one in the same
   folder is chosen (`_neighbour`; never a folder), and nothing can be removed while a job runs. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`FIELD_ORDER` boxes in `editor_cells` + genre presets +
-  explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
+  explicit combo), cover preview with Set / ▾ (Paste picture, Crop to square; also right-click, Ctrl+V in the list, or a picture
+  dropped on it) / Remove, Names ▾, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
   Save all changes, Export for ▾ Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
   reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
@@ -323,7 +392,8 @@ file that cannot be read just now is never written over.
   without saving, or Cancel. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
 - **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
-  `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
+  `CoverPicker`, tick/untick tracks, Mark as Explicit, Crop covers to a square (Apple), Name files from tags; v.8.10.0: the
+  words beside the key say what is missing while Export is grey, and `PathLine` shortens a path in its middle; while a ticked track has unsaved edits a warning-coloured note says
   so and the button reads **Save edits and export**) → only after it is confirmed, the **ticked** tracks with edits are
   saved (`save(changed, then=_export_saved)`; a file that cannot be saved is named and the person chooses whether to export
   the rest) → `export_many` as a Job with the tracks that are saved. Cancel saves nothing and keeps every edit; unticked
@@ -676,7 +746,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
 - **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
-  headphones for gaming):** the speaker by the volume opens a menu: "Follow the Windows default" (macOS on a Mac) and every
+  headphones for gaming):** the key with the output's name (icon `output`) at the end of the equalizer row opens a menu: "Follow the Windows default" (macOS on a Mac) and every
   output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
   `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
   connected stays in the menu, ticked, as "<name> (not connected)". Choosing posts `output(id, name)`; the page remembers it
@@ -717,9 +787,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
-Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯** (and the Find box while it is open);
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume slider on the right: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three amber level marks beside its title (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them in the title cell's icon room, `LevelClock` moves them while playing and the
 list shows, with motion on; still otherwise); its folder row shows the play mark. A song that failed is red with
@@ -780,7 +850,54 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
-  sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+  sound plays. The same file may be added twice. Songs are added at the end.
+- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; owner's switch in Settings → App, on; before, on purpose
+  not, because of slow starts and moved files):** `warm_up()` (the window is up) reads `player-list.json` (next to settings.json: per song path, title,
+  artist, album, length, cover, folder; then the current song, place, `finished`, `own`) on a thread and `reopen()` shows it.
+  No song file is opened or checked: one on a drive that is not there stays and says so when played. The song is **held**
+  (`_hold`, `_held`): shown as paused at its place while the engine has nothing and the output stays closed; Play starts it
+  there, seeking moves `_held`, and late news from the engine is ignored meanwhile. Saved 2 s after a change
+  (`_look_ahead` and a pause call `LastList.changed`) on a thread, atomically, and in `shutdown`; never before the old list was
+  read. An empty list has no file; a damaged file is ignored with a note.
+  **Started by songs from Explorer/Finder** (`open_files` before the list is back): they play alone and the file stays as it is
+  (`aside`); `bring_back()` adds the old songs after them. When the owner adds songs of his own, the old file becomes
+  `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
+  Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
+- **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
+  top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Show in Explorer/Finder, Remove; shown with `popup()`, never
+  `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
+  moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
+  its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move
+  that joins two parts of a folder is redrawn. **Undo** (**Ctrl+Z**, the button beside the message, the ⋯ menu; last 20): Remove
+  and Clear `remember()` the list as it was and `Queue.put_back` puts the songs after the neighbours still there; if the
+  current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
+  one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
+  needed every day.
+- **Find (v.8.10.0; `find.py`, `FindBox`):** **Ctrl+F** or ⋯ shows a box on the add row (Esc or ✕ closes it; Enter plays the
+  first match, Down goes to the songs). Every word must be in the title, artist, album or file name (`PlayerTrack.find_text`,
+  `logic.folded`: no accents, capitals, or curly quotes). It only hides rows, never the queue: `apply()` runs again after rows
+  are added, taken or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
+  `selected_tracks()` leaves hidden songs out, so Remove on a folder row takes only what is shown; moving is off while
+  finding. ~70-150 ms per letter at 5,000 songs, the first one ~250 ms.
+- **Playlist files (v.8.10.0; `core/playlist.py`):** `logic.load_many` takes `.m3u8` / `.m3u` like files (Add files, drop, Open
+  with), in their order, a repeated song twice; what is missing or a web address is counted in the "Not added" note. A
+  playlist inside an added folder is left alone (its songs are there already). ⋯ → *Save the list as a playlist…* asks for a
+  name and saves the whole list (also what Find hides) in a job into `Playlists`; the message offers *Show in Explorer*. The
+  app does not register itself for playlist files with Windows or the Mac.
+- **Media keys (v.8.10.0, Windows only; `mediakeys.py`):** Play/Pause, Next and Previous through `RegisterHotKey` on the main
+  window. `warm_up()` makes `MediaKeys` only in a real Windows window (`available()`), so tests and pictures never take the
+  owner's keys; tests use a fake. `_update_buttons` calls `update()`: the keys are held while a song plays or is paused, not
+  for a list that only came back, and given back on stop, switch off and close. `WM_HOTKEY` → `titlebar.native_event` →
+  `MainWindow.hot_key` → the page's `hot_key` → a moment later the same slots as the buttons. A key another program has is
+  only logged. Not covered: buttons on Bluetooth headphones (they go through Windows' own media session).
+- **Sleep timer (v.8.10.0; `sleep.py`, `SleepTimer`; ⋯ → *Sleep timer*):** 15 / 30 / 45 / 60 minutes, or after this song. What is
+  set shows at the right end of the status line (moon icon); a click turns it off. Minutes: the last 20 s get softer, then
+  pause, then the volume is back (the engine takes orders in turn). The fade is `factor` in `send_volume()`, the one place that
+  tells the engine how loud to play; the slider and the saved volume never move. After this song: `_look_ahead` tells the
+  engine that nothing follows, and `_song_ended` holds the next song paused at its start (`_rest`). Not kept between starts.
+- **Mute (v.8.10.0, VIS-18):** the speaker left of the volume slider, or **Ctrl+M** (⌃M on a Mac; a plain M goes to a song in the
+  list). `send_volume()` sends 0; the slider and the saved volume stay, moving the slider turns the sound on, and at 0 the
+  speaker brings back the last volume heard. The compact views' speaker follows (`silence_shown`). Not kept between starts.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

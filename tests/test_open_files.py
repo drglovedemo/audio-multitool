@@ -265,6 +265,12 @@ def test_audio_files_play_in_the_player_and_others_go_to_library(qtbot, window, 
     assert window.played == [([str(p) for p in songs], False)]         # a new selection: the first plays, the rest queue
     assert window.tabs.currentWidget() is window.tool_widgets['player'] and window.sent == []
     window.played.clear()
+    lists = [tmp_path / 'Mix.m3u8', tmp_path / 'old.M3U']               # playlists play too (v.8.10.0)
+    for path in lists:
+        path.write_bytes(b'x')
+    window.open_paths([str(p) for p in lists])
+    assert window.played == [([str(p) for p in lists], False)] and window.sent == []
+    window.played.clear()
     window.open_paths([str(video), str(folder)])
     assert window.played == [] and window.sent == [('library', [str(video), str(folder)])]
     qtbot.waitUntil(lambda: not window.tool_widgets['library'].busy(), timeout=20000)   # let its reading finish

@@ -24,6 +24,7 @@ from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGH
 KEY = 32                    # px: a transport key's square (tile: .tk)
 PLAY_WIDTH = 44             # px: the black play key (tile: .tk.play)
 ICON = 18                   # px: the transport icons
+INLINE_HEIGHT = 20          # px: a small button in the status line (Undo): its words' 18 px and the outline
 
 
 def __getattr__(name: str):
@@ -41,6 +42,9 @@ QPushButton[transport="true"]:focus {{ border: {RING}px solid {P['teal']};
 QPushButton[transport="true"][on="true"] {{ background: {on}; border: {LINE}px solid {on}; }}
 QPushButton[transport="true"][on="true"]:hover {{ background: {mix(on, P['teal'], 0.12)}; }}
 QPushButton[transport="true"][on="true"]:focus {{ border: {RING}px solid {P['teal']}; }}
+QPushButton[inline="true"] {{ padding: 0px {TIP_PAD_H}px; color: {P['text']}; font-weight: 600; }}
+QPushButton[inline="true"]:focus {{ border: {RING}px solid {P['teal']}; padding: 0px {TIP_PAD_H - (RING - LINE)}px;
+    min-height: {INLINE_HEIGHT - 2 * RING}px; }}
 QLabel[role="clock"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
 QLabel[role="gain"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
 QLabel[role="gain_zero"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}

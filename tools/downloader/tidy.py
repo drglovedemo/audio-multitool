@@ -12,24 +12,14 @@ The changes are made on a copy and checked; the sound is never touched. If anyth
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from core import media, proc, safety, tags
 from core.errors import MultitoolError, TagError
+from core.tidynames import WIDE, clean_title, main_artist, plain, split_title, without_topic
 
 ARTIST_LENGTH, TITLE_LENGTH = 80, 140       # characters in a file name (the same limits as yt-dlp's template in logic)
-
-_NOISE = {'official', 'oficial', 'officiel', 'music', 'musical', 'video', 'videoclip', 'clip', 'audio', 'lyric', 'lyrics',
-          'letra', 'visualizer', 'visualiser', 'hd', 'hq', 'uhd', '4k', '1080p', '720p', 'mv', 'm/v', 'with', 'con', 'in'}
-_NOISE_SURE = _NOISE - {'official', 'oficial', 'officiel', 'music', 'musical', 'clip', 'with', 'con', 'in'}   # one must be there
-_BRACKETS = re.compile(r'\s*(?:\(([^()\[\]]*)\)|\[([^()\[\]]*)\])')
-_DASH = re.compile(r'\s+[-–—]\s+')
-_SEVERAL = re.compile(r'\s*(?:,|&|\+|\b(?:x|feat|ft|featuring|and|y)\b\.?)\s*', re.I)
-_CHANNEL_WORDS = re.compile(r'(?:vevo|official|oficial|topic|music|tv|channel)+$')
-# What yt-dlp writes for characters Windows does not allow in a name; the same here, so names look alike.
-_WIDE = str.maketrans({'"': '＂', '*': '＊', ':': '：', '<': '＜', '>': '＞', '?': '？', '|': '｜', '/': '⧸', '\\': '⧹'})
 
 
 @dataclass
@@ -40,45 +30,15 @@ class Tidied:
     renamed: bool = False                           # the file name changes too
 
 
-def _plain(name: str) -> str:
-    """A name reduced to its letters and digits, for comparing: "DaftPunkVEVO", "Daft Punk - Topic" -> "daftpunk"."""
-    letters = unicodedata.normalize('NFKD', name).casefold()
-    letters = ''.join(c for c in letters if c.isalnum())
-    return _CHANNEL_WORDS.sub('', letters) or letters
-
-
-def clean_title(title: str) -> str:
-    """The title without brackets that only advertise: "(Official Video)", "[HD]", "(Lyrics)". A bracket with any other
-    word in it stays whole: "(4K Remaster)", "(Official Remix)", "(Live)"."""
-    def keep(match):
-        words = [w.casefold() for w in re.split(r'[\s\-]+', match[1] or match[2] or '') if w]
-        noise = words and all(w in _NOISE for w in words) and any(w in _NOISE_SURE for w in words)
-        return '' if noise else match[0]
-    return re.sub(r'\s{2,}', ' ', _BRACKETS.sub(keep, title)).strip() or title
-
-
-def split_title(title: str, names) -> tuple[str, str]:
-    """("Daft Punk", "One More Time") from "Daft Punk - One More Time" when one of ``names`` (the site's artist, the
-    channel) is that artist, or the first of several ("Daft Punk feat. X"); else ('', title): a "Part 1 - Intro" stays whole."""
-    parts = _DASH.split(title, maxsplit=1)
-    if len(parts) != 2 or not all(part.strip() for part in parts):
-        return '', title
-    known = {_plain(part) for name in names if name for part in (name, *name.split(', '))} - {''}
-    artist = parts[0].strip()
-    if _plain(artist) in known or _plain(_SEVERAL.split(artist)[0]) in known:     # the first of several is enough
-        return artist, parts[1].strip()
-    return '', title
-
-
 def names(info: dict) -> Tidied:
     """What a song should be called, from yt-dlp's details about it (``logic.ITEM_PRINT``)."""
     def text(key):
         return str(info.get(key) or '').strip()
     given, channel, title = text('artist'), text('uploader') or text('channel'), text('title')
     split, rest = split_title(title, (given, channel, text('channel')))
-    if given and split and _plain(split) != _plain(_SEVERAL.split(split)[0]) and _plain(split) != _plain(given):
+    if given and split and plain(split) != plain(main_artist(split)) and plain(split) != plain(given):
         rest = title            # "Daft Punk feat. X - Song" by "Daft Punk": the guest would be lost
-    artist = given or split or re.sub(r'\s+-\s+Topic$', '', channel)
+    artist = given or split or without_topic(channel)
     tidied = Tidied(artist, clean_title(rest))
     tidied.renamed = (artist, tidied.title) != (given or channel, title)
     if artist != (given or channel):
@@ -95,7 +55,7 @@ def names(info: dict) -> Tidied:
 
 def file_name(tidied: Tidied, prefix: str, suffix: str) -> str:
     artist = f'{tidied.artist[:ARTIST_LENGTH]} - ' if tidied.artist else ''
-    return prefix + (artist + tidied.title[:TITLE_LENGTH]).translate(_WIDE) + suffix
+    return prefix + (artist + tidied.title[:TITLE_LENGTH]).translate(WIDE) + suffix
 
 
 def is_music_video(info: dict) -> bool:

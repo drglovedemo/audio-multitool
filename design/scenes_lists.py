@@ -154,6 +154,71 @@ def library_saving(window, temp):
     tab.status.setText(texts.SAVING.format(count=6))
 
 
+# A few songs as they come from the internet: (title, artist)
+MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('Lady and Man [HD]', 'Khruangbin - Topic'),
+         ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
+
+
+def _export_window(window, temp, key):
+    from PySide6.QtCore import Qt
+    from tools.library import logic
+    from tools.library.export_ui import ExportDialog
+    tab = _library(window, temp)
+    _edit(tab, [0, 1], 'album', 'Con Todo El Mundo (Deluxe)')
+    dialog = ExportDialog(tab, tab.ctx, logic.TARGETS[key], list(tab.model.tracks), names='track_title')
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_export(window, temp):
+    """The Export for Apple Music window: unsaved edits, names from tags."""
+    return _export_window(window, temp, 'apple')
+
+
+def library_export_spotify(window, temp):
+    return _export_window(window, temp, 'spotify')
+
+
+def library_rename(window, temp):
+    """The Rename files… window: new names, one taken, an original, one without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library import rename
+    from tools.library.rename_ui import RenameDialog
+    tab = _library(window, temp)
+    songs = list(tab.model.tracks)
+    seen = rename.Look({rename.key_of(song.path): {} for song in songs[1:]},
+                       {rename.key_of(song.path.parent): set() for song in songs}, set())
+    rename.look = lambda _paths, _guard: seen           # (the pictures' songs are on no list)
+    dialog = RenameDialog(tab, tab.ctx, songs, 'track_artist_title')
+    dialog._looked(seen)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
+def library_find(window, temp):
+    """Some songs hidden by Find: the counts and the buttons say so."""
+    tab = library_edits(window, temp) or window.tool_widgets['library']
+    tab.find_bar.box.setText('nujabes')
+    tab.find_bar._now()
+
+
+def library_tidy(window, temp):
+    """The Tidy names… window: extras, a channel's name, a guess (no tick), a song without tags."""
+    from PySide6.QtCore import Qt
+    from tools.library.tidy_ui import TidyDialog
+    tab = _library(window, temp)
+    chosen = [tab.model.tracks[row] for row in (0, 1, 7, 6, 9)]
+    for track, (title, artist) in zip(chosen, MESSY):
+        track.current.update(title=title, artist=artist)
+    dialog = TidyDialog(tab, list(tab.model.tracks))
+    dialog.switches['capitals'].setChecked(True)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
+
+
 def library_recovery(window, temp):
     """The offer after a crash: 12 songs had unsaved edits, some with a new cover."""
     tab = _library(window, temp)
@@ -321,8 +386,41 @@ def _downloader(window):
     window.show_tool('downloader')
     tab._set_busy(False)
     tab.clear_list()
+    tab.left_over.say('')
+    tab.old_ytdlp.say('')
+    tab.mode_switch.buttons['audio'].click()
     tab.urls.clear()
     return tab
+
+
+def download_empty(window, temp):
+    """Nothing pasted yet: the empty list says what to do first."""
+    _downloader(window)
+
+
+def download_offers(window, temp):
+    """The two quiet lines above the list: links left over from the last time, and an old yt-dlp after a failure."""
+    from core import programs
+    from tools.downloader import texts
+    tab = _downloader(window)
+    tab.left_over.say(texts.LEFT_OVER.format(count=3))
+    tab.old_ytdlp.say(texts.OLD_YTDLP.format(age=programs.age_text(200)))
+
+
+def download_video(window, temp):
+    """Video chosen: the quality limit stands where the audio format was."""
+    tab = _downloader(window)
+    tab.mode_switch.buttons['video'].click()
+    tab.quality.setCurrentIndex(1)
+
+
+def download_clipboard(window, temp):
+    """A link on the clipboard and an empty box: the box offers it."""
+    from PySide6.QtGui import QGuiApplication
+    tab = _downloader(window)
+    QGuiApplication.clipboard().setText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A&list=PLkhruangbin-con-todo-el-mundo')
+    tab._offer_clipboard()
+    QGuiApplication.clipboard().clear()
 
 
 def download_links(window, temp):
@@ -404,6 +502,11 @@ SCENES = {
     'library-one': library_one,
     'library-saving': library_saving,
     'library-recovery': library_recovery,
+    'library-tidy': library_tidy,
+    'library-rename': library_rename,
+    'library-export': library_export,
+    'library-export-spotify': library_export_spotify,
+    'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,
     'convert-capabilities': convert_capabilities,
@@ -411,7 +514,11 @@ SCENES = {
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,
+    'download-empty': download_empty,
+    'download-clipboard': download_clipboard,
     'download-links': download_links,
+    'download-video': download_video,
+    'download-offers': download_offers,
     'download-options': download_options,
     'download-album': download_album,
     'download-paste-error': download_paste_error,

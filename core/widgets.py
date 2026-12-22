@@ -1404,10 +1404,19 @@ class EmptyState(EmptyHint):
     def __init__(self, view, text: str, icon: str):
         self.icon_key = icon
         super().__init__(view, text)
-        self.setContentsMargins(0, self.ICON + self.GAP, 0, 0)     # the icon + words stand centred together
+
+    def resizeEvent(self, event):     # noqa: N802 (Qt's name)
+        """The icon + words stand centred together; in a low list (Activity open) the words stand alone (v.8.10.0)."""
+        super().resizeEvent(event)
+        flags = int(self.alignment()) | int(Qt.TextFlag.TextWordWrap)
+        words = self.fontMetrics().boundingRect(self.rect(), flags, self.text()).height()
+        self.with_icon = self.height() >= self.ICON + self.GAP + words + 8
+        self.setContentsMargins(0, self.ICON + self.GAP if self.with_icon else 0, 0, 0)
 
     def paintEvent(self, event):     # noqa: N802 (Qt's name)
         super().paintEvent(event)
+        if not self.with_icon:
+            return
         from PySide6.QtGui import QPainter
         from . import icons, theme
         rect = self.contentsRect()

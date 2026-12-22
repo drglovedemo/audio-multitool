@@ -44,6 +44,7 @@ COVER_YES_COUNT = 'Yes ({count})'
 
 # ----- counts (top right, and a folder's row) -----
 TRACKS_COUNT = Plural('{count} track', '{count} tracks')
+SHOWN_COUNT = Plural('{count} of {total} tracks', '{count} of {total} tracks')      # while finding
 SELECTED_COUNT = Plural('{count} selected', '{count} selected')
 UNSAVED_COUNT = Plural('{count} unsaved', '{count} unsaved')
 FAILED_COUNT = Plural('{count} failed', '{count} failed')
@@ -67,11 +68,31 @@ COLUMNS_BUTTON = 'Columns…'
 COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
 EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
 
+# ----- finding (find.py) -----
+FIND = 'Find in the list'
+FIND_PLACEHOLDER = 'Find'
+FIND_TIP = 'Title, artist, album or file name. Every word must be there; accents and capitals do not matter.'
+FIND_CLOSE = 'Close Find and show every song'
+FIND_TO_LIST = 'Find: go to the songs found'
+FIND_KIND = 'Which songs to show'
+FIND_KINDS = {'all': 'All songs', 'unsaved': 'Unsaved', 'no_cover': 'No cover', 'no_artist': 'No artist',
+              'no_album': 'No album'}
+FIND_NOTHING = 'No song matches. Esc shows every song again.'
+WITH_COUNT = '{words} ({count})'                # a button's words while some songs are hidden: "Export for (4)"
+HIDDEN_UNSAVED = Plural('{count} of them is not shown now.', '{count} of them are not shown now.')
+
 # ----- the editor -----
 EDITING = Plural('Editing {count} song', 'Editing {count} songs')
 SELECT_SONGS = 'Select songs to edit'
 NOT_SAVED_YET = '· {count} not saved yet'
 CHANGES_KEPT = '· changes are kept until you save'
+NAMES = 'Names'                                 # the menu with Tidy names… and Rename files…
+NAMES_TIP = 'Tidy the names of the selected songs (or all), or name their files.'
+TIDY_NAMES = 'Tidy names…'
+TIDY_NAMES_TIP = ('Takes “(Official Video)” and the like out of titles, fills empty tags from the file’s name, finds and '
+                  'replaces words. You see every change first.')
+RENAME_FILES = 'Rename files…'
+RENAME_FILES_TIP = 'Gives the files this app made names from their tags. You see every new name first.'
 NUMBER_TRACKS = 'Number tracks'
 NUMBER_TRACKS_TIP = 'The selected rows, top to bottom, become track 1, 2, 3…'
 REVERT = 'Revert selected edits'
@@ -102,6 +123,8 @@ NOTHING_TO_UNDO = 'Nothing to undo: every edit is saved or already undone.'
 NOTHING_TO_REDO = 'Nothing to redo.'
 WHAT_NUMBERS = 'Track numbers'                  # {what} of UNDONE and REDONE, besides the fields' names
 WHAT_ORDER = 'Order'
+WHAT_CROP = 'Crop to square'
+WHAT_TIDY = 'Tidy names'
 CLEAR_FIELD = 'Remove this field'
 CLEAR_FIELD_TIP = 'Remove this field from all the selected songs.'
 CLEAR_FIELD_MENU = Plural('Remove {field} from {count} song', 'Remove {field} from {count} songs')
@@ -115,6 +138,12 @@ SET_COVER = 'Set…'
 SET_COVER_TIP = 'Choose a picture for the selected tracks (JPEG and PNG go in as they are, others become JPEG).'
 REMOVE_COVER = 'Remove'
 REMOVE_COVER_TIP = 'Remove the cover from the selected tracks.'
+COVER_MORE = 'Paste or crop the cover'
+PASTE_COVER = 'Paste picture'
+PASTE_COVER_TIP = 'A picture you copied becomes the cover of the selected tracks. In the list: {keys}.'
+KEY_PASTE_COVER = 'Paste a copied picture as the cover'
+CROP_COVER = 'Crop to square'
+CROP_COVER_TIP = 'Cuts the left and right (or top and bottom) off a cover that is not square.'
 READING_COVER = 'Reading the cover…'
 COVER_REMOVED_CAPTION = 'Cover will be removed'
 COVER_NEW_CAPTION = 'New cover (unsaved)'
@@ -144,11 +173,14 @@ EXPORT_SPOTIFY_TIP = ('Saves your changes, then asks for a folder name, cover an
 CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
+SAVE_SELECTED_SHORT = 'Selected'
+SAVE_ALL_SHORT = 'Save all'                    # in a narrow window (narrow.py)
 SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
 KEEP_FOLDERS = 'Keep folders in Tagged'
 KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the folders inside it, so albums stay apart. '
                     'Off: they all go directly into Tagged. Songs saved before stay where they are.')
 SAVE_ORIGINAL = 'Save to original'
+SAVE_ORIGINAL_SHORT = 'To original'
 SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
                      'Asks first; the old versions go to the Recycle Bin (Trash on a Mac).')
 
@@ -157,6 +189,8 @@ MENU_PLAY = 'Play'
 MENU_QUEUE = 'Add to queue'
 MENU_REVEAL = 'Show in {manager}'
 MENU_REMOVE = 'Remove from list'
+MADE_FROM = 'Made from: {path}'                 # Details of a saved copy
+SELECT_FOR_DETAILS = 'Choose a song first.'
 
 # ----- adding files -----
 ADD_AUDIO_FILES = 'Add audio files'
@@ -214,6 +248,14 @@ CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Sav
                            'Metadata removal queued for {count} tracks. Click Save to apply.')
 CHOOSE_COVER_ART = 'Choose cover art'
 COVER_ART_TITLE = 'Cover art'
+SELECT_FOR_COVER = 'Select the songs that get the picture first.'
+NO_PICTURE_COPIED = 'There is no picture to paste. Copy one first.'
+NO_PICTURE_DROPPED = 'That picture could not be used. Save it as a file and drop the file.'
+PICTURE_UNREADABLE = 'The picture could not be read: {reason}'
+JOB_CROP = Plural('Crop the cover of {count} song', 'Crop the covers of {count} songs')
+CROPPED = Plural('Cropped the cover of {count} song. Save (or export) to use it.',
+                 'Cropped the covers of {count} songs. Save (or export) to use them.')
+NOTHING_TO_CROP = 'Nothing to crop: no selected song has a cover that is not square.'
 JOB_COVER = 'Prepare a cover'
 PREPARING_COVER = 'Preparing the cover…'
 COVER_NOT_CHANGED = 'The cover was not changed.'
@@ -335,6 +377,66 @@ NOT_REACHED = Plural('{count} song cannot be read now. Is its drive connected? I
 EDITS_NOT_READ = 'Library: the recovery file is in use, so it is read again in a moment: {reason}'
 EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recovery file: {reason}'
 
+# ----- the Tidy names… window (tidy_ui.py) -----
+TIDY_WINDOW_TITLE = 'Tidy names'
+TIDY_SWITCHES = {'extras': 'Remove extras', 'split': 'Split “Artist - Title”', 'fill': 'Fill empty tags from the file name',
+                 'capitals': 'Fix capitals'}
+TIDY_SWITCH_TIPS = {
+    'extras': '“(Official Video)”, “[HD]”, “(Lyrics)”, “VEVO” and double spaces go. Live, remix, remaster and feat. stay.',
+    'split': 'When the title says “Artist - Title”, each part goes into its own field.',
+    'fill': 'Songs without a title, artist or track number get what their file name says. Tags that say something stay.',
+    'capitals': 'NAMES IN CAPITALS and names in small letters become Names Like This.'}
+FIND_WORDS = 'Find'
+REPLACE_WORDS = 'Replace with'
+REPLACE_WHERE = 'Where to find and replace'
+TITLE_AND_ARTIST = 'Title and artist'
+TIDY_LIST_NAME = 'Songs that would change'
+TIDY_COLUMNS = ('Title now', 'New title', 'Artist now', 'New artist', 'Also')
+NO_TITLE = 'no title: {name}'                   # the file's name, in place of the title
+TIDY_NOTHING = 'Nothing to tidy with these choices.'
+TIDY_COUNT = Plural('{count} of {total} songs would change.', '{count} of {total} songs would change.')
+TIDY_GUESSES = Plural('{count} is a guess and starts without a tick.', '{count} are guesses and start without a tick.')
+TIDY_GUESS = 'A guess: the Artist tag says “{artist}”. Tick the song if the title is right.'
+TIDY_NOTE = 'Only the tags in the list change. Nothing is written to a file until you save.'
+TIDY_APPLY = Plural('Change {count} song', 'Change {count} songs')
+TIDY_NONE_TICKED = 'No song ticked'
+TIDIED = Plural('Tidied {count} song. Save to write it.', 'Tidied {count} songs. Save to write them.')
+
+# ----- the Rename files… window (rename_ui.py) and names from tags in exports -----
+RENAME_WINDOW_TITLE = 'Rename files'
+NAME_PATTERN = 'File name'
+NAME_PATTERNS = {'artist_title': 'Artist - Title', 'track_title': '01 - Title', 'track_artist_title': '01 - Artist - Title'}
+RENAME_LOOKING = 'Looking at the files…'
+RENAME_NO_LOOK = 'The files could not be looked at: {reason}'
+RENAME_LIST_NAME = 'Files and their new names'
+RENAME_COLUMNS = ('File now', 'New name')
+RENAME_COUNT = Plural('{count} of {total} files gets a new name.', '{count} of {total} files get a new name.')
+RENAME_NOTE = ('Only files this app made are renamed; your own files never change. Playlists and the Player’s list still '
+               'look for the old names.')
+RENAME_APPLY = Plural('Rename {count} file', 'Rename {count} files')
+RENAME_NONE = 'Nothing to rename'
+STAYS_ORIGINAL = 'Stays: not made by this app. Save a copy first.'
+STAYS_BACKUP = 'Stays: a safety copy of one of your originals.'
+STAYS_GONE = 'Stays: the file is not there any more.'
+STAYS_UNSAVED = 'Stays: save its edits first.'
+STAYS_MISSING = 'Stays: no {fields}.'
+STAYS_NAMED = 'Already has this name.'
+STAYS_CHANGED = 'stays as it is: another program changed it since this app made it.'
+STAYS_IN_USE = 'stays as it is: another program is using it.'
+RENAME_FAILED = '{name} could not be renamed: {reason}'
+JOB_RENAME = Plural('Rename {count} file', 'Rename {count} files')
+RENAMING = Plural('Renaming {count} file…', 'Renaming {count} files…')
+RENAME_PROGRESS = 'Renamed {done} of {total}: {name}'
+RENAMED = Plural('Renamed {count} file.', 'Renamed {count} files.')
+RENAME_LEFT = Plural('Stopped: {count} file keeps its name.', 'Stopped: {count} files keep their names.')
+RENAME_BOTH = Plural('{count} is still there under its old name too: another program has it open.',
+                     '{count} are still there under their old names too: another program has them open.')
+RENAME_NOT = Plural('{count} file could not be renamed.', '{count} files could not be renamed.')
+SQUARE_COVERS = 'Crop covers to a square'
+SQUARE_COVERS_TIP = 'Wide pictures, as videos have them, are cut to the square in their middle. Only in the exported files.'
+NAME_FROM_TAGS = 'Name files from tags'
+NAME_FROM_TAGS_TIP = 'A song without the tags it needs keeps its own file’s name.'
+
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'
 NAME_HEADING = 'Album or folder name'
@@ -355,8 +457,8 @@ FORMAT_LINE = 'Format: {format}'
 EXPORT_BUTTON = 'Export for {target}'
 SAVE_AND_EXPORT = 'Save edits and export'
 SAVED_IN = 'Saved in a new folder: {path}'
-SAVED_IN_EXISTS = '  (“{name}” already exists, so a new folder is made next to it)'
-EVERY_EXPORT = 'Every export gets its own new folder in {parent}'
+SAVED_IN_EXISTS = '  (“{name}” already exists)'
+EVERY_EXPORT = 'Every export gets its own new folder in {path}'
 NO_ALBUM_TAG = Plural('{count} song has no Album tag: it gets this name as its album.',
                       '{count} songs have no Album tag: they get this name as their album.')
 _TICKED_REST = ('(into “{folder}”, or the app’s own copy) when you export; unticked tracks are not saved. Cancel '
@@ -367,6 +469,11 @@ FORMATS = {
     'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
     'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
 }
+FORMATS_SHORT = {'apple': 'AAC 256 kbps (.m4a)', 'spotify': 'MP3 320 kbps'}
+TYPE_A_NAME = 'Type a folder name to export.'
+TICK_A_SONG = 'Tick at least one song to export.'
+EXPLICIT_NOTES = {'apple': 'Explicit: unticked, each song keeps its own. Apple Music shows the E badge.',
+                  'spotify': 'Explicit: unticked, each song keeps its own. Spotify shows no E badge for local files.'}
 COVER_NOTES = {
     'apple': 'Embedded in every exported song. Without one, each song keeps its own cover.',
     'spotify': 'Embedded in every exported song, cropped to a centred square of at most 1000 px. '

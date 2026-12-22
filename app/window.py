@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, media, motion, programs, safety, settings, startlog, theme
+from core import applog, icons, language, links, media, motion, playlist, programs, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -737,11 +737,12 @@ class MainWindow(QMainWindow):
 
     def open_paths(self, paths: list, more: bool = False):
         """Files the computer asked the app to open (Explorer/Finder "Open with", a double-click once the app is the
-        default, or ``run.pyw file …``), already in order. Audio files go to the Player, which comes to the front: the
-        first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
+        default, or ``run.pyw file …``), already in order. Audio files and playlists go to the Player, which comes to the
+        front: the first one plays at once and the others queue after it. Anything else (a video, a folder) goes to Library & Tags,
         as before V5.1. ``more`` (V5.3): the rest of the same selection, arriving late; it joins the queue without
         interrupting."""
-        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS and Path(p).is_file()]
+        audio = [p for p in paths if Path(p).suffix.lower() in media.AUDIO_EXTENSIONS | playlist.SUFFIXES
+                 and Path(p).is_file()]
         other = [p for p in paths if p not in audio]
         names = ', '.join(Path(p).name for p in paths[:5]) + (' …' if len(paths) > 5 else '')
         self.sink.write(f'Asked to open {len(paths)} item(s): {names}')
@@ -872,7 +873,8 @@ class MainWindow(QMainWindow):
 
     # ----- drag and drop (files, folders or web links) -----
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls() or event.mimeData().hasText():
+        """Files and links. Text without a link is refused at once (the mouse shows it), not taken and forgotten."""
+        if event.mimeData().hasUrls() or links.find(event.mimeData().text()).urls:
             event.acceptProposedAction()
 
     def dropEvent(self, event):
@@ -881,7 +883,7 @@ class MainWindow(QMainWindow):
         for url in data.urls():
             (local if url.isLocalFile() else web).append(url.toLocalFile() if url.isLocalFile() else url.toString())
         if not data.hasUrls() and data.hasText():
-            web = [line.strip() for line in data.text().splitlines() if line.strip().startswith('http')]
+            web = links.find(data.text()).urls
         current = self.tabs.currentWidget()
         refusals = []
         if web:
@@ -1126,6 +1128,10 @@ class MainWindow(QMainWindow):
                 ready()
             except Exception:
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
+
+    def hot_key(self, number: int) -> bool:
+        """A key Windows gives this window from anywhere (v.8.10.0): the tool that asked for it gets it."""
+        return any(widget.hot_key(number) for widget in self.tool_widgets.values() if hasattr(widget, 'hot_key'))
 
     def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
         return titlebar.native_event(self, kind, message)
