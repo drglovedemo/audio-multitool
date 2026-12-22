@@ -243,9 +243,9 @@ def test_export_window(qtbot, tab, sources, fixture_dir):
     dialog = ExportDialog(tab, tab.ctx, logic.APPLE, tracks, explicit=True)
     qtbot.addWidget(dialog)
     assert dialog.name.text() == 'Fixture Album' and dialog.explicit.isChecked()
-    assert dialog.name.accessibleName() == 'Album or folder name' and dialog.tracks.accessibleName() == 'Tracks to export'
+    assert dialog.name.accessibleName() == 'Album or folder name' and dialog.tracks.accessibleName() == 'Songs to export'
     names = {b.accessibleName() for b in dialog.findChildren(QPushButton) if b.accessibleName()}
-    assert {'Select all tracks to export', 'Select no tracks to export'} <= names     # UX-08
+    assert {'Select all songs to export', 'Select no songs to export'} <= names     # UX-08
     assert dialog.ok_button.isEnabled() and dialog.status.text() == '2 of 2 selected'
     assert str(current_guard().root / safety.APPLE / 'Fixture Album') in dialog.where.text()
     assert not dialog.album_note.isVisible() and dialog.album_note.text() == ''
@@ -379,7 +379,7 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, 
     assert model.rowCount() == 2                                   # the folder, and the file added by itself
     group = model.groups()[0]
     folder_index = model.index_of(group)
-    assert model.data(folder_index) == 'Album One  ·  2 tracks'
+    assert model.data(folder_index) == 'Album One  ·  2 songs'
     assert not tab.view.isExpanded(folder_index)                   # tracks are hidden until the arrow is clicked
     assert model.rowCount(folder_index) == 2 and [t.path.name for t in group.tracks] == ['a.flac', 'b.mp3']
     assert [t.path.name for t in model.tracks] == ['a.flac', 'b.mp3', 'tone.m4a']
@@ -387,7 +387,7 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, 
     tab.view.expand(folder_index)
     child = model.index(0, 0, folder_index)
     assert model.data(child) == 'a.flac' and model.parent(child) == folder_index
-    assert '3 tracks' in tab.counts.text()
+    assert '3 songs' in tab.counts.text()
 
 
 def test_one_odd_file_does_not_keep_the_others_out(qtbot, tab, sources, monkeypatch):
@@ -432,7 +432,7 @@ def test_choosing_a_folder_chooses_all_its_tracks_and_edits_reach_them(qtbot, ta
     assert {t.current['title'] for t in group.tracks} == {'Whole folder'}
     assert tab.model.tracks[2].current['title'] != 'Whole folder'          # the file added by itself is untouched
     assert tab.model.data(tab.model.index_of(group, 0), ui.Qt.ItemDataRole.BackgroundRole) is not None
-    assert tab.model.data(tab.model.index_of(group, 0)) == 'Album One  ·  2 tracks  ·  2 unsaved'   # seen although closed
+    assert tab.model.data(tab.model.index_of(group, 0)) == 'Album One  ·  2 songs  ·  2 unsaved'   # seen although closed
     assert tab.view.isFirstColumnSpanned(0, ui.QModelIndex())
 
 
@@ -533,7 +533,7 @@ def test_export_window_says_when_edits_will_be_saved(qtbot, tab, sources):
     dialog = ExportDialog(tab, tab.ctx, logic.SPOTIFY, list(tab.model.tracks))
     qtbot.addWidget(dialog)
     assert dialog.ok_button.text() == 'Save edits and export' and not dialog.save_note.isHidden()
-    assert dialog.save_note.text().startswith('1 ticked track has unsaved edits')
+    assert dialog.save_note.text().startswith('1 ticked song has unsaved edits')
     dialog.tracks.item(0).setCheckState(Qt.CheckState.Unchecked)       # the edited one is unticked
     assert dialog.ok_button.text() == 'Export for Spotify' and dialog.save_note.isHidden()
 

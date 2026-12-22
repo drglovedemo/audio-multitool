@@ -58,7 +58,7 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 | Media and encode messages (`core/media.py`, `core/encode.py`), job states and the Play / Add to queue note (`core/bus.py`) | `core/texts.py` |
 | Activity (job list, log tab), the bottom bar and pop-up message, the window's own messages, the close question, the tray menu | `app/texts.py` |
 
-OutputGuard's messages (`core/safety.py`), the ones about the output folder too, are in `core/texts.py` since v.8.10.0.
+OutputGuard's messages that a person can meet (`core/safety.py`), also about the output folder, are in `core/texts.py` since v.8.10.0.
 
 **Still English on purpose:** the lines written to the log, the Library export report file, and the sound engine's log lines.
 
@@ -96,6 +96,8 @@ SoundCloud, GitHub, Camelot, BPM, file extensions (.mp3, .flac…), key names (C
 | file / folder / output folder | archivo / carpeta / carpeta de salida |
 | download (verb / noun) | descargar / descarga |
 | song / album / artist / cover | canción / álbum / artista / portada |
+| song (a row in a list) / file (written or removed on the disk) / track (only the track number) | canción / archivo / pista |
+| unsaved edits, unsaved changes | cambios sin guardar (not "ediciones") |
 | tags / tag (verb) | etiquetas / etiquetar |
 | Settings | Configuración |
 | Player / mini player | Reproductor / minirreproductor |
@@ -196,7 +198,6 @@ session. Mark the tool done in docs/translation.md section 6; ARCHITECTURE.md li
    with the equalizer open and in the big view. Not translated: `core/bus.py` `play_note` (session 6).
 6. **Activity, messages and tray** (`app/activity.py`, the bottom bar and pop-up messages, `app/window.py`'s remaining
    messages and close question, `app/tray.py`, `core/jobs.py` states, `core/safety.py` messages only with the owner's OK
-   since it is OutputGuard): **done** (v.8.4.0), except `core/safety.py`, which was not touched (OutputGuard: it needs
-   the owner's OK first). A job's state stays English in the code (`core.jobs.DONE`…; `core.texts.JOB_STATES` gives the
+   since it is OutputGuard): **done** (v.8.4.0; `core/safety.py`'s messages for people followed in v.8.10.0, in `core/texts.py`). A job's state stays English in the code (`core.jobs.DONE`…; `core.texts.JOB_STATES` gives the
    shown words, used by Activity and the Details window), and the tool a job belongs to is translated for its
    tooltip (`app.texts.JOB_TOOLS`). Play / Add to queue notes (`core.bus.play_note`) are Spanish for every tool.

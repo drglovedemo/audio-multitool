@@ -266,10 +266,10 @@ NAV_MORE_NAME = '{title}: {what}'
 READY = 'Listo'
 # Problemas con el archivo de ajustes (core.settings.Settings.problem), se muestran una vez después de iniciar
 SETTINGS_DAMAGED = ('Tu archivo de ajustes estaba dañado, así que Audio Multitool inició con los ajustes estándar. '
-                    'El archivo anterior se guardó como «{name}» en la misma carpeta.')
+                    'El archivo anterior se guardó como “{name}” en la misma carpeta.')
 SETTINGS_DAMAGED_NOT_KEPT = ('Tu archivo de ajustes estaba dañado y no se pudo apartar, así que Audio Multitool inició '
                              'con los ajustes estándar y esta vez no guardará cambios. Cierra la app y revisa el '
-                             'archivo «{name}».')
+                             'archivo “{name}”.')
 SETTINGS_UNREADABLE = ('Tu archivo de ajustes no se pudo leer en este momento (quizá otro programa lo está usando), '
                        'así que Audio Multitool inició con los ajustes estándar y esta vez no guardará cambios. '
                        'Cierra la app y ábrela de nuevo.')
@@ -283,12 +283,12 @@ PLAYER_UNAVAILABLE_SONG = 'El Reproductor no está disponible, así que no se pu
 PLAYER_UNAVAILABLE_SONGS = 'El Reproductor no está disponible, así que no se pueden reproducir las canciones.'
 # Una canción que la app estaba reemplazando cuando se detuvo (app/lostsongs.py)
 LOST_TITLE = 'Una canción no está en su carpeta'
-LOST_SUMMARY = Plural('«{name}» no está en su carpeta.', '{count} canciones no están en sus carpetas.')
+LOST_SUMMARY = Plural('“{name}” no está en su carpeta.', '{count} canciones no están en sus carpetas.')
 LOST_WHY = ('Audio Multitool se detuvo (una falla, un corte de luz…) mientras ponía una versión modificada en lugar del '
             'original. La app no ha movido nada desde entonces; aquí está cada versión.')
 LOST_SONG = ('{name}\n{folder}\n\nVersión anterior, como estaba antes:\n{old}\n\n'
              'Versión nueva, con los cambios y un nombre temporal:\n{new}')
-LOST_OLD_IN_BIN = 'Búscala en la Papelera de reciclaje (Papelera en una Mac)'
+LOST_OLD_IN_BIN = 'Búscala en la Papelera de reciclaje (Papelera en Mac)'
 LOST_WHAT_NOW = ('Para recuperar una canción, cambia el nombre de su versión nueva por el nombre de la canción, o copia la '
                  'versión anterior a su carpeta. Este mensaje vuelve a salir cada vez que abres la app hasta que la canción '
                  'esté de nuevo en su carpeta. Si ya lo resolviste de otra forma, borra el archivo con el nombre temporal.')

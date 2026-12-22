@@ -154,10 +154,12 @@ def test_the_fields_stand_in_two_columns_and_genre_presets_sit_beside_genre(load
     genre, presets = place(tab.boxes['genre'], tab), place(tab.genre_presets, tab)
     assert abs(genre.center().y() - presets.center().y()) <= 2 and 0 <= presets.left() - genre.right() <= 8
     assert presets.width() < 60
-    assert [a.text() for a in tab.genre_presets.menu.actions()] == list(logic.GENRES)
+    actions = tab.genre_presets.menu.actions()
+    assert [a.text().replace('&&', '&') for a in actions] == list(logic.GENRES)      # Qt shows "&&" as "&"
     select(tab, [0])
-    tab.genre_presets.menu.actions()[3].trigger()
-    assert tab.model.tracks[0].current['genre'] == logic.GENRES[3]
+    for number in (3, logic.GENRES.index('R&B/Soul')):
+        actions[number].trigger()
+        assert tab.model.tracks[0].current['genre'] == logic.GENRES[number]
 
 
 def test_added_files_fade_in(qtbot, tab, sources, monkeypatch):

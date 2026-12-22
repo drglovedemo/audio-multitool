@@ -1320,7 +1320,7 @@ class LibraryTab(QWidget):
 
     def add_files(self):
         if self.busy():                             # Ctrl+O while busy: say so instead of opening the picker
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         files, _ = QFileDialog.getOpenFileNames(self, texts.ADD_AUDIO_FILES, '', audio_filter())
         if files:
@@ -1328,7 +1328,7 @@ class LibraryTab(QWidget):
 
     def add_folder(self):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         folder = QFileDialog.getExistingDirectory(self, texts.ADD_FOLDER_TITLE)
         if folder:
@@ -1337,7 +1337,7 @@ class LibraryTab(QWidget):
     def load(self, paths) -> str | None:
         """Read the files' tags in the background. Returns None, or why nothing is added (busy)."""
         if self.busy():
-            note = busy_note(texts.TOOL_NAME)
+            note = busy_note(texts.TOOL_NAME, 'songs')
             self.status.setText(note)
             return note
         known = media.Places((place, True) for t in self.model.tracks for place in t.places)
@@ -1381,7 +1381,7 @@ class LibraryTab(QWidget):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
         self.update_counts()
-        self.status.setText(intake_note(len(tracks), already, len(skipped)))
+        self.status.setText(intake_note(len(tracks), already, len(skipped), what='song'))
         wanted, self._select_after = getattr(self, '_select_after', set()), set()
         if wanted:
             self.select_paths(wanted)
@@ -1409,7 +1409,7 @@ class LibraryTab(QWidget):
         if not chosen:
             return
         if self.busy():                             # a save would go on with songs that are no longer in the list
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         unsaved = sum(t.changed for t in chosen)
         if unsaved and not confirm(self, texts.REMOVE_TITLE, texts.REMOVE_CONFIRM.format(count=unsaved)):
@@ -1455,7 +1455,7 @@ class LibraryTab(QWidget):
 
     def clear_list(self):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         if any(t.changed for t in self.model.tracks):
             answer = self.ask_unsaved(texts.CLEAR_TITLE, texts.CLEAR_CONFIRM, texts.CLEAR_ANYWAY)
@@ -1543,7 +1543,7 @@ class LibraryTab(QWidget):
 
     def _go_back(self, go, said, nothing: str, side: int):
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         step = go()
         if step is None:
@@ -1606,7 +1606,7 @@ class LibraryTab(QWidget):
     def bring_back_edits(self):
         """Read the songs again and make their edits again: one undo step."""
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         entries = list(self._left_behind)
         guard = self.ctx.guard()
@@ -2139,7 +2139,7 @@ class LibraryTab(QWidget):
         if not chosen:
             return
         if self.busy():
-            self.status.setText(busy_note(texts.TOOL_NAME))
+            self.status.setText(busy_note(texts.TOOL_NAME, 'songs'))
             return
         side = None
         if len(image) > logic.COVER_LARGE:

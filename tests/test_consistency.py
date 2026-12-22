@@ -1,5 +1,7 @@
-"""Small mismatches between the pages, put right in v.8.10.0 (findings VIS-7, 9, 19, CROSS-2, 9, 17)."""
+"""Small mismatches between the pages, put right in v.8.10.0 (findings VIS-7, 9, 19, 20, 21, CROSS-2, 9, 11, 17)."""
+import importlib
 import inspect
+import re
 
 import pytest
 from PySide6.QtWidgets import QMessageBox, QPushButton, QWidget
@@ -97,3 +99,50 @@ def test_the_promise_about_originals_names_the_buttons_that_change_them(in_langu
         assert button in texts.OUTPUT_FOLDER_NOTE
     for button in (library_texts.SAVE_SELECTED, library_texts.SAVE_ALL, library_texts.SAVE_ORIGINAL):
         assert button in library_texts.CLEAR_META_CONFIRM.format(count=1)
+
+
+# ---------- one word per thing, and right for one ----------
+
+def _strings(value):
+    """Every text inside a constant of a texts module: plain, Plural, tuple or dictionary."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (tuple, list)):
+        for item in value:
+            yield from _strings(item)
+    elif hasattr(value, 'one'):
+        yield value.one
+        yield value.other
+
+
+def _texts(name):
+    module = importlib.import_module(name)
+    return {key: list(_strings(value)) for key, value in vars(module).items() if key.isupper()}
+
+
+@pytest.mark.parametrize('name', ['tools.library.texts', 'tools.downloader.texts'])
+def test_a_thing_in_a_list_is_a_song(name):
+    """"Track" is only the track number (VIS-20); no text calls the rows of a list tracks."""
+    rows = re.compile(r'\btracks\b|\b(?:selected|ticked|one|each|every|\{count\}|No) track\b(?! numbers?)', re.IGNORECASE)
+    wrong = {key: text for key, texts in _texts(name).items() for text in texts
+             if rows.search(text) and text != 'Number tracks'}
+    assert wrong == {}
+
+
+@pytest.mark.parametrize('name', ['app', 'core', 'tools.analyzer', 'tools.converter', 'tools.downloader', 'tools.library',
+                                  'tools.player'])
+def test_the_spanish_texts_use_one_word_per_thing(name):
+    """The app is "la app", an unsaved edit is a "cambio", quotes are “ ” everywhere."""
+    wrong = {key: text for key, texts in _texts(name + '.texts_es_mx').items() for text in texts
+             if re.search(r'\bla aplicación\b|\besta aplicación\b|\bedici(?:ón|ones) sin guardar\b|[«»]', text)}
+    assert wrong == {}
+
+
+def test_the_counts_read_right_for_one_song():
+    from tools.library import texts as en, texts_es_mx as es
+    assert es.BOX_FAILED.format(count=1) == 'Con error (1):'
+    assert es.SAVE_ORIGINAL_RESULT.format(count=1, done=1, failed=0) == 'Originales guardados: 1 de 1. Con error: 0.'
+    assert en.REMOVE_CONFIRM.format(count=1).startswith('1 song you are removing has unsaved changes.')

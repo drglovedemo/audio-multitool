@@ -1350,7 +1350,7 @@ class PlayerTab(QWidget):
         playing = self.state in ('playing', 'connecting')
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
-        self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys='Space'))
+        self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys=shortcut_text('Space')))
         has_songs = bool(len(self.queue))
         for widget in (self.play_button, self.previous_button, self.next_button, self.remove_button,
                        self.clear_button):
