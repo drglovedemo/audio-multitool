@@ -86,6 +86,7 @@ audio-multitool/
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
 │   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
 │   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
+│   ├── intake.py            Messages around adding files: cancelled, failed, files left out
 │   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)

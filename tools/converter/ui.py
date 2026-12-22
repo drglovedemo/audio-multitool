@@ -277,15 +277,28 @@ class ConverterTab(QWidget):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(texts.CAPABILITIES_TITLE)
-        dialog.resize(900, 700)
+        dialog.setMinimumSize(480, 320)
+        dialog.resize(760, 560)
+        box = QVBoxLayout(dialog)
+        box.setContentsMargins(20, 16, 20, 16)
+        box.setSpacing(12)
+        box.addWidget(label(texts.CAPABILITIES_NOTE, 'dim', wrap=True))
         text = QPlainTextEdit(logic.capabilities_text(self.engine))
         text.setReadOnly(True)
-        box = QVBoxLayout(dialog)
-        box.addWidget(text)
-        again = button(texts.RECHECK, lambda: (dialog.accept(), self.discover(refresh=True)), None,
-                       texts.CAPABILITIES_AGAIN_TIP)
-        box.addWidget(again, 0, Qt.AlignmentFlag.AlignRight)
-        dialog.exec()
+        text.setAccessibleName(texts.CAPABILITIES_TITLE)
+        text.setTabChangesFocus(True)
+        box.addWidget(text, 1)
+        foot = QHBoxLayout()
+        foot.addWidget(button(texts.RECHECK, lambda: (dialog.accept(), self.discover(refresh=True)), None,
+                              texts.CAPABILITIES_AGAIN_TIP, icon='refresh'))
+        foot.addStretch()
+        close = button(core_texts.CLOSE, dialog.reject)
+        close.setDefault(True)
+        foot.addWidget(close)
+        box.addLayout(foot)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
+        return dialog
 
     # ----- form -----
     @staticmethod
@@ -504,9 +517,16 @@ class ConverterTab(QWidget):
 
     @staticmethod
     def _stream_text(item):
-        stream = next((s for s in item.streams if s['index'] == item.stream_index), item.streams[0])
-        extra = texts.STREAM_MORE.format(count=len(item.streams) - 1) if len(item.streams) > 1 else ''
-        return logic.describe(stream) + extra
+        chosen = next((n for n, s in enumerate(item.streams, 1) if s['index'] == item.stream_index), 1)
+        several = len(item.streams) > 1
+        extra = texts.STREAM_MORE.format(count=len(item.streams) - 1) if several else ''
+        return logic.describe(item.streams[chosen - 1], chosen if several else None) + extra
+
+    @staticmethod
+    def _stream_names(item) -> list[str]:
+        """Each audio stream of a file for the choice above the format: with its number when there are several."""
+        several = len(item.streams) > 1
+        return [logic.describe(stream, number if several else None) for number, stream in enumerate(item.streams, 1)]
 
     def _selected_rows(self) -> list[int]:
         """Positions in ``items`` of the selected songs (a selected folder counts as all its songs)."""
@@ -527,8 +547,8 @@ class ConverterTab(QWidget):
             self.path_label.setText('')
             return
         self.path_label.setText(str(item.path))
-        for stream in item.streams:
-            self.stream_box.addItem(logic.describe(stream), stream['index'])
+        for name, stream in zip(self._stream_names(item), item.streams):
+            self.stream_box.addItem(name, stream['index'])
         self.stream_box.setCurrentIndex(max(0, self.stream_box.findData(item.stream_index)))
 
     def _stream_chosen(self, index):

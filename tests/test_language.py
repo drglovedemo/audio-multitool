@@ -35,6 +35,7 @@ SAME_IN_SPANISH = {
     'tools.downloader.texts.YTDLP_SAYS',    # only the program's name and its own line
     'tools.library.texts.SKIP_REASON',      # only the name and the system's reason, in brackets
     'core.texts.COVER_CROPPED_END',         # only the full stop
+    'tools.converter.texts.STREAM_CHANNELS[1]',     # mono
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets
     'tools.player.texts.STREAM_NAMED',      # only the song's name and what is wrong with it
     'tools.player.texts.GAIN_ZERO',         # "0 dB" is the same

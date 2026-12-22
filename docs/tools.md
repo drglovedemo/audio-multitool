@@ -368,10 +368,12 @@ form in the error colour and the field gets the focus (other problems still open
 when FFmpeg could not be checked. **Open folder** opens the folder of the newest converted file in the list (where it really
 went, also after the output folder changed, UX-17), else the current Converted folder. The top and action rows wrap.
 
-**`ui.py` (`ConverterTab`):** file tree (Source, Audio stream, Status/output), preset combo or
+**`ui.py` (`ConverterTab`):** file tree (Source, Audio, Status/output), preset combo or
 **Advanced** (any encoder + container), rate control, sample rate/channels/bit depth, Convert,
 Cancel, Open folder, Send to Library, plus Add files…/Add folder…/Remove/Clear for the list, and
-**Capabilities** (a window listing what this ffmpeg can encode, with a **Check FFmpeg again** button). On construction it starts the "Check FFmpeg encoders"
+**Capabilities** (a window listing the audio formats this ffmpeg can write and read, with a line saying what it is for,
+**Check FFmpeg again** and Close). The Audio column says "FLAC · 44.1 kHz · stereo · 16-bit" (`logic.describe`: no bit depth for
+lossy audio; "Stream 2" first only when a file has several). Delete removes the selected files (list focused, not busy). On construction it starts the "Check FFmpeg encoders"
 job (`ask_before_close=False`). **Ctrl+O** = Add files…. Right-click → **Details…** / ⌘I/Ctrl+I on a file's row
 (`show_row_details`, V4.1) shows its whole status (a long ffmpeg error or warning), where the output went and its notes.
 **V4.2:** each finished file reaches the page at once (`_Relay.output` → `_output_made`), so after **Cancel** its row keeps Play,
@@ -464,7 +466,9 @@ and keys in Camelot order. The page uses the entry on each song row to read and 
 Added order is kept until a header is clicked. The page also has Open folder (Reports), Copy results, Save as
 CSV, Cancel, Analyze (**Ctrl+O** = Add files…). **Added songs are analyzed automatically**; Analyze re-runs the selected
 songs, or every song without a result. Unsure values are drawn in the dim colour, errors in the
-error colour. Results arrive per song through `_Relay.result`. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
+error colour. Results arrive per song through `_Relay.result`; during an
+analysis the list shows them together every 250 ms (`_show_late`), because each time it is sorted again. Files left out are
+named in a box that does not wait (`core.intake.show_skipped`): the analysis starts behind it. Delete removes the selected songs. Right-click → **Details…** / ⌘I/Ctrl+I on a song's row
 (`show_row_details`, V4.1) shows the whole result and reason.
 
 **BPM and key from the tags (v.8.10.0):** adding songs also reads the BPM and key their own tags hold (`tagging.read`, in the

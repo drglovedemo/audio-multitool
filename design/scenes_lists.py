@@ -214,6 +214,19 @@ def convert_done(window, temp):
     tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
 
 
+def convert_capabilities(window, temp):
+    """What this computer's FFmpeg can write and read."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QDialog
+    tab = _converter(window, temp)
+    shown = QDialog.open
+    QDialog.open = lambda dialog: (dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen), shown(dialog))
+    try:
+        return tab.show_capabilities()
+    finally:
+        QDialog.open = shown
+
+
 # ---------- BPM & Key ----------
 
 BPM_ROWS = [('Khruangbin - Maria También.flac', 98.0, 'A minor', '8A', True),
@@ -393,6 +406,7 @@ SCENES = {
     'library-recovery': library_recovery,
     'convert-running': convert_running,
     'convert-done': convert_done,
+    'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,

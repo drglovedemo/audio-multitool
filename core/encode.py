@@ -198,7 +198,7 @@ class Engine:
         self._capture([self.ffprobe, '-version'])
         enc = self._capture([self.ffmpeg, '-hide_banner', '-encoders'])
         mux = self._capture([self.ffmpeg, '-hide_banner', '-muxers'])
-        self.encoders = {m[1]: m[2] for m in re.finditer(r'^\s*A[.A-Z]{5}\s+(\S+)\s+(.+)$', enc, re.M)}
+        self.encoders = {m[1]: m[2] for m in re.finditer(r'^\s*A[.A-Z]{5}\s+(?!=)(\S+)\s+(.+)$', enc, re.M)}     # not the legend: " A..... = Audio"
         self.experimental = set(re.findall(r'^\s*A..X..\s+(\S+)', enc, re.M))
         self.muxers = {name: m[2] for m in re.finditer(r'^\s*E\s+(\S+)\s+(.+)$', mux, re.M)
                        for name in m[1].split(',') if name not in UNSAFE}
