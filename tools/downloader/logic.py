@@ -208,6 +208,11 @@ def cookies_browser() -> str:
     return name if name in dict(system.COOKIE_BROWSERS) else ''
 
 
+def _ytdlp(program: str | None = None) -> list[str]:
+    """The start of every yt-dlp command: its own settings files (yt-dlp.conf) must not change how the app downloads."""
+    return [program or proc.exe('yt-dlp'), '--ignore-config', '--encoding', 'utf-8', '--no-colors']
+
+
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
                   ffmpeg: str | None = None, archive: Path | None = None, items: str | None = None) -> list[str]:
     """``home``: the (temporary) folder yt-dlp finishes songs in, never the real one (``publish.py``). ``items``: only
@@ -216,8 +221,7 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         raise MultitoolError(f'Unknown mode {request.mode!r}')
     if request.mode == 'audio' and request.audio_rule not in AUDIO_RULES:
         raise MultitoolError(f'Unknown audio format rule {request.audio_rule!r}')
-    args = [ytdlp or proc.exe('yt-dlp'),
-            '--encoding', 'utf-8', '--newline', '--progress', '--no-quiet', '--no-colors',
+    args = [*_ytdlp(ytdlp), '--newline', '--progress', '--no-quiet',
             '--progress-template', PROGRESS_TEMPLATE, '--progress-template', PP_TEMPLATE,
             '--print', ITEM_PRINT, '--print', FILE_PRINT]
     if request.mode == 'audio':
@@ -868,8 +872,7 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
 
     # --ignore-no-formats-error: read the track's details even when its audio can't be downloaded
     # (DRM, Go+ only, region locked). Only the public artwork image is fetched, never the audio.
-    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors',
-            '--ignore-no-formats-error', '-j', '--', url]
+    args = [*_ytdlp(), '--ignore-errors', '--ignore-no-formats-error', '-j', '--', url]
     try:
         result.exit_code = proc.stream(args, on_stdout=entry, on_stderr=stderr, cancel=cancel)
         save_finished(limit=0)
@@ -979,7 +982,7 @@ def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None,
         if line.startswith('ERROR:'):
             listing.errors.append(friendly_error(line))
 
-    args = [proc.exe('yt-dlp'), '--encoding', 'utf-8', '--no-colors', '--ignore-errors', '--flat-playlist', '-j']
+    args = [*_ytdlp(), '--ignore-errors', '--flat-playlist', '-j']
     if playlist == PLAYLIST_VIDEO:
         args.append('--no-playlist')
     elif playlist == PLAYLIST_ALL:

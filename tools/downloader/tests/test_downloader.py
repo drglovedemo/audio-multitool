@@ -48,6 +48,15 @@ def test_audio_rules(tmp_path):
         assert f'home:{tmp_path / "home"}' in args and f'temp:{tmp_path / "temp"}' in args
 
 
+def test_a_personal_ytdlp_settings_file_is_ignored(guard, monkeypatch):
+    commands = []
+    monkeypatch.setattr(logic.proc, 'stream', lambda args, **kw: commands.append(args) or 0)
+    logic.download(logic.Request(ZOO), guard)
+    logic.list_tracks(ZOO)
+    logic.artwork('https://soundcloud.com/a/b', guard)
+    assert len(commands) == 3 and all(args[1] == '--ignore-config' for args in commands)
+
+
 def test_video_and_playlist_flags(tmp_path):
     video = args_for(logic.Request(ZOO, mode='video'), tmp_path)
     assert '--merge-output-format' in video and '-x' not in video

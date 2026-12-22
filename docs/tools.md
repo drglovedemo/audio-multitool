@@ -68,6 +68,8 @@ Tests: `test_publish.py`.
   - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
     only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded. `original` turns WAV/AIFF
     into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
+  - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
+    never changes how the app downloads.
   - `VIDEO_ARGS`: MP4 video + M4A audio.
   - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
     get a subfolder).
