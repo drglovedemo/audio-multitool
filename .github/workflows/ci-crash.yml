@@ -51,7 +51,7 @@ jobs:
           New-ItemProperty $k DumpCount -Value 5 -PropertyType DWord -Force | Out-Null
           python --version
       - name: Loop
-        run: python ci_crash/loop.py 1200 ${{ matrix.n > 6 && 4 || 1 }} tests/test_selftest.py tests/test_settings_page.py tests/test_setup.py ${{ matrix.n % 2 == 0 && '--no-qt-log' || '' }}
+        run: python ci_crash/loop.py 1200 ${{ matrix.n > 6 && 4 || 1 }} tests/test_selftest.py tests/test_settings_page.py tests/test_setup.py ${{ contains(fromJSON('[2,4,6,8,10,12]'), matrix.n) && '--no-qt-log' || '' }}
       - name: Stacks
         if: failure()
         run: |
