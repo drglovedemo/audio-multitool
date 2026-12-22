@@ -261,6 +261,31 @@ def test_the_recovery_file_is_on_the_drive_before_it_replaces_the_old_one(tmp_pa
     assert steps == ['flushed', 'replaced']
 
 
+@pytest.mark.parametrize('step', ['read', 'replace', 'remove'])
+def test_a_recovery_file_in_use_for_a_moment_is_tried_again(tmp_path, monkeypatch, step):
+    """A virus scanner, or the app reading it in the same instant: Windows refuses then."""
+    kept, refused = recovery.RecoveryFile(tmp_path), []
+    entry = {'path': 'a', 'source': 'a', 'folder': '', 'original': {}, 'current': {'title': 'New'}, 'cover': ''}
+    kept.write([entry])
+    where, name = {'read': (recovery.Path, 'read_text'), 'replace': (recovery.os, 'replace'),
+                   'remove': (recovery.Path, 'unlink')}[step]
+    real = getattr(where, name)
+
+    def busy(*args, **kwargs):
+        if len(refused) < 3:
+            refused.append(1)
+            raise PermissionError(13, 'in use')
+        return real(*args, **kwargs)
+    monkeypatch.setattr(where, name, busy)
+    if step == 'remove':
+        kept.write([])
+        assert not kept.path.exists()
+    else:
+        kept.write([entry, entry])
+        assert len(kept.read()) == 2
+    assert len(refused) == 3
+
+
 def test_clear_all_with_a_new_cover_comes_back_as_no_cover(sources):
     track = logic.load_track(sources / 'tone.mp3')
     logic.set_cover([track], b'\xff\xd8\xff')

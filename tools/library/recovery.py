@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 from core import tags
@@ -20,6 +21,7 @@ from core.tags import FIELD_KEYS, KEEP
 from . import logic
 
 NAME = 'library-unsaved.json'
+READ_WAIT, WRITE_WAIT = 0.2, 1.0        # s, while another program has it open (a read holds up the window)
 NOT_REACHED, CHANGED, SAVED = 'not reached', 'changed', 'saved'        # why edits were not brought back (``find``)
 
 
@@ -35,6 +37,18 @@ def _usable(entry) -> bool:
                     and all(isinstance(value, str) for value in entry[key].values()) for key in ('original', 'current')))
 
 
+def _again(action, seconds: float):
+    """``action()``, tried again for so long while the file is in use (a virus scanner, or a read and a write that meet)."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            return action()
+        except PermissionError:
+            if time.monotonic() >= end:
+                raise
+        time.sleep(0.02)
+
+
 class RecoveryFile:
     """The one file. The newest call wins, also over a write that is still on its way."""
 
@@ -47,7 +61,7 @@ class RecoveryFile:
         """The edits a session that did not close normally left behind ([] when there are none). OSError when the file
         is there and cannot be read just now: nothing may be written over it then."""
         try:
-            found = json.loads(self.path.read_text('utf-8'))
+            found = json.loads(_again(lambda: self.path.read_text('utf-8'), READ_WAIT))
         except (FileNotFoundError, ValueError):
             return []
         return [entry for entry in found if _usable(entry)] if isinstance(found, list) else []
@@ -72,7 +86,7 @@ class RecoveryFile:
             if number != self._newest:
                 return
             if not entries:
-                self.path.unlink(missing_ok=True)
+                _again(lambda: self.path.unlink(missing_ok=True), WRITE_WAIT)
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_suffix('.tmp')
@@ -80,7 +94,7 @@ class RecoveryFile:
                 out.write(json.dumps(entries).encode('ascii'))
                 out.flush()
                 os.fsync(out.fileno())
-            os.replace(temp, self.path)
+            _again(lambda: os.replace(temp, self.path), WRITE_WAIT)
 
 
 def saved_copies(guard) -> dict[str, list[Path]]:
