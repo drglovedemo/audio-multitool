@@ -116,8 +116,9 @@ def _no_cover(entry: dict) -> bool:
 
 
 def _same_text(entry: dict, track: logic.Track) -> bool:
-    wanted = {**entry['current'], **({} if track.can_explicit else {'explicit': ''})}
-    return not tags.same_fields(wanted, track.original)
+    """Letter for letter: ``tags.same_fields`` takes 2020 for 2020-05-31, and that may be the very edit."""
+    return all(track.original.get(key, '').strip() == value.strip() for key, value in entry['current'].items()
+               if key != 'explicit' or track.can_explicit)
 
 
 def _is_saved_in(entry: dict, track: logic.Track, copy: Path) -> bool:
