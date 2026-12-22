@@ -530,7 +530,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   default by then and starts decoding at the kept position; if there is still nothing, it stays held with `NO_OUTPUT`.
   `seek` while held only moves the kept position. A new device appearing does **not** start playback by itself.
 - **The Player's own output (v.8.8.0, owner's request: music on the speakers while the computer's sound goes to the
-  headphones for gaming):** the speaker by the volume opens a menu: "Follow the Windows default" (macOS on a Mac) and every
+  headphones for gaming):** the key with the output's name (icon `output`) at the end of the equalizer row opens a menu: "Follow the Windows default" (macOS on a Mac) and every
   output `QtBackend.outputs()` lists (`QMediaDevices.audioOutputs()`, read on the sound thread: `post('outputs')` sends an
   `outputs` event, and after the first request the list is sent again at every device change). A chosen output that is not
   connected stays in the menu, ticked, as "<name> (not connected)". Choosing posts `output(id, name)`; the page remembers it
@@ -571,9 +571,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
-Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear;
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯** (and the Find box while it is open);
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume slider on the right: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
+next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three amber level marks beside its title (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them in the title cell's icon room, `LevelClock` moves them while playing and the
 list shows, with motion on; still otherwise); its folder row shows the play mark. A song that failed is red with
@@ -679,6 +679,9 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   pause, then the volume is back (the engine takes orders in turn). The fade is `factor` in `send_volume()`, the one place that
   tells the engine how loud to play; the slider and the saved volume never move. After this song: `_look_ahead` tells the
   engine that nothing follows, and `_song_ended` holds the next song paused at its start (`_rest`). Not kept between starts.
+- **Mute (v.8.10.0, VIS-18):** the speaker left of the volume slider, or **Ctrl+M** (⌃M on a Mac; a plain M goes to a song in the
+  list). `send_volume()` sends 0; the slider and the saved volume stay, moving the slider turns the sound on, and at 0 the
+  speaker brings back the last volume heard. The compact views' speaker follows (`silence_shown`). Not kept between starts.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

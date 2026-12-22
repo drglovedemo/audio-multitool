@@ -19,7 +19,7 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageR
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
                                QSlider, QVBoxLayout, QWidget)
 
-from core import icons, media, motion, playlist, startlog, tags, theme
+from core import icons, media, motion, playlist, startlog, system, tags, theme
 from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
@@ -50,6 +50,7 @@ LONG_STATUS = 80                    # characters: a longer message is also in th
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
+MUTE_KEYS = 'Meta+M' if system.IS_MAC else 'Ctrl+M'     # ⌃M on a Mac, where ⌘M is for minimizing windows
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
 COVER_LIMIT = 1024                  # px: covers are kept at most this big, or the biggest screen's height if larger
@@ -117,6 +118,7 @@ class PlayerTab(QWidget):
     # the position in seconds. full_window_wanted: its "full window" button; the window shows itself and this page.
     shown = Signal()
     position_shown = Signal(float)
+    silence_shown = Signal()                    # ``silent`` may have changed: the compact views' speaker follows
     full_window_wanted = Signal()
     @property
     def mini_player_text(self) -> str:
@@ -271,7 +273,7 @@ class PlayerTab(QWidget):
         transport.addLayout(volume, 1)
         # the Player's own sound output (v.8.8.0). v.8.8.1: a quiet key with the speaker and the output's name
         # ("Windows default", "Speakers"), at the right end of the equalizer row under the volume, so it is found
-        self.output_button = button('', self._show_outputs, 'ghost', icon='speaker')
+        self.output_button = button('', self._show_outputs, 'ghost', icon='output')
         self._output_choice = logic.output_choice()     # (id, name), or None: the system default
         self._outputs = None                            # [(id, name)] once the sound thread has listed them
         self.outputs_menu = None
@@ -283,6 +285,13 @@ class PlayerTab(QWidget):
         self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
         self.volume_slider.valueChanged.connect(self._volume_changed)
+        self.muted = False                              # not kept when the app closes
+        self._audible = saved['volume'] or logic.DEFAULTS['volume']      # what the speaker brings back from 0
+        self.mute_button = button('', self.toggle_mute, 'icon')
+        self._show_mute()
+        # Ctrl+M: a plain M belongs to the list, where typing letters goes to a song
+        add_shortcut(self, MUTE_KEYS, self.toggle_mute, what=f'{texts.MUTE} / {texts.UNMUTE}')
+        volume.addWidget(self.mute_button)
         volume.addWidget(self.volume_slider)
         layout.addLayout(transport)
 
@@ -1436,13 +1445,37 @@ class PlayerTab(QWidget):
         self._look_ahead()
 
     def _volume_changed(self, value: int):
+        self.muted = False                      # moving the slider is asking for sound
+        self._audible = value or self._audible
         self.send_volume()
+        self._show_mute()
         self._volume_timer.start()              # saved a moment after the slider stops moving
 
     def send_volume(self):
-        """Tell the engine how loud to play: the slider, softer while the sleep timer ends."""
+        """Tell the engine how loud to play: the slider, softer while the sleep timer ends, nothing while muted."""
         if self.audio is not None:
-            self.audio.set_volume(self.volume_slider.value() / 100 * self.sleep.factor)
+            self.audio.set_volume(0.0 if self.muted else self.volume_slider.value() / 100 * self.sleep.factor)
+
+    def toggle_mute(self):
+        """The speaker beside the volume: no sound, and back. The slider and the saved volume stay as they are; at 0 it
+        brings back the last volume that could be heard."""
+        if not self.volume_slider.value():
+            self.volume_slider.setValue(self._audible)
+            return
+        self.muted = not self.muted
+        self.send_volume()
+        self._show_mute()
+
+    @property
+    def silent(self) -> bool:
+        return self.muted or not self.volume_slider.value()
+
+    def _show_mute(self):
+        words = texts.UNMUTE if self.silent else texts.MUTE
+        set_icon(self.mute_button, 'speaker_off' if self.silent else 'speaker')
+        self.mute_button.setAccessibleName(words)
+        self.mute_button.setToolTip(words + '\n' + T.SHORTCUT.format(keys=shortcut_text(MUTE_KEYS)))
+        self.silence_shown.emit()
 
     def _save_volume(self):
         logic.save_options(volume=self.volume_slider.value())

@@ -171,11 +171,17 @@ class CompactPlayer(QWidget):
         layout.addStretch()
         self.volume_slider.setFixedWidth(VOLUME_COMPACT if compact else VOLUME_WIDE)
         self.speaker = QLabel()
-        self.speaker.setPixmap(icons.line_icon('speaker', theme.PALETTE['vfd_dim'], 14))
+        self._show_speaker()
+        self.tab.silence_shown.connect(self._show_speaker)
         layout.addWidget(self.speaker)
         layout.addSpacing(2)
         layout.addWidget(self.volume_slider)
         return layout
+
+    def _show_speaker(self):
+        """The speaker beside the volume, crossed out while the Player is muted or at 0 (v.8.10.0)."""
+        name = 'speaker_off' if self.tab.silent else 'speaker'
+        self.speaker.setPixmap(icons.line_icon(name, theme.PALETTE['vfd_dim'], 14))
 
     @staticmethod
     def _icon_button(name, text, slot, size=18):
@@ -190,7 +196,7 @@ class CompactPlayer(QWidget):
     def retheme(self):
         """A theme switch: the display sheet, the speaker and the keys' icons are made again."""
         self.setStyleSheet(look.display_sheet())
-        self.speaker.setPixmap(icons.line_icon('speaker', theme.PALETTE['vfd_dim'], 14))
+        self._show_speaker()
         for widget in self.findChildren(QPushButton):
             name = widget.property('icon_name')
             if name:
