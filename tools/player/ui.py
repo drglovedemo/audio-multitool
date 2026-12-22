@@ -730,7 +730,7 @@ class PlayerTab(QWidget):
         if not len(self.queue):
             self._say(texts.NO_SONGS)
             return
-        if self.state == 'playing':
+        if self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
             self.audio.pause()
         elif self.state == 'paused':
             self.audio.resume()

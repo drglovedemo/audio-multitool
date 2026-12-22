@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -136,6 +137,24 @@ def test_play_button_pauses_and_resumes_and_space_does_the_same(qtbot, make_tab)
     assert tab.play_button.accessibleName() == 'Play'
     tab.toggle_play()
     wait_state(qtbot, tab, 'playing')
+
+
+def test_pause_while_the_output_is_connecting_pauses_instead_of_starting_again(qtbot, make_tab, fakes, monkeypatch):
+    """A Bluetooth output can take ~2 s to open; the button shows Pause meanwhile (v.8.10.0)."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    may_open = threading.Event()
+    slow_open = fakes.FakeBackend.open
+    monkeypatch.setattr(fakes.FakeBackend, 'open', lambda *args: (may_open.wait(10), slow_open(*args))[1])
+    try:
+        tab.play_row(0)
+        wait_state(qtbot, tab, 'connecting')
+        assert tab.play_button.accessibleName() == 'Pause'
+        tab.toggle_play()
+    finally:
+        may_open.set()
+    wait_state(qtbot, tab, 'paused')
+    assert len(fakes.FakeDecoder.made) == 1 and tab.audio.position < 0.5
 
 
 def test_seeking_moves_the_position_and_the_labels(qtbot, make_tab):
