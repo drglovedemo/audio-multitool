@@ -734,13 +734,9 @@ class PlayerTab(QWidget):
             self.audio.pause()
         elif self.state == 'paused':
             self.audio.resume()
-        elif self.queue.current is not None:
+        elif self.queue.resume() is not None:
             self._failures = 0
             self._start()
-        else:
-            self._failures = 0
-            if self.queue.next() is not None:
-                self._start()
 
     def next(self):
         if not len(self.queue):
@@ -901,9 +897,11 @@ class PlayerTab(QWidget):
         track.problem = message
         self._failures += 1
         self._mark_playing()                    # its row turns red
-        if self._failures >= len(self.queue) or self.queue.next() is None:
-            return
-        self._start()
+        if self._failures < len(self.queue):
+            if self.queue.next() is not None:
+                self._start()
+            else:
+                self.queue.finished = True      # the last song failed: the list is over all the same
 
     # ----- what is shown -----
     def _show_now_playing(self, track):

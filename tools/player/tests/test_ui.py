@@ -184,6 +184,22 @@ def test_a_song_that_ends_starts_the_next_and_the_last_one_stops(qtbot, make_tab
     assert playing_title(tab) == 'b'
 
 
+def test_play_after_the_list_has_ended_plays_the_songs_added_since_or_starts_again(qtbot, make_tab, fakes):
+    tab = make_tab(seconds=0.5, speed=10.0)
+
+    def play_to_the_end():
+        count = len(fakes.FakeDecoder.made)
+        tab.toggle_play()
+        qtbot.waitUntil(lambda: tab.queue.finished and tab.state == 'stopped', timeout=10000)
+        return [Path(decoder.path).stem for decoder in fakes.FakeDecoder.made[count:]]
+
+    fill(tab, 'a.mp3', 'b.mp3')
+    assert play_to_the_end() == ['a', 'b']
+    fill(tab, 'c.mp3')
+    assert play_to_the_end() == ['c']                        # not b again
+    assert play_to_the_end() == ['a', 'b', 'c']
+
+
 def test_repeat_one_keeps_playing_the_same_song(qtbot, make_tab):
     tab = make_tab(seconds=0.5, speed=10.0)
     fill(tab, 'a.mp3', 'b.mp3')

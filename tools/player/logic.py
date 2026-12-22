@@ -255,6 +255,7 @@ class Queue:
         self._gap: tuple[PlayerTrack | None, PlayerTrack | None] = (None, None)   # around a removed current song
         self.shuffle = False
         self.repeat = REPEAT_OFF
+        self.finished = False       # the last song has ended and nothing was picked since (see ``resume``)
 
     # --- reading -------------------------------------------------------------------------------
     def __len__(self) -> int:
@@ -334,6 +335,7 @@ class Queue:
 
     def clear(self) -> None:
         self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
+        self.finished = False
 
     def add_to_group(self, group, new, key) -> None:
         """Songs that belong with ``group`` (songs opened together from Explorer that arrived in parts, V5.3): put them
@@ -419,7 +421,7 @@ class Queue:
     def select(self, index: int) -> PlayerTrack:
         """The user picked a song (double-click). With shuffle on, a new round starts from it."""
         track = self._tracks[index]
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         if self.shuffle:
             self._reshuffle(first=track)
         return track
@@ -445,6 +447,9 @@ class Queue:
         """Past the last song: start again with repeat all; otherwise None (the playing song stays current)."""
         if self.repeat != REPEAT_ALL:
             return None
+        return self._new_round()
+
+    def _new_round(self) -> int:
         if self.shuffle:
             self._reshuffle(avoid=self._current)
         return self._set(self.play_order()[0])
@@ -466,8 +471,18 @@ class Queue:
         """The playing song reached its end: what plays now (the same song with repeat one)."""
         if self.repeat == REPEAT_ONE and self._current is not None:
             return self.current_index
-        return self.next()
+        index = self.next()
+        self.finished = index is None
+        return index
+
+    def resume(self) -> int | None:
+        """Play was pressed while nothing plays: the current song, but once the list has ended the first song added
+        after it, or else the whole play order again. Returns its list position (None: the list is empty)."""
+        if self._current is not None and not self.finished:
+            return self.current_index
+        index = self.next()
+        return index if index is not None or not self._tracks else self._new_round()
 
     def _set(self, track) -> int | None:
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         return self._index(track)
