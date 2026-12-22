@@ -478,7 +478,9 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
     fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
-    A missing or unreadable (OSError) manifest still counts as empty, as before.
+  - **A list that cannot be read** (locked, a drive hiccup; v.8.10.0) is tried again for `LIST_WAIT` (1.5 s), then it is a
+    `FileProblem`: never taken for empty, never cached, never saved over. Only a missing file is an empty list.
+    `entries()` (Settings) does not wait or fail: it shows what was last read and says so in the log.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)

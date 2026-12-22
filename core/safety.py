@@ -17,6 +17,7 @@ Code that writes files must get its paths from an OutputGuard (``folder``, ``wor
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -52,6 +53,7 @@ CHANGES_LOG = '.multitool-changes.jsonl'   # every change to a file outside the 
 BROKEN_MANIFEST = '.multitool-manifest.broken-{stamp}.json'
 WORKSPACE_PREFIX = '.multitool-'
 STALE_AFTER = 24 * 3600        # s; a temp folder untouched this long is left over from a crash or force-quit
+LIST_WAIT = 1.5                # s; how long to try again while another program has the app's own list open
 LONG_PREFIX = '\\\\?\\'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
@@ -167,6 +169,23 @@ def _move_into_place(staged: Path, target: Path):
         staged.unlink()
     except OSError:                         # the new version is in place; only a hidden leftover stays beside it
         _note(f'{target.name} was saved, but a hidden temporary copy could not be removed: {staged}')
+
+
+def _patiently(action, seconds: float | None = None):
+    """``action()``, tried again for a moment while another program (antivirus, backup, sync, a second copy of the
+    app) has the file open. A missing file, a taken name and a full drive are not a matter of waiting."""
+    deadline = time.monotonic() + (LIST_WAIT if seconds is None else seconds)
+    pause = 0.01
+    while True:
+        try:
+            return action()
+        except (FileNotFoundError, FileExistsError):
+            raise
+        except OSError as error:
+            if error.errno == errno.ENOSPC or time.monotonic() >= deadline:
+                raise
+        time.sleep(pause)
+        pause = min(pause * 2, 0.1)
 
 
 @contextmanager
@@ -614,31 +633,52 @@ class OutputGuard:
         return os.path.normcase(str(path.relative_to(self.root)))
 
     def _stamp(self) -> tuple | None:
+        """Which version of the list is on disk (None: there is none yet). Every save makes a new file, so the file's
+        own number tells two versions of the same size and moment apart."""
         try:
             info = (self.root / MANIFEST).stat()
-        except OSError:
+        except FileNotFoundError:
             return None
-        return info.st_mtime_ns, info.st_size
+        return info.st_mtime_ns, info.st_size, info.st_ino
 
-    def _load(self) -> dict:
+    def _load(self, wait: float | None = None) -> dict:
         """The manifest (a copy the caller may change). Call with the lock held.
 
         It is re-read only when the file changed on disk (e.g. another copy of the app wrote
         it), instead of being parsed again for every file a batch checks or records.
+
+        Only a list that does not exist counts as empty. One that cannot be read (locked, a drive hiccup) is tried
+        again for ``wait`` seconds and is then a FileProblem: taken for empty, the next save would wipe it.
         """
-        stamp = self._stamp()
-        if stamp is not None and self._cache is not None and self._cache[0] == stamp:
+        def read():
+            stamp = self._stamp()
+            if stamp is None or (self._cache is not None and self._cache[0] == stamp):
+                return stamp, None
+            return stamp, (self.root / MANIFEST).read_text('utf-8')
+
+        try:
+            stamp, text = _patiently(read, wait)
+        except FileNotFoundError:           # removed between the two steps
+            stamp, text = None, None
+        except ValueError:                  # not text
+            stamp, text = self._stamp(), ''
+        except OSError as error:
+            raise file_problem(error) or error
+        if stamp is None:
+            self._cache, self._unsaved_damage = None, False
+            return {}
+        if text is None:
             return dict(self._cache[1])
         try:
-            data = json.loads((self.root / MANIFEST).read_text('utf-8'))
-        except OSError:
-            data = {}
+            data = json.loads(text)
         except ValueError:
             data = None
-        if not isinstance(data, dict):
+        if isinstance(data, dict):
+            self._unsaved_damage = False
+        else:
             data = {}
             self._back_up_damaged()
-        self._cache = (stamp, data) if stamp is not None else None
+        self._cache = (stamp, data)
         return dict(data)
 
     def _back_up_damaged(self):
@@ -707,8 +747,22 @@ class OutputGuard:
             return resolved.is_file() and self._key(resolved) in self._load()
 
     def entries(self) -> list[dict]:
-        with self._lock:
-            data = self._load()
+        """Every file on the list, newest first, for showing (Settings): it never waits long and never fails. While the
+        list cannot be read, what was last read is shown, and the log says so."""
+        problem = 'busy'
+        if self._lock.acquire(timeout=0.3):
+            try:
+                data = self._load(wait=0.1)
+                problem = None
+            except (OSError, MultitoolError) as error:
+                problem = error
+            finally:
+                self._lock.release()
+        if problem is not None:
+            cache = self._cache
+            data = dict(cache[1]) if cache is not None else {}
+            _note(f'The list of files the app created could not be read just now ({problem}), so it may be shown '
+                  'incomplete. Nothing in it was changed.')
         return sorted(data.values(), key=lambda e: e.get('time', ''), reverse=True)
 
 
