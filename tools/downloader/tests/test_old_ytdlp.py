@@ -58,7 +58,8 @@ def run(qtbot, tab):
 @pytest.mark.gui
 def test_an_old_ytdlp_is_mentioned_and_updated_from_there(qtbot, tab):
     run(qtbot, tab)
-    assert not tab.old_ytdlp.isHidden() and '7 months old' in tab.old_ytdlp.text.text()
+    qtbot.waitUntil(lambda: not tab.old_ytdlp.isHidden(), timeout=5000)     # its version is read in the background
+    assert '7 months old' in tab.old_ytdlp.text.text()
     assert programs.seen_version('yt-dlp') == released(200)
     run(qtbot, tab)
     assert tab.asked == ['yt-dlp']                              # its noted version is used from then on
