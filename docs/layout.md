@@ -90,6 +90,8 @@ audio-multitool/
 │   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
 │   ├── intake.py            Messages around adding files: cancelled, failed, files left out
 │   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
+│   ├── tidynames.py         Rules for cleaning names from the internet (Download and Library)
+│   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
@@ -113,19 +115,23 @@ audio-multitool/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window), run.py (the
 │   │                        links that download now, a list that can grow), unfinished.py (links kept for the next start),
 │   │                        rows.py and columns.py (the list's rows and widths), notice.py (a quiet offer above the list),
+│   │                        publish.py (songs into the output folder, never over a file), tidy.py (Tidy names and covers),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
-│   │                        recovery.py (unsaved edits kept in case of a crash), texts.py (every text of the tool; Spanish in
+│   │                        recovery.py (unsaved edits kept in case of a crash), tidy.py + tidy_ui.py (Tidy names…), rename.py +
+│   │                        rename_ui.py (file names from tags), find.py (Find and the chooser), narrow.py (button rows that stay on
+│   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), tagging.py + tag_window.py (BPM and key in the songs' tags; Save to tags), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),
-                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
-                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
+│                            nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
-│                            Player's own style rules, from PALETTE); tests/ has a fake sound card
+│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,
+│                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card
 │                            and decoder
 │
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
