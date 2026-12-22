@@ -21,6 +21,11 @@ LENGTH = 'Length of the song'
 FULL_WINDOW = 'Show the full window'
 CLOSE = 'Close the mini player'
 SHORTCUT = 'Shortcut: {keys}'            # second line of a tooltip
+KEY_PLAY = 'Play or pause'               # in the list of shortcuts (F1, v.8.10.0), here and on the Player's page
+KEY_BACK = 'Back {seconds} seconds'
+KEY_FORWARD = 'Forward {seconds} seconds'
+KEY_LOUDER = 'Volume up'
+KEY_QUIETER = 'Volume down'
 TRAY = 'Mini player'                     # the tray icon's menu
 
 language.register(__name__)

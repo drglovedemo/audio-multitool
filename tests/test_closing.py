@@ -1,4 +1,5 @@
 """Closing the app (v.8.10.0): work on the owner's files is never cut off halfway, and nothing keeps the app open for ever."""
+import json
 import os
 import threading
 import time
@@ -67,6 +68,23 @@ def test_closing_waits_until_a_song_being_replaced_is_back_in_its_place(qtbot, w
     assert song.read_bytes() == b'new version'
     assert sorted(p.name for p in song.parent.iterdir()) == ['song.mp3']        # no hidden half-file
     assert [entry['step'] for entry in safety.current_guard().changes()] == ['done']
+
+
+def test_closing_keeps_the_windows_place_and_still_waits_for_the_jobs(qtbot, window, isolated_settings):
+    window.setGeometry(40, 50, 1000, 650)
+    window.show()
+    begun, ended = threading.Event(), []
+
+    def work(job):
+        begun.set()
+        time.sleep(0.4)                                     # a step that cannot be interrupted
+        ended.append(True)
+    job = window.jobs.submit('Busy', 'test', work)
+    assert begun.wait(5)
+    assert window.close()
+    assert ended and not job.thread.is_alive()
+    saved = json.loads(isolated_settings.path.read_bytes())['window']       # on disk, not only in memory
+    assert (saved['width'], saved['height']) == (1000, 650)
 
 
 def test_a_song_waiting_for_its_turn_when_cancel_comes_is_not_touched(window, song, tmp_path):
