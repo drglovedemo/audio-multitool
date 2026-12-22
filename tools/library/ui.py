@@ -1124,6 +1124,9 @@ class LibraryTab(QWidget):
                     tracks.append(logic.load_track(file))
                 except MultitoolError as error:
                     skipped.append(texts.SKIP_REASON.format(name=file.name, reason=error))
+                except Exception as error:          # one odd file must not keep the other songs out
+                    job.log(f'{file.name}: {type(error).__name__}: {error}')
+                    skipped.append(texts.SKIP_REASON.format(name=file.name, reason=error or type(error).__name__))
             job.report(100, (texts.READ_DONE_SKIPPED if skipped else texts.READ_DONE).format(count=len(tracks),
                                                                                           skipped=len(skipped)))
             return tracks, skipped, folder_of, len(found) - len(files)

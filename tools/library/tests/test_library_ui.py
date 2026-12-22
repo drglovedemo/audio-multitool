@@ -376,6 +376,18 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, 
     assert '3 tracks' in tab.counts.text()
 
 
+def test_one_odd_file_does_not_keep_the_others_out(qtbot, tab, sources, monkeypatch):
+    real = logic.load_track
+
+    def load_track(path):
+        if path.suffix == '.ogg':
+            raise ValueError('odd')
+        return real(path)
+    monkeypatch.setattr(logic, 'load_track', load_track)
+    load(qtbot, tab, [sources / 'tone.ogg', sources / 'tone.flac'])
+    assert [t.path.name for t in tab.model.tracks] == ['tone.flac'] and '1 skipped' in tab.status.text()
+
+
 def test_adding_a_folder_again_after_saving_does_not_bring_the_old_files_back(qtbot, tab, sources):
     """v.8.10.0: a saved row stands for its copy in Tagged and for the file it came from."""
     folder = make_album(sources / 'New', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
