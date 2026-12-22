@@ -11,6 +11,8 @@ from . import launch
 from .fileassoc import Value
 
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
+# Where Windows notes what was switched off in Task Manager → Startup apps (or Settings → Apps → Startup). Only read.
+APPROVED_KEY = r'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 NAME = 'Audio Multitool'
 FLAG = '--background'               # run.pyw's argument for a start without a window
 
@@ -36,6 +38,13 @@ def state(registry=None) -> str:
     if not found:
         return 'off'
     return 'on' if found == this_command() else 'moved'
+
+
+def switched_off_in_windows(registry=None) -> bool:
+    """Whether Windows skips this app at sign-in although it is in the start-up list (v.8.10.0): an odd first byte
+    means switched off. That is the user's choice in Windows, so it is only shown, never changed."""
+    found = (registry or default_registry()).get(APPROVED_KEY, NAME)
+    return isinstance(found, bytes) and bool(found) and found[0] % 2 == 1
 
 
 def turn_on(registry=None):

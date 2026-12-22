@@ -130,6 +130,8 @@ START_WITH_WINDOWS_NOTE = ('Starts hidden in the tray when you sign in to Window
 START_READ_FAILED = 'Could not read the Windows start-up list: {error}'
 START_MOVED = ('Start with Windows was set up for another copy of the app or Python. Turn it off and on again to use '
                'this one.')
+START_SWITCHED_OFF = ('Switched off in Task Manager → Startup apps, so Windows does not start it. Switch it on there '
+                      'to use this.')
 START_CHANGE_FAILED = 'Could not change the Windows start-up list: {error}'
 OPEN_WITH = 'Open audio files with Audio Multitool'
 BUTTON_REMOVE = 'Remove'

@@ -124,6 +124,21 @@ def settings_missing(window, temp):
     page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 40)
 
 
+def settings_start(window, temp):
+    """Start with Windows on, but switched off in Task Manager (v.8.10.0). Nothing is read or written for it."""
+    from app import texts
+    from core.widgets import set_role
+    page = _settings(window, ALL_FOUND)
+    page.start_with_windows.blockSignals(True)          # only the look: the real start-up list is not touched
+    page.start_with_windows.setChecked(True)
+    page.start_with_windows.blockSignals(False)
+    page.start_note.setText(texts.START_SWITCHED_OFF)
+    set_role(page.start_note, 'warning')
+    page.start_note.setVisible(True)
+    _settle()
+    page.scroll.ensureWidgetVisible(page.start_note, 0, 80)
+
+
 def settings_advanced(window, temp):
     """Advanced → Run tests folded out after a failed run; the updates row offering a new version."""
     from app.update import releases, runner
@@ -409,6 +424,7 @@ SCENES = {
     'app-settings-top': settings_top,
     'app-settings-folded': settings_folded,
     'app-settings-missing': settings_missing,
+    'app-settings-start': settings_start,
     'app-settings-advanced': settings_advanced,
     'app-update-running': update_running,
     'app-restart-question': restart_question,

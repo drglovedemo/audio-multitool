@@ -127,6 +127,8 @@ START_WITH_WINDOWS_NOTE = ('Se abre oculta en la bandeja cuando inicias sesión 
 START_READ_FAILED = 'No se pudo leer la lista de inicio de Windows: {error}'
 START_MOVED = ('Iniciar con Windows se configuró para otra copia de la app o de Python. Apágalo y vuelve a encenderlo '
                'para usar esta.')
+START_SWITCHED_OFF = ('Está desactivado en el Administrador de tareas → Aplicaciones de arranque, así que Windows no lo '
+                      'inicia. Actívalo ahí para usarlo.')
 START_CHANGE_FAILED = 'No se pudo cambiar la lista de inicio de Windows: {error}'
 OPEN_WITH = 'Abrir archivos de audio con Audio Multitool'
 BUTTON_REMOVE = 'Quitar'

@@ -337,7 +337,9 @@ Every control, attribute name and text of before is kept (tooltips that only exp
 - **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
   `state()` is on/off/moved (another folder or Python). `main()` with `--background` calls `window.start_hidden()` and
   shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
-  replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
+  replaces `autostart.default_registry` in every test. When Windows itself has it switched off (Task Manager → Startup
+  apps: an odd first byte in `…\Explorer\StartupApproved\Run`), `switched_off_in_windows()` says so and the note by the
+  switch shows it; that value is only read, never written (v.8.10.0). A hidden start while a copy already runs just brings that copy's
   window forward (the normal hand-over); not expected at sign-in.
 - **Mini player (V7.55):** the menu also has the Player's mini player entry: `Tray` asks `window.mini_player_entry()`
   (text and toggle from the Player page, or None when the Player did not load), so `app/` never imports the Player.
