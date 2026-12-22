@@ -46,8 +46,8 @@ class Site:
             link = own[0] if own else args[-1]
             on_stdout('MT_ITEM ' + json.dumps({'id': ident, 'title': title, 'extractor_key': 'Site', 'webpage_url': link}))
             name = (args[args.index('-o') + 1].replace('%(autonumber)s', f'{number:05d}')
-                    .replace('%(playlist_title|.)s', '.').replace('%(artist,uploader)s', 'Channel')
-                    .replace('%(title)s', title).replace('%(ext)s', sound.suffix[1:]))
+                    .replace(logic.PLAYLIST_NAME, '.').replace(logic.ARTIST_NAME, 'Channel - ')
+                    .replace(logic.TITLE_NAME, title).replace('%(ext)s', sound.suffix[1:]))
             target = home / name
             if target.exists():
                 on_stdout(f'[download] {target} has already been downloaded')

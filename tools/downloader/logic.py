@@ -42,8 +42,13 @@ AUDIO_RULES = {
 VIDEO_ARGS = ['-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b', '--merge-output-format', 'mp4']
 # Streams delivered in pieces (SoundCloud's HLS, YouTube/DASH fragments) download this many pieces at once.
 CONCURRENT_FRAGMENTS = 4
-AUDIO_TEMPLATE = '%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s'
-VIDEO_TEMPLATE = '%(playlist_title|.)s/%(uploader)s - %(title)s.%(ext)s'
+# File names: very long ones are cut (Windows and Mac allow 255 characters, and yt-dlp adds its own endings while it
+# works); without an artist or uploader the name is just the title, not "NA - Title".
+PLAYLIST_NAME = '%(playlist_title|.).150s'
+ARTIST_NAME = '%(artist,uploader&{:.80} - |)s'
+TITLE_NAME = '%(title).140s'
+AUDIO_TEMPLATE = f'{PLAYLIST_NAME}/{ARTIST_NAME}{TITLE_NAME}.%(ext)s'
+VIDEO_TEMPLATE = f'{PLAYLIST_NAME}/%(uploader&{{:.80}} - |)s{TITLE_NAME}.%(ext)s'
 
 PLAYLIST_ASK, PLAYLIST_VIDEO, PLAYLIST_ALL = 'ask', 'video', 'playlist'
 DEFAULTS = {'mode': 'audio', 'format': 'm4a_else_mp3', 'playlist': PLAYLIST_ASK, 'archives_imported': False,
@@ -916,7 +921,7 @@ def _image_size(data: bytes) -> tuple[int, int] | None:
 
 # ---------- albums ----------
 
-ALBUM_FILE = '%(artist,uploader)s - %(title)s.%(ext)s'      # after the track number: "01 - Artist - Title.m4a"
+ALBUM_FILE = f'{ARTIST_NAME}{TITLE_NAME}.%(ext)s'      # after the track number: "01 - Artist - Title.m4a"
 VARIOUS = 'Various Artists'
 
 

@@ -71,8 +71,8 @@ Tests: `test_publish.py`.
   - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
     never changes how the app downloads.
   - `VIDEO_ARGS`: MP4 video + M4A audio.
-  - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
-    get a subfolder).
+  - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
+    and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".
   - `--no-overwrites --no-post-overwrites`, `-P home:<workspace>/finished -P temp:<workspace>`,
     `--concurrent-fragments 4`, `--embed-metadata`, thumbnail embedded as JPG,
     `--ffmpeg-location`. (Measured V6.4: `--concurrent-fragments` changes nothing for YouTube audio, 28 s with 1 or 4.)

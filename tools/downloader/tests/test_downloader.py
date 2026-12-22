@@ -68,6 +68,13 @@ def test_video_and_playlist_flags(tmp_path):
         args_for(logic.Request(ZOO, audio_rule='nope'), tmp_path)
 
 
+def test_file_names_have_a_limit_and_never_name_a_missing_artist():
+    """The templates' meaning was checked with the real yt-dlp: 80 + 140 characters, and "Title.m4a" without an artist."""
+    for template in (logic.AUDIO_TEMPLATE, logic.VIDEO_TEMPLATE):
+        assert '%(title).140s' in template and 'uploader&{:.80} - |)s' in template and '|.).150s/' in template
+    assert logic.ALBUM_FILE == logic.AUDIO_TEMPLATE.split('/')[1]
+
+
 def test_merge_archives_reads_sources_only(tmp_path):
     old = tmp_path / 'old'
     old.mkdir()
