@@ -346,7 +346,11 @@ goes over the network. Sources are only read; the only file written is an option
 
 **`logic.py`:** `check_ready`/`_dsp` (import `dsp` lazily; a missing numpy becomes a
 `MultitoolError` with the install command), `decode` (ffmpeg → `-map 0:a:0 -ac 1 -ar 22050
--f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`),
+-f f32le -t 600` via `proc.run(text=False)`; "no audio" / unreadable → `MediaError`; a mono mix that is (almost)
+silent is read again from the left side alone, for opposite-phase stereo; **a file of 11 minutes or more** is read as one
+minute at each of 10 places spread over it (`_read_places`, never more than 600 s in memory), its tempo is the one
+most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its length is unknown or wrong, the first
+10 minutes as before. `_length` reads the length with mutagen (1 ms), else ffprobe),
 `analyze_samples` (too short < 4 s, silent RMS < 1e-4 → `MediaError`), `analyze`,
 `analyze_many` (`parallel.run_all`, `on_result` per file as it finishes), `Result` (raw BPM as
 found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain

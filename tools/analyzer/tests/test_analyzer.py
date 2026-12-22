@@ -104,6 +104,34 @@ def test_long_files_are_cut(tmp_path, synth, monkeypatch):
     assert result.partial and result.seconds == pytest.approx(6, abs=0.1)
 
 
+def test_a_long_mix_is_heard_at_several_places(tmp_path, synth, monkeypatch):
+    """BPM-5: the start of this 'mix' is slower than the rest; the places spread over it find what most of it is."""
+    monkeypatch.setattr(logic, 'MAX_SECONDS', 40)
+    monkeypatch.setattr(logic, 'PLACES', 5)
+    monkeypatch.setattr(logic, 'PLACE_SECONDS', 8)
+    mix = np.concatenate([synth.song('E major', 120, 42), synth.song('A minor', 128, 128)])
+    path = synth.write_wav(tmp_path / 'mix.wav', mix)
+    result = logic.analyze(path)
+    assert (result.bpm, result.key, result.places, result.partial) == (128.0, 'A minor', 5, True)
+    assert (result.bpm_slowest, result.bpm_fastest) == pytest.approx((120, 128), abs=0.2) and result.seconds == 40
+    assert result.notes()[-1] == 'Long file: one minute at each of 5 places was analyzed'
+    samples, places = logic.decode(path)
+    assert len(samples) == 40 * synth.RATE and places == 5        # never more in memory than a long file's start was
+
+    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 0.0)      # its length is unknown: the start, as before
+    result = logic.analyze(path)
+    assert (result.bpm, result.places, result.partial) == (120.0, 0, True)
+    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 9000.0)   # shorter than it says: the start, too
+    assert logic.analyze(path).places == 0
+
+
+def test_the_length_of_a_file_is_known_before_it_is_read(library, fixture_dir, monkeypatch):
+    asked = []
+    monkeypatch.setattr(logic.media, 'probe', lambda path, **_: asked.append(path) or {'format': {'duration': '7'}})
+    assert logic._length(library / 'e major 110.mp3') == pytest.approx(20, abs=0.2) and not asked     # every song: fast
+    assert logic._length(fixture_dir / 'red.jpg') == 7 and len(asked) == 1
+
+
 def test_cancel(tmp_path, synth):
     token = CancelToken()
     token.cancel()

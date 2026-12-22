@@ -104,6 +104,7 @@ NOTE_BPM_CHANGES = 'Tempo changes ({low}–{high} BPM)'
 NOTE_NO_KEY = 'No clear key'
 NOTE_KEY_UNSURE_ALSO = 'Key unsure, could also be {key}'
 NOTE_KEY_UNSURE = 'Key unsure'
+NOTE_PLACES = 'Long file: one minute at each of {places} places was analyzed'
 NOTE_PARTIAL = 'Only the first {minutes} minutes were analyzed'
 RESULT_DONE = 'Done'
 

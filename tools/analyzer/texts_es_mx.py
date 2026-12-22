@@ -99,6 +99,7 @@ NOTE_BPM_CHANGES = 'El tempo cambia ({low}–{high} BPM)'
 NOTE_NO_KEY = 'Sin tonalidad clara'
 NOTE_KEY_UNSURE_ALSO = 'Tonalidad dudosa, también podría ser {key}'
 NOTE_KEY_UNSURE = 'Tonalidad dudosa'
+NOTE_PLACES = 'Archivo largo: se analizó un minuto en cada uno de {places} puntos'
 NOTE_PARTIAL = 'Solo se analizaron los primeros {minutes} minutos'
 RESULT_DONE = 'Listo'
 

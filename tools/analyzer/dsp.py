@@ -262,6 +262,33 @@ def estimate_tempo(signal: np.ndarray) -> Tempo:
     return Tempo(round(bpm, 2), strength, round(alternative, 2) if alternative else None, changes)
 
 
+def _octaves_apart(bpm: float, other: float) -> int:
+    """How many times ``other`` must be doubled (or, below 0, halved) to come closest to ``bpm``."""
+    return round(np.log2(bpm / other))
+
+
+def estimate_mix_tempo(signal: np.ndarray, places: int) -> Tempo:
+    """The tempo of a long mix heard at several places (equal pieces of ``signal``, one after the other): the one most
+    places agree on, and the slowest and fastest of all places when they differ."""
+    found = [tempo for tempo in map(estimate_tempo, np.array_split(signal, places)) if tempo.bpm is not None]
+    clear = [tempo for tempo in found if tempo.strength >= PART_BEAT]
+    if not clear:
+        return max(found, key=lambda tempo: tempo.strength, default=Tempo(None, 0.0, None))
+
+    def agreeing(one):
+        return [t for t in clear if abs(t.bpm * 2.0 ** _octaves_apart(one.bpm, t.bpm) / one.bpm - 1) < 0.03]
+
+    group = max(map(agreeing, clear), key=len)
+    same_speed = max(([t for t in group if _octaves_apart(one.bpm, t.bpm) == 0] for one in group), key=len)
+    chosen = sorted(same_speed, key=lambda tempo: tempo.bpm)[len(same_speed) // 2]
+    ratios = [t.bpm * 2.0 ** _octaves_apart(chosen.bpm, t.bpm) / chosen.bpm for t in clear]
+    # A place at 3/4 or 4/3 of the tempo is far more often misheard than really that much slower or faster.
+    ratios = [ratio for ratio in ratios if min(abs(ratio / odd - 1) for odd in (3 / 4, 4 / 3)) > 0.02]
+    slowest, fastest = min(ratios) * chosen.bpm, max(ratios) * chosen.bpm
+    changes = (round(slowest, 1), round(fastest, 1)) if fastest / slowest - 1 >= CHANGE_SHOWN else None
+    return Tempo(chosen.bpm, chosen.strength, chosen.alternative, changes)
+
+
 # ---------------------------------------------------------------- key
 
 def estimate_tuning(spectrum: np.ndarray, freqs: np.ndarray) -> float:
