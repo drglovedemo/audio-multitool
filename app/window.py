@@ -383,6 +383,7 @@ class MainWindow(QMainWindow):
         self._drawer_height = ActivityDrawer.HEIGHT
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
+        self.bottom_bar.message_clicked.connect(self.show_message_in_activity)
         content.addWidget(self.bottom_bar)
         root.addLayout(content, 1)
         self.setCentralWidget(central)
@@ -604,6 +605,15 @@ class MainWindow(QMainWindow):
         """The pop-up's Activity button: opens Activity (it never closes it)."""
         if not self._drawer_open:
             self.toggle_drawer()
+
+    def show_message_in_activity(self, job=None):
+        """The bottom bar's words were clicked (v.8.10.0): open Activity, on the job they are about if there is one."""
+        self.open_drawer()
+        item = self.drawer.panel.items.get(job)
+        if item is not None:
+            self.drawer.tabs.setCurrentWidget(self.drawer.panel)
+            self.drawer.tree.setCurrentItem(item)
+            self.drawer.tree.scrollToItem(item)
 
     def _build_page(self, cls):
         """A page built straight inside the page stack when it takes a ``parent`` (v.8.6.1). A page built on its own

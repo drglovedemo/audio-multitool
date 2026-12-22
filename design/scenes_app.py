@@ -222,14 +222,14 @@ def bar_busy(window, temp):
 
 
 def bar_states(window, temp):
-    """The status strip in three states, stacked: Ready, busy without a percentage, an error."""
+    """The status strip in four states, stacked: Ready, busy without a percentage, an error, one too long."""
     from PySide6.QtWidgets import QVBoxLayout, QWidget
     from app.activity import BottomBar
     from core.jobs import JobManager
     _reset(window)
     holder = QWidget()
     holder.setObjectName('Page')
-    holder.resize(900, 140)
+    holder.resize(900, 176)
     column = QVBoxLayout(holder)
     column.setContentsMargins(0, 8, 0, 8)
     column.setSpacing(8)
@@ -243,7 +243,10 @@ def bar_states(window, temp):
     job.changed.emit()
     failed = BottomBar(JobManager())
     failed.show_message('Missing: yt-dlp, deno. Install them in Settings → Programs.', error=True)
-    for bar in (idle, busy, failed):
+    long = BottomBar(JobManager())              # cut off with "…" (v.8.10.0)
+    long.show_message('Your settings file was damaged, so Audio Multitool started with the standard settings. The old '
+                      'file was kept as “settings.broken-20261222-031500.json” in the same folder.', error=True)
+    for bar in (idle, busy, failed, long):
         column.addWidget(bar)
     _hidden(holder).show()
     window._bars = holder

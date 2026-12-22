@@ -173,6 +173,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
   window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+  **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
+  the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
+  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them.
 - **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no

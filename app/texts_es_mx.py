@@ -189,6 +189,8 @@ LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
 ACTIVITY = 'Actividad'
 ACTIVITY_TIP = 'Muestra todos los trabajos y el registro técnico.'
+MESSAGE_TIP = 'Haz clic para abrir Actividad.'
+COPY_MESSAGE = 'Copiar mensaje'
 ACTIVITY_RUNNING = 'Actividad · {count} en curso'
 ACTIVITY_SHOWN = ', mostrada'
 ACTIVITY_HIDDEN = ', oculta'

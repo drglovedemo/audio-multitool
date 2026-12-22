@@ -187,6 +187,8 @@ LOG_TESTS_FINISHED = 'Tests finished: {summary}'
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
 ACTIVITY = 'Activity'
 ACTIVITY_TIP = 'Show every job and the technical log.'
+MESSAGE_TIP = 'Click to open Activity.'             # the bottom bar's words (v.8.10.0)
+COPY_MESSAGE = 'Copy message'
 ACTIVITY_RUNNING = 'Activity · {count} running'
 ACTIVITY_SHOWN = ', shown'                          # said after the button's name by a screen reader
 ACTIVITY_HIDDEN = ', hidden'
