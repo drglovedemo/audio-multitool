@@ -302,6 +302,8 @@ class TrackModel(QAbstractItemModel):
         if key == 'explicit' and not track.can_explicit:
             return texts.NOT_APPLICABLE
         value = track.current.get(key, '')
+        if key == 'date':
+            return logic.shown_date(value)
         return texts.EXPLICIT_NAMES.get(value, value) if key == 'explicit' else value
 
     # ----- changes -----

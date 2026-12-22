@@ -328,6 +328,16 @@ def test_odd_years_are_simplified_only_where_the_file_needs_it():
     assert [year(v, logic.APPLE) for v in ('unknown', 'c. 1998', '2024')] == ['unknown', 'c. 1998', '2024']
 
 
+def test_a_plain_date_is_shown_and_exported_with_dashes(sources, guard):
+    song = track(sources / 'tone.flac', date='20240531')
+    song.original = dict(song.current)
+    assert logic.shared_value([song], 'date') == '2024-05-31' and not song.changed
+    assert logic.shared_value([song, fake('b.mp3', date='2024-05-31')], 'date') == '2024-05-31'     # the same day
+    assert [logic.shown_date(v) for v in ('2024', '20241399', '123456789', '')] == ['2024', '20241399', '123456789', '']
+    exported = logic.export_track(song, logic.APPLE, guard)
+    assert tags.read_tags(exported.path).fields['date'] == '2024-05-31' and not exported.notes
+
+
 def test_a_vinyl_number_and_an_unknown_year_no_longer_stop_an_export(sources, guard):
     """v.8.10.0: values the owner never typed failed the whole song."""
     song = track(sources / 'tone.flac', track='A1', disc='1 of 2', date='unknown')

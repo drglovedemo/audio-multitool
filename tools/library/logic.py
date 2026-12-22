@@ -228,6 +228,16 @@ _NUMBER_BEGUN = re.compile(r'\s*\d*\s*/?\s*\d*\s*')     # what a track or disc n
 _YEAR_BEGUN = re.compile(r'\s*\d{0,3}')
 
 
+_PLAIN_DATE = re.compile(r'(\d{4})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])')
+
+
+def shown_date(value: str) -> str:
+    """20240531, as many programs store a date, reads 2024-05-31. Only for showing and for exports: the tag itself
+    stays as it is, so a song is not unsaved because of it."""
+    found = _PLAIN_DATE.fullmatch(value.strip())
+    return '-'.join(found.groups()) if found else value
+
+
 def value_problem(key: str, value: str, tracks: list[Track], finished: bool = True) -> str:
     """Why this value of a field could not be saved in these songs ('' = it can), so the editor says it while the
     person types instead of only after Save. While typing (``finished=False``) a value that is only begun ("3/", "20")
@@ -258,11 +268,11 @@ def export_fields(fields: dict, target: 'ExportTarget') -> tuple[dict, list[str]
             found = re.fullmatch(r'\D*(\d{1,4})\s*(?:of|de|/|-)\s*(\d{1,4})\D*', value, re.IGNORECASE)
             fields[key] = f'{int(found[1])}/{int(found[2])}' if found else ''
             notes.append(_changed_note(key, value, fields[key]))
-    value = fields.get('date', '')
-    try:
-        fields['date'] = tags.id3_date(value)
-    except TagError:
-        if target is SPOTIFY:                       # (.m4a takes any text as the year)
+    value = fields['date'] = shown_date(fields.get('date', ''))
+    if target is SPOTIFY:                           # (.m4a takes any text as the year)
+        try:
+            fields['date'] = tags.id3_date(value)
+        except TagError:
             found = re.search(r'(?<!\d)(1[89]\d\d|20\d\d)(?!\d)', value)
             fields['date'] = found[1] if found else ''
             notes.append(_changed_note('date', value, fields['date']))
@@ -279,6 +289,8 @@ def _changed_note(key: str, value: str, now: str) -> str:
 def shared_value(tracks: list[Track], key: str) -> str:
     """The value every track has, or KEEP_TEXT when they differ."""
     values = {t.current.get(key, '') for t in tracks if key != 'explicit' or t.can_explicit}
+    if key == 'date':
+        values = {shown_date(value) for value in values}
     if not values:
         return ''
     return values.pop() if len(values) == 1 else KEEP_TEXT

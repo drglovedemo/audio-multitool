@@ -182,6 +182,16 @@ def test_a_field_that_differs_can_be_removed_from_all_at_once(qtbot, tab, three)
 
 
 @pytest.mark.gui
+def test_a_plain_date_reads_with_dashes_and_is_no_edit(tab, three):
+    three[0].original['date'] = three[0].current['date'] = '20240531'
+    tab.view.select_nodes(three[:1])
+    column = [key for key, _name, _width in ui.COLUMNS].index('date')
+    assert tab.model.index_of(three[0], column).data() == tab.boxes['date'].text() == '2024-05-31'
+    tab.boxes['date'].editingFinished.emit()                        # looked at, not edited
+    assert not three[0].changed
+
+
+@pytest.mark.gui
 def test_removing_covers_leaves_songs_without_one_alone(tab, three, fixture_dir):
     tab.remove_cover()
     assert not any(t.changed for t in three) and tab.status.text() == texts.NO_COVER_TO_REMOVE
