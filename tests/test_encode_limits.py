@@ -70,6 +70,8 @@ def chaptered(sources, tmp_path):
 
 @pytest.mark.parametrize('preset', list(PRESETS))
 def test_chapters_are_kept_or_the_row_says_not(engine, chaptered, guard, preset):
+    if PRESETS[preset][0] not in engine.encoders:
+        pytest.skip('this FFmpeg cannot make it (Homebrew has no libvorbis)')
     for source in ('book.mp3', 'book.opus'):
         out, notes = convert(engine, guard, chaptered / source, preset)
         kept = len(media.probe(out, chapters=True).get('chapters', [])) == 2

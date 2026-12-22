@@ -7,6 +7,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QPushButton
 
 from app.window import MainWindow
+from conftest import two_look_alikes
 from core import folders, media, settings, theme
 from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from tools.library import logic as library
@@ -44,8 +45,7 @@ def test_files_added_one_by_one_have_no_folder_even_when_their_folder_is_added(t
 
 
 def test_names_that_only_look_alike_are_two_songs(tmp_path):
-    for name in ('Masse.mp3', 'Maße.mp3'):
-        (tmp_path / name).write_bytes(b'x')
+    two_look_alikes(tmp_path, b'x')
     assert len(media.collect([tmp_path])[0]) == 2
     assert len(media.collect([tmp_path, tmp_path / 'Masse.mp3', tmp_path])[0]) == 2       # still each one only once
     if (tmp_path / 'MASSE.mp3').exists():                       # Windows, most Macs: the same file in other capitals
@@ -302,8 +302,7 @@ def test_player_import_keeps_nested_albums_and_removes_only_selected_branch(qtbo
 
 
 def test_a_listed_file_is_found_by_its_place_not_by_letters_that_look_alike(tmp_path):
-    for name in ('Masse.mp3', 'Maße.mp3'):
-        (tmp_path / name).write_bytes(b'x')
+    two_look_alikes(tmp_path, b'x')
     listed = media.Places([(tmp_path / 'Masse.mp3', 'first')])
     assert listed.get(tmp_path / 'Masse.mp3') == 'first' and tmp_path / 'Masse.mp3' in listed
     assert listed.get(tmp_path / 'Maße.mp3') is None and tmp_path / 'Maße.mp3' not in listed
