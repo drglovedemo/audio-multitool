@@ -400,6 +400,7 @@ class MainWindow(QMainWindow):
         self._drawer_sized = False
         self._drawer_open = False
         self._drawer_height = ActivityDrawer.HEIGHT
+        self.split.splitterMoved.connect(self._drawer_dragged)
         self.bottom_bar = BottomBar(self.jobs)
         self.bottom_bar.toggle.connect(self.toggle_drawer)
         self.bottom_bar.message_clicked.connect(self.show_message_in_activity)
@@ -640,6 +641,10 @@ class MainWindow(QMainWindow):
         if not self.status_bar_on():
             self.popup.show_message(text, role)
 
+    def _drawer_dragged(self, *_):
+        """The line above Activity was dragged: that height is kept for the next start too (``placement``)."""
+        self.placement.activity = self.split.sizes()[1]
+
     def open_drawer(self):
         """The pop-up's Activity button: opens Activity (it never closes it)."""
         if not self._drawer_open:
@@ -841,10 +846,12 @@ class MainWindow(QMainWindow):
         now = self.split.sizes()[1] if self.drawer.isVisible() else 0
         total = sum(self.split.sizes())
         if opening:
-            if not self._drawer_sized:          # first opening: 240 px, or less on a small window
+            if not self._drawer_sized:          # first opening: as tall as it was dragged last time, else 240 px, or
+                                                # less on a small window
                 self._drawer_sized = True
                 room = total - self.stack.currentWidget().minimumSizeHint().height()     # what the page can spare
-                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(ActivityDrawer.HEIGHT, room, total * 2 // 5))
+                wanted = self.placement.activity or min(ActivityDrawer.HEIGHT, total * 2 // 5)
+                self._drawer_height = max(ActivityDrawer.MIN_HEIGHT, min(wanted, room))
             target = self._drawer_height
             self.drawer.setVisible(True)
         else:

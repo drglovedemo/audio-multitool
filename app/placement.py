@@ -1,4 +1,5 @@
-"""Where the main window opens (v.8.10.0): at the size and place it had, maximized or not, on the tool page it showed.
+"""Where the main window opens (v.8.10.0): at the size and place it had, maximized or not, on the tool page it showed, and
+how tall Activity was dragged.
 
 Saved in settings.json (``window``) each time the window closes or hides in the tray; read once, before the window is
 shown, so nothing moves on screen and start-up costs nothing. A saved place is only used while its title strip is on a
@@ -60,6 +61,9 @@ class Placement:
 
     def __init__(self, window: QMainWindow, settings, minimum: tuple[int, int]):
         self.window, self.settings, self.minimum = window, settings, minimum
+        saved = settings.get(SETTING)
+        height = saved.get('activity') if isinstance(saved, dict) else None
+        self.activity: int | None = height if type(height) is int and height > 0 else None      # None: never dragged
         self._asked: QRect | None = None        # the saved place, and the one the window really got for it:
         self._got: QRect | None = None          # while it is still there, the saved one stays as it is (see save)
 
@@ -97,5 +101,7 @@ class Placement:
             return
         now = {'x': rect.x(), 'y': rect.y(), 'width': rect.width(), 'height': rect.height(), 'maximized': maximized,
                'page': page}
+        if self.activity is not None:
+            now['activity'] = self.activity
         if now != self.settings.get(SETTING):
             self.settings.set(SETTING, now)

@@ -140,7 +140,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
-    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller. It opens at
+    through a vertical `QSplitter` (`self.split`): drag the line (it shows on hover) to make Activity taller (kept for the next start, v.8.10.0: `placement.activity`). It opens at
     `ActivityDrawer.HEIGHT` (240 px), or less when the page needs the room (never below `MIN_HEIGHT`, 120).
   - `tool_widgets: dict[tool_id, widget]`: used by "Send to" routing and closing.
   - `show_tool(id)` / `route_files(target, paths)`: connected to the Bus (`route_files` is `bus.receiver`, V4.2).
