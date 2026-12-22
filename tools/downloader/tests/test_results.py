@@ -38,7 +38,7 @@ def test_run_summary_never_makes_failures_look_like_success():
 def test_sign_in_problems_are_recognised_by_the_setting_they_name(in_language):
     messages = [logic.cookie_error(f'{first} {second}') for first, second, _key in logic.COOKIE_ERRORS]
     assert len(messages) == 6 and all(logic.is_sign_in_problem(message) for message in messages)
-    assert not logic.is_sign_in_problem(texts.ERRORS['private'])
+    assert not logic.is_sign_in_problem(texts.ERRORS['drm'])      # private, age… name the setting too (v.8.10.0)
 
 
 @pytest.fixture
@@ -213,7 +213,8 @@ def test_the_summary_statuses_and_errors_follow_the_language(in_language):
     assert summary == ('8 downloaded, 2 failed, 3 skipped (downloaded before).' if in_language == 'en'
                        else '8 descargadas, 2 fallidas, 3 omitidas (ya descargadas antes).')
     assert logic.Item().status == texts.STATUS_WAITING
-    assert logic.friendly_error('ERROR: [youtube] x: Private video') == texts.ERRORS['private']
+    assert logic.friendly_error('ERROR: [youtube] x: Private video') == texts.ERRORS['private'].format(
+        setting=texts.BROWSER_SETTING)
     assert texts.STATUS_SKIPPED_HISTORY.startswith(texts.STATUS_SKIPPED)
     assert texts.STATUS_DONE_SET_COVER.startswith(texts.STATUS_DONE) and texts.STATUS_SAME_COVER_AS.startswith(texts.STATUS_SAME_COVER)
     assert logic.run_summary(1, 0, 1) == texts.SUMMARY_DOWNLOADED.format(count=1) + ', ' + texts.SUMMARY_FAILED.format(count=1) + '.'

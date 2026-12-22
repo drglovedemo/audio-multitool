@@ -16,6 +16,7 @@ from . import logic, texts
 
 class _Relay(QObject):
     progress = Signal(int, int)       # links read, links in total
+    named = Signal(object, object)    # a track listed without a name, and what was found about it
 
 
 def track_text(track: logic.AlbumTrack) -> str:
@@ -30,13 +31,16 @@ class AlbumDialog(QDialog):
     """Reads the links in the background, then lets the person choose what goes in the album."""
 
     def __init__(self, parent, ctx: Context, urls: list[str], *, playlist: str | None = None,
-                 audio_rule: str = 'm4a_else_mp3', lister=logic.list_album):
+                 audio_rule: str = 'm4a_else_mp3', lister=logic.list_album,
+                 namer=logic.read_names):
         super().__init__(parent)
         self.ctx = ctx
         self.urls = list(urls)
         self.audio_rule = audio_rule
         self.listings: list[logic.Listing] = []
         self._name_edited = False
+        self.namer = namer
+        self.names_job = None                       # reads the names the listing did not have
         self.setWindowTitle(texts.ALBUM_TITLE)
         self.resize(720, 640)
 
@@ -109,6 +113,7 @@ class AlbumDialog(QDialog):
         self._update()
 
         relay = self.relay = _Relay()
+        relay.named.connect(self._track_named)
         relay.progress.connect(lambda done, total: self.status.setText(texts.READING_PROGRESS.format(done=done, total=total)))
 
         def work(job):
@@ -149,7 +154,21 @@ class AlbumDialog(QDialog):
             self.details_button.setVisible(True)
         if not self._name_edited and not self.name.text().strip():
             self.name.setText(logic.default_album_name(listings))
+        if any(not track.named for track in tracks):
+            self.names_job = self.ctx.jobs.submit(
+                texts.READING_NAMES_JOB, 'Download', lambda job: self.namer(
+                    tracks, on_name=self.relay.named.emit, log=job.log, cancel=job.token), on_done=self._names_read,
+                on_failed=self._names_read,
+                ask_before_close=False)
         self._update()
+
+    def _track_named(self, track: logic.AlbumTrack, found: logic.AlbumTrack):
+        track.title, track.artist, track.duration, track.named = found.title, found.artist, found.duration, True
+        self._number()
+
+    def _names_read(self, _result):
+        self.names_job = None                       # a name that could not be read stays "Track 6"
+        self._number()
 
     def show_problem_details(self):
         """Every problem reading the links, in full, with what the reading job wrote to the log."""
@@ -212,11 +231,14 @@ class AlbumDialog(QDialog):
         position = 0
         for item in self._items():
             track = item.data(Qt.ItemDataRole.UserRole)
+            text = track_text(track)
+            if not track.named and self.names_job is not None:
+                text = texts.TRACK_NAME_LOADING.format(title=text)
             if item.checkState() == Qt.CheckState.Checked:
                 position += 1
-                item.setText(f'{position:02d}   {track_text(track)}')
+                item.setText(f'{position:02d}   {text}')
             else:
-                item.setText(f'—    {track_text(track)}')
+                item.setText(f'—    {text}')
         self.tracks.blockSignals(False)
 
     def _update(self):
@@ -244,6 +266,7 @@ class AlbumDialog(QDialog):
         return logic.Album(self.name.text().strip(), self.selected_tracks(), self.audio_rule, self.cover)
 
     def done(self, result):
-        if self.job is not None and self.job.active:
-            self.job.cancel()
+        for job in (self.job, self.names_job):
+            if job is not None and job.active:
+                job.cancel()
         super().done(result)

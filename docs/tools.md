@@ -25,7 +25,7 @@ A tool page can implement:
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
 YouTube/SoundCloud downloaders' archives are merged in (read-only). A normal Download skips songs in the history and
-songs whose file is already in the folder (yt-dlp's `--no-overwrites`; since V4.3 both count as `Result.skipped`).
+songs whose file is already in the folder (both count as `Result.skipped`; see "Saving a finished song").
 
 **The "again" buttons (V4.3, UX-10; the owner's rule: an "again" download never skips).** The page keeps each link's
 `Request` (`requests[index]`) and `Result` (`results[index]`), so these reuse exactly what was first asked for (audio or
@@ -36,14 +36,39 @@ video, format, whole playlist or one video), whatever the controls say now:
   (`Request.done`, yt-dlp archive names "youtube <id>" taken from `Item.archive_id`). Right-click → **Retry failed songs**
   does it for one link. The buttons show only while there is something to do, greyed out while downloads run
   (`_update_force_button`).
-- An "again" request has `use_history=False` and **`new_copy=True`**: `download` gives yt-dlp an empty folder of its own
-  (`<workspace>/finished`), so it never finds the song "already downloaded", then `_publish_copies` publishes each finished
-  file into the real folder (playlist subfolders kept) with `guard.finalize`: a taken name becomes "name (1).ext", nothing is
-  replaced, the file is recorded, and the row and `Result.files` point at the published file. This runs in a `finally` inside
-  the workspace, so Cancel keeps finished songs. A retry's `done` list is written to `<workspace>/finished-before.txt` and
-  passed as `--download-archive` (never the long-term history); its archive lines are counted as `Result.already` ("done in
-  the earlier run"), not as skipped (`OutputParser(retry=True)`). Albums do not use `new_copy`: an album folder that is reused
-  keeps its existing songs and only adds new ones, as its window says.
+- An "again" request has `use_history=False` and **`new_copy=True`**: a song whose file is still there is saved next to it as
+  "name (1).ext". A retry's `done` list is written to `<workspace>/finished-before.txt` and passed as `--download-archive`
+  (never the long-term history); its archive lines are counted as `Result.already` ("done in the earlier run"), not as
+  skipped (`OutputParser(retry=True)`). What an "again" download saves is added to the history too (v.8.10.0).
+
+**Saving a finished song (`publish.py`, v.8.10.0).** yt-dlp never sees the real folder: after "has already been downloaded"
+it still writes tags and the cover into the file it found (another song of that name, or one corrected by hand). Every run
+gets an empty `<workspace>/finished`, with one folder per song in front of the template (`SONG_FOLDER`, so equal names never
+meet there either). At `MT_FILE` (yt-dlp is done with that file) `Publisher.save` puts the song into the real folder with
+`guard.finalize`, before the next song: Cancel or a crash loses nothing that was finished. When the name is taken:
+- **the same song** (same link, when the link contains the song's id; or the same sound, `media.audio_fingerprint`; a video:
+  the same bytes): the file there stays exactly as it is, the new download is dropped, "Skipped (file already exists)";
+- **another song** (also when in doubt), or an "again" download: saved as "name (1).ext".
+
+One lock covers "is the name free? save it", so links and playlist parts running together cannot collide. A song that cannot
+be saved has failed (`NOT_SAVED`), never "Done". **The history** works on a copy (`<workspace>/history.txt`,
+`copy_history`): yt-dlp marks songs in the copy, and `add_to_history` adds a song to the real file only once its own file
+exists. Price: when the history is missing, songs already in the folder are downloaded once more, then dropped and
+remembered. **Albums** use the same path (without the history); a reused album folder keeps its songs untouched, and a track
+that is there already under its number is not even downloaded (`_in_album`). Only files saved by this run get album tags.
+**Tidy names and covers (`tidy.py`, v.8.10.0; More options, on at first; `Request.tidy`/`Album.tidy`, CLI `--no-tidy`).** Songs
+only, on a copy in the temp folder before `Publisher.save`; every tag is read back and the sound compared, and any problem leaves
+the song as it came. Only what is certain: the artist comes out of "Artist - Title" when the channel (or the site's artist) has that
+name; brackets go only when every word in them is advertising ("Official Video", "HD", "Lyrics"), so remix, live, feat. and
+remaster stay; a release date the site gives replaces the upload date; a 16:9 cover is cropped to its middle square only for
+YouTube videos in the Music category. An album's chosen cover is left alone. A song saved earlier under its untidied name is still
+recognised (`save(untidied=)`).
+
+**Album retry (v.8.10.0):** `Result.missing` holds the numbers of the tracks that did not make it; Retry failed (button and
+right-click) runs `retry_album(album, result)`: the same album with `Album.only`, so numbers and total stay. The page keeps the
+`Album` in `requests` like a `Request`; `ui.fetch` runs either. Cancel still tags the songs that were finished (tagging never
+gets the cancel token). A retry reads the album artist from the whole folder, but does not change the songs already there.
+Tests: `test_publish.py`.
 
 **`logic.py`:**
 - `parse_urls(text)`: one link per line/space, order kept, duplicates and non-links dropped.
@@ -52,21 +77,28 @@ video, format, whole playlist or one video), whatever the controls say now:
 - `Request` (url, mode, audio_rule, playlist, thumbnail, use_history, folder, template, `new_copy`, `done`; V4.3).
   `again(request, done=)`, `retry(request, result)`, `finished_songs(result)`: see "The again buttons" above.
 - `build_command(request, home, temp)`: yt-dlp args. Key choices:
-  - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0.
+  - `AUDIO_RULES['m4a_else_mp3']`: best M4A audio if available, else MP3 V0. Every rule ends in `/b` (v.8.10.0): sites that
+    only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded. `original` turns WAV/AIFF
+    into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
+  - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
+    never changes how the app downloads, and the sign-in from Settings (v.8.10.0: for listing and artwork too).
   - `VIDEO_ARGS`: MP4 video + M4A audio.
-  - Output template `%(playlist_title|.)s/%(artist,uploader)s - %(title)s.%(ext)s` (playlists
-    get a subfolder).
-  - `--no-overwrites --no-post-overwrites`, `-P home:<Downloads> -P temp:<workspace>`,
+  - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
+    and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".
+  - `--no-overwrites --no-post-overwrites`, `-P home:<workspace>/finished -P temp:<workspace>`,
     `--concurrent-fragments 4`, `--embed-metadata`, thumbnail embedded as JPG,
     `--ffmpeg-location`. (Measured V6.4: `--concurrent-fragments` changes nothing for YouTube audio, 28 s with 1 or 4.)
   - `items=` (V6.4): `--playlist-items <part>` for one part of a playlist (below).
   - Machine-readable output via `--print` / `--progress-template` with prefixes:
     `MT_ITEM` (an item starts), `MT_PROGRESS`, `MT_PP` (post-processing), `MT_FILE` (final path).
+  - `--match-filters !is_live` (v.8.10.0): a stream that is on now is not downloaded (it may never end); its row says why.
   - `--cookies-from-browser <name>` only when Settings has a browser (`cookies_browser()`, which
     ignores names not in `system.COOKIE_BROWSERS`). yt-dlp reads the cookies itself.
 - `OutputParser`: turns those lines into `Item` updates (title, status, %, speed, ETA, file),
   recognizes "already in archive" / "already downloaded" messages, and maps known errors
-  (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`).
+  (private, members-only, bot check, age-restricted, DRM, geo-blocked, 403/404…) to friendly text (`ERRORS`: patterns
+  tried in order, without the "[site] id:" in front and without links). Those a sign-in can solve name the setting, so
+  Details offers Open Settings (v.8.10.0).
   `friendly_error` turns typographic apostrophes (’ ‘ ʼ) into `'` before matching. Sign-in
   problems (`COOKIE_ERRORS`: browser data not found, database locked, Safari needing Full Disk
   Access on macOS, encrypted data) are checked first, also on non-`ERROR:` lines (Safari's
@@ -83,9 +115,9 @@ video, format, whole playlist or one video), whatever the controls say now:
   or other sites) and "Downloads at once" is 2 or more, it lists the playlist (`list_tracks`, ~1 s) and `split_parts`
   makes W = min(Downloads at once, songs) parts `k::W` (part k: songs k, k+W, k+2W…; yt-dlp's own `--playlist-items`
   slices, so every song is in exactly one part whatever the count). No split (one go, exactly as before) for fewer
-  than 2 songs, any listing error (logged), or two songs with the same title (casefolded): in parallel they could get
-  the same file name. Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
-  `OutputParser` and `Result`, own retry archive copy, `_publish_copies`/`_record_files` in `finally`); `download`
+  than 2 songs, any listing error (logged), or two songs with the same title (casefolded): in one go they are
+  saved in the playlist's order ("name", "name (1)"). Each part is one `_download_part` (the old body of `download`: its own temp workspace, own
+  `OutputParser` and `Result`, own archive copy, own `Publisher`); `download`
   runs them with `run_all`, merges the Results (items, files, errors, skipped, already, first non-zero exit code) and
   raises `Cancelled` (or the first other error) after all parts stopped. **Every part sees the whole playlist**, so
   yt-dlp itself names the playlist folder, and tags and numbers are the same as in one go (checked on a real 16-song
@@ -101,10 +133,7 @@ video, format, whole playlist or one video), whatever the controls say now:
   `UNREADABLE` ("yt-dlp finished but the app could not understand its output. Try Update yt-dlp."):
   yt-dlp's output format has probably changed.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
-  in a workspace, then `guard.record`s every finished file (yt-dlp writes them itself). The
-  recording is in a `finally` (`_record_files`), so files yt-dlp reported with `MT_FILE` are
-  recorded even when the download is cancelled or fails (V3.1); albums use `download` per track,
-  so the same holds for them.
+  in a workspace and saves every finished song at once (`Publisher`, above); albums use `download` per track.
 - `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
   identifies its Python; otherwise a plain message gives the manual update command (see section 15).
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
@@ -116,10 +145,12 @@ video, format, whole playlist or one video), whatever the controls say now:
   `download_album`, `tag_album_file`, `album_cover`): lists the tracks behind one or more
   links without downloading, then (after the user picks tracks, order, name and cover in
   `AlbumDialog`) downloads them into `Albums/<name>` (an **existing folder of that name is reused**, as the
-  album window says: new songs are added, nothing already there is replaced) as
+  album window says: new songs are added, songs already there are left untouched) as
   `01 - Artist - Title.ext`, several at a time, ignoring the history, then tags each song
   (album, track n/total, album artist = the shared artist or "Various Artists", cover)
-  on a copy, verifies, and swaps it in.
+  on a copy, verifies, and swaps it in. **Names (v.8.10.0):** SoundCloud lists a set's tracks after the fifth only as numbers;
+  those show as "Track 6 (reading its name…)" (`AlbumTrack.named` False) and `read_names` fills them in while the window is
+  open, without holding up Download album.
 
 **Run summary and Details (V4.1, UX-09):** `logic.run_summary(saved, skipped, failed, artwork=, unfinished=)` is the line
 shown when a run ends ("8 downloaded, 2 failed, 3 skipped (downloaded before)."; "Nothing downloaded: 2 failed." when nothing

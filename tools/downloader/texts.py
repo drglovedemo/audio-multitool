@@ -21,10 +21,10 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
 AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
-               'original': 'Keep original stream (no re-encoding)',
+               'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}
 MORE_OPTIONS = 'More options'
-MORE_OPTIONS_TIP = ('Playlist links, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '
+MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '
                     'start failing).')
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
@@ -36,6 +36,10 @@ PLAYLIST_NAME = 'Playlist links'
 PLAYLIST_CHOICES = {'ask': 'Playlist links: ask', 'video': 'Playlist links: just the video',
                     'playlist': 'Playlist links: whole playlist'}
 PLAYLIST_TIP = 'What to do with a video link that is also part of a playlist (…&list=…).'
+TIDY = 'Tidy names and covers'
+TIDY_TIP = ('Songs only: takes the artist out of titles such as “Artist - Song” when it is the channel’s own name, removes\n'
+            '“(Official Video)”, “[HD]” and the like (never remix, live, feat. or remaster), uses the release date when the\n'
+            'site knows it, and crops the wide picture of YouTube music videos to a square cover. The sound is not touched.')
 ARTWORK_BUTTON = 'Get SoundCloud artwork…'
 ARTWORK_BUTTON_TIP = 'Saves only the full-size cover art (no audio) into the “Artwork” folder.'
 UPDATE_YTDLP = 'Update yt-dlp'
@@ -203,6 +207,9 @@ AUDIO_FORMAT_LINE = 'Audio format: {rule}'
 DOWNLOAD_ALBUM = 'Download album'
 TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
 SAVED_IN = 'Saved in {path}'
+TRACK_UNNAMED = 'Track {number}'                         # the site listed it without a name
+TRACK_NAME_LOADING = '{title} (reading its name…)'
+READING_NAMES_JOB = 'Read track names'
 ALBUM_FOLDER_EXISTS = '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
 EACH_ALBUM_FOLDER = 'Each album gets its own folder in {path}'
 
@@ -219,10 +226,15 @@ ARTWORK_GET = 'Get artwork'
 # ----- problems yt-dlp reports (matched in logic.ERRORS; the key is the one in logic) -----
 BROWSER_SETTING = 'Settings → Use sign-in from browser'
 ERRORS = {
-    'private': 'Private video',
-    'members': 'Members-only',
-    'bot': "The site asked to confirm you're not a bot. Try Update yt-dlp, then retry.",
-    'age': 'Age-restricted (needs a signed-in account)',
+    'rate': 'The site is limiting downloads right now. Wait about an hour, then retry.',
+    'live': 'This is live now, so it has no end yet. Try again when the stream is over.',
+    'upcoming': 'Not out yet: a premiere or live stream that has not started. Try again later.',
+    'private': 'Private video. If your account can see it, choose the browser you are signed in with: {setting}',
+    'members': 'Members-only. If you are a member, choose the browser you are signed in with: {setting}',
+    'bot': ("The site asked to confirm you're not a bot. Choose the browser you are signed in with ({setting}), or try "
+            'Update yt-dlp, then retry.'),
+    'age': 'Age-restricted: it needs a signed-in account. Choose the browser you are signed in with: {setting}',
+    'login': 'Only for signed-in users. Choose the browser you are signed in with: {setting}',
     'drm': "DRM-protected: this can't be downloaded",
     'geo': 'Blocked in your country',
     'unsupported': 'This link or site is not supported',
@@ -231,6 +243,9 @@ ERRORS = {
     'http403': 'Access denied (403). Try Update yt-dlp, then retry.',
     'unavailable': 'Unavailable',
     'premium': 'Needs a paid subscription',
+    'no_playlist': 'This playlist does not exist (it may be private or deleted)',
+    'disk': 'The drive is full. Free up some space, then retry.',
+    'ffmpeg': 'FFmpeg was not found. Install it in Settings → Programs, then retry.',
     'network': 'Download failed (network?)',
 }
 COOKIE_ERRORS = {
@@ -247,6 +262,8 @@ COOKIE_ERRORS = {
     'encrypted': 'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {setting}.',
 }
 ERROR_FALLBACK = 'Failed'
+NOT_SAVED = 'Downloaded, but it could not be saved: {error}'
+FINISHED_FILE_GONE = 'the finished file “{name}” disappeared (an antivirus program may have taken it).'
 UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'
 EXIT_CODE = 'yt-dlp exited with code {code}; see the Technical log.'
 UPDATE_PIP = ('yt-dlp was installed with pip, so it must be updated there. In a terminal, run: '
