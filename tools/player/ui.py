@@ -26,7 +26,7 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
-from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
+from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon, set_role,
                           shortcut_text, show_file)
 
 from . import logic, look, mediakeys
@@ -178,12 +178,13 @@ class PlayerTab(QWidget):
         layout.setSpacing(12)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
-        top = FlowRow(self.add_row)
+        top = FlowRow(self.add_row, spacing=6)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
         top.addWidget(self.add_folder_button)
+        top.addWidget(divider(vertical=True))
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
@@ -301,7 +302,7 @@ class PlayerTab(QWidget):
         seek.setSpacing(10)
         self.elapsed_label = label('0:00', 'clock')     # Red Hat Mono, so the numbers line up
         self.elapsed_label.setMinimumWidth(52)
-        self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)      # level with the page
         self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
         self.seek_slider = SeekSlider()
         self.seek_slider.setObjectName('SeekSlider')
@@ -310,6 +311,7 @@ class PlayerTab(QWidget):
         self.seek_slider.sought.connect(lambda ms: self.seek(ms / 1000))
         self.total_label = label('', 'clock')
         self.total_label.setMinimumWidth(52)
+        self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.total_label.setAccessibleName(T.LENGTH)
         seek.addWidget(self.elapsed_label)
         seek.addWidget(self.seek_slider, 1)
@@ -343,7 +345,7 @@ class PlayerTab(QWidget):
                 Qt.ShortcutContext.WidgetShortcut)
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
-        EmptyHint(self.table, texts.EMPTY_HINT)
+        EmptyState(self.table, texts.EMPTY_HINT, 'player')
         layout.addWidget(self.table, 1)
         self.finder = FindBox(self)
         top.addWidget(self.finder)

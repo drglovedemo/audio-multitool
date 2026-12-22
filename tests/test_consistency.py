@@ -1,0 +1,99 @@
+"""Small mismatches between the pages, put right in v.8.10.0 (findings VIS-7, 9, 19, CROSS-2, 9, 17)."""
+import inspect
+
+import pytest
+from PySide6.QtWidgets import QMessageBox, QPushButton, QWidget
+
+from app import autostart, texts
+from app.window import MainWindow
+from core import intake, jobs
+from core import texts as core_texts
+from core.widgets import MenuButton, SettingRow, Switch
+from tools.converter import texts as convert_texts
+from tools.library import texts as library_texts
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def window(qtbot):
+    win = MainWindow()
+    qtbot.addWidget(win)
+    win.resize(1280, 800)
+    win.show()
+    qtbot.waitUntil(lambda: not win.jobs.active(), timeout=20000)
+    return win
+
+
+def test_an_and_sign_in_a_menu_is_no_shortcut_mark(qtbot):
+    arrow = MenuButton('Genre')
+    qtbot.addWidget(arrow)
+    assert arrow.add_action('R&B/Soul', lambda: None).text() == 'R&&B/Soul'       # Qt shows "&&" as "&"
+
+
+def test_the_bottom_bar_shows_the_running_job_and_counts_waiting_ones_apart(window):
+    bar, manager = window.bottom_bar, window.jobs
+    running, waiting = (jobs.Job(title, 'Convert', None, manager) for title in ('Converting', 'Waiting its turn'))
+    running.state, running.progress = jobs.RUNNING, 64
+    manager.jobs += [running, waiting]                              # the one that waits was added last
+    bar.refresh()
+    assert bar.text.text() == 'Converting' and bar.percent.text() == '64%'
+    assert bar.button.text() == texts.ACTIVITY_BOTH.format(running=1, count=2) == 'Activity · 1 of 2 running'
+    running.state = jobs.DONE
+    bar.refresh()
+    assert bar.text.text() == 'Waiting its turn' and bar.button.text() == texts.ACTIVITY_WAITING.format(count=1)
+    waiting.state = jobs.RUNNING
+    bar.refresh()
+    assert bar.button.text() == texts.ACTIVITY_RUNNING.format(count=1)
+    del manager.jobs[-2:]
+    bar.refresh()
+
+
+def test_a_switch_ends_where_other_controls_end(qtbot):
+    holder = QWidget()
+    qtbot.addWidget(holder)
+    ends = []
+    for control in (QPushButton('Choose'), Switch()):
+        row = SettingRow('A setting', '', control)
+        row.setParent(holder)
+        row.resize(600, 60)
+        row.layout().activate()
+        room = Switch.MARGIN if isinstance(control, Switch) else 0          # its track is drawn inside this
+        ends.append(control.geometry().right() - room)
+    assert ends[0] == ends[1]
+
+
+def test_a_start_set_up_for_another_copy_is_a_warning(qtbot, fake_run_registry, monkeypatch):
+    monkeypatch.setattr('core.system.IS_WINDOWS', True)
+    fake_run_registry.values[(autostart.RUN_KEY, autostart.NAME)] = r'"C:\old\pythonw.exe" "C:\old\run.pyw" --background'
+    win = MainWindow()
+    qtbot.addWidget(win)
+    note = win.settings_page.start_note
+    assert note.text() == texts.START_MOVED and note.property('role') == 'warning'
+
+
+def test_every_page_is_built_inside_the_window(window):
+    """A page moved in after it was built has its whole look worked out twice (20-60 ms a page)."""
+    for page in window.tool_widgets.values():
+        assert 'parent' in inspect.signature(type(page).__init__).parameters, type(page).__name__
+
+
+def test_library_says_why_nothing_was_added_like_the_other_pages(qtbot, window, sources, tmp_path, monkeypatch):
+    library = window.tool_widgets['library']
+    broken = tmp_path / 'broken.mp3'
+    broken.write_bytes(b'')
+    library.load([sources / 'tone.flac', broken])
+    qtbot.waitUntil(lambda: not library.busy(), timeout=20000)
+    [box] = [b for b in library.findChildren(QMessageBox) if b.isVisible()]         # it does not wait for an answer
+    assert box.windowTitle() == core_texts.INTAKE_SKIPPED_TITLE and 'broken.mp3' in box.text()
+    box.close()
+    library.job.state = jobs.CANCELLED
+    library._loaded(None)
+    assert library.status.text() == core_texts.INTAKE_CANCELLED == intake.not_added(library.job)
+
+
+def test_the_promise_about_originals_names_the_buttons_that_change_them(in_language):
+    for button in (library_texts.SAVE_ORIGINAL, convert_texts.CONVERT_BESIDE):
+        assert button in texts.OUTPUT_FOLDER_NOTE
+    for button in (library_texts.SAVE_SELECTED, library_texts.SAVE_ALL, library_texts.SAVE_ORIGINAL):
+        assert button in library_texts.CLEAR_META_CONFIRM.format(count=1)

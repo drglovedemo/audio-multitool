@@ -655,6 +655,7 @@ class DownloaderTab(QWidget):
             play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
                 self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP, icon='play')
             play.setAccessibleName(texts.PLAY_BUTTON_NAME.format(title=self.table.item(row, 0).text().strip(' ↳')))
+            play.setProperty('cell', True)               # lower, so it fits the lower rows of some skins
             self.table.setCellWidget(row, PLAY_COLUMN, play)
 
     def play_row(self, row: int, now: bool = True):

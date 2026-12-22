@@ -1094,7 +1094,7 @@ class MenuButton(QPushButton):
 
     def add_action(self, text: str, slot, tip: str = ''):
         from PySide6.QtGui import QAction
-        action = QAction(text, self.menu)
+        action = QAction(text.replace('&', '&&'), self.menu)        # "&" marks a letter otherwise ("R&B/Soul")
         action.triggered.connect(slot)
         if tip:
             action.setToolTip(tip)
@@ -1185,6 +1185,9 @@ class SettingRow(QFrame):
     def add(self, control: QWidget) -> QWidget:
         """A control on the right, after the ones already there."""
         self.line.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
+        margins = self.outer.contentsMargins()          # a switch keeps room for its focus ring: its track still ends
+        margins.setRight(16 - (Switch.MARGIN if isinstance(control, Switch) else 0))    # where the other controls do
+        self.outer.setContentsMargins(margins)
         return control
 
     def add_below(self, widget: QWidget, at: int | None = None) -> QWidget:
@@ -1242,11 +1245,11 @@ class FoldRow(SettingRow):
             return
         self._open = show
         self.chevron.set_open(show)
+        if show:
+            self.opening.emit()
         body = self.body
 
         def done():
-        if show:
-            self.opening.emit()
             body.setMaximumHeight(16777215)              # QWIDGETSIZE_MAX: free again
             body.setVisible(show)
         if not self.isVisible():

@@ -111,6 +111,7 @@ COUNT_SUFFIX = ' ({count})'
 CANCEL = 'Cancelar'
 CONVERT = 'Convertir'
 CONVERT_COUNT = Plural('Convertir {count} archivo', 'Convertir {count} archivos')
+CONVERT_SELECTED = Plural('Convertir {count} archivo seleccionado', 'Convertir {count} archivos seleccionados')
 CONVERT_TIP = ('Convierte los archivos seleccionados en la carpeta “Converted”. Sin selección, todos los archivos '
                'que aún no se han convertido con esta configuración.')
 PLAY_MENU = 'Reproducir'

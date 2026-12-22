@@ -679,10 +679,12 @@ def test_update_runs_as_a_job_and_cancel_brings_update_back(qtbot, isolated_sett
     github.on_piece = lambda: time.sleep(0.05)          # slow enough to press Cancel
     box.update_button.click()
     assert box.update_button.text() == texts.BUTTON_CANCEL and not box.bar.isHidden()
+    assert not box.update_button.property('role')           # Cancel is not the main button
     assert not box.check_button.isEnabled()
     box.update_button.click()
     qtbot.waitUntil(lambda: updates.state != runner.RUNNING, timeout=10000)
     assert box.status.text() == texts.STATUS_CANCELLED and box.update_button.text() == texts.BUTTON_UPDATE
+    assert box.update_button.property('role') == 'primary'
     assert leftovers(installed.folder.parent) == []
     github.on_piece = None
     box.update_button.click()

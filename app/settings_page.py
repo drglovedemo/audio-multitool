@@ -649,7 +649,7 @@ class SettingsPage(QWidget):
             off = self.start_with_windows.isChecked() and autostart.switched_off_in_windows()
         except OSError:
             return                              # nothing to say: the list itself is read, and reported, separately
-        set_role(self.start_note, 'warning' if off else 'dim')
+        set_role(self.start_note, 'warning' if off or self.start_note.text() == texts.START_MOVED else 'dim')
         if off:
             self.start_note.setText(texts.START_SWITCHED_OFF)
         elif self.start_note.text() == texts.START_SWITCHED_OFF:

@@ -62,7 +62,7 @@ def test_the_main_button_names_how_many_files_it_converts(loaded):
     tab = loaded
     assert tab.start_button.text() == texts.CONVERT_COUNT.format(count=3)
     tab.table.songs()[1].setSelected(True)
-    assert tab.start_button.text() == texts.CONVERT_COUNT.format(count=1)
+    assert tab.start_button.text() == texts.CONVERT_SELECTED.format(count=1)
     tab.table.clearSelection()
     item = tab.items[0]                                          # already made with these settings: not counted
     item.output = tab.items[0].path

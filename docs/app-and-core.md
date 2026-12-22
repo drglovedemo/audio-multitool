@@ -201,7 +201,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
   **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
   the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
-  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them.
+  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them. A running job is shown before one
+  that waits, and the button counts them apart ("1 of 2 running"). The update note is short; its tooltip says where to go.
 - **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no

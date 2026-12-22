@@ -432,15 +432,20 @@ class BottomBar(QFrame):
             set_role(self.text, role)
 
     def _button_text(self) -> str:
-        running = len(self.manager.active())
-        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
+        active = self.manager.active()
+        running = sum(job.state == jobs_module.RUNNING for job in active)
+        if 0 < running < len(active):
+            return texts.ACTIVITY_BOTH.format(running=running, count=len(active))
+        if active:
+            return (texts.ACTIVITY_RUNNING if running else texts.ACTIVITY_WAITING).format(count=len(active))
+        return texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
         opened = self._opened
         if active:
             self._clear_dot()
-            job = active[-1]
+            job = next((j for j in reversed(active) if j.state == jobs_module.RUNNING), active[-1])   # not one that waits
             self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)

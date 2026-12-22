@@ -116,6 +116,7 @@ COUNT_SUFFIX = ' ({count})'     # after Send…: how many files
 CANCEL = 'Cancel'
 CONVERT = 'Convert'
 CONVERT_COUNT = Plural('Convert {count} file', 'Convert {count} files')
+CONVERT_SELECTED = Plural('Convert {count} selected file', 'Convert {count} selected files')
 CONVERT_TIP = ('Converts the selected files into the “Converted” folder. With nothing selected, every file not yet '
                'converted with these settings.')
 PLAY_MENU = 'Play'
