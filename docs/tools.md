@@ -372,7 +372,7 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 (`output.QtSink`) → the speakers. The EQ (`eq.Equalizer`, only while it is on) sits between the Decoder and the sink: `Feeder._equalize` turns each chunk of bytes into `(frames, 2)` floats, runs them through the equalizer and back to bytes, then the existing 16-bit conversion if the output needs it.
 
 **`logic.py`** (no Qt):
-- `PlayerTrack(path, title, artist, album, length, has_cover, folder)`, compared by identity (`eq=False`), so the
+- `PlayerTrack(path, title, artist, album, length, has_cover, folder, problem)` (`problem`: why it could not be played), compared by identity (`eq=False`), so the
   same file can be in the list twice. `load_track(path)`: tags via `tags.read_tags`; files mutagen
   cannot read (videos, `.mka`…) get the file name as title and their length from `media.probe`; an
   unreadable file raises `MediaError`. `load_many` records each track's added folder in `folder`.
@@ -381,7 +381,8 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   `next()`/`previous()` carry on from where it was), `move(indexes, to)`, `clear`, `select(index)`.
   `next()` / `previous()` return the new list position, or `None` at the end/start (the current song
   stays current). `song_ended()` = `next()`, except **repeat one** replays the same song (the Next
-  button still moves on). **Shuffle** keeps a separate random play order (`play_order()`) in which every
+  button still moves on). At the end of the list `finished` is set until a song is picked; `resume()` (Play while nothing
+  plays) then goes to the first song added since, or starts the play order again (v.8.10.0). **Shuffle** keeps a separate random play order (`play_order()`) in which every
   song comes once per round; the shown list never moves; turning it on or picking a song starts a new
   round from the current song; with **repeat all** a new round is shuffled at the end, never starting
   with the song that just played. A `random.Random` can be passed in (tests).
@@ -395,12 +396,12 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   (another output device) needs a new `Equalizer`.
 - **scipy loads late (V8.6.1):** importing `scipy.signal` takes 1.0-1.4 s on Windows, so `eq.py` imports only numpy;
   `load_filters()` imports `sosfilt` the first time a band is computed and `filters_ready()` says whether that happened.
-  A flat EQ (the limiter only) never needs it. `_drop_settled` returns at once when no band is in use and no slot is left
+  A flat EQ never needs it. `_drop_settled` returns at once when no band is in use and no slot is left
   over (it was ~45% of the flat-EQ cost).
 - `Equalizer(rate, channels=2, gains=None, *, freqs=BANDS, limiter=True)`: `process(samples)` takes `(frames, channels)` (or `(frames,)` mono)
   float and returns float32 of the same shape; `set_gains(values)` / `set_gain(band, dB)` (clamped); `set_bands(freqs, gains)`
   and `set_limiter(on)` (V5.0); `gains`, `freqs`, `limiter`, `preamp`, `bands_in_use()`, `idle`, `passes_through` (idle and the
-  limiter fully out: an exact copy; what the Feeder's EQ-off bypass waits for). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
+  limiter fully out: an exact copy; the Feeder then skips the equalizer, with the EQ off and, since v.8.10.0, also on and flat). One per stream, used from one thread (the sound thread; phase 5 posts slider changes
   to it like the other Feeder commands).
 - **Filter memory is kept between calls** (per band, per channel), so chunk size never changes the sound.
 - **Slots (V5.0):** each band lives in a slot (frequency, target/start gain, filter memory, in use). `set_bands` keeps the
@@ -423,12 +424,16 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
 - **No clipping:** the automatic **preamp** (`preamp_db`) = minus the highest point of the combined curve
   (`response_db`, checked on a 400-point grid plus the band centres; overlapping bands go higher than any one
   band: every band at +12 gives a -18.4 dB preamp), 0 when nothing is boosted. Then `soft_limit`: samples up to
-  `KNEE` (0.89, -1 dBFS) are untouched, louder ones bend smoothly (tanh) towards `CEILING` (0.99). The limiter is
-  always on, also when flat (loud MP3/M4A files decode slightly above full scale).
+  `KNEE` (0.89, -1 dBFS) are untouched, louder ones bend smoothly (tanh) towards `CEILING` (0.99). Since v.8.10.0 the
+  limiter works only while the bands really boost (the preamp is below 0 dB), blended in and out like the switch: a flat
+  EQ, the default, leaves every sample bit for bit (before, it bent every peak above -1 dBFS). With only cuts it stays out.
+- **Damaged files and silence (v.8.10.0):** a sample that is no number (possible in a damaged float WAV) used to stay in the
+  filters and silence the rest of the song; the piece is filtered again with such samples as 0. Filter memory below `TINY`
+  (1e-30) becomes 0: near-zero numbers cost the processor ~8x more during long silence.
 - Bands above `MAX_BAND_SHARE` (0.9) of half the sample rate are switched off (the 16 kHz band at 32 kHz and
   below); their setting is kept.
 - `PRESETS` (data, in `eq_presets.py`): Flat, Bass boost, Bass cut, Vocal, Treble boost, Loudness. Checked by ear on both computers in phase 5 and fixed.
-- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is ~0.07 ms (only the limiter). V5.0, measured with
+- Speed (Mac): ~1 ms per second of 48 kHz stereo with every band on; a flat EQ is skipped. V5.0, measured with
   the gains changing on every call: 10 bands ~2.7 ms, **20 bands ~3.4 ms** per second of sound (about 0.3% of one core).
 - Tests (`tests/test_eq.py`, 145): see section 12.
 
@@ -444,7 +449,7 @@ ffmpeg (process tree) and drops the buffer. `stop_in_background()` (V8.6.1) runs
 every Next, Previous and seek. The tree kill stays on purpose: ffmpeg can be a launcher (Chocolatey or Scoop shim, as on
 GitHub's Windows test computer) that starts the real one, and killing only the launcher left the real ffmpeg running.
 `Feeder._stop_decoder` uses it (stand-in decoders without it stop at once) and keeps the threads in `_stopping`;
-`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.** Seeks closer together than `SEEK_EVERY` (80 ms) after the last decoder start are merged (V8.6.2): the newest waits and `tick` starts it, so a held arrow key starts ~12 ffmpegs a second instead of ~30; a single seek starts at once.
+`_do_close` joins them, so closing the Player still waits until no ffmpeg is left. **Seeking = a new Decoder at the new position.** Seeks closer together than `SEEK_EVERY` (80 ms) after the last decoder start are merged (V8.6.2): the newest waits and `tick` starts it, so a held arrow key starts ~12 ffmpegs a second instead of ~30; a single seek starts at once. A waiting seek already counts as the position (v.8.10.0), and a song that ends meanwhile waits for it.
 **Plain messages (V3.7):** `explain(name, lines)` turns ffmpeg's error lines into what the owner reads, by `PROBLEMS`
 ("No such file or directory" → “x” could not be found (moved or deleted); "Permission denied" → not allowed to read it;
 "Invalid data found" (also an empty file) → damaged or not a sound file; "matches no streams" → has no sound in it;
@@ -480,7 +485,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   `_apply_eq`: if scipy is still loading on the background thread (`Feeder.filters_loading`, set by `AudioOutput`), the
   bands stay as they are (`_eq_waiting`) and `tick` tries again until it has loaded, then the usual 50 ms ramp; with no
   background load under way it loads in place (in practice only a missing scipy, which gives `NO_SCIPY`).
-- **Idle sleep (V8.6.1):** after each tick the worker asks `Feeder.try_sleep()`: stopped or paused, nothing queued, no
+- **Idle sleep (V8.6.1):** after each tick the worker asks `Feeder.try_sleep()`: stopped (and the output closed) or paused, nothing queued, no
   output check due and no EQ setting waiting → the timer stops (it was 200 wake-ups a second, ~2.5% of a core, from
   `warm_up` on). `post` puts the command in the queue and, if the thread was asleep, calls `Feeder.wake` (the worker's
   queued `_wake` signal), which restarts the timer and ticks at once; a lock around both sides means a command posted at
@@ -497,7 +502,9 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   when needed; float stereo passes untouched. Every open writes one log line (`Sound output: <name>, float stereo at 44100 Hz.`;
   the name is in the system's language, e.g. "Altavoces del MacBook Pro"), and each refused format one more. Sink buffer
   `BUFFER_MS` = 40 ms. No output, or one that refuses every format → `NoSoundOutput` (a `MultitoolError`) with a plain message
-  (`NO_OUTPUT`). The next song reuses the open sink; `stop` closes it.
+  (`NO_OUTPUT`). The next song reuses the open sink; `stop` closes it, and so does `LET_GO_AFTER` (1 s) without playing
+  (v.8.10.0): after the last song an open output could keep the computer from sleeping and Bluetooth headphones awake. A
+  paused song keeps its (suspended) sink.
 - **Following the system output:** `devices_changed` (from `QMediaDevices.audioOutputsChanged`) only schedules a look at
   the outputs `DEVICE_SETTLE` (0.15 s) later; more changes in that time push it back, so a burst (a Bluetooth output
   connecting) is handled once, on the final default (`_check_device`). It acts only when the default output is now another
@@ -638,10 +645,13 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   start, End ignored; each emits `sought` like a mouse release. Its accessible description is "1:05 of 3:40", updated once a
   second. Previous
   restarts the song if it has played more than 3 s (`RESTART_AFTER`), else goes to the song before. Seeking past the end
-  is held 0.5 s before it. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
+  is held 0.5 s before it. `_asked` is the place last asked for (a start or a seek) until the engine reports it: skips add
+  to it (`_place()`), so fast or held presses all count, and older positions still on their way are left out, so the bar
+  never jumps back (v.8.10.0). Play/Pause while connecting pauses as soon as the output is open. A song that ends starts the next (`Queue.song_ended`, so repeat modes work); the last one stops
   and the bar returns to 0:00.
 - **Errors:** the engine's message is shown in the status line (red) and written to the log. If it names **the current** song
-  (it starts with `“<current file name>”`, as the decoder's messages do) that song is marked, and the next one starts; if
+  (it starts with `“<current file name>”`, as the decoder's messages do) that song is marked (`track.problem`, cleared once
+  it is heard after all), and the next one starts; if
   **every** song in a row fails (`_failures` reaches the list length; only a song that plays to its end resets it) it stops
   instead of looping. Other problems (no sound output, the output gone or held, ffmpeg missing) do not skip, since the next
   song would fail the same way; a held output shows as **paused** (Play carries on).
@@ -669,7 +679,12 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   `select_paths` selects them after loading, opening a closed folder row). The Player has no tag editor of its own.
 - **Removing songs (V4.6, UX-04):** removing a song that is not the current one leaves the now-playing title, cover, length,
   seek bar and sound alone (before, it showed "Nothing playing" while the song kept playing). Removing the current song stops
-  it as before. `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
+  it as before. v.8.10.0: only the removed rows leave the list (`_take_rows`; it redraws when a redraw would arrange the rest
+  differently, `_as_redrawn`, or for more than `MANY_ROWS`), and the neighbouring song is selected (`_neighbour`), so
+  Delete can be pressed again; a closed folder row is then only the keyboard's place, never selected by itself.
+- **Long lists (v.8.10.0):** after `BIG_LOAD` (500) songs or more go in at once, `gc.freeze()` leaves everything there is out of
+  Python's memory checks, which held the sound thread up to 89 ms on a busy PC with 5,000 songs (the output holds 40 ms).
+- `now_playing(title, playing)` tells the window what plays (emitted from `_update_buttons` when it changes).
 - **Big view (V4.9):** **Big view / List view** (a ghost button after Edit tags, **Ctrl+B**, ⌘B; tooltip and accessible name
   follow the state) switches `big_view`. `_apply_view` hides the small cover and its words, the EQ panel and the list, and shows
   `big_panel`: a `nowplaying.CoverView` (stretch 1: the largest square its room allows, at the bottom centre; scaled each time

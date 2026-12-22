@@ -12,7 +12,7 @@ How it works
       0 dB peaking filter with empty memory changes nothing, so joining and leaving are exact.
     - A band at 0 dB is not computed at all (once its filter has gone quiet, see ``SETTLED``). scipy, whose
       ``sosfilt`` runs the bands, is imported only when a band first leaves 0 dB (``load_filters``; V8.6.1):
-      importing it takes 1.0-1.4 s on Windows, and a flat EQ never needs it (numpy is enough for the limiter).
+      importing it takes 1.0-1.4 s on Windows, and a flat EQ never needs it.
     - The filters' memory is kept between calls, so cutting the sound into chunks of any size gives
       the same result as processing it in one go.
     - A gain change is spread over ``RAMP_SECONDS`` in small steps (``STEP`` frames each), so moving
@@ -21,9 +21,9 @@ How it works
     - **No clipping:** an automatic preamp lowers everything by the highest point of the combined
       curve (with only cuts it stays at 0 dB), and a soft limiter bends any sample above ``KNEE``
       smoothly towards ``CEILING``, just under full scale. The limiter is on unless the owner
-      switches it off (V5.0, ``set_limiter``); switching blends over ``RAMP_SECONDS``, so it does not
-      click either. With it on it also works with a flat EQ: loud MP3/M4A files already decode
-      slightly above full scale (docs/player-roadmap.md, phase 0 findings).
+      switches it off (V5.0, ``set_limiter``), and works only while the bands really boost, that is while
+      the preamp is below 0 dB (v.8.10.0): a flat EQ leaves every sample exactly as it was, loud peaks too.
+      Coming in and going out blends over ``RAMP_SECONDS``, so it does not click either.
     - Bands too close to (or above) half the sample rate cannot be built and are switched off.
 
 Use one ``Equalizer`` per stream, from one thread (the Player's sound thread). A new sample rate
@@ -146,8 +146,9 @@ class Equalizer:
         self._preamp_start = self._preamp_target
         self._ramp_pos = None                             # frames into the current change, or None
         self._cache = None                                # (key, sos) of the last cascade
-        self._limit_on = bool(limiter)                    # the limiter asked for
-        self._limit_mix = 1.0 if limiter else 0.0         # how much of the limited sound is heard (0..1)
+        self._limiter = bool(limiter)                     # the limiter asked for
+        self._limit_on = self._limiter and self._preamp_target < 0    # … and needed: only while the bands boost
+        self._limit_mix = 1.0 if self._limit_on else 0.0  # how much of the limited sound is heard (0..1)
         self._limit_from = self._limit_mix                # the mix when the current switch began
         self._limit_pos = None                            # frames into the current switch, or None
 
@@ -165,20 +166,20 @@ class Equalizer:
 
     @property
     def idle(self) -> bool:
-        """No change under way and no band being computed: apart from the limiter, the sound passes
-        through unchanged."""
-        return self._ramp_pos is None and not self._in_use.any()
+        """No change under way, no band off 0 dB and none being computed any more: apart from the limiter, the sound
+        passes through unchanged."""
+        return self._ramp_pos is None and not self._in_use.any() and not (self._target != 0).any()
 
     @property
     def passes_through(self) -> bool:
         """Idle and the limiter fully out: the sound comes out exactly as it went in, so the Player may skip the
-        equalizer altogether (EQ off)."""
+        equalizer altogether (EQ off, or on and flat)."""
         return self.idle and self._limit_pos is None and self._limit_mix == 0.0
 
     @property
     def limiter(self) -> bool:
-        """The limiter is on (or being switched on)."""
-        return self._limit_on
+        """The limiter is switched on (it works only while the bands boost)."""
+        return self._limiter
 
     @property
     def preamp(self) -> float:
@@ -224,10 +225,16 @@ class Equalizer:
         self._ramp_pos = 0 if self._ramp_steps else None
         if self._ramp_pos is None:
             self._start, self._preamp_start = target.copy(), self._preamp_target
+        self._blend_limiter()
 
     def set_limiter(self, on: bool):
         """Switch the soft limiter on or off; the sound blends from one to the other over ``RAMP_SECONDS``."""
-        on = bool(on)
+        self._limiter = bool(on)
+        self._blend_limiter()
+
+    def _blend_limiter(self):
+        """Blend the limiter in or out if it is now needed or no longer needed."""
+        on = self._limiter and self._preamp_target < 0
         if on == self._limit_on:
             return
         self._limit_from = self._limit_now()

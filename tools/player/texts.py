@@ -144,7 +144,7 @@ ADJUST = 'Adjust bands'
 ADJUST_TIP = 'Show or hide the sliders. The equalizer works either way.'
 LIMITER = 'Limiter'
 LIMITER_TIP = ('Keeps loud parts from going past the maximum, where they would sound harshly distorted. Works only '
-               'while the equalizer is on.')
+               'while the equalizer makes something louder.')
 LIMITER_NOTE = 'Limiter off: loud parts can distort'
 LIMITER_QUESTION = 'Turn the limiter off?'
 LIMITER_WARNING = ('Without the limiter, loud parts can go past the maximum and sound harshly distorted. Only do this '

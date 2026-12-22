@@ -138,7 +138,7 @@ ADJUST = 'Ajustar bandas'
 ADJUST_TIP = 'Muestra u oculta los controles deslizantes. El ecualizador funciona de las dos formas.'
 LIMITER = 'Limitador'
 LIMITER_TIP = ('Evita que las partes fuertes pasen del máximo, donde sonarían muy distorsionadas. Solo funciona '
-               'mientras el ecualizador está encendido.')
+               'mientras el ecualizador sube el volumen de algo.')
 LIMITER_NOTE = 'Limitador apagado: las partes fuertes pueden distorsionarse'
 LIMITER_QUESTION = '¿Apagar el limitador?'
 LIMITER_WARNING = ('Sin el limitador, las partes fuertes pueden pasar del máximo y sonar muy distorsionadas. Hazlo '

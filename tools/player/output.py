@@ -619,12 +619,13 @@ class Feeder:
         return eq.Equalizer(self._format.rate, stream.CHANNELS, gains, freqs=self._eq_freqs, limiter=limiter)
 
     def _equalize(self, data: bytes) -> bytes:
-        """Float32 stereo bytes through the equalizer. With the EQ off and its change finished the bytes
+        """Float32 stereo bytes through the equalizer. With the EQ off or flat, and its last change finished, the bytes
         pass untouched (an exact copy, not even the limiter)."""
         if self._eq is None:
             return data
-        if not self._eq_on and self._eq.passes_through:
-            self._eq = None
+        if self._eq.passes_through:
+            if not self._eq_on:
+                self._eq = None
             return data
         import numpy as np
         samples = np.frombuffer(data, dtype='<f4').reshape(-1, stream.CHANNELS)
