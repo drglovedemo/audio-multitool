@@ -663,6 +663,21 @@ def _drop(tags, key):
         del tags[key]
 
 
+SEVERAL = ('artist', 'album_artist', 'genre')     # fields a file can hold several separate values of
+
+
+def _parts(value: str) -> list[str]:
+    return list(dict.fromkeys(part.strip() for part in value.split(';') if part.strip()))
+
+
+def _values(key: str, value: str, stored) -> list[str]:
+    """What to write for one field. Where the file has several artists (shown as 'A; B'), an edit such as 'A; B; C'
+    keeps them separate; a field with one value stays one text, whatever it contains (v.8.10.0)."""
+    if key in SEVERAL and len({str(text) for text in stored or () if str(text)}) > 1:
+        return _parts(value) or [value]
+    return [value]
+
+
 def _id3_date_frames(value: str, version: int) -> list:
     """The frames that hold a date: TDRC in ID3v2.4, TYER (and TDAT, TIME) in v2.3."""
     tag = id3.ID3Tags()
@@ -686,6 +701,8 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                 tags.add(id3.TXXX(encoding=3, desc=ADVISORY, text=['1' if value == 'Explicit' else '2']))
         else:
             frame_id = ID3_FRAMES[key]
+            old = tags.get(frame_id)
+            stored = old.genres if frame_id == 'TCON' and old else getattr(old, 'text', None)
             tags.delall(frame_id)
             if frame_id == 'TDRC':
                 for old in ('TYER', 'TDAT', 'TIME'):
@@ -693,7 +710,7 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
                 for frame in _id3_date_frames(id3_date(value), version) if value else ():
                     tags.add(frame)
             elif value:
-                tags.add(getattr(id3, frame_id)(encoding=3, text=[value]))
+                tags.add(getattr(id3, frame_id)(encoding=3, text=_values(key, value, stored)))
     if cover is not KEEP:
         tags.delall('APIC')
         if cover is not None:
@@ -706,9 +723,10 @@ def _apply_mp4(tags, changes: dict, cover):
             atom = MP4_KEYS[key]
             if key == 'genre':
                 _drop(tags, 'gnre')
+            values = _values(key, value, tags.get(atom))
             _drop(tags, atom)
             if value:
-                tags[atom] = [value]
+                tags[atom] = values
         elif key in ('track', 'disc'):
             atom = 'trkn' if key == 'track' else 'disk'
             _drop(tags, atom)
@@ -729,6 +747,7 @@ def _apply_mp4(tags, changes: dict, cover):
 def _apply_vorbis(audio, changes: dict, cover):
     tags = audio.tags
     for key, value in changes.items():
+        values = _values(key, value, next((tags[name] for name in VORBIS_KEYS[key] if name in tags), None))
         for name in VORBIS_KEYS[key]:
             _drop(tags, name)
         if key in VORBIS_TOTALS:
@@ -743,7 +762,7 @@ def _apply_vorbis(audio, changes: dict, cover):
             if value:
                 tags[ADVISORY] = ['1' if value == 'Explicit' else '2']
         elif value:
-            tags[VORBIS_KEYS[key][0]] = [value]
+            tags[VORBIS_KEYS[key][0]] = values
     if cover is not KEEP:
         for name in VORBIS_PICTURE_KEYS:
             _drop(tags, name)
@@ -766,9 +785,10 @@ def _apply_asf(tags, changes: dict, cover):
         if key == 'explicit':
             continue
         name = ASF_KEYS[key]
+        values = _values(key, value, tags.get(name))
         _drop(tags, name)
         if value:
-            tags[name] = [value]
+            tags[name] = values
     if cover is not KEEP:
         _drop(tags, 'WM/Picture')
         if cover is not None:
@@ -882,7 +902,8 @@ def expected_fields(before: dict, changes: dict, clear_all: bool, can_explicit: 
 
 
 def same_fields(expected: dict, actual: dict) -> list[str]:
-    """Differences between expected and actual tag values (track numbers compared numerically)."""
+    """Differences between expected and actual tag values (track numbers compared numerically, several artists or
+    genres one by one: 'A;B' is 'A; B')."""
     problems = []
     for key in FIELD_KEYS:
         want, got = (expected.get(key) or '').strip(), (actual.get(key) or '').strip()
@@ -896,6 +917,6 @@ def same_fields(expected: dict, actual: dict) -> list[str]:
             dw, dg = re.sub(r'\D', '', want), re.sub(r'\D', '', got)
             if len(dw) >= 4 and len(dg) >= 4 and (dw.startswith(dg) or dg.startswith(dw)):
                 continue
-        if want != got:
+        if want != got and not (key in SEVERAL and _parts(want) == _parts(got)):
             problems.append(f'{LABELS[key]} came out as {got!r} instead of {want!r}')
     return problems

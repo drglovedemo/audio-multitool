@@ -287,3 +287,48 @@ def contents(path):
         if block.code == 2:
             found['application'] = block.write()
     return found
+
+
+# ---------- editing a field with several values (core-22) ----------
+
+def stored_values(path, key):
+    audio = mutagen.File(path)
+    names = {'artist': ('TPE1', '\xa9ART', 'ARTIST', 'Author'), 'genre': ('TCON', '\xa9gen', 'GENRE', 'WM/Genre')}[key]
+    present = dict(audio.tags) if not isinstance(audio.tags, list) else {k.upper(): v for k, v in audio.tags.as_dict().items()}
+    found = next(value for name in names for key, value in present.items() if key.upper() == name.upper())
+    return [str(value) for value in (found.text if hasattr(found, 'text') else found)]
+
+
+@pytest.mark.parametrize('fmt', ['mp3', 'wav', 'aiff', 'm4a', 'flac', 'ogg', 'opus', 'wma'])
+def test_several_artists_stay_separate_when_the_artist_is_edited(sources, guard, fmt):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    prints = media.audio_fingerprint(path)
+    # One artist stays one text, whatever it contains.
+    after = tags.write_tags(path, guard, {'artist': 'A; B', 'genre': 'Rock; Pop'})
+    assert after.fields['artist'] == 'A; B' and stored_values(path, 'artist') == ['A; B']
+    audio = mutagen.File(path)
+    if isinstance(audio.tags, id3.ID3):
+        audio.tags['TPE1'].text, audio.tags['TCON'].text = ['A', 'B'], ['Rock', 'Pop']
+    else:
+        for name in list(audio.tags.keys()):
+            if name.lower() in ('\xa9art', 'artist', 'author'):
+                audio.tags[name] = ['A', 'B']
+            elif name.lower() in ('\xa9gen', 'genre', 'wm/genre'):
+                audio.tags[name] = ['Rock', 'Pop']
+    audio.save()
+    changes = {'artist': 'A;B ; C;', 'genre': 'Rock; Dance'}
+    before = tags.read_tags(path).fields
+    assert (before['artist'], before['genre']) == ('A; B', 'Rock; Pop')
+    after = tags.write_tags(path, guard, changes)
+    assert tags.same_fields(tags.expected_fields(before, changes, False, True), {**after.fields}) == []
+    assert after.fields['artist'] == 'A; B; C' and stored_values(path, 'artist') == ['A', 'B', 'C']
+    assert stored_values(path, 'genre') == ['Rock', 'Dance']
+    tags.write_tags(path, guard, {'artist': 'Only One'})
+    assert stored_values(path, 'artist') == ['Only One']
+    assert tags.write_tags(path, guard, {'artist': '', 'genre': ''}).fields['artist'] == ''
+    assert media.audio_fingerprint(path) == prints
+
+
+def test_same_fields_still_sees_a_different_artist():
+    assert tags.same_fields({'artist': 'A; B'}, {'artist': 'A/B'}) and tags.same_fields({'title': 'A;B'}, {'title': 'A; B'})
+    assert tags.same_fields({'artist': 'A; B'}, {'artist': 'A'})
