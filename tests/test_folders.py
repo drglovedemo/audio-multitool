@@ -58,6 +58,19 @@ def test_folder_title_and_counts(tmp_path):
     assert folders.songs_text(1) == '1 song' and folders.songs_text(12) == '12 songs'
 
 
+def test_folder_rows_count_songs_in_spanish(tree, tmp_path):
+    from core import language
+    language.use('es-MX')
+    try:
+        group = tree.add_group(tmp_path / 'Album')
+        tree.add_song(['a', ''], object(), group)
+        assert group.text(0).endswith('1 canción')
+        tree.add_song(['b', ''], object(), group)
+        assert group.text(0).endswith('2 canciones')
+    finally:
+        language.use('en')
+
+
 # --- the shared list --------------------------------------------------------------------------------
 
 @pytest.fixture

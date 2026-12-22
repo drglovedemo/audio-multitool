@@ -93,6 +93,9 @@ COVER_CROPPED_THEN = ', y luego reducida a {limit} × {limit}.'
 COVER_CROPPED_END = '.'
 COVER_MADE = 'Reducida a {limit} × {limit} (mide {width} × {height}).'
 
+# ----- core.folders -----
+SONGS = Plural('{count} canción', '{count} canciones')
+
 # ----- core.columns -----
 RESET_COLUMNS = 'Restablecer columnas'
 

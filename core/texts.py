@@ -95,6 +95,9 @@ COVER_CROPPED_THEN = ', then made {limit} × {limit}.'
 COVER_CROPPED_END = '.'
 COVER_MADE = 'Made {limit} × {limit} (it is {width} × {height}).'
 
+# ----- core.folders: a folder row in a list, "Album  ·  12 songs" -----
+SONGS = Plural('{count} song', '{count} songs')
+
 # ----- core.columns: the menu of a table's columns -----
 RESET_COLUMNS = 'Reset columns'
 
