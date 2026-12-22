@@ -519,8 +519,15 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   raises, the program is killed and the exception passes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
+- **Windows job objects** (`core/winjob.py`, v.8.10.0): each program started by `run`/`stream`/`stream_bytes` gets a job of its
+  own with "kill on close" (started paused, put in the job, then resumed, so nothing it starts can be outside). Windows ends it
+  and what it started when the app goes away for any reason. When a program ends normally the limit is lifted first, so what
+  it left running on purpose (yt-dlp's update leaves a command that deletes the old copy) is not touched. The app itself is in
+  no job: the update helper and a restarted copy (`app/launch.py`, `app/update/swap.py`, their own `Popen`) outlive it. If Windows
+  refuses a job, programs run without one. On the Mac programs still run on after a force-quit.
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
-  tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
+  tree (the job object on Windows, `taskkill /T /F` for a program without one, `os.killpg(SIGKILL)` on Mac),
+  `check()` raises `Cancelled`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
 ### `core/jobs.py`
