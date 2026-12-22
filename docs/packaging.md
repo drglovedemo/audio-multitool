@@ -171,6 +171,14 @@ start-up steps).
 Failure or Cancel deletes the temporary folder. Success asks **Restart to finish the update?** (does not wait);
 **Later** keeps **Restart now** in the group.
 
+**Closed without Restart now (v.8.10.0):** only **Restart now** installs an update; closing the app does not. The
+prepared folder holds `ready.json` (the release, the app folder it is for, one fingerprint over every file). A few seconds after the
+next start `prepare.find_ready` looks for it on a thread: same version and checksum as the release found, same app
+folder, no `old`/`failed`/`started` in it (a finishing step got far), not one file changed. Then **Restart now** shows at
+once, without a question and without a second start-up test; otherwise the folder is swept and Update downloads again.
+A newer or withdrawn release found by the daily check puts the prepared one aside. Installing silently at an ordinary
+close was left out on purpose: nobody would be there to see a version that does not start.
+
 **Restart now** (`MainWindow.restart_for_update`, `swap.py`): writes `update-running.json` next to settings.json and
 starts the helper detached (Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File finish-update.ps1`, no
 window, out of the app's job; Mac: `/bin/sh finish-update.sh` in its own session), then closes like Quit (the usual
