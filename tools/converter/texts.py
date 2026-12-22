@@ -46,6 +46,10 @@ FIELD_BITRATE = 'Bitrate (kbps)'
 FIELD_BITS = 'PCM bit depth'
 FIELD_RATE = 'Sample rate (Hz)'
 FIELD_CHANNELS = 'Channels'
+KEEP_FOLDERS = 'Keep album folders'
+KEEP_FOLDERS_TIP = ('Songs added with a folder go into a folder of the same name inside “Converted”, with its subfolders '
+                    '(CD1, CD2). Songs added one by one go straight into “Converted”. Does not change “Convert next to '
+                    'originals”.')
 ADVANCED_HEADING = 'Advanced options'
 FIELD_ENCODER = 'Audio encoder'
 FIELD_CONTAINER = 'Container'
@@ -54,12 +58,14 @@ PRESET_TIP = ('Pick a common format, or Advanced to use any encoder and containe
               'A quarter-second test conversion checks the settings before the full file.\n'
               'Sample rate and channels are kept when the format supports them; changes are reported.')
 PRESERVE = 'Preserve'                   # shown for logic.PRESERVE in the sample rate and channels boxes
-PRESET_NAMES = {'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
+PRESET_NAMES = {'Car or phone': 'Car or phone (MP3 320)',
+                'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
 MODE_NAMES = {'Encoder default': 'Encoder default', 'Bitrate (kbps)': 'Bitrate (kbps)', 'Quality': 'Quality'}
 AMOUNT_QUALITY = 'Quality'
 AMOUNT_QUALITY_RANGE = 'Quality ({low} to {high}, {better} is better)'
 BETTER_LOWER = 'lower'
 BETTER_HIGHER = 'higher'
+NOTE_CAR = 'MP3 at {kbps} kbps, which car radios, phones and USB players can read. About {size} MB per minute.'
 NOTE_QUALITY_RANGE = 'Quality range for {encoder}: {low} to {high} ({better}).'
 NOTE_LOWER_BETTER = 'lower is better'
 NOTE_HIGHER_BETTER = 'higher is better'

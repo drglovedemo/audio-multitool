@@ -265,6 +265,14 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 **Settings section `converter`:** preset, encoder, muxer, extension, rate, channels, bits,
 mode, amount… (`DEFAULTS`: FLAC), `rates` (v.8.10.0: rate control and its numbers **per format**, `rate_for`).
 
+**Car or phone (MP3 320)** (v.8.10.0, `CAR`, first in "Convert to"): MP3 at 320 kbps, every other field hidden and ignored.
+**Keep album folders** (v.8.10.0, a tick, off, remembered as `keep_folders`): songs added through a folder go to
+`Converted/<that folder's name>/<its subfolders>` (`album_folders`, `Engine.convert(folders=…)`); files added one by one stay in
+`Converted`; no effect with "Convert next to originals". Two added folders of the same name get "Hits" and "Hits (1)"; a
+folder converted before is found again through the record of made files (`OutputGuard.recorded_sources`). An album folder is
+made when its first song is finished. Changing the tick counts the songs of added folders as not yet converted. **Open
+folder** opens the folder all albums are in.
+
 **Starting values (v.8.10.0):** MP3 320, AAC 256, Opus 160 kbps, Ogg Vorbis quality 6 (`START_MODE`, `START_AMOUNT`); FFmpeg's
 own ~128 kbps is still there as "Encoder default" and the note under the form states it. A bitrate or quality saved by an
 older version stays for its format; its "Encoder default" does not (`options`). WAV/AIFF start with bit depth **Preserve**

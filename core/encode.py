@@ -233,7 +233,8 @@ class Engine:
     def convert(self, source, guard: OutputGuard, subfolder: str, s: EncodeSettings, *, stream_index=None,
                 filename: str | None = None, progress=lambda p: None, notice=lambda n: None,
                 warning=None, log=lambda line: None, cancel=None, publish=nullcontext,
-                probed: media.SourceProbe | None = None, beside: bool = False, may_replace: bool = True) -> Path:
+                probed: media.SourceProbe | None = None, beside: bool = False, may_replace: bool = True,
+                folders: tuple[str, ...] = ()) -> Path:
         """Convert one file. ``publish()`` is a context manager entered while the finished file is
         given its name (convert_many uses it to keep same-named outputs in list order).
 
@@ -246,7 +247,9 @@ class Engine:
         (``OutputGuard.publish_beside``, never replacing a file), or, when it has the source's own name (same
         file type), takes the source's place (``OutputGuard.replace_original``: the old version goes to the Recycle Bin;
         refused if the source changed while it was converted). ``may_replace=False``: never that; the file goes beside
-        it as "name (1).ext" (the same source twice in one batch)."""
+        it as "name (1).ext" (the same source twice in one batch).
+        ``folders``: folder names under ``subfolder`` the result goes into (Convert's "Keep album folders"); made only
+        when the result is ready, so a failed or cancelled album leaves none behind. Not used with ``beside``."""
         warning = warning or notice
         source = Path(source).resolve()
         stem = Path(filename).stem if filename else source.stem
@@ -385,7 +388,7 @@ class Engine:
                     output = guard.publish_beside(partial, source, f'{stem}.{s.extension}', kind='convert',
                                                   cancel=cancel)
                 else:
-                    output = guard.finalize(partial, guard.folder(subfolder), f'{stem}.{s.extension}',
+                    output = guard.finalize(partial, guard.folder(subfolder, *folders), f'{stem}.{s.extension}',
                                             source=source, kind='convert', cancel=cancel)
         progress(100.0)
         return output

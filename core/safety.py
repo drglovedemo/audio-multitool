@@ -691,6 +691,14 @@ class OutputGuard:
             data[self._key(path)] = entry
             self._save(data)
 
+    def recorded_sources(self, folder) -> list[Path]:
+        """The sources of the files this app made inside ``folder`` (at any depth), as recorded."""
+        inside = self._key(self.check(folder)) + os.sep
+        with self._lock:
+            data = self._load()
+        return [Path(entry['source']) for key, entry in data.items()
+                if key.startswith(inside) and isinstance(entry, dict) and entry.get('source')]
+
     def unchanged_since_recorded(self, path, cancel=None) -> bool:
         """True if the file is still exactly as the app recorded it (same SHA-256 as in the manifest)."""
         resolved = self.check(path)

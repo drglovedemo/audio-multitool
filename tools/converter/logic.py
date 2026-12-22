@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import os
 import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,11 +26,14 @@ QUALITY_MODE = 'Quality'
 RATES = [PRESERVE, '8000', '16000', '22050', '24000', '32000', '44100', '48000', '88200', '96000', '192000']
 CHANNELS = [PRESERVE, '1', '2', '6', '8']
 BITS = [PRESERVE, '16', '24', '32']
+# One choice with nothing else to set: what every car radio, phone and USB player reads (v.8.10.0).
+CAR = 'Car or phone'
+CAR_KBPS = 320
 PCM_PRESETS = {'WAV / PCM': 'le', 'AIFF / PCM': 'be'}
 MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS   # picked up when a folder is added
 
 DEFAULTS = {'preset': 'FLAC', 'encoder': 'flac', 'muxer': 'flac', 'extension': 'flac', 'rate': 'Preserve',
-            'channels': 'Preserve', 'bits': PRESERVE, 'mode': DEFAULT, 'amount': '192'}
+            'channels': 'Preserve', 'bits': PRESERVE, 'mode': DEFAULT, 'amount': '192', 'keep_folders': False}
 
 # What a lossy encoder starts with (v.8.10.0): good quality, stated on the page. FFmpeg's own default is about 128 kbps.
 START_MODE = {'libmp3lame': BITRATE_MODE, 'aac': BITRATE_MODE, 'libvorbis': QUALITY_MODE, 'libopus': BITRATE_MODE}
@@ -117,10 +121,16 @@ class Choice:
 def preset_format(preset: str, bits: str = PRESERVE) -> tuple[str, str, str]:
     """(encoder, muxer, extension) of a preset; WAV/AIFF follow the chosen bit depth (Preserve: decided per file, see
     ``EncodeSettings.keep_depth``)."""
-    encoder, muxer, extension = PRESETS[preset]
+    encoder, muxer, extension = PRESETS['MP3' if preset == CAR else preset]
     if preset in PCM_PRESETS and bits != PRESERVE:
         encoder = f'pcm_s{bits}{PCM_PRESETS[preset]}'
     return encoder, muxer, extension
+
+
+def preset_names(engine: Engine) -> list[str]:
+    """The choices of "Convert to" this FFmpeg can make, in the order shown."""
+    found = engine.presets()
+    return ([CAR] if 'MP3' in found else []) + list(found) + [ADVANCED]
 
 
 def modes_for(encoder: str) -> list[str]:
@@ -160,6 +170,8 @@ def amount_label(encoder: str, mode: str) -> str:
 
 def build_settings(choice: Choice) -> EncodeSettings:
     """Turn the form into EncodeSettings, with messages a person can act on."""
+    if choice.preset == CAR:                # the rest of the form is hidden, so it does not count
+        return EncodeSettings(*preset_format(CAR), bitrate=CAR_KBPS)
     if choice.preset == ADVANCED:
         encoder, muxer, extension = choice.encoder, choice.muxer, choice.extension.strip().lstrip('.')
     elif choice.preset in PRESETS:
@@ -206,6 +218,8 @@ def _quality_note(encoder: str) -> str:
 
 def note_for(choice: Choice) -> str:
     """The hint shown under the settings: what the choice gives."""
+    if choice.preset == CAR:
+        return texts.NOTE_CAR.format(kbps=CAR_KBPS, size=f'{CAR_KBPS * 60 / 8000:.1f}')
     encoder = choice.encoder if choice.preset == ADVANCED else (
         preset_format(choice.preset, choice.bits)[0] if choice.preset in PRESETS else '')
     if choice.mode == QUALITY_MODE and encoder in QUALITY:
@@ -235,6 +249,8 @@ class Item:
     notices: list[str] = field(default_factory=list)
     made_with: object = None        # the EncodeSettings ``output`` was made with (Convert again skips it)
     probed: media.SourceProbe | None = None     # the probe from inspect(), reused while the file is unchanged
+    folder: Path | None = None      # the added folder it came through
+    made_folders: bool = False      # whether ``output`` was made with "Keep album folders"
 
 
 def describe(stream: dict) -> str:
@@ -285,23 +301,62 @@ def inspect_many(files, *, cancel=None, report=lambda done, total: None,
 collect = media.collect
 
 
+def album_folders(items: list[Item], guard: OutputGuard) -> list[tuple[str, ...]]:
+    """"Keep album folders": for each item the folder names its result gets under Converted: the added folder's name and
+    the folders below it (Album/CD1); none for files added one by one.
+
+    Two added folders with the same name (two "Greatest Hits") get one each: "Greatest Hits", "Greatest Hits (1)". Songs
+    of a folder converted before (also last week) go where its others went, which the record of made files tells."""
+    top = guard.root / safety.CONVERTED
+    names: dict[str, str] = {}      # added folder -> its name under Converted
+    taken = set()
+
+    def name_for(folder: Path) -> str:
+        key = os.path.normcase(str(folder))
+        if key in names:
+            return names[key]
+        wanted = safety.safe_filename(folder.name, 'Untitled')
+        number = 0
+        while True:
+            name = f'{wanted} ({number})' if number else wanted
+            path = top / name
+            if os.path.normcase(name) not in taken and (not path.exists() or path.is_dir() and any(
+                    source.is_relative_to(folder) for source in guard.recorded_sources(path))):
+                break
+            number += 1
+        taken.add(os.path.normcase(name))
+        names[key] = name
+        return name
+
+    found = []
+    for item in items:
+        path = Path(item.path)
+        if item.folder is None or not path.is_relative_to(item.folder):
+            found.append(())
+            continue
+        below = path.parent.relative_to(item.folder).parts
+        found.append((name_for(item.folder), *below) if item.folder.name else below)      # a whole drive has no name
+    return found
+
+
 def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: OutputGuard, *, engine: Engine | None = None,
                  cancel=None, on_status=lambda index, text: None, on_output=lambda index, path: None,
                  progress=lambda p: None, log=lambda line: None, workers: int | None = None,
-                 beside: bool = False) -> list[Path | None]:
+                 beside: bool = False, keep_folders: bool = False) -> list[Path | None]:
     """Convert each item into the Converted folder (``beside``: into each file's own folder, see
-    ``Engine.convert``), several at a time. A failing file is reported and
+    ``Engine.convert``; ``keep_folders``: into a folder per album there, see ``album_folders``), several at a time. A failing file is reported and
     the rest continue. Outputs keep the order of ``items`` (None where a file failed). ``on_output(index, path)``
     reports each finished file as soon as it is published, so a later Cancel (which raises Cancelled) never hides
     the files that were already made: they stay in the Converted folder and the page knows about them."""
     engine = engine or get_engine()
     engine.validate(encode_settings)
     meter = parallel.Progress(len(items), progress)
-    order = parallel.NameOrder(safety.safe_filename(f'{Path(item.path).stem}.{encode_settings.extension}')
-                               for item in items)
+    folders = album_folders(items, guard) if keep_folders and not beside else [()] * len(items)
+    order = parallel.NameOrder('/'.join((*parts, safety.safe_filename(f'{Path(item.path).stem}.{encode_settings.extension}')))
+                               for item, parts in zip(items, folders))
     # a source listed twice (two of its audio streams) is never replaced: each result goes beside it
-    keys = [os.path.normcase(str(Path(item.path).resolve())) for item in items]
-    twice = {key for key in keys if keys.count(key) > 1}
+    counted = Counter(os.path.normcase(str(Path(item.path).resolve())) for item in items)
+    twice = {key for key, count in counted.items() if count > 1}
 
     def one(number, item):
         try:
@@ -326,7 +381,7 @@ def convert_many(items: list[Item], encode_settings: EncodeSettings, guard: Outp
             output = engine.convert(item.path, guard, safety.CONVERTED, encode_settings, stream_index=item.stream_index,
                                     progress=step, notice=notices.append, warning=warnings.append, log=log,
                                     cancel=cancel, publish=lambda: order.turn(number), probed=item.probed,
-                                    beside=beside,
+                                    beside=beside, folders=folders[number],
                                     may_replace=os.path.normcase(str(Path(item.path).resolve())) not in twice)
         except Cancelled:
             on_status(number, texts.STATUS_CANCELLED)

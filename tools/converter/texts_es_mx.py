@@ -37,6 +37,10 @@ FIELD_BITRATE = 'Tasa de bits (kbps)'
 FIELD_BITS = 'Profundidad de bits PCM'
 FIELD_RATE = 'Muestreo (Hz)'
 FIELD_CHANNELS = 'Canales'
+KEEP_FOLDERS = 'Conservar carpetas de álbum'
+KEEP_FOLDERS_TIP = ('Las canciones agregadas con una carpeta van a una carpeta con el mismo nombre dentro de “Converted”, '
+                    'con sus subcarpetas (CD1, CD2). Las que agregas una por una van directo a “Converted”. No cambia '
+                    '“Convertir junto a los originales”.')
 ADVANCED_HEADING = 'Opciones avanzadas'
 FIELD_ENCODER = 'Codificador de audio'
 FIELD_CONTAINER = 'Contenedor'
@@ -46,13 +50,15 @@ PRESET_TIP = ('Elige un formato común, o Avanzado para usar cualquier codificad
               'La frecuencia de muestreo y los canales se conservan cuando el formato lo permite; los cambios se '
               'avisan.')
 PRESERVE = 'Conservar'
-PRESET_NAMES = {'Advanced': 'Avanzado'}
+PRESET_NAMES = {'Car or phone': 'Auto o celular (MP3 320)', 'Advanced': 'Avanzado'}
 MODE_NAMES = {'Encoder default': 'Predeterminado del codificador', 'Bitrate (kbps)': 'Tasa de bits (kbps)',
               'Quality': 'Calidad'}
 AMOUNT_QUALITY = 'Calidad'
 AMOUNT_QUALITY_RANGE = 'Calidad ({low} a {high}, {better} es mejor)'
 BETTER_LOWER = 'menor'
 BETTER_HIGHER = 'mayor'
+NOTE_CAR = ('MP3 a {kbps} kbps, que leen los estéreos de auto, los celulares y los reproductores USB. Unos {size} MB por '
+            'minuto.')
 NOTE_QUALITY_RANGE = 'Rango de calidad de {encoder}: de {low} a {high} ({better}).'
 NOTE_LOWER_BETTER = 'menor es mejor'
 NOTE_HIGHER_BETTER = 'mayor es mejor'
