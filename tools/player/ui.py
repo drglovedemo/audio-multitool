@@ -24,9 +24,10 @@ from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
+from core.sendto import send_files
 from core.toolkit import Context
-from core.widgets import (EmptyHint, add_shortcut, button, file_manager_name, label, page, set_icon, set_role,
-                          shortcut_text, show_file)
+from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon,
+                          set_role, set_words, shortcut_text, show_file)
 
 from . import logic, look, mediakeys
 from . import mini_texts, texts
@@ -126,8 +127,8 @@ class PlayerTab(QWidget):
 
     MINI_KEYS = MINI_KEYS
 
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.setStyleSheet(look.page_sheet())      # the transport keys, times and EQ numbers ("Hi-fi silver", look.py)
         self.ctx = ctx
@@ -177,12 +178,13 @@ class PlayerTab(QWidget):
         layout.setSpacing(12)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
-        top = FlowRow(self.add_row)
+        top = FlowRow(self.add_row, spacing=6)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
         top.addWidget(self.add_folder_button)
+        top.addWidget(divider(vertical=True))
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
@@ -300,7 +302,7 @@ class PlayerTab(QWidget):
         seek.setSpacing(10)
         self.elapsed_label = label('0:00', 'clock')     # Red Hat Mono, so the numbers line up
         self.elapsed_label.setMinimumWidth(52)
-        self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.elapsed_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)      # level with the page
         self.elapsed_label.setAccessibleName(T.TIME_PLAYED)
         self.seek_slider = SeekSlider()
         self.seek_slider.setObjectName('SeekSlider')
@@ -309,6 +311,7 @@ class PlayerTab(QWidget):
         self.seek_slider.sought.connect(lambda ms: self.seek(ms / 1000))
         self.total_label = label('', 'clock')
         self.total_label.setMinimumWidth(52)
+        self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.total_label.setAccessibleName(T.LENGTH)
         seek.addWidget(self.elapsed_label)
         seek.addWidget(self.seek_slider, 1)
@@ -329,8 +332,8 @@ class PlayerTab(QWidget):
 
         # the list
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
-        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 200, ALBUM: 220, LENGTH: 80}, identity=(TITLE,),
-                               fill=ALBUM,
+        self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: 80},
+                               identity=(TITLE,), weights={TITLE: 2, ARTIST: 1, ALBUM: 1}, right=(LENGTH,), fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
         self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
         self.table.setIconSize(QSize(14, 14))
@@ -342,7 +345,7 @@ class PlayerTab(QWidget):
                 Qt.ShortcutContext.WidgetShortcut)
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
-        EmptyHint(self.table, texts.EMPTY_HINT)
+        EmptyState(self.table, texts.EMPTY_HINT, 'player')
         layout.addWidget(self.table, 1)
         self.finder = FindBox(self)
         top.addWidget(self.finder)
@@ -1146,7 +1149,7 @@ class PlayerTab(QWidget):
             shown, words = texts.OUTPUT_MISSING.format(name=name), texts.OUTPUT_MISSING.format(name=short)
         else:
             shown, words = name, short
-        self.output_button.setText(words.replace('&', '&&'))          # "&" is not a shortcut key
+        set_words(self.output_button, words.replace('&', '&&'))         # "&" is not a shortcut key
         self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
         self.output_button.setAccessibleName(f'{texts.OUTPUT_NAME}: {shown}')
 
@@ -1347,7 +1350,7 @@ class PlayerTab(QWidget):
         playing = self.state in ('playing', 'connecting')
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
-        self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys='Space'))
+        self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys=shortcut_text('Space')))
         has_songs = bool(len(self.queue))
         for widget in (self.play_button, self.previous_button, self.next_button, self.remove_button,
                        self.clear_button):
@@ -1508,6 +1511,10 @@ class PlayerTab(QWidget):
         refusal = self.ctx.bus.send('library', there)
         if refusal:
             self._say(refusal, error=True)
+
+    def send_selected(self, target: str):
+        """The right-click menu's "Send to"."""
+        self._say(send_files(self.ctx.bus, target, [track.path for track in self.selected_tracks()]))
 
     # ----- the sidebar's list of recent folders -----
     def sidebar_panel(self):

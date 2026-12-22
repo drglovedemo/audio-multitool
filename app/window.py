@@ -1019,7 +1019,7 @@ class MainWindow(QMainWindow):
         note = self.settings_page.updates.note
         self.bottom_bar.show_note(note, update_texts.NOTE_TIP)
         if note and note != self._popped_note and not self.status_bar_on():     # once, while the bar is off
-            self.popup.show_message(note)
+            self.popup.show_message(f'{note}. {update_texts.NOTE_TIP}')
         self._popped_note = note
 
     def show_updates(self):

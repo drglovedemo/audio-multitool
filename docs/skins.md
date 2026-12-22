@@ -33,7 +33,7 @@ Names are our own; no logo, artwork, skin file or picture of those programs is u
 ## Adding or removing a skin
 1. Copy the nearest file in `core/skins`, change its values, add its key to `NAMES`.
 2. Add its name and note to `SKIN_NAMES` / `SKIN_NOTES` in `core/texts.py` and `core/texts_es_mx.py`.
-3. Fonts: `.ttf` + `OFL-<family>.txt` in `assets/fonts/skins`; add them to `THIRD-PARTY-NOTICES.md`.
+3. Fonts (in a `sheet` write `font-family: {css('Name')}`, `core/fonts.py`, so other scripts keep good letters): `.ttf` + `OFL-<family>.txt` in `assets/fonts/skins`; add them to `THIRD-PARTY-NOTICES.md`.
 4. `python -m pytest tests/test_skins.py` checks colours, contrast, fonts, the switch and that every page fits.
 5. Look at it: `python design/shots_qt.py --skin <key> --mode light` and `--mode dark`.
 

@@ -131,7 +131,7 @@ def library_edits(window, temp):
     tab.refresh()
     _select(tab, [8, 9, 10])
     tab.view.scrollToBottom()
-    tab.status.setText('Read 12 songs. 12 in the list.')
+    tab.status.setText('Read 12 songs')
 
 
 def library_one(window, temp):

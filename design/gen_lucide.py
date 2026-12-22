@@ -17,7 +17,7 @@ MAP = {  # app key -> Lucide name
  'restore':'copy','add_file':'file-plus','add_folder':'folder-plus','remove':'minus','clear':'list-x',
  'sort':'arrow-down-wide-narrow','reorder':'arrow-up-down','columns':'columns-3','number':'list-ordered',
  'erase':'eraser','send':'send','export':'share','save':'save','save_all':'save-all','activity':'activity',
- 'warning':'triangle-alert','error':'circle-alert','info':'info','check':'check','edit':'pencil','disc':'disc-3',
+ 'warning':'triangle-alert','error':'circle-alert','info':'info','question':'circle-question-mark','check':'check','edit':'pencil','disc':'disc-3',
  'music':'music','file_audio':'file-audio','video':'video','paste':'clipboard-paste','copy':'copy',
  'csv':'file-spreadsheet','refresh':'refresh-cw','external':'external-link','equalizer':'sliders-horizontal',
  'big_view':'maximize-2','list_view':'list','mini_player':'picture-in-picture-2','arrow_up':'arrow-up',

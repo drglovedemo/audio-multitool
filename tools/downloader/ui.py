@@ -18,6 +18,7 @@ from core import links, motion, proc, programs, safety, system, theme
 from core.bus import play_note
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, any_file_problem, explain
+from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.flow import FlowRow
 from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButton, MenuButton,
@@ -87,8 +88,8 @@ class LinkBox(QPlainTextEdit):
 
 
 class DownloaderTab(QWidget):
-    def __init__(self, ctx: Context):
-        super().__init__()
+    def __init__(self, ctx: Context, parent=None):
+        super().__init__(parent)      # the window builds it inside its page stack (v.8.6.1)
         page(self)
         self.ctx = ctx
         self.relay = _Relay()
@@ -248,7 +249,8 @@ class DownloaderTab(QWidget):
         self.table.setItemDelegateForColumn(PROGRESS_COLUMN, self.progress_delegate)
         self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
         self.table.setItemDelegateForColumn(0, columns.TitleDelegate(self.table))
-        columns.FitColumns(self.table, button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
+        self.columns = columns.list_columns(self.table, column_names(),
+                                            button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -618,6 +620,10 @@ class DownloaderTab(QWidget):
             action.triggered.connect(lambda: self.cancel_link(index))
             menu.addAction(action)
 
+    def _add_send(self, menu: QMenu):
+        if self._selected_files():
+            add_send_menu(menu, self.ctx.bus, 'downloader', self.send_selected)
+
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
         if row < 0:
@@ -630,6 +636,7 @@ class DownloaderTab(QWidget):
                     action = QAction(text, menu)
                     action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                     menu.addAction(action)
+                self._add_send(menu)
                 menu.addSeparator()
             if index is not None:                       # an album with songs that failed
                 self._add_cancel(menu, index)
@@ -644,6 +651,7 @@ class DownloaderTab(QWidget):
                 action = QAction(text, menu)
                 action.triggered.connect(lambda _=False, now=now: self.play_row(row, now))
                 menu.addAction(action)
+            self._add_send(menu)
             menu.addSeparator()
         busy = self.running
         self._add_cancel(menu, index)
@@ -706,6 +714,7 @@ class DownloaderTab(QWidget):
             play = button(texts.PLAY_BUTTON, lambda _=False, row_item=self.table.item(row, 0): self.play_row(
                 self.table.row(row_item), True), 'ghost', texts.PLAY_BUTTON_TIP, icon='play')
             play.setAccessibleName(texts.PLAY_BUTTON_NAME.format(title=self.table.item(row, 0).text().strip(' ↳')))
+            play.setProperty('cell', True)               # lower, so it fits the lower rows of some skins
             self.table.setCellWidget(row, PLAY_COLUMN, play)
 
     def play_row(self, row: int, now: bool = True):
@@ -1238,16 +1247,20 @@ class DownloaderTab(QWidget):
     def result_paths(self) -> tuple[list[Path], bool]:
         """The files Send to Library uses: the selected rows' files when they have any, else those of every link in
         the list, still on disk, each once; and whether that is the selection. Cleared rows never come back."""
-        def gather(rows):
-            found = {}
-            for row in rows:
-                for path in self._row_files(row):
-                    found.setdefault(str(path), path)
-            return [path for path in found.values() if path.exists()]
-        chosen = gather(sorted({index.row() for index in self.table.selectedIndexes()}))
+        chosen = self._selected_files()
         if chosen:
             return chosen, True
-        return gather(sorted(self.url_rows.values())), False
+        return self._files_of(self.url_rows.values()), False
+
+    def _files_of(self, chosen) -> list[Path]:
+        found = {}
+        for row in sorted(chosen):
+            for path in self._row_files(row):
+                found.setdefault(str(path), path)
+        return [path for path in found.values() if path.exists()]
+
+    def _selected_files(self) -> list[Path]:
+        return self._files_of({index.row() for index in self.table.selectedIndexes()})
 
     def _update_send_button(self):
         paths, selection = self.result_paths()
@@ -1261,6 +1274,10 @@ class DownloaderTab(QWidget):
             refusal = self.ctx.bus.send('library', files)
             if refusal:
                 self._say(refusal, error=True)
+
+    def send_selected(self, target: str):
+        """Hand the downloaded files of the selected rows to another tool."""
+        self._say(send_files(self.ctx.bus, target, self._selected_files()))
 
     # ----- an old yt-dlp (its version is a date) -----
     def _look_at_ytdlp(self):

@@ -239,7 +239,8 @@ def bar_busy(window, temp):
     _reset(window)
     window.show_tool('converter')
     _jobs(window, [('Convert 3 file(s) to MP3', 'converter', 'RUNNING', 64, '2 of 3: 02 Lady and Man.flac')])
-    window.bottom_bar.show_note(f'Update available: {NEWER}. Settings → Updates')
+    from app.update import texts as update_texts
+    window.bottom_bar.show_note(update_texts.NOTE_AVAILABLE.format(version=NEWER))
     return None
 
 

@@ -102,3 +102,53 @@ def test_a_tool_that_did_not_load_is_not_offered(window):
     window._waiting['library'] = (None, None)                           # not built yet: offered, and not built by asking
     assert window.bus.offers('library')
     del window._waiting['library']
+
+
+@pytest.mark.gui
+def test_the_players_list_sends_its_selected_songs(qtbot, window, sources, monkeypatch):
+    player, sent = window.tool_widgets['player'], []
+    player.load([sources / 'tone.flac', sources / 'tone.wav'])
+    qtbot.waitUntil(lambda: len(player.queue) == 2, timeout=20000)
+    monkeypatch.setattr(window.bus, 'receiver', lambda target, paths: sent.append((target, paths)))
+    menu = QMenu(player)
+    player.list_menu.fill(menu)
+    assert texts.SEND_TO not in words(menu)                             # nothing selected
+    player.list_menu.select(player.queue.tracks[:1])
+    player.list_menu.fill(menu)
+    submenu = next(a.menu() for a in menu.actions() if a.text() == texts.SEND_TO)
+    submenu.actions()[1].trigger()
+    assert sent == [('converter', [str(player.queue.tracks[0].path)])]
+    assert player.status.text() == 'Sent 1 file to Convert.'
+
+
+@pytest.mark.gui
+def test_the_library_asks_about_unsaved_edits_before_it_sends(qtbot, window, sources, monkeypatch):
+    library, sent, asked = window.tool_widgets['library'], [], []
+    library.load([sources / 'tone.flac', sources / 'tone.wav'])
+    qtbot.waitUntil(lambda: not library.busy(), timeout=20000)
+    monkeypatch.setattr(window.bus, 'receiver', lambda target, paths: sent.append((target, paths)))
+    library.view.setCurrentIndex(library.model.index(0, 0))
+    track = library.selected()[0]
+    menu = library.row_menu(track)
+    submenu = next(a.menu() for a in menu.actions() if a.text() == texts.SEND_TO)
+    assert words(submenu) == ['BPM && Key', 'Convert']
+    submenu.actions()[0].trigger()
+    assert sent == [('analyzer', [str(track.path)])] and library.status.text() == 'Sent 1 file to BPM & Key.'
+
+    track.current['title'] = 'Edited'
+    answers = [None, 'as_is']
+    monkeypatch.setattr(library, 'ask_unsaved_to_send', lambda count, tool: asked.append((count, tool)) or answers.pop(0))
+    library.send_selected('analyzer')
+    assert asked == [(1, 'analyzer')] and len(sent) == 1                # Cancel
+    library.send_selected('analyzer')
+    assert len(sent) == 2 and track.changed
+    assert library.status.text() == 'Sent 1 file to BPM & Key. 1 unsaved edit not included.'
+    monkeypatch.setattr(window.bus, 'receiver', lambda target, paths: busy_note('BPM & Key', 'songs'))
+    answers.append('as_is')
+    library.send_selected('analyzer')
+    assert library.status.text() == busy_note('BPM & Key', 'songs')     # nothing about edits: nothing went
+    library.set_busy(True)
+    menu = library.row_menu(track)
+    assert not next(a for a in menu.actions() if a.text() == texts.SEND_TO).menu().isEnabled()
+    library.set_busy(False)
+    track.current['title'] = track.original['title']

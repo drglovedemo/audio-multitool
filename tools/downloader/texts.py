@@ -37,7 +37,7 @@ ADD_TO_DOWNLOADS = 'Add'                  # the same button while others are dow
 ADD_TO_DOWNLOADS_TIP = 'Download these links too, as soon as there is room.'
 DOWNLOAD_MENU_NAME = 'Other ways to download'
 ALBUM_ACTION = 'Download as album'
-ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single tracks) into one folder in “Albums”,\nnumbered '
+ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single songs) into one folder in “Albums”,\nnumbered '
                     'and tagged as one album, with an optional cover. Always audio.')
 PLAYLIST_NAME = 'Playlist links'
 PLAYLIST_CHOICES = {'ask': 'Playlist links: ask', 'video': 'Playlist links: just the video',
@@ -137,7 +137,7 @@ LARGE_LINE_OVER = 'more than {files} files: {url}'
 LARGE_ALL = 'Download all'
 LARGE_OTHERS = 'Only the other links'
 PASTE_FIRST = 'Paste at least one link (starting with http).'
-PASTE_ALBUM_FIRST = 'Paste the album’s links first: a set, a playlist or single tracks.'
+PASTE_ALBUM_FIRST = 'Paste the album’s links first: a set, a playlist or single songs.'
 PASTE_SOUNDCLOUD_FIRST = 'Paste a SoundCloud link first.'
 ARTWORK_ONLY_SOUNDCLOUD = 'Artwork only works with SoundCloud links.'
 WAIT_FOR_DOWNLOADS = 'Wait for the current downloads to finish first.'
@@ -175,7 +175,7 @@ AGAIN_DOWNLOAD_MSG = 'Downloading again…'
 AGAIN_RETRY_MSG = 'Trying the failed songs again…'
 AGAIN_FORCE_MSG = 'Downloading the skipped songs…'
 AGAIN_CONTINUE_MSG = 'Going on with the cancelled links…'
-JOB_ALBUM = Plural('Album “{name}” ({count} track)', 'Album “{name}” ({count} tracks)')
+JOB_ALBUM = Plural('Album “{name}” ({count} song)', 'Album “{name}” ({count} songs)')
 MSG_ALBUM = 'Downloading the album “{name}”…'
 JOB_ARTWORK = Plural('Artwork for {count} link', 'Artwork for {count} links')
 MSG_ARTWORK = 'Getting artwork…'
@@ -196,7 +196,7 @@ STATUS_STEPS = {'ExtractAudio': 'Extracting audio', 'EmbedThumbnail': 'Embedding
 STATUS_DONE = 'Done'
 STATUS_DONE_EARLIER = 'Done in the earlier run'
 STATUS_DONE_SET_COVER = 'Done (set cover)'
-STATUS_DONE_AVATAR = 'Done (artist picture: the track has no artwork)'
+STATUS_DONE_AVATAR = 'Done (artist picture: the song has no artwork)'
 STATUS_SKIPPED = 'Skipped'
 STATUS_SKIPPED_HISTORY = 'Skipped: downloaded before'
 STATUS_SKIPPED_EXISTS = 'Skipped (file already exists)'
@@ -234,19 +234,19 @@ SUMMARY_NOTHING_SAVED = 'Nothing saved: {parts}'
 ALBUM_TITLE = 'Download as album'
 ALBUM_NAME = 'Album name'
 ALBUM_NAME_PLACEHOLDER = 'Album name (also the name of its folder)'
-TRACKS = 'Tracks'
-TRACKS_NAME = 'Tracks to include in the album'
-TRACKS_TIP = 'Ticked tracks go into the album, in this order (drag to reorder).'
+TRACKS = 'Songs'
+TRACKS_NAME = 'Songs to include in the album'
+TRACKS_TIP = 'Ticked songs go into the album, in this order (drag to reorder).'
 SELECT_ALL = 'Select all'
 SELECT_NONE = 'Select none'
 MOVE_UP = 'Move up'
 MOVE_DOWN = 'Move down'
-MOVE_UP_TIP = 'Move the selected track up.'
-MOVE_DOWN_TIP = 'Move the selected track down.'
-SELECT_ALL_NAME = 'Select all tracks for the album'
-SELECT_NONE_NAME = 'Select no tracks for the album'
-MOVE_UP_NAME = 'Move the selected track up'
-MOVE_DOWN_NAME = 'Move the selected track down'
+MOVE_UP_TIP = 'Move the selected song up.'
+MOVE_DOWN_TIP = 'Move the selected song down.'
+SELECT_ALL_NAME = 'Select all songs for the album'
+SELECT_NONE_NAME = 'Select no songs for the album'
+MOVE_UP_NAME = 'Move the selected song up'
+MOVE_DOWN_NAME = 'Move the selected song down'
 READING_LINKS = Plural('Reading {count} link…', 'Reading {count} links…')
 READING_PROGRESS = 'Reading links… {done} of {total}'
 READING_JOB = Plural('Reading {count} link for an album', 'Reading {count} links for an album')
@@ -268,15 +268,15 @@ TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} sele
 SAVED_IN = 'Saved in {path}'
 TRACK_UNNAMED = 'Track {number}'                         # the site listed it without a name
 TRACK_NAME_LOADING = '{title} (reading its name…)'
-READING_NAMES_JOB = 'Read track names'
+READING_NAMES_JOB = 'Read song names'
 ALBUM_FOLDER_EXISTS = '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
 EACH_ALBUM_FOLDER = 'Each album gets its own folder in {path}'
 
 # ----- SoundCloud artwork window -----
 ARTWORK_WINDOW = 'SoundCloud artwork'
 ARTWORK_LINK_NAME = 'SoundCloud artwork link'
-ARTWORK_LINK_PLACEHOLDER = 'Track, set or profile link'
-ARTWORK_NOTE = ('Saves only the full-size cover art (no audio) into the “Artwork” folder. For a set, every track’s '
+ARTWORK_LINK_PLACEHOLDER = 'Song, set or profile link'
+ARTWORK_NOTE = ('Saves only the full-size cover art (no audio) into the “Artwork” folder. For a set, every song’s '
                 'artwork is saved; identical covers are saved once.')
 ARTWORK_OPEN_FOLDER = 'Open folder'
 ARTWORK_OPEN_FOLDER_TIP = 'Open the “Artwork” folder.'
@@ -305,7 +305,7 @@ ERRORS = {
     'no_playlist': 'This playlist does not exist (it may be private or deleted)',
     'disk': 'The drive is full. Free up some space, then retry.',
     'ffmpeg': 'FFmpeg was not found. Install it in Settings → Programs, then retry.',
-    'network': 'Download failed (network?)',
+    'network': 'The download failed. Check the internet connection, then retry.',
 }
 COOKIE_ERRORS = {
     'locked': ('Close the browser completely, then try again: its sign-in data is locked. '
@@ -321,18 +321,18 @@ COOKIE_ERRORS = {
     'encrypted': 'The browser’s sign-in data could not be read (it is encrypted). Choose another browser in {setting}.',
 }
 ERROR_FALLBACK = 'Failed'
-UNEXPECTED = 'Something went wrong in the app: {error}. The Technical log has the details.'
+UNEXPECTED = 'Something went wrong in the app: {error}. Activity → Log has the details.'
 NOT_SAVED = 'Downloaded, but it could not be saved: {error}'
 FINISHED_FILE_GONE = 'the finished file “{name}” disappeared (an antivirus program may have taken it).'
 UNREADABLE = 'yt-dlp finished but the app could not understand its output. Try Update yt-dlp.'
-EXIT_CODE = 'yt-dlp exited with code {code}; see the Technical log.'
+EXIT_CODE = 'yt-dlp exited with code {code}; see Activity → Log.'
 UPDATE_PIP = ('yt-dlp was installed with pip, so it must be updated there. In a terminal, run: '
               'python3 -m pip install -U yt-dlp')
 UPDATE_FAILED = 'yt-dlp update failed: {line}'
 NOT_SOUNDCLOUD = 'Not a SoundCloud link'
 NO_ARTWORK = 'No artwork found'
 ALBUM_NAME_NEEDED = 'Give the album a name.'
-ALBUM_TRACKS_NEEDED = 'Choose at least one track for the album.'
+ALBUM_TRACKS_NEEDED = 'Choose at least one song for the album.'
 COVER_UNREADABLE = 'The album cover could not be read as an image. {error}'
 COVER_CHECK_FAILED = Plural('cover art check failed ({count} picture, expected 1)',
                             'cover art check failed ({count} pictures, expected 1)')

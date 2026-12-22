@@ -7,7 +7,7 @@ from datetime import datetime
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (QAccessible, QAccessibleEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
                            QPainter)
-from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
+from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,6 +15,7 @@ from core import applog, icons
 from core import jobs as jobs_module
 from core import motion, theme
 from core import texts as core_texts
+from core.columns import Columns
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
 from core.settings import config_path
@@ -55,14 +56,10 @@ class ActivityPanel(QWidget):
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
         header = self.tree.header()
-        header.setStretchLastSection(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.tree.setColumnWidth(0, 300)
-        for column, width in ((2, 150), (3, 86)):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
-            self.tree.setColumnWidth(column, width)
+        self.columns = Columns(self.tree, [*texts.JOBS_COLUMNS, ''], keys=['Job', 'Status', 'Progress', 'Cancel'],
+                               key=('activity', 'hidden_columns'), widths={0: 180, 2: 150, 3: 86}, fixed=(2, 3), fill=1,
+                               weights={0: 1, 1: 1.4})
         layout.addWidget(self.tree)
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.show_details(item))
         for keys in ('Return', 'Enter'):            # a WidgetShortcut: Qt on a Mac would start renaming instead
@@ -94,7 +91,13 @@ class ActivityPanel(QWidget):
         cancel.setAccessibleName(texts.JOB_CANCEL_NAME.format(title=job.title))
         cancel.setToolTip(texts.JOB_CANCEL_TIP.format(title=job.title))
         tab_focus(cancel)
+        policy = cancel.sizePolicy()            # hidden, it keeps its room: every row is as high as the newest one's, and
+        policy.setRetainSizeWhenHidden(True)    # low rows cut the other buttons off or put them beside the wrong job
+        cancel.setSizePolicy(policy)
         cancel.clicked.connect(job.cancel)
+        keep = cancel.sizePolicy()              # every row is as high as the first one: a finished job on top, without
+        keep.setRetainSizeWhenHidden(True)      # its Cancel, made the rows below too low for theirs
+        cancel.setSizePolicy(keep)
         # In a holder: the list shows every widget placed in a row again each time it lays its rows out, so a Cancel
         # hidden directly came back on finished jobs. The holder is what the list shows; the button inside stays hidden.
         holder = QWidget()
@@ -432,15 +435,20 @@ class BottomBar(QFrame):
             set_role(self.text, role)
 
     def _button_text(self) -> str:
-        running = len(self.manager.active())
-        return texts.ACTIVITY_RUNNING.format(count=running) if running else texts.ACTIVITY
+        active = self.manager.active()
+        running = sum(job.state == jobs_module.RUNNING for job in active)
+        if 0 < running < len(active):
+            return texts.ACTIVITY_BOTH.format(running=running, count=len(active))
+        if active:
+            return (texts.ACTIVITY_RUNNING if running else texts.ACTIVITY_WAITING).format(count=len(active))
+        return texts.ACTIVITY
 
     def refresh(self):
         active = self.manager.active()
         opened = self._opened
         if active:
             self._clear_dot()
-            job = active[-1]
+            job = next((j for j in reversed(active) if j.state == jobs_module.RUNNING), active[-1])   # not one that waits
             self.job = job
             text = texts.JOB_RUNNING_LINE.format(title=job.title, message=job.message) if job.message else job.title
             self.text.setText(text)

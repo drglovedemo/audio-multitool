@@ -248,6 +248,11 @@ def shown_date(value: str) -> str:
     return '-'.join(found.groups()) if found else value
 
 
+def year_of(date: str) -> str:
+    """2019-05-31 is 2019 in the list: its Year column has room for a year."""
+    return date[:4] if re.match(r'\d{4}-', date) else date
+
+
 def value_problem(key: str, value: str, tracks: list[Track], finished: bool = True) -> str:
     """Why this value of a field could not be saved in these songs ('' = it can), so the editor says it while the
     person types instead of only after Save. While typing (``finished=False``) a value that is only begun ("3/", "20")

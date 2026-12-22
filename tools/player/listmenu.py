@@ -13,6 +13,7 @@ from PySide6.QtCore import QItemSelection, QItemSelectionModel
 from PySide6.QtWidgets import QMenu
 
 from core.foldertree import GroupItem
+from core.sendto import add_send_menu
 from core.widgets import file_manager_name, shortcut_text, show_file
 
 from . import texts
@@ -39,6 +40,7 @@ class ListMenu:
         self.tab = tab
         self.undos: list[Removed] = []
         self.menu = QMenu(tab)
+        self.send_menu = None
 
     # ----- the menu -----
     def show(self, point):
@@ -50,6 +52,9 @@ class ListMenu:
     def fill(self, menu: QMenu):
         """The entries for the selected songs (none selected: only what concerns the whole list)."""
         menu.clear()
+        if self.send_menu is not None:          # (clear() leaves the submenu itself behind)
+            self.send_menu.deleteLater()
+            self.send_menu = None
         tab, songs = self.tab, self.tab.selected_tracks()
 
         def add(text, slot, keys='', enabled=True):
@@ -67,6 +72,7 @@ class ListMenu:
             add(texts.MENU_DOWN, lambda: self.move(1), DOWN_KEYS, self.can_move())
             menu.addSeparator()
             add(texts.EDIT_TAGS, lambda: tab.send_to_library(songs))
+            self.send_menu = add_send_menu(menu, tab.ctx.bus, 'player', tab.send_selected)
             add(texts.MENU_SHOW.format(manager=file_manager_name()), lambda: show_file(songs[0].path, tab),
                 enabled=len(songs) == 1)
             menu.addSeparator()

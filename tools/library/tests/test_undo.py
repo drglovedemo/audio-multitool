@@ -197,7 +197,9 @@ def test_a_plain_date_reads_with_dashes_and_is_no_edit(tab, three):
     three[0].original['date'] = three[0].current['date'] = '20240531'
     tab.view.select_nodes(three[:1])
     column = [key for key, _name, _width in ui.COLUMNS].index('date')
-    assert tab.model.index_of(three[0], column).data() == tab.boxes['date'].text() == '2024-05-31'
+    cell = tab.model.index_of(three[0], column)
+    assert cell.data(Qt.ItemDataRole.ToolTipRole) == tab.boxes['date'].text() == '2024-05-31'
+    assert cell.data() == '2024'                                    # the Year column has room for the year (VIS-6)
     tab.boxes['date'].editingFinished.emit()                        # looked at, not edited
     assert not three[0].changed
 

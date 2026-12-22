@@ -52,11 +52,11 @@ RESTART_QUESTION = ('La versión {version} está descargada y probada. ¿Reinici
 BUTTON_LATER = 'Más tarde'
 
 # ----- the bottom bar -----
-NOTE_AVAILABLE = 'Actualización disponible: {version}. Configuración → Actualizaciones'
-NOTE_READY = 'Actualización {version} lista: presiona Reiniciar ahora en Configuración → Actualizaciones'
+NOTE_AVAILABLE = 'Nueva versión {version}'
+NOTE_READY = 'La versión {version} está lista'
 NOTE_UPDATED = 'Actualizado a {version}'
-NOTE_NOT_FINISHED = 'La actualización a {version} no terminó. Configuración → Actualizaciones'
-NOTE_TIP = 'Abrir Configuración → Actualizaciones.'
+NOTE_NOT_FINISHED = 'Actualización a {version} sin terminar'
+NOTE_TIP = 'Abre Configuración → Actualizaciones.'
 
 # ----- why an update cannot start or stopped -----
 NOT_WRITABLE = ('Audio Multitool no puede reemplazarse a sí mismo en {folder} ({reason}). Mejor descarga la versión '

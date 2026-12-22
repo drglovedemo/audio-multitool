@@ -139,7 +139,7 @@ def test_the_result_check_still_refuses_a_rate_or_channel_count_it_did_not_get(e
     ffmpeg('-f', 'lavfi', '-i', 'sine=duration=1', '-c:a', 'aac', '-f', 'adts', raw)
     for source in (sources / 'tone.wav', raw):
         for asked in ({'rate': 44100}, {'channels': 2}):
-            with pytest.raises(ConversionError, match='cannot deliver'):
+            with pytest.raises(ConversionError, match='does not work with this format'):
                 engine.convert(source, guard, 'Converted', preset('MP3', **asked))
     assert list(guard.folder('Converted').iterdir()) == []
 

@@ -650,3 +650,8 @@ def test_export_preview_facts_keep_the_order(sources):
     names = ['tone.flac', 'tone.mp3', 'tone.m4a', 'tone.wav']
     facts = logic.export_facts_many([track(sources / n) for n in names], workers=4)
     assert [f.codec for f in facts] == ['flac', 'mp3', 'aac', 'pcm_s16le']
+
+
+def test_the_year_column_shows_only_the_year():
+    assert [logic.year_of(v) for v in ('2019-05-31', '2019', '2019-05', '', '31.5.2019')] == \
+        ['2019', '2019', '2019', '', '31.5.2019']

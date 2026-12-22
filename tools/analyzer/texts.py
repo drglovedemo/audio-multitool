@@ -201,7 +201,7 @@ RESULT_DONE = 'Done'
 
 # ----- problems with a file -----
 NUMPY_MISSING = ('BPM & Key needs the numpy package, which is not installed. Open a terminal in the app folder and '
-                 'run:  python -m pip install -r requirements.txt')
+                 'run:  python -m pip install -r requirements-lock.txt')
 NOT_FOUND = 'Not found: {path}'
 NO_AUDIO = 'This file has no audio.'
 FFMPEG_CANT_READ = 'FFmpeg could not read this file. {detail}'

@@ -125,7 +125,7 @@ NOTHING_FOUND = 'Nothing was added: no audio or video files were found there.'
 
 # ----- core.intake: when adding files brings nothing, or leaves some out -----
 INTAKE_READING = 'Reading files…'
-INTAKE_CANCELLED = 'Adding files was cancelled. Nothing was added.'
+INTAKE_CANCELLED = 'Cancelled. Nothing was added.'
 INTAKE_FAILED = 'Adding files failed: {reason} (Activity → Details… has more).'
 INTAKE_UNKNOWN = 'unknown problem'
 INTAKE_SKIPPED_TITLE = 'Skipped files'
@@ -181,7 +181,7 @@ ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {erro
 ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
 ENCODE_TAGS_LOST = 'Not kept: {names}.'
 ENCODE_TAGS_FAILED = 'The tags could not be written, so nothing was saved. {error}'
-ENCODE_TAGS_DAMAGED = 'Writing the tags changed the audio, so nothing was saved.'
+ENCODE_TAGS_DAMAGED = 'Writing the tags changed the audio, so nothing was saved. Choose another format.'
 # The tags named in ENCODE_TAGS_LOST (core/tagcopy.py); one that is not here is shown by its own name.
 TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album artist': 'album artist', 'track': 'track number',
              'disc': 'disc number', 'year': 'year', 'genre': 'genre', 'comment': 'comment', 'key': 'key',
@@ -195,7 +195,8 @@ TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album arti
              'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
              'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
              'extra pictures': 'extra pictures'}
-ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
+ENCODE_CANNOT_DELIVER = ('{key} {requested} does not work with this format (the result had {produced}). Choose another '
+                         'value under Advanced options, or another format.')
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'

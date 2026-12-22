@@ -88,7 +88,7 @@ def test_nothing_is_removed_while_a_job_runs(tab):
     tab.set_busy(True)
     assert not can_remove()
     tab.remove_selected()
-    assert len(tab.model.tracks) == 7 and tab.status.text() == busy_note(texts.TOOL_NAME)
+    assert len(tab.model.tracks) == 7 and tab.status.text() == busy_note(texts.TOOL_NAME, 'songs')
     tab.clear_list()
     assert len(tab.model.tracks) == 7
     tab.set_busy(False)

@@ -6,9 +6,10 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 
 from core import details
+from core import texts as core_texts
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -182,6 +183,42 @@ def test_send_uses_only_rows_in_the_list_and_clear_resets_it(qtbot, tab, monkeyp
     assert tab.send_button.text() == 'Send selected to Library (1)'
     tab.send_to_library()
     assert sent[-1] == [str(tmp_path / 'c.m4a')]
+
+
+@pytest.mark.gui
+def test_the_right_click_menu_sends_the_files_of_the_selected_rows(qtbot, tab, monkeypatch, tmp_path):
+    """"Send to" (core/sendto.py, PRODUCT-4): on a link's row and on a song's; a row without a file offers nothing."""
+    def fake(request, guard, on_update, **kw):
+        if request.url.endswith('bad'):
+            return logic.Result(request.url, errors=['Private video'])
+        path = tmp_path / f'{request.url[-1]}.m4a'
+        path.write_bytes(b'song')
+        on_update(logic.Item(id=request.url, title=request.url[-1], status='Done', progress=100.0, file=str(path)))
+        return logic.Result(request.url, files=[path])
+
+    shown, sent = [], []
+
+    class Menu(QMenu):
+        def exec(self, *_):
+            shown.append(next((a.menu() for a in self.actions() if a.text() == core_texts.SEND_TO), None))
+
+    monkeypatch.setattr(logic, 'download', fake)
+    monkeypatch.setattr(ui, 'QMenu', Menu)
+    run(qtbot, tab, ['https://site/a', 'https://site/b', 'https://site/bad'])
+    tab.ctx.bus.files.connect(lambda target, paths: sent.append((target, paths)))
+    song = next(r for r in tab.rows.values()
+                if tab.table.item(r, 5).data(Qt.ItemDataRole.UserRole) == str(tmp_path / 'b.m4a'))
+    for row in (song, tab.url_rows[0], tab.url_rows[2]):
+        tab.table.selectRow(row)
+        tab._context_menu(tab.table.visualItemRect(tab.table.item(row, 0)).center())
+    assert shown[2] is None                                             # the failed link
+    assert [a.text() for a in shown[0].actions()] == ['BPM && Key', 'Convert', 'Library && Tags']
+    tab.table.selectRow(song)
+    shown[0].actions()[0].trigger()
+    tab.table.selectRow(tab.url_rows[0])
+    shown[1].actions()[1].trigger()
+    assert sent == [('analyzer', [str(tmp_path / 'b.m4a')]), ('converter', [str(tmp_path / 'a.m4a')])]
+    assert tab.summary.text() == 'Sent 1 file to Convert.'
 
 
 @pytest.mark.gui

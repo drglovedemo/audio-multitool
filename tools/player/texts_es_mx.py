@@ -94,7 +94,7 @@ BROUGHT_BACK = Plural('Se agregó la {count} canción de tu última lista.',
                       'Se agregaron las {count} canciones de tu última lista.')
 LIST_KEPT = Plural('Tu última lista ({count} canción) sigue guardada.', 'Tu última lista ({count} canciones) sigue guardada.')
 LIST_ADD = 'Agregarla aquí'
-LIST_DAMAGED = 'No se pudo volver a abrir tu última lista: su archivo está dañado. No se tocó ninguna canción.'
+LIST_DAMAGED = 'No se pudo volver a abrir tu última lista: su archivo está dañado. Tus canciones están intactas: agrégalas otra vez.'
 CONNECTING = 'Conectando'
 CONNECTING_OUTPUT = 'Conectando con la salida de sonido…'
 CONNECTING_TO = 'Conectando con “{name}”…'
