@@ -186,6 +186,8 @@ TAGS_NOT_AUDIO = '{name} is not a supported audio file.'
 TAGS_LOST = 'Other tags of {name} would have been lost ({tags}), so nothing was saved.'
 TAGS_MAY_BE_SOUND = ('A tag in {name} is damaged: it claims more room than it needs, and part of the song may be in there. The '
                      'file was left as it is, so no sound is lost.')
+TAGS_ODD_TEXT = ('Some text in {name} ({tags}) is written in an old way that cannot be read, and saving would spoil it, so nothing '
+                 'was saved. Type those fields again and save.')
 TAGS_NOT_WRITTEN = 'Could not write tags to {name}: {reason}'
 TAGS_FIELD_NAMES = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
                     'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
