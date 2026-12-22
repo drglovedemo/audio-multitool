@@ -70,7 +70,7 @@ def make_tab(qtbot, isolated_settings, monkeypatch):
 
 
 @pytest.mark.gui
-def test_after_a_crash_the_links_are_offered_and_continue_without_the_saved_songs(qtbot, make_tab, isolated_settings, in_language):
+def test_after_a_crash_the_links_are_offered_and_continue_without_the_saved_songs(in_language, qtbot, make_tab, isolated_settings):
     isolated_settings.set('parallel_downloads', 1)
     tab = make_tab()
     assert tab.left_over.isHidden()

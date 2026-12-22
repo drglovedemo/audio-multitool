@@ -125,6 +125,7 @@ class ActivityPanel(QWidget):
         holder = self.tree.itemWidget(item, 2)
         bar = holder.findChild(QProgressBar) if holder else None
         if bar is not None:
+            bar.setVisible(job.state != jobs_module.FAILED)     # (its last value says nothing)
             if job.progress is None and job.active:
                 bar.setRange(0, 0)          # busy indicator
             else:

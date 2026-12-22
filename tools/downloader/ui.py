@@ -10,8 +10,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHeaderView,
-                               QMenu, QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QMenu,
+                               QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from core import links, motion, safety, theme
@@ -24,7 +24,7 @@ from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButt
                           Segmented, SplitButton, StatusDelegate, button, confirm, fade_new_rows, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
-from . import logic, progress, rows, texts
+from . import columns, logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 from .notice import Notice
@@ -225,11 +225,8 @@ class DownloaderTab(QWidget):
         self.progress_delegate = progress.ProgressDelegate(self.table, PROGRESS_COLUMN)   # bars, not widgets (v.8.6.1)
         self.table.setItemDelegateForColumn(PROGRESS_COLUMN, self.progress_delegate)
         self.table.setItemDelegateForColumn(5, ElideMiddleDelegate(self.table))     # long file names: …middle…
-        header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
-        for column, width in ((1, 200), (2, 150), (3, 90), (4, 60), (PLAY_COLUMN, 84)):     # Play: icon + word
-            self.table.setColumnWidth(column, width)
+        self.table.setItemDelegateForColumn(0, columns.TitleDelegate(self.table))
+        columns.FitColumns(self.table, button(texts.PLAY_BUTTON, None, 'ghost', icon='play'))
         self.table.doubleClicked.connect(self._reveal_row)
         self.table.itemSelectionChanged.connect(self._update_send_button)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -686,6 +683,7 @@ class DownloaderTab(QWidget):
         self._busy = busy
         self.clear_button.setEnabled(not busy)
         self.start_button.setText(texts.ADD_TO_DOWNLOADS if busy else texts.DOWNLOAD)
+        self.start_button.setToolTip(texts.ADD_TO_DOWNLOADS_TIP if busy else '')
         self._update_start_button()
         if self._artwork is not None:
             self._artwork.get_button.setEnabled(not busy)
@@ -895,15 +893,18 @@ class DownloaderTab(QWidget):
         if index in self.single:
             self.single[index] = (key, item)
         self.table.item(row, 1).setText(item.error or item.status)
-        self.table.item(row, 1).setToolTip(item.error or item.status)
+        self.table.item(row, 1).setToolTip(item.error or ' · '.join(filter(None, (item.status, item.speed))))
         self.table.item(row, 1).setData(Qt.ItemDataRole.UserRole, item.status)
-        progress.set_value(self.table.item(row, PROGRESS_COLUMN), item.progress)
+        failed = bool(item.error) or item.status.startswith(texts.STATUS_FAILED)
+        if failed and item.progress in (None, 100):         # a failed song keeps the bar it had
+            progress.stop(self.table.item(row, PROGRESS_COLUMN))
+        else:
+            progress.set_value(self.table.item(row, PROGRESS_COLUMN), item.progress)
         finished = item.status.startswith((texts.STATUS_DONE, texts.STATUS_SKIPPED, texts.STATUS_FAILED))
         self.song_progress.setdefault(index, {})[key] = (
             100 if finished else max(0, min(100, int(item.progress or 0))))
         self.table.item(row, 3).setText(item.speed)
         self.table.item(row, 4).setText(item.eta)
-        failed = bool(item.error)
         self.table.item(row, 1).setForeground(QColor(theme.ERROR) if failed else QColor(theme.LIST_TEXT))
         self.table.item(row, 1).setData(STATUS_ROLE, 'failed' if failed else 'done' if item.status.startswith(
             (texts.STATUS_DONE, texts.STATUS_DOWNLOADED)) else None)
@@ -1005,6 +1006,11 @@ class DownloaderTab(QWidget):
                 text = (texts.RESULT_CANCELLED.format(saved=text) if files or result.skipped or result.errors
                         else texts.STATUS_CANCELLED)
                 progress.stop(self.table.item(row, PROGRESS_COLUMN))
+            elif result.errors and not files and not result.skipped:    # nothing worked: no full bar beside "Failed"
+                if index in self.single:
+                    progress.stop(self.table.item(row, PROGRESS_COLUMN))
+                else:
+                    progress.set_value(self.table.item(row, PROGRESS_COLUMN), 0)
             else:
                 progress.set_value(self.table.item(row, PROGRESS_COLUMN), 100)
             song = self.single[index][1] if index in self.single else None

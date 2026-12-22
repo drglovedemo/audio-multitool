@@ -103,7 +103,7 @@ def finish(qtbot, tab):
 
 
 @pytest.mark.gui
-def test_the_same_button_adds_links_while_downloading(qtbot, tab, in_language):
+def test_the_same_button_adds_links_while_downloading(in_language, qtbot, tab):
     add(tab, A)
     assert tab.start_button.text() == texts.ADD_TO_DOWNLOADS and not tab.start_button.isEnabled()   # nothing to add yet
     tab.urls.setPlainText('no link')
