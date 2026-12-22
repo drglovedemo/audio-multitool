@@ -135,6 +135,7 @@ ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el ar
 # ----- tags (core/tags.py) -----
 TAGS_UNREADABLE = 'No se pueden leer las etiquetas de {name}: {reason}'
 TAGS_NOT_AUDIO = '{name} no es un archivo de audio compatible.'
+TAGS_LOST = 'Se habrían perdido otras etiquetas de {name} ({tags}), así que no se guardó nada.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'En cola', 'Running': 'En curso', 'Done': 'Listo', 'Failed': 'Falló',

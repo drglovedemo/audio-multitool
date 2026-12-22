@@ -574,6 +574,88 @@ def other_tags(path) -> list[str]:
     return sorted(names, key=str.casefold)
 
 
+# ---------- nothing else may be lost (v.8.10.0) ----------
+
+# ID3 frames that have another name or form in the other version, so a conversion replaces them on purpose.
+_CONVERTED = {'TDRC', 'TYER', 'TDAT', 'TIME', 'TDOR', 'TORY', 'TIPL', 'TMCL', 'IPLS', 'TCON'}
+_ID3V22_NAMES = {'TDS': 'TDES', 'TCT': 'TCAT', 'TKW': 'TKWD', 'TID': 'TGID', 'WFD': 'WFED', 'PCS': 'PCST'}   # iTunes
+
+
+def _raw_id3(audio, path: Path, version: int):
+    """The file opened again with its ID3 frames exactly as stored: (audio, tags). mutagen's normal reading translates
+    them to ID3v2.4, and translating back to v2.3 deletes sort orders, mood, RVA2, release dates and more."""
+    options = {'translate': False, 'v2_version': version}
+    if isinstance(audio, aac.AAC):
+        return audio, id3.ID3(path, **options)
+    raw = type(audio)(path, **options)
+    return raw, raw.tags
+
+
+def _convert_id3(tags: id3.ID3, version: int):
+    """Turn the tag into ID3v2.3 or v2.4 without losing the frames mutagen would drop."""
+    stored = list(tags.values())
+    if version == 3:
+        tags.update_to_v23()
+    else:
+        tags.update_to_v24()
+    for frame in stored:
+        if frame.FrameID not in _CONVERTED and frame.HashKey not in tags:
+            tags.add(frame)
+    # Frames mutagen does not know can only be written back in the version they came from: keep them as private data.
+    old = tags._unknown_v2_version
+    if old != version:
+        for raw in tags.unknown_frames:
+            name = raw[:3 if old == 2 else 4].decode('ascii', 'replace')
+            body = bytes(raw[6 if old == 2 else 10:])
+            known = _ID3V22_NAMES.get(name) if old == 2 else None
+            tags.add(id3.Frames[known]._fromData(tags._header, 0, body) if known
+                     else id3.PRIV(owner=f'ID3v2.{old} {name}', data=body))
+        tags.unknown_frames = []
+
+
+def _id3_contents(tags) -> dict:
+    found = {}
+    for key, frame in tags.items():
+        # Not compared: the text encoding (v2.3 has no UTF-8) and a picture's type name ('JPG' in old tags).
+        values = {name: value for name, value in vars(frame).items()
+                  if name != 'encoding' and (name, frame.FrameID) != ('mime', 'APIC')}
+        if isinstance(frame, id3.TextFrame):
+            if not str(frame):
+                continue                            # an empty text is not written, and says nothing
+            values['text'] = [str(text) for text in frame.text]
+            while values['text'][-1] == '':
+                values['text'].pop()
+        if 'sub_frames' in values:
+            values['sub_frames'] = _id3_contents(values['sub_frames'])
+        found[key] = values
+    for raw in tags.unknown_frames:
+        found[raw[:4].decode('ascii', 'replace') + ' ' + bytes(raw[10:]).hex()] = True
+    return found
+
+
+def _contents(audio, kind: str) -> dict:
+    """Everything the tags of an opened file (not ID3) hold, also what the app does not know."""
+    tags = audio.tags
+    if kind == 'mp4':
+        return {**{key: list(value) if isinstance(value, list) else value for key, value in tags.items()},
+                **{key: value for key, value in getattr(tags, '_failed_atoms', {}).items() if key not in tags}}
+    if kind == 'asf':
+        return {key: [value.value for value in values] for key, values in tags.as_dict().items()}
+    found = {key.lower(): list(tags[key]) for key in tags.keys()}
+    if isinstance(audio, flac.FLAC):
+        found['pictures'] = [picture.write() for picture in audio.pictures]
+        found['other blocks'] = [block.write() for block in audio.metadata_blocks if not isinstance(
+            block, (flac.StreamInfo, flac.VCFLACDict, flac.Picture, flac.Padding, flac.SeekTable))]
+    return found
+
+
+def _refuse_losses(path: Path, wanted: dict, found: dict):
+    """The check after every write: everything that should be in the file is, also what the owner cannot see here."""
+    lost = [re.sub(r'[^ -~]', '', key[:40]) for key, value in wanted.items() if found.get(key) != value]
+    if lost:
+        raise TagError(texts.TAGS_LOST.format(name=path.name, tags=', '.join(lost[:5])))
+
+
 # ---------- writing ----------
 
 def _drop(tags, key):
@@ -581,7 +663,16 @@ def _drop(tags, key):
         del tags[key]
 
 
-def _apply_id3(tags: id3.ID3, changes: dict, cover):
+def _id3_date_frames(value: str, version: int) -> list:
+    """The frames that hold a date: TDRC in ID3v2.4, TYER (and TDAT, TIME) in v2.3."""
+    tag = id3.ID3Tags()
+    tag.add(id3.TDRC(encoding=3, text=[value]))
+    if version == 3:
+        tag.update_to_v23()
+    return list(tag.values())
+
+
+def _apply_id3(tags: id3.ID3, changes: dict, cover, version: int):
     for key, value in changes.items():
         if key == 'comment':
             for frame in [f for f in tags.getall('COMM') if f.desc == '']:
@@ -597,10 +688,11 @@ def _apply_id3(tags: id3.ID3, changes: dict, cover):
             frame_id = ID3_FRAMES[key]
             tags.delall(frame_id)
             if frame_id == 'TDRC':
-                tags.delall('TYER')
-                tags.delall('TDAT')
-                value = id3_date(value)
-            if value:
+                for old in ('TYER', 'TDAT', 'TIME'):
+                    tags.delall(old)
+                for frame in _id3_date_frames(id3_date(value), version) if value else ():
+                    tags.add(frame)
+            elif value:
                 tags.add(getattr(id3, frame_id)(encoding=3, text=[value]))
     if cover is not KEEP:
         tags.delall('APIC')
@@ -734,12 +826,18 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 else:
                     original = audio.tags.version[1]
                 tags = audio.tags
+            version = id3_version or (4 if original == 4 else 3)
+            if original is not None:
+                audio, tags = _raw_id3(audio, path, version)
             if clear_all:
                 tags.clear()
-            _apply_id3(tags, changes, None if clear_all and cover is KEEP else cover)
-            version = id3_version or (4 if original == 4 else 3)
-            if version == 3:
-                tags.update_to_v23()
+                tags.unknown_frames = []
+            _apply_id3(tags, changes, None if clear_all and cover is KEEP else cover, version)
+            wanted = _id3_contents(tags)
+            if original != version:
+                stored = {frame.HashKey for frame in tags.values() if frame.FrameID not in _CONVERTED}
+                _convert_id3(tags, version)
+                wanted = _id3_contents(tags) | {key: value for key, value in wanted.items() if key in stored}
             # v23_sep=None: several artists in an ID3v2.3 tag stay separate instead of becoming 'A/B' (v.8.10.0).
             if isinstance(audio, aac.AAC):
                 tags.save(path, v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
@@ -747,11 +845,14 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 audio.save(v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
             else:
                 audio.save(v2_version=version, v23_sep=None)
+            _, written = _raw_id3(audio, path, version)
+            _refuse_losses(path, wanted, _id3_contents(written))
         else:
             if audio.tags is None:
                 audio.add_tags()
             if clear_all:
                 audio.tags.clear()
+                getattr(audio.tags, '_failed_atoms', {}).clear()     # MP4 atoms mutagen could not read
                 if isinstance(audio, flac.FLAC):
                     audio.clear_pictures()
             effective_cover = None if clear_all and cover is KEEP else cover
@@ -761,7 +862,9 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 _apply_vorbis(audio, changes, effective_cover)
             else:
                 _apply_asf(audio.tags, changes, effective_cover)
+            wanted = _contents(audio, kind)
             audio.save()
+            _refuse_losses(path, wanted, _contents(_open(path), kind))
     except TagError:
         raise
     except Exception as error:

@@ -136,6 +136,7 @@ ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the sourc
 # ----- tags (core/tags.py): messages that reach Library & Tags and Download -----
 TAGS_UNREADABLE = 'Cannot read tags of {name}: {reason}'
 TAGS_NOT_AUDIO = '{name} is not a supported audio file.'
+TAGS_LOST = 'Other tags of {name} would have been lost ({tags}), so nothing was saved.'
 
 # ----- jobs (core/jobs.py, shown in Activity and Details) and the Play / Add to queue note (core/bus.py) -----
 JOB_STATES = {'Queued': 'Queued', 'Running': 'Running', 'Done': 'Done', 'Failed': 'Failed',

@@ -1,9 +1,10 @@
 """Editing one tag never loses anything else in the file, and odd or damaged files are handled (v.8.10.0)."""
+import re
 import shutil
 
 import mutagen
 import pytest
-from mutagen import id3
+from mutagen import asf, flac, id3, mp4
 
 from core import media, tags
 from core.errors import MultitoolError, TagError
@@ -98,3 +99,191 @@ def test_several_artists_stay_separate_when_the_title_is_edited(sources, guard, 
     written = mutagen.File(path).tags
     assert written['TPE1'].text == ['Drake', 'Rihanna'] and written['TCON'].text == ['Rap', 'Pop']
     assert media.audio_fingerprint(path) == audio
+
+
+# ---------- nothing the owner didn't edit may disappear (core-2) ----------
+
+def rich_frames(jpg):
+    """One of every kind of ID3 frame that players, DJ programs and taggers really write."""
+    def text(name, *values):
+        return id3.Frames[name](encoding=1, text=list(values))
+    return [
+        text('TIT2', 'Old'), text('TPE1', 'A', 'B'), text('TSOP', 'sort artist'), text('TSO2', 'sort album artist'),
+        text('TSOA', 'sort album'), text('TSOT', 'sort title'), text('TSOC', 'sort composer'), text('TMOO', 'happy'),
+        text('TDRL', '2020-02-03'), text('TDOR', '1999-04-05'), text('TDEN', '2001'), text('TDTG', '2002'),
+        text('TSST', 'Set 1'), text('TPRO', '(P) me'), text('TCMP', '1'), text('TBPM', '128'), text('TKEY', 'Am'),
+        text('TCOM', 'c1', 'c2'), text('TSRC', 'USRC17607839'), text('TCON', '(17)'), text('TLEN', '1000'),
+        id3.RVA2(desc='track', channel=1, gain=-3.5, peak=0.5),
+        id3.EQU2(method=1, desc='eq', adjustments=[(100.0, 2.0)]),
+        id3.POPM(email='a@b', rating=200, count=3), id3.PCNT(count=7),
+        id3.GEOB(encoding=1, mime='application/octet-stream', filename='Serato', desc='Serato Markers2', data=b'\1\0\2'),
+        id3.PRIV(owner='TRAKTOR4', data=b'\0\xff\0'), id3.UFID(owner='http://musicbrainz.org', data=b'id'),
+        id3.TXXX(encoding=1, desc='REPLAYGAIN_TRACK_GAIN', text=['-3 dB']),
+        id3.TXXX(encoding=1, desc='MOOD', text=['x', 'y']),
+        id3.SYLT(encoding=1, lang='eng', format=2, type=1, desc='', text=[('la', 10), ('li', 20)]),
+        id3.USLT(encoding=1, lang='eng', desc='', text='words'),
+        id3.COMM(encoding=1, lang='eng', desc='iTunNORM', text=['0000']),
+        id3.COMM(encoding=1, lang='deu', desc='', text=['Notiz']), id3.WXXX(encoding=1, desc='', url='http://x'),
+        id3.WOAR(url='http://y'), id3.MCDI(data=b'\1\2'), id3.USER(encoding=1, lang='eng', text='terms'),
+        id3.TIPL(encoding=1, people=[['producer', 'z']]), id3.TMCL(encoding=1, people=[['drums', 'q']]),
+        id3.APIC(encoding=1, mime='image/jpeg', type=3, desc='front', data=jpg),
+        id3.APIC(encoding=1, mime='image/jpeg', type=4, desc='back', data=jpg),
+        id3.APIC(encoding=1, mime='image/png', type=8, desc='', data=b'\x89PNG\r\n\x1a\nartist'),
+        id3.CHAP(element_id='ch1', start_time=0, end_time=500, start_offset=0xffffffff, end_offset=0xffffffff,
+                 sub_frames=[text('TIT2', 'Chapter'), text('TSOT', 'sorted')]),
+    ]
+
+
+def raw_frames(path):
+    """Every frame in the file as (name, contents), read without any translation; text encodings left out."""
+    audio = type(mutagen.File(path))(path, translate=False)
+    found = {}
+    for key, frame in audio.tags.items():
+        found[key] = re.sub(r'encoding=<[^>]*>, ', '', repr(frame))
+    for raw in audio.tags.unknown_frames:
+        found[raw[:4]] = bytes(raw[10:])
+    return found
+
+
+@pytest.mark.parametrize('version', [3, 4])
+@pytest.mark.parametrize('fmt', ['mp3', 'wav', 'aiff', 'aac'])
+def test_every_id3_frame_survives_an_edit(sources, guard, fmt, version):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    frames = rich_frames((sources / 'red.jpg').read_bytes())
+    if fmt == 'aac':
+        tag = id3.ID3()
+        for frame in frames:
+            tag.add(frame)
+        tag.save(path, v2_version=version, v23_sep=None)
+    else:
+        id3_tag(path, *frames, version=version)
+    before, audio = raw_frames_of(path, fmt), media.audio_fingerprint(path)
+    assert len(before) == len(frames)
+    after = tags.write_tags(path, guard, {'title': 'New', 'album': 'Album'})
+    kept = raw_frames_of(path, fmt)
+    assert {key for key in before if kept.get(key) != before[key]} == {'TIT2'}
+    assert {'TALB'} <= set(kept) - set(before) <= {'TALB', 'TRCK'}     # the WAV's own old text chunk has a track
+    assert after.id3_version == version and after.cover_count == 3 and after.fields['title'] == 'New'
+    assert media.audio_fingerprint(path) == audio
+
+
+def raw_frames_of(path, fmt):
+    if fmt != 'aac':
+        return raw_frames(path)
+    return {key: re.sub(r'encoding=<[^>]*>, ', '', repr(frame))
+            for key, frame in id3.ID3(path, translate=False).items()}
+
+
+def test_frames_nobody_knows_survive_and_clear_all_removes_them(sources, guard):
+    path = in_output(guard, sources / 'tone.mp3')
+    id3_tag(path, id3.TIT2(encoding=1, text=['Old']), version=3)
+    data = path.read_bytes()
+    size = tag_size(data)
+    path.write_bytes(data[:10] + b'XYZW' + (4).to_bytes(4, 'big') + b'\0\0' + b'keep' + data[24:])
+    assert tag_size(path.read_bytes()) == size and raw_frames(path) == {b'XYZW': b'keep'}
+    tags.write_tags(path, guard, {'title': 'New'})
+    assert raw_frames(path)[b'XYZW'] == b'keep'
+    tags.write_tags(path, guard, clear_all=True)
+    assert b'keep' not in path.read_bytes()[:size]
+
+
+def tag_size(data):
+    return (data[6] << 21) + (data[7] << 14) + (data[8] << 7) + data[9]
+
+
+def test_an_id3v22_tag_moves_to_v23_with_everything_in_it(sources, guard):
+    """mutagen cannot write v2.2: what v2.3 has no name for is kept as private data."""
+    path = in_output(guard, sources / 'tone.mp3')
+    def frame(name, body):
+        return name + len(body).to_bytes(3, 'big') + body
+    body = (frame(b'TT2', b'\0Old') + frame(b'TP1', b'\0Artist') + frame(b'TSA', b'\0sort') + frame(b'TYE', b'\x001999')
+            + frame(b'TCP', b'\x001') + frame(b'TDS', b'\0podcast') + frame(b'ZZZ', b'mystery')
+            + frame(b'PIC', b'\0JPG\x03\0' + (sources / 'red.jpg').read_bytes()))
+    audio_bytes = path.read_bytes()[10 + tag_size(path.read_bytes()):]
+    size = len(body)
+    path.write_bytes(b'ID3\2\0\0' + bytes([size >> 21 & 127, size >> 14 & 127, size >> 7 & 127, size & 127]) + body
+                     + audio_bytes)
+    before = tags.read_tags(path)
+    assert before.fields['artist'] == 'Artist' and before.cover_count == 1
+    audio = media.audio_fingerprint(path)
+    after = tags.write_tags(path, guard, {'title': 'New'})
+    assert after.id3_version == 3 and after.fields == {**before.fields, 'title': 'New'} and after.cover_count == 1
+    written = id3.ID3(path, translate=False)
+    assert written['TSOA'].text == ['sort'] and written['TCMP'].text == ['1'] and written['TDES'].text == ['podcast']
+    assert [f.data for f in written.getall('PRIV')] == [b'mystery'] and written['TYER'].text == ['1999']
+    assert media.audio_fingerprint(path) == audio
+
+
+def test_a_loss_is_noticed_and_refused(sources, guard, monkeypatch):
+    path = in_output(guard, sources / 'tone.mp3')
+    id3_tag(path, id3.TMOO(encoding=1, text=['happy']), version=3)
+    real = mutagen.mp3.MP3.save
+    def forgetful(self, *args, **kwargs):
+        self.tags.delall('TMOO')
+        return real(self, *args, **kwargs)
+    monkeypatch.setattr(mutagen.mp3.MP3, 'save', forgetful)
+    with pytest.raises(TagError, match='TMOO'):
+        tags.write_tags(path, guard, {'title': 'New'})
+
+
+def test_new_dates_are_written_the_way_the_version_wants(sources, guard):
+    path = in_output(guard, sources / 'tone.mp3')
+    id3_tag(path, id3.TDRC(encoding=1, text=['2001-02-03T04:05']), version=4)
+    tags.write_tags(path, guard, {'date': '2024-05-31'})
+    assert set(raw_frames(path)) == {'TDRC'}
+    old = id3.ID3()
+    for frame in (id3.TYER(encoding=1, text=['2001']), id3.TDAT(encoding=1, text=['0302']),
+                  id3.TIME(encoding=1, text=['0405'])):
+        old.add(frame)
+    old.save(path, v2_version=3)
+    tags.write_tags(path, guard, {'title': 'x'})
+    assert {'TYER', 'TDAT', 'TIME'} <= set(raw_frames(path)) and 'TDRC' not in raw_frames(path)
+    after = tags.write_tags(path, guard, {'date': '2024-05-31'})
+    written = id3.ID3(path, translate=False)
+    assert written['TYER'].text == ['2024'] and written['TDAT'].text == ['3105'] and 'TIME' not in written
+    assert after.fields['date'] == '2024-05-31'
+    tags.write_tags(path, guard, {'date': ''})
+    assert not {'TYER', 'TDAT', 'TDRC'} & set(raw_frames(path))
+
+
+@pytest.mark.parametrize('fmt', ['m4a', 'flac', 'ogg', 'opus', 'wma'])
+def test_unknown_tags_survive_in_the_other_formats(sources, guard, fmt):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    jpg = (sources / 'red.jpg').read_bytes()
+    audio = mutagen.File(path)
+    if fmt == 'm4a':
+        audio['cpil'], audio['tmpo'], audio['soar'] = True, [120], ['sort']
+        audio['----:com.apple.iTunes:LABEL'] = [mp4.MP4FreeForm(b'L'), mp4.MP4FreeForm(b'M')]
+        audio['covr'] = [mp4.MP4Cover(jpg, 13), mp4.MP4Cover(jpg + b'2', 13)]
+        audio['\xa9ART'] = ['A', 'B']
+    elif fmt == 'wma':
+        audio['WM/IsCompilation'], audio['WM/Composer'], audio['Author'] = True, ['c', 'd'], ['A', 'B']
+        audio['Something'] = [asf.ASFByteArrayAttribute(b'\0\1')]
+    else:
+        audio['ARTIST'], audio['ARTISTSORT'], audio['ODD KEY'] = ['A', 'B'], 'sort', ['1', '2']
+    if fmt == 'flac':
+        for kind in (3, 4):
+            picture = flac.Picture()
+            picture.type, picture.mime, picture.data = kind, 'image/jpeg', jpg
+            audio.add_picture(picture)
+        block = flac.MetadataBlock(b'riffSOME')
+        block.code = 2
+        audio.metadata_blocks.append(block)
+    audio.save()
+    before, prints, info = contents(path), media.audio_fingerprint(path), tags.read_tags(path)
+    after = tags.write_tags(path, guard, {'album': 'New'})
+    assert after.fields == {**info.fields, 'album': 'New'} and after.cover_count == info.cover_count
+    now = contents(path)
+    assert {key for key in before if now.get(key) != before[key]} <= {'album', '\xa9alb', 'WM/AlbumTitle'}
+    assert len(before) > 4 and media.audio_fingerprint(path) == prints
+
+
+def contents(path):
+    audio = mutagen.File(path)
+    found = {key: str(value) for key, value in dict(audio.tags).items()}
+    for number, picture in enumerate(getattr(audio, 'pictures', [])):
+        found[f'picture {number}'] = (picture.type, picture.data)
+    for block in getattr(audio, 'metadata_blocks', []):
+        if block.code == 2:
+            found['application'] = block.write()
+    return found
