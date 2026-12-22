@@ -205,8 +205,10 @@ ENCODE_CANNOT_DELIVER = 'El codificador no puede entregar {key} {requested}; pro
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Frecuencia de muestreo', 'channels': 'Canales'}
 ENCODE_BIT_DEPTH = 'Profundidad de bits: {before} → {after} bits'
-ENCODE_NOT_REPLACED = ('Tu original no se reemplazó, porque el archivo nuevo no tiene todo lo que hay en él (falta: {what}). '
+ENCODE_NOT_REPLACED = ('Tu original no se reemplazó, porque al archivo nuevo le faltaría: {what}. '
                        'El archivo nuevo está junto a él: {name}.')
+ENCODE_LESS_SOUND = 'parte del sonido (el original puede estar dañado)'
+ENCODE_LESS_SECONDS = 'cerca de {seconds:.1f} s del sonido (el original puede estar dañado)'
 ENCODE_SHORTER = 'La salida es {seconds:.1f} s más corta que el original; el archivo de origen puede estar dañado.'
 
 # ----- tags (core/tags.py) -----

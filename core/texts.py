@@ -202,8 +202,10 @@ ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produc
 ENCODE_CHANGED = '{key}: {before} → {after}'
 ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
-ENCODE_NOT_REPLACED = ('Your original was not replaced, because the new file does not hold everything in it (missing: {what}). '
+ENCODE_NOT_REPLACED = ('Your original was not replaced, because the new file would lack: {what}. '
                        'The new file is beside it: {name}.')
+ENCODE_LESS_SOUND = 'part of the sound (the original may be damaged)'
+ENCODE_LESS_SECONDS = 'about {seconds:.1f} s of the sound (the original may be damaged)'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
 # ----- tags (core/tags.py): messages that reach Library & Tags and Download -----

@@ -90,6 +90,10 @@ def other_tracks(info: dict, stream: dict) -> list[str]:
         and not (info.get('chapters') and other.get('codec_tag_string') == 'text')))        # the chapters' titles
 
 
+# FFmpeg's words when part of the source could not be read. ("Packet corrupt" is not one: a WAV written as a stream says so.)
+_UNREADABLE = re.compile(r'Error submitting packet to decoder|Decoding error|Error during demuxing|CRC mismatch|asf skip')
+
+
 def _named(lost: list[str]) -> str:
     return ', '.join(dict.fromkeys(texts.TAG_NAMES.get(name, name) for name in lost))
 
@@ -316,7 +320,8 @@ class Engine:
         file type), takes the source's place (``OutputGuard.replace_original``: the old version goes to the Recycle Bin;
         refused if the source changed while it was converted). ``may_replace=False``: never that; the file goes beside
         it as "name (1).ext" (the same source twice in one batch). The same when the result holds less than the source (a
-        tag, chapters, a video's picture, loop points...): the original stays, and one ``warning`` says what the new file lacks.
+        tag, chapters, a video's picture, loop points, sound that could not be read...): the original stays, and one
+        ``warning`` says what the new file lacks.
         ``folders``: folder names under ``subfolder`` the result goes into (Convert's "Keep album folders"); made only
         when the result is ready, so a failed or cancelled album leaves none behind. Not used with ``beside``."""
         warning = warning or notice
@@ -416,6 +421,13 @@ class Engine:
                                          or tagcopy.keeps_chapters(song_tags, s.muxer)):
             loss(texts.ENCODE_NO_CHAPTERS, 'chapters')
 
+        unread: list[str] = []              # what FFmpeg said about parts of the source it could not read
+
+        def listen(line):
+            log(line)
+            if _UNREADABLE.search(line):
+                unread.append(line)
+
         def command(path, cover_args=()):
             return base + list(cover_args) + codec_args + ['-f', s.muxer, *muxer_args, str(path)]
 
@@ -428,7 +440,7 @@ class Engine:
             # No trial encode (V8.6.2): the full encode runs at once and every check is made on its result. When it
             # fails with a cover, it is run once more without the cover (a rejected cover costs one wasted encode).
             try:
-                run_ffmpeg(command(partial, art), duration=total, progress=progress, log=log, cancel=cancel)
+                run_ffmpeg(command(partial, art), duration=total, progress=progress, log=listen, cancel=cancel)
             except ProcessFailed as error:
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled() from error
@@ -440,9 +452,10 @@ class Engine:
                 no_cover = texts.ENCODE_COVER_FAILED
                 partial.unlink(missing_ok=True)
                 art = []
+                unread.clear()
                 progress(0.0)
                 try:
-                    run_ffmpeg(command(partial), duration=total, progress=progress, log=log, cancel=cancel)
+                    run_ffmpeg(command(partial), duration=total, progress=progress, log=listen, cancel=cancel)
                 except ProcessFailed as error2:
                     if cancel is not None and cancel.cancelled:
                         raise Cancelled() from error2
@@ -487,7 +500,15 @@ class Engine:
             if stated:
                 made = samples / (int(checked.get('sample_rate') or 0) or 1)
                 if stated - made > SHORTER_TOLERANCE:
-                    warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
+                    if replaces:
+                        less.append(texts.ENCODE_LESS_SECONDS.format(seconds=stated - made))
+                    else:
+                        warning(texts.ENCODE_SHORTER.format(seconds=stated - made))
+                    unread.clear()
+                elif stream.get('codec_name') == 'flac' and abs(stated - made) < 0.001:
+                    unread.clear()          # every sample is there: it was an old tag behind the sound
+            if replaces and unread:
+                less.append(texts.ENCODE_LESS_SOUND)
             with publish():
                 if replaces and not less:
                     output = guard.replace_original(partial, stamp, kind='convert', cancel=cancel).path

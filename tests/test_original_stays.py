@@ -137,7 +137,9 @@ def test_what_other_programs_keep_in_a_flac_or_mp3(engine, sources, guard, bin_)
     id3.delete(song)
     words = b'LYRICSBEGINLYR00005la la'
     song.write_bytes(song.read_bytes() + words + b'%06dLYRICS200' % len(words))
-    stays(engine, guard, bin_, song, MP3, 'lyrics')
+    before = song.read_bytes()
+    made, [warning] = beside(engine, guard, song, MP3)              # FFmpeg stumbles over them too
+    assert song.read_bytes() == before and bin_ == [] and made != song and 'lack: lyrics' in warning
 
 
 @pytest.mark.parametrize('fmt, settings', [('flac', FLAC), ('mp3', MP3), ('m4a', M4A), ('wav', WAV), ('aiff', AIFF),
@@ -145,3 +147,56 @@ def test_what_other_programs_keep_in_a_flac_or_mp3(engine, sources, guard, bin_)
                                            ('wma', EncodeSettings('wmav2', 'asf', 'wma', bitrate=192))])
 def test_an_ordinary_song_is_still_replaced(engine, sources, guard, bin_, fmt, settings):
     replaced(engine, guard, bin_, sources / f'tone.{fmt}', settings)
+
+
+# ---------- a damaged original ----------
+
+def noise(path, *args, seconds=8) -> Path:
+    ffmpeg('-f', 'lavfi', '-i', f'anoisesrc=d={seconds}:a=0.3:seed=7', *args, path)
+    return path
+
+
+def spoiled(path, count=400) -> Path:
+    data = bytearray(path.read_bytes())
+    middle = len(data) // 2
+    data[middle:middle + count] = b'\0' * count
+    path.write_bytes(data)
+    return path
+
+
+@pytest.mark.parametrize('name, args, settings', [
+    ('song.flac', (), FLAC), ('song.mp3', ('-c:a', 'libmp3lame'), MP3), ('song.m4a', ('-c:a', 'aac'), M4A),
+    ('song.ogg', ('-c:a', 'libvorbis'), EncodeSettings('libvorbis', 'ogg', 'ogg'))])
+def test_a_song_damaged_in_the_middle_stays(engine, tmp_path, guard, bin_, in_language, name, args, settings):
+    """Often only a moment of the sound is gone, too short for the length check: FFmpeg's words say so."""
+    path = spoiled(noise(tmp_path / name, *args))
+    before = path.read_bytes()
+    made, [warning] = beside(engine, guard, path, settings)
+    assert path.read_bytes() == before and bin_ == [] and made == path.with_stem('song (1)')
+    why = texts.ENCODE_LESS_SECONDS.format(seconds=1) if name == 'song.ogg' else texts.ENCODE_LESS_SOUND
+    assert why.split(' s ')[-1] in warning and warning.endswith(f'{made.name}.')
+
+
+def test_a_song_that_would_get_shorter_stays(engine, tmp_path, guard, bin_, in_language):
+    path = noise(tmp_path / 'song.flac')
+    path.write_bytes(path.read_bytes()[:path.stat().st_size * 6 // 10])
+    before = path.read_bytes()
+    made, [warning] = beside(engine, guard, path, FLAC)
+    assert path.read_bytes() == before and bin_ == [] and made == path.with_stem('song (1)')
+    assert f' {media.stated_length(path) - media.stated_length(made):.1f} s ' in warning and made.name in warning
+
+
+def test_a_healthy_flac_with_an_old_tag_behind_it_is_replaced(engine, tmp_path, guard, bin_):
+    """FFmpeg takes the 128 bytes of an ID3v1 tag for a broken frame, but every sample is there."""
+    path = noise(tmp_path / 'song.flac')
+    path.write_bytes(path.read_bytes() + b'TAG' + b'\0' * 125)
+    replaced(engine, guard, bin_, path, FLAC)
+
+
+def test_a_healthy_wav_written_as_a_stream_is_replaced(engine, tmp_path, guard, bin_):
+    path = noise(tmp_path / 'song.wav')
+    data = bytearray(path.read_bytes())
+    at = data.index(b'data')
+    data[4:8] = data[at + 4:at + 8] = b'\xff' * 4
+    path.write_bytes(data)
+    replaced(engine, guard, bin_, path, WAV)
