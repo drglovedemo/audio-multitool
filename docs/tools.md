@@ -657,6 +657,12 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
   one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
   needed every day.
+- **Find (v.8.10.0; `find.py`, `FindBox`):** **Ctrl+F** or ⋯ shows a box on the add row (Esc or ✕ closes it; Enter plays the
+  first match, Down goes to the songs). Every word must be in the title, artist, album or file name (`PlayerTrack.find_text`,
+  `logic.folded`: no accents, capitals, or curly quotes). It only hides rows, never the queue: `apply()` runs again after rows
+  are added, taken or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
+  `selected_tracks()` leaves hidden songs out, so Remove on a folder row takes only what is shown; moving is off while
+  finding. ~70-150 ms per letter at 5,000 songs, the first one ~250 ms.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

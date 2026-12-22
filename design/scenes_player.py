@@ -210,6 +210,16 @@ def player_list_menu(window, temp):
     return tab.list_menu.menu
 
 
+def player_find(window, temp):
+    """Finding in the list: two songs match, the rest are hidden."""
+    tab = _fill(window, temp)
+    _view(tab)
+    _play(tab, 'Maria También')
+    tab.finder.open()
+    tab.finder.box.setText('bonobo mig')
+    _player_page(window)
+
+
 def player_more_menu(window, temp):
     player_undo(window, temp)
     tab = _tab(window)
@@ -271,6 +281,7 @@ SCENES = {
     'player-big': player_big,
     'player-big-long': player_big_long,
     'player-undo': player_undo,
+    'player-find': player_find,
     'player-list-menu': player_list_menu,
     'player-more-menu': player_more_menu,
     'dock-playing': dock_playing,

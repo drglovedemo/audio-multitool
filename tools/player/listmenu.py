@@ -87,16 +87,16 @@ class ListMenu:
             for row in rows:                    # a song from the playing song's own folder stays in it
                 first = self._songs(row)[0]
                 if current is None or first.folder != current.folder or first.path.parent != current.path.parent:
-                    self._on_its_own(row)
+                    self._on_its_own(row, {id(t) for t in songs})
             tab._refill()
-            self._select(songs)
+            self.select(songs)
         else:
             tab._look_ahead()                   # shuffle: only the order of play changed
         tab._say(texts.WILL_PLAY_NEXT.format(count=len(songs), title=songs[0].title))
 
     # ----- moving -----
     def can_move(self) -> bool:
-        return len(self.tab.queue) > 1
+        return len(self.tab.queue) > 1 and not self.tab.finder.finding      # (steps over hidden rows would surprise)
 
     def _chosen_rows(self) -> list:
         """The selected rows, less those inside a selected folder row (they move with it), in the order shown."""
@@ -126,11 +126,13 @@ class ListMenu:
     def _songs(item) -> list:
         return [song.payload for song in item.songs()] if isinstance(item, GroupItem) else [item.payload]
 
-    def _on_its_own(self, row):
-        """This row leaves the folder it is in: a song stands alone, a folder inside the folder becomes a row of its own."""
+    def _on_its_own(self, row, only=None):
+        """This row leaves the folder it is in: a song stands alone, a folder inside the folder becomes a row of its own.
+        ``only``: id() of the songs that go, when the others in the row stay (they are hidden while finding)."""
         if row.parent() is not None:
             for song in self._songs(row):
-                song.folder = row.folder if isinstance(row, GroupItem) else None
+                if only is None or id(song) in only:
+                    song.folder = row.folder if isinstance(row, GroupItem) else None
 
     def move(self, step: int):
         """Move the selected rows one row up (-1) or down (+1)."""
@@ -193,7 +195,7 @@ class ListMenu:
         else:                                   # two parts of one folder meet: they become one row again
             songs = tab.selected_tracks()
             tab._refill()
-            self._select(songs)
+            self.select(songs)
         self._show_selected()
 
     def _leave(self, rows, step: int):
@@ -211,7 +213,7 @@ class ListMenu:
         self._take_order(order)
 
     def move_to_top(self):
-        rows = self._chosen_rows()
+        rows = self._chosen_rows() if self.can_move() else []
         if not rows:
             return
         first = self.tab.table.invisibleRootItem().child(0)
@@ -226,9 +228,9 @@ class ListMenu:
         songs = self.tab.selected_tracks()
         self.tab.queue.reorder(order)
         self.tab._refill()
-        self._select(songs)
+        self.select(songs)
 
-    def _select(self, songs):
+    def select(self, songs):
         """Select these songs again after a redraw (a folder row whose songs are all among them, instead of them)."""
         table = self.tab.table
         ids = {id(t) for t in songs}
@@ -239,6 +241,8 @@ class ListMenu:
             nonlocal first
             for i in range(parent.childCount()):
                 item = parent.child(i)
+                if item.isHidden():
+                    continue
                 if all(id(t) in ids for t in self._songs(item)):
                     index = table.indexFromItem(item)
                     chosen.select(index, index)
@@ -285,7 +289,7 @@ class ListMenu:
         elif waits:
             tab._hold(last.position)
         if len(last.gone) <= MOST_SELECTED:
-            self._select(last.gone)
+            self.select(last.gone)
         tab._say(texts.PUT_BACK.format(count=len(last.gone)), action=self.undo_action())
 
     def undo_action(self):

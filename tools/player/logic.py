@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import math
 import random
+import re
+import unicodedata
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 from core import media, parallel, settings, tags
@@ -32,6 +35,24 @@ class PlayerTrack:
     has_cover: bool = False
     folder: Path | None = None      # the folder it was added through (the list shows that folder as one row)
     problem: str = ''               # why it could not be played ('': nothing known to be wrong)
+
+    @cached_property
+    def find_text(self) -> str:
+        """What the Find box looks in: title, artist, album and file name, without accents or capitals."""
+        return folded('\n'.join((self.title, self.artist, self.album, self.path.name)))
+
+
+_ACCENTS = re.compile(r'[\u0300-\u036f]')     # what NFKD splits off a letter
+# Letters that are not a plain letter plus an accent, and the apostrophes and dashes nobody types
+_ALIKE = str.maketrans({'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'æ': 'ae', 'œ': 'oe', 'ı': 'i',
+                        '’': "'", '‘': "'", 'ʼ': "'", '“': '"', '”': '"', '–': '-', '—': '-'})
+
+
+def folded(text: str) -> str:
+    """The text for finding: "Beyoncé", "BEYONCE" and "beyonce" are the same."""
+    if text.isascii():
+        return text.lower()
+    return _ACCENTS.sub('', unicodedata.normalize('NFKD', text)).casefold().translate(_ALIKE)
 
 
 def load_track(path, cancel=None) -> PlayerTrack:

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
 
 from core import icons, media, motion, startlog, tags, theme
 from core.folders import folder_title, natural_key
+from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.toolkit import Context
 from core.widgets import EmptyHint, add_shortcut, button, label, page, set_icon, set_role, shortcut_text
@@ -32,6 +33,7 @@ from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
 from .eq_ui import EqPanel
+from .find import KEYS as FIND_KEYS, FindBox
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
@@ -168,9 +170,7 @@ class PlayerTab(QWidget):
         layout.setSpacing(12)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
-        top = QHBoxLayout(self.add_row)
-        top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(8)
+        top = FlowRow(self.add_row)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
         top.addWidget(self.add_files_button)
@@ -185,7 +185,7 @@ class PlayerTab(QWidget):
         self.more_button.setAccessibleName(texts.MORE)
         self.more_menu = QMenu(self)
         top.addWidget(self.more_button)
-        top.addStretch()
+        top.add_stretch()
         layout.addWidget(self.add_row)
 
         # now playing
@@ -330,6 +330,9 @@ class PlayerTab(QWidget):
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyHint(self.table, texts.EMPTY_HINT)
         layout.addWidget(self.table, 1)
+        self.finder = FindBox(self)
+        top.addWidget(self.finder)
+        add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
         self.list_menu = ListMenu(self)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
@@ -405,6 +408,8 @@ class PlayerTab(QWidget):
     def _fill_more_menu(self):
         menu, undos = self.more_menu, self.list_menu.undos
         menu.clear()
+        find = menu.addAction(f'{texts.FIND}\t{shortcut_text(FIND_KEYS)}')
+        find.triggered.connect(lambda: self.finder.open())
         undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
                               + f'\t{shortcut_text(UNDO_KEYS)}')
         undo.setEnabled(bool(undos))
@@ -566,11 +571,20 @@ class PlayerTab(QWidget):
         self._marked, self._marked_groups = self.queue.current, []     # the rows that had the marks are gone
         self._add_rows(self.queue.tracks)
         self._open_folders.intersection_update(group.folder for group in self._folder_rows)
-        for group in self._folder_rows:
-            group.setExpanded(group.folder in self._open_folders)
+        self.restore_open_folders()
+        self.finder.apply()
         self._mark_folders()
         self._update_buttons()
         self._look_ahead()
+
+    def folder_rows(self) -> list:
+        """Every folder row, each before the folder rows inside it."""
+        return list(self._folder_rows)
+
+    def restore_open_folders(self):
+        """The folder rows open and closed as the person left them."""
+        for group in self._folder_rows:
+            group.setExpanded(group.folder in self._open_folders)
 
     def _show_added(self, before, tracks):
         """Show songs just put in the queue (``before``: the list as it was). Songs that went in at the end get rows
@@ -600,6 +614,7 @@ class PlayerTab(QWidget):
         self._add_rows(tracks)
         for group in self._folder_rows[known:]:
             group.setExpanded(group.folder in self._open_folders)
+        self.finder.apply()
         self._mark_folders()
         self._update_buttons()
         self._look_ahead()
@@ -646,7 +661,7 @@ class PlayerTab(QWidget):
         return group
 
     def _folder_toggled(self, item):
-        if isinstance(item, GroupItem):
+        if isinstance(item, GroupItem) and not self.finder.finding:     # (finding opens folders by itself)
             (self._open_folders.add if item.isExpanded() else self._open_folders.discard)(item.folder)
 
     @staticmethod
@@ -724,8 +739,9 @@ class PlayerTab(QWidget):
         self._look_ahead()
 
     def selected_tracks(self) -> list:
-        """The selected songs in the order shown (a selected folder counts as all its songs)."""
-        return self.table.selected_payloads()
+        """The selected songs in the order shown (a selected folder counts as all its songs; while finding, only
+        those found)."""
+        return self.finder.shown(self.table.selected_payloads())
 
     def _selected_indexes(self) -> list[int]:
         """Positions in the queue of the selected songs."""
@@ -768,7 +784,7 @@ class PlayerTab(QWidget):
         """The song to select once ``gone`` are removed: the next one in the same folder row, else the one before
         there, else the next or the one before anywhere. None when no song is left."""
         doomed = {id(track) for track in gone}
-        songs = self.table.songs()
+        songs = [song for song in self.table.songs() if not song.isHidden()]
         last = max(i for i, song in enumerate(songs) if id(song.payload) in doomed)
         folder = songs[last].parent()
         after = [song for song in songs[last + 1:] if id(song.payload) not in doomed]
@@ -806,6 +822,7 @@ class PlayerTab(QWidget):
         self._marked_groups = [group for group in self._marked_groups if group.song_count]
         self._marked = self.queue.current
         self._open_folders.intersection_update(group.folder for group in self._folder_rows)
+        self.finder.apply()
         self._mark_folders()
         self._tail = self._find_tail()
         self._update_buttons()
@@ -1292,6 +1309,10 @@ class PlayerTab(QWidget):
             widget.style().polish(widget)
 
     # ----- the big "now playing" view -----
+    def set_list_view(self):
+        if self.big_view:
+            self.set_big_view(False)
+
     def toggle_big_view(self):
         self.set_big_view(not self.big_view)
 
