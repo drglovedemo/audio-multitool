@@ -182,6 +182,18 @@ def test_a_field_that_differs_can_be_removed_from_all_at_once(qtbot, tab, three)
 
 
 @pytest.mark.gui
+@pytest.mark.parametrize('action', ['revert', 'edit', 'undo'])
+def test_failed_goes_away_once_the_song_is_edited_or_reverted(qtbot, tab, three, action):
+    qtbot.keyClicks(tab.boxes['date'], 'abcd')
+    three[0].status = texts.STATUS_FAILED
+    three[1].status = texts.STATUS_SAVED
+    tab.refresh()
+    assert tab.model.groups()[0].failed == 1
+    {'revert': tab.revert_selected, 'edit': lambda: tab.genre_preset('Rock'), 'undo': tab.undo}[action]()
+    assert three[0].status == '' and three[1].status == texts.STATUS_SAVED and tab.model.groups()[0].failed == 0
+
+
+@pytest.mark.gui
 def test_saving_empties_undo(qtbot, tab, sources):
     tab.load([sources / 'tone.mp3', sources / 'tone.flac'])
     qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)

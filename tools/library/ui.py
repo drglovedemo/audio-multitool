@@ -1175,8 +1175,9 @@ class LibraryTab(QWidget):
         before = self.history.capture(tracks)
         order = list(self.model.tracks) if moved else None
         yield
-        self.history.record(what, before, group=group, moved=moved,
-                            order=(order, list(self.model.tracks)) if moved else None)
+        for track in self.history.record(what, before, group=group, moved=moved,
+                                         order=(order, list(self.model.tracks)) if moved else None):
+            track.edited()
         self.refresh()
 
     def undo(self):
@@ -1193,6 +1194,8 @@ class LibraryTab(QWidget):
         if step is None:
             self.status.setText(nothing)
             return
+        for track in step.tracks:
+            track.edited()
         if step.order is not None:
             place = {id(track): n for n, track in enumerate(step.order[side])}      # songs added since stay behind
             self.model.set_order(sorted(self.model.tracks, key=lambda t: place.get(id(t), len(place))))

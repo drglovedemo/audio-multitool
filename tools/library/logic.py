@@ -74,6 +74,12 @@ class Track:
         self.current = dict(self.original)
         self.cover = KEEP
         self.clear_all = False
+        self.edited()
+
+    def edited(self):
+        """The song is no longer as it was when a save failed: that word would only mislead."""
+        if self.status.startswith(texts.STATUS_FAILED):
+            self.status = ''
 
     def snapshot(self) -> 'Track':
         """An independent copy for a background job (the window keeps editing its own)."""
