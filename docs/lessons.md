@@ -52,8 +52,20 @@
 - **Never delete a `Job` (or its window) while its thread may still send signals** (v.8.9.0). `Job.state` becomes Done a moment
   before `changed` and `finished` are emitted. A script that deletes the job manager at once crashes every time; waiting for
   the thread first never does. `conftest.py` now waits for these threads before the windows go. The app itself has the
-  same moment only when it is closed while a job is just ending. This was **not** the whole cause of the Windows test run
-  that dies without a message on GitHub: that still happens, inside a test (`docs/tests.md`).
+  same moment only when it is closed while a job is just ending. This was **not** the cause of the Windows test run
+  that died without a message on GitHub: that was the next point.
+- **Never let Windows start a damaged `.exe`** (v.8.10.0). Given an `.exe` that is no Windows program (a cut-off download, a web
+  page, a test's stand-in file), `CreateProcess` takes it for a 16-bit program and reports that to Microsoft first
+  (`kernel32!Upload16BitUTCData`). That code is not safe on two threads: two such starts at the same moment, and Windows ends
+  the whole process with `0xC0000409`, no traceback, no message. Settings checks ffmpeg, ffprobe and yt-dlp at once, so
+  the app itself could vanish too. `core.proc` now looks at the file's "MZ"/"PE" marks and refuses it
+  (`is_damaged_exe`). `SetErrorMode` only stops the "Unsupported 16-Bit Application" box, not the crash. Start programs through
+  `core.proc`, never with `subprocess` directly.
+- **A silent end is a clue, not a mystery**: Python's faulthandler (always on in pytest) reports ordinary crashes, so silence means
+  a Windows "fail fast" (`0xC0000409`, also Qt's fatal messages under pytest-qt). Ask Windows for a crash dump and read it
+  with `cdb` (`tests.yml` does both on GitHub). GitHub shows every such code as "exit code 1", Git Bash as 127.
+- **Announce a job before starting it** (v.8.10.0): `Installs.start` started the job and then emitted `changed`. A job that
+  ended in between was never seen running, so Settings kept showing the old path (about 1 in 120 test runs).
 - **Python versions differ in start-up speed** (V7.15, owner's PC, fresh environments in the same folder): the source
   version opened its window ~0.25 s faster on 3.15 than on 3.14; that decided the pin (`.python-version`). Measure with
   `packager/check.py --times 5` before changing it.
