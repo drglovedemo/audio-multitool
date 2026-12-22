@@ -2,7 +2,7 @@
 import os, subprocess, sys, time, threading, collections
 seconds, workers, args = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3:]
 end, lock, codes = time.time() + seconds, threading.Lock(), collections.Counter()
-FLAGS = 0x04000000 if os.name == 'nt' else 0        # CREATE_DEFAULT_ERROR_MODE: Windows writes a crash dump
+FLAGS = 0
 os.makedirs('crash-out', exist_ok=True)
 def work(w):
     n = 0
