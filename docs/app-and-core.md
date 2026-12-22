@@ -611,6 +611,11 @@ jobs stay in the list (`removed` tells Activity). V4.1: a job keeps its last `KE
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,
   `song (1).flac`) no matter which finishes first: `with order.turn(i): ...`, `order.finish(i)`.
 
+### `core/links.py` (v.8.10.0)
+`find(text)` takes the web links out of pasted or dropped text (chats, Markdown, quotes, known sites without `https://`) and names
+the lines without one; `same(link)` is equal for links to the same thing (`youtu.be/X` and `watch?v=X`). Used by Download and
+by text dropped on the window.
+
 ### `core/media.py` (ffprobe, read-only)
 `MEDIA_EXTENSIONS`, `VIDEO_CONTAINERS` and `AUDIO_EXTENSIONS` (V5.1: media minus video containers; what "Open with" offers) and `collect(paths)` (files as given + media files inside folders,
 recursively, no duplicates, used by Convert, BPM & Key and Player). `folder_files(path, suffixes)` (v.8.6.1, used by
