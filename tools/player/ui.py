@@ -123,7 +123,6 @@ class PlayerTab(QWidget):
         self.mini = None                    # the mini player, built the first time it is opened (V7.55)
         self.state = 'stopped'
         self._failures = 0                  # songs in a row that could not be played
-        self._failed: dict[int, str] = {}   # id(song) -> why it could not be played
         self._folder_rows = []
         self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
         self._marked = None                 # the song whose row shows the play marks (see _mark_playing)
@@ -571,7 +570,7 @@ class PlayerTab(QWidget):
         if playing or not fresh:
             song.setIcon(TITLE, still_icon() if playing else QIcon())     # LevelDelegate makes the marks move
             song.setData(TITLE, LEVEL_ROLE, True if playing else None)
-        why = self._failed.get(id(track))
+        why = track.problem
         font = style['bold' if playing else 'font']
         for column in range(len(COLUMN_KEYS)):
             song.setFont(column, font)
@@ -653,7 +652,6 @@ class PlayerTab(QWidget):
     def clear_list(self):
         self._stop()
         self.queue.clear()
-        self._failed.clear()
         self._open_folders.clear()
         self._refill()
         self._show_now_playing(None)
@@ -675,7 +673,7 @@ class PlayerTab(QWidget):
         if self.audio is None:
             self.audio = self._create_output()
             self.audio.state_changed.connect(self._state_changed)
-            self.audio.position_changed.connect(self._position_changed)
+            self.audio.position_changed.connect(self._engine_position)
             self.audio.ended.connect(self._song_ended)
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
@@ -867,6 +865,14 @@ class PlayerTab(QWidget):
     def _output_note(self, text: str, warning: bool):
         self._say(text, error=warning)
 
+    def _engine_position(self, seconds: float):
+        """The engine says how far the song has got."""
+        track = self.queue.current
+        if track is not None and track.problem and seconds > 0:
+            track.problem = ''                  # it is being heard after all: no longer red
+            self._mark_playing()
+        self._position_changed(seconds)
+
     def _position_changed(self, seconds: float):
         if not self.seek_slider.isSliderDown():
             self.seek_slider.setValue(int(seconds * 1000))
@@ -892,7 +898,7 @@ class PlayerTab(QWidget):
         if track is None or not message.startswith(f'“{track.path.name}”'):
             return                              # the sound output or ffmpeg is the problem (skipping would not help),
                                                 # or an older song's error arriving just after Next was pressed
-        self._failed[id(track)] = message
+        track.problem = message
         self._failures += 1
         self._mark_playing()                    # its row turns red
         if self._failures >= len(self.queue) or self.queue.next() is None:

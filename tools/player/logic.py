@@ -31,6 +31,7 @@ class PlayerTrack:
     length: float | None = None     # seconds; None when the file does not say
     has_cover: bool = False
     folder: Path | None = None      # the folder it was added through (the list shows that folder as one row)
+    problem: str = ''               # why it could not be played ('': nothing known to be wrong)
 
 
 def load_track(path, cancel=None) -> PlayerTrack:
