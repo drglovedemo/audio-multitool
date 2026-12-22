@@ -367,6 +367,52 @@ def test_leftovers_next_to_the_app_are_swept_but_never_a_running_update(installe
     assert leftovers(parent) == sorted([young.name, kept.name]) and installed.folder.is_dir()
 
 
+def made_ready(installed) -> prepare.Prepared:
+    release = release_of()
+    return prepare.prepare(release, installed, web=FakeSource([], {release.url: APP_ZIP}), cancel=CancelToken())
+
+
+def test_an_update_made_ready_earlier_is_found_again(installed, no_start_check):
+    ready, lines = made_ready(installed), []
+    assert prepare.find_ready(release_of(), installed, log=lines.append) == ready
+    assert any('already downloaded and tested' in line for line in lines)
+    assert prepare.find_ready(release_of(), installed, busy=lambda: True) is None      # a finishing step is at work
+
+
+@pytest.mark.parametrize('change', ['contents', 'missing', 'extra', 'other version', 'other download', 'other app',
+                                    'no note', 'broken note', 'old', 'failed', 'started'])
+def test_a_prepared_update_that_is_not_exactly_the_tested_one_is_never_used(installed, no_start_check, change):
+    ready, release, copy = made_ready(installed), release_of(), installed
+    part = ready.new / '_internal' / 'base_library.zip'
+    if change == 'contents':
+        part.write_bytes(b'pants')                      # the same size
+    elif change == 'missing':
+        part.unlink()
+    elif change == 'extra':
+        (ready.new / 'extra.dll').write_bytes(b'')
+    elif change == 'other version':
+        release = release_of('99.6')
+    elif change == 'other download':
+        release = dataclasses.replace(release, sha256=sha(b'published again'))
+    elif change == 'other app':
+        copy = prepare.Copy(installed.folder.parent / 'Second copy', installed.program)
+    elif change == 'no note':
+        (ready.work / prepare.READY_FILE).unlink()
+    elif change == 'broken note':
+        (ready.work / prepare.READY_FILE).write_bytes(b'[1')
+    else:                                               # what a finishing step that moved folders leaves
+        (ready.work / change).mkdir()
+    assert prepare.find_ready(release, copy) is None
+
+
+def test_a_note_that_cannot_be_written_does_not_stop_the_update(installed, no_start_check, monkeypatch):
+    def refuse(folder, cancel=None):
+        raise PermissionError(13, 'Access is denied')
+    monkeypatch.setattr(prepare, 'fingerprint', refuse)
+    ready = made_ready(installed)
+    assert ready.new.is_dir() and not (ready.work / prepare.READY_FILE).exists()
+
+
 @pytest.mark.skipif(not system.IS_MAC, reason='ditto is the Mac\'s')
 def test_the_mac_zip_is_unpacked_with_its_links(tmp_path):
     app = tmp_path / 'made' / f'{prepare.NAME}.app'
@@ -472,6 +518,25 @@ def test_the_helper_changes_nothing_when_the_folder_is_in_use(tmp_path):
     assert started == ['started 1.0']                           # the old version is started again
 
 
+def test_what_an_earlier_try_left_does_not_answer_for_the_next_one(tmp_path, monkeypatch):
+    work = tmp_path / 'work'
+    work.mkdir()
+    plan = swap.Plan(pid=1, install=tmp_path / 'app', new=work / 'new', work=work, old_version='1', new_version='2',
+                     start=('app',))
+    (work / 'helper-started').write_bytes(b'1')
+    plan.marker.write_bytes(b'2')
+
+    class Refused:
+        returncode = 1
+
+        def poll(self):
+            return 1
+    monkeypatch.setattr(swap, 'launch', lambda plan, env=None: Refused())
+    with pytest.raises(prepare.UpdateFailed):           # before: "it runs", and the app closed for nothing
+        swap.start_helper(plan)
+    assert not plan.marker.exists()
+
+
 def test_a_new_copy_confirms_only_its_own_update(tmp_path):
     marker = tmp_path / 'started'
     (swap.state_folder() / swap.RUNNING).write_bytes(json.dumps({'from': '1.0', 'to': '2.0',
@@ -575,6 +640,22 @@ def test_the_quiet_check_asks_github_once_a_day_and_never_shows_its_problems(qtb
 
 
 @pytest.mark.gui
+def test_an_app_that_stays_open_checks_again_after_a_day(qtbot, isolated_settings, installed, github, monkeypatch):
+    monkeypatch.setattr(runner, 'QUIET_CHECK_MS', 0)
+    monkeypatch.setattr(runner, 'AGAIN_MS', 30)
+    isolated_settings.set(runner.CHECKED_KEY, time.time())
+    page = make_page(isolated_settings)
+    qtbot.addWidget(page)
+    page.updates.startup()
+    qtbot.wait(300)
+    assert github.asked == 0                                                    # not before a day has passed
+    isolated_settings.set(runner.CHECKED_KEY, time.time() - 25 * 3600)
+    qtbot.waitUntil(lambda: page.updates.state == runner.AVAILABLE, timeout=10000)
+    qtbot.wait(150)
+    assert github.asked == 1
+
+
+@pytest.mark.gui
 def test_a_release_found_earlier_shows_without_asking_again(qtbot, isolated_settings, installed, github):
     isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of(NEWER)))
     page = make_page(isolated_settings)
@@ -610,6 +691,62 @@ def test_update_runs_as_a_job_and_cancel_brings_update_back(qtbot, isolated_sett
     assert not box.restart_button.isHidden() and box.update_button.isHidden() and box.bar.isHidden()
     assert updates.note == texts.NOTE_READY.format(version=NEWER)
     assert leftovers(installed.folder.parent) == [updates.prepared.work.name]
+
+
+def next_start(qtbot, isolated_settings):
+    """Settings as the next start builds it, after its first quiet check."""
+    page = make_page(isolated_settings)
+    qtbot.addWidget(page)
+    page.updates.quiet_check()
+    qtbot.waitUntil(lambda: not [t for t in threading.enumerate() if t.name.startswith('update-')], timeout=10000)
+    qtbot.wait(50)
+    return page
+
+
+@pytest.mark.gui
+def test_an_update_left_for_later_is_still_ready_at_the_next_start(qtbot, isolated_settings, installed, github,
+                                                                  no_start_check):
+    ready = made_ready(installed)
+    long_ago = time.time() - 3600
+    os.utime(ready.work, (long_ago, long_ago))                  # old enough to be swept as a leftover
+    isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of()))
+    isolated_settings.set(runner.CHECKED_KEY, time.time())
+    questions = []
+    page = next_start(qtbot, isolated_settings)
+    page.updates.ready.connect(lambda: questions.append(True))
+    box, updates = page.updates_box, page.updates
+    assert updates.state == runner.READY and updates.prepared == ready and ready.new.is_dir()
+    assert not box.restart_button.isHidden() and box.update_button.isHidden()
+    assert updates.note == texts.NOTE_READY.format(version=NEWER) and not questions and github.asked == 0
+    box.check_button.click()                                    # still the newest: Restart now comes back
+    qtbot.waitUntil(lambda: updates.state == runner.READY, timeout=10000)
+    assert updates.prepared == ready and not box.restart_button.isHidden()
+
+
+@pytest.mark.gui
+def test_a_newer_version_replaces_the_one_that_was_ready(qtbot, isolated_settings, installed, monkeypatch,
+                                                         no_start_check):
+    made_ready(installed)
+    isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of()))
+    monkeypatch.setattr(prepare, 'source', lambda log=None: FakeSource([a_release('99.6')]))
+    updates = next_start(qtbot, isolated_settings).updates      # a day has passed: it asks GitHub too
+    qtbot.waitUntil(lambda: updates.state == runner.AVAILABLE, timeout=10000)
+    assert updates.release.version == '99.6' and updates.prepared is None
+
+
+@pytest.mark.gui
+def test_why_the_last_try_did_not_finish_stays_readable_next_to_restart_now(qtbot, isolated_settings, installed,
+                                                                            github, no_start_check):
+    made_ready(installed)
+    isolated_settings.set(runner.FOUND_KEY, dataclasses.asdict(release_of()))
+    isolated_settings.set(runner.CHECKED_KEY, time.time())
+    page = make_page(isolated_settings)
+    qtbot.addWidget(page)
+    (swap.state_folder() / swap.RESULT).write_bytes(f'in-use\n{__version__}\n{NEWER}\n\nC:/apps\n'.encode())
+    page.updates.after_update()
+    page.updates.quiet_check()
+    qtbot.waitUntil(lambda: page.updates.state == runner.READY, timeout=10000)
+    assert texts.RESULTS['in-use'] in page.updates_box.status.text() and not page.updates_box.restart_button.isHidden()
 
 
 @pytest.mark.gui

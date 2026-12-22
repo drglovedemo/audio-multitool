@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import threading
 import time
@@ -16,6 +17,8 @@ from pathlib import Path
 from . import system
 
 APP_NAME = 'Audio Multitool'
+SAVE_TRIES, SAVE_STEP_S = 3, 0.02       # a save tries this often at once (it runs on the window's thread: never long),
+RETRY_S, RETRY_STEP_S = 5.0, 0.25       # then goes on in the background for this long
 STATUS_BAR = 'status_bar'       # Settings → App → Status bar (redesign step 4); off: messages pop up in the corner
 
 DEFAULTS = {
@@ -61,6 +64,18 @@ def _same(old, new) -> bool:
         return False
 
 
+def _fits(standard, value) -> bool:
+    """Is ``value`` the kind of thing this setting holds? A number may be whole or not; a setting that is empty (None) as
+    standard takes anything."""
+    if standard is None:
+        return True
+    if isinstance(standard, bool) or isinstance(value, bool):
+        return isinstance(standard, bool) and isinstance(value, bool)
+    if isinstance(standard, (int, float)):
+        return isinstance(value, (int, float))
+    return isinstance(value, type(standard))
+
+
 def _merge(defaults, saved):
     result = copy.deepcopy(defaults)
     for key, value in saved.items():
@@ -79,12 +94,18 @@ class Settings:
         self._listeners = []
         self.problem: tuple[str, Path | None, str] | None = None   # set by load(), see there
         self._hold_saves = False
+        self._unsaved = False                       # the newest values are not in the file yet (save() failed)
+        self._save_error: OSError | None = None
+        self._told = False                          # save_failed was called and nothing could be saved since
+        self._retry: threading.Thread | None = None
+        self.save_failed = None                     # called with the error (on any thread) when saving keeps failing
         self.load()
 
     def load(self):
         """Read settings.json. A file that is damaged (not valid settings) is moved aside as
         ``settings.broken-<date>.json`` and the standard settings are used, so the next save does not destroy it;
-        ``problem`` then says what happened (the window shows it once). A file that cannot be read right now (in use,
+        ``problem`` then says what happened (the window shows it once), as it does for single values that cannot be
+        used (their standard values are used). A file that cannot be read right now (in use,
         no permission) is left as it is and is not written over during this run."""
         with self._lock:
             self.problem = None
@@ -106,7 +127,12 @@ class Settings:
                 self._data = copy.deepcopy(DEFAULTS)
                 self.problem = ('damaged', self._move_aside(), str(error))
                 return
-            self._data = _merge(DEFAULTS, saved)
+            # A value of the wrong kind (settings.json edited by hand, say) would stop the window from opening (v.8.10.0)
+            saved = {key: value for key, value in saved.items() if value is not None or DEFAULTS.get(key) is None}
+            wrong = [key for key, value in saved.items() if not _fits(DEFAULTS.get(key), value)]
+            self._data = _merge(DEFAULTS, {key: value for key, value in saved.items() if key not in wrong})
+            if wrong:
+                self.problem = ('values', None, ', '.join(wrong))
 
     def _move_aside(self) -> Path | None:
         """Keep a damaged settings file under a new name next to it; None if even that failed."""
@@ -125,13 +151,66 @@ class Settings:
         return None
 
     def save(self):
+        """Write settings.json. A file that is busy for a moment (a virus scanner, a backup) is not an error (v.8.10.0):
+        the values stay in use, a few quick tries follow, then more in the background, and only when those fail too is
+        ``save_failed`` told. The next change and closing the app (``flush``) try again."""
         with self._lock:
             if self._hold_saves:            # the saved file could not be read or kept: leave it alone
                 return
+            self._unsaved = True
+            for attempt in range(SAVE_TRIES):
+                if self._write():
+                    return
+                if attempt < SAVE_TRIES - 1:
+                    time.sleep(SAVE_STEP_S)
+            if self._retry is None:
+                self._retry = threading.Thread(target=self._keep_trying, name='save-settings', daemon=True)
+                self._retry.start()
+
+    def _write(self) -> bool:
+        """One try at writing the file; False when the system refuses. Call with the lock held."""
+        text = json.dumps(self._data, indent=2, ensure_ascii=False)
+        try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_suffix('.tmp')
-            temp.write_text(json.dumps(self._data, indent=2, ensure_ascii=False), 'utf-8')
+            temp.write_text(text, 'utf-8')
             os.replace(temp, self.path)
+        except OSError as error:
+            self._save_error = error
+            return False
+        self._unsaved = self._told = False
+        return True
+
+    def _keep_trying(self):
+        end = time.monotonic() + RETRY_S
+        while True:
+            time.sleep(RETRY_STEP_S)
+            with self._lock:
+                if not self._unsaved or self._write():
+                    self._retry = None
+                    return
+                if time.monotonic() < end:
+                    continue
+                self._retry = None
+                tell, self._told = not self._told, True
+                error = self._save_error
+            break
+        if tell:
+            if self.save_failed is not None:
+                self.save_failed(error)
+            else:
+                logging.getLogger(__name__).warning('The settings could not be saved: %s', error)
+
+    def flush(self, seconds: float = 1.0) -> bool:
+        """Closing the app: values that could not be saved yet get a last chance. False: they are lost."""
+        end = time.monotonic() + seconds
+        while True:
+            with self._lock:
+                if self._hold_saves or not self._unsaved or self._write():
+                    return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(RETRY_STEP_S / 5)
 
     def get(self, key, default=None):
         with self._lock:

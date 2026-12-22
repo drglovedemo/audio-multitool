@@ -85,6 +85,14 @@ By default this is `Music\Audio Multitool` (Windows) or `Music/Audio Multitool` 
 
 `Downloads` · `Videos` · `Albums` · `Artwork` · `Tagged` · `Converted` · `Apple Export` · `Spotify Export` · `Reports`
 
+## If something goes wrong
+
+**Activity → Log** (Ctrl+J, on a Mac ⌘J) shows what the app did, with times; **Copy** copies it and **Open file** opens the log
+file, which also has the earlier runs. The file is `activity.log` in `%APPDATA%\Audio Multitool` (Windows) or
+`~/Library/Application Support/Audio Multitool` (Mac). If the app cannot start at all, it says why and writes
+`start-error.log` in the same folder. These files hold the names and folders of your songs, stay on your computer and are never
+sent anywhere.
+
 ## Packaged app (no Python needed)
 
 GitHub builds a ready-to-run copy for Windows and for Macs with Apple silicon (M1 or newer) from every change. It needs
@@ -126,7 +134,8 @@ version is published there. Builds of unreleased changes: **Actions** → **Buil
 published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
-wrong, the old version is put back and the next start says why. Settings, installed programs, music and the output
+wrong, the old version is put back and the next start says why. If you choose **Later**, press **Restart now** in Settings →
+**Updates** whenever you like, also after closing and opening the app; nothing is downloaded twice. Settings, installed programs, music and the output
 folder are not touched. The app also checks quietly once a day, a few seconds after it starts, and then shows
 **Update available** in the bottom bar. It needs a folder it may change (the ones above are fine; Program Files or
 `/Applications` on a Mac account without admin rights are not): there it offers **Open the releases page** instead.

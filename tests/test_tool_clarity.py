@@ -119,6 +119,21 @@ def test_output_folder_checks(tmp_path):
     assert not new.exists()
 
 
+def test_output_folder_problems_are_in_the_apps_language(tmp_path, monkeypatch):
+    from core import language
+    afile = tmp_path / 'notes.txt'
+    afile.write_bytes(b'x')
+    try:
+        language.use(language.SPANISH)
+        assert safety.check_output_folder('')[1].startswith('Escribe una carpeta')
+        assert safety.check_output_folder('Music/Out')[1].startswith('Escribe la ruta completa')
+        assert safety.check_output_folder(str(afile))[1] == '“notes.txt” es un archivo, no una carpeta.'
+        monkeypatch.setattr(safety.os, 'access', lambda *a, **k: False)
+        assert safety.check_output_folder(str(tmp_path / 'New'))[1].startswith('Esta app no tiene permiso')
+    finally:
+        language.use(language.ENGLISH)
+
+
 def test_a_typed_folder_is_checked_and_the_change_explained(qtbot, window, isolated_settings, tmp_path):
     page = window.settings_page
     window.show_tool('settings')

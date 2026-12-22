@@ -628,6 +628,19 @@ class SettingsPage(QWidget):
         self.start_with_windows.setChecked(state != 'off')
         if state == 'moved':
             self.start_note.setText(texts.START_MOVED)
+        self._show_switched_off()
+
+    def _show_switched_off(self):
+        """Says so when Windows itself has the start switched off (Task Manager; v.8.10.0). Never changes that."""
+        try:
+            off = self.start_with_windows.isChecked() and autostart.switched_off_in_windows()
+        except OSError:
+            return                              # nothing to say: the list itself is read, and reported, separately
+        set_role(self.start_note, 'warning' if off else 'dim')
+        if off:
+            self.start_note.setText(texts.START_SWITCHED_OFF)
+        elif self.start_note.text() == texts.START_SWITCHED_OFF:
+            self.start_note.setText('')
 
     def set_start_with_windows(self, on: bool):
         try:
@@ -637,7 +650,8 @@ class SettingsPage(QWidget):
             self.start_note.setVisible(True)
             return
         self.start_note.setText('')
-        self.start_note.setVisible(False)
+        self._show_switched_off()
+        self.start_note.setVisible(bool(self.start_note.text()))
 
     def set_up_open_with(self):
         self.open_with_setup.setEnabled(False)
@@ -729,4 +743,6 @@ class SettingsPage(QWidget):
         super().showEvent(event)
         if not self._checked_once:
             self.check_programs()
+        self._show_switched_off()                  # it may have been changed in Task Manager meanwhile
+        self.start_note.setVisible(bool(self.start_note.text()))
         self.refresh()

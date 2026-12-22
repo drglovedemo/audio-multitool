@@ -580,6 +580,8 @@ class OutputGuard:
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled()
                 with self._swap_lock:
+                    if cancel is not None and cancel.cancelled:     # cancelled while another song had its turn
+                        raise Cancelled()
                     self._still_as_loaded(original, stamp)      # again: another save may have finished meanwhile
                     self._log_change({'id': change_id, 'kind': kind, 'step': 'started', 'path': str(original),
                                       'backup': str(backup), 'new_version': str(staged),
@@ -787,6 +789,24 @@ class OutputGuard:
             if isinstance(entry, dict):
                 found.append(entry)
         return found
+
+    def lost_originals(self) -> list[dict]:
+        """The owner's files that a stopped app left without a file in their place (v.8.10.0): a "started" line, nothing
+        about that file finished since, the file missing, and its new version still under the hidden name beside it. (With
+        the new version gone from there it was moved into place, and the owner moved the file later.) Files on a drive
+        that is not connected are left out: nothing can be said about them. Only reads."""
+        started = {}
+        for entry in self._change_lines():
+            path = entry.get('path')
+            if not isinstance(path, str):
+                continue
+            if entry.get('step') == 'started' and isinstance(entry.get('new_version'), str):
+                started[path] = entry
+            elif entry.get('step') in ('done', 'undone'):
+                started.pop(path, None)
+        return [entry for path, entry in started.items()
+                if os.path.isdir(os.path.dirname(path)) and not os.path.lexists(path)
+                and os.path.isfile(entry['new_version'])]
 
     def changes(self) -> list[dict]:
         """Every change to the owner's files, newest first. A replacement
@@ -1109,25 +1129,30 @@ def _newest_change(folder: Path) -> float:
 _guards: dict[str, OutputGuard] = {}
 
 
+def swap_running() -> bool:
+    """True while one of the owner's files is between "to the Recycle Bin" and "new version in place"
+    (``replace_original``): the app must not end now (v.8.10.0)."""
+    return any(guard._swap_lock.locked() for guard in list(_guards.values()))
+
+
 def check_output_folder(text: str) -> tuple[Path | None, str]:
     """A folder typed or chosen for Settings → Output folder: (the normalised folder, '') when it can be used, or
     (None, a plain reason) when not (UX-17). It does not have to exist yet (it is made when first used), but it must be a
     whole path, not a file, and somewhere this app may write."""
     text = (text or '').strip()
     if not text:
-        return None, 'Type a folder, or use Choose….'
+        return None, texts.FOLDER_EMPTY
     path = Path(os.path.expanduser(text))
     if not path.is_absolute():
-        return None, ('Type the whole path, starting with a drive letter such as C:\\' if os.name == 'nt'
-                      else 'Type the whole path, starting with / (or ~ for your home folder).')
+        return None, texts.FOLDER_NOT_WHOLE_WINDOWS if os.name == 'nt' else texts.FOLDER_NOT_WHOLE_MAC
     path = Path(os.path.normpath(str(path)))
     if path.exists() and not path.is_dir():
-        return None, f'“{path.name}” is a file, not a folder.'
+        return None, texts.FOLDER_IS_A_FILE.format(name=path.name)
     existing = path
     while not existing.exists() and existing.parent != existing:
         existing = existing.parent
     if not existing.is_dir() or not os.access(existing, os.W_OK):
-        return None, f'This app is not allowed to write in “{existing}”. Choose another folder.'
+        return None, texts.FOLDER_NOT_ALLOWED.format(folder=existing)
     return path, ''
 
 

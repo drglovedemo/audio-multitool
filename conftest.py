@@ -69,7 +69,7 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
-WINDOW_THREADS = ('job:', 'check-programs', 'sweep-temp-folders')     # threads that send signals to a window
+WINDOW_THREADS = ('job:', 'check-programs', 'sweep-temp-folders', 'save-settings')     # these send signals to a window
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)

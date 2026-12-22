@@ -5,7 +5,9 @@
 
 ## 5. How the app starts
 
-`run.pyw` → `app.main.main()`:
+`run.pyw` → `app.startfail.run(app.main.main)`: a start that fails (a missing package, a damaged copy) writes
+`start-error.log` next to settings.json and shows the system's own message box with the likely fix (v.8.10.0,
+`app/startfail.py`, Python's own modules only; no box in the start-up check or off-screen). `app.main.main()`:
 
 0. **V5.95 (docs/performance-audit.md P1):** `handover.send(files)` (files = existing paths on the command line), before anything
    else and **before Qt is imported**: Python's own Unix socket (Mac) or named pipe (Windows, `_winapi`) carrying the same
@@ -61,7 +63,8 @@
      `offer_setup()` themselves still answer at once (Settings installs, tests).
    - `QTimer.singleShot(1500, sweep_temp_folders)`: once the event loop runs (the window is up),
      a background thread deletes leftover `.multitool-*` temp folders (see `sweep_workspaces`) and
-     logs what it removed. `safety.set_log(sink.write)` sends the guard's notes to the log.
+     logs what it removed; then `lostsongs.find` looks for a song without a file in its place (`app/lostsongs.py`).
+     `safety.set_log(sink.write)` sends the guard's notes to the log.
 4. `install_excepthook(window)`: unexpected exceptions go to the log + bottom bar.
 4b. **V6.05 (docs/performance-audit.md P2): `window.warm_up()`** asks each tool page with a `warm_up()` to get ready for its first
    use (only the Player has one: it creates its sound engine). Called right away when files were on the command line (the
@@ -156,16 +159,32 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
     buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
-    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
-    tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
+    jobs with `ask_before_close=True` are running asks "cancel them and close?", then hides the window, calls each
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg) and `finish_work()`. Each step runs through `_anyway`: a failing one is logged and
+    the rest still happens (v.8.10.0), so the app never stays open with its window hidden.
+  - `finish_work()` (v.8.10.0): stops listening for other copies (a new start opens its own copy meanwhile), then
+    `JobManager.stop`: cancels every job and waits for the job threads, so a song that "Save to original" is just
+    replacing is never left between its old and new version. At most `CLOSE_WAIT_S` (15 s), or `SWAP_WAIT_S` (45 s; an
+    update's helper waits 60 s for the app) while `safety.swap_running()`. `app.main.leave` calls it again after the event
+    loop (sign-out or Cmd+Q with the window hidden in the tray closes no window) and ends the program with `os._exit` if a
+    job still hangs, because Python would wait for its pool threads for ever.
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
   A page with `sidebar_menu()` gets an arrow at the right of its sidebar button. The menu asks the
   page for its entries on every opening. Picking an entry switches to that page and runs the entry's action.
 - **`ToolError`**: page shown instead of a tool that failed to import or construct.
-- **`LogSink`**: thread-safe log; `write()` from any thread emits a signal shown in `LogView`.
-- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running.
+- **`LogSink`**: thread-safe log; `write()` from any thread goes into the log file (`core/applog.py`) and emits a signal
+  shown in `LogView`; `show()` only shows (jobs write their lines into the file themselves).
+- **`install_excepthook`**: uncaught exceptions → log + red bottom-bar message, app keeps running; errors in plain
+  background threads (`threading.excepthook`, v.8.10.0) → log.
+
+### `app/lostsongs.py` (v.8.10.0): a song the app was replacing when it was stopped
+- `OutputGuard.lost_originals()` lists the "started" lines of the list of changes with no end, whose file is missing while its
+  folder is there and the new version still has its hidden name. `find(guard)` (background thread, after the sweep) waits up
+  to `SETTLE_S` when one began just now: another copy of the app may still be closing. `show` opens a Details window with
+  the song's name, its folder and where both versions are (also written to the log), at every start until the song is back.
+  Hidden in the tray, it waits until the window is shown (`MainWindow.tell_lost_songs`). It never moves a file.
 
 ### `app/registry.py`
 - `discover()` → `list[LoadedTool(name, spec, error)]`. Scans `tools/` packages, imports
@@ -190,7 +209,8 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
   once too. `ACTIVITY_KEYS` (`Ctrl+J`, ⌘J on a Mac) opens and closes Activity in both modes.
 - **`ActivityDrawer`**: tabs with **`ActivityPanel`** (every job, newest first: title,
-  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log).
+  status, progress bar, Cancel) and **`LogView`** (`QPlainTextEdit#Log`, the technical log; each entry
+  starts with its time). v.8.10.0: while the Log tab is open the corner also has **Copy** and **Open file**.
 - `ActivityPanel.update_job` ignores rows whose Qt item was already deleted (a job finishing
   after its window closed). v.8.1.0: each row's Cancel sits in a holder widget (`cancel_button(job)` finds it), because the list
   re-shows row widgets whenever it lays out its rows: a Cancel hidden directly came back on finished jobs.
@@ -327,10 +347,15 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   must not end the app). `closeEvent` hides instead of closing only when `hides_on_close(event.spontaneous())`: the
   close button / Alt+F4 with the setting on; Quit from the tray (`quit_app`, sets `_quitting`) and system quits
   (Cmd+Q, sign-out: not spontaneous) really close, with the usual running-jobs question, then `QApplication.quit()`.
+  `quit_app()` returns False when the owner answered No (v.8.10.0): Restart now and the update's restart must go by that
+  answer, since a window in the tray is never visible. It comes forward first when a question is due (running jobs, or a
+  tool whose optional `has_unsaved()` says so).
 - **Start with Windows:** `autostart.turn_on()` writes one HKCU Run value, `"<.venv pythonw>" "<run.pyw>" --background`;
   `state()` is on/off/moved (another folder or Python). `main()` with `--background` calls `window.start_hidden()` and
   shows the window only if there is no tray. Tests never touch the real registry: conftest's `fake_run_registry`
-  replaces `autostart.default_registry` in every test. A hidden start while a copy already runs just brings that copy's
+  replaces `autostart.default_registry` in every test. When Windows itself has it switched off (Task Manager → Startup
+  apps: an odd first byte in `…\Explorer\StartupApproved\Run`), `switched_off_in_windows()` says so and the note by the
+  switch shows it; that value is only read, never written (v.8.10.0). A hidden start while a copy already runs just brings that copy's
   window forward (the normal hand-over); not expected at sign-in.
 - **Mini player (V7.55):** the menu also has the Player's mini player entry: `Tray` asks `window.mini_player_entry()`
   (text and toggle from the Player page, or None when the Player did not load), so `app/` never imports the Player.
@@ -457,7 +482,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/settings.py`
 - File: `%APPDATA%\Audio Multitool\settings.json` on Windows, `~/Library/Application Support/Audio
   Multitool/settings.json` on a Mac (`system.app_data_dir`; env `AUDIO_MULTITOOL_CONFIG` overrides;
-  tests use this). Missing/broken file → defaults.
+  tests use this). Missing/broken file → defaults; a single value of the wrong kind → that setting's default
+  (v.8.10.0, `problem` kind `values`).
 - `DEFAULTS`: `output_root` (`~/Music/Audio Multitool`), `tool_paths` {ffmpeg, ffprobe, yt-dlp},
   `parallel_files` (0), `parallel_downloads` (3), `cookies_browser` ('' = none; V3.2), `animations` (true; V5.2). Older
   settings files without a key simply get its default (`_merge`).
@@ -465,6 +491,9 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   `os.replace`), `section(name, defaults)` / `update_section(name, **values)` for a tool's own
   block (v.8.6.1: writes and notifies nothing when every value is already the same, compared as saved, so `True`
   and `1` differ), `on_change(listener)`.
+- Saving never raises for a file that is busy (v.8.10.0): the value stays in use and the listeners are told; 3 quick tries,
+  then a `save-settings` thread for `RETRY_S` (5 s), then `save_failed(error)` once (the window says so in the bottom bar).
+  The next change tries again, and closing calls `flush()`.
 - `current()`: cached singleton (re-created if the config path changes); `reset()` for tests.
 
 ### `core/safety.py`
@@ -554,10 +583,20 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   runs on non-daemon threads, so the app ends only when they are done. A program that starts meanwhile is ended by `attach`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
+### `core/applog.py` (v.8.10.0): the log on disk
+- `activity.log` next to settings.json: every log line with date and time; at 1 MB it becomes `activity.old.log`. Started
+  only by `app.main` (`start_log`), so tests and the command line write nothing. `write()` returns at once; a thread writes,
+  and a locked file is tried again later. `file()` flushes and gives the path (Open file); `stop()` ends it (`app.main.leave`).
+- `crash.log` beside it: `faulthandler`'s file (hard crashes); normally empty, its content is copied into the log at the
+  next start.
+
 ### `core/jobs.py`
 See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
-`cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
+`cancel_all()`, `clear_finished()`, `stop(seconds, longer, busy)` (closing: cancel, wait, start nothing new; the jobs'
+signals are off from then on, so no late answer opens a box). v.8.10.0: once every `finished` handler has run, a job's `fn`
+and `result` are dropped (read `job.result` in the handler, not later), and only the newest `KEPT_JOBS` (200) finished
+jobs stay in the list (`removed` tells Activity). V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
 
 ### `core/parallel.py`
@@ -794,6 +833,7 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 |---|---|
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
+| Log | `activity.log`, `activity.old.log` (1 MB each at most), `crash.log` and `start-error.log` (a start that failed) next to settings.json. They hold file names and folders and never leave the computer |
 | Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |

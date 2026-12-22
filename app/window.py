@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import icons, language, media, motion, programs, safety, settings, startlog, theme
+from core import applog, icons, language, media, motion, programs, safety, settings, startlog, theme
 from core.bus import Bus
 from core.errors import MultitoolError
 from core.jobs import JobManager
@@ -22,7 +22,7 @@ from core.toolkit import Context
 from core import texts as core_texts
 from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
 
-from . import focus, keys_window, launch, placement, registry, texts, titlebar, tray
+from . import focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -33,6 +33,8 @@ from .update import texts as update_texts
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
+CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
+SWAP_WAIT_S = 45                # this long while a song is being replaced (an update's helper waits 60 s for the app to close)
 SETTLED_MS = 700                # after the window is first shown: it has its real place on the screen (app/placement.py)
 BUILD_AFTER_SONG_MS = 3000      # a start with songs builds the other pages after the first sound, or after this long
 
@@ -49,10 +51,15 @@ def default_size() -> tuple[int, int]:
 
 
 class LogSink(QObject):
-    """Thread-safe log: any thread may call write(); lines are shown on the GUI thread."""
+    """Thread-safe log: any thread may call write(); lines go to the log file and are shown on the GUI thread."""
     line = Signal(str)
 
     def write(self, text: str):
+        applog.write(str(text))         # the file first: it also hears what comes after the window is gone
+        self.show(text)
+
+    def show(self, text: str):
+        """Only the Log tab: a job's lines (``Job.log`` writes them into the file itself)."""
         self.line.emit(str(text))
 
 
@@ -293,6 +300,8 @@ class NavMarker(QFrame):
 
 class MainWindow(QMainWindow):
     programs_checked = Signal(object)       # the start-up program check's answer: the missing programs (None: failed)
+    settings_not_saved = Signal(str)        # saving settings.json keeps failing (any thread): the reason
+    songs_lost = Signal(object)             # lostsongs.find()'s answer, when there is anything to say
     _sound_started = Signal()               # startlog's first sound (any thread): build the waiting pages
 
     def __init__(self, lazy: bool = False, first: str | None = None):
@@ -312,8 +321,10 @@ class MainWindow(QMainWindow):
         self.sink.line.connect(self.log_view.append_line)
         safety.set_log(self.sink.write)
         self.settings = settings.current()
+        self.settings_not_saved.connect(self.tell_settings_not_saved)
+        self.settings.save_failed = self._settings_failed
         self.bus = Bus()
-        self.jobs = JobManager(log=self.sink.write)
+        self.jobs = JobManager(log=self.sink.show)
         self.ctx = Context(settings=self.settings, jobs=self.jobs, bus=self.bus, log=self.sink.write,
                            guard=safety.current_guard)
         self.tool_widgets: dict[str, QWidget] = {}     # the pages built so far
@@ -326,6 +337,7 @@ class MainWindow(QMainWindow):
         self._warmed_up = False             # warm_up() done (V6.05)
         self.listener = None                # app.main's single.Incoming: it stops listening before Restart now
         self._language_when_shown = False   # a hidden start: ask for the language once the window shows (v.8.4.0)
+        self._lost_when_shown: list | None = None       # the same for songs that are not in their place (v.8.10.0)
 
         central = QWidget()
         page(central)
@@ -453,6 +465,7 @@ class MainWindow(QMainWindow):
         self.bottom_bar.note_clicked.connect(self.show_updates)
         self.show_update_note()
         QTimer.singleShot(1500, self.sweep_temp_folders)
+        self.songs_lost.connect(self.tell_lost_songs)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
         self.tray = None
         self._started_hidden = False
@@ -777,13 +790,15 @@ class MainWindow(QMainWindow):
         else:
             self.close()
 
-    def quit_app(self):
-        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs."""
+    def quit_app(self) -> bool:
+        """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs.
+        False: the owner chose to stay (a window hidden in the tray is never visible, so only this answer tells)."""
         self._quitting = True
         try:
-            if self.jobs.active():
+            unsaved = [getattr(widget, 'has_unsaved', None) for widget in self.tool_widgets.values()]
+            if self.jobs.active() or any(check() for check in unsaved if check is not None):
                 self.bring_forward()            # the question must be seen
-            self.close()
+            return self.close()
         finally:
             self._quitting = False
 
@@ -918,11 +933,25 @@ class MainWindow(QMainWindow):
             text = texts.SETTINGS_DAMAGED.format(name=kept.name)
         elif kind == 'damaged':
             text = texts.SETTINGS_DAMAGED_NOT_KEPT.format(name=self.settings.path.name)
+        elif kind == 'values':
+            text = texts.SETTINGS_WRONG_VALUES.format(names=detail)
+            self.settings.save()                # the file is right again: said once, not at every start
         else:
             text = texts.SETTINGS_UNREADABLE
         self.settings.problem = None
         self.bottom_bar.show_message(text, error=True)
         self.sink.write(f'{text} ({detail})')
+
+    def _settings_failed(self, error):          # on the settings' own thread
+        try:
+            self.settings_not_saved.emit(str(error))
+        except RuntimeError:                    # the window was closed meanwhile
+            pass
+
+    def tell_settings_not_saved(self, reason: str):
+        """Saving settings.json keeps failing (core.settings.save): said once, until a save works again."""
+        self.bottom_bar.show_message(texts.SETTINGS_NOT_SAVED, error=True)
+        self.sink.write(f'{texts.SETTINGS_NOT_SAVED} ({reason})')
 
     # ----- self-update (V7.45) -----
     def show_update_note(self):
@@ -953,8 +982,7 @@ class MainWindow(QMainWindow):
             updates.finish_failed(str(error))
             self.show_updates()
             return False
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app():
             updates.abort_finish(helper)
             return False
         self._quit_application()
@@ -1003,6 +1031,8 @@ class MainWindow(QMainWindow):
         if self._language_when_shown:
             self._language_when_shown = False
             QTimer.singleShot(SETUP_AFTER_SHOW_MS, self._offer_language)
+        if self._lost_when_shown:
+            QTimer.singleShot(SETUP_AFTER_SHOW_MS, lambda: self.tell_lost_songs(self._lost_when_shown))
 
     def _offer_language(self):
         if language.saved(self.settings) is None and self.isVisible():
@@ -1013,8 +1043,7 @@ class MainWindow(QMainWindow):
         """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
         jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
         after all, nothing happens."""
-        self.quit_app()
-        if self.isVisible():
+        if not self.quit_app():
             return False
         if self.listener is not None:
             self.listener.stop_listening()          # else the new copy would hand its start back to this one
@@ -1026,8 +1055,9 @@ class MainWindow(QMainWindow):
         return True
 
     def sweep_temp_folders(self):
-        """Delete temp folders a crash or force-quit left in the output folder, in the background
-        (the event loop runs this only once the window is up, so start-up stays fast)."""
+        """Delete temp folders a crash or force-quit left in the output folder, then look for a song it left without a
+        file in its place (``lostsongs``), in the background (the event loop runs this only once the window is up, so
+        start-up stays fast)."""
         guard, sink = safety.current_guard(), self.sink
 
         def write(text):
@@ -1041,12 +1071,33 @@ class MainWindow(QMainWindow):
                 removed = guard.sweep_workspaces()
             except Exception:
                 write('Clean-up of old temporary folders failed:\n' + traceback.format_exc())
-                return
+                removed = []
             if removed:
                 write(f'Removed {len(removed)} temporary folder(s) left behind by an earlier crash or '
                       'force-quit: ' + ', '.join(str(path.relative_to(guard.root)) for path in removed))
+            try:
+                lost = lostsongs.find(guard)
+            except Exception:
+                write('Looking for songs left without a file in their place failed:\n' + traceback.format_exc())
+                return
+            if lost:
+                try:
+                    self.songs_lost.emit(lost)
+                except RuntimeError:     # the window was closed meanwhile
+                    pass
 
         threading.Thread(target=work, name='sweep-temp-folders', daemon=True).start()
+
+    def tell_lost_songs(self, lost: list | None):
+        """Say which songs are not in their place and where both versions are; hidden in the tray, once it is shown."""
+        if not self.isVisible():
+            self._lost_when_shown = lost
+            return None
+        self._lost_when_shown = None
+        if not lost:
+            return None
+        self.sink.write(f'{lostsongs.summary(lost)}\n{lostsongs.details(lost)}')
+        return lostsongs.show(self, lost)
 
     def warm_up(self):
         """Let each tool get ready for its first use once the window is up (V6.05): a tool may have ``warm_up()``
@@ -1068,6 +1119,27 @@ class MainWindow(QMainWindow):
     def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
         return titlebar.native_event(self, kind, message)
 
+    def finish_work(self) -> bool:
+        """Closing for good (v.8.10.0): cancel the jobs and wait until they have ended, so a song that is just being
+        replaced ("Save to original") is never left between its old and its new version. Not for ever: a job that hangs
+        is given up after ``CLOSE_WAIT_S`` (``SWAP_WAIT_S`` while a song is being replaced). False: something still
+        runs. Another start of the app opens a copy of its own meanwhile instead of waiting for this one."""
+        if self.listener is not None:
+            self.listener.stop_listening()
+        ended = self.jobs.stop(CLOSE_WAIT_S, SWAP_WAIT_S, safety.swap_running)
+        if not self.settings.flush():
+            self.sink.write('The last changes to the settings could not be saved.')
+        return ended
+
+    def _anyway(self, step, *, otherwise=None):
+        """One step of closing. A step that fails is logged and the rest still happens: else the app would stay open with
+        its window hidden (v.8.10.0)."""
+        try:
+            return step()
+        except Exception:
+            self.sink.write('A step of closing the app failed:\n' + traceback.format_exc())
+            return otherwise
+
     def closeEvent(self, event):
         if self.hides_on_close(event.spontaneous()):
             event.ignore()
@@ -1075,7 +1147,7 @@ class MainWindow(QMainWindow):
             return
         for widget in self.tool_widgets.values():
             check = getattr(widget, 'can_close', None)
-            if check and not check():
+            if check and not self._anyway(check, otherwise=True):
                 event.ignore()
                 return
         active = [job for job in self.jobs.active() if job.ask_before_close]
@@ -1083,21 +1155,34 @@ class MainWindow(QMainWindow):
                                   texts.CLOSE_QUESTION.format(count=len(active))):
             event.ignore()
             return
-        self.jobs.cancel_all()
+        self.hide()                             # gone for the owner at once; what follows may take a moment
         for widget in self.tool_widgets.values():       # e.g. the Player stops its sound and ffmpeg
             stop = getattr(widget, 'shutdown', None)
             if stop:
-                stop()
+                self._anyway(stop)
+        tray_icon, self.tray = self.tray, None
+        if tray_icon is not None:
+            self._anyway(tray_icon.remove)
+        self._anyway(self.finish_work)
         event.accept()
-        if self.tray is not None:               # with a tray the app does not end by itself when its window closes
-            self.tray.remove()
-            self.tray = None
+        if tray_icon is not None:               # with a tray the app does not end by itself when its window closes
             QApplication.instance().quit()
 
 
 def install_excepthook(window: MainWindow):
-    """Unexpected errors in the window are logged instead of closing the app."""
+    """Unexpected errors in the window, and in plain background threads (v.8.10.0), are logged instead of closing the app
+    or getting lost."""
     def hook(kind, value, tb):
         window.sink.write(''.join(traceback.format_exception(kind, value, tb)))
         window.bottom_bar.show_message(texts.UNEXPECTED_ERROR.format(error=value), error=True)
     sys.excepthook = hook
+
+    def thread_hook(args):
+        if args.exc_type is SystemExit:
+            return
+        details = ''.join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback))
+        try:
+            window.sink.write(f'Unexpected error in the background ({args.thread.name if args.thread else "?"}):\n{details}')
+        except RuntimeError:                    # the window is gone; the log file has it
+            pass
+    threading.excepthook = thread_hook

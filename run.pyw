@@ -4,6 +4,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.main import main  # noqa: E402
+from app import startfail  # noqa: E402
 
-sys.exit(main())
+
+def start() -> int:
+    from app.main import main
+    return main()
+
+
+if __name__ == '__main__':
+    sys.exit(startfail.run(start))      # a start that fails says so (there is no console to show it)

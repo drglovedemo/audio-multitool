@@ -159,7 +159,8 @@ answer), also in the setup window.
 7.4 > 7.35). Intel Macs and Linux get no updates (there is no build for them).
 
 **The quiet check** (`runner.Updates.quiet_check`, 5 s after the window is up, on a thread): only when the last check
-(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). Problems only
+(`update_checked` in settings.json) is a day old or more (or in the future: the clock was turned back). While the app stays
+open (close to tray), it looks every `AGAIN_MS` (3 hours) whether a day has passed (v.8.10.0). Problems only
 go to Activity → Log. A newer release it finds is kept in settings.json (`update_found`), so the note and the Update
 button show at the next start without asking again. Never in the tests or the start-up check (both skip `main()`'s
 start-up steps).
@@ -177,6 +178,14 @@ start-up steps).
    `PYINSTALLER_RESET_ENVIRONMENT=1`). Its report must give the expected version, no failed part, no broken tool page.
 Failure or Cancel deletes the temporary folder. Success asks **Restart to finish the update?** (does not wait);
 **Later** keeps **Restart now** in the group.
+
+**Closed without Restart now (v.8.10.0):** only **Restart now** installs an update; closing the app does not. The
+prepared folder holds `ready.json` (the release, the app folder it is for, one fingerprint over every file). A few seconds after the
+next start `prepare.find_ready` looks for it on a thread: same version and checksum as the release found, same app
+folder, no `old`/`failed`/`started` in it (a finishing step got far), not one file changed. Then **Restart now** shows at
+once, without a question and without a second start-up test; otherwise the folder is swept and Update downloads again.
+A newer or withdrawn release found by the daily check puts the prepared one aside. Installing silently at an ordinary
+close was left out on purpose: nobody would be there to see a version that does not start.
 
 **Restart now** (`MainWindow.restart_for_update`, `swap.py`): writes `update-running.json` next to settings.json and
 starts the helper detached (Windows: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File finish-update.ps1`, no

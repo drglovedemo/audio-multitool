@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from app import autostart, titlebar, tray
+from app import autostart, texts, titlebar, tray
 from app.settings_page import SettingsPage
 from app.window import MainWindow
 
@@ -37,6 +37,27 @@ def test_settings_switch_changes_the_start_up_list(qtbot, fake_run_registry):
     assert autostart.state() == 'on'
     page.start_with_windows.setChecked(False)
     assert autostart.state() == 'off'
+
+
+def test_a_start_switched_off_in_task_manager_is_said_and_left_alone(qtbot, fake_run_registry):
+    autostart.turn_on()
+    where, off, on = (autostart.APPROVED_KEY, autostart.NAME), b'\x03' + bytes(11), b'\x02' + bytes(11)
+    assert not autostart.switched_off_in_windows()              # Windows notes nothing until it was switched once
+    fake_run_registry.values[where] = off
+    window = MainWindow()
+    qtbot.addWidget(window)
+    page = window.findChild(SettingsPage)
+    note = page.start_note
+    assert page.start_with_windows.isChecked() and note.text() == texts.START_SWITCHED_OFF and not note.isHidden()
+    page.start_with_windows.setChecked(False)
+    assert note.isHidden()
+    page.start_with_windows.setChecked(True)                    # still switched off in Windows, so still said
+    assert note.text() == texts.START_SWITCHED_OFF and not note.isHidden()
+    assert fake_run_registry.values[where] == off               # the user's choice in Windows is never changed
+    fake_run_registry.values[where] = on                        # switched on again there
+    window.show()
+    window.tabs.setCurrentWidget(page)
+    assert page.isVisible() and note.text() == '' and note.isHidden()
 
 
 # ----- tray -----

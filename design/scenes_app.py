@@ -124,6 +124,21 @@ def settings_missing(window, temp):
     page.scroll.ensureWidgetVisible(page.program_rows['deno'], 0, 40)
 
 
+def settings_start(window, temp):
+    """Start with Windows on, but switched off in Task Manager (v.8.10.0). Nothing is read or written for it."""
+    from app import texts
+    from core.widgets import set_role
+    page = _settings(window, ALL_FOUND)
+    page.start_with_windows.blockSignals(True)          # only the look: the real start-up list is not touched
+    page.start_with_windows.setChecked(True)
+    page.start_with_windows.blockSignals(False)
+    page.start_note.setText(texts.START_SWITCHED_OFF)
+    set_role(page.start_note, 'warning')
+    page.start_note.setVisible(True)
+    _settle()
+    page.scroll.ensureWidgetVisible(page.start_note, 0, 80)
+
+
 def settings_programs(window, temp):
     """The app's own copies (v.8.10.0): an old yt-dlp with Update, a deno that does not start with Reinstall."""
     from core import programs
@@ -408,6 +423,20 @@ def title_bar(window, temp):
     return Shot()
 
 
+def lost_song(window, temp):
+    """What is said when the app was stopped while replacing a song (app/lostsongs.py)."""
+    from app import lostsongs
+    from core.details import DetailsDialog
+    _reset(window)
+    lost = [{'path': r'C:\Music\Khruangbin\Maria También.mp3', 'new_version': r'C:\Music\Khruangbin\.multitool-8316e076.mp3',
+             'backup': None}]
+    real, DetailsDialog.open = DetailsDialog.open, lambda dialog: _hidden(dialog).show()
+    try:
+        return lostsongs.show(window, lost)
+    finally:
+        DetailsDialog.open = real
+
+
 def shortcuts(window, temp):
     """The list of keyboard shortcuts (F1, v.8.10.0), built hidden and photographed."""
     from app import keys_window
@@ -420,6 +449,7 @@ SCENES = {
     'app-settings-top': settings_top,
     'app-settings-folded': settings_folded,
     'app-settings-missing': settings_missing,
+    'app-settings-start': settings_start,
     'app-settings-advanced': settings_advanced,
     'app-update-running': update_running,
     'app-restart-question': restart_question,
@@ -437,6 +467,7 @@ SCENES = {
     'app-setup-all-found': setup_all_found,
     'app-tool-error': tool_error,
     'app-title-bar': title_bar,
+    'app-lost-song': lost_song,
     'app-settings-programs': settings_programs,
     'app-shortcuts': shortcuts,
 }
