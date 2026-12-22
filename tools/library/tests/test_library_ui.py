@@ -376,6 +376,23 @@ def test_an_added_folder_is_one_closed_row_that_opens_to_its_tracks(qtbot, tab, 
     assert '3 tracks' in tab.counts.text()
 
 
+def test_adding_a_folder_again_after_saving_does_not_bring_the_old_files_back(qtbot, tab, sources):
+    """v.8.10.0: a saved row stands for its copy in Tagged and for the file it came from."""
+    folder = make_album(sources / 'New', [('a.mp3', sources / 'tone.mp3'), ('b.flac', sources / 'tone.flac')])
+    load(qtbot, tab, [folder])
+    for track in tab.model.tracks:
+        track.current['title'] = 'Clean'
+    tab.save(tab.model.tracks)
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    shutil.copy(sources / 'tone.ogg', folder / 'c.ogg')            # a new download in the same folder
+    load(qtbot, tab, [folder])
+    assert [t.path.name for t in tab.model.tracks] == ['a.mp3', 'b.flac', 'c.ogg']
+    assert '2 already in the list' in tab.status.text()
+    tab.accept_files([str(folder / 'b.flac')])                     # Edit tags in the Player, with the old file playing
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=20000)
+    assert tab.selected() == [tab.model.tracks[1]] and tab.model.tracks[1].current['title'] == 'Clean'
+
+
 def test_choosing_a_folder_chooses_all_its_tracks_and_edits_reach_them(qtbot, tab, sources):
     folder = make_album(sources / 'Album One', [('x.mp3', sources / 'tone.mp3'), ('y.flac', sources / 'tone.flac')])
     load(qtbot, tab, [folder, sources / 'tone.m4a'])

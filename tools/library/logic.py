@@ -49,6 +49,12 @@ class Track:
     cover: object = KEEP             # pending cover change: KEEP, None (remove) or image bytes
     clear_all: bool = False          # pending "Clear All Metadata"
     status: str = ''
+    source: Path | None = None       # the file that was added; ``path`` moves to the copy in Tagged once it is saved
+
+    @property
+    def places(self) -> tuple[Path, ...]:
+        """Every file this row stands for: the one added and, once saved, its copy in Tagged."""
+        return (self.path,) if self.source in (None, self.path) else (self.path, self.source)
 
     @property
     def changed(self) -> bool:
@@ -78,7 +84,7 @@ def load_track(path) -> Track:
     info = tags.read_tags(path)
     return Track(path=Path(path), format=info.format, kind=info.kind, can_explicit=info.can_explicit,
                  original=dict(info.fields), current=dict(info.fields), cover_count=info.cover_count,
-                 duration=info.duration)
+                 duration=info.duration, source=Path(path))
 
 
 def collect(paths, *, folder_of: dict[Path, Path] | None = None) -> tuple[list[Path], list[str], bool]:

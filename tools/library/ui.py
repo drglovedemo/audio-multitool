@@ -1021,7 +1021,7 @@ class LibraryTab(QWidget):
             note = busy_note(texts.TOOL_NAME)
             self.status.setText(note)
             return note
-        known = {str(t.path).casefold() for t in self.model.tracks}
+        known = {str(place).casefold() for t in self.model.tracks for place in t.places}
 
         def work(job):
             folder_of = {}
@@ -1074,7 +1074,8 @@ class LibraryTab(QWidget):
 
     def select_paths(self, wanted: set[str]):
         """Select (and scroll to) the tracks at these paths (normalised with normcase + realpath), new or not."""
-        found = [t for t in self.model.tracks if os.path.normcase(os.path.realpath(t.path)) in wanted]
+        found = [t for t in self.model.tracks
+                 if any(os.path.normcase(os.path.realpath(place)) in wanted for place in t.places)]
         if not found:
             return
         for track in found:                         # a song inside a closed folder row: open the row
