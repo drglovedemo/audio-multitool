@@ -47,7 +47,8 @@ ANALYZE = 'Analizar'
 ANALYZE_SELECTED = Plural('Analizar {count} canción seleccionada', 'Analizar {count} canciones seleccionadas')
 ANALYZE_COUNT = Plural('Analizar {count} canción', 'Analizar {count} canciones')
 ANALYZE_TIP = ('Analiza las canciones seleccionadas, o todas las que aún no tienen resultado.\n'
-               'Las canciones que agregas se analizan automáticamente.')
+               'Las canciones que agregas se analizan automáticamente. Los resultados se recuerdan: selecciona '
+               'canciones para analizarlas otra vez.')
 PLAY_MENU = 'Reproducir'
 ADD_TO_QUEUE = 'Agregar a la cola'
 
@@ -74,6 +75,12 @@ JOB_ANALYZE = Plural('Buscar el BPM y la tonalidad de {count} canción', 'Buscar
 ANALYZING = Plural('Analizando {count} canción…', 'Analizando {count} canciones…')
 STOPPED = 'El análisis se detuvo. Presiona Analizar para terminar las canciones que faltan.'
 ANALYZED = Plural('Se analizó {count} canción.', 'Se analizaron {count} canciones.')
+ANALYZED_KNOWN = Plural(' {count} ya se conocía de antes.', ' {count} ya se conocían de antes.')
+ALL_KNOWN = Plural('Esta canción ya se había analizado; se muestra su resultado. Selecciónala y presiona Analizar para '
+                   'repetirla.',
+                   'Estas {count} canciones ya se habían analizado; se muestran sus resultados. Selecciona canciones y '
+                   'presiona Analizar para repetirlas.')
+NOT_REMEMBERED = 'Los resultados se muestran, pero no se pudieron recordar para la próxima vez: {reason}'
 ANALYZED_FAILED = ' {count} no se pudieron leer; mira Notas.'
 
 # ----- the Details window and the results -----

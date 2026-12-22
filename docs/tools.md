@@ -360,6 +360,14 @@ range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), 
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
 
+**`memory.py` (v.8.10.0, no Qt):** results are remembered in `bpm-key-results.json` next to settings.json, per full path
+with the file's size and change time, so a known song shows its result at once ("Analyzed 4 songs. 96 were known from
+before."). `memory.analyze_many` looks songs up, analyzes the rest and saves, all on the job's thread; selecting songs and
+pressing Analyze (`again=True`) really analyzes them. Up to 20,000 songs (longest ago out first); failed and cancelled songs
+are not kept; a damaged file is ignored and replaced. **Raise `ANALYSIS_VERSION` whenever `dsp.py` or `logic.py` would give
+other results**, so old ones are forgotten. When the app itself changes a song's file (tags), call `Remembered.add` with
+the new `stamp`, then `save`. The command line does not use it.
+
 **Scope (V4.8, UX-16):** the empty list says "Add songs to analyze them automatically". The main button says what it will do:
 **Analyze selected (N)** or **Analyze remaining (N)** (songs without a result), greyed out when there is nothing to do. **Copy
 results (N)** / **Save as CSV (N)** count the results they hold, and a dim line above the buttons (`logic.scope_note`) says what

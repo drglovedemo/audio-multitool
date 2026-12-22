@@ -96,6 +96,29 @@ def test_analyze_again_remove_and_clear(qtbot, tab, songs):
     assert tab.table.topLevelItemCount() == 0 and not tab.copy_button.isEnabled()
 
 
+def test_songs_known_from_before_show_their_result_at_once(qtbot, tab, songs, monkeypatch):
+    """PRODUCT-10: after Clear (or a restart) the same songs are not analyzed again, unless they are selected."""
+    tab.accept_files([songs / 'a.wav'])
+    wait(qtbot, tab)
+    done = []
+    real = logic.analyze
+    monkeypatch.setattr(logic, 'analyze', lambda path, **k: done.append(path.name) or real(path, **k))
+    tab.clear_list()
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    assert done == ['b.wav'] and column(tab, ui.BPM) == ['128', '110']
+    assert tab.status.text() == 'Analyzed 1 song. 1 was known from before.'
+    tab.clear_list()
+    tab.accept_files([songs])
+    wait(qtbot, tab)
+    assert done == ['b.wav'] and column(tab, ui.CAMELOT) == ['8A', '12B']
+    assert tab.status.text().startswith('These 2 songs were analyzed before')
+    tab.table.setCurrentItem(tab.table.songs()[0])
+    tab.start()
+    wait(qtbot, tab)
+    assert done == ['b.wav', 'a.wav'] and tab.status.text() == 'Analyzed 1 song.'
+
+
 def test_play_sends_the_selected_songs_to_the_player(qtbot, tab, songs):
     tab.accept_files([songs / 'b.wav', songs / 'a.wav'])
     wait(qtbot, tab)

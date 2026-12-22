@@ -53,7 +53,7 @@ ANALYZE = 'Analyze'
 ANALYZE_SELECTED = Plural('Analyze {count} selected song', 'Analyze {count} selected songs')
 ANALYZE_COUNT = Plural('Analyze {count} song', 'Analyze {count} songs')
 ANALYZE_TIP = ('Analyzes the selected songs, or every song that has no result yet.\n'
-               'Songs you add are analyzed automatically.')
+               'Songs you add are analyzed automatically. Results are remembered: select songs to analyze them again.')
 PLAY_MENU = 'Play'
 ADD_TO_QUEUE = 'Add to queue'
 
@@ -80,6 +80,11 @@ JOB_ANALYZE = Plural('Find BPM and key of {count} song', 'Find BPM and key of {c
 ANALYZING = Plural('Analyzing {count} song…', 'Analyzing {count} songs…')
 STOPPED = 'Analysis stopped. Click Analyze to finish the remaining songs.'
 ANALYZED = Plural('Analyzed {count} song.', 'Analyzed {count} songs.')
+ANALYZED_KNOWN = Plural(' {count} was known from before.', ' {count} were known from before.')
+ALL_KNOWN = Plural('This song was analyzed before; its result is shown again. Select it and click Analyze to redo it.',
+                   'These {count} songs were analyzed before; their results are shown again. Select songs and click '
+                   'Analyze to redo them.')
+NOT_REMEMBERED = 'The results are shown but could not be remembered for next time: {reason}'
 ANALYZED_FAILED = ' {count} could not be read — see Notes.'
 
 # ----- the Details window and the results -----

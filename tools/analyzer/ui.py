@@ -20,7 +20,7 @@ from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
-from . import logic, texts
+from . import logic, memory, texts
 
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
 FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMN_KEYS))
@@ -67,6 +67,7 @@ class CamelotDelegate(TagDelegate):
 
 class _Relay(QObject):
     result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
+    known = Signal(object)              # {entry id: Result}: songs analyzed before
 
 
 class _Entry:
@@ -90,6 +91,7 @@ class AnalyzerTab(QWidget):
         self._failure = ''
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
+        self.relay.known.connect(self._show_known)
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
@@ -246,10 +248,10 @@ class AnalyzerTab(QWidget):
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)
-        for song in self.table.songs():
-            entry_id = song.payload.id
-            if ids is None or entry_id in ids:
-                self._fill_row(song, entry_id)
+        for entry_id in self.entries if ids is None else ids:
+            entry = self.entries.get(entry_id)
+            if entry is not None:
+                self._fill_row(self.table.song_for(entry), entry_id)
         self.table.setSortingEnabled(True)
 
     def _range_changed(self, *_):
@@ -329,13 +331,18 @@ class AnalyzerTab(QWidget):
 
     # ----- analyzing -----
     def start(self):
-        ids = self._selected_ids() or [i for i, e in self.entries.items() if e.result is None]
+        selected = self._selected_ids()
+        ids = selected or [i for i, e in self.entries.items() if e.result is None]
         if not ids:
             self.status.setText(texts.ALL_HAVE_RESULT)
             return
-        self.analyze(ids)
+        if selected:
+            self.analyze(ids, again=True)       # chosen on purpose: really analyzed, also when the result is known
+        else:
+            self.analyze(ids)
 
-    def analyze(self, ids: list[int]):
+    def analyze(self, ids: list[int], again: bool = False):
+        """Find the results of these songs: remembered from before (PRODUCT-10; not with ``again``) or analyzed now."""
         if self._busy or not ids:
             return
         paths = [self.entries[i].path for i in ids]
@@ -348,8 +355,11 @@ class AnalyzerTab(QWidget):
         self._refresh_rows(self._queued)
 
         def work(job):
-            logic.check_ready()
             done = []
+
+            def known(results):
+                relay.known.emit({ids[index]: result for index, result in results.items()})
+                done.extend(results)
 
             def finished(index, outcome):
                 relay.result.emit(ids[index], outcome)
@@ -357,14 +367,23 @@ class AnalyzerTab(QWidget):
                 job.report(len(done) / len(paths) * 100,
                            texts.JOB_PROGRESS.format(done=len(done), total=len(paths), name=paths[index].name))
 
-            outcomes = logic.analyze_many(paths, cancel=job.token, on_result=finished)
-            return sum(1 for o in outcomes if isinstance(o, logic.Result))
+            return memory.analyze_many(paths, again=again, cancel=job.token, on_known=known, on_result=finished,
+                                       on_problem=lambda error: job.log(texts.NOT_REMEMBERED.format(reason=error)))
 
         self.job = self.ctx.jobs.submit(texts.JOB_ANALYZE.format(count=len(paths)), 'BPM & Key', work,
-                                        on_done=lambda count: self._analyzed(count, len(paths)),
+                                        on_done=lambda counts: self._analyzed(counts, len(paths)),
                                         on_failed=self._failed)
         self._set_busy(True)
         self.status.setText(texts.ANALYZING.format(count=len(paths)))
+
+    def _show_known(self, results: dict):
+        """Every remembered result at once (one by one, thousands of them would keep the window busy)."""
+        for entry_id, result in results.items():
+            if entry_id in self.entries:
+                self.entries[entry_id].result = result
+        self._queued -= results.keys()
+        self._refresh_rows(results)
+        self._set_enabled()
 
     def _show_result(self, entry_id, outcome):
         entry = self.entries.get(entry_id)
@@ -378,15 +397,20 @@ class AnalyzerTab(QWidget):
         self._refresh_rows({entry_id})
         self._set_enabled()
 
-    def _analyzed(self, count, total):
+    def _analyzed(self, counts, total):
         self._set_busy(False)
         queued, self._queued = self._queued, set()
         self._refresh_rows(queued)
-        if count is None:
+        if counts is None:
             self.status.setText(self._failure or texts.STOPPED)
             return
-        failed = total - count
+        count, known = counts
+        failed = total - count - known
+        if known == total:
+            self.status.setText(texts.ALL_KNOWN.format(count=known))
+            return
         self.status.setText(texts.ANALYZED.format(count=count)
+                           + (texts.ANALYZED_KNOWN.format(count=known) if known else '')
                            + (texts.ANALYZED_FAILED.format(count=failed) if failed else ''))
 
     def _failed(self, message):
