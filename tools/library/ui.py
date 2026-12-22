@@ -33,6 +33,7 @@ from . import logic, recovery, texts
 from .export_ui import ExportChoice, ExportDialog
 from .find import FindBar, matches
 from .history import History
+from .narrow import OneLine
 from .recovery import RecoveryFile, entry_of
 from .tidy_ui import TidyDialog
 
@@ -61,6 +62,12 @@ NUMBER_WIDTH = 72           # px: Track, Disc and Year are small boxes (style ti
 SMALL_FIELDS = ('track', 'disc', 'date', 'bpm', 'key')
 KEEP_EDITS_MS = 2000        # at most this long after an edit it is in the recovery file
 COVER_SIZE = 128            # px: the cover picture beside the fields
+LIST_HEIGHT = 128           # px: the list keeps room for a few rows; below that the page scrolls (UX-11)
+SMALL_COVER = 72            # px: the same on a low page, so that the fields fit under the list
+LOW_PAGE = 660              # px: below this height the page is low (the smallest window's page is 572)
+NARROW_PAGE = 860           # px: below this width the page is narrow (the smallest window's page is 749)
+NARROW_COVER_TEXT = 112     # px: the words under the cover there, about as wide as its buttons
+PAGE_MARGIN = 28            # px: left and right of everything on the page
 QUICK_COVER = 300 * 1024    # bytes: a new cover up to this size is shown at once, a larger one is read on a helper thread
 
 
@@ -463,7 +470,6 @@ class TrackView(QTreeView):
     """The list of tracks. In reorder mode, tracks can be dragged (or moved with Alt+Up/Down) inside their folder."""
     move_requested = Signal(int)          # place (in the model's ``tracks``) the selected tracks should land before
 
-
     def __init__(self):
         super().__init__()
         self.reorder = False
@@ -529,6 +535,11 @@ class TrackView(QTreeView):
 
     def _folders(self) -> list[Group]:
         return [node for node in self.model().rows() if isinstance(node, Group)]
+
+    def sizeHint(self):             # noqa: N802 (Qt's name)
+        """The list asks for its smallest height (it takes all that is left over): on a low page Qt's own 192 px would
+        push the fields out of sight."""
+        return QSize(super().sizeHint().width(), LIST_HEIGHT)
 
     def open_folders(self):
         """Every folder that has a row: what was found is in sight."""
@@ -782,6 +793,7 @@ class LibraryTab(QWidget):
         self._cover_relay = _CoverRelay()
         self._cover_relay.ready.connect(self._cover_ready)
         self._busy = False
+        self._low = self._narrow = None     # a low page has a small cover, a narrow one small gaps (``_fit_page``)
         self.loading = False          # True while the editor is filled from the selection
         self.snapshot: dict[int, dict] = {}
         self.mixed: set[str] = set()  # the fields whose selected songs have different values
@@ -807,7 +819,7 @@ class LibraryTab(QWidget):
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll, 1)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(PAGE_MARGIN, 8, PAGE_MARGIN, 16)
         layout.setSpacing(12)
 
         # ----- top bar (the same on every list page): Add normal, a short line, Remove/Clear quiet, then the page's own
@@ -839,6 +851,8 @@ class LibraryTab(QWidget):
             icon='columns')
         top.addWidget(self.columns_button)
         layout.addLayout(bar)
+        self.toolbar_line = OneLine(top, content, 2 * PAGE_MARGIN, [
+            {self.sort_button: '', self.reorder_button: '', self.columns_button: ''}])
 
         # ----- after a crash: the edits that were not saved -----
         self.recovery_strip = QFrame()
@@ -873,7 +887,7 @@ class LibraryTab(QWidget):
         # ----- table -----
         self.model = TrackModel()
         self.view.setAccessibleName(texts.TRACKS_NAME)
-        self.view.setMinimumHeight(150)         # a few rows; below that the page scrolls (UX-11)
+        self.view.setMinimumHeight(LIST_HEIGHT)
         self.view.setModel(self.model)
         style_table(self.view)
         self.view.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -952,9 +966,10 @@ class LibraryTab(QWidget):
                        self.clear_meta_button):
             head.addWidget(widget)
         editor_box.addLayout(head)
+        self.head_line = OneLine(head, content, 2 * PAGE_MARGIN, [
+            {self.number_button: '', self.revert_button: '', self.clear_meta_button: ''}])
 
-        editor_layout = QHBoxLayout()
-        editor_layout.setSpacing(24)
+        editor_layout = self.editor_layout = QHBoxLayout()
         editor_box.addLayout(editor_layout)
         grid = self.editor_grid = QGridLayout()
         grid.setHorizontalSpacing(8)
@@ -1024,10 +1039,10 @@ class LibraryTab(QWidget):
             field.setMinimumWidth(max(field.minimumSizeHint().width(), 90))
             field.setSizePolicy(QSizePolicy.Policy.Ignored, field.sizePolicy().verticalPolicy())
         names = [name for name, _field in self.editor_cells]
-        for col in (0, 3):                       # the names of a column: right-aligned, at least LABEL_WIDTH wide
-            grid.setColumnMinimumWidth(col, max([LABEL_WIDTH] + [n.sizeHint().width() + n.fontMetrics()
-                                                 .horizontalAdvance(EDITED_MARK) for n in names[col // 3::2]]))
-        grid.setColumnMinimumWidth(2, 16)        # the gap between the two columns (24 with the spacing)
+        # The names of a column: right-aligned, as wide as the widest with its mark, and at least LABEL_WIDTH where there
+        # is room (``_fit_page``, which also sets the gaps).
+        self._name_widths = {col: max(n.sizeHint().width() + n.fontMetrics().horizontalAdvance(EDITED_MARK)
+                                      for n in names[col // 3::2]) for col in (0, 3)}
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(4, 1)
         fields_box = QVBoxLayout()
@@ -1048,11 +1063,9 @@ class LibraryTab(QWidget):
             widget.setStyleSheet('QPushButton { padding: 4px 8px; } QPushButton:focus { padding: 3px 7px; }')
             cover_buttons.addWidget(widget, 1)
         cover_box.addLayout(cover_buttons)
-        self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # wraps: a long caption must not
-        self.cover_caption.setFixedWidth(COVER_SIZE)                             # widen the page past the window
+        self.cover_caption = label(texts.NO_TRACK_SELECTED, 'dim', wrap=True)     # (its width: ``_fit_page``)
         cover_box.addWidget(self.cover_caption)
         self.cover_facts = label('', 'dim', wrap=True)                           # "3000 × 3000, 4.1 MB"
-        self.cover_facts.setFixedWidth(COVER_SIZE)
         self.cover_facts.setVisible(False)
         cover_box.addWidget(self.cover_facts)
         cover_box.addStretch()
@@ -1096,6 +1109,10 @@ class LibraryTab(QWidget):
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
         add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
         self._save_all_tip = self.save_all_button.toolTip()
+        self.foot_line = OneLine(foot, strip, 2 * PAGE_MARGIN, [
+            {self.save_all_button: texts.SAVE_ALL_SHORT}, {self.play_button: '', self.send_button: ''},
+            {self.save_original_button: texts.SAVE_ORIGINAL_SHORT},
+            {self.save_selected_button: texts.SAVE_SELECTED_SHORT}])
         foot_box.addLayout(foot)
         under = QHBoxLayout()
         under.setSpacing(12)
@@ -1109,6 +1126,7 @@ class LibraryTab(QWidget):
         foot_box.addLayout(under)
         outer.addWidget(strip)
 
+        self._fit_page(low=False, narrow=False)
         self.update_editor()
 
     # ----- helpers -----
@@ -1223,12 +1241,13 @@ class LibraryTab(QWidget):
     def _say_counts(self, changed: int, changed_shown: int, taken: int):
         """While some songs are hidden, the buttons that take "all" say how many that is."""
         of = lambda words, count: texts.WITH_COUNT.format(words=words, count=count) if self.finding else words
-        self.save_all_button.setText(of(texts.SAVE_ALL, changed))
-        self.send_button.setText(of(texts.SEND_TO_CONVERT, taken))
         self.export_button.setText(of(texts.EXPORT_FOR, taken))
         hidden = changed - changed_shown
-        self.save_all_button.setToolTip(self._save_all_tip + (
-            '\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
+        self.foot_line.say(self.save_all_button, of(texts.SAVE_ALL, changed), of(texts.SAVE_ALL_SHORT, changed),
+                           self._save_all_tip + ('\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
+        self.foot_line.say(self.send_button, of(texts.SEND_TO_CONVERT, taken), str(taken) if self.finding else '')
+        self.foot_line.fit()
+        self.head_line.fit()
 
     def refresh(self):
         self.model.refresh()
@@ -1656,6 +1675,7 @@ class LibraryTab(QWidget):
         self.update_counts()
         has = bool(chosen) and not self.busy()
         self.editor_heading.setText(texts.EDITING.format(count=len(chosen)) if chosen else texts.SELECT_SONGS)
+        self.head_line.fit()
         self.loading = True
         self.snapshot = {id(t): dict(t.current) for t in chosen}
         self.mixed = set()
@@ -1730,21 +1750,19 @@ class LibraryTab(QWidget):
         if not chosen:
             self.cover_preview.setPixmap(QPixmap())
             self.cover_preview.setText('')
-            self.cover_caption.setText(texts.NO_TRACK_SELECTED)
-            self.cover_facts.setVisible(False)
+            self._say_cover(texts.NO_TRACK_SELECTED, '')
             self._cover_request += 1                # an answer still on its way belongs to no selection now
             return
         self._cover_request += 1
         request, first, several = self._cover_request, chosen[0].snapshot(), len(chosen) > 1
-        side, ratio = COVER_SIZE - 8, self.devicePixelRatioF()
+        side, ratio = self.cover_preview.width() - 8, self.devicePixelRatioF()
         if first.cover is None or first.cover is not logic.KEEP and len(first.cover) < QUICK_COVER:
             data, caption = logic.preview_cover(first)      # a small change in memory: nothing to wait for
             self._cover_ready(request, *cover_view(data, side, ratio), caption, several)
             return
         self.cover_preview.setPixmap(QPixmap())
         self.cover_preview.setText('…')
-        self.cover_caption.setText(texts.READING_COVER)
-        self.cover_facts.setVisible(False)
+        self._say_cover(texts.READING_COVER, '')
 
         def read():                                 # the file may be on a slow drive: never on the window's thread
             try:
@@ -1770,9 +1788,34 @@ class LibraryTab(QWidget):
         else:
             self.cover_preview.setPixmap(QPixmap())
             self.cover_preview.setText(texts.NO_COVER if picture is None else texts.PREVIEW_UNAVAILABLE_BOX)
+        self._say_cover(caption, facts)
+
+    def _say_cover(self, caption: str, facts: str):
+        """What stands under the cover. A low page has no room for the picture's facts there: the tooltip has them."""
         self.cover_caption.setText(caption)
         self.cover_facts.setText(facts)
-        self.cover_facts.setVisible(bool(facts))
+        self.cover_facts.setVisible(bool(facts) and not self._low)
+        self.cover_preview.setToolTip(facts)
+
+    def resizeEvent(self, event):   # noqa: N802 (Qt's name)
+        super().resizeEvent(event)
+        self._fit_page(low=self.height() < LOW_PAGE, narrow=self.width() < NARROW_PAGE)
+
+    def _fit_page(self, low: bool, narrow: bool):
+        """A small window: a smaller cover and smaller gaps, so the fields fit under the list and beside each other."""
+        if narrow != self._narrow:
+            self._narrow = narrow
+            self.editor_layout.setSpacing(16 if narrow else 24)
+            for col, width in self._name_widths.items():
+                self.editor_grid.setColumnMinimumWidth(col, width if narrow else max(width, LABEL_WIDTH))
+            self.editor_grid.setColumnMinimumWidth(2, 4 if narrow else 16)      # between the two columns of fields
+            for words in (self.cover_caption, self.cover_facts):
+                words.setFixedWidth(NARROW_COVER_TEXT if narrow else COVER_SIZE)
+        if low != self._low:
+            first, self._low = self._low is None, low
+            self.cover_preview.setFixedSize(*[SMALL_COVER if low else COVER_SIZE] * 2)
+            if not first:
+                self.update_cover(self.selected())      # drawn again, sharp at its new size
 
     def field_edited(self, key: str, text: str):
         """Typing sets this one field on every selected track (an emptied box removes the tag, and the status line
