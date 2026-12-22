@@ -75,6 +75,7 @@ audio-multitool/
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
+│   ├── winjob.py            Windows job objects: started programs end at once, and with the app (used by proc only)
 │   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change

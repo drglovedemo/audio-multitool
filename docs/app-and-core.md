@@ -497,7 +497,24 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
     fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
-    A missing or unreadable (OSError) manifest still counts as empty, as before.
+  - **A list that cannot be read** (locked, a drive hiccup; v.8.10.0) is tried again for `LIST_WAIT` (1.5 s), then it is a
+    `FileProblem`: never taken for empty, never cached, never saved over. Only a missing file is an empty list.
+    `entries()` (Settings) does not wait or fail: it shows what was last read and says so in the log.
+  - **Changing the list** (`_change_list` → `_save_list`, v.8.10.0): one copy of the app at a time (`.multitool-manifest.lock`,
+    a system lock that ends with the program), read again, changed, written to a temp file with its own name, flushed to the
+    drive and swapped in with one `os.replace`; if an older copy without the lock saved meanwhile, it starts over. The file it
+    is about is already in place by then, so this never fails: a change that cannot be saved (list locked, drive full) counts
+    at once, goes into `.multitool-manifest.waiting-<id>.json` and joins the list with the next save, by any copy. After one
+    wait in vain the next ones are short (`LIST_TROUBLE`). A newer entry in the list is never replaced by a set-aside one,
+    and a file is only taken off the list when it is gone. `finalize` and `replace_own` hash the temp file before publishing.
+  - Only a **damaged list that cannot be backed up** still stops a save, and before the file is published.
+  - **`replace_original`** ("Save to original"; steps in its docstring): the change log gets `staging` (the hidden file's name,
+    before it exists; `changes()` leaves it out), `started` (backup, new version, both SHA-256), then `done` or `undone`. The
+    backup, the new version and the log are flushed to the drive before the original is touched, and on Windows the last
+    step is a single rename. If the app stops in between, `changes()` shows the `started` entry; the song can be missing
+    only between "in the Recycle Bin" and "renamed". `sweep_workspaces` (v.8.10.0) removes the hidden file and closes the
+    entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
+    itself. Entries whose `path` is missing are the ones to tell the owner about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
@@ -525,8 +542,16 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   raises, the program is killed and the exception passes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
+- **Windows job objects** (`core/winjob.py`, v.8.10.0): each program started by `run`/`stream`/`stream_bytes` gets a job of its
+  own with "kill on close" (started paused, put in the job, then resumed, so nothing it starts can be outside). Windows ends it
+  and what it started when the app goes away for any reason. When a program ends normally the limit is lifted first, so what
+  it left running on purpose (yt-dlp's update leaves a command that deletes the old copy) is not touched. The app itself is in
+  no job: the update helper and a restarted copy (`app/launch.py`, `app/update/swap.py`, their own `Popen`) outlive it. If Windows
+  refuses a job, programs run without one. On the Mac programs still run on after a force-quit.
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
-  tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
+  tree (the job object on Windows, `taskkill /T /F` for a program without one, `os.killpg(SIGKILL)` on Mac),
+  `check()` raises `Cancelled`. `cancel()` never waits (v.8.10.0; the window's thread calls it): `taskkill`, ~0.3 s a program,
+  runs on non-daemon threads, so the app ends only when they are done. A program that starts meanwhile is ended by `attach`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
 ### `core/jobs.py`
@@ -540,8 +565,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   Settings (0 = automatic). `MAX_WORKERS = 32`.
 - `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
   one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
-  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
-  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  for any OSError (disk full, access denied, drive unplugged…; one without its own words is also logged in full,
+  v.8.10.0), or `NOT_RUN` (cancelled before starting). Any other exception is re-raised after the running items finish. `workers == 1` is
   a plain loop.
 - `Progress(total, report)`: overall % from per-item %.
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,

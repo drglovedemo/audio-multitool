@@ -16,7 +16,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | `app/main.py` | AppUserModelID for the taskbar icon | `add_program_dirs()` + `set_mac_app_name()` |
 | Opening audio files (V5.1, `app/fileassoc.py`) | ProgID + OpenWithProgids + Capabilities + RegisteredApplications under HKCU; Explorer starts one copy per file, which hand over through a named pipe | `CFBundleDocumentTypes` in the `.app` + `lsregister`; Finder sends open events (`QFileOpenEvent`) to the running app |
 | `core/widgets.show_file` / `open_folder` | `explorer /select,` / `os.startfile` | `open -R <file>` / `open <folder>` |
-| `core/proc` cancel | `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
+| `core/proc` cancel | job object (`core/winjob`; also ends programs when the app dies), else `taskkill /T /F` | own process group (`start_new_session`) + `os.killpg` |
 | Finding programs | Settings path, then `%APPDATA%\Audio Multitool\programs` (V7.3), then PATH | Settings path, then `~/Library/Application Support/Audio Multitool/programs`, then PATH plus `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, the running Python's `bin` (added to `os.environ['PATH']` at start, so yt-dlp finds deno too) |
 | Setup downloads (V7.3, `app/setup/sources.py`) | ffmpeg essentials zip from Gyan's GitHub releases (gyan.dev when GitHub cannot be reached); GitHub `yt-dlp_win.zip` (folder build, into `programs\yt-dlp\`, v.8.6.2); GitHub deno x86_64 zip | Apple silicon only: Martin Riedl's ffmpeg + ffprobe zips (signature team checked with `codesign`); GitHub `yt-dlp_macos`; GitHub deno aarch64 zip. Intel Mac: Homebrew command shown instead |
 | `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |

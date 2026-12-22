@@ -13,6 +13,15 @@ TOO_LONG = ('El nombre o la ruta de la carpeta de “{name}” es demasiado larg
             'carpeta de salida más cerca de la raíz de la unidad.')
 READ_ONLY = ('La unidad es de solo lectura, así que no se pudo escribir “{name}”. Elige otra carpeta de salida en '
              'Configuración.')
+FILE_GONE = ('No se encontró “{name}”. Si está en una unidad externa o de red, revisa que esté conectada e inténtalo de '
+             'nuevo.')
+CONNECTION_LOST = ('Se perdió la conexión mientras se trabajaba con “{name}”. Revisa la red o la unidad e inténtalo de '
+                   'nuevo.')
+DRIVE_ERROR = ('La unidad reportó un error al trabajar con “{name}”. Revisa su cable y la unidad misma, e inténtalo de '
+               'nuevo.')
+BAD_NAME = ('El sistema no acepta el nombre “{name}”. Puede que sea demasiado largo o que tenga un carácter que ahí no se '
+            'permite: cambia el nombre del archivo o de la carpeta e inténtalo de nuevo.')
+UNKNOWN_FILE_PROBLEM = 'Algo salió mal con “{name}”: {reason}'
 A_FILE = 'un archivo'
 A_TEMPORARY_FILE = 'un archivo temporal en {folder}'
 
@@ -91,6 +100,9 @@ COVER_CROPPED = 'Recortada al cuadrado central ({side} × {side} de {width} × {
 COVER_CROPPED_THEN = ', y luego reducida a {limit} × {limit}.'
 COVER_CROPPED_END = '.'
 COVER_MADE = 'Reducida a {limit} × {limit} (mide {width} × {height}).'
+
+# ----- core.folders -----
+SONGS = Plural('{count} canción', '{count} canciones')
 
 # ----- core.columns -----
 RESET_COLUMNS = 'Restablecer columnas'
