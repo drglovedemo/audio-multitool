@@ -73,7 +73,7 @@ Tests: `test_publish.py`.
     only offer picture and sound together work too; the AAC of an MP4 is taken out as M4A, not re-encoded. `original` turns WAV/AIFF
     into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
   - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
-    never changes how the app downloads.
+    never changes how the app downloads, and the sign-in from Settings (v.8.10.0: for listing and artwork too).
   - `VIDEO_ARGS`: MP4 video + M4A audio.
   - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
     and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".

@@ -658,6 +658,27 @@ def test_cookies_from_browser_only_when_chosen(tmp_path, isolated_settings):
     assert '--cookies-from-browser' not in args
 
 
+def test_the_sign_in_is_used_for_reading_a_link_too(monkeypatch, isolated_settings, guard):
+    """v.8.10.0: listing a private playlist (Download as album) and artwork, not only the download itself."""
+    commands, logged = [], []
+
+    def stream(args, on_stdout=None, on_stderr=None, cancel=None):
+        commands.append(args)
+        on_stderr('[debug] Cookie: SID=secret')
+        on_stdout('Set-Cookie: secret')
+        on_stderr('ERROR: Could not copy Chrome cookie database.')
+        on_stderr('yt_dlp.utils.DownloadError: Could not copy Chrome cookie database.')
+        return 1
+    monkeypatch.setattr(logic.proc, 'stream', stream)
+    isolated_settings.set('cookies_browser', 'firefox')
+    listing = logic.list_tracks(ZOO, log=logged.append)
+    art = logic.artwork('https://soundcloud.com/a/b', guard, log=logged.append)
+    for args in commands:
+        assert args[args.index('--cookies-from-browser') + 1] == 'firefox' and args.index('firefox') < args.index('--')
+    assert len(commands) == 2 and not [line for line in logged if 'secret' in line]
+    assert len(listing.errors) == len(art.errors) == 1 and logic.is_sign_in_problem(listing.errors[0])
+
+
 @pytest.mark.parametrize('line, words', [
     ('ERROR: could not find chrome cookies database in "C:\\Users\\x\\AppData\\Local\\Google\\Chrome\\User Data"',
      'Could not find the browser’s sign-in data'),

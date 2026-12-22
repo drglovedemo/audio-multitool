@@ -220,8 +220,12 @@ def cookies_browser() -> str:
 
 
 def _ytdlp(program: str | None = None) -> list[str]:
-    """The start of every yt-dlp command: its own settings files (yt-dlp.conf) must not change how the app downloads."""
-    return [program or proc.exe('yt-dlp'), '--ignore-config', '--encoding', 'utf-8', '--no-colors']
+    """The start of every yt-dlp command: its own settings files (yt-dlp.conf) must not change how the app downloads, and
+    the sign-in chosen in Settings counts for reading a link too (a private playlist as an album, v.8.10.0). yt-dlp
+    reads the sign-in itself; the app never sees it, and log lines go through ``hide_cookies``."""
+    args = [program or proc.exe('yt-dlp'), '--ignore-config', '--encoding', 'utf-8', '--no-colors']
+    browser = cookies_browser()
+    return args + ['--cookies-from-browser', browser] if browser else args
 
 
 def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None = None,
@@ -258,9 +262,6 @@ def build_command(request: Request, home: Path, temp: Path, *, ytdlp: str | None
         args.append('--yes-playlist')
     if items:
         args += ['--playlist-items', items]
-    browser = cookies_browser()
-    if browser:
-        args += ['--cookies-from-browser', browser]     # yt-dlp reads the sign-in itself; the app never sees it
     args += ['--', request.url]
     return args
 
@@ -364,6 +365,15 @@ def friendly_error(line: str) -> str:
             return texts.ERRORS[key].format(setting=texts.BROWSER_SETTING)
     text = re.sub(r'^ERROR:\s*', '', text).strip()
     return text[:200] or texts.ERROR_FALLBACK
+
+
+def _reading_problem(line: str, known: list[str]) -> str:
+    """The plain message for a problem in yt-dlp's output while it only reads a link, or ''. A sign-in problem can come as
+    a plain Python error line and is often printed twice: it is one problem (``known``: the messages so far)."""
+    trouble = cookie_error(line.translate(_APOSTROPHES).lower())
+    if trouble:
+        return '' if trouble in known else trouble
+    return friendly_error(line) if line.startswith('ERROR:') else ''
 
 
 def cookie_error(lower: str) -> str:
@@ -805,7 +815,7 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
         line = ANSI.sub('', line).strip()
         if not line.startswith('{'):
             if line:
-                log(line)
+                log(hide_cookies(line))
             return
         try:
             info = json.loads(line)
@@ -881,9 +891,9 @@ def artwork(url: str, guard: safety.OutputGuard, *, on_update=lambda item: None,
 
     def stderr(line: str):
         line = ANSI.sub('', line)
-        log(line)
-        if line.startswith('ERROR:'):
-            parser_errors.append(friendly_error(line))
+        log(hide_cookies(line))
+        if problem := _reading_problem(line, parser_errors):
+            parser_errors.append(problem)
 
     # --ignore-no-formats-error: read the track's details even when its audio can't be downloaded
     # (DRM, Go+ only, region locked). Only the public artwork image is fetched, never the audio.
@@ -984,7 +994,7 @@ def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None,
         line = ANSI.sub('', line).strip()
         if not line.startswith('{'):
             if line:
-                log(line)
+                log(hide_cookies(line))
             return
         try:
             info = json.loads(line)
@@ -999,9 +1009,9 @@ def list_tracks(url: str, *, playlist: str | None = None, log=lambda line: None,
 
     def stderr(line: str):
         line = ANSI.sub('', line)
-        log(line)
-        if line.startswith('ERROR:'):
-            listing.errors.append(friendly_error(line))
+        log(hide_cookies(line))
+        if problem := _reading_problem(line, listing.errors):
+            listing.errors.append(problem)
 
     args = [*_ytdlp(), '--ignore-errors', '--flat-playlist', '-j']
     if playlist == PLAYLIST_VIDEO:
