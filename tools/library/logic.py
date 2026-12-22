@@ -347,6 +347,11 @@ def remove_cover(tracks: list[Track]) -> int:
     return count
 
 
+def has_cover(track: Track) -> bool:
+    """Will the song have a cover once its edits are saved?"""
+    return bool(track.cover_count) and not track.clear_all if track.cover is KEEP else track.cover is not None
+
+
 def cover_label(track: Track) -> str:
     if track.cover is None:
         return texts.COVER_REMOVED

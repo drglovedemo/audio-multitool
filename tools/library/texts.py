@@ -44,6 +44,7 @@ COVER_YES_COUNT = 'Yes ({count})'
 
 # ----- counts (top right, and a folder's row) -----
 TRACKS_COUNT = Plural('{count} track', '{count} tracks')
+SHOWN_COUNT = Plural('{count} of {total} tracks', '{count} of {total} tracks')      # while finding
 SELECTED_COUNT = Plural('{count} selected', '{count} selected')
 UNSAVED_COUNT = Plural('{count} unsaved', '{count} unsaved')
 FAILED_COUNT = Plural('{count} failed', '{count} failed')
@@ -66,6 +67,19 @@ REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track nu
 COLUMNS_BUTTON = 'Columns…'
 COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
 EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
+
+# ----- finding (find.py) -----
+FIND = 'Find in the list'
+FIND_PLACEHOLDER = 'Find'
+FIND_TIP = 'Title, artist, album or file name. Every word must be there; accents and capitals do not matter.'
+FIND_CLOSE = 'Close Find and show every song'
+FIND_TO_LIST = 'Find: go to the songs found'
+FIND_KIND = 'Which songs to show'
+FIND_KINDS = {'all': 'All songs', 'unsaved': 'Unsaved', 'no_cover': 'No cover', 'no_artist': 'No artist',
+              'no_album': 'No album'}
+FIND_NOTHING = 'No song matches. Esc shows every song again.'
+WITH_COUNT = '{words} ({count})'                # a button's words while some songs are hidden: "Export for (4)"
+HIDDEN_UNSAVED = Plural('{count} of them is not shown now.', '{count} of them are not shown now.')
 
 # ----- the editor -----
 EDITING = Plural('Editing {count} song', 'Editing {count} songs')

@@ -50,7 +50,10 @@ def test_the_list_goes_page_by_page(window):
                                        'Previous song, same box (while editing)': shortcut_text('Ctrl+Up'),
                                        'Move the selected songs up (Reorder)': shortcut_text('Alt+Up'),
                                        'Move the selected songs down (Reorder)': shortcut_text('Alt+Down'),
-                                       'Details of the selected row': shortcut_text('Ctrl+I')}
+                                       'Details of the selected row': shortcut_text('Ctrl+I'),
+                                       'Find in the list': shortcut_text('Ctrl+F'),
+                                       'Find: go to the songs found': shortcut_text('Down'),
+                                       'Close Find and show every song': shortcut_text('Escape')}
     # keys that do the same share one row
     assert found['Player']['Play the selected song'] == f"{shortcut_text('Return')} / {shortcut_text('Enter')}"
     assert found['Player']['Back 5 seconds'] == shortcut_text('Left')

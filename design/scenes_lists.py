@@ -159,6 +159,13 @@ MESSY = [('Khruangbin - Maria También (Official Video)', 'KhruangbinVEVO'), ('L
          ('Bonobo - Kerala', 'Some Radio Station'), ('', ''), ('FEATHER (FEAT. CISE STARR)', 'NUJABES')]
 
 
+def library_find(window, temp):
+    """Some songs hidden by Find: the counts and the buttons say so."""
+    tab = library_edits(window, temp) or window.tool_widgets['library']
+    tab.find_bar.box.setText('nujabes')
+    tab.find_bar._now()
+
+
 def library_tidy(window, temp):
     """The Tidy names… window: extras, a channel's name, a guess (no tick), a song without tags."""
     from PySide6.QtCore import Qt
@@ -382,6 +389,7 @@ SCENES = {
     'library-saving': library_saving,
     'library-recovery': library_recovery,
     'library-tidy': library_tidy,
+    'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,

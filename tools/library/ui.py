@@ -31,6 +31,7 @@ from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, Stat
 
 from . import logic, recovery, texts
 from .export_ui import ExportChoice, ExportDialog
+from .find import FindBar, matches
 from .history import History
 from .recovery import RecoveryFile, entry_of
 from .tidy_ui import TidyDialog
@@ -93,6 +94,7 @@ class Group:
         self.tracks: list[logic.Track] = []
         self.unsaved = 0
         self.failed = 0
+        self.shown: int | None = None           # while finding: how many of its songs are shown
 
     def recount(self):
         self.unsaved = sum(t.changed for t in self.tracks)
@@ -104,7 +106,8 @@ class Group:
     def title(self) -> str:
         """The folder's name and size; unsaved and failed tracks are counted here too, since a closed
         folder hides them. The row spans every column, so the whole text fits."""
-        parts = [folder_title(self.folder), texts.TRACKS_COUNT.format(count=len(self.tracks))]
+        parts = [folder_title(self.folder), texts.TRACKS_COUNT.format(count=len(self.tracks)) if self.shown is None
+                 else texts.SHOWN_COUNT.format(count=self.shown, total=len(self.tracks))]
         if self.unsaved:
             parts.append(texts.UNSAVED_COUNT.format(count=self.unsaved))
         if self.failed:
@@ -114,7 +117,8 @@ class Group:
 
 class TrackModel(QAbstractItemModel):
     """The tracks as a tree: a folder that was added is one row with its tracks under it; tracks added by
-    themselves are rows of their own. ``tracks`` is every track in the order shown (folders opened or not)."""
+    themselves are rows of their own. ``tracks`` is every track in the order shown (folders opened or not); while
+    finding (``show_only``) some have no row, and ``rows`` / ``shown_tracks`` are the ones that do."""
     redraw = Signal()                     # the values changed, the rows did not
     reordering = Signal()                 # just before and just after ``set_order``
     reordered = Signal()
@@ -123,23 +127,30 @@ class TrackModel(QAbstractItemModel):
         super().__init__()
         self.nodes: list = []                     # top level, in the order shown: a Group, or a track on its own
         self._group_of: dict[int, Group] = {}     # id(track) -> the folder it is in
+        self.shown: set[int] | None = None        # while finding: id() of the tracks shown; None = every track
         self._flat: list[logic.Track] | None = None
-        self._rows: dict[int, int] = {}           # id(node) -> its row in its parent
+        self._visible: dict[int, list] = {}       # id(Group), or 0 for the top level -> its rows
+        self._rows: dict[int, int] = {}           # id(node) -> its row in its parent (only those that have one)
         self._flat_position: dict[int, int] = {}  # id(track) -> its place in ``tracks``
 
     # ----- reading -----
     def _ensure(self):
         if self._flat is not None:
             return
-        flat, rows, position = [], {}, {}
-        for row, node in enumerate(self.nodes):
-            rows[id(node)] = row
-            for number, track in enumerate(node.tracks if isinstance(node, Group) else [node]):
-                if isinstance(node, Group):
-                    rows[id(track)] = number
+        flat, rows, position, visible = [], {}, {}, {0: []}
+        for node in self.nodes:
+            tracks = node.tracks if isinstance(node, Group) else [node]
+            shown = tracks if self.shown is None else [t for t in tracks if id(t) in self.shown]
+            if shown:
+                rows[id(node)] = len(visible[0])
+                visible[0].append(node)
+            if isinstance(node, Group):
+                visible[id(node)] = shown
+                rows.update((id(track), number) for number, track in enumerate(shown))
+            for track in tracks:
                 position[id(track)] = len(flat)
                 flat.append(track)
-        self._flat, self._rows, self._flat_position = flat, rows, position
+        self._flat, self._rows, self._flat_position, self._visible = flat, rows, position, visible
 
     def _changed_structure(self):
         self._flat = None
@@ -148,6 +159,20 @@ class TrackModel(QAbstractItemModel):
     def tracks(self) -> list[logic.Track]:
         self._ensure()
         return self._flat
+
+    def rows(self, group: Group | None = None) -> list:
+        """The rows there are: at the top level, or in a folder."""
+        self._ensure()
+        return self._visible[0 if group is None else id(group)]
+
+    @property
+    def shown_tracks(self) -> list[logic.Track]:
+        """The tracks that have a row (folders opened or not), in the order shown."""
+        return self.tracks if self.shown is None else [t for t in self.tracks if id(t) in self.shown]
+
+    def is_shown(self, node) -> bool:
+        self._ensure()
+        return id(node) in self._rows
 
     def groups(self) -> list[Group]:
         return [node for node in self.nodes if isinstance(node, Group)]
@@ -174,7 +199,7 @@ class TrackModel(QAbstractItemModel):
     def nodes_between(self, parent: QModelIndex, first: int, last: int) -> list:
         """The folders and tracks in these rows (``last`` included) of the list, or of a folder's row."""
         group = self.node_at(parent)
-        return (group.tracks if isinstance(group, Group) else self.nodes)[first:last + 1]
+        return self.rows(group)[first:last + 1]
 
     def index_of(self, node, column: int = 0) -> QModelIndex:
         """The index of a Group or of a track (wherever it is)."""
@@ -183,8 +208,8 @@ class TrackModel(QAbstractItemModel):
 
     def rows_of(self, nodes) -> QItemSelection:
         """These folders and tracks as a selection of whole rows, neighbours joined into one block: Qt then has a few
-        blocks to look after instead of thousands of rows."""
-        self._ensure()
+        blocks to look after instead of thousands of rows. Those that are hidden have none."""
+        nodes = [node for node in nodes if self.is_shown(node)]
         homes: dict[int, tuple[Group | None, list[int]]] = {}
         for node in nodes:
             group = None if isinstance(node, Group) else self._group_of.get(id(node))
@@ -206,10 +231,11 @@ class TrackModel(QAbstractItemModel):
         if row < 0 or not 0 <= column < len(COLUMNS):
             return QModelIndex()
         if not parent.isValid():
-            return self.createIndex(row, column, self.nodes[row]) if row < len(self.nodes) else QModelIndex()
+            nodes = self.rows()
+            return self.createIndex(row, column, nodes[row]) if row < len(nodes) else QModelIndex()
         group = parent.internalPointer()
-        if isinstance(group, Group) and parent.column() == 0 and row < len(group.tracks):
-            return self.createIndex(row, column, group.tracks[row])
+        if isinstance(group, Group) and parent.column() == 0 and row < len(self.rows(group)):
+            return self.createIndex(row, column, self.rows(group)[row])
         return QModelIndex()
 
     def parent(self, child):
@@ -219,9 +245,9 @@ class TrackModel(QAbstractItemModel):
 
     def rowCount(self, parent=QModelIndex()):
         if not parent.isValid():
-            return len(self.nodes)
+            return len(self.rows())
         node = parent.internalPointer()
-        return len(node.tracks) if isinstance(node, Group) and parent.column() == 0 else 0
+        return len(self.rows(node)) if isinstance(node, Group) and parent.column() == 0 else 0
 
     def columnCount(self, parent=QModelIndex()):
         return len(COLUMNS)
@@ -328,10 +354,22 @@ class TrackModel(QAbstractItemModel):
         return texts.EXPLICIT_NAMES.get(value, value) if key == 'explicit' else value
 
     # ----- changes -----
+    def show_only(self, tracks: list[logic.Track] | None):
+        """Give only these tracks (and the folders they are in) a row; None = every track."""
+        self.beginResetModel()
+        self.shown = None if tracks is None else {id(t) for t in tracks}
+        self._changed_structure()
+        for group in self.groups():
+            group.shown = None if tracks is None else len(self.rows(group))
+        self.endResetModel()
+
     def add(self, tracks: list[logic.Track], folder: Path | None = None):
-        """Add tracks at the end: on their own, or (with ``folder``) inside that folder's row."""
+        """Add tracks at the end: on their own, or (with ``folder``) inside that folder's row. Ends finding: what was
+        just added must be in sight."""
         if not tracks:
             return
+        if self.shown is not None:
+            self.show_only(None)
         group = next((g for g in self.groups() if g.folder == folder), None) if folder is not None else None
         if folder is None:
             self.beginInsertRows(QModelIndex(), len(self.nodes), len(self.nodes) + len(tracks) - 1)
@@ -366,6 +404,10 @@ class TrackModel(QAbstractItemModel):
         self.nodes = kept
         self._group_of = {id(t): g for g in self.groups() for t in g.tracks}
         self._changed_structure()
+        if self.shown is not None:
+            self.shown -= ids                       # (another song may get the same id later)
+            for group in self.groups():
+                group.shown = len(self.rows(group))
         self.endResetModel()
 
     def refresh(self):
@@ -428,7 +470,8 @@ class TrackView(QTreeView):
         self._press: QPoint | None = None
         self._dragging = False
         self._drop: tuple[int, int] | None = None       # (place to land before, y of the line)
-        self._open: set[int] = set()
+        self._open: set[int] = set()                    # id() of the open folders, over a change of the rows
+        self._open_found: set[int] = set()              # the same while finding, so ``_open`` comes back afterwards
         self._kept: list = []                           # the selected rows while the list is put in another order
         self.setRootIsDecorated(True)
         self.setIndentation(20)
@@ -467,17 +510,30 @@ class TrackView(QTreeView):
     def _span_folders(self, *_):
         """A folder's row is one wide cell (its name would not fit in the narrow File column)."""
         model = self.model()
-        for row, node in enumerate(model.nodes):
+        for row, node in enumerate(model.rows()):
             if isinstance(node, Group):
                 self.setFirstColumnSpanned(row, QModelIndex(), True)
 
     def _remember_open(self):
-        self._open = {id(g) for g in self.model().groups() if self.isExpanded(self.model().index_of(g))}
+        opened = {id(g) for g in self._folders() if self.isExpanded(self.model().index_of(g))}
+        if self.model().shown is None:
+            self._open = opened
+        else:
+            self._open_found = opened
 
     def _restore_open(self):
-        for group in self.model().groups():
-            if id(group) in self._open:
+        opened = self._open if self.model().shown is None else self._open_found
+        for group in self._folders():
+            if id(group) in opened:
                 self.expand(self.model().index_of(group))
+
+    def _folders(self) -> list[Group]:
+        return [node for node in self.model().rows() if isinstance(node, Group)]
+
+    def open_folders(self):
+        """Every folder that has a row: what was found is in sight."""
+        for group in self._folders():
+            self.expand(self.model().index_of(group))
 
     def select_nodes(self, nodes):
         """Select exactly these folders and tracks."""
@@ -487,8 +543,8 @@ class TrackView(QTreeView):
         """Every row that can be reached: the top level and what is in the open folders. As blocks: Qt's own way asks
         about every row many times (a pause of a second with 2,000 songs)."""
         model = self.model()
-        opened = [t for group in model.groups() if self.isExpanded(model.index_of(group)) for t in group.tracks]
-        self.select_nodes([*model.nodes, *opened])
+        opened = [t for group in self._folders() if self.isExpanded(model.index_of(group)) for t in model.rows(group)]
+        self.select_nodes([*model.rows(), *opened])
 
 
     def mousePressEvent(self, event):
@@ -782,9 +838,6 @@ class LibraryTab(QWidget):
             self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost', texts.COLUMNS_TIP,
             icon='columns')
         top.addWidget(self.columns_button)
-        self.counts = label('', 'dim')
-        self.counts.setMinimumHeight(self.add_files_button.sizeHint().height())     # level with the buttons
-        bar.addWidget(self.counts, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(bar)
 
         # ----- after a crash: the edits that were not saved -----
@@ -801,9 +854,24 @@ class LibraryTab(QWidget):
         self.recovery_strip.setVisible(False)
         layout.addWidget(self.recovery_strip)
 
+        # ----- right over the list: Find with its chooser, and the counts (v.8.10.0); only while there are songs -----
+        self.view = TrackView()
+        self.find_row = QWidget()
+        find_row = QHBoxLayout(self.find_row)
+        find_row.setContentsMargins(0, 0, 0, 0)
+        find_row.setSpacing(12)
+        self.find_bar = FindBar(self.view)
+        self.find_bar.changed.connect(self.apply_find)
+        self.find_bar.to_list.connect(self._go_to_list)
+        add_shortcut(self, 'Ctrl+F', self.find, what=texts.FIND)
+        find_row.addWidget(self.find_bar)
+        find_row.addStretch(1)
+        self.counts = label('', 'dim')
+        find_row.addWidget(self.counts)
+        layout.addWidget(self.find_row)
+
         # ----- table -----
         self.model = TrackModel()
-        self.view = TrackView()
         self.view.setAccessibleName(texts.TRACKS_NAME)
         self.view.setMinimumHeight(150)         # a few rows; below that the page scrolls (UX-11)
         self.view.setModel(self.model)
@@ -843,7 +911,7 @@ class LibraryTab(QWidget):
             shortcut.setEnabled(False)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self.context_menu)
-        EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
+        self.empty = EmptyState(self.view, texts.EMPTY_HINT, 'file_audio')
         add_shortcut(self.view, 'Delete', self.remove_selected, what=texts.MENU_REMOVE)
         add_details_key(self.view, self.show_row_details)
 
@@ -1027,6 +1095,7 @@ class LibraryTab(QWidget):
         foot.addWidget(self.save_all_button)
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
         add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
+        self._save_all_tip = self.save_all_button.toolTip()
         foot_box.addLayout(foot)
         under = QHBoxLayout()
         under.setSpacing(12)
@@ -1044,19 +1113,71 @@ class LibraryTab(QWidget):
 
     # ----- helpers -----
     def selected(self) -> list[logic.Track]:
-        """The selected tracks in the order shown; a selected folder counts as all its tracks. Read from the
+        """The selected tracks in the order shown; a selected folder counts as all its tracks (while finding: those
+        shown), so nothing out of sight is ever edited, removed or exported by a selection. Read from the
         selection's blocks of rows (Qt's own ``selectedRows`` asks the model about every single row, which froze the
         window with thousands selected) and kept until the selection or the list changes."""
         if self._selected is None:
             chosen: set[int] = set()
             for block in self.view.selectionModel().selection():
                 for node in self.model.nodes_between(block.parent(), block.top(), block.bottom()):
-                    chosen.update(map(id, node.tracks if isinstance(node, Group) else [node]))
+                    chosen.update(map(id, self.model.rows(node) if isinstance(node, Group) else [node]))
             self._selected = [track for track in self.model.tracks if id(track) in chosen]
         return list(self._selected)
 
     def _forget_selected(self, *_):
         self._selected = None
+
+    def wanted(self) -> list[logic.Track]:
+        """What an action takes that works on "the selected songs (or all)": all = every song shown."""
+        return self.selected() or list(self.model.shown_tracks)
+
+    # ----- finding (``find.py``) -----
+    @property
+    def finding(self) -> bool:
+        return self.model.shown is not None
+
+    def find(self):
+        """Ctrl+F."""
+        if self.model.tracks:
+            self.find_bar.box.setFocus(Qt.FocusReason.ShortcutFocusReason)
+            self.find_bar.box.selectAll()
+
+    def apply_find(self):
+        """Show the songs the Find box and its chooser ask for. What stays in sight stays selected."""
+        words, kind = self.find_bar.asked()
+        if not self.find_bar.asks and not self.finding:
+            return
+        chosen = self.selected()
+        if self.find_bar.asks:
+            if self.view.reorder:                   # places in a list with gaps would mean nothing
+                self.reorder_button.setChecked(False)
+                self.toggle_reorder()
+            self.model.show_only([t for t in self.model.tracks if matches(t, words, kind)])
+            self.view.open_folders()
+        else:
+            self.model.show_only(None)
+            for group in {id(g): g for g in map(self.model.group_of, chosen) if g is not None}.values():
+                self.view.expand(self.model.index_of(group))        # what was found and chosen stays in sight
+        self.empty.setText(texts.FIND_NOTHING if self.finding else texts.EMPTY_HINT)
+        self.empty.icon_key = 'search' if self.finding else 'file_audio'
+        self.find_bar.show_state(self.finding)
+        self.view.select_nodes(chosen)
+        chosen = self.selected()
+        if chosen:
+            self.view.scrollTo(self.model.index_of(chosen[0]))
+        self.update_editor()
+
+    def show_all(self):
+        """End finding."""
+        if self.finding or self.find_bar.asks:
+            self.find_bar.clear()
+
+    def _go_to_list(self):
+        self.view.setFocus(Qt.FocusReason.OtherFocusReason)
+        first = next(iter(self.model.shown_tracks), None)
+        if first is not None and not self.selected():
+            self.view.setCurrentIndex(self.model.index_of(first))
 
     def _double_clicked(self, index):
         track = self.model.track_at(index)
@@ -1070,14 +1191,19 @@ class LibraryTab(QWidget):
     def update_counts(self):
         tracks, chosen = self.model.tracks, self.selected()
         changed = sum(t.changed for t in tracks)
-        parts = [texts.TRACKS_COUNT.format(count=len(tracks))] if tracks else []
+        shown = self.model.shown_tracks
+        parts = [texts.SHOWN_COUNT.format(count=len(shown), total=len(tracks)) if self.finding
+                 else texts.TRACKS_COUNT.format(count=len(tracks))]
         if chosen:
             parts.append(texts.SELECTED_COUNT.format(count=len(chosen)))
         if changed:
             parts.append(texts.UNSAVED_COUNT.format(count=changed))
         self.counts.setText('  ·  '.join(parts))
-        self.counts.setVisible(bool(parts))
+        self.find_row.setVisible(bool(tracks))
         self._update_saves(changed, chosen)
+        self._say_counts(changed, sum(t.changed for t in shown), len(chosen) or len(shown))
+        self.reorder_button.setEnabled(not self.busy() and not self.finding)
+        self.number_button.setEnabled(not self.busy() and not self.finding and bool(chosen))
         self.names_button.setEnabled(not self.busy() and bool(tracks))
         self.undo_button.setEnabled(not self.busy() and bool(self.history.done))
         self.redo_button.setEnabled(not self.busy() and bool(self.history.undone))
@@ -1094,13 +1220,23 @@ class LibraryTab(QWidget):
         self.save_selected_button.setEnabled(idle and any(t.changed for t in chosen))
         self.save_original_button.setEnabled(idle and any(t.changed for t in chosen))
 
+    def _say_counts(self, changed: int, changed_shown: int, taken: int):
+        """While some songs are hidden, the buttons that take "all" say how many that is."""
+        of = lambda words, count: texts.WITH_COUNT.format(words=words, count=count) if self.finding else words
+        self.save_all_button.setText(of(texts.SAVE_ALL, changed))
+        self.send_button.setText(of(texts.SEND_TO_CONVERT, taken))
+        self.export_button.setText(of(texts.EXPORT_FOR, taken))
+        hidden = changed - changed_shown
+        self.save_all_button.setToolTip(self._save_all_tip + (
+            '\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
+
     def refresh(self):
         self.model.refresh()
         self.update_counts()
 
     def set_busy(self, busy: bool):
         self._busy = busy
-        for widget in (self.editor, self.remove_button, self.clear_button, self.sort_button, self.reorder_button,
+        for widget in (self.editor, self.remove_button, self.clear_button, self.sort_button, self.find_bar,
                        self.export_button, self.add_files_button, self.add_folder_button):
             widget.setEnabled(not busy)
         self.cancel_button.setVisible(busy)
@@ -1182,6 +1318,8 @@ class LibraryTab(QWidget):
                     reason=(self.job.error if self.job else '') or texts.UNKNOWN_PROBLEM))
             return
         tracks, skipped, folder_of, already = result
+        if tracks:
+            self.show_all()                         # what was just added must be in sight
         for folder, found in group_by_folder(folder_of, tracks, lambda track: track.path):
             # a folder's tracks are shown in album order; tracks added one by one stay in the order given
             self.model.add(logic.album_order(found) if folder is not None else found, folder)
@@ -1203,6 +1341,8 @@ class LibraryTab(QWidget):
                  if any(os.path.normcase(os.path.realpath(place)) in wanted for place in t.places)]
         if not found:
             return
+        if not all(map(self.model.is_shown, found)):
+            self.show_all()
         for track in found:                         # a song inside a closed folder row: open the row
             parent = self.model.parent(self.model.index_of(track))
             if parent.isValid():
@@ -1225,6 +1365,8 @@ class LibraryTab(QWidget):
         self.history.forget(chosen)
         neighbour, scrolled = self._neighbour(chosen), self.view.verticalScrollBar().value()
         self.model.remove(chosen)
+        if not self.model.tracks:
+            self.show_all()
         self._edits_changed()
         self.view.verticalScrollBar().setValue(scrolled)
         if neighbour is not None:
@@ -1247,17 +1389,17 @@ class LibraryTab(QWidget):
 
         def next_to(rows: list, at: int):
             stays = [n for n, node in enumerate(rows) if not (
-                all(id(t) in ids for t in node.tracks) if isinstance(node, Group) else id(node) in ids)]
+                all(id(t) in ids for t in self.model.rows(node)) if isinstance(node, Group) else id(node) in ids)]
             after = next((n for n in stays if n > at), None)
             return rows[after] if after is not None else rows[stays[-1]] if stays else None
 
         group = self.model.group_of(last)
         if group is not None:
-            found = next_to(group.tracks, self.model.index_of(last).row())
+            found = next_to(self.model.rows(group), self.model.index_of(last).row())
             if found is not None:
                 return found
         home = group if group is not None else last
-        return next_to(self.model.nodes, self.model.index_of(home).row())
+        return next_to(self.model.rows(), self.model.index_of(home).row())
 
     def clear_list(self):
         if self.busy():
@@ -1271,6 +1413,7 @@ class LibraryTab(QWidget):
                 return
         self.history.forget(self.model.tracks)
         self.model.remove(list(self.model.tracks))
+        self.show_all()
         self._edits_changed()
         self.update_editor()
         self.status.setText(texts.CLEARED)
@@ -1359,6 +1502,8 @@ class LibraryTab(QWidget):
         if step.order is not None:
             place = {id(track): n for n, track in enumerate(step.order[side])}      # songs added since stay behind
             self.model.set_order(sorted(self.model.tracks, key=lambda t: place.get(id(t), len(place))))
+        if not all(map(self.model.is_shown, step.tracks)):
+            self.show_all()                         # nothing changes out of sight
         self.refresh()
         self._edits_changed()
         self.update_editor()
@@ -1427,6 +1572,7 @@ class LibraryTab(QWidget):
         here = {id(track) for track in listed.values()}
         pairs = [(entry, track) for entry, track in zip(entries, found) if track is not None
                  and not track.changed and recovery.fits(entry, track)]       # never over newer edits
+        self.show_all()
         by_folder: dict[str, list] = {}
         for entry, track in pairs:
             if id(track) not in here:
@@ -1541,7 +1687,7 @@ class LibraryTab(QWidget):
         elif chosen:
             self.explicit_box.addItem(texts.NOT_APPLICABLE_WMA)
         self.explicit_box.setEnabled(has and bool(able))
-        for widget in (self.number_button, self.revert_button, self.clear_meta_button,
+        for widget in (self.revert_button, self.clear_meta_button,
                        self.cover_button, self.remove_cover_button):
             widget.setEnabled(has)
         self.loading = False
@@ -1677,10 +1823,11 @@ class LibraryTab(QWidget):
 
     def edit_next(self, step: int, key: str):
         """Ctrl+Down / Ctrl+Up in a box: choose the next or previous song of the list and stay in the same box."""
-        chosen, tracks = self.selected(), self.model.tracks
+        chosen, tracks = self.selected(), self.model.shown_tracks
         if not chosen or self.busy():
             return
-        places = [self.model.flat_position(track) for track in chosen]
+        position = {id(track): place for place, track in enumerate(tracks)}
+        places = [position[id(track)] for track in chosen]
         place = max(places) + 1 if step > 0 else min(places) - 1
         if not 0 <= place < len(tracks):
             self.status.setText(texts.LAST_SONG if step > 0 else texts.FIRST_SONG)
@@ -1729,7 +1876,7 @@ class LibraryTab(QWidget):
     def tidy_names(self):
         """Tidy names…: better titles and artists for the selected songs (or all), looked at first (``tidy_ui.py``), then
         ordinary unsaved edits."""
-        songs = self.selected() or list(self.model.tracks)
+        songs = self.wanted()
         if not songs or self.busy():
             return
         dialog = TidyDialog(self, songs)
@@ -1989,7 +2136,7 @@ class LibraryTab(QWidget):
         Cancelling the window saves nothing and keeps every edit."""
         if self.busy():
             return
-        tracks = self.selected() or list(self.model.tracks)
+        tracks = self.wanted()
         if not tracks:
             self.status.setText(texts.ADD_FILES_FIRST)
             return
@@ -2100,7 +2247,7 @@ class LibraryTab(QWidget):
     def send_to_convert(self):
         """Send the selected tracks (or all) to Convert. Convert reads files on disk, so unsaved edits are never sent
         silently: the person chooses to save them first or to send the saved files without them (UX-18)."""
-        tracks = list(self.selected() or self.model.tracks)
+        tracks = self.wanted()
         unsaved = [t for t in tracks if t.changed]
         if unsaved:
             answer = self.ask_unsaved_for_convert(len(unsaved))

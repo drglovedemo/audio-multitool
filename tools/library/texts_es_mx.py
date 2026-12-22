@@ -35,6 +35,7 @@ COVER_YES_COUNT = 'Sí ({count})'
 
 # ----- counts -----
 TRACKS_COUNT = Plural('{count} canción', '{count} canciones')
+SHOWN_COUNT = Plural('{count} de {total} canciones', '{count} de {total} canciones')
 SELECTED_COUNT = Plural('{count} elegida', '{count} elegidas')
 UNSAVED_COUNT = Plural('{count} sin guardar', '{count} sin guardar')
 FAILED_COUNT = Plural('{count} fallida', '{count} fallidas')
@@ -59,6 +60,20 @@ COLUMNS_BUTTON = 'Columnas…'
 COLUMNS_TIP = ('Muestra u oculta columnas (también: clic derecho en los títulos de las columnas). Todos los '
                'campos siguen en el editor de abajo.')
 EMPTY_HINT = 'Agrega archivos o una carpeta — o suéltalos en cualquier parte de esta ventana.'
+
+# ----- finding (find.py) -----
+FIND = 'Buscar en la lista'
+FIND_PLACEHOLDER = 'Buscar'
+FIND_TIP = ('Título, artista, álbum o nombre del archivo. Deben estar todas las palabras; no importan los acentos ni las '
+            'mayúsculas.')
+FIND_CLOSE = 'Cerrar la búsqueda y mostrar todas las canciones'
+FIND_TO_LIST = 'Buscar: ir a las canciones encontradas'
+FIND_KIND = 'Qué canciones mostrar'
+FIND_KINDS = {'all': 'Todas', 'unsaved': 'Sin guardar', 'no_cover': 'Sin portada', 'no_artist': 'Sin artista',
+              'no_album': 'Sin álbum'}
+FIND_NOTHING = 'Ninguna canción coincide. Esc las muestra todas otra vez.'
+WITH_COUNT = '{words}: {count}'
+HIDDEN_UNSAVED = Plural('{count} de ellas no se ve ahora.', '{count} de ellas no se ven ahora.')
 
 # ----- the editor -----
 EDITING = Plural('Editando {count} canción', 'Editando {count} canciones')
