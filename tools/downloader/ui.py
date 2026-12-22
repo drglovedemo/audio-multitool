@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import time
+from bisect import bisect_right
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
@@ -21,7 +23,7 @@ from core.widgets import (STATUS_ROLE, ElideMiddleDelegate, EmptyState, FoldButt
                           Segmented, SplitButton, StatusDelegate, button, fade_new_rows, footer, label, open_folder, page,
                           set_icon, set_role, show_file, style_table)
 
-from . import logic, progress, texts
+from . import logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 
@@ -85,7 +87,8 @@ class DownloaderTab(QWidget):
         self.relay.item.connect(self._on_report)
         self.relay.url_done.connect(self._on_url_done)
         self.job = None
-        self.rows: dict[tuple[int, int], int] = {}       # (url index, item key) -> table row
+        self.song_order: dict[int, list] = {}             # url index -> the playlist numbers of the songs under it
+        self.single: dict[int, tuple] = {}                # url index -> (item key, Item): its one song, in its own row
         self.song_progress: dict[int, dict] = {}          # url index -> {item key: 0-100}, for its own row's bar
         # yt-dlp reports a downloading song's progress many times a second (one line each): those reports wait here
         # and show together at most every UPDATE_EVERY seconds; anything else (a new song, done, failed) shows at once.
@@ -94,7 +97,7 @@ class DownloaderTab(QWidget):
         self._waiting_timer.setSingleShot(True)
         self._waiting_timer.setInterval(round(UPDATE_EVERY * 1000))
         self._waiting_timer.timeout.connect(self._show_waiting)
-        self.url_rows: dict[int, int] = {}                # url index -> table row
+
         self.link_files: dict[int, list[Path]] = {}       # link index -> the files its download made (shown rows only)
         self.batch_urls: list[str] = []
         self.batch_kinds: list[str] = []                  # 'download' or 'artwork', per link
@@ -190,6 +193,8 @@ class DownloaderTab(QWidget):
         self._artwork: ArtworkDialog | None = None
 
         self.table = QTableWidget(0, len(texts.COLUMNS) + 1)
+        self.url_rows = rows.RowMap(self.table, lambda index: index, own=True)          # url index -> table row
+        self.rows = rows.RowMap(self.table, lambda key: key[0])     # (url index, item key) -> table row
         self.table.setAccessibleName(texts.LIST_NAME)
         self.table.setHorizontalHeaderLabels(column_names())
         style_table(self.table)
@@ -408,7 +413,7 @@ class DownloaderTab(QWidget):
         if row < 0:
             return
         menu = QMenu(self)
-        index = next((i for i, r in self.url_rows.items() if r == row), None)
+        index = rows.own_link(self.table, row)
         if index is None or self.batch_kinds[index] != 'download':
             if self._playable(row):                     # a song under a playlist, or an album row
                 for text, now in ((texts.MENU_PLAY, True), (texts.MENU_ADD_TO_QUEUE, False)):
@@ -446,9 +451,9 @@ class DownloaderTab(QWidget):
         row = self.table.currentRow() if row is None else row
         if not 0 <= row < self.table.rowCount():
             return None
-        title = self.table.item(row, 0).toolTip() or self.table.item(row, 0).text().strip(' ↳')
+        title = self.table.item(row, 0).text().strip(' ↳')
         status = self.table.item(row, 1)
-        index = next((i for i, r in self.url_rows.items() if r == row), None)
+        index = rows.own_link(self.table, row)
         lines = [table_row_text(self.table, row)]
         if index is not None and self.batch_urls[index] != title:
             lines.append(texts.DETAILS_LINK.format(url=self.batch_urls[index]))
@@ -464,21 +469,20 @@ class DownloaderTab(QWidget):
     # ----- playing -----
     def _playable(self, row: int) -> list[str]:
         """The files (or the album folder) a row stands for that exist now: its own File cell, or, for a
-        playlist's or link's own row, the File cells of its songs."""
+        playlist's or link's own row, the File cells of its songs, in the playlist's order."""
         def cell_path(r):
             cell = self.table.item(r, 5)
             path = cell.data(Qt.ItemDataRole.UserRole) if cell else None
             return path if path and Path(path).exists() else None
-        link = self._link_of(row)
+        link = rows.link_of(self.table, row)
         if link is not None and self.batch_kinds[link] == 'artwork':      # pictures are never played
             return []
-        index = next((i for i, r in self.url_rows.items() if r == row), None)
         own = cell_path(row)
         if own:
             return [own]
-        if index is None:
+        if rows.own_link(self.table, row) is None:
             return []
-        songs = sorted(r for (i, _key), r in self.rows.items() if i == index)
+        songs = range(row + 1, row + 1 + len(self.song_order.get(link, [])))
         return [p for p in (cell_path(r) for r in songs) if p]
 
     def _refresh_play_button(self, row: int):
@@ -695,12 +699,12 @@ class DownloaderTab(QWidget):
 
     def _mark_cancelled(self):
         """After Cancel, every row that was still waiting or mid-way says so (finished rows keep their result)."""
-        link_rows = set(self.url_rows.values())
         for row in range(self.table.rowCount()):
             status = self.table.item(row, 1)
             if status is None:
                 continue
-            if row in link_rows:
+            link = rows.own_link(self.table, row)
+            if link is not None and link not in self.single:
                 unfinished = status.text() in (texts.STATUS_WAITING, texts.STATUS_WORKING)
             else:
                 text = status.data(Qt.ItemDataRole.UserRole) or status.text()
@@ -716,16 +720,19 @@ class DownloaderTab(QWidget):
                     self.table.item(row, column).setText('')
 
     # ----- table -----
-    def _add_row(self, title: str, status: str, bold=False, indent=False) -> int:
-        row = self.table.rowCount()
+    def _add_row(self, title: str, status: str, bold=False, indent=False, at: int | None = None) -> int:
+        """A new row at the end, or at row ``at``; the rows the owner is looking at stay where they are."""
+        row = self.table.rowCount() if at is None else at
+        above = row < self.table.rowAt(0)
         self.table.insertRow(row)
-        title_item = QTableWidgetItem(('    ↳ ' if indent else '') + title)
-        title_item.setToolTip(title)
+        if above:
+            bar = self.table.verticalScrollBar()
+            pixels = self.table.verticalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
+            bar.setValue(bar.value() + (self.table.rowHeight(row) if pixels else 1))
+        self.table.setItem(row, 0, QTableWidgetItem(('    ↳ ' if indent else '') + title))
+        self.table.item(row, 0).setToolTip(title)
         if bold:
-            font = title_item.font()
-            font.setBold(True)
-            title_item.setFont(font)
-        self.table.setItem(row, 0, title_item)
+            self._name_link(row, title)
         self.table.setItem(row, 1, QTableWidgetItem(status))
         bar = QTableWidgetItem('')
         progress.set_value(bar, 0)
@@ -733,6 +740,13 @@ class DownloaderTab(QWidget):
         for column in (3, 4, 5):
             self.table.setItem(row, column, QTableWidgetItem(''))
         return row
+
+    def _name_link(self, row: int, title: str):
+        cell = self.table.item(row, 0)
+        font = cell.font()
+        font.setBold(True)
+        cell.setFont(font)
+        cell.setToolTip(title)
 
     def _on_report(self, index: int, key, item: logic.Item):
         """A report from the download thread. A downloading song's progress waits (``_show_waiting``), at most
@@ -759,11 +773,10 @@ class DownloaderTab(QWidget):
             self.table.item(url_row, 1).setText(texts.STATUS_WORKING)
         row = self.rows.get((index, key))
         if row is None:
-            title = item.title or item.id or texts.ROW_TITLE_DEFAULT
-            if item.playlist_index and item.n_entries:
-                title = f'{item.playlist_index}/{item.n_entries}  {title}'
-            row = self._add_row(title, item.status, indent=True)
-            self.rows[(index, key)] = row
+            row = self._row_for_song(index, key, item)
+            url_row = self.url_rows.get(index)
+        if index in self.single:
+            self.single[index] = (key, item)
         self.table.item(row, 1).setText(item.error or item.status)
         self.table.item(row, 1).setToolTip(item.error or item.status)
         self.table.item(row, 1).setData(Qt.ItemDataRole.UserRole, item.status)
@@ -787,6 +800,45 @@ class DownloaderTab(QWidget):
             self._refresh_play_button(row)
             if url_row is not None and url_row != row:
                 self._refresh_play_button(url_row)
+
+    def _row_for_song(self, index: int, key, item: logic.Item) -> int:
+        """The row of a new song: under its link, where the playlist has it. A link that is just one song shows it in its
+        own row; should a second one turn up, both go under the link."""
+        url_row = self.url_rows.get(index)
+        if index in self.single:
+            self._no_longer_single(index, url_row)
+        elif (url_row is not None and index not in self.song_order and item.playlist_index is None
+              and not item.n_entries and self.batch_kinds[index] == 'download'):
+            self.single[index] = (key, item)
+            self.rows[(index, key)] = url_row
+            if item.title and item.title != item.id:        # (else the address says more)
+                cell = self.table.item(url_row, 0)
+                cell.setText(item.title)
+                cell.setToolTip(f'{item.title}\n{self.batch_urls[index]}')
+            return url_row
+        title = item.title or item.id or texts.ROW_TITLE_DEFAULT
+        if item.playlist_index and item.n_entries:
+            title = f'{item.playlist_index}/{item.n_entries}  {title}'
+        order = self.song_order.setdefault(index, [])
+        number = item.playlist_index or math.inf
+        place = bisect_right(order, number)
+        order.insert(place, number)
+        row = self._add_row(title, item.status, indent=True, at=None if url_row is None else url_row + 1 + place)
+        self.rows[(index, key)] = row
+        return row
+
+    def _no_longer_single(self, index: int, url_row: int):
+        key, item = self.single.pop(index)
+        del self.rows[(index, key)]
+        self.song_order[index] = []
+        url = self.batch_urls[index]
+        for column, text in enumerate((url, texts.STATUS_WORKING, '', '', '', '')):
+            if column != PROGRESS_COLUMN:
+                self.table.setItem(url_row, column, QTableWidgetItem(text))
+        self._name_link(url_row, url)
+        self.url_rows[index] = url_row
+        self.table.removeCellWidget(url_row, PLAY_COLUMN)
+        self._on_item(index, key, item)
 
     def _update_header(self, index: int, url_row: int, n_entries):
         """A playlist's own row shows overall progress across its items (finished ones count 100)."""
@@ -833,7 +885,9 @@ class DownloaderTab(QWidget):
                 progress.stop(self.table.item(row, PROGRESS_COLUMN))
             else:
                 progress.set_value(self.table.item(row, PROGRESS_COLUMN), 100)
-            status.setText(text)
+            song = self.single[index][1] if index in self.single else None
+            if song is None or not song.status.startswith(finished_statuses()):      # its one song has said it already
+                status.setText(text)
             status.setToolTip('\n'.join(result.errors) or status.text())
             if len(result.items) <= 1 and result.errors and not files:
                 status.setText(texts.STATUS_FAILED_WITH.format(error=result.errors[0]))
@@ -877,6 +931,8 @@ class DownloaderTab(QWidget):
         self.table.setRowCount(0)
         self.rows.clear()
         self.song_progress.clear()
+        self.song_order.clear()
+        self.single.clear()
         self.url_rows.clear()
         self.link_files.clear()
         self._update_send_button()
@@ -890,18 +946,14 @@ class DownloaderTab(QWidget):
         self._update_force_button(busy=False)
 
     # ----- results shown in the list (UX-02) -----
-    def _link_of(self, row: int) -> int | None:
-        """The link a row belongs to: its own (a link's row) or its parent's (a song under a playlist)."""
-        own = next((i for i, r in self.url_rows.items() if r == row), None)
-        return own if own is not None else next((i for (i, _key), r in self.rows.items() if r == row), None)
 
     def _row_files(self, row: int) -> list[Path]:
         """The downloaded files a row stands for: a link's row, every file of that link; a song's row, its file.
         Artwork is never sent to Library."""
-        index = self._link_of(row)
+        index = rows.link_of(self.table, row)
         if index is None or self.batch_kinds[index] == 'artwork':
             return []
-        if self.url_rows.get(index) == row:
+        if rows.own_link(self.table, row) is not None:
             return list(self.link_files.get(index, []))
         cell = self.table.item(row, 5)
         path = cell.data(Qt.ItemDataRole.UserRole) if cell else None

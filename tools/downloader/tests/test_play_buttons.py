@@ -69,7 +69,7 @@ def test_a_deleted_song_gives_a_plain_message(tab, tmp_path):
     song.write_bytes(b'x')
     playlist(tab, [song])
     song.unlink()
-    tab.table.cellWidget(tab.url_rows[0] + 1, ui.PLAY_COLUMN).click()
+    tab.table.cellWidget(tab.url_rows[0], ui.PLAY_COLUMN).click()        # (a link with one song shows it in its own row)
     assert tab.got == [] and 'not on disk' in tab.summary.text()
 
 

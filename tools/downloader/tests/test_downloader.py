@@ -212,8 +212,8 @@ def test_tab_runs_queue(qtbot, monkeypatch, isolated_settings):
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     texts = [tab.table.item(r, 0).text() for r in range(tab.table.rowCount())]
-    assert texts[0] == ZOO and any('Song' in t for t in texts)
-    assert tab.table.item(0, 1).text().startswith('0 downloaded')
+    assert texts == ['Song', 'Song'] and ZOO in tab.table.item(0, 0).toolTip()      # one song: the link's own row names it
+    assert tab.table.item(0, 1).text() == 'Done'
 
 
 @pytest.mark.online
@@ -371,7 +371,7 @@ def test_tab_download_again(qtbot, monkeypatch, isolated_settings):
     tab.urls.setPlainText('https://soundcloud.com/a/b')
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
-    assert tab.table.item(0, 1).text() == '0 downloaded, 1 downloaded before'
+    assert tab.table.item(0, 1).text() == 'Skipped: downloaded before'
     tab.download_again(0)
     qtbot.waitUntil(lambda: len(seen) == 2 and tab.start_button.isEnabled(), timeout=10000)
     assert seen == [(True, False), (False, True)]      # again: no history, a new copy if the file is there
@@ -497,7 +497,7 @@ def test_tab_downloads_links_at_the_same_time(qtbot, monkeypatch, isolated_setti
     tab.start()
     qtbot.waitUntil(lambda: tab.start_button.isEnabled(), timeout=10000)
     assert tab.job.state == 'Done'
-    assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['1 downloaded'] * 3
+    assert [tab.table.item(tab.url_rows[i], 1).text() for i in range(3)] == ['Done'] * 3
     assert len(tab.link_files) == 3 and tab.send_button.text() == 'Send all to Library (1)'   # the same file 3 times
 
 

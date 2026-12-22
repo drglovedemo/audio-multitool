@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import math
 import os
 import re
 import struct
@@ -109,6 +110,7 @@ def rule_name(key: str) -> str:
 _ARCHIVE_SKIP = re.compile(r'\[download\] ([^:\s]+):\s*(.*?)\s*has already been recorded in the archive')
 # (yt-dlp adds the time to the title of a stream that is on)
 _LIVE_NOW = re.compile(r'\[download\] (.+?)(?: \d{4}-\d\d-\d\d \d\d:\d\d)? does not pass filter \(!is_live\)')
+_ITEM_OF = re.compile(r'\[download\] Downloading item (\d+) of (\d+)')
 _EXISTS = re.compile(r'\[download\] (.+?) has already been downloaded')
 
 
@@ -499,13 +501,21 @@ def human_eta(seconds) -> str:
 class OutputParser:
     """Turns yt-dlp's output lines into Item updates. ``on_update(item)`` is called after every change."""
 
-    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, done=(), save=None):
+    def __init__(self, result: Result, on_update=lambda item: None, log=lambda line: None, done=(), save=None,
+                 items: str | None = None):
         self.result = result
         self.on_update = on_update
         self.log = log
         self.done = {name.split(' ', 1)[-1] for name in done}       # ids of songs an earlier run finished (Request.done)
         self.save = save            # save(item, path): puts a finished song into the real folder, or says why not
         self.current: Item | None = None
+        self.place: dict = {}       # where yt-dlp is in a playlist, for a song it skips or fails before MT_ITEM
+        self.part = tuple(map(int, items.split('::'))) if items else None       # "2::3": songs 2, 5, 8…
+
+    def _playlist_place(self, number: int, count: int) -> dict:
+        if self.part is None:
+            return {'playlist_index': number, 'n_entries': count}
+        return {'playlist_index': self.part[0] + (number - 1) * self.part[1]}       # (``count``: only this part's)
 
     def _item(self) -> Item:
         if self.current is None:
@@ -561,19 +571,21 @@ class OutputParser:
                 self.on_update(item)
             self.current = None
         else:
+            if place := _ITEM_OF.search(line):
+                self.place = self._playlist_place(int(place[1]), int(place[2]))
             skip = _ARCHIVE_SKIP.search(line)
             if skip and skip[1] in self.done:   # left out on purpose: finished by the run being retried or continued
                 self.result.already += 1
                 self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_DONE_EARLIER))
+                                              status=texts.STATUS_DONE_EARLIER, **self.place))
                 self.on_update(self.result.items[-1])
             elif skip:
                 self.result.skipped += 1
                 self.result.items.append(Item(id=skip[1], title=skip[2] or skip[1], progress=100.0,
-                                              status=texts.STATUS_SKIPPED_HISTORY))
+                                              status=texts.STATUS_SKIPPED_HISTORY, **self.place))
                 self.on_update(self.result.items[-1])
             elif live := _LIVE_NOW.search(line):
-                item = Item(title=live[1], status=texts.STATUS_FAILED, error=texts.ERRORS['live'])
+                item = Item(title=live[1], status=texts.STATUS_FAILED, error=texts.ERRORS['live'], **self.place)
                 self.result.items.append(item)
                 self.result.errors.append(item.error)
                 self.on_update(item)
@@ -600,7 +612,8 @@ class OutputParser:
             self.result.errors.append(message)
             item = self.current
             if item is None or item.status in (texts.STATUS_DONE,):
-                item = Item(title=self._error_subject(line), status=texts.STATUS_FAILED)
+                subject = self._error_subject(line)
+                item = Item(id=subject, title=subject, status=texts.STATUS_FAILED, **self.place)
                 self.result.items.append(item)
             item.status = texts.STATUS_FAILED
             item.error = message
@@ -666,6 +679,7 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
                 result.exit_code = result.exit_code or outcome.exit_code
             elif problem is None:
                 problem = outcome
+        _in_playlist_order(result)
         if problem is not None:
             raise problem
     if result.exit_code and not result.errors:
@@ -675,6 +689,13 @@ def download(request: Request, guard: safety.OutputGuard, *, on_update=lambda it
         # Success, but no file, no "already downloaded" and no error: yt-dlp's output has changed.
         result.errors.append(texts.UNREADABLE)
     return result
+
+
+def _in_playlist_order(result: Result):
+    """Parts end in any order; Play and Send to Library take the songs as the playlist has them."""
+    number = {item.file: item.playlist_index for item in result.items if item.file and item.playlist_index}
+    result.items.sort(key=lambda item: item.playlist_index or math.inf)     # (without a number: last)
+    result.files.sort(key=lambda path: number.get(str(path), math.inf))
 
 
 def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, home: Path, archive: Path,
@@ -717,7 +738,7 @@ def _download_part(request: Request, guard: safety.OutputGuard, subfolder: str, 
                 except OSError as error:
                     log(f'Not added to the download history: {explain(error) or error}')
 
-        parser = OutputParser(result, on_update, log, done=request.done, save=save)
+        parser = OutputParser(result, on_update, log, done=request.done, save=save, items=items)
         args = build_command(request, fresh, temp, archive=known, items=items)
         log('yt-dlp ' + ' '.join(json.dumps(a, ensure_ascii=False) if ' ' in a else a for a in args[1:]))
         try:
