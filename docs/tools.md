@@ -634,7 +634,19 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
 - **Adding songs** (`accept_files`, drag and drop, the buttons): `logic.load_many` runs as a `Job` (title "Add N
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
-  sound plays. The same file may be added twice. Songs are added at the end; the old list is **not** reopened at start-up.
+  sound plays. The same file may be added twice. Songs are added at the end.
+- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; owner's switch in Settings → App, on; before, on purpose
+  not, because of slow starts and moved files):** `warm_up()` (the window is up) reads `player-list.json` (next to settings.json: per song path, title,
+  artist, album, length, cover, folder; then the current song, place, `finished`, `own`) on a thread and `reopen()` shows it.
+  No song file is opened or checked: one on a drive that is not there stays and says so when played. The song is **held**
+  (`_hold`, `_held`): shown as paused at its place while the engine has nothing and the output stays closed; Play starts it
+  there, seeking moves `_held`, and late news from the engine is ignored meanwhile. Saved 2 s after a change
+  (`_look_ahead` and a pause call `LastList.changed`) on a thread, atomically, and in `shutdown`; never before the old list was
+  read. An empty list has no file; a damaged file is ignored with a note.
+  **Started by songs from Explorer/Finder** (`open_files` before the list is back): they play alone and the file stays as it is
+  (`aside`); `bring_back()` adds the old songs after them. When the owner adds songs of his own, the old file becomes
+  `player-list-earlier.json` and the new list is saved. A list of nothing but opened songs (`own` false) is not kept aside.
+  Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
 - **Recent folders (V3.8):** `player.recent_folders` in settings holds the five most recently added folders,
   newest first. The arrow on the Player sidebar button lists them. Choosing one adds it to the queue, while
   choosing a folder that has moved or gone away removes it from the list and shows a message.

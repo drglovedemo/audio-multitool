@@ -109,6 +109,9 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
 BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
                       'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
+REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
+REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
+                    'Finder siguen sonando de inmediato. Apagado: el Reproductor empieza vacío y su lista no se guarda.')
 TRAY = 'El botón Cerrar deja la app abierta en la bandeja'
 TRAY_NOTE = ('La ventana se oculta en vez de cerrarse, así que las canciones que abras después suenan de inmediato. Haz '
              'clic en el ícono de la bandeja para mostrarla; elige Salir en su menú para cerrar la app.')

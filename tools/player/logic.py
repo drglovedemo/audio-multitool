@@ -293,6 +293,13 @@ class Queue:
         if self.shuffle:
             self._scatter(tracks)
 
+    def put_first(self, tracks) -> None:
+        """Put songs before all the others (the last list coming back a moment after new songs were added)."""
+        tracks = list(tracks)
+        self._tracks[:0] = tracks
+        if self.shuffle:
+            self._scatter(tracks)
+
     def play_next(self, tracks) -> None:
         """Insert songs right after the one playing (or at the start) in the list. The first of them plays next; with
         shuffle on the others join the songs still to come at random places (v.8.7.2; before, they came next in list

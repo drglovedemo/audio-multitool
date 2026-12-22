@@ -53,6 +53,10 @@ ADDED_MORE = Plural('Se agregó {count} canción más.', 'Se agregaron {count} c
 NOT_ADDED = ' No se agregó: {notes}'
 NOTHING_FOUND = 'No se encontró nada para reproducir. {notes}'
 LAST_SONG = 'Esa era la última canción.'
+REOPENED = Plural('Regresó tu última lista: {count} canción.', 'Regresó tu última lista: {count} canciones.')
+BROUGHT_BACK = Plural('Se agregó la {count} canción de tu última lista.',
+                      'Se agregaron las {count} canciones de tu última lista.')
+LIST_DAMAGED = 'No se pudo volver a abrir tu última lista: su archivo está dañado. No se tocó ninguna canción.'
 CONNECTING = 'Conectando'
 CONNECTING_OUTPUT = 'Conectando con la salida de sonido…'
 CONNECTING_TO = 'Conectando con “{name}”…'

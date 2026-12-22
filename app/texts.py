@@ -112,6 +112,9 @@ REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
 BRING_FORWARD = 'Bring the window forward when I open songs'
 BRING_FORWARD_NOTE = ('Double-click a song in Explorer or Finder and the app comes to the front, even when it is minimized '
                       'or in the tray. Off: the song still plays, but the window stays where it is.')
+REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
+REOPEN_LIST_NOTE = ('Your songs come back with the last one where you left it, paused. Songs you open from Explorer or Finder '
+                    'still play at once. Off: the Player starts empty and its list is not kept.')
 TRAY = 'Close button keeps the app running in the tray'
 TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
              'it; choose Quit in its menu to close the app.')

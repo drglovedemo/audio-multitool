@@ -34,6 +34,7 @@ from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
 from .eq_ui import EqPanel
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .nowplaying import CoverView, LinesLabel
+from .reopen import LastList
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
@@ -130,6 +131,7 @@ class PlayerTab(QWidget):
         self._ahead_token = 0               # its number: one more each time the engine is told
         self._stale_token = 0               # an answer about this number or a lower one is about an earlier song
         self._asked: float | None = None    # the place last asked for (a start or a seek), until the engine is there
+        self._held: float | None = None     # the current song waits here, paused, without being loaded (see _hold)
         self._folder_rows = []
         self._tail = (None, {}, {})         # the last run of songs shown: its folder and folder rows (see _add_rows)
         self._marked = None                 # the song whose row shows the play marks (see _mark_playing)
@@ -145,6 +147,7 @@ class PlayerTab(QWidget):
         self._eq_timer.setSingleShot(True)
         self._eq_timer.setInterval(400)
         self._eq_timer.timeout.connect(self._save_eq)
+        self.last_list = LastList(self)
         self.relay = _Relay()
         self.relay.cover.connect(self._show_cover)
         saved = logic.options()
@@ -387,6 +390,7 @@ class PlayerTab(QWidget):
         """Songs the computer asked the app to open (Explorer/Finder; through the window, V5.1). The first plays at once
         and the rest queue after it. ``more``: the rest of the same selection, arriving late (V5.3): they join that
         selection's songs in name order and never interrupt the one playing."""
+        self.last_list.opened()
         self._open_requests.append((paths, more))
         if len(self._open_requests) == 1:
             self._read_next_open()
@@ -434,6 +438,8 @@ class PlayerTab(QWidget):
             return
         tracks, notes = found
         before = self.queue.tracks
+        if tracks and not opened:
+            self.last_list.added()
         listed = None
         if opened and tracks:                   # songs opened from Explorer/Finder that are already in the list are
             tracks, listed = self._skip_listed(tracks)  # not added again; the first of them plays (v.8.7.2)
@@ -471,6 +477,28 @@ class PlayerTab(QWidget):
             self._say(texts.NOTHING_FOUND.format(notes='; '.join(notes[:3])), error=True)
         logic.remember_folders(track.folder for track in tracks if track.folder is not None)
 
+    def add_tracks(self, tracks):
+        """Put songs that are already read at the end of the list."""
+        before = self.queue.tracks
+        self.queue.add(tracks)
+        self._show_added(before, tracks)
+
+    def reopen(self, saved):
+        """The list as it was when the app closed (``reopen.LastList``), its song paused where it was. Songs added since
+        the start stay after it, and one that plays already goes on playing."""
+        busy = self.queue.current is not None
+        self.queue.put_first(saved.tracks)
+        if not busy and saved.current is not None:
+            self.queue.select(saved.current)
+            self.queue.finished = saved.finished
+        self._refill()
+        self._spare_memory_checks(saved.tracks)
+        if not busy and saved.current is not None:
+            if saved.finished:
+                self._show_now_playing(self.queue.current)
+            else:
+                self._hold(saved.position)
+
     def _skip_listed(self, opened):
         """Songs opened from Explorer/Finder, less those already in the list (matched by file path, letter case
         ignored on Windows), and the list's entry for the first opened song if it is already there (the first in list
@@ -507,6 +535,10 @@ class PlayerTab(QWidget):
             self._append_rows(tracks)
         else:
             self._refill()
+        self._spare_memory_checks(tracks)
+
+    @staticmethod
+    def _spare_memory_checks(tracks):
         if len(tracks) >= BIG_LOAD:
             # Python now and then looks through every object there is for unused ones and holds up the sound thread
             # meanwhile: with 5,000 songs up to 89 ms on a busy PC, and the output holds 40 ms (a tick in the music).
@@ -763,6 +795,7 @@ class PlayerTab(QWidget):
         audio = self._ensure_output()
         if self.eq_panel.on():
             audio.preload_eq()
+        self.last_list.start()
 
     def _ensure_output(self):
         """The sound engine, created by ``warm_up`` or on the first Play (it loads Qt Multimedia, so not before the
@@ -816,11 +849,31 @@ class PlayerTab(QWidget):
         track = self.queue.current
         if track is None:
             return
+        self._held = None
         audio = self._ensure_output()
         audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
         audio.play(track.path, start)
         self._show_started(start)
         self._asked = start
+
+    def _hold(self, position: float = 0.0):
+        """Show the queue's current song paused at ``position`` seconds without loading it: Play starts it there
+        (v.8.10.0). The sound output stays closed, so headphones are not woken by a list that only came back."""
+        track = self.queue.current
+        self._held = self._inside(track, position)
+        self._asked = None
+        self.state = 'paused'
+        self.levels.set_playing(False)
+        self._show_now_playing(track)
+        self._position_changed(self._held)
+        self._mark_playing()
+
+    @staticmethod
+    def _inside(track, seconds: float) -> float:
+        """A place in the song at least half a second before its end."""
+        if track.length:
+            seconds = min(seconds, max(0.0, track.length - 0.5))
+        return max(0.0, float(seconds))
 
     def _show_started(self, start: float = 0.0):
         """The queue's current song has begun: show it, and tell the engine what comes after it."""
@@ -835,6 +888,7 @@ class PlayerTab(QWidget):
     def _look_ahead(self):
         """Tell the engine which song follows the one playing, so it can join them without a gap (v.8.10.0). Called
         after everything that may change that: another song, the list, shuffle, repeat."""
+        self.last_list.changed()
         if self.audio is None:
             return
         track = self.queue.upcoming()
@@ -847,7 +901,10 @@ class PlayerTab(QWidget):
         if not len(self.queue):
             self._say(texts.NO_SONGS)
             return
-        if self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
+        if self._held is not None:
+            self._failures = 0
+            self._start(self._held)
+        elif self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
             self.audio.pause()
         elif self.state == 'paused':
             self.audio.resume()
@@ -877,35 +934,49 @@ class PlayerTab(QWidget):
         track = self.queue.current
         if track is None or self.state not in ('playing', 'paused'):
             return
-        if track.length:
-            seconds = min(seconds, max(0.0, track.length - 0.5))
-        self._asked = seconds = max(0.0, float(seconds))
-        self.audio.seek(seconds)
+        seconds = self._inside(track, seconds)
+        if self._held is not None:
+            self._held = seconds
+        else:
+            self._asked = seconds
+            self.audio.seek(seconds)
         self._position_changed(seconds)
 
     def skip(self, seconds: float):
-        if self.audio is not None and self.state in ('playing', 'paused'):
+        if self.state in ('playing', 'paused'):
             self.seek(self._place() + seconds)
 
     def _place(self) -> float:
         """Where the song is: the place just asked for while the engine is still on its way there, so quick presses of
         an arrow key add up (v.8.10.0)."""
+        if self._held is not None:
+            return self._held
         if self._asked is not None:
             return self._asked
         return self.audio.position if self.audio is not None else 0.0
 
+    def place_to_remember(self) -> float:
+        """Where the current song goes on at the next start."""
+        return self._place() if self.state != 'stopped' else 0.0
+
     def _stop(self):
         self._ahead, self._stale_token = None, self._ahead_token
         self._asked = None
-        if self.audio is not None:
+        if self._held is not None:              # the engine never had this song: it has no news to send
+            self._held, self.state = None, 'stopped'
+        elif self.audio is not None:
             self.audio.stop()
         self._position_changed(0.0)
 
     # ----- what the engine tells us -----
     def _state_changed(self, state: str):
+        if self._held is not None:
+            return                              # late news about the song before
         self.state = state
         if state == 'stopped':
             self._asked = None
+        elif state == 'paused':
+            self.last_list.changed()            # the place in the song
         self.levels.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
@@ -992,6 +1063,8 @@ class PlayerTab(QWidget):
     def _engine_position(self, seconds: float):
         """The engine says how far the song has got. After a start or a seek, places it sent before it got there are
         left out (the bar jumped back for a moment); it always reports the place asked for once it is there."""
+        if self._held is not None:
+            return
         if self._asked is not None:
             if abs(seconds - self._asked) > 1e-6:
                 return
@@ -1010,7 +1083,7 @@ class PlayerTab(QWidget):
 
     def _song_ended(self, path):
         track = self.queue.current
-        if track is None or path != track.path:
+        if track is None or path != track.path or self._held is not None:
             return                              # an older song's end, arriving just after Next was pressed
         self._failures = 0                      # a song played right to its end: the run of failures is over
         if self.queue.song_ended() is None:
@@ -1026,7 +1099,7 @@ class PlayerTab(QWidget):
     def _song_joined(self, token: int):
         """A song ended and the engine went straight on to the one it was told (``_look_ahead``). If something else
         should play by now (the list, shuffle or repeat changed in its last 40 ms), that starts instead."""
-        if token <= self._stale_token:
+        if token <= self._stale_token or self._held is not None:
             return                              # Next, a pick or Stop came just before
         told = self._ahead if token == self._ahead_token else None
         self._failures = 0
@@ -1043,7 +1116,7 @@ class PlayerTab(QWidget):
         self._say(message, error=True)
         self.ctx.log(f'Player: {message}')
         track = self.queue.current
-        if track is None or not message.startswith(f'“{track.path.name}”'):
+        if track is None or self._held is not None or not message.startswith(f'“{track.path.name}”'):
             return                              # the sound output or ffmpeg is the problem (skipping would not help),
                                                 # or an older song's error arriving just after Next was pressed
         track.problem = message
@@ -1278,6 +1351,7 @@ class PlayerTab(QWidget):
         self._eq_timer.stop()
         self._save_volume()
         self._save_eq()
+        self.last_list.close()
         if self.mini is not None:                   # a window of its own: it would outlive the main window
             self.mini.close()
             self.mini.deleteLater()

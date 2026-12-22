@@ -15,7 +15,7 @@ from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.settings import STATUS_BAR
+from core.settings import REOPEN_LIST, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
@@ -303,6 +303,11 @@ class SettingsPage(QWidget):
         self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
         self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
         app_group.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
+        # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
+        self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
+        self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
+        self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
+        app_group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
         # Opening audio files from Explorer / Finder (V5.1)
         self.open_with_note = StatusLabel()
         self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)

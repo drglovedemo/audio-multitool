@@ -243,7 +243,8 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    (`app/update/panel.UpdatesBox`, a `SettingRow`): version and status as notes, Check for updates; release notes and
    Update / Cancel, progress, Restart now, Open the releases page under the row. The source version shows only "updated
    with git". `show_updates()` scrolls to it (the bottom bar's note). *Files at once* (`parallel_files`, 0 = Automatic).
-   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Animations* (V5.2,
+   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
+   `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
    *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
