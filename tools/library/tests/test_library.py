@@ -13,7 +13,7 @@ from mutagen.flac import FLAC
 
 from conftest import FORMATS, ffmpeg, snapshot
 from core import media, safety, tags
-from core.errors import TagError
+from core.errors import MultitoolError, TagError
 from core.proc import CancelToken
 from tools.library import logic, texts
 
@@ -543,6 +543,26 @@ def test_own_file_changed_by_another_program_is_not_replaced(sources, guard):
     assert first.path.read_bytes() == changed                     # the changed file was left alone
     assert tags.read_tags(third.path).fields['title'] == 'Third'
     assert len(log) == 1 and 'changed by another program' in log[0]
+
+
+def test_a_change_by_another_program_during_the_save_is_not_overwritten(sources, guard, monkeypatch):
+    first = logic.save_track(track(sources / 'tone.mp3', title='Mine'), guard)
+    mine = track(first.path, genre='Rock')
+    real = media.audio_fingerprint
+
+    def meanwhile(path, cancel=None):
+        monkeypatch.setattr(media, 'audio_fingerprint', real)
+        other = id3.ID3(str(first.path))
+        other.add(id3.TIT2(encoding=3, text=['Corrected']))
+        other.save()
+        return real(path, cancel)
+    monkeypatch.setattr(media, 'audio_fingerprint', meanwhile)
+    with pytest.raises(MultitoolError, match='changed by another program'):
+        logic.save_track(mine, guard)
+    assert tags.read_tags(first.path).fields['title'] == 'Corrected'
+    again = logic.save_track(mine, guard)                         # tried once more: both changes, in a copy
+    assert not again.in_place and (again.fields['title'], again.fields['genre']) == ('Corrected', 'Rock')
+    assert tags.read_tags(first.path).fields['title'] == 'Corrected'
 
 
 # ---------- V3.2: tags outside the app's fields are listed, not copied ----------

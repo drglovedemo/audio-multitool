@@ -223,6 +223,19 @@ def test_album_tagging_never_touches_the_audio(guard, fake_site):
         assert media.audio_fingerprint(path) == before and tags.read_tags(path).fields['comment'] == 'again'
 
 
+def test_an_album_song_changed_while_it_is_tagged_is_left_alone(guard, fake_site, monkeypatch):
+    [path] = logic.download_album(album('a-mp3'), guard).files
+    real = tags.write_tags
+
+    def meanwhile(*args, **kwargs):
+        path.write_bytes(path.read_bytes() + b'corrected elsewhere')
+        return real(*args, **kwargs)
+    monkeypatch.setattr(tags, 'write_tags', meanwhile)
+    with pytest.raises(MultitoolError, match='changed by another program'):
+        logic.tag_album_file(path, guard, {'comment': 'again'}, None)
+    assert path.read_bytes().endswith(b'corrected elsewhere')
+
+
 def test_album_name_folder_and_checks(guard, fake_site):
     result = logic.download_album(album('a', name='AC/DC: Live?'), guard)
     assert result.files[0].parent == guard.root / 'Albums' / 'AC_DC_ Live_'

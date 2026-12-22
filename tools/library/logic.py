@@ -435,7 +435,7 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
         own = False
     changes = track.changes()
     with guard.workspace(safety.TAGGED) as workspace:
-        if to_original:
+        if to_original or own:              # both replace the file itself, so exactly this version of it
             temp, stamp = guard.copy_original_in(source, workspace, cancel)
         else:
             temp = guard.copy_in(source, workspace, cancel)
@@ -453,7 +453,7 @@ def save_track(track: Track, guard: OutputGuard, cancel=None, publish=nullcontex
             raise Cancelled()
         replaced = None
         if own:
-            target = guard.replace_own(temp, source, source=source, kind='tag')
+            target = guard.replace_own(temp, source, loaded=stamp.sha256, source=source, kind='tag')
         elif to_original:
             replaced = guard.replace_original(temp, stamp, kind='tag', cancel=cancel)
             target = replaced.path

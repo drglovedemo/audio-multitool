@@ -23,6 +23,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import tempfile
 import threading
 import time
@@ -51,12 +52,14 @@ SUBFOLDERS = (DOWNLOADS, VIDEOS, TAGGED, CONVERTED, APPLE, SPOTIFY, EDITED, REPO
 MANIFEST = '.multitool-manifest.json'
 CHANGES_LOG = '.multitool-changes.jsonl'   # every change to a file outside the app's own (one JSON object per line)
 LIST_LOCK = '.multitool-manifest.lock'     # held by the copy of the app that is changing the list (always empty)
+SWAP_LOCK = '.multitool-swap.lock'         # held by the copy of the app that is putting a new version in place (empty)
 SET_ASIDE = '.multitool-manifest.waiting-'      # + a number + .json: entries that could not be added to the list yet
 BROKEN_MANIFEST = '.multitool-manifest.broken-{stamp}.json'
 WORKSPACE_PREFIX = '.multitool-'
 STALE_AFTER = 24 * 3600        # s; a temp folder untouched this long is left over from a crash or force-quit
 LIST_TROUBLE = 10             # s; after such a wait was in vain, the next files wait only LIST_WAIT / 10 for this long
 LIST_WAIT = 1.5                # s; how long to try again while another program has the app's own list open
+SWAP_WAIT = 5                  # s; for another copy of the app that is putting a new version in place (on without it then)
 LONG_PREFIX = '\\\\?\\'
 _INVALID = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _STAGED_NAME = re.compile(re.escape(WORKSPACE_PREFIX) + '[0-9a-f]{8}')
@@ -214,6 +217,21 @@ def _to_disk(handle):
             raise
 
 
+def _file_to_disk(path: Path):
+    """The same for a finished file of the app's own, before it takes a name that counts: the drive may write the name
+    first, and after a power cut the file would be there and empty (v.8.10.0)."""
+    mode = os.stat(path).st_mode
+    read_only = not mode & stat.S_IWRITE            # copied from a read-only song
+    if read_only:
+        os.chmod(path, mode | stat.S_IWRITE)
+    try:
+        with _patiently(lambda: open(path, 'r+b')) as handle:
+            _to_disk(handle)
+    finally:
+        if read_only:
+            os.chmod(path, mode)
+
+
 def _json(data, **options) -> bytes:
     try:
         return json.dumps(data, ensure_ascii=False, **options).encode('utf-8')
@@ -265,6 +283,18 @@ def _remove_staged(staged: Path):
         staged.unlink(missing_ok=True)
     except OSError as error:
         note(f'A hidden temporary copy could not be removed ({error}): {staged}')
+
+
+def _is_another(where, stamp: OriginalStamp) -> bool:
+    """True if the file in the Recycle Bin is certainly not the version that was loaded. (Where the system does not say
+    where it is, or it cannot be read, as in the Mac's Trash: not certain.)"""
+    if where is None:
+        return False
+    try:
+        info = os.stat(where)
+        return (info.st_size, info.st_mtime_ns) != (stamp.size, stamp.mtime_ns) and file_sha256(where) != stamp.sha256
+    except OSError:
+        return False
 
 
 def _holds(where, sha: str) -> bool:
@@ -406,6 +436,11 @@ class OutputGuard:
 
     def _publish_unique(self, temp: Path, folder: Path, filename: str, cancel) -> Path:
         """Put a copy (or hard link) of ``temp`` in ``folder`` as ``filename``, or "name (1).ext"… if taken."""
+        try:
+            _file_to_disk(temp)
+        except OSError as error:            # another program reads it: no reason not to save it
+            if error.errno == errno.ENOSPC:
+                raise
         filename = safe_filename(filename)
         stem, suffix = Path(filename).stem, Path(filename).suffix
         number = 0
@@ -442,15 +477,28 @@ class OutputGuard:
                 target.unlink(missing_ok=True)
                 raise
 
-    def replace_own(self, temp, target, *, source=None, kind: str = '') -> Path:
-        """Replace a file this app created earlier (never anything else)."""
+    def replace_own(self, temp, target, *, loaded: str | None = None, source=None, kind: str = '') -> Path:
+        """Replace a file this app created earlier (never anything else), and only while it holds exactly what the app
+        put there: checked right before, because its old contents are gone afterwards. ``loaded``: the SHA-256 of the
+        contents ``temp`` was made from (``OriginalStamp.sha256``); a second copy of the app may have changed file and
+        list since."""
         temp = self.check(temp)
         target = self.check(target)
         if not self.is_own(target):
             raise UnsafePath(f'Refusing to replace a file this app did not create: {target}')
         self._refuse_damaged_list()
         sha = file_sha256(temp)
-        os.replace(temp, target)
+        with _plain_errors():
+            _file_to_disk(temp)
+            with self._swap_turn():
+                before = os.stat(target)
+                with self._lock:
+                    recorded = (self._load().get(self._key(target)) or {}).get('sha256')
+                now, after = file_sha256(target), os.stat(target)
+                if now != recorded or now != (loaded or recorded) \
+                        or (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                    raise FileProblem(texts.ORIGINAL_CHANGED.format(name=target.name))
+                os.replace(temp, target)
         self._remember(target, sha, source=source, kind=kind)       # replaced: from here on nothing fails
         return target
 
@@ -475,6 +523,9 @@ class OutputGuard:
             return renamed
         target = self.finalize(path, path.parent, filename, source=source, kind=kind)
         try:
+            if not os.path.samefile(path, target) and file_sha256(path) != file_sha256(target):
+                note(f'{path.name} was changed while it was renamed: both {target.name} and {path.name} stay.')
+                return target
             path.unlink()
         except OSError as error:
             note(f'{target.name} was made, but its old name {path.name} could not be removed ({error}).')
@@ -553,7 +604,8 @@ class OutputGuard:
 
         0. the hidden file of step 2 is noted in the change log first, so one left by a crash is found and removed later
            (``sweep_workspaces``);
-        1. refused if the original changed since ``copy_original_in`` (size, time or SHA-256) or is read-only;
+        1. refused if the original changed since ``copy_original_in`` (size, time or SHA-256) or is read-only; looked at
+           again as the very last thing before 3, and once more in the Recycle Bin: a version nobody checked is put back;
         2. a backup copy of the original is published in ``Originals backup`` (a normal, listed file: a crash or a
            failure from here on leaves it there), and the new version is written next to the original under a
            hidden name (same drive, so the last step is one rename) and checked. Both are flushed to the drive, and what
@@ -561,7 +613,8 @@ class OutputGuard:
         3. the original goes to the Recycle Bin / Trash. If the system refuses (file in use, no Recycle Bin), the
            hidden file and the backup are removed and the original stays as it was;
         4. the new version is renamed into the original's place: nothing else is done between 3 and 4, the only moment the
-           song has no file in its folder (a crash there: ``changes()`` shows it, with where both versions are). If that fails, the old version is put back;
+           song has no file in its folder (a crash there: ``changes()`` shows it, with where both versions are). If that fails, the old version is put back,
+           and if even that fails, the new version stays too, so ``lost_originals`` tells the owner at every start;
         5. only when the old version is found in the Recycle Bin, byte for byte, is the backup copy removed.
 
         ``trash``: moves a file to the Recycle Bin and returns where it is now (or None); tests pass a stand-in."""
@@ -575,18 +628,19 @@ class OutputGuard:
             new_sha = file_sha256(temp, cancel)
             backup = self._publish_backup(original, stamp, cancel)
             staged, started, touched, change_id = None, False, False, os.urandom(6).hex()
+            put_back = False
             try:
                 staged = self._stage_beside(temp, original, new_sha, cancel, change_id)
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled()
-                with self._swap_lock:
+                with self._swap_turn():
                     if cancel is not None and cancel.cancelled:     # cancelled while another song had its turn
                         raise Cancelled()
-                    self._still_as_loaded(original, stamp)      # again: another save may have finished meanwhile
                     self._log_change({'id': change_id, 'kind': kind, 'step': 'started', 'path': str(original),
                                       'backup': str(backup), 'new_version': str(staged),
                                       'sha256_before': stamp.sha256, 'sha256_after': new_sha})
                     started = True
+                    self._still_as_loaded(original, stamp)      # after the log, which may have had to wait
                     touched = True
                     try:
                         where = trash(original)
@@ -594,6 +648,13 @@ class OutputGuard:
                         where = None
                     if original.exists():
                         raise FileProblem(texts.NOT_TRASHED.format(name=original.name))
+                    if _is_another(where, stamp):       # saved by another program after the last look
+                        try:
+                            _move_into_place(Path(where), original)
+                        except OSError as error:
+                            raise FileProblem(texts.OLD_VERSION_AT.format(name=original.name, where=where)) from error
+                        put_back = True
+                        raise FileProblem(texts.ORIGINAL_CHANGED.format(name=original.name))
                     try:
                         _move_into_place(staged, original)
                     except FileExistsError as error:  # something else took the name meanwhile: never replace it
@@ -603,9 +664,9 @@ class OutputGuard:
                         raise FileProblem(texts.SWAP_FAILED.format(name=original.name, reason=error)) from error
                     staged = None
             except BaseException:
-                if staged is not None:
+                if staged is not None and (not touched or os.path.lexists(original)):
                     _remove_staged(staged)
-                if not touched or _holds(original, stamp.sha256):   # the original as it was: no backup needed
+                if not touched or put_back or _holds(original, stamp.sha256):    # the original as it was: no backup needed
                     self._drop_backup(backup)
                     if started:
                         self._note_change({'id': change_id, 'kind': kind, 'step': 'undone', 'path': str(original)})
@@ -621,7 +682,10 @@ class OutputGuard:
 
     @staticmethod
     def _still_as_loaded(original: Path, stamp: OriginalStamp):
-        now = os.stat(original)
+        try:
+            now = os.stat(original)
+        except FileNotFoundError as error:
+            raise FileProblem(texts.ORIGINAL_GONE.format(name=original.name)) from error
         if (now.st_size, now.st_mtime_ns) != (stamp.size, stamp.mtime_ns):
             raise FileProblem(texts.ORIGINAL_CHANGED.format(name=original.name))
 
@@ -912,18 +976,24 @@ class OutputGuard:
              f'not be read. A copy was kept as {name}, and a new list is started. Files made before are no '
              'longer marked as made by the app, so saving tags on them makes a new copy in Tagged.')
 
+    @contextmanager
+    def _swap_turn(self):
+        """One file at a time gets a new version in its place, also when two copies of the app are open."""
+        with self._swap_lock, self._between_copies(SWAP_WAIT, needed=False, lock=SWAP_LOCK):
+            yield
+
     def _list_wait(self) -> float:
         return LIST_WAIT if time.monotonic() >= self._no_wait_until else LIST_WAIT / 10
 
     @contextmanager
-    def _between_copies(self, wait: float, needed: bool = True):
+    def _between_copies(self, wait: float, needed: bool = True, lock: str = LIST_LOCK):
         """One copy of the app at a time changes the lists. After ``wait`` seconds in vain: OSError, or on without the
         lock if it is not ``needed``. A drive without locks: on without it (``_write_list`` still checks)."""
         handle, locked = None, False
         try:
             try:
                 deadline = time.monotonic() + wait
-                handle = _patiently(lambda: os.open(self.root / LIST_LOCK, os.O_RDWR | os.O_CREAT, 0o666), wait)
+                handle = _patiently(lambda: os.open(self.root / lock, os.O_RDWR | os.O_CREAT, 0o666), wait)
                 locked = _patiently(lambda: _lock_file(handle), deadline - time.monotonic())
             except OSError:
                 if needed:

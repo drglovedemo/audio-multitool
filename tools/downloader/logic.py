@@ -1154,7 +1154,7 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
     (tags as asked, the cover there, the audio untouched) and only then swapped in."""
     path = guard.check(path)
     with guard.workspace(safety.ALBUMS) as workspace:
-        temp = guard.copy_in(path, workspace, cancel)
+        temp, stamp = guard.copy_original_in(path, workspace, cancel)
         before = tags.read_tags(temp)
         audio_before = media.audio_fingerprint(temp, cancel)
         after = tags.write_tags(temp, guard, changes, cover=tags.KEEP if cover is None else cover)
@@ -1168,7 +1168,7 @@ def tag_album_file(path, guard: safety.OutputGuard, changes: dict, cover: bytes 
             raise TagError(texts.AUDIO_CHANGED)
         if cancel is not None:
             cancel.check()
-        guard.replace_own(temp, path, source=source, kind='album')
+        guard.replace_own(temp, path, loaded=stamp.sha256, source=source, kind='album')
     return after
 
 

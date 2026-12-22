@@ -137,6 +137,8 @@ def test_a_full_drive_does_not_fail_a_file_that_is_already_there(tmp_path, monke
     real = safety._to_disk
 
     def full(handle):
+        if Path(handle.name).name == 'x':                           # the song itself is written already
+            return real(handle)
         raise OSError(errno.ENOSPC, 'No space left on device')
 
     monkeypatch.setattr(safety, '_to_disk', full)

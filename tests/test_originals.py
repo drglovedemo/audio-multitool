@@ -278,7 +278,11 @@ def test_when_even_the_put_back_fails_the_backup_stays_and_the_message_says_wher
     assert str(backup) in str(caught.value) and backup.read_bytes() == b'old version' and guard.is_own(backup)
     [entry] = guard.changes()                       # the unfinished change is listed, with where things are
     assert entry['step'] == 'started' and entry['backup'] == str(backup)
-    assert leftovers(song.parent) == []
+    # the new version stays too, so every start tells the owner until the song is back (v.8.10.0)
+    [lost] = guard.lost_originals()
+    assert leftovers(song.parent) == [Path(lost['new_version']).name] and lost['backup'] == str(backup)
+    song.write_bytes(backup.read_bytes())
+    assert guard.lost_originals() == []
 
 
 def test_cancel_while_the_new_version_is_checked_leaves_no_hidden_file(setup, monkeypatch):
@@ -366,3 +370,116 @@ def test_an_earlier_unfinished_change_stays_listed_after_a_later_save_of_the_sam
     with cm:
         guard.replace_original(temp, stamp, trash=bin_)
     assert [e.get('step') for e in guard.changes()] == ['done', 'started']
+
+
+# ---------- somebody else changes the file at the last moment (v.8.10.0) ----------
+
+def test_a_change_while_the_change_list_is_busy_is_caught(setup, monkeypatch):
+    """Another copy of the app holds the list for a moment, and saves this very song meanwhile."""
+    guard, song, bin_ = setup
+    cm, temp, stamp = edit(guard, song)
+    real = OutputGuard._log_change
+
+    def slow(self, entry):
+        real(self, entry)
+        if entry.get('step') == 'started':
+            song.write_bytes(b'saved by the other copy')
+    monkeypatch.setattr(OutputGuard, '_log_change', slow)
+    with cm, pytest.raises(FileProblem, match='changed by another program'):
+        guard.replace_original(temp, stamp, trash=bin_)
+    assert song.read_bytes() == b'saved by the other copy' and bin_.calls == [] and leftovers(song.parent) == []
+    assert guard.changes() == [] and guard.lost_originals() == []
+
+
+@pytest.mark.parametrize('can_go_back', [True, False])
+def test_a_version_nobody_checked_comes_back_out_of_the_bin(setup, monkeypatch, can_go_back):
+    """The other program saves after the last look, just before the file goes to the bin."""
+    guard, song, bin_ = setup
+    cm, temp, stamp = edit(guard, song)
+
+    def trash(path):
+        path.write_bytes(b'saved by another program')
+        if not can_go_back:
+            monkeypatch.setattr(safety, '_move_into_place', lambda *a: (_ for _ in ()).throw(PermissionError(13, 'denied')))
+        return bin_(path)
+    with cm, pytest.raises(FileProblem, match='changed by another program' if can_go_back else 'old version is safe at') as caught:
+        guard.replace_original(temp, stamp, trash=trash)
+    if can_go_back:
+        assert song.read_bytes() == b'saved by another program' and leftovers(song.parent) == []
+        assert guard.changes() == [] and not any((guard.root / safety.ORIGINALS).glob('*.flac'))
+    else:
+        where = bin_.folder / '1-song.flac'
+        assert where.read_bytes() == b'saved by another program' and str(where) in str(caught.value)
+        assert len(guard.lost_originals()) == 1
+
+
+def test_two_copies_of_the_app_take_turns(setup):
+    guard, song, bin_ = setup
+    other = OutputGuard(guard.root)                 # as in a second copy of the app
+    cm, temp, stamp = edit(guard, song)
+    with cm, other._swap_turn(), pytest.MonkeyPatch.context() as patch:
+        patch.setattr(safety, 'SWAP_WAIT', 0.2)
+        locked = []
+        patch.setattr(safety, '_lock_file', lambda handle, real=safety._lock_file: locked.append(1) or real(handle))
+        guard.replace_original(temp, stamp, trash=bin_)     # the other one hangs: on without it, the checks still hold
+    assert len(locked) > 2 and song.read_bytes() == b'new version'
+
+
+def own_file(guard, contents=b'v1'):
+    with guard.workspace(safety.TAGGED) as work:
+        (work / 'x').write_bytes(contents)
+        return guard.finalize(work / 'x', guard.folder(safety.TAGGED), 'own.mp3')
+
+
+@pytest.mark.parametrize('listed', [False, True])
+def test_the_apps_own_file_is_not_replaced_when_somebody_changed_it_meanwhile(tmp_path, listed):
+    guard = OutputGuard(tmp_path / 'Out')
+    own = own_file(guard)
+    with guard.workspace(safety.TAGGED) as work:
+        temp, stamp = guard.copy_original_in(own, work)
+        temp.write_bytes(b'v2')
+        own.write_bytes(b'corrected elsewhere')
+        if listed:                                  # by a second copy of the app, which also changed the list
+            OutputGuard(guard.root).record(own)
+        with pytest.raises(FileProblem, match='changed by another program'):
+            guard.replace_own(temp, own, loaded=stamp.sha256)
+        if not listed:
+            with pytest.raises(FileProblem):
+                guard.replace_own(temp, own)
+    assert own.read_bytes() == b'corrected elsewhere'
+
+
+def test_a_renamed_file_keeps_a_change_made_at_that_moment(tmp_path, monkeypatch):
+    guard = OutputGuard(tmp_path / 'Out')
+    own = own_file(guard)
+    monkeypatch.setattr(safety.os, 'link', lambda *a: (_ for _ in ()).throw(OSError(1, 'no hard links')))
+    real = OutputGuard._publish_unique
+
+    def then_changed(self, *args):
+        target = real(self, *args)
+        own.write_bytes(b'corrected elsewhere')
+        return target
+    monkeypatch.setattr(OutputGuard, '_publish_unique', then_changed)
+    guard.rename_own(own, 'new.mp3')
+    assert own.read_bytes() == b'corrected elsewhere'
+
+
+# ---------- a power cut (v.8.10.0) ----------
+
+def test_the_contents_are_on_the_drive_before_they_take_a_name(tmp_path, monkeypatch):
+    guard = OutputGuard(tmp_path / 'Out')
+    steps = []
+    monkeypatch.setattr(safety, '_to_disk', lambda handle, real=safety._to_disk: steps.append(Path(handle.name).name) or real(handle))
+    for name in ('replace', 'link'):
+        monkeypatch.setattr(safety.os, name, lambda a, b, name=name, real=getattr(os, name): steps.append(name) or real(a, b))
+    own = own_file(guard)
+    assert steps[:2] == ['x', 'link']
+    with guard.workspace(safety.TAGGED) as work:
+        (work / 'y').write_bytes(b'v2')
+        os.chmod(work / 'y', stat.S_IREAD)          # copied from a read-only song
+        steps.clear()
+        try:
+            guard.replace_own(work / 'y', own)
+        finally:
+            os.chmod(own, stat.S_IREAD | stat.S_IWRITE)
+    assert steps[:2] == ['y', 'replace'] and own.read_bytes() == b'v2'
