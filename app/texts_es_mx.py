@@ -70,6 +70,9 @@ DENO_FOUND_NAME = 'deno: encontrado'
 DENO_MISSING_NAME = 'deno: no encontrado. {text}'
 PROGRAMS_MISSING = 'Faltan o no funcionan: {names}'
 PROGRAMS_ALL_FOUND = 'Se encontraron los cuatro'
+PROGRAMS_OLD = 'Se encontraron los cuatro. yt-dlp es {age}: actualízalo si fallan las descargas.'
+VERSION_NEWEST = '{version} · versión más nueva'
+VERSION_AGE_ELSEWHERE = '{version} · {age}. Actualízalo en la página Descargar: Más opciones → Actualizar yt-dlp'
 
 # ----- Downloads -----
 SIGN_IN = 'Usar la sesión del navegador'
@@ -184,8 +187,21 @@ LOG_TESTS_RUNNING_ONLINE = 'Ejecutando pruebas: {suite} (con pruebas en línea)'
 LOG_TESTS_FINISHED = 'Pruebas terminadas: {summary}'
 
 # ----- Activity (the job list, the technical log), the bottom bar and the pop-up message -----
+CLOSE_ACTIVITY = 'Cerrar Actividad'
+FULLSCREEN = 'Activar o quitar la pantalla completa'
+
+# ----- the list of keyboard shortcuts (keys_window.py, v.8.10.0) -----
+SHORTCUTS = 'Atajos de teclado'
+SHORTCUTS_SETTING_NOTE = 'Todas las teclas que puedes usar, página por página. {key} abre la lista desde cualquier lugar.'
+SHORTCUTS_SHOW = 'Mostrar atajos'
+SHORTCUTS_NOTE = 'Los atajos de una página funcionan mientras esa página está abierta.'
+SHORTCUTS_COLUMNS = ('Qué hace', 'Teclas')
+SHORTCUTS_EVERYWHERE = 'En toda la app'
+
 ACTIVITY = 'Actividad'
 ACTIVITY_TIP = 'Muestra todos los trabajos y el registro técnico.'
+MESSAGE_TIP = 'Haz clic para abrir Actividad.'
+COPY_MESSAGE = 'Copiar mensaje'
 ACTIVITY_RUNNING = 'Actividad · {count} en curso'
 ACTIVITY_SHOWN = ', mostrada'
 ACTIVITY_HIDDEN = ', oculta'

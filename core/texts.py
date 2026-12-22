@@ -16,6 +16,14 @@ IN_USE = '“{name}” is open in another program. Close it there and try again.
 TOO_LONG = ('The name or folder path of “{name}” is too long. Use a shorter file name or an output folder closer to the '
             'top of the drive.')
 READ_ONLY = 'The drive is read-only, so “{name}” could not be written. Choose another output folder in Settings.'
+FILE_GONE = ('“{name}” could not be found. If it is on an external or network drive, check that the drive is connected, then '
+             'try again.')
+CONNECTION_LOST = 'The connection was lost while working with “{name}”. Check the network or the drive and try again.'
+DRIVE_ERROR = ('The drive reported an error while working with “{name}”. Check its cable and the drive itself, then try '
+               'again.')
+BAD_NAME = ('The system does not accept the name “{name}”. It may be too long or have a character that is not allowed there: '
+            'rename the file or folder and try again.')
+UNKNOWN_FILE_PROBLEM = 'Something went wrong with “{name}”: {reason}'
 A_FILE = 'a file'                                   # {name} when the system did not say which file
 A_TEMPORARY_FILE = 'a temporary file in {folder}'   # {name} for a file in the app's own temporary folder
 
@@ -38,6 +46,13 @@ NOT_FOUND = '{name} was not found. Install it in Settings → Programs, or set i
 CANNOT_START = 'Cannot start {program}: {reason}'
 TOO_SLOW = '{program} took longer than {seconds} s and was stopped.'
 FAILED = '{program} failed (exit code {code}): {output}'
+
+# ----- core.programs: how old a program is (yt-dlp), shown after its version -----
+AGE_TODAY = 'new today'
+AGE_DAYS = Plural('{count} day old', '{count} days old')
+AGE_WEEKS = Plural('{count} week old', '{count} weeks old')
+AGE_MONTHS = Plural('{count} month old', '{count} months old')
+AGE_YEARS = Plural('{count} year old', '{count} years old')
 
 # ----- core.widgets -----
 SHORTCUT = 'Shortcut: {keys}'                       # added to a button's tooltip
@@ -63,6 +78,7 @@ COPY_DETAILS_TIP = 'Copy everything shown here, to paste it elsewhere.'
 COPIED = 'Copied'
 COPIED_NAME = 'Details copied'
 CLOSE = 'Close'
+DETAILS_KEY = 'Details of the selected row'            # in the list of shortcuts (F1)
 DETAILS_MENU = 'Details…'                           # right-click menu entry
 JOB_LOG_HEADING = 'What this job wrote to the log:'
 
@@ -86,6 +102,9 @@ COVER_CROPPED = 'Cropped to the centred square ({side} × {side} of {width} × {
 COVER_CROPPED_THEN = ', then made {limit} × {limit}.'
 COVER_CROPPED_END = '.'
 COVER_MADE = 'Made {limit} × {limit} (it is {width} × {height}).'
+
+# ----- core.folders: a folder row in a list, "Album  ·  12 songs" -----
+SONGS = Plural('{count} song', '{count} songs')
 
 # ----- core.columns: the menu of a table's columns -----
 RESET_COLUMNS = 'Reset columns'

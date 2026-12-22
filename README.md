@@ -56,7 +56,8 @@ press Ctrl+I). The Details window can copy the message and, for sign-in problems
 
 ## Keyboard shortcuts
 
-On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut.
+On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its shortcut, or press **F1** for the whole list
+(also in Settings → App → Keyboard shortcuts).
 
 | Keys | What it does |
 |---|---|
@@ -71,6 +72,8 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Tab | Move to the next button or list; the one you are on gets an outline |
 | Esc | Close Activity, when you are inside it |
 | F11 (Windows) | Enter or leave fullscreen |
+| F1 | The list of all keyboard shortcuts |
+| Delete | Take the selected songs or files off the list (Library & Tags, Player); nothing is deleted |
 | Ctrl+I | Details of the selected row: the full message, ready to copy (Download, Convert, BPM & Key, Activity) |
 | Ctrl+S | Save all changes (Library & Tags) |
 

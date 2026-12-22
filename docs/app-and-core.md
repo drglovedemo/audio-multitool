@@ -124,7 +124,12 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
 ### `app/window.py`
 - **`MainWindow`** (QMainWindow, accepts drops). Size: `default_size()` = 1440×900 or smaller to fit
   the screen's free area (`availableGeometry` minus 16×40 for the frame); minimum `MINIMUM_SIZE`
-  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700).
+  960×600, so it fits a 1366×768 screen (V3.3; was 1440×900 / min 1100×700). **v.8.10.0 (`app/placement.py`):** that is only
+  the first start; afterwards the window opens at the size and place it had, maximized or not, on the tool page it showed
+  (setting `window`; saved in `hideEvent`, so on closing and on hiding in the tray; fullscreen is never saved). `fit()`
+  moves and shrinks a saved place into the screen that shows most of its title strip; when no screen shows 120 px of it, the
+  first start's size is used. A window nobody moved keeps the place saved before, so an unplugged monitor gets it back.
+  Settings is never the start page (showing it starts every program for its version): the last tool page is.
   - Layout: left **sidebar** (`QFrame#Sidebar`, 210 px: logo + name, tool buttons at the
     top, Settings at the bottom) | right column: page **title**, `QStackedWidget#Pages`, the
     **Activity drawer** (hidden by default) and the **bottom bar**. Since V4.7 the pages and the drawer share the height
@@ -141,6 +146,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
+    **v.8.10.0:** F1 (and Settings → App → Keyboard shortcuts) opens `app/keys_window.py`, the list of them all: read from
+    the window's `QShortcut`s, grouped by the page each sits on, then Activity and the windows a tool offers with
+    `shortcut_windows()` (the Player's mini player, built for it but not shown). Keys in the computer's own spelling.
   - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
     hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
     `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
@@ -173,6 +181,9 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   every page except the Player's own (`show_playing`, `set_on_player_page`; signals `play_pause`, `open_player`). The
   window connects it to `PlayerTab.now_playing` in `_connect_player` (only if the Player loaded). The job text gives way first
   when the window is narrow (size policy Ignored), so the buttons are never cut off at 960 px.
+  **v.8.10.0:** the words are a `StatusText`: too long for the room, they are painted with "…" (`text()`, screen readers and
+  the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
+  (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them.
 - **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
@@ -211,11 +222,16 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
    `open_folder(guard.folder())` (the guard makes the root if needed).
 2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
-   working: …" in red, which also folds the row out by itself) with **Check again**. Folded out: a row per program with its
+   working: …" in red, which also folds the row out by itself, or yt-dlp's age in the warning colour) with **Check again**. Folded out: a row per program with its
    status label (`self.status[name]`, `self.deno`), path box (`tool_paths`; empty = the app's programs folder, then PATH),
    Browse… and V7.3's **Install** (`install_buttons`, shown when it is missing and this computer has a download for it,
    "Cancel" while its group installs; ffmpeg and ffprobe share one install), and *Setup* with **Run setup again**
-   (`open_setup`: one `SetupWindow`, made on first use, shown again). `self.installs` (`app/setup/runner.Installs`) is
+   (`open_setup`: one `SetupWindow`, made on first use, shown again). **v.8.10.0:** the same button says **Reinstall** next to
+   a copy of the app's own that is there but does not start, and **Update** next to one that works (ffmpeg and ffprobe: one
+   Update; for yt-dlp also when the computer's own copy is used: the newest goes into the app's folder and is used from
+   then on; never for a path set in Settings). yt-dlp's version is a date, so its row says "2026.08.01 · 4 months old"
+   (`_with_age`), in the warning colour from `programs.OLD_DAYS` (60) on, unless this run of the app found it to be the
+   newest. deno is started for its version like the others. `self.installs` (`app/setup/runner.Installs`) is
    shared with the setup window; after an install ends, the path boxes are re-read and the programs checked again. Where
    nothing can be downloaded (Intel Mac, Linux) the deno hint is `system.DENO_INSTALL` (`brew install deno` on a Mac).
    Checks run in the background (see section 5): `check_programs()` bumps a check number, starts a thread running
@@ -341,11 +357,14 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ffmpeg comes from Gyan's GitHub releases first (gyan.dev is the mirror), a `Download.asset` looked up through the GitHub API with GitHub's SHA-256),
   `recipe(unit)`, `unit_of(program)`, `manual(unit)` (by-hand command), `shown(publisher)` (in the language in use),
   `VERSION_CHECK`, `RIEDL_TEAM`.
-- `install.py` (no Qt): `install(unit, only=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
+- `install.py` (no Qt): `install(unit, only=, replace=, newest=, cancel=, report=, log=, web=, folder=)` → paths placed, or `SetupFailed`
   / `Cancelled` with nothing left behind; `Web` (`pin`, `text`, `save`: https only, certificates checked, 400 MB cap);
   `published_sha256(text, file)`; `_release_file` (GitHub API listing); `check_runs(path, program)`; `_check_signature` (Mac `codesign`); `_place` (never
-  replaces a file); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
-- `runner.py`: `Installs` (QObject): `start(unit)` submits a Job (tool "Setup", asks before closing), `cancel`,
+  replaces a file); `_Aside` (v.8.10.0, `replace=True`: the app's own old copy waits in `.setup-old-…` while the checked new
+  one moves in; put back on failure); `_is_version` (`newest=True`: skip the download when the copy already is the offered
+  version); `_sweep` (leftover `.setup-*` folders over 24 h). Steps: `docs/packaging.md` section 3.1.
+- `runner.py`: `Installs` (QObject): `offer(program)` = what can be done for a program (`INSTALL`, `REINSTALL`, `UPDATE` or
+  ''), `needed(unit)`, `broken` (set by Settings' program check, signal `checked`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
@@ -478,13 +497,34 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
     to `.multitool-manifest.broken-<YYYY-MM-DD HH-MM-SS>.json` (exclusive create, never replacing)
     and a plain note goes to the log (`set_log`); the app then starts a new list. If the copy
     fails, `_save` refuses to write (`MultitoolError`) so the damaged file is never lost.
-    A missing or unreadable (OSError) manifest still counts as empty, as before.
+  - **A list that cannot be read** (locked, a drive hiccup; v.8.10.0) is tried again for `LIST_WAIT` (1.5 s), then it is a
+    `FileProblem`: never taken for empty, never cached, never saved over. Only a missing file is an empty list.
+    `entries()` (Settings) does not wait or fail: it shows what was last read and says so in the log.
+  - **Changing the list** (`_change_list` → `_save_list`, v.8.10.0): one copy of the app at a time (`.multitool-manifest.lock`,
+    a system lock that ends with the program), read again, changed, written to a temp file with its own name, flushed to the
+    drive and swapped in with one `os.replace`; if an older copy without the lock saved meanwhile, it starts over. The file it
+    is about is already in place by then, so this never fails: a change that cannot be saved (list locked, drive full) counts
+    at once, goes into `.multitool-manifest.waiting-<id>.json` and joins the list with the next save, by any copy. After one
+    wait in vain the next ones are short (`LIST_TROUBLE`). A newer entry in the list is never replaced by a set-aside one,
+    and a file is only taken off the list when it is gone. `finalize` and `replace_own` hash the temp file before publishing.
+  - Only a **damaged list that cannot be backed up** still stops a save, and before the file is published.
+  - **`replace_original`** ("Save to original"; steps in its docstring): the change log gets `staging` (the hidden file's name,
+    before it exists; `changes()` leaves it out), `started` (backup, new version, both SHA-256), then `done` or `undone`. The
+    backup, the new version and the log are flushed to the drive before the original is touched, and on Windows the last
+    step is a single rename. If the app stops in between, `changes()` shows the `started` entry; the song can be missing
+    only between "in the Recycle Bin" and "renamed". `sweep_workspaces` (v.8.10.0) removes the hidden file and closes the
+    entry a day later, only where the original is in place with the old or the new contents. It never puts a file back by
+    itself. Entries whose `path` is missing are the ones to tell the owner about.
 - `current_guard()`: one guard per output folder (cached by normalized path).
 
 ### `core/programs.py` (V7.3)
 - `NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')`; `folder()` = `programs` next to settings.json (follows
   `AUDIO_MULTITOOL_CONFIG`, so tests use their own); `file_name(name)` (`.exe` on Windows); `installed(name)` (the app's
   copy, if it may be started); `find(name)` (`proc.exe` without raising); `missing(names=NEEDED)`. Fast, no Qt.
+- v.8.10.0, yt-dlp's age: `age_days('2026.08.01')` (None for a version that is no date), `age_text(days)` ("4 months old"),
+  `OLD_DAYS`; `note_version(name, version)` / `seen_version(name)`: the version last seen for the copy in use (setting
+  `program_versions`, with the file's path, time and size, so it is forgotten when the file changes). A page can ask
+  `age_days(seen_version('yt-dlp'))` on the window's thread: nothing is started.
 
 ### `core/proc.py`
 - `TOOLS = ('ffmpeg', 'ffprobe', 'yt-dlp')` (the ones with a path box in Settings).
@@ -502,8 +542,16 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
   raises, the program is killed and the exception passes on.
 - Always: no shell, `PYTHONUTF8=1`, stdin closed, and `_POPEN_EXTRA`: `CREATE_NO_WINDOW` on
   Windows, `start_new_session=True` on Mac (the program leads its own process group).
+- **Windows job objects** (`core/winjob.py`, v.8.10.0): each program started by `run`/`stream`/`stream_bytes` gets a job of its
+  own with "kill on close" (started paused, put in the job, then resumed, so nothing it starts can be outside). Windows ends it
+  and what it started when the app goes away for any reason. When a program ends normally the limit is lifted first, so what
+  it left running on purpose (yt-dlp's update leaves a command that deletes the old copy) is not touched. The app itself is in
+  no job: the update helper and a restarted copy (`app/launch.py`, `app/update/swap.py`, their own `Popen`) outlive it. If Windows
+  refuses a job, programs run without one. On the Mac programs still run on after a force-quit.
 - `CancelToken`: shared by a job and its processes; `cancel()` kills every attached process
-  tree (`taskkill /T /F` on Windows, `os.killpg(SIGKILL)` on Mac), `check()` raises `Cancelled`.
+  tree (the job object on Windows, `taskkill /T /F` for a program without one, `os.killpg(SIGKILL)` on Mac),
+  `check()` raises `Cancelled`. `cancel()` never waits (v.8.10.0; the window's thread calls it): `taskkill`, ~0.3 s a program,
+  runs on non-daemon threads, so the app ends only when they are done. A program that starts meanwhile is ended by `attach`.
 - `version(name)`: first line of `-version`/`--version` (shortened for ffmpeg).
 
 ### `core/jobs.py`
@@ -517,8 +565,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
   Settings (0 = automatic). `MAX_WORKERS = 32`.
 - `run_all(fn, items, workers, cancel)`: thread pool, at most `workers` at a time; returns
   one outcome per item **in order**: the result, the `MultitoolError` it raised, a `FileProblem`
-  for an expected OSError (disk full, access denied…; V3.1), or `NOT_RUN` (cancelled before
-  starting). Any other exception is re-raised after the running items finish. `workers == 1` is
+  for any OSError (disk full, access denied, drive unplugged…; one without its own words is also logged in full,
+  v.8.10.0), or `NOT_RUN` (cancelled before starting). Any other exception is re-raised after the running items finish. `workers == 1` is
   a plain loop.
 - `Progress(total, report)`: overall % from per-item %.
 - `NameOrder(names)`: same-named outputs are published in list order (`song.flac`,
@@ -674,7 +722,9 @@ indents it inside a fold-out. **`FoldRow`**: a row whose `body` (rows in `body_l
 start. **`SettingGroup(title)`**: heading + one frame (`QFrame#SettingGroup`); `line_up()` sets each shown row's `place`
 property (first/mid/last/only: the thin line above and the rounded hover corners). Not `pos`: that is Qt's own position
 property and silently ignores a text value.
-V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button)` (a `QShortcut` that only works while
+V3.3: `add_shortcut(parent, 'Ctrl+…', slot, shown_on=button, what='')` (`what`, v.8.10.0: its words in F1's list, kept as
+the shortcut's `whatsThis`; without it the button's name; `tests/test_keys_window.py` fails for a shortcut with neither;
+a `QShortcut` that only works while
 `parent` is visible, so every page can own the same key; adds "Shortcut: ⌘O"/"Ctrl+O" to the
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).

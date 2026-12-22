@@ -69,8 +69,10 @@ class _Row:
         self.action.setVisible(text is not None)
         if text is not None:
             self.action.setText(text)
-            set_icon(self.action, {texts.BUTTON_CANCEL: 'close', texts.BUTTON_TRY_AGAIN: 'refresh'}.get(text, 'install'))
-            name = texts.CANCEL_NAME if text == texts.BUTTON_CANCEL else texts.INSTALL_NAME
+            set_icon(self.action, {texts.BUTTON_CANCEL: 'close', texts.BUTTON_TRY_AGAIN: 'refresh',
+                                   texts.BUTTON_REINSTALL: 'refresh'}.get(text, 'install'))
+            name = {texts.BUTTON_CANCEL: texts.CANCEL_NAME,
+                    texts.BUTTON_REINSTALL: texts.REINSTALL_NAME}.get(text, texts.INSTALL_NAME)
             self.action.setAccessibleName(name.format(unit=texts.UNIT_NAMES[self.unit]))
 
     def show_job(self, job: Job):
@@ -103,6 +105,7 @@ class SetupWindow(QDialog):
         self._sized = False
         self.show_programs()
         installs.changed.connect(self.refresh)
+        installs.checked.connect(self.refresh)
         installs.progress.connect(self.show_progress)
 
     # ----- the steps -----
@@ -287,9 +290,9 @@ class SetupWindow(QDialog):
             self.installs.start(unit)
 
     def installable(self) -> list[str]:
-        """Groups with a missing program that this computer can install and that are not being installed."""
+        """Groups with a missing or broken program that this computer can install and that are not being installed."""
         return [unit for unit in sources.UNITS if runner.can_install(unit) and not self.installs.running(unit)
-                and runner.missing_programs(unit)]
+                and self.installs.needed(unit)]
 
     def refresh(self):
         """Look at every program again (after an install started or ended, or when the window is opened)."""
@@ -297,13 +300,14 @@ class SetupWindow(QDialog):
         for unit, row in self.rows.items():
             job = self.installs.job(unit)
             missing = runner.missing_programs(unit)
-            everything_found = everything_found and not missing
+            broken = not missing and self.installs.needed(unit)     # there, but it does not start (v.8.10.0)
+            everything_found = everything_found and not missing and not broken
             if job is not None and job.active:
                 row.show_job(job)
                 row.offer(texts.BUTTON_CANCEL)
                 continue
             row.bar.setVisible(False)
-            if not missing:
+            if not missing and not broken:
                 found = '\n'.join(f'{name}: {programs.find(name)}' for name in sources.UNITS[unit])
                 row.say(texts.STATUS_INSTALLED if job is not None and job.state == DONE else texts.STATUS_FOUND,
                         'ok', found)
@@ -314,6 +318,9 @@ class SetupWindow(QDialog):
             elif job is not None and job.state == FAILED:
                 row.say(job.error, 'error')
                 row.offer(texts.BUTTON_TRY_AGAIN)
+            elif broken:
+                row.say(texts.STATUS_BROKEN, 'error')
+                row.offer(texts.BUTTON_REINSTALL)
             else:
                 cancelled = job is not None and job.state == CANCELLED
                 row.say(texts.STATUS_CANCELLED if cancelled else texts.STATUS_MISSING, 'dim' if cancelled else 'error')

@@ -275,9 +275,10 @@ leaves about 1080 × 560 px for a page, ARCHITECTURE section 16).
 
 Each is its own small branch. Order of usefulness: saved playlists (a small file next to
 settings.json, never in the output folder); media keys / Now Playing on Mac; loudness matching
-(equal volume between songs); a level meter; gapless playback; crossfade.
+(equal volume between songs); a level meter; crossfade.
 
-**Done:** the **mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
+**Done:** **gapless playback** (v.8.10.0, `docs/tools.md` 8.5 "Songs without a gap"; the output buffer stays 40 ms). The
+**mini player** (V7.55, asked for by the owner on 11 December 2026): `mini.py`, texts in `mini_texts.py`,
 design in `docs/design.md` ("Mini player"), details in `docs/tools.md` section 8.5.
 
 ---
@@ -392,7 +393,7 @@ passes on the Mac (574 passed, 7 skipped). Nothing is connected to playback, so 
 - **Preamp:** overlapping bands add up: every band at +12 dB is a curve that peaks at +18.4 dB, so the preamp is taken from
   the combined curve, not from the biggest single slider. With one band boosted it is exactly minus that boost.
 - **Limiter:** soft (tanh) above -1 dBFS, never above 0.99. It changes only samples louder than -1 dBFS, so with a flat EQ
-  most songs pass bit for bit.
+  most songs pass bit for bit. (v.8.10.0: only while the bands boost; a flat EQ now passes every song bit for bit.)
 - **Speed (Mac):** ~1 ms per second of 48 kHz stereo with every band on (~1.3 ms with a change in it); flat: ~0.07 ms.
   Far below the phase 0 one-band prototype's 8-12 ms per second (one `sosfilt` call for all bands, as predicted).
 - **For phase 5:** the EQ takes `(frames, 2)` float arrays; the Feeder has bytes, so `np.frombuffer(data, '<f4').reshape(-1, 2)`

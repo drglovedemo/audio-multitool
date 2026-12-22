@@ -160,6 +160,12 @@ class FakeDecoder:
         return chunk
 
     @property
+    def decoded(self):
+        """Like the real one, which keeps about a second ready: only near the end of the song."""
+        left = len(self.data) - self.offset
+        return self.error is None and left <= stream.BUFFER_SECONDS * self.rate * stream.FRAME_BYTES
+
+    @property
     def finished(self):
         return self.offset >= len(self.data)
 
