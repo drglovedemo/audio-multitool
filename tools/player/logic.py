@@ -31,6 +31,7 @@ class PlayerTrack:
     length: float | None = None     # seconds; None when the file does not say
     has_cover: bool = False
     folder: Path | None = None      # the folder it was added through (the list shows that folder as one row)
+    problem: str = ''               # why it could not be played ('': nothing known to be wrong)
 
 
 def load_track(path, cancel=None) -> PlayerTrack:
@@ -254,6 +255,8 @@ class Queue:
         self._gap: tuple[PlayerTrack | None, PlayerTrack | None] = (None, None)   # around a removed current song
         self.shuffle = False
         self.repeat = REPEAT_OFF
+        self._round = None          # the next shuffled round once ``upcoming`` has looked into it (see there)
+        self.finished = False       # the last song has ended and nothing was picked since (see ``resume``)
 
     # --- reading -------------------------------------------------------------------------------
     def __len__(self) -> int:
@@ -333,6 +336,7 @@ class Queue:
 
     def clear(self) -> None:
         self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
+        self.finished = False
 
     def add_to_group(self, group, new, key) -> None:
         """Songs that belong with ``group`` (songs opened together from Explorer that arrived in parts, V5.3): put them
@@ -361,14 +365,14 @@ class Queue:
         """Shuffle on: a new random order with the playing song first. Off: the list order again."""
         self.shuffle = bool(on)
         if self.shuffle:
-            self._reshuffle(first=self._current)
+            self._shuffled = self._random_order(first=self._current)
 
     def set_repeat(self, mode: str) -> None:
         if mode not in REPEAT_MODES:
             raise ValueError(f'unknown repeat mode {mode!r}')
         self.repeat = mode
 
-    def _reshuffle(self, first=None, avoid=None):
+    def _random_order(self, first=None, avoid=None) -> list[PlayerTrack]:
         """A new random order (``first`` at its start). ``avoid``: the song that just played (a repeat-all round):
         it never comes first again. Of the orders tried, the first one without a list step is kept (else the one
         with the fewest)."""
@@ -385,7 +389,7 @@ class Queue:
                 best, fewest = list(rest), steps
             if not steps:
                 break
-        self._shuffled = ([first] if first is not None else []) + best
+        return ([first] if first is not None else []) + best
 
     def _positions(self) -> dict[int, int]:
         return {id(t): i for i, t in enumerate(self._tracks)}
@@ -418,9 +422,9 @@ class Queue:
     def select(self, index: int) -> PlayerTrack:
         """The user picked a song (double-click). With shuffle on, a new round starts from it."""
         track = self._tracks[index]
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         if self.shuffle:
-            self._reshuffle(first=track)
+            self._shuffled = self._random_order(first=track)
         return track
 
     def next(self) -> int | None:
@@ -444,9 +448,32 @@ class Queue:
         """Past the last song: start again with repeat all; otherwise None (the playing song stays current)."""
         if self.repeat != REPEAT_ALL:
             return None
+        return self._new_round()
+
+    def _new_round(self) -> int:
         if self.shuffle:
-            self._reshuffle(avoid=self._current)
+            self._shuffled = self._next_round()
+            self._round = None
         return self._set(self.play_order()[0])
+
+    def _next_round(self) -> list[PlayerTrack]:
+        """The shuffled order of the round after this one. Asked again with the same list and playing song, the same
+        order comes back, so the song ``upcoming`` named really is the next one."""
+        if self._round is None or self._round[0] is not self._current or self._round[1] != self._tracks:
+            self._round = (self._current, list(self._tracks), self._random_order(avoid=self._current))
+        return list(self._round[2])
+
+    def upcoming(self) -> PlayerTrack | None:
+        """The song ``song_ended`` would go to as things are now, without going there; None at the end."""
+        if self._current is None or self.repeat == REPEAT_ONE:
+            return self._current
+        order = self._shuffled if self.shuffle else self._tracks
+        here = self._index(self._current, order)
+        if here + 1 < len(order):
+            return order[here + 1]
+        if self.repeat != REPEAT_ALL:
+            return None
+        return self._next_round()[0] if self.shuffle else order[0]
 
     def previous(self) -> int | None:
         """Go to the song before (the Previous button). Returns its list position, or None at the
@@ -465,8 +492,18 @@ class Queue:
         """The playing song reached its end: what plays now (the same song with repeat one)."""
         if self.repeat == REPEAT_ONE and self._current is not None:
             return self.current_index
-        return self.next()
+        index = self.next()
+        self.finished = index is None
+        return index
+
+    def resume(self) -> int | None:
+        """Play was pressed while nothing plays: the current song, but once the list has ended the first song added
+        after it, or else the whole play order again. Returns its list position (None: the list is empty)."""
+        if self._current is not None and not self.finished:
+            return self.current_index
+        index = self.next()
+        return index if index is not None or not self._tracks else self._new_round()
 
     def _set(self, track) -> int | None:
-        self._current, self._gap = track, (None, None)
+        self._current, self._gap, self.finished = track, (None, None), False
         return self._index(track)

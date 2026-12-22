@@ -43,8 +43,13 @@ def stop_halfway(guard, song: Path, bin_folder: Path, monkeypatch, when='before'
         # a killed program tidies nothing up: no file is removed and no line is added
         patch.setattr(Path, 'unlink', lambda *a, **k: None)
         patch.setattr(guard, '_forget_own', lambda path: None)
-        log, lines = guard._log_change, []
-        patch.setattr(guard, '_log_change', lambda entry: None if lines else (lines.append(1), log(entry)))
+        log, steps = guard._log_change, []
+
+        def log_until_started(entry):
+            if 'started' not in steps:
+                steps.append(entry.get('step'))
+                log(entry)
+        patch.setattr(guard, '_log_change', log_until_started)
         with pytest.raises(Killed):
             guard.replace_original(temp, stamp, kind='tag', trash=trash)
 

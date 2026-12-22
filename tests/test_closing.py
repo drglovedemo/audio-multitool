@@ -1,6 +1,7 @@
 """Closing the app (v.8.10.0): work on the owner's files is never cut off halfway, and nothing keeps the app open for ever."""
 import json
 import os
+import sys
 import threading
 import time
 
@@ -85,6 +86,38 @@ def test_closing_keeps_the_windows_place_and_still_waits_for_the_jobs(qtbot, win
     assert ended and not job.thread.is_alive()
     saved = json.loads(isolated_settings.path.read_bytes())['window']       # on disk, not only in memory
     assert (saved['width'], saved['height']) == (1000, 650)
+
+
+def test_closing_waits_for_every_song_worked_on_at_the_same_time(window):
+    from core import parallel
+    begun, ended = threading.Barrier(3), []
+
+    def one(index, item):
+        begun.wait(5)
+        time.sleep(0.3 + index * 0.2)                       # a step Cancel does not cut short
+        ended.append(index)
+    job = window.jobs.submit('Busy', 'test', lambda job: parallel.run_all(one, 'abcd', workers=2, cancel=job.token))
+    begun.wait(5)
+    assert window.close()
+    assert sorted(ended) == [0, 1] and not job.thread.is_alive()        # both ended, the other two never began
+
+
+def test_a_program_a_job_started_has_ended_before_the_app_does(window):
+    from core import proc
+    begun, codes = threading.Event(), []
+
+    def work(job):
+        try:
+            proc.stream([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)'],
+                        on_stdout=lambda line: begun.set(), cancel=job.token)
+        except Cancelled:
+            codes.append('cancelled')
+            raise
+    job = window.jobs.submit('Busy', 'test', work)
+    assert begun.wait(20)
+    began = time.monotonic()
+    assert window.close()
+    assert codes == ['cancelled'] and not job.thread.is_alive() and time.monotonic() - began < 10
 
 
 def test_a_song_waiting_for_its_turn_when_cancel_comes_is_not_touched(window, song, tmp_path):

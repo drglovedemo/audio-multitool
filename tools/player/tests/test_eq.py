@@ -35,6 +35,9 @@ def one_band(index, gain):
     return gains
 
 
+NUDGE = one_band(9, 0.1)        # hardly a change, but a boost: the limiter works (since v.8.10.0 not with a flat EQ)
+
+
 def far_from(freq):
     """A frequency four octaves away, still in the audible range."""
     return freq * 16 if freq * 16 < 20000 else freq / 16
@@ -231,13 +234,40 @@ def test_bass_boost_on_a_loud_song_does_not_clip():
     assert np.abs(y).max() < 1.0
 
 
-def test_limiter_works_with_a_flat_eq_and_leaves_normal_sound_alone():
+def test_limiter_works_while_a_band_boosts_and_leaves_normal_sound_alone():
     x = sine(440, 0.5, 48000, amp=1.2)                       # decodes above full scale
-    y = eq.Equalizer(48000).process(x)
+    y = eq.Equalizer(48000, 2, NUDGE).process(x)
     assert np.abs(y).max() <= eq.CEILING < 1.0
-    quiet = np.abs(x) <= eq.KNEE
+    x = eq.Equalizer(48000, 2, NUDGE, limiter=False).process(x)
+    quiet = np.abs(x) <= eq.KNEE - 1e-6
     np.testing.assert_array_equal(y[quiet], x[quiet])
     assert np.all(np.sign(y) == np.sign(x))                  # bent, never folded over
+
+
+def test_a_flat_eq_leaves_even_the_loudest_sound_bit_for_bit():
+    """v.8.10.0: the limiter bent every peak above -1 dBFS although nothing was boosted."""
+    x = noise(1.0, 48000, amp=0.5)
+    assert np.abs(x).max() > 1.2
+    e = eq.Equalizer(48000)
+    np.testing.assert_array_equal(e.process(x), x)
+    assert e.limiter and e.passes_through
+    e.set_gains(one_band(4, 6))                              # a boost: protected
+    assert not e.passes_through
+    e.process(x)
+    assert np.abs(e.process(x)).max() <= eq.CEILING
+    e.set_gains([0.0] * 10)                                  # and back: untouched again once the filter is quiet
+    for _ in range(100):
+        e.process(np.zeros((4800, 2)))
+        if e.passes_through:
+            break
+    np.testing.assert_array_equal(e.process(x), x)
+
+
+def test_only_cuts_need_no_limiter_and_are_not_mistaken_for_flat():
+    e = eq.Equalizer(48000, 2, one_band(4, -6))
+    assert e.preamp == 0 and not e.passes_through and not e.idle
+    x = noise(0.5, 48000)
+    np.testing.assert_array_equal(e.process(x), eq.Equalizer(48000, 2, one_band(4, -6), limiter=False).process(x))
 
 
 def test_limiter_is_smooth():
@@ -247,6 +277,34 @@ def test_limiter_is_smooth():
     assert np.all(np.diff(out) >= 0)
     slope = np.diff(out) / np.diff(ramp)
     assert np.abs(np.diff(slope)).max() < 1e-2
+
+
+# --- damaged files and silence ---
+
+@pytest.mark.parametrize('bad', (np.nan, np.inf, -np.inf))
+def test_a_sample_that_is_no_number_does_not_silence_the_rest_of_the_song(bad):
+    x = noise(0.5, 48000)
+    damaged = x.copy()
+    damaged[5000, 0] = bad
+    clean = x.copy()
+    clean[5000, 0] = 0.0
+    e, reference = (eq.Equalizer(48000, 2, one_band(4, 6)) for _ in range(2))
+    y = np.concatenate([e.process(damaged[i:i + 480]) for i in range(0, len(x), 480)])
+    assert np.isfinite(y).all()
+    np.testing.assert_array_equal(y, np.concatenate([reference.process(clean[i:i + 480])
+                                                     for i in range(0, len(x), 480)]))
+
+
+def test_long_silence_leaves_the_filters_empty():
+    """Their memory faded towards numbers so small that the processor needs 8x longer for them."""
+    e = eq.Equalizer(48000, 2, [6.0] * len(eq.BANDS))
+    e.process(noise(0.2, 48000))
+    smallest = []
+    for _ in range(400):
+        e.process(np.zeros((4800, 2), dtype=np.float32))
+        left = np.abs(e._memory[e._memory != 0])
+        smallest.append(left.min() if left.size else 1.0)
+    assert min(smallest) >= eq.TINY and not e._memory.any()
 
 
 # --- sample rates ---
@@ -425,8 +483,8 @@ def test_with_the_limiter_off_samples_above_full_scale_pass_unchanged():
     e = eq.Equalizer(48000, limiter=False)
     np.testing.assert_array_equal(e.process(x), x)            # flat, no limiter: an exact copy, peaks above 1.0
     assert np.abs(x).max() > 1.0
-    on = eq.Equalizer(48000).process(x)
-    assert np.abs(on).max() <= eq.CEILING                     # on: as before
+    on = eq.Equalizer(48000, 2, NUDGE).process(x)
+    assert np.abs(on).max() <= eq.CEILING                     # on, with a boost: kept under
     boosted = eq.Equalizer(48000, 2, one_band(4, 6), limiter=False)
     assert boosted.preamp < 0                                  # the automatic preamp still works with it off
 
@@ -436,7 +494,7 @@ def limiter_click_db(ramp_seconds, freq, amp, start_on):
     or after it) in dB compared with the sine. A smooth switch makes no more high sound than the limiter itself does."""
     rate = 48000
     x = sine(freq, 1.0, rate, amp=amp)
-    e = eq.Equalizer(rate, limiter=start_on, ramp_seconds=ramp_seconds)
+    e = eq.Equalizer(rate, 2, NUDGE, limiter=start_on, ramp_seconds=ramp_seconds)
     e.process(x[:12000])
     at = 24000 + round(rate / (4 * freq))
     a = e.process(x[12000:at])
@@ -461,7 +519,7 @@ def test_switching_the_limiter_while_loud_sound_plays_does_not_click(freq, amp, 
 
 def test_the_limiter_blend_does_not_depend_on_the_chunk_size():
     x = sine(300, 0.3, 48000, amp=1.2)
-    whole, parts = eq.Equalizer(48000), eq.Equalizer(48000)
+    whole, parts = eq.Equalizer(48000, 2, NUDGE), eq.Equalizer(48000, 2, NUDGE)
     whole.process(x[:4800])
     parts.process(x[:4800])
     whole.set_limiter(False)
@@ -487,12 +545,15 @@ def test_twenty_bands_cost_a_small_fraction_of_the_time():
 
 
 def test_passes_through_needs_the_limiter_fully_out():
-    e = eq.Equalizer(48000)
-    assert e.idle and not e.passes_through                     # the limiter is still on
-    e.set_limiter(False)
-    assert not e.passes_through                                # being blended out
+    e = eq.Equalizer(48000, 2, NUDGE)
     e.process(noise(0.1, 48000))
-    assert e.passes_through
+    e.set_gains([0.0] * 10)
+    assert not e.passes_through                                # the band and the limiter are being blended out
+    for _ in range(40):
+        e.process(noise(0.25, 48000))
+        if e.idle:
+            break
+    assert e.passes_through and e._limit_mix == 0.0
 
 
 # ----- V8.6.1: scipy only when a band is in use -----

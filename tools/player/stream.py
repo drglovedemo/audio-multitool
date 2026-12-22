@@ -137,6 +137,12 @@ class Decoder:
             return b''.join(parts)
 
     @property
+    def decoded(self) -> bool:
+        """ffmpeg is done (some of its sound may still wait to be read), without an error."""
+        with self._lock:
+            return self._done and self.error is None
+
+    @property
     def finished(self) -> bool:
         """ffmpeg is done and every whole frame was read."""
         with self._lock:
