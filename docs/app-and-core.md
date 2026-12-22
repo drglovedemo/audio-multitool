@@ -148,8 +148,14 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
     buttons have the tool's name as their accessible name (the text starts with spaces for the icon).
   - `closeEvent`: asks each tool's optional `can_close()` (e.g. unsaved tag edits), then if
-    jobs with `ask_before_close=True` are running asks "cancel them and close?", then cancels all, then calls each
-    tool's optional `shutdown()` (the Player stops its sound and ffmpeg).
+    jobs with `ask_before_close=True` are running asks "cancel them and close?", then hides the window, calls each
+    tool's optional `shutdown()` (the Player stops its sound and ffmpeg) and `finish_work()`.
+  - `finish_work()` (v.8.10.0): stops listening for other copies (a new start opens its own copy meanwhile), then
+    `JobManager.stop`: cancels every job and waits for the job threads, so a song that "Save to original" is just
+    replacing is never left between its old and new version. At most `CLOSE_WAIT_S` (15 s), or `SWAP_WAIT_S` (45 s; an
+    update's helper waits 60 s for the app) while `safety.swap_running()`. `app.main.leave` calls it again after the event
+    loop (sign-out or Cmd+Q with the window hidden in the tray closes no window) and ends the program with `os._exit` if a
+    job still hangs, because Python would wait for its pool threads for ever.
 - **`Navigator`**: sidebar buttons + stacked pages. Mimics the few `QTabWidget` calls the app
   uses (`addTab`, `count`, `widget`, `tabText`, `setCurrentIndex`, `setCurrentWidget`…).
   Icons come from `widgets.glyph_icon(theme.ICONS[tool_id])`.
@@ -509,7 +515,8 @@ and `AppIcon.icns` (`theme.save_icns`, via the macOS `iconutil` program). Since 
 ### `core/jobs.py`
 See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
-`cancel_all()`, `clear_finished()`. V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
+`cancel_all()`, `clear_finished()`, `stop(seconds, longer, busy)` (closing: cancel, wait, start nothing new; the jobs'
+signals are off from then on, so no late answer opens a box). V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
 
 ### `core/parallel.py`

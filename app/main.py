@@ -54,6 +54,15 @@ def use_language(app):
     return translator
 
 
+def leave(code: int, window) -> int:
+    """The event loop ended. Wait for the jobs here too: a sign-out or Cmd+Q ends it without closing a window that is
+    hidden in the tray (closing the window already waited; then this returns at once). A job that is still running after
+    that hangs, and Python would wait for its worker threads for ever: end the program without them."""
+    if not window.finish_work():
+        os._exit(code)
+    return code
+
+
 def main(argv=None) -> int:
     args = argv if argv is not None else sys.argv
     files = [a for a in args[1:] if Path(a).exists()]
@@ -146,7 +155,7 @@ def main(argv=None) -> int:
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
         QTimer.singleShot(0, window.settings_page.updates.startup)
-    return app.exec()
+    return leave(app.exec(), window)
 
 
 if __name__ == '__main__':

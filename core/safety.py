@@ -453,6 +453,8 @@ class OutputGuard:
                 if cancel is not None and cancel.cancelled:
                     raise Cancelled()
                 with self._swap_lock:
+                    if cancel is not None and cancel.cancelled:     # cancelled while another song had its turn
+                        raise Cancelled()
                     self._still_as_loaded(original, stamp)      # again: another save may have finished meanwhile
                     self._log_change({'id': change_id, 'kind': kind, 'step': 'started', 'path': str(original),
                                       'backup': str(backup), 'new_version': str(staged)})
@@ -729,6 +731,12 @@ def _newest_change(folder: Path) -> float:
 
 
 _guards: dict[str, OutputGuard] = {}
+
+
+def swap_running() -> bool:
+    """True while one of the owner's files is between "to the Recycle Bin" and "new version in place"
+    (``replace_original``): the app must not end now (v.8.10.0)."""
+    return any(guard._swap_lock.locked() for guard in list(_guards.values()))
 
 
 def check_output_folder(text: str) -> tuple[Path | None, str]:

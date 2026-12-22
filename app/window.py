@@ -33,6 +33,8 @@ from .update import texts as update_texts
 DEFAULT_SIZE = (1440, 900)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
+CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
+SWAP_WAIT_S = 45                # this long while a song is being replaced (an update's helper waits 60 s for the app to close)
 BUILD_AFTER_SONG_MS = 3000      # a start with songs builds the other pages after the first sound, or after this long
 
 
@@ -1026,6 +1028,15 @@ class MainWindow(QMainWindow):
     def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
         return titlebar.native_event(self, kind, message)
 
+    def finish_work(self) -> bool:
+        """Closing for good (v.8.10.0): cancel the jobs and wait until they have ended, so a song that is just being
+        replaced ("Save to original") is never left between its old and its new version. Not for ever: a job that hangs
+        is given up after ``CLOSE_WAIT_S`` (``SWAP_WAIT_S`` while a song is being replaced). False: something still
+        runs. Another start of the app opens a copy of its own meanwhile instead of waiting for this one."""
+        if self.listener is not None:
+            self.listener.stop_listening()
+        return self.jobs.stop(CLOSE_WAIT_S, SWAP_WAIT_S, safety.swap_running)
+
     def closeEvent(self, event):
         if self.hides_on_close(event.spontaneous()):
             event.ignore()
@@ -1041,15 +1052,17 @@ class MainWindow(QMainWindow):
                                   texts.CLOSE_QUESTION.format(count=len(active))):
             event.ignore()
             return
-        self.jobs.cancel_all()
+        self.hide()                             # gone for the owner at once; what follows may take a moment
         for widget in self.tool_widgets.values():       # e.g. the Player stops its sound and ffmpeg
             stop = getattr(widget, 'shutdown', None)
             if stop:
                 stop()
+        tray_icon, self.tray = self.tray, None
+        if tray_icon is not None:
+            tray_icon.remove()
+        self.finish_work()
         event.accept()
-        if self.tray is not None:               # with a tray the app does not end by itself when its window closes
-            self.tray.remove()
-            self.tray = None
+        if tray_icon is not None:               # with a tray the app does not end by itself when its window closes
             QApplication.instance().quit()
 
 

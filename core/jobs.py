@@ -7,6 +7,7 @@ proc/encode calls so Cancel stops running programs immediately).
 from __future__ import annotations
 
 import threading
+import time
 import traceback
 from collections import deque
 from datetime import datetime
@@ -45,6 +46,7 @@ class Job(QObject):
         self.started_at = datetime.now()
         self._lines: deque[str] = deque(maxlen=KEPT_LINES)
         self._lines_lock = threading.Lock()
+        self.thread: threading.Thread | None = None
 
     @property
     def active(self) -> bool:
@@ -77,12 +79,14 @@ class Job(QObject):
     def start(self):
         thread = threading.Thread(target=self._run, name=f'job:{self.title}', daemon=True)
         thread.job = self                       # so the tests can wait for it (conftest.py)
+        self.thread = thread
         thread.start()
 
     def _run(self):
         self.state = RUNNING
         self.changed.emit()
         try:
+            self.token.check()                  # cancelled before it began: nothing is started
             self.result = self.fn(self)
             self.state = CANCELLED if self.token.cancelled else DONE
             if self.state == DONE:
@@ -121,6 +125,7 @@ class JobManager(QObject):
     def __init__(self, log=None, parent=None):
         super().__init__(parent)
         self.jobs: list[Job] = []
+        self.stopping = False                   # stop() was called: the app is closing
         self._log = log
 
     def submit(self, title: str, tool: str, fn, *, on_done=None, on_failed=None, start=True,
@@ -136,6 +141,8 @@ class JobManager(QObject):
             job.finished.connect(on_done)
         if on_failed:
             job.failed.connect(on_failed)
+        if self.stopping:
+            job.token.cancel()
         self.jobs.append(job)
         self.added.emit(job)
         if start:
@@ -148,6 +155,29 @@ class JobManager(QObject):
     def cancel_all(self):
         for job in self.active():
             job.cancel()
+
+    def stop(self, seconds: float, longer: float = 0.0, busy=lambda: False) -> bool:
+        """The app is closing: cancel every job, start nothing new, and wait for the job threads to end, so none is cut
+        off in the middle of a file (v.8.10.0). Waits ``seconds`` at most, or ``longer`` while ``busy()`` says something
+        must not be interrupted. False: a job is still running after that.
+
+        The jobs' signals are off from here on: an answer arriving now would open its message box in a window that is
+        gone, and the app would wait for that box."""
+        if self.stopping:                       # already waited for them
+            return not self._threads()
+        self.stopping = True
+        self.cancel_all()
+        for job in self.jobs:
+            job.blockSignals(True)
+        begun = time.monotonic()
+        while threads := self._threads():
+            if time.monotonic() - begun >= (max(seconds, longer) if busy() else seconds):
+                return False
+            threads[0].join(0.05)
+        return True
+
+    def _threads(self) -> list[threading.Thread]:
+        return [job.thread for job in self.jobs if job.thread is not None and job.thread.is_alive()]
 
     def clear_finished(self):
         self.jobs = [j for j in self.jobs if j.active]
