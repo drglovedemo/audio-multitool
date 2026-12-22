@@ -740,12 +740,13 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
             version = id3_version or (4 if original == 4 else 3)
             if version == 3:
                 tags.update_to_v23()
+            # v23_sep=None: several artists in an ID3v2.3 tag stay separate instead of becoming 'A/B' (v.8.10.0).
             if isinstance(audio, aac.AAC):
-                tags.save(path, v2_version=version, v1=0 if clear_all else 1)
+                tags.save(path, v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
             elif isinstance(audio, mp3.MP3):
-                audio.save(v2_version=version, v1=0 if clear_all else 1)
+                audio.save(v2_version=version, v23_sep=None, v1=0 if clear_all else 1)
             else:
-                audio.save(v2_version=version)
+                audio.save(v2_version=version, v23_sep=None)
         else:
             if audio.tags is None:
                 audio.add_tags()

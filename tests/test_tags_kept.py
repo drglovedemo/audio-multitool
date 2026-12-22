@@ -1,7 +1,9 @@
 """Editing one tag never loses anything else in the file, and odd or damaged files are handled (v.8.10.0)."""
 import shutil
 
+import mutagen
 import pytest
+from mutagen import id3
 
 from core import media, tags
 from core.errors import MultitoolError, TagError
@@ -62,3 +64,37 @@ def test_container_reads_the_contents(sources, tmp_path, fmt):
     assert media.container(path) == {'m4a': 'mp4', 'opus': 'ogg'}.get(fmt, fmt)
     path.write_bytes(b'just some text')
     assert media.container(path) is None
+
+
+# ---------- several artists in one ID3v2.3 tag (core-8, LIBRARY-3) ----------
+
+def id3_tag(path, *frames, version=4):
+    """Give the file at ``path`` exactly these ID3 frames."""
+    tag = id3.ID3()
+    for frame in frames:
+        tag.add(frame)
+    if path.suffix == '.mp3':
+        tag.save(path, v2_version=version, v23_sep=None)
+    else:
+        audio = mutagen.File(path)
+        if audio.tags is None:
+            audio.add_tags()
+        audio.tags.clear()
+        for frame in frames:
+            audio.tags.add(frame)
+        audio.save(v2_version=version, v23_sep=None)
+
+
+@pytest.mark.parametrize('version', [3, 4])
+@pytest.mark.parametrize('fmt', ['mp3', 'wav', 'aiff'])
+def test_several_artists_stay_separate_when_the_title_is_edited(sources, guard, fmt, version):
+    path = in_output(guard, sources / f'tone.{fmt}')
+    id3_tag(path, id3.TPE1(encoding=1, text=['Drake', 'Rihanna']), id3.TCON(encoding=1, text=['Rap', 'Pop']),
+            id3.TPE2(encoding=1, text=['AC/DC']), id3.TIT2(encoding=1, text=['Old']), version=version)
+    audio = media.audio_fingerprint(path)
+    after = tags.write_tags(path, guard, {'title': 'New'})
+    assert after.fields['title'] == 'New' and after.fields['artist'] == 'Drake; Rihanna'
+    assert after.fields['album_artist'] == 'AC/DC' and after.id3_version == version
+    written = mutagen.File(path).tags
+    assert written['TPE1'].text == ['Drake', 'Rihanna'] and written['TCON'].text == ['Rap', 'Pop']
+    assert media.audio_fingerprint(path) == audio
