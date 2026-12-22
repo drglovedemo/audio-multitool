@@ -127,17 +127,42 @@ def _env():
     return env
 
 
+def is_damaged_exe(path) -> bool:
+    """Windows: an ``.exe`` file that is not a Windows program (no "MZ" and "PE" marks), e.g. a broken download.
+    Starting two of those at the same moment can end the whole app without a message: Windows takes them for 16-bit
+    programs, and its own code for that is not safe on two threads (docs/lessons.md). What cannot be read here
+    is left for Windows to judge."""
+    if os.name != 'nt' or not str(path).lower().endswith('.exe'):
+        return False
+    try:
+        with open(path, 'rb') as file:
+            head = file.read(64)
+            if len(head) < 64 or head[:2] != b'MZ':
+                return True
+            file.seek(int.from_bytes(head[60:64], 'little'))
+            return file.read(4) != b'PE\0\0'
+    except OSError:
+        return False
+
+
+def _start(args: list[str], **options) -> subprocess.Popen:
+    """Start a program with its output on pipes; ToolMissing when it cannot be started."""
+    if is_damaged_exe(args[0]):
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=texts.NOT_A_PROGRAM))
+    try:
+        return subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=_env(), **_POPEN_EXTRA, **options)
+    except OSError as error:
+        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+
+
 def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None,
         check: bool = True, text: bool = True) -> subprocess.CompletedProcess:
     """Run a program to completion and return its decoded output (``text=False``: stdout as bytes)."""
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args)
     if cancel:
         cancel.attach(process)
     try:
@@ -167,12 +192,7 @@ def stream(args, *, on_stdout=None, on_stderr=None, cancel: CancelToken | None =
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), cwd=cwd, **_POPEN_EXTRA,
-                                   text=True, encoding='utf-8', errors='replace', bufsize=1)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args, cwd=cwd, text=True, encoding='utf-8', errors='replace', bufsize=1)
     if cancel:
         cancel.attach(process)
 
@@ -214,11 +234,7 @@ def stream_bytes(args, on_chunk, *, on_stderr=None, cancel: CancelToken | None =
     args = [str(a) for a in args]
     if cancel:
         cancel.check()
-    try:
-        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, env=_env(), **_POPEN_EXTRA)
-    except OSError as error:
-        raise ToolMissing(texts.CANNOT_START.format(program=args[0], reason=error)) from error
+    process = _start(args)
     if cancel:
         cancel.attach(process)
 

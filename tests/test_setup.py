@@ -27,7 +27,7 @@ PINNED = 'https://example.test/v9/tools-9.zip'
 
 
 def make_program(path: Path, text: str = 'program') -> Path:
-    """A stand-in program file (never started: the version check is replaced in these tests)."""
+    """A stand-in program file. The pages' own checks try to start it; core.proc refuses it on Windows."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode())
     if not system.IS_WINDOWS:

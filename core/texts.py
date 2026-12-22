@@ -36,6 +36,7 @@ TAKEN_MEANWHILE = ('Another program put a new file at “{name}” while it was 
 PATH_GONE = '{name}: the path set in Settings does not exist: {path}'
 NOT_FOUND = '{name} was not found. Install it in Settings → Programs, or set its full path there.'
 CANNOT_START = 'Cannot start {program}: {reason}'
+NOT_A_PROGRAM = 'the file is damaged or is not a program. Install it again.'
 TOO_SLOW = '{program} took longer than {seconds} s and was stopped.'
 FAILED = '{program} failed (exit code {code}): {output}'
 
