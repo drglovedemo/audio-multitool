@@ -7,6 +7,7 @@ and what happens arrives here as signals.
 """
 from __future__ import annotations
 
+import gc
 import os
 import sys
 import threading
@@ -38,6 +39,7 @@ COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under thes
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
 COVER_SIZE = 96
+BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 LIST_MIN_HEIGHT = 170                # px: about five songs and the header
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
@@ -499,6 +501,11 @@ class PlayerTab(QWidget):
             self._append_rows(tracks)
         else:
             self._refill()
+        if len(tracks) >= BIG_LOAD:
+            # Python now and then looks through every object there is for unused ones and holds up the sound thread
+            # meanwhile: with 5,000 songs up to 89 ms on a busy PC, and the output holds 40 ms (a tick in the music).
+            # What exists now is left out of that from here on; removed songs are still freed at once.
+            gc.freeze()
 
     def _append_rows(self, tracks):
         """Rows for songs just added at the end of the queue, without redrawing the others (V6.2, performance audit

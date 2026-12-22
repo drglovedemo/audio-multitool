@@ -4,6 +4,7 @@ and covers are decoded on their own thread without holding up the sound thread. 
 exactly as a full redraw would."""
 from __future__ import annotations
 
+import gc
 import threading
 import time
 from pathlib import Path
@@ -132,6 +133,21 @@ def test_songs_that_go_in_at_the_end_get_rows_without_a_redraw(tab):
     names = [track.title for track in tab.queue.tracks]
     assert names[names.index('6'):names.index('6') + 6] == ['6', 'b', 'a', 'c', 'd', 'e']
     assert same_as_a_redraw(tab)
+
+
+def test_a_big_list_is_left_out_of_pythons_memory_checks(tab):
+    """A check over every song and row held the sound thread longer than the output's 40 ms: a tick in the music."""
+    gc.unfreeze()
+    try:
+        tab._loaded((loose('one.mp3', 'two.mp3'), []))
+        assert gc.get_freeze_count() == 0                    # not worth it for a few songs
+        tab._loaded((loose(*(f'{n}.mp3' for n in range(ui.BIG_LOAD))), []))
+        many = gc.get_freeze_count()
+        assert many > ui.BIG_LOAD
+        tab.clear_list()
+        assert gc.get_freeze_count() < many - ui.BIG_LOAD    # cleared songs are freed all the same
+    finally:
+        gc.unfreeze()
 
 
 # ----- covers -----
