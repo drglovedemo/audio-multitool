@@ -174,21 +174,31 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 **`logic.py`:**
 - `Track`: path, `original` fields, `current` fields, cover (`KEEP` / None / bytes),
   `clear_all`, `can_explicit`, format; `changed`, `changes()`, `revert()`, `snapshot()` (an
-  independent copy for a background job).
+  independent copy for a background job). v.8.10.0: `source` is the file that was added (`path` moves to the copy in Tagged);
+  `places` = both, so adding a folder again or Edit tags in the Player finds the row; `edited()` drops a "Failed" status.
 - Loading: `collect(paths)` (files + folders recursively, supported extensions only),
   `load_track(path)`. The UI loads in a Job. Within each added folder, tracks start in
   `album_order` (album artist, album, disc, track, path).
 - Editing helpers: `shared_value` (returns the `KEEP_TEXT` sentinel when selected tracks differ; since V4.5 the editor never
   shows it as text), `apply_edit` (the sentinel restores each track's own value from the snapshot), `clear_metadata`, `set_cover`,
-  `remove_cover`, `renumber` / `number_tracks` (1, 2, 3… keeping `/12` totals), `move_block`,
-  sort keys (`column_key`, `track_order` also reads leading numbers in file names). `GENRES`
-  presets.
+  `remove_cover` (leaves songs without a cover alone), `renumber(tracks, moved)` (only the moved songs' albums; the page
+  passes the songs of their folder; singles without a number are skipped) / `number_tracks` (1, 2, 3… keeping `/12` totals),
+  `move_block`, sorting (`sort_by_column`: blanks last in both directions, Track = disc then track, file names by
+  `core.folders.natural_key`; `column_key`, `track_order` also reads leading numbers in file names). `GENRES` presets.
+- **Values a file can hold (v.8.10.0):** `value_problem` says while typing why a track number, year or genre could not be
+  saved ("3/" and "20" only count once the box is left); `shown_date` shows 20240531 as 2024-05-31 without marking the song
+  unsaved; `export_fields` simplifies such values for an export (with a line in the report) instead of failing the song.
+- **Covers (v.8.10.0):** `cover_fits` (JPEG/PNG go in as they are), `make_cover` (anything else → JPEG, also smaller; slow).
 - **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
   workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
   fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
   (`guard.unchanged_since_recorded`) is replaced in place; anything else, including an own file
   another program changed, becomes a new copy in `Tagged\` (with a log line). Afterwards the track points at the saved copy, so
   further edits update that copy instead of making another.
+  **Keep folders in Tagged (v.8.10.0, setting `library.keep_folders`, off by default, a checkbox beside the status line):**
+  `save_many(folders=…)` gets the added folder of each song, and `tagged_parts` turns it into folders inside `Tagged\`: the
+  added folder's name and the ones inside it. Loose songs go directly into Tagged; a folder inside Tagged is not nested
+  again; names starting with `.multitool-` get a `_` (the clean-up sweep deletes those); too deep paths are shortened.
 - **Export** (`ExportTarget`, `APPLE`, `SPOTIFY`, `export_track`, `export_many`,
   `write_report`, `prepare_cover`, `output_rate`, `default_export_name`):
   - Apple: AAC 256 kbps `.m4a` (`ipod` muxer); audio already AAC → copied, not re-encoded.
@@ -212,7 +222,24 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
     current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
     song), ReplayGain (2 songs)." The window shows it for the ticked tracks before anything is written.
 
+**`history.py`** (v.8.10.0, no Qt): undo and redo of unsaved edits. A `Step` holds only the values that changed;
+`History` joins typing in one box into one step (`group`, ended by `close()`), keeps at most 200 steps / 64 MB, and
+`forget`s songs that were saved or removed. It never touches a file.
+
+**`recovery.py`** (v.8.10.0, no Qt): `RecoveryFile` keeps the unsaved edits in `library-unsaved.json` beside settings.json
+(text only, no new cover pictures), written on a helper thread within 2 s of an edit, removed when nothing is unsaved or the
+app closes normally. After a crash the page, when first shown (not at start-up), offers **Bring them back** / **Forget
+them**; `find` only accepts a song whose tags are still the ones the edits were made on. An unanswered offer is kept.
+
 **`ui.py`:**
+- **Every edit goes through `LibraryTab.editing(tracks, what, group=, moved=)`** (v.8.10.0): `with self.editing(songs,
+  "Genre"): …change the tracks…` records the undo step, drops "Failed", redraws and updates the recovery file. A new edit
+  action that skips it cannot be undone or recovered. Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z (in the text boxes too, `FieldEdit`)
+  and two icon buttons; the status line names the step ("Undone: Genre on 200 songs.").
+- **Thousands of songs (v.8.10.0):** `selected()` reads the selection's blocks of rows and is kept until something moves;
+  `TrackModel.refresh()` only redraws (`redraw`; `dataChanged` over many rows makes Qt measure each one); select with
+  `TrackView.select_nodes(nodes)`, which makes blocks; `set_order` puts the selection aside (`reordering` / `reordered`).
+  `tests/test_big_lists.py` counts the questions Qt asks the model for 2,000 songs, so a slow way back in fails a test.
 - **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
   Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
   `FlowRow` (counts at the right; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
@@ -232,7 +259,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows with a warm
   tint (`TrackView.drawRow` adds a 3 px amber edge at the row's left, step 6), and
   (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
-- Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes. Fixed-width columns are
+- Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes; v.8.10.0: **Ctrl+Down / Ctrl+Up** in a box = the
+  same box of the next / previous song (`edit_next`), undo and redo as above. After removing songs the next one in the same
+  folder is chosen (`_neighbour`; never a folder), and nothing can be removed while a job runs. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`FIELD_ORDER` boxes in `editor_cells` + genre presets +
   explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
@@ -244,12 +273,18 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   **Mixed values (V4.5, UX-13):** where the selected tracks differ the box is empty with the placeholder "Multiple values —
   unchanged" (`MIXED_TEXT`; the old literal `<keep>` is gone; the Explicit menu shows the same words). Focusing or leaving a
   box changes nothing; typing sets that one field on every selected track; emptying it removes the tag. Once a mixed field
-  was typed in, an undo icon in the box (**Keep individual values**, `keep_actions`) puts each track's own value back. A
+  was typed in, an undo icon in the box (**Keep individual values**, `keep_actions`) puts each track's own value back; before
+  that an eraser (**Remove this field**, `clear_actions`, v.8.10.0) takes the field off all of them (the small boxes have it
+  in their right-click menu, `_field_menu`). Emptying a box says in the status line how many songs lose the tag. A
   field with unsaved edits on a selected track gets " •" after its name in the warning colour, and "edited, not saved" in
   its accessible name (`_mark_edited`).
   **Cover preview (V4.5, UX-19):** `update_cover` reads the file's cover on a helper thread (`_CoverRelay`), shows "Reading
   the cover…" meanwhile, and drops any answer that is not for the newest request (`_cover_request`), so fast clicking never
-  shows another track's cover. A pending cover in memory is shown at once. `can_close()` warns about unsaved edits. `explicit_choice` remembers "Mark as
+  shows another track's cover. A small pending cover in memory is shown at once. v.8.10.0: the picture is decoded there
+  too, at the size it is shown (`cover_view`, `small_picture`), with "3000 × 3000, 4.1 MB" under it (`cover_facts`). **Every
+  new cover goes through `use_cover(image)`**, wherever it came from: it asks about pictures over 2 MB and converts in a job.
+  `can_close()` and Clear ask with `ask_unsaved`: Save all changes (the app then closes by itself, unless a song failed),
+  without saving, or Cancel. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
 - **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
   `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
