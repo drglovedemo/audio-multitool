@@ -22,6 +22,17 @@ BUTTON_RESTART = 'Restart now'
 RESTART_TIP = 'Close Audio Multitool and open it again.'
 RESTART_FAILED = 'Audio Multitool could not open again by itself ({reason}). Open it again yourself.'
 
+# ----- the app could not start (app/startfail.py): a system message box, before any window -----
+START_FAILED_TITLE = 'Audio Multitool could not start'
+START_FAILED = 'Audio Multitool could not start.\n\nReason: {reason}'
+START_FIX_SOURCE = ('Something it needs is not installed. Open a terminal in the app’s folder ({folder}), run this line and '
+                    'start the app again:\n\n{command}')
+START_FIX_PACKAGED = ('A part of the app is missing or damaged (a virus scanner may have removed it). Download the app '
+                      'again and replace its folder:\n\n{page}')
+START_FIX_OTHER = ('Start it once more. If it fails again, one of your settings may be the cause: rename this file and the '
+                   'app starts with the standard settings:\n\n{settings}')
+START_LOG = 'The details, to show to whoever helps you with the app, are in:\n\n{log}'
+
 # ===== the Settings page =====
 GROUP_FILES = 'Files'
 GROUP_PROGRAMS = 'Programs'
@@ -128,6 +139,8 @@ START_WITH_WINDOWS_NOTE = ('Starts hidden in the tray when you sign in to Window
 START_READ_FAILED = 'Could not read the Windows start-up list: {error}'
 START_MOVED = ('Start with Windows was set up for another copy of the app or Python. Turn it off and on again to use '
                'this one.')
+START_SWITCHED_OFF = ('Switched off in Task Manager → Startup apps, so Windows does not start it. Switch it on there '
+                      'to use this.')
 START_CHANGE_FAILED = 'Could not change the Windows start-up list: {error}'
 OPEN_WITH = 'Open audio files with Audio Multitool'
 BUTTON_REMOVE = 'Remove'
@@ -214,6 +227,15 @@ TAB_LOG = 'Log'
 JOBS_COLUMNS = ('Job', 'Status', 'Progress')       # (the last column holds the Cancel buttons: no title)
 JOBS_NAME = 'Jobs'
 LOG_NAME = 'Technical log'
+LOG_COPY = 'Copy'
+LOG_COPY_TIP = 'Copy the whole log, to paste it elsewhere.'
+LOG_COPY_NAME = 'Copy the log'
+LOG_COPIED = 'Copied'
+LOG_OPEN = 'Open file'
+LOG_OPEN_TIP = ('Open the log file. It also has the lines of earlier runs, with their dates, and stays on this computer '
+                '({path}).')
+LOG_OPEN_NAME = 'Open the log file'
+LOG_NO_FILE = 'There is no log file yet.'
 JOB_TOOLS = {'Download': 'Download', 'Library': 'Library & Tags', 'Convert': 'Convert', 'BPM & Key': 'BPM & Key',
              'Player': 'Player'}                    # the tool a job belongs to, as its tooltip names it
 JOB_TOOLTIP = '{tool}: {title}'
@@ -245,10 +267,25 @@ SETTINGS_DAMAGED_NOT_KEPT = ('Your settings file was damaged and could not be se
 SETTINGS_UNREADABLE = ('Your settings file could not be read right now (another program may be using it), so '
                        'Audio Multitool started with the standard settings and will not save changes this time. '
                        'Close the app and open it again.')
+SETTINGS_WRONG_VALUES = 'Some settings had values that cannot be used, so their standard values are used: {names}.'
+SETTINGS_NOT_SAVED = ('Your settings could not be saved: another program may be using the settings file, or the disk is '
+                      'full. They stay as you set them while the app is open, and saving is tried again with your next '
+                      'change and when you close the app.')
 FILES_NO_TOOL = 'That tool is not available, so the files were not added.'
 FILES_NOT_ADDED = 'The files could not be added (the technical log under Activity says why).'
 PLAYER_UNAVAILABLE_SONG = 'The Player is not available, so the song cannot be played.'
 PLAYER_UNAVAILABLE_SONGS = 'The Player is not available, so the songs cannot be played.'
+# A song the app was replacing when it was stopped (app/lostsongs.py)
+LOST_TITLE = 'A song is not in its folder'
+LOST_SUMMARY = Plural('“{name}” is missing from its folder.', '{count} songs are missing from their folders.')
+LOST_WHY = ('Audio Multitool was stopped (a crash, a power cut…) while it was putting a changed version in place of the '
+            'original. The app has moved nothing since; here is where each version is.')
+LOST_SONG = ('{name}\n{folder}\n\nOld version, as it was before:\n{old}\n\n'
+             'New version, with the changes, under a temporary name:\n{new}')
+LOST_OLD_IN_BIN = 'Look in the Recycle Bin (Trash on a Mac)'
+LOST_WHAT_NOW = ('To get a song back, rename its new version to the song’s own name, or copy the old version into its '
+                 'folder. This message comes back at every start until the song is in its folder again. If you have '
+                 'already sorted it out another way, delete the file with the temporary name.')
 CLOSE_QUESTION = Plural('{count} job is still running. Cancel it and close?',
                         '{count} jobs are still running. Cancel them and close?')
 UNEXPECTED_ERROR = 'Unexpected error: {error} (details under Activity → Log)'

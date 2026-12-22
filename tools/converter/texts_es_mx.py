@@ -37,25 +37,37 @@ FIELD_BITRATE = 'Tasa de bits (kbps)'
 FIELD_BITS = 'Profundidad de bits PCM'
 FIELD_RATE = 'Muestreo (Hz)'
 FIELD_CHANNELS = 'Canales'
+KEEP_FOLDERS = 'Conservar carpetas de álbum'
+KEEP_FOLDERS_TIP = ('Las canciones agregadas con una carpeta van a una carpeta con el mismo nombre dentro de “Converted”, '
+                    'con sus subcarpetas (CD1, CD2). Las que agregas una por una van directo a “Converted”. No cambia '
+                    '“Convertir junto a los originales”.')
 ADVANCED_HEADING = 'Opciones avanzadas'
 FIELD_ENCODER = 'Codificador de audio'
 FIELD_CONTAINER = 'Contenedor'
 FIELD_EXTENSION = 'Extensión'
 PRESET_TIP = ('Elige un formato común, o Avanzado para usar cualquier codificador y contenedor que ofrezca FFmpeg.\n'
-              'Una conversión de prueba de un cuarto de segundo revisa la configuración antes del archivo completo.\n'
+              'Cada archivo convertido se revisa antes de guardarse.\n'
               'La frecuencia de muestreo y los canales se conservan cuando el formato lo permite; los cambios se '
               'avisan.')
 PRESERVE = 'Conservar'
-PRESET_NAMES = {'Advanced': 'Avanzado'}
+PRESET_NAMES = {'Car or phone': 'Auto o celular (MP3 320)', 'Advanced': 'Avanzado'}
 MODE_NAMES = {'Encoder default': 'Predeterminado del codificador', 'Bitrate (kbps)': 'Tasa de bits (kbps)',
               'Quality': 'Calidad'}
 AMOUNT_QUALITY = 'Calidad'
 AMOUNT_QUALITY_RANGE = 'Calidad ({low} a {high}, {better} es mejor)'
 BETTER_LOWER = 'menor'
 BETTER_HIGHER = 'mayor'
+NOTE_CAR = ('MP3 a {kbps} kbps, que leen los estéreos de auto, los celulares y los reproductores USB. Unos {size} MB por '
+            'minuto.')
 NOTE_QUALITY_RANGE = 'Rango de calidad de {encoder}: de {low} a {high} ({better}).'
 NOTE_LOWER_BETTER = 'menor es mejor'
 NOTE_HIGHER_BETTER = 'mayor es mejor'
+NOTE_SIZE = 'Unos {size} MB por minuto. Una canción ya comprimida no mejora con una tasa de bits más alta.'
+NOTE_ENCODER_DEFAULT = ('El valor propio del codificador, unos {kbps} kbps en estéreo. Elige una tasa de bits para mejor '
+                        'calidad.')
+NOTE_KEEP_DEPTH = ('Conservar mantiene la profundidad de bits de cada canción. Las canciones comprimidas (MP3, AAC…) quedan en '
+                   '16 bits.')
+NOTE_16_BIT = 'Las canciones de 24 o 32 bits se reducen a 16 bits, el estándar del CD.'
 NOTE_BITRATE = 'Tasa de bits en kbps, por ejemplo 128, 192, 256 o 320.'
 
 # ----- problems with a setting (``logic.build_settings``) -----
@@ -70,6 +82,9 @@ LABEL_QUALITY = 'La calidad'
 MUST_BE_NUMBER = '{label} debe ser un número (o Conservar), no “{text}”.'
 TYPE_BITRATE = 'Escribe una tasa de bits en kbps, por ejemplo 192.'
 TYPE_QUALITY = 'Escribe un valor de calidad.'
+RATE_ABOVE_ZERO = 'La frecuencia de muestreo debe ser mayor que 0.'
+CHANNELS_RANGE = 'Los canales deben estar entre 1 y 64.'
+BITRATE_RANGE = 'La tasa de bits para {format} debe estar entre {low} y {high} kbps.'
 CHECK_SETTING = 'Revisa el ajuste marcado debajo de “Convertir a”.'
 CHECK_SETTINGS_TITLE = 'Revisa la configuración'
 

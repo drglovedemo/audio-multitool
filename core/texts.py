@@ -16,6 +16,14 @@ IN_USE = '“{name}” is open in another program. Close it there and try again.
 TOO_LONG = ('The name or folder path of “{name}” is too long. Use a shorter file name or an output folder closer to the '
             'top of the drive.')
 READ_ONLY = 'The drive is read-only, so “{name}” could not be written. Choose another output folder in Settings.'
+FILE_GONE = ('“{name}” could not be found. If it is on an external or network drive, check that the drive is connected, then '
+             'try again.')
+CONNECTION_LOST = 'The connection was lost while working with “{name}”. Check the network or the drive and try again.'
+DRIVE_ERROR = ('The drive reported an error while working with “{name}”. Check its cable and the drive itself, then try '
+               'again.')
+BAD_NAME = ('The system does not accept the name “{name}”. It may be too long or have a character that is not allowed there: '
+            'rename the file or folder and try again.')
+UNKNOWN_FILE_PROBLEM = 'Something went wrong with “{name}”: {reason}'
 A_FILE = 'a file'                                   # {name} when the system did not say which file
 A_TEMPORARY_FILE = 'a temporary file in {folder}'   # {name} for a file in the app's own temporary folder
 
@@ -36,6 +44,7 @@ TAKEN_MEANWHILE = ('Another program put a new file at “{name}” while it was 
 PATH_GONE = '{name}: the path set in Settings does not exist: {path}'
 NOT_FOUND = '{name} was not found. Install it in Settings → Programs, or set its full path there.'
 CANNOT_START = 'Cannot start {program}: {reason}'
+NOT_A_PROGRAM = 'the file is damaged or is not a program. Install it again.'
 TOO_SLOW = '{program} took longer than {seconds} s and was stopped.'
 FAILED = '{program} failed (exit code {code}): {output}'
 
@@ -95,6 +104,9 @@ COVER_CROPPED_THEN = ', then made {limit} × {limit}.'
 COVER_CROPPED_END = '.'
 COVER_MADE = 'Made {limit} × {limit} (it is {width} × {height}).'
 
+# ----- core.folders: a folder row in a list, "Album  ·  12 songs" -----
+SONGS = Plural('{count} song', '{count} songs')
+
 # ----- core.columns: the menu of a table's columns -----
 RESET_COLUMNS = 'Reset columns'
 
@@ -120,6 +132,8 @@ PLAYLIST_EMPTY = '{name} (no songs in it)'
 PLAYLIST_MISSING = Plural('{name} ({count} song not found)', '{name} ({count} songs not found)')
 PLAYLIST_WEB = Plural('{name} ({count} web address)', '{name} ({count} web addresses)')
 MEDIA_NOT_A_FILE = 'Not a file: {path}'
+MEDIA_EMPTY = '{name} is empty (0 bytes).'
+MEDIA_NOT_MEDIA = '{name} could not be read: it is damaged, incomplete, or not an audio or video file.'
 MEDIA_FFPROBE_FAILED = 'ffprobe could not read {name}: {reason}'
 MEDIA_FFPROBE_UNREADABLE = 'ffprobe returned unreadable data for {name}'
 MEDIA_NO_AUDIO = 'No audio stream found in this file.'
@@ -139,11 +153,36 @@ ENCODE_STREAM_GONE = 'The selected audio stream no longer exists.'
 ENCODE_RATES = '{encoder} supports these sample rates: {rates}; requested {requested}.'
 ENCODE_NO_COVER = 'Cover art is not supported for this container; the audio will still convert.'
 ENCODE_LOSSY_TO_LOSSLESS = 'Lossy → lossless keeps the current quality; it cannot restore detail that was already lost.'
+ENCODE_LOSSY_AGAIN = 'The original is already compressed; converting it again loses a little quality.'
+ENCODE_LOSSY_BIGGER = ('The original is already compressed ({before} kbps): {after} kbps makes a larger file, not a better '
+                       'one.')
+ENCODE_BITRATE_RANGE = 'Bitrate range for {encoder}: {low} to {high} kbps.'
+ENCODE_BITRATE_LOWERED = 'Bitrate: {before} → {after} kbps, the most for this sample rate and number of channels.'
+ENCODE_AIFF_TOO_BIG = ('This would be an AIFF file of about {size} GB, and AIFF files cannot be larger than 4 GB. Choose FLAC, ALAC '
+                       'or WAV instead.')
+ENCODE_RF64 = 'Larger than 4 GB, so it is a WAV of the RF64 type; some older programs cannot open those.'
+ENCODE_NO_CHAPTERS = 'Not kept: chapters (this file type has none).'
 ENCODE_REJECTED = 'FFmpeg rejected this codec/container or these settings. {error}'
 ENCODE_COVER_FAILED = 'Cover art could not be copied; converting the audio only.'
-ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key}={requested}; it produced {produced}.'
+ENCODE_TAGS_LOST = 'Not kept: {names}.'
+ENCODE_TAGS_FAILED = 'The tags could not be written, so nothing was saved. {error}'
+ENCODE_TAGS_DAMAGED = 'Writing the tags changed the audio, so nothing was saved.'
+# The tags named in ENCODE_TAGS_LOST (core/tagcopy.py); one that is not here is shown by its own name.
+TAG_NAMES = {'title': 'title', 'artist': 'artist', 'album': 'album', 'album artist': 'album artist', 'track': 'track number',
+             'disc': 'disc number', 'year': 'year', 'genre': 'genre', 'comment': 'comment', 'key': 'key',
+             'explicit': 'explicit mark', 'composer': 'composer', 'label': 'label', 'remixer': 'remixer',
+             'conductor': 'conductor', 'lyricist': 'lyricist', 'lyrics': 'lyrics', 'synced lyrics': 'synced lyrics',
+             'copyright': 'copyright', 'grouping': 'grouping', 'subtitle': 'subtitle', 'mood': 'mood',
+             'language': 'language', 'original date': 'original date', 'encoded by': 'encoded by',
+             'compilation': 'compilation mark', 'title sort': 'sort order', 'artist sort': 'sort order',
+             'album sort': 'sort order', 'album artist sort': 'sort order', 'composer sort': 'sort order',
+             'sort order': 'sort order', 'rating': 'rating', 'play count': 'play count', 'description': 'description',
+             'web link': 'web link', 'credits': 'credits', 'Serato data': 'Serato data (cue points, loops)',
+             'embedded files': 'embedded files', 'cue sheet': 'cue sheet', 'cover art': 'cover art',
+             'extra pictures': 'extra pictures'}
+ENCODE_CANNOT_DELIVER = 'The encoder cannot deliver {key} {requested}; it produced {produced}.'
 ENCODE_CHANGED = '{key}: {before} → {after}'
-ENCODE_KEYS = {'sample_rate': 'sample_rate', 'channels': 'channels'}    # what the encoder changed, as named in a note
+ENCODE_KEYS = {'sample_rate': 'Sample rate', 'channels': 'Channels'}    # what the encoder changed, as named in a note
 ENCODE_BIT_DEPTH = 'Bit depth: {before} → {after} bit'
 ENCODE_SHORTER = 'Output is {seconds:.1f} s shorter than the original; the source file may be damaged.'
 
@@ -154,12 +193,13 @@ TAGS_LOST = 'Other tags of {name} would have been lost ({tags}), so nothing was 
 TAGS_NOT_WRITTEN = 'Could not write tags to {name}: {reason}'
 TAGS_FIELD_NAMES = {'title': 'Title', 'artist': 'Artist', 'album': 'Album', 'album_artist': 'Album Artist',
                     'track': 'Track', 'disc': 'Disc', 'date': 'Year', 'genre': 'Genre', 'comment': 'Comment',
-                    'explicit': 'Explicit'}
+                    'bpm': 'BPM', 'key': 'Key', 'explicit': 'Explicit'}
 TAGS_CAME_OUT = '{field} came out as {got!r} instead of {want!r}'
 TAGS_COVER_TYPE = 'Cover art must be a JPEG or PNG image.'
 TAGS_NUMBER_FORM = 'Track/disc must look like 3 or 3/12, not {value!r}.'
 TAGS_NUMBER_RANGE = 'Track and disc numbers in this kind of file go from 0 to 65535, so {value!r} does not fit.'
 TAGS_YEAR_FORM = 'Year must look like 2024 or 2024-05-31, not {value!r}.'
+TAGS_BPM_FORM = 'BPM must be a number such as 128 or 127.5, not {value!r}.'
 TAGS_GENRE_CODE = ('The genre {value!r} cannot be saved in this kind of file: players read it as a code and show '
                    '{shown!r}. Write the genre in words.')
 TAGS_COVER_TOO_BIG = 'This cover is {size} MB, and FLAC files take covers of up to 16 MB. Choose a smaller picture.'
@@ -174,6 +214,13 @@ PLAY_MISSING_MORE = '{names} and more could not be found (moved or deleted).'
 PLAY_NOTHING = 'Nothing to play.'
 PLAY_SENT = Plural('Sent {count} song to the Player to play.', 'Sent {count} songs to the Player to play.')
 PLAY_ADDED = Plural('Added {count} song to the Player’s list.', 'Added {count} songs to the Player’s list.')
+
+# ----- core.safety: a folder typed for Settings → Output folder that cannot be used -----
+FOLDER_EMPTY = 'Type a folder, or use Choose….'
+FOLDER_NOT_WHOLE_WINDOWS = 'Type the whole path, starting with a drive letter (such as C:\\).'
+FOLDER_NOT_WHOLE_MAC = 'Type the whole path, starting with / (or ~ for your home folder).'
+FOLDER_IS_A_FILE = '“{name}” is a file, not a folder.'
+FOLDER_NOT_ALLOWED = 'This app is not allowed to write in “{folder}”. Choose another folder.'
 
 # ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
 SKIN_NAMES = {'silver': 'Hi-fi silver', 'mono': 'Monochrome', 'tagger': 'Tag desk', 'playlist': 'Playlist 98',

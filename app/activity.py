@@ -2,20 +2,23 @@
 from __future__ import annotations
 
 import html
+from datetime import datetime
 
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAccessible, QAccessibleEvent, QColor, QGuiApplication, QIcon, QPainter
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (QAccessible, QAccessibleEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
+                           QPainter)
 from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QMenu, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from core import icons
+from core import applog, icons
 from core import jobs as jobs_module
 from core import motion, theme
 from core import texts as core_texts
 from core.details import add_details_action, add_details_key, job_text, show_details
 from core.errors import ToolMissing
-from core.widgets import add_shortcut, button, label, set_role, tab_focus
+from core.settings import config_path
+from core.widgets import add_shortcut, button, label, set_role, show_file, tab_focus
 
 from . import texts
 
@@ -69,6 +72,7 @@ class ActivityPanel(QWidget):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._context_menu)
         manager.added.connect(self.add)
+        manager.removed.connect(self.remove)
         self.retheme = lambda: [self.update_job(job) for job in list(self.items)]    # row colours and signs
 
     def add(self, job: jobs_module.Job):
@@ -157,11 +161,15 @@ class ActivityPanel(QWidget):
         add_details_action(menu, lambda: self.show_details(item))
         menu.exec(self.tree.viewport().mapToGlobal(point))
 
+    def remove(self, job: jobs_module.Job):
+        item = self.items.pop(job, None)
+        if item is not None:
+            self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
+
     def clear_finished(self):
-        for job, item in list(self.items.items()):
+        for job in list(self.items):
             if not job.active:
-                self.tree.takeTopLevelItem(self.tree.indexOfTopLevelItem(item))
-                del self.items[job]
+                self.remove(job)
         self.manager.clear_finished()
 
 
@@ -176,7 +184,7 @@ class LogView(QPlainTextEdit):
         self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
 
     def append_line(self, text: str):
-        self.appendPlainText(text)
+        self.appendPlainText(f'{datetime.now():%H:%M:%S}  {text}')
 
 
 class ActivityDrawer(QFrame):
@@ -205,12 +213,40 @@ class ActivityDrawer(QFrame):
         cancel_all.setAccessibleName(texts.CANCEL_ALL_NAME)
         clear = button(texts.CLEAR_FINISHED, self.panel.clear_finished, 'ghost', icon='clear')
         clear.setAccessibleName(texts.CLEAR_FINISHED_NAME)
+        # The log's own two, only while the log is shown (v.8.10.0)
+        self.log_view = log_view
+        self.copy_log = button(texts.LOG_COPY, self.copy_the_log, 'ghost', texts.LOG_COPY_TIP, icon='copy')
+        self.copy_log.setAccessibleName(texts.LOG_COPY_NAME)
+        self.open_log = button(texts.LOG_OPEN, self.open_the_log, 'ghost',
+                               texts.LOG_OPEN_TIP.format(path=config_path().with_name(applog.LOG)), icon='open_window')
+        self.open_log.setAccessibleName(texts.LOG_OPEN_NAME)
+        for key in (self.copy_log, self.open_log):
+            corner_box.addWidget(key)
+            key.setVisible(False)
         corner_box.addWidget(cancel_all)
         corner_box.addWidget(clear)
         tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
+        tabs.currentChanged.connect(self._tab_changed)
         layout.addWidget(tabs)
         # Backwards-compatible names
         self.tree = self.panel.tree
+
+    def _tab_changed(self, index: int):
+        on_log = self.tabs.widget(index) is self.log_view
+        for key in (self.copy_log, self.open_log):
+            key.setVisible(on_log)
+
+    def copy_the_log(self):
+        QGuiApplication.clipboard().setText(self.log_view.toPlainText())
+        self.copy_log.setText(texts.LOG_COPIED)
+        QTimer.singleShot(2000, self.copy_log, lambda: self.copy_log.setText(texts.LOG_COPY))
+
+    def open_the_log(self):
+        path = applog.file()
+        if path is None:
+            self.log_view.append_line(texts.LOG_NO_FILE)
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            show_file(path, self)               # nothing opens .log files here: show where it is
 
     def focus_content(self):
         """Put the keyboard focus on what the open tab shows (the job list or the log)."""

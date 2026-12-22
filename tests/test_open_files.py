@@ -94,11 +94,12 @@ def test_a_copy_delayed_before_handover_queues_its_file(qtbot, name, tmp_path):
     code = ('import sys; from pathlib import Path; from PySide6.QtCore import QCoreApplication; '
             'app = QCoreApplication([]); from app import single; Path(sys.argv[1]).touch(); '
             'input(); sys.exit(0 if single.claim(["late.mp3"])[0] else 1)')
+    clicked = time.time()                       # both songs were opened now, however long this copy takes to load
     with subprocess.Popen([sys.executable, '-c', code, str(marker)], cwd=ROOT, stdin=subprocess.PIPE,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as copy:
         try:
             qtbot.waitUntil(marker.exists, timeout=15000)
-            incoming.add(['first.mp3'])
+            incoming.add(['first.mp3'], started=clicked)
             qtbot.waitUntil(lambda: len(batches) == 1)
             copy.stdin.write(b'go\n')
             copy.stdin.flush()

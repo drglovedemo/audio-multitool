@@ -1,0 +1,98 @@
+"""Unsaved tag edits kept in a small file, so a crash or a power cut does not lose them. No window code here.
+
+The file sits beside settings.json and only holds text: which song, its tags as read and as edited. It is written on
+a helper thread a moment after an edit (``write_later``) and removed when nothing is unsaved or the app closes
+normally. New cover pictures are not kept (they can be large). Edits are only brought back to a song whose tags are
+still the ones they were made on (``find``). It never touches a music file.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+
+from core.errors import MultitoolError
+from core.tags import FIELD_KEYS, KEEP
+
+from . import logic
+
+NAME = 'library-unsaved.json'
+
+
+def entry_of(track: logic.Track, folder: Path | None) -> dict:
+    return {'path': str(track.path), 'source': str(track.source or track.path), 'folder': str(folder) if folder else '',
+            'original': dict(track.original), 'current': dict(track.current), 'clear_all': track.clear_all,
+            'cover': '' if track.cover is KEEP else 'removed' if track.cover is None else 'new'}
+
+
+def _usable(entry) -> bool:
+    return (isinstance(entry, dict) and all(isinstance(entry.get(key), str) for key in ('path', 'source', 'folder'))
+            and all(isinstance(entry.get(key), dict) and set(entry[key]) <= set(FIELD_KEYS)
+                    and all(isinstance(value, str) for value in entry[key].values()) for key in ('original', 'current')))
+
+
+class RecoveryFile:
+    """The one file. The newest call wins, also over a write that is still on its way."""
+
+    def __init__(self, folder: Path):
+        self.path = Path(folder) / NAME
+        self._lock = threading.Lock()
+        self._newest = 0
+
+    def read(self) -> list[dict]:
+        """The edits a session that did not close normally left behind ([] when there are none)."""
+        try:
+            found = json.loads(self.path.read_text('utf-8'))
+        except (OSError, ValueError):
+            return []
+        return [entry for entry in found if _usable(entry)] if isinstance(found, list) else []
+
+    def write(self, entries: list[dict]):
+        self._newest += 1
+        self._write(entries, self._newest)
+
+    def write_later(self, entries: list[dict], failed=lambda error: None):
+        self._newest += 1
+        number = self._newest
+
+        def run():
+            try:
+                self._write(entries, number)
+            except OSError as error:
+                failed(error)
+        threading.Thread(target=run, name='library recovery', daemon=True).start()
+
+    def _write(self, entries: list[dict], number: int):
+        with self._lock:
+            if number != self._newest:
+                return
+            if not entries:
+                self.path.unlink(missing_ok=True)
+                return
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_suffix('.tmp')
+            temp.write_text(json.dumps(entries, ensure_ascii=False), 'utf-8')
+            os.replace(temp, self.path)
+
+
+def find(entry: dict) -> logic.Track | None:
+    """The song these edits belong to, read again (without the edits), or None when it is gone or its tags are no
+    longer the ones the edits were made on."""
+    try:
+        track = logic.load_track(entry['path'])
+    except (MultitoolError, OSError):
+        return None
+    track.source = Path(entry['source'])
+    return track if fits(entry, track) else None
+
+
+def fits(entry: dict, track: logic.Track) -> bool:
+    return {k: v for k, v in track.original.items() if v} == {k: v for k, v in entry['original'].items() if v}
+
+
+def bring_back(entry: dict, track: logic.Track):
+    """Make the edits again. A new cover picture was not kept: the song keeps the one it has."""
+    track.current = {key: entry['current'].get(key, '') for key in track.current}
+    track.clear_all = bool(entry.get('clear_all'))
+    track.cover = None if entry.get('cover') == 'removed' else KEEP

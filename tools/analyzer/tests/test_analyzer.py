@@ -70,6 +70,16 @@ def test_unreadable_files_are_explained(tmp_path, synth, fixture_dir):
     assert isinstance(outcomes[4], logic.Result)    # one bad file doesn't stop the others
 
 
+@pytest.mark.parametrize('name, codec', [('opposite.wav', ['-c:a', 'pcm_s16le']),
+                                         ('opposite.mp3', ['-c:a', 'libmp3lame', '-b:a', '128k'])])
+def test_opposite_phase_stereo_is_not_silent(tmp_path, synth, name, codec):
+    """BPM-4: left and right that cancel each other out in mono; the left side alone has the song."""
+    mono = synth.write_wav(tmp_path / 'mono.wav', synth.song('A minor', 128, 12))
+    ffmpeg('-i', mono, '-af', 'pan=stereo|c0=c0|c1=-1*c0', *codec, tmp_path / name)
+    result = logic.analyze(tmp_path / name)
+    assert (result.bpm, result.key) == (128.0, 'A minor')
+
+
 def test_notes_say_when_unsure(tmp_path):
     result = logic.Result(path=tmp_path / 'x.mp3', bpm=140.0, bpm_alternative=70.0, beat_strength=0.6,
                           key='G minor', camelot='6A', key_alternative='Bb major', key_score=0.7, key_margin=0.01)
@@ -80,11 +90,46 @@ def test_notes_say_when_unsure(tmp_path):
     assert weak.notes() == ['Weak beat: BPM may be off', 'Only the first 10 minutes were analyzed']
 
 
+def test_a_changing_tempo_is_noted_and_not_sure(tmp_path):
+    result = logic.Result(path=tmp_path / 'x', bpm=124.0, bpm_slowest=118.0, bpm_fastest=130.2, beat_strength=0.9,
+                          key='C major', key_score=0.8, key_margin=0.2)
+    assert result.notes() == ['Tempo changes (118–130.2 BPM)'] and not result.bpm_sure
+    assert logic.in_range(result, '60–120').notes() == ['Tempo changes (59–65.1 BPM)']
+
+
 def test_long_files_are_cut(tmp_path, synth, monkeypatch):
     monkeypatch.setattr(logic, 'MAX_SECONDS', 6)
     path = synth.write_wav(tmp_path / 'long.wav', synth.song('A minor', 128, 10))
     result = logic.analyze(path)
     assert result.partial and result.seconds == pytest.approx(6, abs=0.1)
+
+
+def test_a_long_mix_is_heard_at_several_places(tmp_path, synth, monkeypatch):
+    """BPM-5: the start of this 'mix' is slower than the rest; the places spread over it find what most of it is."""
+    monkeypatch.setattr(logic, 'MAX_SECONDS', 40)
+    monkeypatch.setattr(logic, 'PLACES', 5)
+    monkeypatch.setattr(logic, 'PLACE_SECONDS', 8)
+    mix = np.concatenate([synth.song('E major', 120, 42), synth.song('A minor', 128, 128)])
+    path = synth.write_wav(tmp_path / 'mix.wav', mix)
+    result = logic.analyze(path)
+    assert (result.bpm, result.key, result.places, result.partial) == (128.0, 'A minor', 5, True)
+    assert (result.bpm_slowest, result.bpm_fastest) == pytest.approx((120, 128), abs=0.2) and result.seconds == 40
+    assert result.notes()[-1] == 'Long file: one minute at each of 5 places was analyzed'
+    samples, places = logic.decode(path)
+    assert len(samples) == 40 * synth.RATE and places == 5        # never more in memory than a long file's start was
+
+    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 0.0)      # its length is unknown: the start, as before
+    result = logic.analyze(path)
+    assert (result.bpm, result.places, result.partial) == (120.0, 0, True)
+    monkeypatch.setattr(logic, '_length', lambda path, cancel=None: 9000.0)   # shorter than it says: the start, too
+    assert logic.analyze(path).places == 0
+
+
+def test_the_length_of_a_file_is_known_before_it_is_read(library, fixture_dir, monkeypatch):
+    asked = []
+    monkeypatch.setattr(logic.media, 'probe', lambda path, **_: asked.append(path) or {'format': {'duration': '7'}})
+    assert logic._length(library / 'e major 110.mp3') == pytest.approx(20, abs=0.2) and not asked     # every song: fast
+    assert logic._length(fixture_dir / 'red.jpg') == 7 and len(asked) == 1
 
 
 def test_cancel(tmp_path, synth):

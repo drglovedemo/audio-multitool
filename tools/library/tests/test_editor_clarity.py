@@ -119,6 +119,53 @@ def test_a_mixed_field_is_empty_says_so_and_changes_nothing_until_typed_in(qtbot
     assert [t.current['artist'] for t in (first, second)] == ['', '']
 
 
+def test_undoing_a_stray_letter_in_a_mixed_box_never_removes_the_field(qtbot, tab, sources):
+    """v.8.10.0: Undo back to "Several values" gives every song its own value back; emptying the box still removes the
+    tag, and the status line says from how many songs."""
+    load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac'])
+    first, second = tab.model.tracks
+    first.current['title'] = first.original['title'] = 'Another Title'
+    select(tab, [first, second])
+    box = tab.boxes['title']
+    qtbot.keyClicks(box, 'x')
+    assert [t.current['title'] for t in (first, second)] == ['x', 'x']
+    box.undo()                                          # the box's own Undo (also in its right-click menu)
+    assert [t.current['title'] for t in (first, second)] == ['Another Title', 'Fixture Title']
+    assert not first.changed and not second.changed and tab.keep_actions['title'].isHidden()
+
+    qtbot.keyClicks(box, 'x')
+    qtbot.keyClick(box, Qt.Key.Key_Backspace)           # typed and erased: removed on purpose, and said in words
+    assert [t.current['title'] for t in (first, second)] == ['', '']
+    assert tab.status.text() == 'Title will be removed from 2 songs when you save.'
+    qtbot.keyClicks(box, 'New')
+    assert tab.status.text() == ''                      # no longer true, so no longer said
+
+
+def test_a_number_or_year_the_file_cannot_hold_is_said_while_typing(qtbot, tab, sources):
+    load(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac'])
+    mp3, flac = tab.model.tracks
+    select(tab, [mp3])
+    box, year = tab.boxes['track'], tab.boxes['date']
+    box.selectAll()
+    qtbot.keyClicks(box, '3/')                          # only begun: nothing wrong yet
+    assert tab.status.text() != texts.BAD_NUMBER.format(field='Track') and not box.property('error')
+    qtbot.keyClick(box, Qt.Key.Key_Return)              # but it cannot stay like that
+    assert tab.status.text() == 'Track must look like 3 or 3/12. It cannot be saved like this.' and box.property('error')
+    qtbot.keyClicks(box, '9')
+    assert tab.status.text() == '' and not box.property('error')
+    qtbot.keyClicks(year, '20')
+    assert not year.property('error')
+    qtbot.keyClicks(year, 'x')
+    assert year.property('error') and tab.status.text().startswith('Year must look like 2024')
+    select(tab, [flac])
+    assert not year.property('error')                   # another song: its year is fine
+    select(tab, [mp3])
+    assert year.property('error')                       # still wrong when coming back
+    select(tab, [flac])
+    qtbot.keyClicks(year, 'unknown')                    # a FLAC file takes any text as the year
+    assert not year.property('error')
+
+
 def test_revert_says_what_it_reverts(qtbot, tab):
     assert tab.revert_button.text() == 'Revert selected edits'
     assert 'all fields, the cover' in tab.revert_button.toolTip()

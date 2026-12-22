@@ -386,6 +386,8 @@ def start_helper(plan: Plan, env: dict | None = None, **timeouts) -> subprocess.
         running.parent.mkdir(parents=True, exist_ok=True)
         running.write_bytes(json.dumps({'from': plan.old_version, 'to': plan.new_version, 'marker': str(plan.marker),
                                         'install': str(plan.install)}).encode())
+        for left in (plan.work / 'helper-started', plan.marker):    # from an earlier try: they would answer for this one
+            left.unlink(missing_ok=True)
         write_script(plan, **timeouts)
         helper = launch(plan, env)
         problem = _wait_until_running(plan, helper)

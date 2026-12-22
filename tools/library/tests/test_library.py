@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from mutagen import id3, mp4
+from mutagen.flac import FLAC
 
 from conftest import FORMATS, ffmpeg, snapshot
 from core import media, safety, tags
@@ -105,6 +106,29 @@ def test_track_column_sorts_numerically():
     assert [t.path.name for t in sorted(tracks, key=logic.column_key('file'))] == ['a.mp3', 'b.mp3', 'c.mp3']
 
 
+def names(tracks):
+    return [t.path.stem for t in tracks]
+
+
+def test_file_names_sort_with_their_numbers_as_numbers():
+    tracks = [fake(f'{n}.mp3') for n in ('Song 10', 'Song 2', 'song 1', 'x²3')]
+    wanted = ['song 1', 'Song 2', 'Song 10', 'x²3']
+    assert names(logic.sort_by_column(tracks, 'file')) == names(logic.album_order(tracks)) == wanted
+    assert names(logic.sort_by_column(tracks, 'file', True)) == wanted[::-1]
+
+
+def test_songs_without_a_value_come_last_in_both_directions():
+    tracks = [fake('no.mp3'), fake('b.mp3', title='B', track='2'), fake('a.mp3', title='a', track='1')]
+    for column in ('title', 'track'):
+        assert names(logic.sort_by_column(tracks, column)) == ['a', 'b', 'no']
+        assert names(logic.sort_by_column(tracks, column, True)) == ['b', 'a', 'no']
+
+
+def test_sorting_by_track_keeps_the_discs_apart():
+    tracks = [fake(f'{d}{n}.mp3', disc=f'{d}/2', track=f'{n}/12') for n in (1, 2) for d in (2, 1)]
+    assert names(logic.sort_by_column(tracks, 'track')) == ['11', '12', '21', '22']
+
+
 def test_reorder_moves_a_block_and_renumbers_per_album():
     a1, a2, a3 = (fake(f'a{i}.mp3', album='A', track=f'{i}/3') for i in (1, 2, 3))
     b1, b2 = fake('b1.mp3', album='B', track='1'), fake('b2.mp3', album='B', track='2')
@@ -116,6 +140,19 @@ def test_reorder_moves_a_block_and_renumbers_per_album():
     assert [(t.path.stem, t.current['track']) for t in tracks] == [
         ('a3', '1/3'), ('a1', '2/3'), ('a2', '3/3'), ('b2', '1'), ('b1', '2')]
     assert set(map(id, changed)) == {id(a3), id(a1), id(a2), id(b2), id(b1)}
+
+
+def test_renumbering_leaves_other_albums_and_unnumbered_singles_alone():
+    """v.8.10.0: moving one song numbered every album and single in the list again."""
+    a1, a2 = fake('a1.mp3', album='A', track='2/2'), fake('a2.mp3', album='A', track='1/2')
+    b1, b2 = fake('b1.mp3', album='B', track='4/20'), fake('b2.mp3', album='B', track='9/20')
+    single = fake('s.mp3')
+    tracks = [a1, b1, a2, b2, single]
+    assert logic.renumber(tracks, [a1]) == [a1, a2]
+    assert [t.current.get('track', '') for t in tracks] == ['1/2', '4/20', '2/2', '9/20', '']
+    s1, s2, s3 = fake('1.mp3', track='2'), fake('2.mp3'), fake('3.mp3', track='1')      # singles: only numbered ones count
+    assert logic.renumber([s1, s2, s3], [s2]) == [s1, s3]
+    assert [t.current.get('track', '') for t in (s1, s2, s3)] == ['1', '', '2']
 
 
 def test_snapshot_keeps_the_keep_marker():
@@ -275,6 +312,76 @@ def test_export_uses_unsaved_edits_and_cleared_metadata(sources, guard):
     result = logic.export_track(t, logic.APPLE, guard)
     info = tags.read_tags(result.path)
     assert info.fields['title'] == 'Only this' and info.fields['artist'] == '' and info.cover_count == 0
+
+
+@pytest.mark.parametrize('value, number, year', [
+    ('A1', '', ''), ('1 of 12', '1/12', ''), ('3/12', '3/12', ''), ('99999', '', ''), ('', '', ''), ('07', '07', ''), ('-3', '', '')])
+def test_odd_track_numbers_are_simplified_for_an_export(value, number, year):
+    for target in (logic.APPLE, logic.SPOTIFY):
+        fields, notes = logic.export_fields({'track': value, 'title': 'T'}, target)
+        assert fields.get('track', '') == number and fields['title'] == 'T' and bool(notes) == (value != number)
+
+
+def test_odd_years_are_simplified_only_where_the_file_needs_it():
+    def year(value, target):
+        return logic.export_fields({'date': value}, target)[0].get('date', '')
+    assert [year(v, logic.SPOTIFY) for v in ('unknown', 'c. 1998', '2024', '20240531')] == ['', '1998', '2024', '2024-05-31']
+    assert [year(v, logic.APPLE) for v in ('unknown', 'c. 1998', '2024')] == ['unknown', 'c. 1998', '2024']
+
+
+def test_a_plain_date_is_shown_and_exported_with_dashes(sources, guard):
+    song = track(sources / 'tone.flac', date='20240531')
+    song.original = dict(song.current)
+    assert logic.shared_value([song], 'date') == '2024-05-31' and not song.changed
+    assert logic.shared_value([song, fake('b.mp3', date='2024-05-31')], 'date') == '2024-05-31'     # the same day
+    assert [logic.shown_date(v) for v in ('2024', '20241399', '123456789', '')] == ['2024', '20241399', '123456789', '']
+    exported = logic.export_track(song, logic.APPLE, guard)
+    assert tags.read_tags(exported.path).fields['date'] == '2024-05-31' and not exported.notes
+
+
+def test_what_the_editor_says_about_a_value():
+    mp3, m4a = fake('a.mp3'), fake('b.m4a')
+    m4a.kind = 'mp4'
+    assert logic.value_problem('genre', '80', [mp3]) and not logic.value_problem('genre', '80', [mp3], finished=False)
+    assert not logic.value_problem('genre', '80', [m4a]) and not logic.value_problem('genre', '80s; Rock', [mp3, m4a])
+    assert logic.value_problem('track', '70000', [mp3, m4a]) and not logic.value_problem('track', '70000', [mp3])
+
+
+def test_a_genre_that_is_a_code_no_longer_stops_a_spotify_export(sources, guard):
+    song = track(sources / 'tone.flac', genre='80')
+    [spotify], report = logic.export_many([song], logic.SPOTIFY, guard)
+    assert not spotify.error and tags.read_tags(spotify.path).fields['genre'] == ''
+    assert 'Genre "80" left out' in report.read_text('utf-8')
+    assert tags.read_tags(logic.export_track(song, logic.APPLE, guard).path).fields['genre'] == '80'
+
+
+def test_several_artists_are_edited_together_and_stay_separate(sources, guard):
+    """Songs with several artists in the file show "A; B"; editing them with others keeps them apart in their file."""
+    file = FLAC(sources / 'tone.flac')
+    file['artist'] = ['A', 'B']
+    file.save()
+    several, one = logic.load_track(sources / 'tone.flac'), logic.load_track(sources / 'tone.mp3')
+    logic.apply_edit([one], 'artist', 'A; B', {})
+    assert logic.shared_value([several, one], 'artist') == 'A; B' and not several.changed
+    logic.apply_edit([several, one], 'artist', 'A;B; C', {})
+    for song in (several, one):
+        logic.apply_saved(song, logic.save_track(song, guard))
+        assert not song.changed
+    assert FLAC(several.path)['artist'] == ['A', 'B', 'C'] and several.current['artist'] == 'A; B; C'
+    assert one.current['artist'] == 'A;B; C'                 # one text before, one text after
+    logic.apply_edit([several, one], 'artist', '', {})
+    assert logic.save_track(several, guard).fields['artist'] == ''
+
+
+def test_a_vinyl_number_and_an_unknown_year_no_longer_stop_an_export(sources, guard):
+    """v.8.10.0: values the owner never typed failed the whole song."""
+    song = track(sources / 'tone.flac', track='A1', disc='1 of 2', date='unknown')
+    results, report = logic.export_many([song], logic.SPOTIFY, guard)
+    assert not results[0].error
+    fields = tags.read_tags(results[0].path).fields
+    assert (fields['track'], fields['disc'], fields['date']) == ('', '1/2', '')
+    said = report.read_text('utf-8')
+    assert 'Track "A1" left out' in said and 'Disc "1 of 2" written as 1/2.' in said and 'Year "unknown"' in said
 
 
 def test_export_many_reports_failures_and_continues(sources, guard):
@@ -465,6 +572,19 @@ def test_export_lists_tags_it_does_not_carry_over(tmp_path, guard):
     assert tags.other_tags(extra.path) == []                       # nothing copied across formats
     assert 'note: Not carried over: composer, lyrics, ReplayGain' in report.read_text('utf-8')
     assert [source.read_bytes(), plain.read_bytes()] == before      # sources untouched
+
+
+@pytest.mark.parametrize('target', [logic.APPLE, logic.SPOTIFY], ids=lambda t: t.key)
+def test_exports_keep_bpm_and_key(tmp_path, guard, target):
+    """v.8.10.0: they used to be left behind, with a "Not carried over" note."""
+    from conftest import make_tone
+    source = make_tone(tmp_path / 'song.flac', seconds=1, metadata={'title': 'T', 'BPM': '127.5', 'INITIALKEY': 'F#m'})
+    facts = logic.export_facts(logic.load_track(source))
+    assert facts.left_out == []
+    [result], _report = logic.export_many([logic.load_track(source)], target, guard)
+    assert result.error == '' and not [n for n in result.notes if n.startswith('Not carried over')]
+    fields = tags.read_tags(result.path).fields
+    assert fields['key'] == 'F#m' and fields['bpm'] == ('128' if target is logic.APPLE else '127.5')
 
 
 # ---------- v.8.6.1: fewer program runs, same checks ----------

@@ -41,8 +41,10 @@ audio-multitool/
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem
 │   │                        rows, the window's questions with icons
+│   ├── startfail.py         A start that fails: start-error.log and the system's message box (no Qt)
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
+│   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
@@ -75,12 +77,15 @@ audio-multitool/
 │   ├── settings.py          settings.json: load/save, per-tool sections, change listeners
 │   ├── safety.py            OutputGuard: the only way files get written; manifest of created files
 │   ├── proc.py              Running ffmpeg/ffprobe/yt-dlp: find, run, stream, cancel (kill tree)
+│   ├── winjob.py            Windows job objects: started programs end at once, and with the app (used by proc only)
 │   ├── programs.py          The needed programs, the app's programs folder, which are missing (fast, no Qt)
+│   ├── applog.py            The log on disk (activity.log, crash.log next to settings.json), written by its own thread
 │   ├── jobs.py, parallel.py Background Job/JobManager; run_all (many at once, order kept), NameOrder
 │   ├── media.py             ffprobe reading; audio fingerprints proving audio didn't change
 │   ├── folders.py, foldertree.py  Grouping songs by folder (no Qt); expandable folder/song rows
 │   ├── encode.py            FFmpeg conversion engine (encoders, presets, validation, convert)
-│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF (+ WAV/AIFF chunks)
+│   ├── tags.py              mutagen read/write for ID3, MP4, Vorbis, ASF, APE (+ WAV/AIFF chunks)
+│   ├── tagcopy.py           Carries a song's tags over to its converted copy, between any two file types
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
@@ -102,10 +107,11 @@ audio-multitool/
 │   │                        __main__.py (not the Player), tests/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
+│   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
+│   │                        recovery.py (unsaved edits kept in case of a crash), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), texts.py (every text; Spanish in texts_es_mx.py)
+│   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), texts.py (every text; Spanish in texts_es_mx.py)
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (the playing song's moving level marks),

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QAction, QColor
+from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QMenu, QMessageBox,
                                QVBoxLayout, QWidget)
 
@@ -20,8 +20,10 @@ from core.toolkit import Context
 from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
-from . import logic, texts
+from . import logic, memory, texts
+from .mixbar import MixBar
 
+MIX_KEYS = 'Ctrl+Shift+M'
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
 FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMN_KEYS))
 
@@ -67,6 +69,7 @@ class CamelotDelegate(TagDelegate):
 
 class _Relay(QObject):
     result = Signal(int, object)        # entry id, Result or MultitoolError (from the analysis thread)
+    known = Signal(object)              # {entry id: Result}: songs analyzed before
 
 
 class _Entry:
@@ -90,6 +93,7 @@ class AnalyzerTab(QWidget):
         self._failure = ''
         self.relay = _Relay()
         self.relay.result.connect(self._show_result)
+        self.relay.known.connect(self._show_known)
 
         page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
@@ -142,6 +146,9 @@ class AnalyzerTab(QWidget):
         self.table.customContextMenuRequested.connect(self._context_menu)
         add_details_key(self.table, self.show_row_details)
         EmptyState(self.table, texts.EMPTY_HINT, 'analyzer')
+        self.mix_bar = MixBar(self.table, self._shown_result, self._set_enabled)
+        add_shortcut(self.table, MIX_KEYS, self.toggle_mix, shown_on=self.mix_bar.all_button)
+        layout.addWidget(self.mix_bar)
         layout.addWidget(self.table, 1)
 
         # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
@@ -182,9 +189,11 @@ class AnalyzerTab(QWidget):
 
     def _set_enabled(self):
         entries = list(self.entries.values())
+        filtered = self.mix_bar.entry is not None
         ready = sum(1 for e in entries if e.result)
         failed = sum(1 for e in entries if not e.result and e.error)
         unfinished = len(entries) - ready - failed
+        shown = sum(1 for e in entries if e.result and not self.mix_bar.hides(e))
         for widget in (self.add_files_button, self.add_folder_button, self.remove_button, self.clear_button):
             widget.setEnabled(not self._busy)
         # The button says what it will analyze (UX-16): the selection, or what has no result yet.
@@ -195,24 +204,29 @@ class AnalyzerTab(QWidget):
             remaining = failed + unfinished
             self.start_button.setText(texts.ANALYZE_COUNT.format(count=remaining) if remaining else texts.ANALYZE)
         self.start_button.setEnabled(not self._busy and bool(selected or failed + unfinished))
-        self.copy_button.setText(texts.COPY_COUNT.format(count=ready) if ready else texts.COPY)
-        self.save_button.setText(texts.SAVE_COUNT.format(count=ready) if ready else texts.SAVE)
-        self.copy_button.setEnabled(bool(ready))
-        self.save_button.setEnabled(bool(ready) and not self._busy)
-        note = logic.scope_note(ready, failed, unfinished) if ready else ''
+        self.copy_button.setText(texts.COPY_COUNT.format(count=shown) if shown else texts.COPY)
+        self.save_button.setText(texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE)
+        self.copy_button.setEnabled(bool(shown))
+        self.save_button.setEnabled(bool(shown) and not self._busy)
+        note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
+                logic.scope_note(ready, failed, unfinished) if ready else '')
         self.scope.setText(note)
         self.scope.setVisible(bool(note))
         self.cancel_button.setVisible(self._busy)
 
     # ----- rows -----
     def _selected_ids(self) -> list[int]:
-        """The selected songs (a selected folder counts as all its songs), in the order shown."""
-        return [entry.id for entry in self.table.selected_payloads()]
+        """The selected songs (a selected folder counts as all its songs that are shown), in the order shown."""
+        return [entry.id for entry in self.table.selected_payloads() if not self.mix_bar.hides(entry)]
+
+    def _shown_result(self, entry) -> logic.Result | None:
+        """A song's result in the BPM range chosen on the page."""
+        return logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
 
     def _fill_row(self, song, entry_id: int):
         """Show an entry's result in the current BPM range (sorting paused by the caller)."""
         entry = self.entries[entry_id]
-        result = logic.in_range(entry.result, self.range_box.currentData()) if entry.result else None
+        result = self._shown_result(entry)
         cells = [_Cell(song, c) for c in range(len(COLUMN_KEYS))]
         for cell in cells[BPM:]:
             cell.setForeground(QColor(theme.LIST_TEXT))
@@ -246,15 +260,16 @@ class AnalyzerTab(QWidget):
 
     def _refresh_rows(self, ids=None):
         self.table.setSortingEnabled(False)
-        for song in self.table.songs():
-            entry_id = song.payload.id
-            if ids is None or entry_id in ids:
-                self._fill_row(song, entry_id)
+        for entry_id in self.entries if ids is None else ids:
+            entry = self.entries.get(entry_id)
+            if entry is not None:
+                self._fill_row(self.table.song_for(entry), entry_id)
         self.table.setSortingEnabled(True)
 
     def _range_changed(self, *_):
         logic.save_options(bpm_range=self.range_box.currentData())
         self._refresh_rows()
+        self.mix_bar.refresh()
 
     # ----- adding files -----
     def accept_files(self, paths) -> str | None:
@@ -301,6 +316,7 @@ class AnalyzerTab(QWidget):
         if found is None:
             return
         files, skipped, folder_of = found
+        self.mix_bar.show_all()                 # so the added songs are seen
         known = {str(e.path).casefold() for e in self.entries.values()}
         new_ids = []
         self.table.setSortingEnabled(False)
@@ -329,13 +345,18 @@ class AnalyzerTab(QWidget):
 
     # ----- analyzing -----
     def start(self):
-        ids = self._selected_ids() or [i for i, e in self.entries.items() if e.result is None]
+        selected = self._selected_ids()
+        ids = selected or [i for i, e in self.entries.items() if e.result is None]
         if not ids:
             self.status.setText(texts.ALL_HAVE_RESULT)
             return
-        self.analyze(ids)
+        if selected:
+            self.analyze(ids, again=True)       # chosen on purpose: really analyzed, also when the result is known
+        else:
+            self.analyze(ids)
 
-    def analyze(self, ids: list[int]):
+    def analyze(self, ids: list[int], again: bool = False):
+        """Find the results of these songs: remembered from before (PRODUCT-10; not with ``again``) or analyzed now."""
         if self._busy or not ids:
             return
         paths = [self.entries[i].path for i in ids]
@@ -348,8 +369,11 @@ class AnalyzerTab(QWidget):
         self._refresh_rows(self._queued)
 
         def work(job):
-            logic.check_ready()
             done = []
+
+            def known(results):
+                relay.known.emit({ids[index]: result for index, result in results.items()})
+                done.extend(results)
 
             def finished(index, outcome):
                 relay.result.emit(ids[index], outcome)
@@ -357,14 +381,23 @@ class AnalyzerTab(QWidget):
                 job.report(len(done) / len(paths) * 100,
                            texts.JOB_PROGRESS.format(done=len(done), total=len(paths), name=paths[index].name))
 
-            outcomes = logic.analyze_many(paths, cancel=job.token, on_result=finished)
-            return sum(1 for o in outcomes if isinstance(o, logic.Result))
+            return memory.analyze_many(paths, again=again, cancel=job.token, on_known=known, on_result=finished,
+                                       on_problem=lambda error: job.log(texts.NOT_REMEMBERED.format(reason=error)))
 
         self.job = self.ctx.jobs.submit(texts.JOB_ANALYZE.format(count=len(paths)), 'BPM & Key', work,
-                                        on_done=lambda count: self._analyzed(count, len(paths)),
+                                        on_done=lambda counts: self._analyzed(counts, len(paths)),
                                         on_failed=self._failed)
         self._set_busy(True)
         self.status.setText(texts.ANALYZING.format(count=len(paths)))
+
+    def _show_known(self, results: dict):
+        """Every remembered result at once (one by one, thousands of them would keep the window busy)."""
+        for entry_id, result in results.items():
+            if entry_id in self.entries:
+                self.entries[entry_id].result = result
+        self._queued -= results.keys()
+        self._refresh_rows(results)
+        self._set_enabled()
 
     def _show_result(self, entry_id, outcome):
         entry = self.entries.get(entry_id)
@@ -378,15 +411,21 @@ class AnalyzerTab(QWidget):
         self._refresh_rows({entry_id})
         self._set_enabled()
 
-    def _analyzed(self, count, total):
+    def _analyzed(self, counts, total):
         self._set_busy(False)
         queued, self._queued = self._queued, set()
         self._refresh_rows(queued)
-        if count is None:
+        self.mix_bar.refresh()
+        if counts is None:
             self.status.setText(self._failure or texts.STOPPED)
             return
-        failed = total - count
+        count, known = counts
+        failed = total - count - known
+        if known == total:
+            self.status.setText(texts.ALL_KNOWN.format(count=known))
+            return
         self.status.setText(texts.ANALYZED.format(count=count)
+                           + (texts.ANALYZED_KNOWN.format(count=known) if known else '')
                            + (texts.ANALYZED_FAILED.format(count=failed) if failed else ''))
 
     def _failed(self, message):
@@ -399,13 +438,17 @@ class AnalyzerTab(QWidget):
 
     # ----- list actions -----
     def remove_selected(self):
-        gone = self.table.selected_payloads()
+        gone = [self.entries[i] for i in self._selected_ids()]
+        if self.mix_bar.entry in gone:
+            self.mix_bar.show_all()
         self.table.remove_payloads(gone)
         for entry in gone:
             del self.entries[entry.id]
+        self.mix_bar.refresh()
         self._set_enabled()
 
     def clear_list(self):
+        self.mix_bar.show_all()
         self.table.clear_all()
         self.entries.clear()
         self._set_enabled()
@@ -423,8 +466,28 @@ class AnalyzerTab(QWidget):
         menu.addAction(queue)
         if not isinstance(hit, GroupItem):
             menu.addSeparator()
+            menu.addAction(self._mix_action(hit.payload, menu))
+            menu.addSeparator()
             add_details_action(menu, lambda: self.show_row_details(hit))
         menu.exec(self.table.viewport().mapToGlobal(point))
+
+    def _mix_action(self, entry, menu) -> QAction:
+        action = QAction(texts.MIX_MENU, menu)
+        action.setShortcut(QKeySequence(MIX_KEYS))
+        action.setEnabled(entry.result is not None and logic.can_mix(entry.result))
+        action.triggered.connect(lambda: self.mix_bar.show_for(entry))
+        return action
+
+    def toggle_mix(self):
+        """From the keyboard: only the songs that mix with the current one, or every song again."""
+        song = self.table.currentItem()
+        entry = None if song is None or isinstance(song, GroupItem) else song.payload
+        if self.mix_bar.entry is not None and entry in (None, self.mix_bar.entry):
+            self.mix_bar.show_all()
+        elif entry is None or entry.result is None or not logic.can_mix(entry.result):
+            self.status.setText(texts.MIX_NEEDS)
+        else:
+            self.mix_bar.show_for(entry)
 
     def show_row_details(self, song=None):
         """The Details window of a song's row (the current row when none is given): its result, every note in full
@@ -456,29 +519,27 @@ class AnalyzerTab(QWidget):
         open_folder(last.parent if last is not None and last.is_file() else self.ctx.guard().folder(safety.REPORTS), self)
 
     def shown_results(self) -> list[logic.Result]:
-        """Results in the table's current order and BPM range."""
-        bpm_range = self.range_box.currentData()
-        results = []
-        for entry in self.table.payloads():
-            result = entry.result
-            if result is not None:
-                results.append(logic.in_range(result, bpm_range))
-        return results
+        """Results in the table's current order and BPM range (only of the songs shown, with the mix bar)."""
+        return [self._shown_result(entry) for entry in self.table.payloads()
+                if entry.result is not None and not self.mix_bar.hides(entry)]
 
     def copy_results(self):
         results = self.shown_results()
         if results:
             QApplication.clipboard().setText(logic.as_text(results))
             left = len(self.entries) - len(results)
-            self.status.setText(texts.COPIED.format(count=len(results))
-                                + (texts.COPIED_LEFT.format(left=left) if left else '') + texts.COPIED_END)
+            note = texts.COPIED_SHOWN if self.mix_bar.entry else texts.COPIED_LEFT.format(left=left) if left else ''
+            self.status.setText(texts.COPIED.format(count=len(results)) + note + texts.COPIED_END)
 
     def save_csv(self):
         results = self.shown_results()
         if not results or self._busy:
             return
         guard = self.ctx.guard()
+        left = len(self.entries) - len(results)
         self._saved_count = len(results)
+        self._saved_note = (texts.SAVED_SHOWN if self.mix_bar.entry else
+                            texts.SAVED_LEFT.format(left=left) if left else '')
         self.job = self.ctx.jobs.submit(texts.JOB_SAVE, 'BPM & Key', lambda job: logic.save_csv(results, guard),
                                         on_done=self._saved, on_failed=self._failed)
         self._set_busy(True)
@@ -486,7 +547,6 @@ class AnalyzerTab(QWidget):
     def _saved(self, path):
         self._set_busy(False)
         if path is not None:
-            left = len(self.entries) - self._saved_count
             self.status.setText(texts.SAVED.format(count=self._saved_count, name=path.name, folder=safety.REPORTS)
-                                + (texts.SAVED_LEFT.format(left=left) if left else ''))
+                                + self._saved_note)
             self.last_report = path

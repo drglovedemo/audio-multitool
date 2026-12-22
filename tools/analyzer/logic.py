@@ -19,9 +19,11 @@ from core.safety import OutputGuard
 
 from . import texts
 
-MAX_SECONDS = 600        # longer files (DJ mixes, podcasts): only the first 10 minutes are analyzed
+MAX_SECONDS = 600        # at most this much of a file is analyzed (it is all in memory at once)
+PLACES, PLACE_SECONDS = 10, 60      # of a longer file (a DJ mix): a minute at each of 10 places, instead of its start
 MIN_SECONDS = 4.0
 SILENT_RMS = 1e-4
+CANCELLED_RMS = 3e-3     # a mono mix this quiet: maybe the left and right sides cancel each other out
 
 AUTOMATIC = 'Automatic'
 RANGES = {AUTOMATIC: None, '60–120': (60, 120), '70–140': (70, 140), '75–150': (75, 150),
@@ -36,6 +38,8 @@ MINOR_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
 SURE_BEAT = 0.25         # how clearly the beat repeats (0..1)
 SURE_KEY_SCORE = 0.5     # match with the best key profile (correlation)
 SURE_KEY_MARGIN = 0.03   # lead over the second-best key
+
+MIX_WITHIN = 0.06        # two songs mix when their speeds are at most this far apart (also at half or double speed)
 
 MEDIA_EXTENSIONS = media.MEDIA_EXTENSIONS
 collect = media.collect
@@ -70,6 +74,25 @@ def camelot_order(code: str) -> tuple[int, str]:
     return (int(code[:-1]), code[-1]) if code else (99, '')
 
 
+def can_mix(result) -> bool:
+    """Does this Result have what ``mixes`` compares: a tempo and a key?"""
+    return result.bpm is not None and bool(result.camelot)
+
+
+def mixes(one, other) -> bool:
+    """Do two Results mix well? Keys: the same Camelot code, one step either way (12A–1A too) or the other letter of
+    the same number. Speeds: within MIX_WITHIN, also when one counts twice as fast (87 with 174)."""
+    if not can_mix(one) or not can_mix(other):
+        return False
+    (number, letter), (other_number, other_letter) = camelot_order(one.camelot), camelot_order(other.camelot)
+    steps = (number - other_number) % 12
+    if not (steps == 0 or (letter == other_letter and steps in (1, 11))):
+        return False
+    speeds = sorted((one.bpm, other.bpm))
+    ratio = speeds[1] / speeds[0]
+    return any(max(ratio / times, times / ratio) <= 1 + MIX_WITHIN for times in (1, 2))
+
+
 def bpm_text(bpm: float) -> str:
     """128 for a whole number, else one decimal (127.5)."""
     return f'{round(bpm)}' if abs(bpm - round(bpm)) < 0.05 else f'{bpm:.1f}'
@@ -80,6 +103,8 @@ class Result:
     path: Path
     bpm: float | None = None
     bpm_alternative: float | None = None
+    bpm_slowest: float | None = None    # with bpm_fastest: the parts of the song, when its tempo changes
+    bpm_fastest: float | None = None
     beat_strength: float = 0.0
     key: str = ''                   # e.g. "A minor"; empty: no pitched sound
     camelot: str = ''
@@ -88,11 +113,17 @@ class Result:
     key_margin: float = 0.0
     tuning_cents: float = 0.0
     seconds: float = 0.0
-    partial: bool = False           # only the first MAX_SECONDS were analyzed
+    partial: bool = False           # only a part was analyzed: the first MAX_SECONDS, or …
+    places: int = 0                 # … PLACE_SECONDS at each of this many places
 
     @property
     def bpm_sure(self) -> bool:
-        return self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
+        return (self.bpm is not None and self.beat_strength >= SURE_BEAT and self.bpm_alternative is None
+                and not self.bpm_changes)
+
+    @property
+    def bpm_changes(self) -> bool:
+        return self.bpm_slowest is not None and self.bpm_fastest is not None
 
     @property
     def key_sure(self) -> bool:
@@ -110,12 +141,16 @@ class Result:
             notes.append(texts.NOTE_ALSO_BPM.format(bpm=bpm_text(self.bpm_alternative)))
         elif self.beat_strength < SURE_BEAT:
             notes.append(texts.NOTE_WEAK_BEAT)
+        if self.bpm is not None and self.bpm_changes:
+            notes.append(texts.NOTE_BPM_CHANGES.format(low=bpm_text(self.bpm_slowest), high=bpm_text(self.bpm_fastest)))
         if not self.key:
             notes.append(texts.NOTE_NO_KEY)
         elif not self.key_sure:
             notes.append(texts.NOTE_KEY_UNSURE_ALSO.format(key=shown_key(self.key_alternative))
                          if self.key_alternative else texts.NOTE_KEY_UNSURE)
-        if self.partial:
+        if self.places:
+            notes.append(texts.NOTE_PLACES.format(places=self.places))
+        elif self.partial:
             notes.append(texts.NOTE_PARTIAL.format(minutes=MAX_SECONDS // 60))
         return notes
 
@@ -136,15 +171,16 @@ def check_ready():
     _dsp()
 
 
-def decode(path: Path, *, cancel=None):
-    """The first audio stream as mono float32 samples at dsp.RATE (at most MAX_SECONDS)."""
-    dsp = _dsp()
+def _loudness(samples) -> float:
     import numpy as np
-    path = Path(path)
-    if not path.is_file():
-        raise MediaError(texts.NOT_FOUND.format(path=path))
-    args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', '-i', str(path), '-map', '0:a:0',
-            '-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(dsp.RATE), '-f', 'f32le', '-']
+    return float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) if len(samples) else 0.0
+
+
+def _read(path: Path, *mono, start: float = 0.0, seconds: float | None = None, cancel=None):
+    """The first audio stream as mono float32 samples at dsp.RATE; ``mono``: how FFmpeg makes it one channel."""
+    import numpy as np
+    args = [proc.exe('ffmpeg'), '-hide_banner', '-nostdin', '-v', 'error', *(['-ss', f'{start:.2f}'] if start else []),
+            '-i', str(path), '-map', '0:a:0', '-t', str(seconds or MAX_SECONDS), *mono, '-ar', str(_dsp().RATE), '-f', 'f32le', '-']
     result = proc.run(args, cancel=cancel, check=False, text=False)
     if result.returncode:
         detail = result.stderr.strip().splitlines()[-1:] or ['']
@@ -152,6 +188,61 @@ def decode(path: Path, *, cancel=None):
             raise MediaError(texts.NO_AUDIO)
         raise MediaError(texts.FFMPEG_CANT_READ.format(detail=detail[0]).strip())
     return np.frombuffer(result.stdout, np.float32)
+
+
+def _length(path: Path, cancel=None) -> float:
+    """About how many seconds the file says it lasts (0: unknown), from its first bytes (1 ms) where possible."""
+    try:
+        import mutagen
+        return float(mutagen.File(path).info.length)
+    except Exception:               # a format or a damaged header mutagen can't read, whatever it raises: ask ffprobe
+        try:
+            return media.duration(media.probe(path, cancel=cancel)) or 0.0
+        except MediaError:
+            return 0.0
+
+
+def _read_places(path: Path, length: float, *mono, cancel=None):
+    """A long file's samples at PLACES spread evenly over it, one after the other in one array; None when that does
+    not work (the file is shorter than it says, or cannot be started in the middle)."""
+    import numpy as np
+    try:
+        size = PLACE_SECONDS * _dsp().RATE
+        samples = np.zeros(PLACES * size, np.float32)
+        for number in range(PLACES):
+            middle = (number + 0.5) * length / PLACES
+            piece = _read(path, *mono, start=middle - PLACE_SECONDS / 2, seconds=PLACE_SECONDS, cancel=cancel)
+            if len(piece) < 0.9 * size:
+                return None
+            samples[number * size:number * size + len(piece)] = piece[:size]
+        return samples
+    except MediaError:
+        return None
+
+
+def decode(path: Path, *, cancel=None):
+    """(samples, places): the first audio stream as mono float32 samples at dsp.RATE, at most MAX_SECONDS. ``places``
+    is 0, or for a longer file at how many places these samples were taken."""
+    _dsp()
+    path = Path(path)
+    if not path.is_file():
+        raise MediaError(texts.NOT_FOUND.format(path=path))
+    length = _length(path, cancel)
+
+    def read(*mono):
+        if length >= MAX_SECONDS + PLACE_SECONDS:
+            samples = _read_places(path, length, *mono, cancel=cancel)
+            if samples is not None:
+                return samples, PLACES
+        return _read(path, *mono, cancel=cancel), 0
+
+    samples, places = read('-ac', '1')
+    mixed = _loudness(samples)
+    if mixed < CANCELLED_RMS:       # opposite-phase stereo adds up to (almost) nothing: listen to the left side alone
+        left, left_places = read('-af', 'pan=mono|c0=c0')
+        if _loudness(left) > 10 * mixed:
+            return left, left_places
+    return samples, places
 
 
 def fold(bpm: float, low: float, high: float) -> float:
@@ -175,23 +266,28 @@ def in_range(result: Result, bpm_range: str) -> Result:
         alternative = round(fold(alternative, *span), 2)
         if abs(alternative - bpm) < 0.5:
             alternative = None
-    return replace(result, bpm=bpm, bpm_alternative=alternative)
+    if not result.bpm_changes:
+        return replace(result, bpm=bpm, bpm_alternative=alternative)
+    factor = bpm / result.bpm
+    return replace(result, bpm=bpm, bpm_alternative=alternative, bpm_slowest=round(result.bpm_slowest * factor, 1),
+                   bpm_fastest=round(result.bpm_fastest * factor, 1))
 
 
-def analyze_samples(path: Path, samples) -> Result:
+def analyze_samples(path: Path, samples, places: int = 0) -> Result:
     """BPM and key of already-decoded samples (see ``decode``)."""
     dsp = _dsp()
-    import numpy as np
     seconds = len(samples) / dsp.RATE
     if seconds < MIN_SECONDS:
         raise MediaError(texts.TOO_SHORT.format(seconds=MIN_SECONDS))
-    if float(np.sqrt(np.mean(np.square(samples, dtype=np.float64)))) < SILENT_RMS:
+    if _loudness(samples) < SILENT_RMS:
         raise MediaError(texts.SILENT)
-    tempo = dsp.estimate_tempo(samples)
+    tempo = dsp.estimate_mix_tempo(samples, places) if places else dsp.estimate_tempo(samples)
     key = dsp.estimate_key(samples)
     result = Result(Path(path), bpm=tempo.bpm, bpm_alternative=tempo.alternative, beat_strength=tempo.strength,
                     key_score=key.score, key_margin=key.margin, tuning_cents=key.tuning_cents,
-                    seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5)
+                    seconds=round(seconds, 1), partial=seconds >= MAX_SECONDS - 0.5, places=places)
+    if tempo.changes:
+        result.bpm_slowest, result.bpm_fastest = tempo.changes
     if key.tonic is not None:
         result.key, result.camelot = key_name(key.tonic, key.minor), camelot(key.tonic, key.minor)
         if key.runner_up is not None:
@@ -201,10 +297,10 @@ def analyze_samples(path: Path, samples) -> Result:
 
 def analyze(path, *, cancel=None) -> Result:
     """BPM and key of one file (BPM as found; see ``in_range``)."""
-    samples = decode(path, cancel=cancel)
+    samples, places = decode(path, cancel=cancel)
     if cancel is not None:
         cancel.check()
-    return analyze_samples(path, samples)
+    return analyze_samples(path, samples, places)
 
 
 def analyze_many(paths: list[Path], *, cancel=None,

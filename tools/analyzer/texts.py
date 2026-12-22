@@ -31,7 +31,7 @@ RANGE_TIP = ('Automatic shows each song at the speed it most likely feels like.\
 COLUMNS = ('File', 'BPM', 'Key', 'Camelot', 'Notes')
 LIST_NAME = 'BPM and key results'
 CAMELOT_TIP = ('DJ key code. Songs with the same code, or one step apart (8A–9A) or on the same number (8A–8B), mix '
-               'well.')
+               'well. Right-click a song to show only the songs that mix with it.')
 EMPTY_HINT = 'Add songs to analyze them automatically — or drop them on this window.'
 STATUS_WAITING = 'Waiting'
 STATUS_NOT_DONE = 'Not analyzed'
@@ -53,9 +53,20 @@ ANALYZE = 'Analyze'
 ANALYZE_SELECTED = Plural('Analyze {count} selected song', 'Analyze {count} selected songs')
 ANALYZE_COUNT = Plural('Analyze {count} song', 'Analyze {count} songs')
 ANALYZE_TIP = ('Analyzes the selected songs, or every song that has no result yet.\n'
-               'Songs you add are analyzed automatically.')
+               'Songs you add are analyzed automatically. Results are remembered: select songs to analyze them again.')
 PLAY_MENU = 'Play'
 ADD_TO_QUEUE = 'Add to queue'
+
+# ----- only the songs that mix with one song (the bar above the list) -----
+MIX_MENU = 'Show songs that mix with this'
+MIX_BAR = Plural('{count} song mixes with “{name}” ({code}, {bpm} BPM)',
+                 '{count} songs mix with “{name}” ({code}, {bpm} BPM)')
+MIX_NONE = 'No other song in the list mixes with “{name}” ({code}, {bpm} BPM).'
+MIX_TIP = ('Shown: songs with the same Camelot code, one step apart or on the same number, whose speed is within 6%\n'
+           '(also at half or double speed). Unsure results are included.')
+MIX_ALL = 'Show all'
+MIX_ALL_TIP = 'Show every song of the list again.'
+MIX_NEEDS = 'First click a song that has a BPM and a key, to see the songs that mix with it.'
 
 # ----- the note above the buttons (what Copy and CSV leave out) -----
 SONGS = Plural('{count} song', '{count} songs')
@@ -63,6 +74,7 @@ SCOPE_FAILED = Plural('{count} that could not be analyzed', '{count} that could 
 SCOPE_UNFINISHED = '{count} not analyzed yet'
 SCOPE_AND = ' and '
 SCOPE_NOTE = 'Copy and CSV include the {songs} with a result; {left} {verb} left out.'
+SCOPE_SHOWN = Plural('Copy and CSV include only the {count} song shown.', 'Copy and CSV include only the {count} songs shown.')
 SCOPE_IS = 'is'
 SCOPE_ARE = 'are'
 
@@ -80,6 +92,11 @@ JOB_ANALYZE = Plural('Find BPM and key of {count} song', 'Find BPM and key of {c
 ANALYZING = Plural('Analyzing {count} song…', 'Analyzing {count} songs…')
 STOPPED = 'Analysis stopped. Click Analyze to finish the remaining songs.'
 ANALYZED = Plural('Analyzed {count} song.', 'Analyzed {count} songs.')
+ANALYZED_KNOWN = Plural(' {count} was known from before.', ' {count} were known from before.')
+ALL_KNOWN = Plural('This song was analyzed before; its result is shown again. Select it and click Analyze to redo it.',
+                   'These {count} songs were analyzed before; their results are shown again. Select songs and click '
+                   'Analyze to redo them.')
+NOT_REMEMBERED = 'The results are shown but could not be remembered for next time: {reason}'
 ANALYZED_FAILED = ' {count} could not be read — see Notes.'
 
 # ----- the Details window and the results -----
@@ -90,19 +107,23 @@ DETAILS_DONE = 'analyzed'
 SELECT_FIRST = 'Select the songs to play first.'
 COPIED = Plural('Copied {count} result', 'Copied {count} results')
 COPIED_LEFT = ' ({left} without a result left out)'
+COPIED_SHOWN = ' (only the songs shown)'
 COPIED_END = '. Paste them into a spreadsheet or document.'
 JOB_SAVE = 'Save BPM and key list'
 SAVED = Plural('Saved {count} result in “{name}” in {folder}.', 'Saved {count} results in “{name}” in {folder}.')
 SAVED_LEFT = ' {left} without a result left out.'
+SAVED_SHOWN = ' Only the songs shown are in it.'
 CSV_HEADER = ('File', 'BPM', 'Key', 'Camelot', 'Notes', 'Folder')
 
 # ----- notes about how sure a result is (``logic.Result.notes``) -----
 NOTE_NO_BEAT = 'No steady beat found'
 NOTE_ALSO_BPM = 'Could also be {bpm} BPM'
 NOTE_WEAK_BEAT = 'Weak beat: BPM may be off'
+NOTE_BPM_CHANGES = 'Tempo changes ({low}–{high} BPM)'
 NOTE_NO_KEY = 'No clear key'
 NOTE_KEY_UNSURE_ALSO = 'Key unsure, could also be {key}'
 NOTE_KEY_UNSURE = 'Key unsure'
+NOTE_PLACES = 'Long file: one minute at each of {places} places was analyzed'
 NOTE_PARTIAL = 'Only the first {minutes} minutes were analyzed'
 RESULT_DONE = 'Done'
 

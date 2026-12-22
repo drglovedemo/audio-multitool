@@ -198,7 +198,7 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     year = columns.names.index('Year')
     columns.set_shown(year, False)
     assert tab.view.isColumnHidden(year) and settings.current().section('library')['hidden_columns'] == \
-        ['Album Artist', 'Disc', 'Year', 'Comment', 'Explicit', 'Cover', 'Format']     # remembered (in column order)
+        ['Album Artist', 'Disc', 'Year', 'Comment', 'BPM', 'Key', 'Explicit', 'Cover', 'Format']     # remembered (in column order)
     menu = columns.menu()
     [action] = [a for a in menu.actions() if a.text() == 'Year']
     assert not action.isChecked()
@@ -208,6 +208,16 @@ def test_every_column_can_be_resized_and_hidden_columns_come_back(qtbot, window)
     columns.set_shown(year, False)
     columns.reset()
     assert not tab.view.isColumnHidden(year) and tab.view.isColumnHidden(columns.names.index('Comment'))
+
+
+def test_columns_added_later_stay_hidden_for_someone_who_chose_his_columns_before(qtbot, window):
+    """BPM and Key (v.8.10.0): a choice remembered by an older version doesn't name them; they must not turn up."""
+    columns = window.tool_widgets['library'].columns
+    bpm, key, comment = (columns.keys.index(name) for name in ('BPM', 'Key', 'Comment'))
+    settings.current().update_section('library', hidden_columns=['Year'])
+    assert {bpm, key} <= columns.hidden() and comment not in columns.hidden()
+    columns.set_shown(bpm, True)                             # asked for: remembered from now on
+    assert bpm not in columns.hidden() and key in columns.hidden()
 
 
 def test_identifying_columns_share_the_room_until_the_person_drags_one(qtbot, window):

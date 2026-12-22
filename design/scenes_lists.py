@@ -89,6 +89,8 @@ def _library(window, temp):
     tab = window.tool_widgets['library']
     window.show_tool('library')
     tab.set_busy(False)
+    tab._left_behind = []                           # (library_recovery pretends some)
+    tab._show_left_behind()
     tab.can_close = lambda: True                    # the pretend edits must not ask "Close anyway?" at the end
     if len(tab.model.tracks) != len(SONGS):
         tab.model.remove(list(tab.model.tracks))
@@ -150,6 +152,14 @@ def library_saving(window, temp):
     _select(tab, [0, 1, 2, 3, 4, 5])
     tab.set_busy(True)
     tab.status.setText(texts.SAVING.format(count=6))
+
+
+def library_recovery(window, temp):
+    """The offer after a crash: 12 songs had unsaved edits, some with a new cover."""
+    tab = _library(window, temp)
+    tab._left_behind = [{'path': str(n), 'cover': 'new'} for n in range(12)]
+    tab._show_left_behind()
+    _select(tab, [7])
 
 
 # ---------- Convert ----------
@@ -248,6 +258,19 @@ def bpm_key(window, temp):
     tab.status.setText(texts.ANALYZED.format(count=6) + texts.ANALYZED_FAILED.format(count=1))
 
 
+def bpm_mix(window, temp):
+    """Only the songs that mix with one song (v.8.10.0), a changing tempo and a long mix in the notes."""
+    from tools.analyzer import logic
+    bpm_key(window, temp)
+    tab = window.tool_widgets['analyzer']
+    entries = list(tab.entries.values())
+    for entry, bpm, code, more in ((entries[0], 118.0, '9B', {'bpm_slowest': 115.0, 'bpm_fastest': 121.4}),
+                                   (entries[1], 58.5, '10B', {'partial': True, 'places': 10})):
+        tab._show_result(entry.id, logic.Result(entry.path, bpm=bpm, beat_strength=0.9, key='G major', camelot=code,
+                                                key_score=0.9, key_margin=0.9, **more))
+    tab.mix_bar.show_for(next(entry for entry in entries if entry.path.name == LONG_NAME))
+
+
 # ---------- Download ----------
 
 def _downloader(window):
@@ -265,6 +288,32 @@ def download_links(window, temp):
     tab.urls.setPlainText('https://www.youtube.com/watch?v=Ug6Xv8pKy4A\n'
                           'https://soundcloud.com/bonobo/kerala\n'
                           'https://nujabes.bandcamp.com/album/modal-soul')
+
+
+def download_options(window, temp):
+    """More options unfolded, with the longest rule chosen."""
+    tab = _downloader(window)
+    tab.rule.setCurrentIndex(tab.rule.findData('original'))
+    tab.set_more_open(True)
+
+
+def download_album(window, temp):
+    """Download as album: a SoundCloud set whose later tracks came without a name, still being read."""
+    import time
+    from PySide6.QtCore import Qt
+    from tools.downloader import logic
+    from tools.downloader.album_ui import AlbumDialog
+    link = 'https://soundcloud.com/bonobo/sets/migration'
+    numbers = [f'https://api-v2.soundcloud.com/tracks/{n}' for n in (46364310, 48030532, 48031525)]
+    infos = [{'title': title, 'url': f'{link}/{title}', 'uploader': 'Bonobo', 'duration': 300}
+             for title in ('Migration', 'Break Apart', 'Outlier')]
+    infos += [{'url': url, 'playlist_index': n} for n, url in enumerate(numbers, 4)]
+    tab = _downloader(window)
+    listing = logic.Listing(link, 'Migration', [logic.album_track(info, link) for info in infos])
+    dialog = AlbumDialog(tab, tab.ctx, [link], lister=lambda *a, **kw: [listing], namer=lambda *a, **kw: time.sleep(3))
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    dialog.show()
+    return dialog
 
 
 def download_paste_error(window, temp):
@@ -311,10 +360,14 @@ SCENES = {
     'library-edits': library_edits,
     'library-one': library_one,
     'library-saving': library_saving,
+    'library-recovery': library_recovery,
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,
+    'bpm-mix': bpm_mix,
     'download-links': download_links,
+    'download-options': download_options,
+    'download-album': download_album,
     'download-paste-error': download_paste_error,
     'download-running': download_running,
 }

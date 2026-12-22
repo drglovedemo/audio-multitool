@@ -740,7 +740,7 @@ def fade_new_rows(view) -> RowFadeIn:
 def add_box_button(box, icon, name: str, tip: str, slot) -> QToolButton:
     """A small button inside a text box, on its right (v.8.4.0). Qt's own buttons inside a text box (``addAction``)
     draw themselves with no hover look; this one is round and fades its hover look like every button (owner's rule).
-    Hidden at first; while it shows, the text stops short of it."""
+    Hidden at first; while it shows, the text stops short of it (show one at a time when a box has several)."""
     from PySide6.QtWidgets import QHBoxLayout
     button = _BoxButton(box)
     button.setProperty('fieldbutton', True)
@@ -751,9 +751,11 @@ def add_box_button(box, icon, name: str, tip: str, slot) -> QToolButton:
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setFocusPolicy(Qt.FocusPolicy.NoFocus)        # like Qt's own: the keyboard keeps typing in the box
     button.clicked.connect(lambda _=False: slot())
-    inside = box.layout() or QHBoxLayout(box)
-    inside.setContentsMargins(0, 0, 4, 0)
-    inside.addStretch()
+    inside = box.layout()
+    if inside is None:
+        inside = QHBoxLayout(box)
+        inside.setContentsMargins(0, 0, 4, 0)
+        inside.addStretch()
     inside.addWidget(button)
     button.setVisible(False)
     return button

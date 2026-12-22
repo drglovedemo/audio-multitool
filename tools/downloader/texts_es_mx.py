@@ -14,10 +14,10 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Formato de audio'
 AUDIO_RULES = {'m4a_else_mp3': 'M4A si hay, si no MP3 (V0)',
-               'original': 'Conservar el original (sin recodificar)',
+               'original': 'Conservar el original (WAV pasa a FLAC)',
                'mp3': 'Siempre MP3 (V0)'}
 MORE_OPTIONS = 'Más opciones'
-MORE_OPTIONS_TIP = ('Enlaces de listas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '
+MORE_OPTIONS_TIP = ('Enlaces de listas, nombres y portadas, portadas de SoundCloud y Actualizar yt-dlp (hazlo primero cuando las '
                     'descargas empiecen a fallar de pronto).')
 CANCEL = 'Cancelar'
 DOWNLOAD = 'Descargar'
@@ -29,6 +29,10 @@ PLAYLIST_NAME = 'Enlaces de listas'
 PLAYLIST_CHOICES = {'ask': 'Enlaces de listas: preguntar', 'video': 'Enlaces de listas: solo el video',
                     'playlist': 'Enlaces de listas: toda la lista'}
 PLAYLIST_TIP = 'Qué hacer con el enlace de un video que además es parte de una lista (…&list=…).'
+TIDY = 'Arreglar nombres y portadas'
+TIDY_TIP = ('Solo canciones: saca al artista de títulos como “Artista - Canción” cuando es el nombre del propio canal, quita\n'
+            '“(Official Video)”, “[HD]” y parecidos (nunca remix, live, feat. ni remaster), usa la fecha de lanzamiento si\n'
+            'el sitio la sabe y recorta la imagen ancha de los videos musicales de YouTube a una portada cuadrada. El sonido no se toca.')
 ARTWORK_BUTTON = 'Obtener portadas de SoundCloud…'
 ARTWORK_BUTTON_TIP = 'Guarda solo la portada en tamaño completo (sin audio) en la carpeta “Artwork”.'
 UPDATE_YTDLP = 'Actualizar yt-dlp'
@@ -197,6 +201,9 @@ AUDIO_FORMAT_LINE = 'Formato de audio: {rule}'
 DOWNLOAD_ALBUM = 'Descargar álbum'
 TRACKS_SELECTED = Plural('{count} de {total} canción seleccionada', '{count} de {total} canciones seleccionadas')
 SAVED_IN = 'Se guarda en {path}'
+TRACK_UNNAMED = 'Canción {number}'
+TRACK_NAME_LOADING = '{title} (leyendo su nombre…)'
+READING_NAMES_JOB = 'Leer nombres de canciones'
 ALBUM_FOLDER_EXISTS = '  ·  Esta carpeta de álbum ya existe: las canciones nuevas se agregan, no se reemplaza nada.'
 EACH_ALBUM_FOLDER = 'Cada álbum tiene su propia carpeta en {path}'
 
@@ -213,10 +220,16 @@ ARTWORK_GET = 'Obtener portadas'
 # ----- problems yt-dlp reports -----
 BROWSER_SETTING = 'Configuración → Usar la sesión del navegador'
 ERRORS = {
-    'private': 'Video privado',
-    'members': 'Solo para miembros',
-    'bot': 'El sitio pidió confirmar que no eres un robot. Prueba Actualizar yt-dlp y reintenta.',
-    'age': 'Con restricción de edad (necesita una cuenta con sesión iniciada)',
+    'rate': 'El sitio está limitando las descargas en este momento. Espera como una hora y reintenta.',
+    'live': 'Está en vivo ahora, así que todavía no tiene final. Inténtalo de nuevo cuando termine la transmisión.',
+    'upcoming': 'Todavía no sale: es un estreno o una transmisión en vivo que no ha empezado. Inténtalo más tarde.',
+    'private': 'Video privado. Si tu cuenta puede verlo, elige el navegador donde iniciaste sesión: {setting}',
+    'members': 'Solo para miembros. Si eres miembro, elige el navegador donde iniciaste sesión: {setting}',
+    'bot': ('El sitio pidió confirmar que no eres un robot. Elige el navegador donde iniciaste sesión ({setting}) o '
+            'prueba Actualizar yt-dlp, y reintenta.'),
+    'age': ('Con restricción de edad: necesita una cuenta con sesión iniciada. Elige el navegador donde iniciaste '
+            'sesión: {setting}'),
+    'login': 'Solo para usuarios con sesión iniciada. Elige el navegador donde iniciaste sesión: {setting}',
     'drm': 'Protegido con DRM: no se puede descargar',
     'geo': 'Bloqueado en tu país',
     'unsupported': 'Este enlace o sitio no es compatible',
@@ -225,6 +238,9 @@ ERRORS = {
     'http403': 'Acceso denegado (403). Prueba Actualizar yt-dlp y reintenta.',
     'unavailable': 'No disponible',
     'premium': 'Necesita una suscripción de pago',
+    'no_playlist': 'Esta lista no existe (quizá es privada o la borraron)',
+    'disk': 'El disco está lleno. Libera espacio y reintenta.',
+    'ffmpeg': 'No se encontró FFmpeg. Instálalo en Configuración → Programas y reintenta.',
     'network': 'Falló la descarga (¿la red?)',
 }
 COOKIE_ERRORS = {
@@ -242,6 +258,8 @@ COOKIE_ERRORS = {
                   '{setting}.'),
 }
 ERROR_FALLBACK = 'Falló'
+NOT_SAVED = 'Se descargó, pero no se pudo guardar: {error}'
+FINISHED_FILE_GONE = 'el archivo terminado “{name}” desapareció (quizá lo quitó un antivirus).'
 UNREADABLE = ('yt-dlp terminó, pero la app no pudo entender lo que respondió. Prueba Actualizar yt-dlp.')
 EXIT_CODE = 'yt-dlp terminó con el código {code}; mira el Registro técnico.'
 UPDATE_PIP = ('yt-dlp se instaló con pip, así que hay que actualizarlo ahí. En una terminal, ejecuta: '
