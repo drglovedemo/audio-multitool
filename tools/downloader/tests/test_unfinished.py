@@ -1,6 +1,7 @@
 """Links that were not finished are remembered, and offered (never started) at the next start (DOWNLOAD-6)."""
 import json
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,14 @@ def file() -> Path:
 
 
 def kept() -> list[dict]:
-    return json.loads(file().read_text('utf-8')) if file().exists() else []
+    for _ in range(20):
+        try:
+            return json.loads(file().read_text('utf-8'))
+        except FileNotFoundError:
+            return []
+        except PermissionError:         # Windows, just as the page replaces or removes it
+            time.sleep(0.01)
+    raise AssertionError('the file stays locked')
 
 
 # ---------- the file ----------
