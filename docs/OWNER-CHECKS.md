@@ -12,6 +12,30 @@ is what other people get. Where an item came from an older note, the version is 
 
 ---
 
+## New in v.8.10.0 (22 December 2026): what tests cannot judge
+
+Use copies of songs for the first try of anything that writes tags.
+
+- [ ] **A. No gap between songs.** Play two songs of an album that run into each other (a live album, a mix).
+  *Good:* no silence and no click at the change. *Tell Claude:* "gapless: <formats> <what you heard>".
+- [ ] **B. Slow hip-hop and reggaeton.** BPM & Key with ten songs whose tempo you know, some between 75 and 100 BPM.
+  *Good:* right, or marked as unsure with the right number beside it. *Tell Claude:* the songs that are wrong and their real BPM.
+- [ ] **C. BPM and key in your DJ program.** BPM & Key → **Save to tags** on a copy, open it in the program you use.
+  *Good:* the program shows both. *Tell Claude:* "tags: <program> shows <what>", and whether it wants Am or 8A.
+- [ ] **D. Media keys.** Play music, go to another program, press play/pause and next on the keyboard.
+  *Good:* they work the Player, also with another player open (then close that one). A switch is in Settings → App.
+- [ ] **E. A real playlist download.** Ten songs; press Cancel halfway, then **Continue**; add another link meanwhile.
+  *Good:* only the missing songs are fetched, names and covers are clean. Untick **Tidy names and covers** if you prefer the old names.
+- [ ] **F. Save to original.** One copy of a song with a cover, Serato or Traktor data if you have it.
+  *Good:* the new tags are there, cues are still there, the old version is in the Recycle Bin.
+- [ ] **G. The app opens with your last list.** Quit from the tray in the middle of a song and start again.
+  *Good:* same song, same place, paused. A switch in Settings → App turns it off.
+- [ ] **H. Convert.** An album folder with **Keep album folders** and **Car or phone (MP3 320)**; listen in the car or on the phone.
+  *Good:* folders, names, covers and tags are right.
+- [ ] **I. On the Mac:** items A, C, E, G and the start of the app. Nothing of this version was tried by hand on a Mac.
+
+---
+
 ## The 10-minute round
 
 ### On the Windows PC (about 5 minutes)
