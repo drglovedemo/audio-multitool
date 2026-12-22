@@ -2024,6 +2024,8 @@ class LibraryTab(QWidget):
         left = len(items) - len(outcomes)
         if left:
             said += ' ' + texts.RENAME_LEFT.format(count=left)
+            if self.job is not None and self.job.error and self.job.state != 'Cancelled':
+                said += ' ' + self.job.error
         both = sum(os.path.lexists(old) and not rename.same_name(old, new) for (old, _), new in zip(items, outcomes)
                    if isinstance(new, Path))
         if both:

@@ -219,7 +219,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 - **Values a file can hold (v.8.10.0):** `value_problem` says while typing why a track number, year or genre could not be
   saved ("3/" and "20" only count once the box is left); `shown_date` shows 20240531 as 2024-05-31 without marking the song
   unsaved; `export_fields` simplifies such values for an export (with a line in the report) instead of failing the song.
-- **Covers (v.8.10.0):** `cover_fits` (JPEG/PNG go in as they are), `make_cover` (anything else → JPEG, also smaller; slow).
+- **Covers (v.8.10.0):** `cover_fits` (JPEG/PNG go in as they are), `make_cover` (anything else → JPEG, also smaller; slow),
+  `crop_covers` (each song's own cover cut to its centred square at full size, one cut per picture; slow). `has_cover`:
+  will the song have one once saved. `Track.problem` keeps the whole reason of a failed save (status tooltip, Details).
 - **Saving** (`save_track`, `save_many`, `apply_saved`): copy the file into a `Tagged`
   workspace → read tags + audio fingerprint → `tags.write_tags` → verify fields, cover and
   fingerprint → publish. A file the app made (`guard.is_own`) and that is unchanged since
@@ -248,6 +250,9 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
   - **One album cover, prepared once (v.8.6.1):** `export_many` shares a `PreparedCovers` between its tracks: the same image
     (by SHA-256, and the target's shape) is probed and re-encoded once per batch, kept in memory for that batch only; a
     failure is not remembered. Every file is still checked for exactly one cover.
+  - v.8.10.0: `square=True` crops covers for Apple Music too, at any size (`prepare_cover(limit=None)`; Spotify always gets
+    a square of at most 1000 px); `names=<pattern>` names the files from their tags (`export_name`, `rename.file_name`; a
+    song without the tags the pattern needs keeps its own name). Both are ticks in the window, off at first.
   - **Preview (V4.5, UX-14):** `export_facts(track)` (ffprobe codec + `tags.other_tags`; slow, so the export window runs it on
     a helper thread, several files at a time with `export_facts_many` since v.8.6.1: 20 files 1.74 → 0.62 s on Windows) and `export_preview(target, facts)`: "1 of 3 are already MP3: they are copied as they are and keep their
     current quality. The other 2 become MP3 320 kbps." and "Not carried over (no place for them in the export): Lyrics (1
@@ -262,6 +267,36 @@ its busy bar (V3.3). An album's File cell shows `Albums/<name>` with the system'
 app closes normally. After a crash the page, when first shown (not at start-up), offers **Bring them back** / **Forget
 them**; `find` only accepts a song whose tags are still the ones the edits were made on. An unanswered offer is kept.
 
+**`tidy.py`, `tidy_ui.py`** (v.8.10.0): **Names ▾ → Tidy names…** for the selected songs, or all shown. `propose(fields,
+file name, Options)` returns only the fields that would change: extras out of titles ("(Official Video)", "- Topic",
+"VEVO"; the rules Download uses too are in `core/tidynames.py`), "Artist - Title" split, empty tags filled from the file's
+name (`from_file_name`; "99 Problems" and "7 rings" are no track numbers), capitals (off at first), find and replace.
+`Proposal.sure` is False when the Artist tag says somebody else: that row starts without a tick. The window
+(`TidyDialog`) shows before and after and changes nothing; the page makes the ticked rows one undoable, unsaved edit.
+A title is never left empty; versions (Live, Remaster, Remix) are never taken for a title.
+
+**`rename.py`, `rename_ui.py`** (v.8.10.0): **Names ▾ → Rename files…**: "Artist - Title", "01 - Title", "01 - Artist -
+Title". Rules: only files on the app's list (`made_by_app`), never safety copies of originals (`BACKUP`: they are found
+again by name), only while they are exactly as recorded (`unchanged_since_recorded`), in their own folder, never over
+another file (" (1)"), through `guard.rename_own` with the list entry's own source and kind (Download looks links up there).
+`plan` works out every name first, in order, with a reason for each file that stays; unsaved songs stay (save first).
+`rename_many` runs in a job; `_renamed` then updates `path`, any `source` with the old name, and forgets their undo steps.
+A file another program has open keeps its old name as well, and the page says so. The Player's list and playlists are not
+updated.
+
+**`find.py`** (v.8.10.0): the Find box and chooser over the list (Ctrl+F; Esc shows everything). Finding hides rows in the
+**model** (`TrackModel.show_only`): `tracks` is always every song, `shown_tracks` / `rows()` / `is_shown` are the ones with a
+row. "The selected songs (or all)" is `LibraryTab.wanted()` = never a hidden song; only Save all changes saves hidden
+ones, and its button and tooltip say how many. A song edited out of the match stays until the next search. Adding songs,
+undoing a hidden song's edit and bringing edits back end the search. Reorder and Number tracks are off meanwhile.
+
+**`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
+words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,
+never `setText`. Used by the toolbar, the editor's header and the bottom row.
+
+**`pictures.py`** (v.8.10.0): the bytes of a copied or dropped picture (`picture_in(QMimeData)`): one picture file, the
+JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
+
 **`ui.py`:**
 - **Every edit goes through `LibraryTab.editing(tracks, what, group=, moved=)`** (v.8.10.0): `with self.editing(songs,
   "Genre"): …change the tracks…` records the undo step, drops "Failed", redraws and updates the recovery file. A new edit
@@ -272,8 +307,10 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
   `TrackView.select_nodes(nodes)`, which makes blocks; `set_order` puts the selection aside (`reordering` / `reordered`).
   `tests/test_big_lists.py` counts the questions Qt asks the model for 2,000 songs, so a slow way back in fails a test.
 - **Layout (V4.7, UX-11/12):** the page sits in a frameless `QScrollArea` (`self.scroll`), so on a small window or with
-  Activity open it scrolls instead of squeezing the list (at least 150 px) or overlapping the editor. The top buttons are a
-  `FlowRow` (counts at the right; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
+  Activity open it scrolls instead of squeezing the list (at least `LIST_HEIGHT`, 128 px) or overlapping the editor. v.8.10.0: at 960×600
+  every row of buttons is one line, the fields are in sight and nothing scrolls sideways, in both languages (`_fit_page`:
+  smaller cover and gaps; `tests/test_layout.py`). The top buttons are a `FlowRow` (Find and the counts are in a row of
+  their own under it; since redesign step 6 Sort by album, Reorder and Columns… sit quiet on the right after
   `add_stretch()`). **Editor (redesign step 6):** a header line (`editor_heading` "Editing 2 songs", `editor_hint` "· 1 not
   saved yet") with Number tracks, Revert selected edits and Clear all metadata… on its right; the fields in two columns of
   name + box (`editor_cells`: Title | Artist, Album | Album Artist, Track + Disc + Year | Genre with its ▾ presets
@@ -291,11 +328,13 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
   tint (`TrackView.drawRow` adds a 3 px amber edge at the row's left, step 6), and
   (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
 - Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes; v.8.10.0: **Ctrl+Down / Ctrl+Up** in a box = the
-  same box of the next / previous song (`edit_next`), undo and redo as above. After removing songs the next one in the same
+  same box of the next / previous song (`edit_next`), undo and redo as above, **Ctrl+I** = Details of a song or folder
+  (`details_text`), Ctrl+F, Ctrl+V. After removing songs the next one in the same
   folder is chosen (`_neighbour`; never a folder), and nothing can be removed while a job runs. Fixed-width columns are
   at least `header_width` wide ("Track" used to be cut off). Editor fields carry accessible names.
 - `LibraryTab`: add files/folder, editor panel (`FIELD_ORDER` boxes in `editor_cells` + genre presets +
-  explicit combo), cover preview with Set/Remove, Number tracks, Sort by album, Reorder,
+  explicit combo), cover preview with Set / ▾ (Paste picture, Crop to square; also right-click, Ctrl+V in the list, or a picture
+  dropped on it) / Remove, Names ▾, Number tracks, Sort by album, Reorder,
   Revert selected edits (was "Undo changes"; every unsaved edit of the selected tracks), Clear all metadata, Save selected /
   Save all changes, Export for ▾ Apple Music / Spotify, Send to Convert, context menu. **Send to Convert (V4.6, UX-18)**: Convert
   reads files on disk, so when a track to send has unsaved edits `ask_unsaved_for_convert` offers **Save edits and send**
@@ -318,7 +357,8 @@ them**; `find` only accepts a song whose tags are still the ones the edits were 
   without saving, or Cancel. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).
 - **Export flow (V4.4, UX-01):** click Export → `ExportDialog` **first** (name suggested by `default_export_name`,
-  `CoverPicker`, tick/untick tracks, Mark as Explicit; while a ticked track has unsaved edits a warning-coloured note says
+  `CoverPicker`, tick/untick tracks, Mark as Explicit, Crop covers to a square (Apple), Name files from tags; v.8.10.0: the
+  words beside the key say what is missing while Export is grey, and `PathLine` shortens a path in its middle; while a ticked track has unsaved edits a warning-coloured note says
   so and the button reads **Save edits and export**) → only after it is confirmed, the **ticked** tracks with edits are
   saved (`save(changed, then=_export_saved)`; a file that cannot be saved is named and the person chooses whether to export
   the rest) → `export_many` as a Job with the tracks that are saved. Cancel saves nothing and keeps every edit; unticked
