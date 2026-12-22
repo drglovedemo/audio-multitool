@@ -27,7 +27,7 @@ from core.safety import OutputGuard
 from core.tags import FIELD_KEYS, KEEP
 from core.tagsave import Saved, save_song
 
-from . import texts
+from . import rename, texts
 
 NUMBER_MAX = 65535        # the largest track or disc number an .m4a file can hold
 KEEP_TEXT = '<keep>'      # shown when selected tracks have different values; leaves each one's value alone
@@ -51,6 +51,7 @@ class Track:
     cover: object = KEEP             # pending cover change: KEEP, None (remove) or image bytes
     clear_all: bool = False          # pending "Clear All Metadata"
     status: str = ''
+    problem: str = ''                # why the last save failed, in full (the status only has room for "Failed")
     source: Path | None = None       # the file that was added; ``path`` moves to the copy in Tagged once it is saved
 
     @property
@@ -82,6 +83,7 @@ class Track:
         """The song is no longer as it was when a save failed: that word would only mislead."""
         if self.status.startswith(texts.STATUS_FAILED):
             self.status = ''
+        self.problem = ''
 
     def snapshot(self) -> 'Track':
         """An independent copy for a background job (the window keeps editing its own)."""
@@ -346,6 +348,11 @@ def remove_cover(tracks: list[Track]) -> int:
     return count
 
 
+def has_cover(track: Track) -> bool:
+    """Will the song have a cover once its edits are saved?"""
+    return bool(track.cover_count) and not track.clear_all if track.cover is KEEP else track.cover is not None
+
+
 def cover_label(track: Track) -> str:
     if track.cover is None:
         return texts.COVER_REMOVED
@@ -443,6 +450,7 @@ def apply_saved(track: Track, saved: Saved):
     track.format = saved.format
     track.cover = KEEP
     track.clear_all = False
+    track.problem = ''
     track.status = (texts.STATUS_SAVED_ORIGINAL if saved.replaced is not None
                     else texts.STATUS_SAVED if saved.in_place else texts.STATUS_SAVED_TAGGED)
 
@@ -540,9 +548,10 @@ def output_rate(target: ExportTarget, rate: int) -> int:
     return rate
 
 
-def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> tuple[bytes, list[str]]:
+def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None,
+                  limit: int | None = COVER_MAX) -> tuple[bytes, list[str]]:
     """Return a cover the target handles well: Spotify gets one square JPEG of at most COVER_MAX px;
-    Apple keeps JPEG/PNG as they are (anything else becomes JPEG)."""
+    Apple keeps JPEG/PNG as they are (anything else becomes JPEG), or gets a square of any size (``limit`` None)."""
     notes = []
     try:
         mime = tags.image_mime(image)
@@ -562,10 +571,10 @@ def prepare_cover(image: bytes, workspace: Path, square: bool, cancel=None) -> t
     if square and width != height:
         filters.append("crop=w='min(iw,ih)':h='min(iw,ih)'")
         notes.append(f'Cover cropped from {width}×{height} to a centred square.')
-    if square and min(width, height) > COVER_MAX:
-        filters.append(f"scale=w='min({COVER_MAX},iw)':h='min({COVER_MAX},ih)'")
-        notes.append(f'Cover resized to {COVER_MAX}×{COVER_MAX}.')
-    if square and mime == 'image/jpeg' and not filters:
+    if square and limit and min(width, height) > limit:
+        filters.append(f"scale=w='min({limit},iw)':h='min({limit},ih)'")
+        notes.append(f'Cover resized to {limit}×{limit}.')
+    if square and not filters and (mime == 'image/jpeg' or mime and not limit):
         return image, notes
     return _as_jpeg(source, workspace, filters, cancel), notes
 
@@ -600,6 +609,33 @@ def make_cover(image: bytes, guard: OutputGuard, side: int | None = None, cancel
             raise ConversionError(texts.COVER_UNREADABLE) from error
 
 
+def crop_covers(tracks: list[Track], guard: OutputGuard, cancel=None) -> list[bytes | MultitoolError | None]:
+    """Each song's own cover (the unsaved new one, or the one in its file) cut to the square in its middle, at full size;
+    None for a song without one or with a square one, the problem for one that cannot be read. Slow: run it in the
+    background."""
+    made: dict[str, bytes | None] = {}          # songs of an album share a cover: cut once
+    results = []
+    with guard.workspace(safety.TAGGED) as workspace:
+        for track in tracks:
+            if cancel is not None:
+                cancel.check()
+            try:
+                cover = track.cover
+                if cover is KEEP:
+                    found = tags.read_cover(track.path) if track.cover_count and not track.clear_all else None
+                    cover = found[0] if found else None
+                key = hashlib.sha256(cover).hexdigest() if cover is not None else ''
+                if key and key not in made:
+                    cut, notes = prepare_cover(cover, workspace, True, cancel, limit=None)
+                    made[key] = cut if notes else None          # no note: it is square already
+                results.append(made[key] if key else None)
+            except Cancelled:
+                raise
+            except (MultitoolError, OSError) as error:
+                results.append(MultitoolError(f'{track.path.name}: {error}'))
+    return results
+
+
 def size_text(count: int) -> str:
     """'4.1 MB', or '850 KB' below one megabyte."""
     return f'{count / 1048576:.1f} MB' if count >= 1048576 else f'{max(1, round(count / 1024))} KB'
@@ -615,13 +651,14 @@ class PreparedCovers:
         self._locks: dict[tuple, threading.Lock] = {}
         self._made: dict[tuple, tuple[bytes, list[str]]] = {}
 
-    def prepare(self, image: bytes, workspace: Path, square: bool, cancel=None) -> tuple[bytes, list[str]]:
-        key = (hashlib.sha256(image).hexdigest(), square)
+    def prepare(self, image: bytes, workspace: Path, square: bool, cancel=None,
+                limit: int | None = COVER_MAX) -> tuple[bytes, list[str]]:
+        key = (hashlib.sha256(image).hexdigest(), square, limit)
         with self._lock:
             key_lock = self._locks.setdefault(key, threading.Lock())
         with key_lock:                      # tracks wanting the same cover wait for the first one to make it
             if key not in self._made:       # a failure is not kept: the next track tries again
-                cover, notes = prepare_cover(image, workspace, square, cancel)
+                cover, notes = prepare_cover(image, workspace, square, cancel, limit)
                 self._made[key] = (cover, list(notes))
             cover, notes = self._made[key]
             return cover, list(notes)
@@ -629,13 +666,16 @@ class PreparedCovers:
 
 def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                  cancel=None, log=lambda line: None, progress=lambda p: None, publish=nullcontext,
-                 folder: Path | None = None, album: str = '', covers: PreparedCovers | None = None) -> Exported:
+                 folder: Path | None = None, album: str = '', covers: PreparedCovers | None = None,
+                 name: str = '', square: bool = False) -> Exported:
     """Make one Apple Music (.m4a AAC 256k) or Spotify (.mp3 320k, ID3v2.3) file from a track,
     using its current (possibly unsaved) tags and cover.
 
     folder: where the file goes (default: the target's export folder).
     album:  album name for a track whose Album tag is empty (a filled-in Album tag is kept).
-    covers: the batch's covers already prepared (``export_many`` shares one between its tracks)."""
+    covers: the batch's covers already prepared (``export_many`` shares one between its tracks).
+    name:   the finished file's name (default: the song's own, with the target's extension).
+    square: crop a cover that is not square for Apple Music too (Spotify always gets a square)."""
     source = track.path.resolve()
     result = Exported(source)
     info = media.probe(source, cancel=cancel)
@@ -703,7 +743,8 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
         notes = []
         if cover is not None:
             cover, notes = (covers.prepare if covers is not None else prepare_cover)(
-                cover, workspace, square=target is SPOTIFY, cancel=cancel)
+                cover, workspace, square=square or target is SPOTIFY, cancel=cancel,
+                limit=COVER_MAX if target is SPOTIFY else None)
         result.notes.extend(notes)
         after = tags.write_tags(output, guard, fields, cover=cover, clear_all=True,
                                 id3_version=3 if target is SPOTIFY else None)
@@ -731,7 +772,7 @@ def export_track(track: Track, target: ExportTarget, guard: OutputGuard, *, expl
             raise Cancelled()
         with publish():
             result.path = guard.finalize(output, folder or guard.folder(target.subfolder),
-                                         f'{source.stem}.{target.extension}', source=source, kind=target.kind,
+                                         name or f'{source.stem}.{target.extension}', source=source, kind=target.kind,
                                          cancel=cancel)
     progress(100.0)
     return result
@@ -779,10 +820,18 @@ def default_export_name(tracks: list[Track]) -> str:
     return ''
 
 
+def export_name(track: Track, target: ExportTarget, pattern: str = '', folder: Path = Path()) -> str:
+    """The exported file's name: from the tags (``pattern``) where they are filled in, else the song's own."""
+    suffix = f'.{target.extension}'
+    named = rename.file_name(track.current, pattern, suffix, folder) if pattern else ''
+    return named or safety.safe_filename(track.path.resolve().stem + suffix)
+
+
 def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *, explicit: bool = False,
                 cancel=None, log=lambda line: None, report=lambda done, total, name: None,
                 progress=lambda p: None, workers: int | None = None, folder_name: str | None = None,
-                album: str = '', cover: bytes | None = None) -> tuple[list[Exported], Path]:
+                album: str = '', cover: bytes | None = None, names: str = '',
+                square: bool = False) -> tuple[list[Exported], Path]:
     """Export several tracks, several at a time (one failure doesn't stop the rest), and save a report.
 
     Results keep the order of ``tracks``. After Cancel, files already finished are kept and
@@ -792,6 +841,9 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
                  ("Name (1)" if the name is taken). It is removed again if nothing could be exported.
     album:       album name for tracks whose Album tag is empty.
     cover:       image embedded in every exported file instead of each track's own cover.
+    names:       a pattern of ``rename.PATTERNS``: files are named from their tags ('' = as the songs' own files; so
+                 is a song without the tags the pattern needs).
+    square:      crop covers that are not square (Spotify's always are).
     """
     proc.exe('ffmpeg')
     proc.exe('ffprobe')
@@ -802,7 +854,8 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
     total = len(tracks)
     meter = parallel.Progress(total, progress)
     folder = guard.new_folder(target.subfolder, folder_name.strip()) if folder_name is not None else None
-    order = parallel.NameOrder(safety.safe_filename(f'{t.path.resolve().stem}.{target.extension}') for t in tracks)
+    file_names = [export_name(t, target, names, folder or guard.root / target.subfolder) for t in tracks]
+    order = parallel.NameOrder(file_names)
     covers = PreparedCovers()
 
     def one(number, track):
@@ -812,7 +865,8 @@ def export_many(tracks: list[Track], target: ExportTarget, guard: OutputGuard, *
             report(number, total, track.path.name)
             return export_track(track, target, guard, explicit=explicit, cancel=cancel, log=log,
                                 progress=lambda p, n=number: meter.set(n, p),
-                                publish=lambda: order.turn(number), folder=folder, album=album, covers=covers)
+                                publish=lambda: order.turn(number), folder=folder, album=album, covers=covers,
+                                name=file_names[number], square=square)
         finally:
             order.finish(number)
 

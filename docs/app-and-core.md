@@ -821,12 +821,18 @@ into "Column: text" lines, each cell in full (its tooltip when that is longer th
 (summary, text) of a job: the whole error, then its log lines. Used by Activity, Settings (tests), Download (rows, album
 window), Convert and BPM & Key.
 
+### `core/tidynames.py` (v.8.10.0)
+The rules for names from the internet, without files or windows, shared by Download (`tools/downloader/tidy.py`) and
+Library & Tags (Tidy names…): `clean_title`, `split_title`, `main_artist`, `without_topic`, `plain` (for comparing names), and
+`WIDE` (yt-dlp's stand-ins for characters Windows does not allow). Tests: `tests/test_tidynames.py`.
+
 ### `core/album_form.py`
 `CoverPicker`: preview + Choose/Remove; holds image bytes or None. Used by the album and
 export popups. V4.5 (UX-19): a file that cannot be read or is not an image is refused with a message under the buttons
 ("… is not an image this app can use. The previous cover is still selected.") and the preview keeps showing the cover that is
 really chosen. `square=True` (Spotify export) previews the centred square crop and says so ("Cropped to the centred square
-(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
+(30 × 30 of 40 × 30)."; over `SQUARE_MAX` 1000 px also "made 1000 × 1000"). v.8.10.0: `set_square(on, limit)` changes that while the window is open (`limit` None: any size),
+`size` is the preview's side in pixels. V4.0: the preview's accessible name follows the state ("<title>: no cover chosen", "cover chosen, 40 by 30
 pixels", "that file is not an image"); the buttons say which cover they belong to.
 
 ### `core/theme.py`
