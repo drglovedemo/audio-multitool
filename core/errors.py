@@ -32,6 +32,10 @@ class ProcessFailed(MultitoolError):
     """An external program exited with an error."""
 
 
+class TooSlow(ProcessFailed):
+    """An external program had not answered when its time was up; it may still work."""
+
+
 class UnsafePath(MultitoolError):
     """A write was attempted outside the output folder, or on a file the tool does not own."""
 

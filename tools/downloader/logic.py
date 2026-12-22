@@ -10,13 +10,16 @@ everything as JSON lines, marked with MT_ prefixes:
 from __future__ import annotations
 
 import dataclasses
+import filecmp
 import hashlib
 import json
 import math
 import os
 import queue
 import re
+import shutil
 import struct
+import tempfile
 import threading
 from collections import deque
 from contextlib import contextmanager
@@ -828,10 +831,31 @@ def _pip_python(program: str) -> str | None:
     return parts[0] if parts and os.path.isfile(parts[0]) else None
 
 
-def update_ytdlp(log=lambda line: None, cancel=None) -> str:
-    """Update yt-dlp: `yt-dlp -U`, or pip when yt-dlp was installed with pip (it refuses to update itself).
+@contextmanager
+def _spare_copy(program: Path):
+    """A copy of a one-file yt-dlp in a temporary folder beside it, to update instead of the one in use; None when it
+    cannot be one (a folder build, whose program does not start without its ``_internal``; a folder without write access,
+    where yt-dlp says so itself)."""
+    if (program.parent / '_internal').is_dir():
+        yield None
+        return
+    try:
+        folder = Path(tempfile.mkdtemp(prefix='.yt-dlp-update-', dir=program.parent))
+    except OSError:
+        yield None
+        return
+    try:
+        yield Path(shutil.copy2(program, folder / program.name))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
-    Returns the last output line.
+
+def update_ytdlp(log=lambda line: None, cancel=None) -> str:
+    """Update a yt-dlp that is the owner's (``app.setup`` updates every other one, ``Context.update_program``): `yt-dlp -U`,
+    or pip when yt-dlp was installed with pip (it refuses to update itself). Returns the last output line.
+
+    Never leaves it half replaced (v.8.10.0): a copy updates itself and must start, then takes the old one's place in one
+    step. Where that is not possible (``_spare_copy``, pip), Cancel no longer stops it once it began.
     """
     lines = []
 
@@ -843,14 +867,19 @@ def update_ytdlp(log=lambda line: None, cancel=None) -> str:
         return ANSI.sub('', next((l for l in reversed(lines) if l.strip()), ''))
 
     program = proc.exe('yt-dlp')
-    code = proc.stream([program, '-U'], on_stdout=collect, on_stderr=collect, cancel=cancel)
+    place = Path(os.path.realpath(program))
+    with _spare_copy(place) as spare:
+        code = proc.stream([str(spare or program), '-U'], on_stdout=collect, on_stderr=collect,
+                           cancel=cancel if spare else None)
+        if spare and not code and not filecmp.cmp(spare, place, shallow=False):
+            proc.run([spare, '--version'], cancel=cancel, timeout=120)
+            os.replace(spare, place)
     if code and 'pip' in last_line().lower():
         python = _pip_python(program)
         if not python:
             raise MultitoolError(texts.UPDATE_PIP)
         lines.clear()
-        code = proc.stream([python, '-m', 'pip', 'install', '-U', 'yt-dlp'], on_stdout=collect, on_stderr=collect,
-                           cancel=cancel)
+        code = proc.stream([python, '-m', 'pip', 'install', '-U', 'yt-dlp'], on_stdout=collect, on_stderr=collect)
     if code:
         raise MultitoolError(texts.UPDATE_FAILED.format(line=last_line()))
     return last_line()

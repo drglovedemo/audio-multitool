@@ -21,7 +21,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Setup downloads (V7.3, `app/setup/sources.py`) | ffmpeg essentials zip from Gyan's GitHub releases (gyan.dev when GitHub cannot be reached); GitHub `yt-dlp_win.zip` (folder build, into `programs\yt-dlp\`, v.8.6.2); GitHub deno x86_64 zip | Apple silicon only: Martin Riedl's ffmpeg + ffprobe zips (signature team checked with `codesign`); GitHub `yt-dlp_macos`; GitHub deno aarch64 zip. Intel Mac: Homebrew command shown instead |
 | `core/settings.config_path` | `%APPDATA%` | `~/Library/Application Support` |
 | `core/theme` | Segoe UI, pt sizes as written, icon font | system font, pt x 4/3, drawn icons (`core/icons.py`) |
-| `downloader.logic.update_ytdlp` | `yt-dlp -U` | same, but if yt-dlp says it came from pip, runs `<its Python> -m pip install -U yt-dlp` (Python read from the script's first line); otherwise shows the command |
+| `downloader.logic.update_ytdlp` | `yt-dlp -U` on a spare copy (only for a path set in Settings, v.8.10.0) | same, but if yt-dlp says it came from pip, runs `<its Python> -m pip install -U yt-dlp` (Python read from the script's first line); otherwise shows the command |
 | Folder scans (`core/media.collect`, `library.logic.collect`) | | skip `._*` AppleDouble files |
 | Settings → program Browse filter | `*.exe` first | All files |
 | Hint text | Alt, Explorer | Option, Finder |

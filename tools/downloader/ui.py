@@ -1231,6 +1231,15 @@ class DownloaderTab(QWidget):
             return
         self.old_ytdlp.do_button.setEnabled(False)
 
+        def ended(message, problem):        # the app's own installer (message: '' after Cancel)
+            self.old_ytdlp.do_button.setEnabled(True)
+            if message and not problem:
+                self._stop_ytdlp_hint()
+            self._say(message, error=problem)
+        if self.ctx.update_program is not None and self.ctx.update_program('yt-dlp', ended):
+            self._say(texts.UPDATING_YTDLP)
+            return
+
         def work(job):
             job.report(None, texts.UPDATING_YTDLP)
             return logic.update_ytdlp(log=job.log, cancel=job.token)

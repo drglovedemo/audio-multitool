@@ -76,6 +76,8 @@ DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Instal
 DENO_MISSING_MANUAL = 'deno not found: YouTube downloads may fail. Install it with: {command}'
 BAR_MISSING = Plural('Missing: {names}. Install it in Settings → Programs.',
                      'Missing: {names}. Install them in Settings → Programs.')   # count = how many are missing
+BAR_BROKEN = Plural('{names} does not start. Install it again in Settings → Programs.',
+                    '{names} do not start. Install them again in Settings → Programs.')   # count = how many (v.8.10.0)
 
 # ----- why an install failed (nothing is left behind in any of these cases) -----
 NOT_HERE = 'Audio Multitool cannot install {unit} on this computer. {manual}'
@@ -101,6 +103,7 @@ DOES_NOT_RUN = '{program} was downloaded but does not start on this computer, so
 NO_RELEASE_FILE = '{publisher} has no single release file named like {pattern}, so nothing was downloaded.'
 BUSY = ('{program} is being used right now, so it was left as it is. Wait until the downloads have finished, then try '
         'again.')
+UPDATED = 'The newest {unit} is installed now.'
 ALREADY_NEWEST = 'The newest {unit} is already installed.'
 ALREADY_THERE = '{program} is already in the app\'s programs folder ({folder}); it was left as it is.'
 

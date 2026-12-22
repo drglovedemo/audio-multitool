@@ -182,7 +182,8 @@ def test_programs_the_app_starts_find_the_programs_folder_first(empty_path):
     assert proc._env()['PATH'].split(os.pathsep) == [str(programs.folder()), str(empty_path)]
 
 
-def test_update_ytdlp_updates_the_apps_own_copy(empty_path, monkeypatch):
+def test_update_ytdlp_lets_a_spare_copy_update_itself(empty_path, monkeypatch):
+    """v.8.10.0: never the copy in use (it was started itself before)."""
     from tools.downloader import logic
     copy = make_program(own('yt-dlp'))
     started = []
@@ -194,7 +195,9 @@ def test_update_ytdlp_updates_the_apps_own_copy(empty_path, monkeypatch):
         return 0
     monkeypatch.setattr(proc, 'stream', fake_stream)
     assert logic.update_ytdlp() == 'yt-dlp is up to date (2030.01.01)'
-    assert started == [[str(copy), '-U']]
+    (program, option), = started
+    assert option == '-U' and Path(program).name == copy.name and Path(program).parent.parent == copy.parent
+    assert copy.read_bytes() == b'program' and leftovers() == [copy.name]
 
 
 # ---------- checksums ----------

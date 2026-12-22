@@ -161,7 +161,10 @@ Tests: `test_publish.py`.
   yt-dlp's output format has probably changed.
 - `download(request, guard, on_update, log, cancel) → Result`: runs yt-dlp via `proc.stream`
   in a workspace and saves every finished song at once (`Publisher`, above); albums use `download` per track.
-- `update_ytdlp()`: `yt-dlp -U`, with a pip-update fallback when the executable's shebang
+- Update yt-dlp (v.8.10.0): `Context.update_program` first, the app's own installer (`docs/packaging.md` 3.1). Only for a
+  path the owner set in Settings, or a system without downloads, `update_ytdlp()`: `yt-dlp -U` on a spare copy beside it,
+  which must start before it takes the old one's place in one step (a folder build updates itself in place and cannot be
+  cancelled), with a pip-update fallback when the executable's shebang
   identifies its Python; otherwise a plain message gives the manual update command (see section 15).
 - **SoundCloud artwork** (`artwork`, `best_artwork`, `artwork_candidates`, `fetch`): reads
   track/set/profile info with yt-dlp (works even for DRM tracks), downloads the largest

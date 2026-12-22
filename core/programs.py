@@ -23,6 +23,7 @@ NEEDED = ('ffmpeg', 'ffprobe', 'yt-dlp', 'deno')
 FOLDER_NAME = 'programs'
 OLD_DAYS = 60                   # a yt-dlp this old is worth updating: sites change, and an old one stops working
 SEEN = 'program_versions'       # settings.json: the versions last seen (``note_version``)
+OLD_PREFIX = '.setup-old-'      # beside the programs: copies set aside while their new ones move in (app/setup/install.py)
 
 
 def folder() -> Path:
@@ -62,6 +63,33 @@ def find(name: str) -> str | None:
 def missing(names=NEEDED) -> list[str]:
     """The needed programs that are not found anywhere, in the order of ``NEEDED``."""
     return [name for name in names if find(name) is None]
+
+
+def put_back(aside: Path) -> list[str]:
+    """Move the programs of one ``.setup-old-…`` folder back, except those whose new copy is in place already. Returns
+    the names moved."""
+    back = []
+    for kept in sorted(aside.iterdir()):
+        target = aside.parent / kept.name
+        if not os.path.lexists(target):
+            os.rename(kept, target)
+            back.append(kept.name)
+    if not any(aside.iterdir()):
+        aside.rmdir()
+    return back
+
+
+def put_back_unfinished(log=lambda text: None) -> None:
+    """At start-up: the app ended in the moment between "the old copy is set aside" and "the new one is in place", so the
+    old copy goes back. Fast when there is nothing to do."""
+    for aside in sorted(folder().glob(OLD_PREFIX + '*')):
+        try:
+            back = put_back(aside)
+        except OSError as error:
+            log(f'The old program in {aside} could not be put back: {error}')
+            continue
+        if back:
+            log('An update was cut off; put the old copy back: ' + ', '.join(back))
 
 
 # ---------- how old a program is (v.8.10.0; yt-dlp's version is its release date) ----------

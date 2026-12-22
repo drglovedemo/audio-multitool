@@ -7,7 +7,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 
 from core import programs, settings
-from core.jobs import DONE, Job
+from core.jobs import DONE, FAILED, Job
 from core.toolkit import Context
 
 from . import sources, texts
@@ -45,11 +45,12 @@ class Installs(QObject):
         super().__init__(parent)
         self.ctx = ctx
         self._jobs: dict[str, Job] = {}
-        self.broken: set[str] = set()       # programs that are there but did not start when Settings last checked them
+        self.broken: set[str] = set()       # programs that are there but did not start when last checked
         self.newest: set[str] = set()       # programs that were the newest version when this run of the app got them
+        self._ends: dict[str, list] = {}    # group → who asked for its update from another page (``update``)
 
     def set_broken(self, names) -> None:
-        """Settings' program check: these programs are there but do not start."""
+        """A check (Settings, or after start-up) found: these programs are there but do not start."""
         broken = set(names)
         if broken != self.broken:
             self.broken = broken
@@ -74,6 +75,7 @@ class Installs(QObject):
         """The group's programs that have to be installed (again) before they work."""
         missing = missing_programs(unit)
         return [name for name in sources.UNITS[unit] if name in missing or name in self.broken and self.offer(name)]
+
     def job(self, unit: str) -> Job | None:
         """The group's latest install job (running or ended), if there was one."""
         return self._jobs.get(unit)
@@ -95,8 +97,10 @@ class Installs(QObject):
 
         def work(job):
             from . import install            # loaded only now: it brings the internet and zip code along
-            return install.install(unit, only=wanted, replace=True, newest=update, cancel=job.token, report=job.report,
-                                   log=job.log)
+            placed = install.install(unit, only=wanted, replace=True, newest=update, cancel=job.token,
+                                     report=job.report, log=job.log)
+            job.setup_new = bool(placed)
+            return placed
 
         title = texts.JOB_TITLE_UPDATE if update else texts.JOB_TITLE
         job = self.ctx.jobs.submit(title.format(unit=texts.UNIT_NAMES[unit]), TOOL, work, start=False)
@@ -107,6 +111,16 @@ class Installs(QObject):
         self.changed.emit()         # before it starts: one that ends at once must have been seen running (v.8.10.0)
         job.start()
         return job
+
+    def update(self, program: str, ended) -> bool:
+        """``Context.update_program``: Update, asked for from another page; ``ended(message, failed)`` hears how it went.
+        False when the app leaves that copy alone (a path set in Settings) or has no download for this computer."""
+        if not self.offer(program):
+            return False
+        unit = sources.unit_of(program)
+        self._ends.setdefault(unit, []).append(ended)
+        self.start(unit, update=True)
+        return True
 
     def cancel(self, unit: str) -> None:
         job = self._jobs.get(unit)
@@ -124,6 +138,11 @@ class Installs(QObject):
                 self.broken -= set(job.setup_programs)
                 self.newest |= set(job.setup_programs)
                 self._clear_broken_paths(unit)
+            message = job.error
+            if job.state == DONE:
+                message = (texts.UPDATED if job.setup_new else texts.ALREADY_NEWEST).format(unit=texts.UNIT_NAMES[unit])
+            for ended in self._ends.pop(unit, []):
+                ended(message, job.state == FAILED)
         self.changed.emit()
 
     def _clear_broken_paths(self, unit: str) -> None:

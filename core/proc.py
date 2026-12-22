@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 
 from . import programs, settings, texts
-from .errors import Cancelled, ProcessFailed, ToolMissing, ToolNotFound
+from .errors import Cancelled, ProcessFailed, TooSlow, ToolMissing, ToolNotFound
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
 # Start every program with no console window (Windows) or as the leader of its own process group
@@ -238,7 +238,7 @@ def run(args, *, cancel: CancelToken | None = None, timeout: float | None = None
     except subprocess.TimeoutExpired:
         kill_tree(process)
         process.communicate()
-        raise ProcessFailed(texts.TOO_SLOW.format(program=Path(args[0]).stem, seconds=timeout))
+        raise TooSlow(texts.TOO_SLOW.format(program=Path(args[0]).stem, seconds=timeout))
     finally:
         if process.poll() is None:
             kill_tree(process)
