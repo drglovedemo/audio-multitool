@@ -28,7 +28,7 @@ from . import columns, logic, progress, rows, texts
 from .album_ui import AlbumDialog
 from .artwork_ui import ArtworkDialog
 from .notice import Notice
-from .run import Run
+from .run import LinkToken, Run
 from .unfinished import UnfinishedFile, entry_of, request_of
 
 PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelegate)
@@ -129,6 +129,8 @@ class DownloaderTab(QWidget):
         self.run_links: list[int] = []
         self.run_kind = 'download'
         self.run_done: set[int] = set()
+        self.run_stopped: set[int] = set()                # its links that were cancelled
+        self.tokens: dict[int, LinkToken] = {}            # link index -> what cancels just that link
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
 
         opts = logic.options()
@@ -369,7 +371,7 @@ class DownloaderTab(QWidget):
 
     def _under_way(self) -> list[int]:
         """The links that download now or wait for it."""
-        return [index for index in self.run_links if self.running and index not in self.run_done]
+        return [index for index in self.run_links if self.running and index not in self.run_done | self.run_stopped]
 
     def _not_under_way(self, requests) -> list:
         busy = {logic.asked_for(self.requests[index]) for index in self._under_way()
@@ -431,6 +433,7 @@ class DownloaderTab(QWidget):
     def shutdown(self):
         """The app closes: what is unfinished now is offered at the next start."""
         self._keep_timer.stop()
+        self._keep_timer.blockSignals(True)         # (the downloads that are stopped now change nothing any more)
         if self._left_over is not None:
             try:
                 self.unfinished.write(self._entries())
@@ -503,6 +506,22 @@ class DownloaderTab(QWidget):
                 action.setEnabled(not self.running)
                 menu.addAction(action)
 
+    def cancel_link(self, index: int):
+        """Stop one link; the others go on. What was saved stays, and Continue cancelled fetches the rest later."""
+        if index not in self._under_way():
+            return
+        if index in self._next or self.run.drop(index):         # it has not started
+            self._next = [other for other in self._next if other != index]
+            self._on_url_done(index, logic.Result(self.batch_urls[index], cancelled=True))
+        else:
+            self.tokens[index].cancel()
+
+    def _add_cancel(self, menu: QMenu, index: int):
+        if index in self._under_way():
+            action = QAction(texts.MENU_CANCEL_LINK, menu)
+            action.triggered.connect(lambda: self.cancel_link(index))
+            menu.addAction(action)
+
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
         if row < 0:
@@ -517,6 +536,7 @@ class DownloaderTab(QWidget):
                     menu.addAction(action)
                 menu.addSeparator()
             if index is not None:                       # an album with songs that failed
+                self._add_cancel(menu, index)
                 self._add_retry(menu, index)
             add_details_action(menu, lambda: self.show_row_details(row))
             menu.exec(self.table.viewport().mapToGlobal(point))
@@ -529,6 +549,7 @@ class DownloaderTab(QWidget):
                 menu.addAction(action)
             menu.addSeparator()
         busy = self.running
+        self._add_cancel(menu, index)
         self._add_retry(menu, index)
         again = QAction(texts.MENU_DOWNLOAD_AGAIN, menu)
         again.triggered.connect(lambda: self.download_again(index))
@@ -708,9 +729,10 @@ class DownloaderTab(QWidget):
             if kind == 'download':
                 self.requests[index] = request
             self.tasks[index] = (url, request, run_one)
+            self.tokens[index] = LinkToken()
             self.url_rows[index] = self._add_row(url, texts.STATUS_WAITING, bold=True)
         if not self.running:
-            self.run_links, self.run_kind, self.run_done = [], kind, set()
+            self.run_links, self.run_kind, self.run_done, self.run_stopped = [], kind, set(), set()
             self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
         self.run_links.extend(added)
         if kind == 'download':
@@ -732,7 +754,7 @@ class DownloaderTab(QWidget):
         run = self.run = Run()
         run.add(links)
         guard = self.ctx.guard()
-        relay, tasks = self.relay, self.tasks
+        relay, tasks, tokens = self.relay, self.tasks, self.tokens
 
         def work(job):
             def one(index):
@@ -749,12 +771,13 @@ class DownloaderTab(QWidget):
                         job.report(run.progress(index, item.progress))
 
                 try:
-                    job.token.check()
-                    result = run_one(request, guard, on_update=on_update, log=job.log, cancel=job.token)
+                    tokens[index].run = job.token
+                    tokens[index].check()
+                    result = run_one(request, guard, on_update=on_update, log=job.log, cancel=tokens[index])
                 except logic.Stopped as stopped:
                     result = stopped.result         # the songs that were saved before Cancel
                 except Cancelled:
-                    return
+                    result = logic.Result(url, cancelled=True)
                 except (MultitoolError, OSError) as error:      # disk full, access denied…: only this link fails
                     problem = explain(error) or any_file_problem(error)
                     result = logic.Result(url, errors=[str(problem)])
@@ -800,8 +823,9 @@ class DownloaderTab(QWidget):
             return
         self.running, self._next = False, []
         self._set_busy(False)
-        never_done = [index for index in self.run_links if index not in self.run_done] if state != 'Done' else []
-        if never_done:
+        never_done = [index for index in self.run_links if index in self.run_stopped
+                      or (state != 'Done' and index not in self.run_done)]
+        if state != 'Done':
             self._mark_cancelled()
             self.unfinished_links.update(index for index in never_done if index in self.requests)
         self._links_changed()
@@ -819,11 +843,12 @@ class DownloaderTab(QWidget):
                 self._look_at_ytdlp()
         self._say(text, error=bool(counts['failed'] or state == 'Failed') and not counts['saved'])
 
-    def _mark_cancelled(self):
-        """After Cancel, every row that was still waiting or mid-way says so (finished rows keep their result)."""
+    def _mark_cancelled(self, only: int | None = None):
+        """After Cancel, every row (or those of the link ``only``) that was still waiting or mid-way says so; finished
+        rows keep their result."""
         for row in range(self.table.rowCount()):
             status = self.table.item(row, 1)
-            if status is None:
+            if status is None or (only is not None and rows.link_of(self.table, row) != only):
                 continue
             link = rows.own_link(self.table, row)
             if link is not None and link not in self.single:
@@ -985,9 +1010,12 @@ class DownloaderTab(QWidget):
         else:
             self.link_files[index] = files
         stopped = result.cancelled and bool(result.missing or result.kind != 'album')     # (an album can be complete)
+        if stopped:
+            self._mark_cancelled(index)
+            if index in self.requests:
+                self.unfinished_links.add(index)
         if index in self.run_links:
-            if not stopped:
-                self.run_done.add(index)
+            (self.run_stopped if stopped else self.run_done).add(index)
             self.run_counts['saved'] += len(files)
             self.run_counts['skipped'] += result.skipped
             self.run_counts['failed'] += len(result.errors)
@@ -1079,6 +1107,7 @@ class DownloaderTab(QWidget):
         self.requests.clear()
         self.results.clear()
         self.tasks.clear()
+        self.tokens.clear()
         self.saved_ids.clear()
         self.run_links = []
         self._links_changed()                   # what was cancelled is not wanted any more

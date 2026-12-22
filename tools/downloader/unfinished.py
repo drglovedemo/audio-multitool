@@ -11,11 +11,13 @@ import dataclasses
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 from . import logic
 
 NAME = 'unfinished-downloads.json'
+TRIES = 5
 
 
 # What an entry holds of a request: what the page asks for (never a folder or a name for the files).
@@ -85,10 +87,20 @@ class UnfinishedFile:
         with self._lock:
             if number != self._newest:
                 return
-            if not entries:
-                self.path.unlink(missing_ok=True)
-                return
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            temp = self.path.with_suffix('.tmp')
-            temp.write_text(json.dumps(entries, ensure_ascii=False), 'utf-8')
-            os.replace(temp, self.path)
+            for tries_left in range(TRIES - 1, -1, -1):
+                try:
+                    self._put(entries)
+                    return
+                except PermissionError:     # Windows: an antivirus program is just looking at it
+                    if not tries_left:
+                        raise
+                    time.sleep(0.05)
+
+    def _put(self, entries: list[dict]):
+        if not entries:
+            self.path.unlink(missing_ok=True)
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.path.with_suffix('.tmp')
+        temp.write_text(json.dumps(entries, ensure_ascii=False), 'utf-8')
+        os.replace(temp, self.path)

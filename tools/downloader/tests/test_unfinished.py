@@ -156,3 +156,17 @@ def test_an_album_without_its_cover_says_so(qtbot, make_tab, monkeypatch):
     assert texts.LEFT_OVER_COVER in tab.summary.text() and tab.table.item(0, 0).text() == 'Mix'
     qtbot.waitUntil(lambda: not tab.running, timeout=5000)
     assert asked[0].name == 'Mix' and asked[0].tracks == album.tracks
+
+
+def test_a_file_that_is_in_use_for_a_moment_is_tried_again(monkeypatch):
+    keeper, tries = unfinished.UnfinishedFile(file().parent), []
+    real = unfinished.os.replace
+
+    def replace(*args):
+        tries.append(1)
+        if len(tries) < 3:
+            raise PermissionError(13, 'in use')
+        real(*args)
+    monkeypatch.setattr(unfinished.os, 'replace', replace)
+    keeper.write([unfinished.entry_of(logic.Request(SET))])
+    assert [entry['url'] for entry in kept()] == [SET] and len(tries) == 3

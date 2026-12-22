@@ -10,6 +10,29 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 
 from core import parallel
+from core.proc import CancelToken
+
+
+class LinkToken(CancelToken):
+    """Cancels one link; cancelling its whole run (``run``: the job's own token, set once it starts) stops it too."""
+
+    run = CancelToken()
+
+    @property
+    def cancelled(self) -> bool:
+        return super().cancelled or self.run.cancelled
+
+    def check(self):
+        super().check()
+        self.run.check()
+
+    def attach(self, process):
+        super().attach(process)
+        self.run.attach(process)
+
+    def detach(self, process):
+        super().detach(process)
+        self.run.detach(process)
 
 
 class Run:
@@ -32,6 +55,15 @@ class Run:
             self._waiting.extend(links)
             self._parts.update(dict.fromkeys(links, 0.0))
             self._changed.notify_all()
+            return True
+
+    def drop(self, link) -> bool:
+        """Take a link off that has not started; False when it has."""
+        with self._changed:
+            if link not in self._waiting:
+                return False
+            self._waiting.remove(link)
+            del self._parts[link]
             return True
 
     # ----- the job's threads -----
