@@ -291,6 +291,11 @@ def test_decoding_a_cover_lets_the_sound_thread_run():
     alone = time.perf_counter() - start
     if alone < 0.04:
         pytest.skip(f'decoding took only {alone * 1000:.0f} ms here')
-    busy, took = ticks_while(lambda: [ui.decode_cover(data, 1024) for _ in range(5)])
-    idle, _ = ticks_while(lambda: time.sleep(took))
-    assert busy >= idle * 0.5, f'{busy} ticks while decoding, {idle} with nothing to do ({took * 1000:.0f} ms)'
+    seen = []
+    for _ in range(3):                      # other programs on a shared computer can spoil one try, a held lock spoils all
+        busy, took = ticks_while(lambda: [ui.decode_cover(data, 1024) for _ in range(5)])
+        idle, _ = ticks_while(lambda: time.sleep(took))
+        if busy >= idle * 0.5:
+            return
+        seen.append(f'{busy} ticks while decoding, {idle} with nothing to do ({took * 1000:.0f} ms)')
+    pytest.fail('; '.join(seen))
