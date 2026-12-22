@@ -53,7 +53,8 @@ SORT_BY_ALBUM_TIP = ('Artista del álbum, álbum, disco y luego número de pista
                      'del archivo).')
 REORDER = 'Reordenar'
 REORDER_TIP = ('Arrastra las filas (o presiona {key}+Arriba/Abajo) para cambiar el orden. Los números de pista lo '
-               'siguen: cada álbum se numera 1, 2, 3… en el orden mostrado.')
+               'siguen: el álbum de las canciones que mueves se numera 1, 2, 3… en el orden mostrado. Los demás '
+               'álbumes y carpetas no cambian.')
 COLUMNS_BUTTON = 'Columnas…'
 COLUMNS_TIP = ('Muestra u oculta columnas (también: clic derecho en los títulos de las columnas). Todos los '
                'campos siguen en el editor de abajo.')
@@ -66,7 +67,7 @@ NOT_SAVED_YET = '· {count} sin guardar'
 CHANGES_KEPT = '· los cambios se conservan hasta que guardes'
 NUMBER_TRACKS = 'Numerar pistas'
 NUMBER_TRACKS_TIP = 'Las filas seleccionadas, de arriba abajo, se numeran como pista 1, 2, 3…'
-REVERT = 'Deshacer'
+REVERT = 'Descartar cambios'
 REVERT_TIP = ('Descarta todas las ediciones sin guardar de las canciones seleccionadas: todos los campos, la '
               'portada y Borrar metadatos. Los archivos ya guardados no cambian.')
 CLEAR_META = 'Borrar metadatos…'
@@ -77,6 +78,26 @@ EXPLICIT_TIP = ('Marca Explícito / Limpio. M4A guarda la marca de Apple; MP3, F
 EDITED_TIP = 'Editado, sin guardar todavía'
 EDITED_NAME = ', editado, sin guardar'
 MULTIPLE_NAME = ', varios valores'
+NEXT_SONG_TIP = '{next} / {previous}: el mismo campo de la canción siguiente / anterior.'
+KEY_NEXT_SONG = 'Canción siguiente, mismo campo (al editar)'
+KEY_PREVIOUS_SONG = 'Canción anterior, mismo campo (al editar)'
+KEY_MOVE_UP = 'Subir las canciones seleccionadas (Reordenar)'
+KEY_MOVE_DOWN = 'Bajar las canciones seleccionadas (Reordenar)'
+LAST_SONG = 'Es la última canción de la lista.'
+FIRST_SONG = 'Es la primera canción de la lista.'
+UNDO = 'Deshacer'
+UNDO_TIP = 'Deshace el último cambio que aún no se guarda (escribir en un campo cuenta como un solo cambio).'
+REDO = 'Rehacer'
+REDO_TIP = 'Vuelve a hacer el cambio que se deshizo.'
+UNDONE = Plural('Se deshizo: {what} en {count} canción.', 'Se deshizo: {what} en {count} canciones.')
+REDONE = Plural('Se rehízo: {what} en {count} canción.', 'Se rehízo: {what} en {count} canciones.')
+NOTHING_TO_UNDO = 'No hay nada que deshacer: todos los cambios están guardados o ya se deshicieron.'
+NOTHING_TO_REDO = 'No hay nada que rehacer.'
+WHAT_NUMBERS = 'Números de pista'
+WHAT_ORDER = 'Orden'
+CLEAR_FIELD = 'Quitar este campo'
+CLEAR_FIELD_TIP = 'Quita este campo de todas las canciones seleccionadas.'
+CLEAR_FIELD_MENU = Plural('Quitar {field} de {count} canción', 'Quitar {field} de {count} canciones')
 KEEP_INDIVIDUAL = 'Conservar valores individuales'
 KEEP_INDIVIDUAL_TIP = 'Conservar valores individuales: devuelve a cada canción su propio valor en este campo.'
 
@@ -84,7 +105,8 @@ KEEP_INDIVIDUAL_TIP = 'Conservar valores individuales: devuelve a cada canción 
 COVER = 'Portada'
 NO_TRACK_SELECTED = 'Ninguna canción seleccionada'
 SET_COVER = 'Elegir…'
-SET_COVER_TIP = 'Elige un JPEG o PNG para las canciones seleccionadas.'
+SET_COVER_TIP = ('Elige una imagen para las canciones seleccionadas (JPEG y PNG se usan tal cual; las demás se convierten '
+                 'a JPEG).')
 REMOVE_COVER = 'Quitar'
 REMOVE_COVER_TIP = 'Quita la portada de las canciones seleccionadas.'
 READING_COVER = 'Leyendo la portada…'
@@ -92,6 +114,9 @@ COVER_REMOVED_CAPTION = 'Se quitará la portada'
 COVER_NEW_CAPTION = 'Portada nueva (sin guardar)'
 COVER_EMBEDDED_CAPTION = 'Portada incrustada'
 NO_COVER = 'Sin portada'
+COVERS_REMOVED = Plural('Se quitó la portada de {count} canción. Guarda (o exporta) para aplicarlo.',
+                        'Se quitó la portada de {count} canciones. Guarda (o exporta) para aplicarlo.')
+NO_COVER_TO_REMOVE = 'No hay ninguna portada que quitar.'
 PREVIEW_UNAVAILABLE = 'Vista previa no disponible'
 PREVIEW_UNAVAILABLE_BOX = 'Vista previa\nno disponible'
 FIRST_TRACK = 'Primera canción seleccionada: {caption}'
@@ -115,6 +140,10 @@ CANCEL = 'Cancelar'
 SAVE_SELECTED = 'Guardar selección'
 SAVE_ALL = 'Guardar todos los cambios'
 SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
+KEEP_FOLDERS = 'Conservar carpetas en Tagged'
+KEEP_FOLDERS_TIP = ('Las copias guardadas en Tagged conservan la carpeta que agregaste y las que tiene dentro, así los '
+                    'álbumes no se mezclan. Desactivado: todas van directo a Tagged. Las canciones ya guardadas se quedan '
+                    'donde están.')
 SAVE_ORIGINAL = 'Guardar en el original'
 SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
                      '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje.')
@@ -153,16 +182,28 @@ REMOVE_CONFIRM = Plural('{count} de estas tiene cambios sin guardar. ¿Quitarla 
                         '{count} de estas tienen cambios sin guardar. ¿Quitarlas de todos modos? No se borran '
                         'archivos del disco.')
 CLEAR_TITLE = 'Vaciar la lista'
-CLEAR_CONFIRM = ('¿Descartar los cambios sin guardar de etiquetas y portadas, y vaciar la lista? '
-                 'No se borran archivos del disco.')
+CLEAR_CONFIRM = ('Algunas canciones tienen cambios de etiquetas o portadas sin guardar. ¿Guardarlos antes de vaciar la '
+                 'lista? No se borran archivos del disco.')
+CLEAR_ANYWAY = 'Vaciar sin guardar'
 CLEARED = 'Se vació la lista. No se borró ningún archivo.'
 REORDER_ON = ('Modo reordenar: arrastra las filas seleccionadas, o presiona {key}+Arriba/Abajo. '
               'Las canciones se mueven dentro de su carpeta. Los números de pista las siguen.')
 REORDER_OFF = 'Modo reordenar desactivado.'
+MOVED = Plural('Se movió {count} canción.', 'Se movieron {count} canciones.')
+NUMBERS_CHANGED = Plural('Cambió {count} número de pista. Guarda para escribirlo.',
+                         'Cambiaron {count} números de pista. Guarda para escribirlos.')
+NUMBERS_SAME = 'No cambió ningún número de pista.'
 CANNOT_MOVE = ('Las canciones solo se pueden mover dentro de su propia carpeta (o entre las que se agregaron '
                'una por una).')
 
 # ----- editing -----
+BAD_NUMBER = '{field} debe verse como 3 o 3/12. Así no se puede guardar.'
+NUMBER_TOO_LARGE = '{field} puede ser {most} como máximo en este tipo de archivo.'
+BAD_GENRE = ('Escribe el género con palabras: los reproductores leen “{value}” como el código de otro género, así que no '
+             'se puede guardar.')
+BAD_YEAR = '{field} debe verse como 2024 o 2024-05-31. Así no se puede guardar.'
+FIELD_REMOVED = Plural('{field}: se quitará de {count} canción cuando guardes.',
+                       '{field}: se quitará de {count} canciones cuando guardes.')
 NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.',
                   'Se numeraron {count} canciones. Guarda para escribir los números.')
 CLEAR_META_TITLE = 'Borrar metadatos'
@@ -174,8 +215,18 @@ CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción se
 CLEAR_META_QUEUED = Plural('Borrado de metadatos pendiente para {count} canción. Haz clic en Guardar para aplicarlo.',
                            'Borrado de metadatos pendiente para {count} canciones. Haz clic en Guardar para aplicarlo.')
 CHOOSE_COVER_ART = 'Elegir portada'
-COVER_FILTER = 'Imágenes (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Portada'
+JOB_COVER = 'Preparar una portada'
+PREPARING_COVER = 'Preparando la portada…'
+COVER_NOT_CHANGED = 'La portada no cambió.'
+LARGE_COVER_TITLE = 'Imagen grande'
+LARGE_COVER = Plural('Esta imagen pesa {size} ({width} × {height} píxeles) y se guarda dentro de la canción.\n\n¿Hacerla '
+                     'más pequeña antes (máximo {side} × {side}, sigue nítida en cualquier pantalla)?',
+                     'Esta imagen pesa {size} ({width} × {height} píxeles) y se guarda dentro de cada una de las {count} '
+                     'canciones.\n\n¿Hacerla más pequeña antes (máximo {side} × {side}, sigue nítida en cualquier '
+                     'pantalla)?')
+MAKE_SMALLER = 'Hacerla más pequeña'
+USE_AS_IT_IS = 'Usarla tal cual'
 COVER_QUEUED = Plural('Portada pendiente para {count} canción. Guarda (o exporta) para usarla.',
                       'Portada pendiente para {count} canciones. Guarda (o exporta) para usarla.')
 
@@ -268,10 +319,32 @@ SENT_TO_CONVERT = Plural('Archivos enviados a Convertir tal como están en el di
                          'Archivos enviados a Convertir tal como están en el disco: {total}. No incluye '
                          '{count} ediciones sin guardar.')
 UNSAVED_CHANGES_TITLE = 'Cambios sin guardar'
-CLOSE_CONFIRM = Plural('{count} archivo de Biblioteca y etiquetas tiene cambios sin guardar. ¿Cerrar de todos '
-                       'modos?',
-                       '{count} archivos de Biblioteca y etiquetas tienen cambios sin guardar. ¿Cerrar de todos '
-                       'modos?')
+CLOSE_CONFIRM = Plural('{count} canción de Biblioteca y etiquetas tiene cambios sin guardar. ¿Guardarlos antes de '
+                       'cerrar?\n\nAl guardar se crea una copia etiquetada en la carpeta Tagged; tu archivo se queda como '
+                       'está.',
+                       '{count} canciones de Biblioteca y etiquetas tienen cambios sin guardar. ¿Guardarlos antes de '
+                       'cerrar?\n\nAl guardar se crean copias etiquetadas en la carpeta Tagged; tus archivos se quedan '
+                       'como están.')
+CLOSE_ANYWAY = 'Cerrar sin guardar'
+LEFT_BEHIND = Plural('{count} canción tenía cambios sin guardar cuando la app se cerró de forma inesperada.',
+                     '{count} canciones tenían cambios sin guardar cuando la app se cerró de forma inesperada.')
+LEFT_BEHIND_COVERS = 'Las portadas nuevas no se conservaron.'
+BRING_BACK = 'Recuperarlos'
+BRING_BACK_TIP = 'Agrega de nuevo estas canciones a la lista con sus cambios, todavía sin guardar.'
+FORGET_EDITS = 'Olvidarlos'
+FORGET_EDITS_TIP = 'Descarta estos cambios. Las canciones se quedan como están.'
+FORGET_EDITS_TITLE = 'Olvidar los cambios sin guardar'
+FORGET_EDITS_CONFIRM = Plural('¿Olvidar los cambios de {count} canción? Después no se podrán recuperar. El archivo del '
+                              'disco se queda como está.',
+                              '¿Olvidar los cambios de {count} canciones? Después no se podrán recuperar. Los archivos '
+                              'del disco se quedan como están.')
+JOB_BRING_BACK = 'Recuperar cambios sin guardar'
+WHAT_BROUGHT_BACK = 'Cambios recuperados'
+BROUGHT_BACK = Plural('Se recuperaron los cambios de {count} canción. Todavía no están guardados.',
+                      'Se recuperaron los cambios de {count} canciones. Todavía no están guardados.')
+NOT_BROUGHT_BACK = Plural('{count} canción quedó fuera: su archivo cambió o ya no está.',
+                          '{count} canciones quedaron fuera: sus archivos cambiaron o ya no están.')
+EDITS_NOT_KEPT = 'Biblioteca: no se pudieron escribir los cambios sin guardar en el archivo de recuperación: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Exportar para {target}'

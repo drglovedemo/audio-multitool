@@ -221,3 +221,21 @@ def test_a_job_in_the_tray_and_no_keeps_the_app_open(window, monkeypatch):
     finally:
         monkeypatch.setattr(window_module, 'confirm', lambda *a, **k: True)
         release.set()
+
+
+def test_a_restart_goes_on_after_the_page_saved_its_edits(hidden_window, monkeypatch):
+    """"Save all changes" answers the question; the page closes the window again when saving is done (v.8.10.0)."""
+    window = hidden_window
+    assert window.restart_app() is False                        # the page is saving
+    monkeypatch.setattr(window.tool_widget('library'), 'can_close', lambda: True)
+    window.close_again()
+    assert window.ended == ['new copy', 'quit']
+
+
+def test_an_ordinary_close_forgets_an_earlier_restart(hidden_window, monkeypatch):
+    window = hidden_window
+    window.restart_app()
+    window.close()                                              # asked again, now only to close
+    monkeypatch.setattr(window.tool_widget('library'), 'can_close', lambda: True)
+    window.close_again()
+    assert window.ended == [] and not window.isVisible()

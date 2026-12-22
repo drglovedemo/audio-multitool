@@ -135,9 +135,14 @@ class ExportDialog(QDialog):
                 if item.checkState() == Qt.CheckState.Checked]
 
     def _check_all(self, checked: bool):
+        """Tick or untick every song, then update the window once (not once per song: thousands took a minute)."""
         state = Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+        blocked = self.tracks.blockSignals(True)
         for item in self._items():
             item.setCheckState(state)
+        self.tracks.blockSignals(blocked)
+        self.tracks.viewport().update()             # the list did not hear about the ticks either
+        self._update()
 
     def _update(self):
         chosen = self.selected_tracks()

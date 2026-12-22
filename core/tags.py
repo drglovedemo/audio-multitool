@@ -359,7 +359,7 @@ def strip_legacy_text(path: Path, gone=lambda field, text: True) -> bool:
     return bool(change)
 
 
-def _fits_id3(key: str, value: str) -> bool:
+def fits_id3(key: str, value: str) -> bool:
     """Whether ID3 can hold this old text (not a year like 'unknown', nor a genre it would read as a number code)."""
     if key == 'genre':
         return '; '.join(id3.TCON(encoding=3, text=[value]).genres) == value
@@ -972,7 +972,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
             current = {key: '' for key in FIELD_KEYS}
             _read_id3(audio.tags, current)
             folded = {key: value for key, value in read_legacy_text(path).items()
-                      if key not in changes and not current[key] and _fits_id3(key, value)}
+                      if key not in changes and not current[key] and fits_id3(key, value)}
             current.update(folded)
             strip_legacy_text(path, lambda key, text: key in changes or key is not None and text == current[key])
             changes = {**folded, **changes}
@@ -992,7 +992,7 @@ def write_tags(path, guard: OutputGuard, changes: dict | None = None, *, cover=K
                 current = {key: '' for key in FIELD_KEYS}
                 _read_id3(audio.tags, current)
                 changes = {**{key: value for key, value in _ape_fields(ape).items()
-                              if key not in changes and not current[key] and _fits_id3(key, value)}, **changes}
+                              if key not in changes and not current[key] and fits_id3(key, value)}, **changes}
         if kind == 'id3':
             if isinstance(audio, aac.AAC):
                 tags = _adts_id3(path)

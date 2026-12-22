@@ -89,6 +89,8 @@ def _library(window, temp):
     tab = window.tool_widgets['library']
     window.show_tool('library')
     tab.set_busy(False)
+    tab._left_behind = []                           # (library_recovery pretends some)
+    tab._show_left_behind()
     tab.can_close = lambda: True                    # the pretend edits must not ask "Close anyway?" at the end
     if len(tab.model.tracks) != len(SONGS):
         tab.model.remove(list(tab.model.tracks))
@@ -150,6 +152,14 @@ def library_saving(window, temp):
     _select(tab, [0, 1, 2, 3, 4, 5])
     tab.set_busy(True)
     tab.status.setText(texts.SAVING.format(count=6))
+
+
+def library_recovery(window, temp):
+    """The offer after a crash: 12 songs had unsaved edits, some with a new cover."""
+    tab = _library(window, temp)
+    tab._left_behind = [{'path': str(n), 'cover': 'new'} for n in range(12)]
+    tab._show_left_behind()
+    _select(tab, [7])
 
 
 # ---------- Convert ----------
@@ -324,6 +334,7 @@ SCENES = {
     'library-edits': library_edits,
     'library-one': library_one,
     'library-saving': library_saving,
+    'library-recovery': library_recovery,
     'convert-running': convert_running,
     'convert-done': convert_done,
     'bpm-key-results': bpm_key,

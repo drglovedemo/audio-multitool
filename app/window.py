@@ -470,6 +470,7 @@ class MainWindow(QMainWindow):
         self.tray = None
         self._started_hidden = False
         self._quitting = False
+        self._again = None                      # what was being done when a page asked to save first: see close_again
         self.ctx.settings.on_change(lambda key: self.update_tray() if key == tray.SETTING else None)
         self.update_tray()
         self.ctx.settings.on_change(lambda key: self.apply_status_bar() if key == settings.STATUS_BAR else None)
@@ -790,10 +791,15 @@ class MainWindow(QMainWindow):
         else:
             self.close()
 
-    def quit_app(self) -> bool:
+    def close_again(self):
+        """A page saved its edits after the close question: go on with what was asked, e.g. a restart, not just closing."""
+        (self._again or self.quit_app)()
+
+    def quit_app(self, again=None) -> bool:
         """Quit for real (the tray's Quit): the usual close checks still run, e.g. the question about running jobs.
         False: the owner chose to stay (a window hidden in the tray is never visible, so only this answer tells)."""
         self._quitting = True
+        self._again = again
         try:
             unsaved = [getattr(widget, 'has_unsaved', None) for widget in self.tool_widgets.values()]
             if self.jobs.active() or any(check() for check in unsaved if check is not None):
@@ -982,7 +988,7 @@ class MainWindow(QMainWindow):
             updates.finish_failed(str(error))
             self.show_updates()
             return False
-        if not self.quit_app():
+        if not self.quit_app(again=self.restart_for_update):
             updates.abort_finish(helper)
             return False
         self._quit_application()
@@ -1043,7 +1049,7 @@ class MainWindow(QMainWindow):
         """Restart now (a new language, v.8.4.0): close as Quit does (the usual questions still come, e.g. about running
         jobs), then stop taking files from new copies, start a new copy and end this one. If the window stays open
         after all, nothing happens."""
-        if not self.quit_app():
+        if not self.quit_app(again=self.restart_app):
             return False
         if self.listener is not None:
             self.listener.stop_listening()          # else the new copy would hand its start back to this one
@@ -1145,6 +1151,8 @@ class MainWindow(QMainWindow):
             event.ignore()
             self.hide()
             return
+        if not self._quitting:
+            self._again = None
         for widget in self.tool_widgets.values():
             check = getattr(widget, 'can_close', None)
             if check and not self._anyway(check, otherwise=True):

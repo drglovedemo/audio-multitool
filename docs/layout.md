@@ -106,7 +106,8 @@ audio-multitool/
 │   │                        __main__.py (not the Player), tests/
 │   ├── downloader/          + album_ui.py (Download as album popup), artwork_ui.py (SoundCloud artwork window),
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
-│   ├── library/             + export_ui.py (Apple/Spotify export popup), texts.py (every text of the tool; Spanish in
+│   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
+│   │                        recovery.py (unsaved edits kept in case of a crash), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── analyzer/            + dsp.py (tempo/key maths, numpy only), memory.py (results remembered on disk), mixbar.py (only songs that mix), texts.py (every text; Spanish in texts_es_mx.py)

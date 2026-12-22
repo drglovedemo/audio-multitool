@@ -61,8 +61,8 @@ SORT_BY_ALBUM = 'Sort by album'
 SORT_BY_ALBUM_TIP = ('Album artist, album, disc, then track number (or the number at the start '
                      'of the filename).')
 REORDER = 'Reorder'
-REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers '
-               'follow: each album is numbered 1, 2, 3… in the order shown.')
+REORDER_TIP = ('Drag rows (or press {key}+Up/Down) to change the order. Track numbers follow: the album of the songs '
+               'you move is numbered 1, 2, 3… in the order shown. Other albums and folders stay as they are.')
 COLUMNS_BUTTON = 'Columns…'
 COLUMNS_TIP = 'Show or hide columns (also: right-click the column titles). Every field stays in the editor below.'
 EMPTY_HINT = 'Add files or a folder — or drop them anywhere on this window.'
@@ -85,6 +85,26 @@ EXPLICIT_TIP = ('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Og
 EDITED_TIP = 'Edited, not saved yet'
 EDITED_NAME = ', edited, not saved'             # screen readers, after the field's name
 MULTIPLE_NAME = ', multiple values'
+NEXT_SONG_TIP = '{next} / {previous}: the same box of the next / previous song.'
+KEY_NEXT_SONG = 'Next song, same box (while editing)'       # these four: the list of shortcuts (F1)
+KEY_PREVIOUS_SONG = 'Previous song, same box (while editing)'
+KEY_MOVE_UP = 'Move the selected songs up (Reorder)'
+KEY_MOVE_DOWN = 'Move the selected songs down (Reorder)'
+LAST_SONG = 'This is the last song in the list.'
+FIRST_SONG = 'This is the first song in the list.'
+UNDO = 'Undo'
+UNDO_TIP = 'Undo the last edit that is not saved yet (typing in one box counts as one edit).'
+REDO = 'Redo'
+REDO_TIP = 'Do the edit again that was undone.'
+UNDONE = Plural('Undone: {what} on {count} song.', 'Undone: {what} on {count} songs.')      # {what}: "Genre"
+REDONE = Plural('Done again: {what} on {count} song.', 'Done again: {what} on {count} songs.')
+NOTHING_TO_UNDO = 'Nothing to undo: every edit is saved or already undone.'
+NOTHING_TO_REDO = 'Nothing to redo.'
+WHAT_NUMBERS = 'Track numbers'                  # {what} of UNDONE and REDONE, besides the fields' names
+WHAT_ORDER = 'Order'
+CLEAR_FIELD = 'Remove this field'
+CLEAR_FIELD_TIP = 'Remove this field from all the selected songs.'
+CLEAR_FIELD_MENU = Plural('Remove {field} from {count} song', 'Remove {field} from {count} songs')
 KEEP_INDIVIDUAL = 'Keep individual values'
 KEEP_INDIVIDUAL_TIP = 'Keep individual values: put back each track’s own value for this field.'
 
@@ -92,7 +112,7 @@ KEEP_INDIVIDUAL_TIP = 'Keep individual values: put back each track’s own value
 COVER = 'Cover'
 NO_TRACK_SELECTED = 'No track selected'
 SET_COVER = 'Set…'
-SET_COVER_TIP = 'Choose a JPEG or PNG for the selected tracks.'
+SET_COVER_TIP = 'Choose a picture for the selected tracks (JPEG and PNG go in as they are, others become JPEG).'
 REMOVE_COVER = 'Remove'
 REMOVE_COVER_TIP = 'Remove the cover from the selected tracks.'
 READING_COVER = 'Reading the cover…'
@@ -100,6 +120,9 @@ COVER_REMOVED_CAPTION = 'Cover will be removed'
 COVER_NEW_CAPTION = 'New cover (unsaved)'
 COVER_EMBEDDED_CAPTION = 'Embedded cover'
 NO_COVER = 'No cover'
+COVERS_REMOVED = Plural('Cover taken off {count} song. Save (or export) to apply it.',
+                        'Covers taken off {count} songs. Save (or export) to apply it.')
+NO_COVER_TO_REMOVE = 'There is no cover to remove.'
 PREVIEW_UNAVAILABLE = 'Preview unavailable'     # the caption
 PREVIEW_UNAVAILABLE_BOX = 'Preview\nunavailable'   # inside the picture's frame, on two lines
 FIRST_TRACK = 'First selected track: {caption}'
@@ -122,6 +145,9 @@ CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
 SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
+KEEP_FOLDERS = 'Keep folders in Tagged'
+KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the folders inside it, so albums stay apart. '
+                    'Off: they all go directly into Tagged. Songs saved before stay where they are.')
 SAVE_ORIGINAL = 'Save to original'
 SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
                      'Asks first; the old versions go to the Recycle Bin (Trash on a Mac).')
@@ -157,16 +183,27 @@ REMOVE_TITLE = 'Remove from list'
 REMOVE_CONFIRM = Plural('{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.',
                         '{count} of these have unsaved changes. Remove them anyway? Files on disk are not deleted.')
 CLEAR_TITLE = 'Clear list'
-CLEAR_CONFIRM = ('Discard unsaved tag and cover changes and clear the list? '
+CLEAR_CONFIRM = ('Some songs have unsaved tag or cover changes. Save them before clearing the list? '
                  'Files on disk are not deleted.')
+CLEAR_ANYWAY = 'Clear without saving'
 CLEARED = 'Cleared the list. No files were deleted.'
 REORDER_ON = ('Reorder mode: drag the selected rows, or press {key}+Up/Down. '
               'Tracks move inside their folder. Track numbers follow.')
 REORDER_OFF = 'Reorder mode off.'
+MOVED = Plural('Moved {count} song.', 'Moved {count} songs.')
+NUMBERS_CHANGED = Plural('{count} track number changed. Save to write it.',
+                         '{count} track numbers changed. Save to write them.')
+NUMBERS_SAME = 'No track numbers changed.'
 CANNOT_MOVE = ('Tracks can only be moved inside their own folder (or among the tracks '
                'that were added one by one).')
 
 # ----- editing -----
+BAD_NUMBER = '{field} must look like 3 or 3/12. It cannot be saved like this.'
+NUMBER_TOO_LARGE = '{field} can be {most} at most in this kind of file.'
+BAD_GENRE = 'Write the genre in words: players read “{value}” as the code of another genre, so it cannot be saved.'
+BAD_YEAR = '{field} must look like 2024 or 2024-05-31. It cannot be saved like this.'
+FIELD_REMOVED = Plural('{field} will be removed from {count} song when you save.',
+                       '{field} will be removed from {count} songs when you save.')
 NUMBERED = Plural('Numbered {count} track. Save to write it.', 'Numbered {count} tracks. Save to write them.')
 CLEAR_META_TITLE = 'Clear all metadata'
 _CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '
@@ -176,8 +213,17 @@ CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected track?' + 
 CLEAR_META_QUEUED = Plural('Metadata removal queued for {count} track. Click Save to apply.',
                            'Metadata removal queued for {count} tracks. Click Save to apply.')
 CHOOSE_COVER_ART = 'Choose cover art'
-COVER_FILTER = 'Images (*.jpg *.jpeg *.png)'
 COVER_ART_TITLE = 'Cover art'
+JOB_COVER = 'Prepare a cover'
+PREPARING_COVER = 'Preparing the cover…'
+COVER_NOT_CHANGED = 'The cover was not changed.'
+LARGE_COVER_TITLE = 'Large picture'
+LARGE_COVER = Plural('This picture is {size} ({width} × {height} pixels), and it is stored inside the song.\n\nMake it '
+                     'smaller first (at most {side} × {side}, still sharp on any screen)?',
+                     'This picture is {size} ({width} × {height} pixels), and it is stored inside each of the {count} '
+                     'songs.\n\nMake it smaller first (at most {side} × {side}, still sharp on any screen)?')
+MAKE_SMALLER = 'Make it smaller'
+USE_AS_IT_IS = 'Use it as it is'
 COVER_QUEUED = Plural('Cover queued for {count} track. Save (or export) to use it.',
                       'Cover queued for {count} tracks. Save (or export) to use it.')
 
@@ -259,8 +305,30 @@ SEND_SAVED = 'Send saved files'
 SENT_TO_CONVERT = Plural('Files sent to Convert as they are on disk: {total}. {count} unsaved edit not included.',
                          'Files sent to Convert as they are on disk: {total}. {count} unsaved edits not included.')
 UNSAVED_CHANGES_TITLE = 'Unsaved changes'
-CLOSE_CONFIRM = Plural('{count} file in Library & Tags has unsaved changes. Close anyway?',
-                       '{count} files in Library & Tags have unsaved changes. Close anyway?')
+CLOSE_CONFIRM = Plural('{count} song in Library & Tags has unsaved changes. Save them before closing?\n\nSaving puts a '
+                       'tagged copy in the Tagged folder; your own file stays as it is.',
+                       '{count} songs in Library & Tags have unsaved changes. Save them before closing?\n\nSaving puts '
+                       'tagged copies in the Tagged folder; your own files stay as they are.')
+CLOSE_ANYWAY = 'Close without saving'
+LEFT_BEHIND = Plural('{count} song had unsaved edits when the app closed unexpectedly.',
+                     '{count} songs had unsaved edits when the app closed unexpectedly.')
+LEFT_BEHIND_COVERS = 'New cover pictures were not kept.'
+BRING_BACK = 'Bring them back'
+BRING_BACK_TIP = 'Add these songs to the list again with their edits, still unsaved.'
+FORGET_EDITS = 'Forget them'
+FORGET_EDITS_TIP = 'Drop these edits. The songs themselves stay as they are.'
+FORGET_EDITS_TITLE = 'Forget the unsaved edits'
+FORGET_EDITS_CONFIRM = Plural('Forget the edits of {count} song? They cannot be brought back afterwards. The file on disk '
+                              'stays as it is.',
+                              'Forget the edits of {count} songs? They cannot be brought back afterwards. The files on '
+                              'disk stay as they are.')
+JOB_BRING_BACK = 'Bring back unsaved edits'
+WHAT_BROUGHT_BACK = 'Edits brought back'
+BROUGHT_BACK = Plural('Brought back the edits of {count} song. They are not saved yet.',
+                      'Brought back the edits of {count} songs. They are not saved yet.')
+NOT_BROUGHT_BACK = Plural('{count} song was left out: its file changed or is gone.',
+                          '{count} songs were left out: their files changed or are gone.')
+EDITS_NOT_KEPT = 'Library: the unsaved edits could not be written to the recovery file: {reason}'
 
 # ----- the Export for Apple Music / Spotify window -----
 EXPORT_WINDOW_TITLE = 'Export for {target}'

@@ -44,7 +44,12 @@ def test_the_list_goes_page_by_page(window):
     assert everywhere['Library & Tags'] == shortcut_text('Ctrl+2') and everywhere['Settings'] == shortcut_text('Ctrl+6')
     assert everywhere['Activity'] == shortcut_text('Ctrl+J') and everywhere[texts.SHORTCUTS] == 'F1'
     assert found['Library & Tags'] == {'Add files…': shortcut_text('Ctrl+O'), 'Remove from list': shortcut_text('Delete'),
-                                       'Save all changes': shortcut_text('Ctrl+S')}
+                                       'Save all changes': shortcut_text('Ctrl+S'), 'Undo': shortcut_text('Ctrl+Z'),
+                                       'Redo': f"{shortcut_text('Ctrl+Y')} / {shortcut_text('Ctrl+Shift+Z')}",
+                                       'Next song, same box (while editing)': shortcut_text('Ctrl+Down'),
+                                       'Previous song, same box (while editing)': shortcut_text('Ctrl+Up'),
+                                       'Move the selected songs up (Reorder)': shortcut_text('Alt+Up'),
+                                       'Move the selected songs down (Reorder)': shortcut_text('Alt+Down')}
     # keys that do the same share one row
     assert found['Player']['Play the selected song'] == f"{shortcut_text('Return')} / {shortcut_text('Enter')}"
     assert found['Player']['Back 5 seconds'] == shortcut_text('Left')

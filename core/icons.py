@@ -14,7 +14,8 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from .lucide import LUCIDE
 
 # Icons made of open lines: filling them would draw odd shapes (Tag desk fills its coloured icons, core/skins/tagger.py)
-OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'refresh', 'activity', 'close', 'remove',
+OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'redo', 'revert', 'refresh', 'activity',
+               'close', 'remove',
                'plus', 'shuffle', 'repeat', 'repeat_one', 'chevron_down', 'chevron_right', 'chevron_up', 'list_view',
                'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external'}
 STROKE = 1.75           # one stroke width for every icon (Lucide draws 2 on a 24 grid; 1.75 suits 16-18 px)
