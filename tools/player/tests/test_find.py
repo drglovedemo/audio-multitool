@@ -1,4 +1,4 @@
-"""The Find box of the Player's list (v.8.10.0)."""
+"""The search bar above the Player's list (v.8.10.0 as a box on Ctrl+F; always there since v.8.11.0)."""
 from __future__ import annotations
 
 import time
@@ -33,6 +33,27 @@ def test_accents_and_capitals_do_not_matter(text, typed):
     assert logic.folded(typed) in logic.folded(text)
 
 
+def test_the_bar_is_there_above_the_list_and_gives_way_to_the_big_view(tab):    # noqa: F811
+    assert tab.finder.isVisibleTo(tab) and not tab.finder.clear_button.isVisibleTo(tab.finder)
+    tab.resize(1000, 760)
+    tab.show()
+    tab.layout().activate()
+    assert tab.eq_panel.geometry().bottom() < tab.finder.y() and tab.finder.geometry().bottom() < tab.table.y()
+    assert tab.finder.width() == tab.table.width()
+    tab.set_big_view(True)
+    assert not tab.finder.isVisibleTo(tab)
+    tab.set_big_view(False)
+    assert tab.finder.isVisibleTo(tab)
+
+
+def test_what_was_typed_is_shown_as_plain_words(tab):    # noqa: F811
+    find(tab, '<b>x</b>' + 'y' * 200)
+    said = tab.finder.no_match.text()
+    assert '<b>x</b>' in said and len(said) < 120 and tab.finder.no_match.textFormat() == Qt.TextFormat.PlainText
+    tab.clear_list()                                            # an empty list says how to add songs, nothing else
+    assert not tab.finder.no_match.isVisibleTo(tab.table)
+
+
 def test_every_word_must_be_found_somewhere_in_the_song():
     track = PlayerTrack(Path('/music/07 kerala.flac'), 'Kerala', 'Bonobo', 'Migration')
     for typed, there in (('bono ker', True), ('migration 07', True), ('flac', True), ('kerala khruangbin', False),
@@ -45,16 +66,19 @@ def test_finding_hides_rows_and_never_touches_the_queue(tab):    # noqa: F811
     tab._folder_rows[0].setExpanded(False)                      # Root was closed by the person
     before, upcoming, log = tab.queue.tracks, tab.queue.upcoming(), list(tab.log)
     find(tab, '3.mp3')
-    assert shown(tab) == '3' and tab.status.text() == '1 of 8 songs'
+    assert shown(tab) == '3' and tab.finder.count.text() == '1 of 8 songs'
+    assert not tab.finder.no_match.isVisibleTo(tab.table) and tab.finder.clear_button.isVisibleTo(tab.finder)
     visible = [g.folder.name for g in tab._folder_rows if not g.isHidden()]
     assert visible == [tab._folder_rows[0].folder.name, 'Artist', 'Other'] and tab._folder_rows[0].isExpanded()
     find(tab, 'nothing like this')
-    assert shown(tab) == '' and tab.status.text() == 'No song in the list matches “nothing like this”.'
+    assert shown(tab) == '' and tab.finder.count.text() == '0 of 8 songs' and tab.finder.no_match.isVisibleTo(tab.table)
+    assert tab.finder.no_match.text() == 'No song in the list matches “nothing like this”.'
     assert tab.queue.tracks == before and tab.queue.upcoming() is upcoming and tab.log == log
-    tab.finder.close_box()
+    tab.finder.clear_button.click()
     assert shown(tab) == '123x4567' and not any(g.isHidden() for g in tab._folder_rows)
     assert not tab._folder_rows[0].isExpanded() and tab._folder_rows[1].isExpanded()     # as they were
-    assert tab.status.text() == '' and tab.finder.isHidden()
+    assert tab.finder.count.text() == '' and not tab.finder.no_match.isVisibleTo(tab.table)
+    assert tab.finder.isVisibleTo(tab) and not tab.finder.clear_button.isVisibleTo(tab.finder)
 
 
 def test_hidden_songs_are_never_removed_moved_or_sent(tab, monkeypatch, tmp_path):    # noqa: F811
@@ -74,7 +98,7 @@ def test_hidden_songs_are_never_removed_moved_or_sent(tab, monkeypatch, tmp_path
     assert order(tab) == '123x4567' and shown(tab) == '5'
     tab.table.selectAll()
     assert selected(tab) == '5'
-    tab.finder.close_box()
+    tab.finder.clear()
     assert selected(tab) == '5'
 
 
@@ -102,7 +126,7 @@ def test_the_keys(qtbot, tab):    # noqa: F811
     qtbot.waitUntil(tab.isActiveWindow, timeout=5000)
     qtbot.keyClick(tab, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     box = tab.finder.box
-    assert box.hasFocus() and not tab.big_view and tab.finder.isVisible()
+    assert box.hasFocus() and not tab.big_view and tab.finder.isVisible() and tab.finder.property('typing')
     qtbot.keyClicks(box, 'mp3 6')
     assert shown(tab) == '6' and tab.log == []                  # the space was typed, it did not play
     qtbot.keyClick(box, Qt.Key.Key_Return)
@@ -110,10 +134,16 @@ def test_the_keys(qtbot, tab):    # noqa: F811
     qtbot.keyClick(box, Qt.Key.Key_Down)
     assert tab.table.hasFocus() and selected(tab) == '6'
     qtbot.keyClick(tab.table, Qt.Key.Key_Escape)
-    assert not tab.finder.isVisible() and tab.table.hasFocus() and shown(tab) == '123x4567' and selected(tab) == '6'
+    assert box.text() == '' and tab.table.hasFocus() and shown(tab) == '123x4567' and selected(tab) == '6'
+    assert not tab.finder.property('typing')
     qtbot.keyClick(tab, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyClicks(box, '6')
     qtbot.keyClick(box, Qt.Key.Key_Escape)
-    assert not tab.finder.isVisible() and tab.table.hasFocus()
+    assert box.text() == '' and box.hasFocus() and shown(tab) == '123x4567'     # emptied, ready for other words
+    qtbot.keyClick(box, Qt.Key.Key_Escape)
+    assert tab.table.hasFocus()                                 # an empty bar: on to the list
+    qtbot.mouseClick(tab.finder, Qt.MouseButton.LeftButton, pos=tab.finder.glass.geometry().center())
+    assert box.hasFocus()                                       # the whole bar is the box
 
 
 def test_finding_in_a_long_list_is_quick(make_tab):    # noqa: F811
@@ -134,7 +164,7 @@ def test_finding_in_a_long_list_is_quick(make_tab):    # noqa: F811
 
 @pytest.mark.parametrize('in_language', ['en', 'es-MX'], indirect=True)
 @pytest.mark.parametrize('scale', [1.0, 1.3])
-def test_the_box_never_makes_the_page_wider(qtbot, qapp, in_language, make_tab, scale):    # noqa: F811
+def test_the_bar_never_makes_the_page_wider(qtbot, qapp, in_language, make_tab, scale):    # noqa: F811
     from core import theme
     old = qapp.styleSheet()
     qapp.setStyleSheet(theme.scale_points(theme.build_qss(theme.PALETTE), scale))
@@ -144,11 +174,15 @@ def test_the_box_never_makes_the_page_wider(qtbot, qapp, in_language, make_tab, 
         tab.resize(750, 560)                                    # the smallest window less the sidebar
         tab.show()
         qtbot.wait(20)
-        plain = tab.scroll.widget().minimumSizeHint().width()
+        tab.finder.hide()
+        qtbot.wait(20)
+        plain = tab.scroll.widget().minimumSizeHint().width()      # as wide as the rest of the page needs
+        tab.finder.show()
         tab.finder.open()
         tab.finder.box.setText('a')
         qtbot.wait(20)
-        assert tab.scroll.widget().minimumSizeHint().width() == plain      # it goes under the buttons when it must
-        assert tab.finder.geometry().right() < tab.add_row.width() and tab.finder.geometry().bottom() < tab.add_row.height()
+        assert tab.scroll.widget().minimumSizeHint().width() == plain
+        assert tab.finder.width() == tab.table.width()
+        assert tab.finder.box.width() > 150 and tab.finder.count.width() >= tab.finder.count.sizeHint().width()
     finally:
         qapp.setStyleSheet(old)

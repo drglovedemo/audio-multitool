@@ -191,6 +191,13 @@ SEEK_TRACK, SEEK_TRACK_HOVER = 2, 4     # the seek line's thickness, and under t
 SEEK_HANDLE = 8                 # its handle's width (shown on hover and focus)
 VOLUME_HANDLE = 4               # the volume line's handle width
 HANDLE_OVERHANG = 4             # how far a handle stands above and below its line
+SEARCH_HEIGHT = 34              # the search bar above the list: a pill (its corners are half its height, in every skin)
+SEARCH_PAD, SEARCH_PAD_END = 11, 4      # the room before its magnifying glass and after its clear button
+SEARCH_CLEAR = 24               # the round clear button
+LIST_COVER, LIST_COVER_RADIUS = 24, 7   # a song's small cover in the list (rounded in every skin); lower rows: smaller
+LIST_COVER_ROOM = 4             # at least this much of the row's height stays free around it
+LIST_COVER_GAP = 5              # between it and the title (more than Qt's own 3)
+COVER_VEIL, ON_COVER = '#99000000', '#ffffff'   # the playing song's cover is darkened, its level marks white on it
 STEPPER_BUTTON = 28             # the round - and + buttons of a number box (core/stepper.py)
 TIP_PAD_V, TIP_PAD_H = 5, 8     # a tooltip's padding, up and down, left and right
 

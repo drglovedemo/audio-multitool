@@ -14,8 +14,8 @@ import threading
 from collections import deque
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage, QImageReader
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage
 from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
                                QSlider, QVBoxLayout, QWidget)
 
@@ -35,6 +35,7 @@ from . import mini_texts as T
 from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
+from .covers import Thumbs, decode_cover
 from .eq_ui import EqPanel, name_dialog
 from .find import KEYS as FIND_KEYS, FindBox
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
@@ -50,7 +51,8 @@ COVER_SIZE = 96
 LONG_STATUS = 80                    # characters: a longer message is also in the status line's tooltip
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
-LIST_MIN_HEIGHT = 170                # px: about five songs and the header
+LIST_MIN_HEIGHT = 170                # px: about five songs and the header, while the equalizer's sliders are open
+LIST_LOW_HEIGHT = 124                # px: about three songs: with the sliders closed the smallest window needs no scrolling
 MUTE_KEYS = 'Meta+M' if system.IS_MAC else 'Ctrl+M'     # ⌃M on a Mac, where ⌘M is for minimizing windows
 BIG_VIEW_KEYS = 'Ctrl+B'            # ⌘B on a Mac: the big "now playing" view and back
 MINI_KEYS = 'Ctrl+Shift+M'          # ⇧⌘M on a Mac (as Apple Music's "Switch to MiniPlayer"): the mini player
@@ -80,32 +82,6 @@ def cover_limit() -> int:
     sides = [round(min(screen.geometry().width(), screen.geometry().height()) * screen.devicePixelRatio())
              for screen in QGuiApplication.screens()]
     return max([COVER_LIMIT] + sides)
-
-
-def decode_cover(data: bytes | None, limit: int) -> QImage:
-    """The cover's bytes as a picture no bigger than ``limit`` on its longer side, in the format the screen draws
-    without converting. Runs on the cover thread (v.8.6.1): decoding a 3000 px cover took 50-150 ms on the window's
-    thread. ``QImageReader.read`` lets the sound thread run meanwhile (``QImage.fromData`` holds Python's lock all
-    along, which would stall it just the same) and decodes a JPEG straight at the smaller size, about 3x faster.
-    QImage may be made off the window's thread; QPixmap may not."""
-    if not data:
-        return QImage()
-    buffer = QBuffer()
-    buffer.setData(QByteArray(data))
-    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
-    reader = QImageReader(buffer)
-    reader.setQuality(100)                  # the careful way of decoding at a smaller size
-    size = reader.size()
-    if size.isValid() and max(size.width(), size.height()) > limit:
-        reader.setScaledSize(size.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio))
-    image = reader.read()
-    if image.isNull():
-        return QImage()
-    if max(image.width(), image.height()) > limit:      # a format that did not say its size beforehand
-        image = image.scaled(limit, limit, Qt.AspectRatioMode.KeepAspectRatio,
-                             Qt.TransformationMode.SmoothTransformation)
-    wanted = QImage.Format.Format_ARGB32_Premultiplied if image.hasAlphaChannel() else QImage.Format.Format_RGB32
-    return image if image.format() == wanted else image.convertToFormat(wanted)
 
 
 class PlayerTab(QWidget):
@@ -172,6 +148,7 @@ class PlayerTab(QWidget):
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = _Content()
         self.scroll.setWidget(content)
+        self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self, self._drop_scroll_bar))
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
@@ -335,10 +312,12 @@ class PlayerTab(QWidget):
         self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: 80},
                                identity=(TITLE,), weights={TITLE: 2, ARTIST: 1, ALBUM: 1}, right=(LENGTH,), fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
-        self.table.setMinimumHeight(LIST_MIN_HEIGHT)  # below this the page scrolls instead (UX-11)
+        self.eq_panel.toggle_button.clicked.connect(self._keep_list_room)
+        self._keep_list_room()
         self.table.setIconSize(QSize(14, 14))
+        self.thumbs = Thumbs(self.table)             # the small covers beside the titles
         self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
-        self.table.setItemDelegateForColumn(TITLE, LevelDelegate(self.table, self.levels))
+        self.table.setItemDelegateForColumn(TITLE, LevelDelegate(self.table, self.levels, self.thumbs))
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
             add_shortcut(self.table, keys, self._play_current, what=texts.PLAY_SELECTED).setContext(
@@ -346,9 +325,9 @@ class PlayerTab(QWidget):
         self.table.itemExpanded.connect(self._folder_toggled)
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyState(self.table, texts.EMPTY_HINT, 'player')
-        layout.addWidget(self.table, 1)
         self.finder = FindBox(self)
-        top.addWidget(self.finder)
+        layout.addWidget(self.finder)
+        layout.addWidget(self.table, 1)
         add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
         self.list_menu = ListMenu(self)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -393,8 +372,22 @@ class PlayerTab(QWidget):
         self.setStyleSheet(look.page_sheet())
         for widget in (self.previous_button, self.next_button):
             widget.setIcon(icon(widget.property('icon_name'), theme.DIM, look.ICON))
+        self.finder.retheme()
         self._update_buttons()
         self._mark_all()
+
+    def _drop_scroll_bar(self):
+        """Take the page's scroll bar away when everything fits without it. Qt keeps it if the page is too tall only
+        because the bar's own width makes a row of buttons wrap (v.8.11.0: seen after closing the equalizer's sliders)."""
+        room, off = self.scroll.maximumViewportSize(), Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        if (self.scroll.verticalScrollBar().maximum() > 0
+                and self.scroll.widget().heightForWidth(room.width()) <= room.height()):
+            self.scroll.setVerticalScrollBarPolicy(off)
+            self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+    def _keep_list_room(self):
+        """The least height of the list; below it the page scrolls instead (UX-11)."""
+        self.table.setMinimumHeight(LIST_MIN_HEIGHT if self.eq_panel.sliders_shown else LIST_LOW_HEIGHT)
 
     def _icon_button(self, name, text, slot):
         """A transport key: a 32 px quiet square with a Lucide icon (tile: .tk)."""
@@ -429,8 +422,6 @@ class PlayerTab(QWidget):
     def _fill_more_menu(self):
         menu, undos = self.more_menu, self.list_menu.undos
         menu.clear()
-        find = menu.addAction(f'{texts.FIND}\t{shortcut_text(FIND_KEYS)}')
-        find.triggered.connect(lambda: self.finder.open())
         save = menu.addAction(texts.SAVE_LIST)
         save.setEnabled(bool(len(self.queue)))
         save.triggered.connect(lambda: self.ask_playlist_name())
@@ -1397,12 +1388,12 @@ class PlayerTab(QWidget):
 
     def _apply_view(self, animate: bool = True):
         big = self.big_view
-        for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.table):
+        for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.finder, self.table):
             widget.setVisible(not big)
         self.big_panel.setVisible(big)
         if animate:                                 # what just appeared fades in (V5.2); the rest is already there
             for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.output_button,
-                                                          self.table)):
+                                                          self.finder, self.table)):
                 motion.fade_in(widget, duration=motion.NORMAL)
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
@@ -1547,6 +1538,7 @@ class PlayerTab(QWidget):
         self._save_volume()
         self._save_eq()
         self.last_list.close()
+        self.thumbs.stop()
         self.sleep.close()
         if self.media_keys is not None:
             self.media_keys.close()

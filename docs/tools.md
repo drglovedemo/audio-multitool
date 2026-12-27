@@ -808,12 +808,12 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   up (start-up rule).
 
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
-both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs) instead of shrinking to its header.
-Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯** (and the Find box while it is open);
+both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs; `LIST_LOW_HEIGHT`, 124 px, while the sliders are closed) instead of shrinking to its header.
+Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯**;
 *now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
-next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the song tree (`COLUMNS`: Title,
-Artist, Album, Length). The playing song is bold with three amber level marks beside its title (v.8.2.0,
-`levels.py`: `LevelDelegate` draws them in the title cell's icon room, `LevelClock` moves them while playing and the
+next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the equalizer row; the search bar (`find.py`); the song tree (`COLUMNS`: Title,
+Artist, Album, Length). The playing song is bold with three level marks on its small cover (v.8.2.0,
+`levels.py`: `LevelDelegate` draws them, `LevelClock` moves them while playing and the
 list shows, with motion on; still otherwise); its folder row shows the play mark. A song that failed is red with
 the reason as a tooltip. The page ends with a status line. Play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
@@ -895,12 +895,19 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
   one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
   needed every day.
-- **Find (v.8.10.0; `find.py`, `FindBox`):** **Ctrl+F** or ⋯ shows a box on the add row (Esc or ✕ closes it; Enter plays the
-  first match, Down goes to the songs). Every word must be in the title, artist, album or file name (`PlayerTrack.find_text`,
-  `logic.folded`: no accents, capitals, or curly quotes). It only hides rows, never the queue: `apply()` runs again after rows
-  are added, taken or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
+- **Search (v.8.10.0, always shown since v.8.11.0; `find.py`, `FindBox`):** a pill-shaped bar between the equalizer and the
+  list, hidden only in the big view; **Ctrl+F** goes to it (Esc or ✕ empties it, Esc in an empty bar goes to the list; Enter
+  plays the first match, Down goes to the songs). Every word must be in the title, artist, album or file name
+  (`PlayerTrack.find_text`, `logic.folded`: no accents, capitals, or curly quotes). The bar shows "3 of 9 songs"; `NoMatch`
+  says in the list when there is none. It only hides rows, never the queue: `apply()` runs again after rows are added, taken
+  or redrawn; folders with a match open and go back afterwards (`_open_folders` is not touched meanwhile);
   `selected_tracks()` leaves hidden songs out, so Remove on a folder row takes only what is shown; moving is off while
-  finding. ~70-150 ms per letter at 5,000 songs, the first one ~250 ms.
+  finding. ~25-50 ms per letter at 5,000 songs on a fast PC.
+- **Small covers (v.8.11.0; `covers.py`, `Thumbs`):** `LevelDelegate` draws a 24 px rounded cover before each title (20 px in
+  the skins with low rows) and asks `Thumbs.get` for it while drawing, so only songs on screen are read: one thread, the last
+  asked first, at most `WAITING` waiting; the thread ends when nothing is left. The last `KEPT` stay in memory, none on disk.
+  No cover, or one that cannot be read: a quiet rounded square with a note. The playing song's cover is darkened under white
+  marks. A cover changed in the file afterwards shows once the song is added again or the app restarts.
 - **Playlist files (v.8.10.0; `core/playlist.py`):** `logic.load_many` takes `.m3u8` / `.m3u` like files (Add files, drop, Open
   with), in their order, a repeated song twice; what is missing or a web address is counted in the "Not added" note. A
   playlist inside an added folder is left alone (its songs are there already). ⋯ → *Save the list as a playlist…* asks for a

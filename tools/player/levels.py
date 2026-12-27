@@ -7,9 +7,9 @@
 - ``LevelClock``: counts the seconds of playing the marks have shown. Its timer runs only while a song plays, the list
   is on screen (not on another page, in the big view or with the window minimized) and motion is on (``core.motion``);
   with Reduce Motion or the Animations setting off the marks stand still. Each frame redraws only the one cell.
-- ``LevelDelegate``: draws the marks in the title cell's icon room of the playing song (the cell whose ``LEVEL_ROLE`` is
-  set). That song's icon is a still picture of the marks (``still_icon``), so its room is kept and anything else that
-  draws the icon shows the marks too.
+- ``LevelDelegate``: draws each song's small cover before its title (v.8.11.0, ``covers``), and the marks on the cover of
+  the playing song (the cell whose ``LEVEL_ROLE`` is set). That song's icon is a still picture of the marks
+  (``still_icon``), so anything else that draws the icon shows them too.
 
 A looping movement is the one exception to "never looping" in ``core.motion``: it shows that sound is playing, as the
 mock-up asks, and stops whenever the song does.
@@ -19,12 +19,15 @@ from __future__ import annotations
 import math
 import time
 
-from PySide6.QtCore import QEvent, QObject, QRectF, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from core import motion, theme
-from core.widgets import CELL_PAD, RowDelegate, row_line
+from core.foldertree import SongItem
+from core.widgets import CELL_PAD, RowDelegate
+
+from . import covers
 
 PERIOD = 0.9                    # s: one rise (or fall)
 OFFSETS = (0.0, 0.3, 0.6)       # s: how far each bar is ahead
@@ -156,24 +159,41 @@ class LevelClock(QObject):
 
 
 class LevelDelegate(RowDelegate):
-    """The title cells of the Player's list: as always, plus the moving marks for the playing song."""
+    """The title cells of the Player's list: a song's small cover (``covers``, v.8.11.0) before its title, and the moving
+    marks on the playing song's. Folder rows are as always."""
 
-    def __init__(self, view, clock: LevelClock):
+    def __init__(self, view, clock: LevelClock, thumbs):
         super().__init__(view)
+        self.view = view
         self.clock = clock
+        self.thumbs = thumbs
+
+    def cover_side(self) -> int:
+        """The cover's size in px: smaller in the lower rows of some skins."""
+        return min(theme.LIST_COVER, self.row_height - theme.skin().row_trim - theme.LIST_COVER_ROOM)
+
+    def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
+        """A song's icon is an empty one that keeps its cover's room."""
+        super().initStyleOption(option, index)
+        if isinstance(self.view.itemFromIndex(index), SongItem):
+            side = self.cover_side()
+            option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
+            option.icon = _blank_icon()
+            option.decorationSize = QSize(side + theme.LIST_COVER_GAP, side)
 
     def paint(self, painter, option, index):
-        if not index.data(LEVEL_ROLE):
-            super().paint(painter, option, index)
+        super().paint(painter, option, index)
+        song = self.view.itemFromIndex(index)
+        if not isinstance(song, SongItem):
             return
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
-        opt.icon = _blank_icon()
-        widget = option.widget
-        style = widget.style() if widget else QApplication.style()
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget)
+        style = option.widget.style() if option.widget else QApplication.style()
         opt.rect = option.rect.adjusted(CELL_PAD, 0, -CELL_PAD, 0)      # where core.style draws a list cell's words
-        room = QRectF(style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, widget))
-        paint_marks(painter, room, heights(self.clock.seconds), theme.PALETTE['playing'])
-        row_line(painter, option.rect)
-
+        room = style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, option.widget)
+        side, playing = self.cover_side(), bool(index.data(LEVEL_ROLE))
+        square = QRectF(room.left(), option.rect.top() + (option.rect.height() - side) // 2, side, side)
+        cover = self.thumbs.get(song.payload, side, painter.device().devicePixelRatioF())
+        colour = covers.draw(painter, square, cover, playing)
+        if playing:
+            paint_marks(painter, square, heights(self.clock.seconds), colour)
