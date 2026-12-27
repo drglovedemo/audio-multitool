@@ -222,6 +222,28 @@ def test_the_equalizer_row_and_sliders_fit_the_smallest_window(qtbot, make_tab):
     assert tab.scroll.verticalScrollBar().maximum() == 0 and tab.table.height() >= ui.LIST_LOW_HEIGHT
 
 
+def test_the_scroll_bar_goes_when_the_sliders_close_at_any_width(qtbot, make_tab):     # noqa: F811
+    """GitHub's Mac run (v.8.11.0): at some widths the scroll bar itself made a row of buttons wrap, so the page stayed
+    too tall and the bar stayed too, although everything fits without it."""
+    tab = make_tab()
+    tab.show()
+    qtbot.waitExposed(tab)
+    fitted = 0
+    for width in range(660, 780, 10):
+        tab.resize(width, 900)
+        qtbot.wait(5)
+        tab.resize(width, tab.scroll.widget().heightForWidth(tab.scroll.widget().width()))
+        qtbot.wait(20)
+        if tab.scroll.verticalScrollBar().maximum():
+            continue
+        fitted += 1
+        tab.eq_panel.toggle_button.click()
+        qtbot.waitUntil(lambda: tab.scroll.verticalScrollBar().maximum() > 0, timeout=3000)
+        tab.eq_panel.toggle_button.click()
+        qtbot.waitUntil(lambda: tab.scroll.verticalScrollBar().maximum() == 0, timeout=3000)
+    assert fitted >= 6
+
+
 # ----- V5.0: 3 to 20 bands at typed frequencies, and the limiter -----
 
 def type_in(qtbot, box, text):

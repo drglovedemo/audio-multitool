@@ -148,6 +148,7 @@ class PlayerTab(QWidget):
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = _Content()
         self.scroll.setWidget(content)
+        self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self, self._drop_scroll_bar))
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
@@ -374,6 +375,15 @@ class PlayerTab(QWidget):
         self.finder.retheme()
         self._update_buttons()
         self._mark_all()
+
+    def _drop_scroll_bar(self):
+        """Take the page's scroll bar away when everything fits without it. Qt keeps it if the page is too tall only
+        because the bar's own width makes a row of buttons wrap (v.8.11.0: seen after closing the equalizer's sliders)."""
+        room, off = self.scroll.maximumViewportSize(), Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        if (self.scroll.verticalScrollBar().maximum() > 0
+                and self.scroll.widget().heightForWidth(room.width()) <= room.height()):
+            self.scroll.setVerticalScrollBarPolicy(off)
+            self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
     def _keep_list_room(self):
         """The least height of the list; below it the page scrolls instead (UX-11)."""

@@ -21,6 +21,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **Small covers beside the titles**, with rounded corners. They are read as you scroll, so a big music folder opens as
   fast as before. A song without a cover shows a quiet square with a note; the playing song's bars move on its cover.
 - In the smallest window the list may now shrink to about three songs, so the page still fits without scrolling.
+- **Fixed:** after closing the equalizer's sliders, the page could keep a scroll bar although everything fitted.
 
 ## v.8.10.0 — 22 December 2026
 
