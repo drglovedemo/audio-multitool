@@ -23,7 +23,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
   gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
-- **App icon (v.8.11.1):** a white waveform and a grey dot on a black rounded square (`theme.LOGO_*`, in every skin); three
+- **App icon (v.8.11.1):** a white waveform and a grey dot on a black rounded square (`theme.LOGO`; while the app runs, `Skin.logo`, `docs/skins.md`); three
   thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
   `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,
   as macOS expects) in the Dock and the `.icns`. Reason: one simple metaphor (a waveform), flat

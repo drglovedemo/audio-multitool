@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.12.0 — 27 December 2026
+
+- **The logo takes the colours of your skin**: in the window, the sidebar, the tray and the taskbar or Dock, as soon as
+  you choose a skin. Each of the six has its own. Shortcuts and the program file keep the black and white logo.
+
 ## v.8.11.1 — 27 December 2026
 
 - **New logo:** a white waveform with a grey dot on black, in the window, taskbar, tray, Dock and shortcuts.

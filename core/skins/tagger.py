@@ -81,4 +81,5 @@ QFrame#NowPlayingDock {{ background: {p['panel']}; border: 1px solid {p['border'
 SKIN = Skin(key='tagger', light=LIGHT, dark=DARK, ui='Selawik', display='Selawik', mono='Selawik',
             font_files=('Selawik-400.ttf', 'Selawik-600.ttf'), display_weight=400, radius=3, radius_panel=0,
             radius_small=2, radius_switch=3, row_trim=6, own_keys=True, stroke=1.75, icons_light=_colours(0),
-            icons_dark=_colours(1), icon_fill=0.22, sheet=sheet)
+            icons_dark=_colours(1), icon_fill=0.22, sheet=sheet,
+            logo=('#2458c5', '#ffffff', '#f3bd55'))

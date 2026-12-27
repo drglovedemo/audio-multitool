@@ -8,6 +8,9 @@ from dataclasses import dataclass, field
 FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arrow': 'muted', 'key_arrow': 'muted',
            'list_ground': 'panel', 'key_face': 'panel'}
 
+# The brand logo's ground, bars and dot; the icon files (program, shortcuts) always have these
+LOGO = ('#000000', '#f2f2f2', '#8c8c8c')
+
 
 @dataclass(frozen=True)
 class Skin:
@@ -32,6 +35,7 @@ class Skin:
     icons_light: dict = field(default_factory=dict)     # icon key -> its own colour (the others take the words' colour)
     icons_dark: dict = field(default_factory=dict)
     icon_fill: float = 0.0              # 0-1: how strongly those icons are also filled
+    logo: tuple[str, str, str] = LOGO   # the app's logo while the skin is in use: ground, bars, dot (light and dark)
     name_font: str = ''                 # the skin's name in the picker (default: ``ui``)
     # draws the window's ground in the picker's small picture: (painter, box, palette, 'light' or 'dark')
     decorate: Callable | None = None

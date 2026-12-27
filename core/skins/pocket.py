@@ -73,4 +73,5 @@ SKIN = Skin(key='pocket', light=LIGHT, dark=DARK, ui='Hanken Grotesk', display='
                         'HankenGrotesk-600.ttf'),
             display_weight=300, radius=10, radius_panel=10, radius_small=5, radius_switch=9,
             stroke=1.4, row_lines=True, icons_light={key: pair[0] for key, pair in KNOBS.items()},
-            icons_dark={key: pair[1] for key, pair in KNOBS.items()}, sheet=sheet)
+            icons_dark={key: pair[1] for key, pair in KNOBS.items()}, sheet=sheet,
+            logo=('#ff7a4d', '#230a02', '#fbfaf9'))

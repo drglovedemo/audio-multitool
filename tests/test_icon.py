@@ -44,7 +44,7 @@ def test_big_icon_has_four_bars_and_the_dot(qapp):
     assert _bar_count(128) == 4 and _bar_count(256) == 4
     for size in (32, 48, 128):                      # the dot sits upper right, grey
         dot = theme._draw_icon(size).pixelColor(round(size * 97 / 128), round(size * 40 / 128))
-        assert dot.name() == theme.LOGO_DOT
+        assert dot.name() == theme.LOGO[2]
 
 
 def test_small_icon_has_three_bars_and_no_dot(qapp):
@@ -52,12 +52,12 @@ def test_small_icon_has_three_bars_and_no_dot(qapp):
         assert _bar_count(size) == 3
         image = theme._draw_icon(size)
         spot = image.pixelColor(round(size * 97 / 128), round(size * 40 / 128))   # where the dot would be
-        assert spot.name() == theme.LOGO_GROUND
+        assert spot.name() == theme.LOGO[0]
 
 
 def test_icon_uses_the_logo_colours(qapp):
     image = theme._draw_icon(64)
-    assert image.pixelColor(32, 4).name() == theme.LOGO_GROUND   # body
+    assert image.pixelColor(32, 4).name() == theme.LOGO[0]   # body
     assert any(_is_bar(image.pixelColor(x, 32)) for x in range(64))
 
 
