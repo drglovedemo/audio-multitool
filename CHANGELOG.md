@@ -12,6 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.11.1 — 27 December 2026
+
+- **New logo:** a white waveform with a grey dot on black, in the window, taskbar, tray, Dock and shortcuts.
+
 ## v.8.11.0 — 26 December 2026
 
 **Player**
