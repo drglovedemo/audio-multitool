@@ -50,7 +50,7 @@ def playing(qtbot, make_tab, monkeypatch):    # noqa: F811
 def marks(tab):
     """The teal pixels in the playing song's icon room, column by column (the bars' heights)."""
     rect = tab.table.visualRect(tab._playing_cell())
-    image = tab.table.viewport().grab(rect.adjusted(0, 0, -(rect.width() - 40), 0)).toImage()
+    image = tab.table.viewport().grab(rect.adjusted(0, 0, -(rect.width() - 60), 0)).toImage()
     teal = QColor(theme.TEAL)
     columns = []
     for x in range(image.width()):

@@ -18,7 +18,7 @@ from __future__ import annotations
 from core import theme
 from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
                         HANDLE_OVERHANG, LINE, PALETTE as P, RING,
-                        SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
+                        SEARCH_CLEAR, SEARCH_HEIGHT, SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
                         SIZE_SMALL, TIP_PAD_H, TIP_PAD_V, TRANSPORT_PAD, VOLUME_HANDLE, mix, scale_points)
 
 KEY = 32                    # px: a transport key's square (tile: .tk)
@@ -45,6 +45,17 @@ QPushButton[transport="true"][on="true"]:focus {{ border: {RING}px solid {P['tea
 QPushButton[inline="true"] {{ padding: 0px {TIP_PAD_H}px; color: {P['text']}; font-weight: 600; }}
 QPushButton[inline="true"]:focus {{ border: {RING}px solid {P['teal']}; padding: 0px {TIP_PAD_H - (RING - LINE)}px;
     min-height: {INLINE_HEIGHT - 2 * RING}px; }}
+QFrame#SearchBar {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; padding: {RING - LINE}px;
+    border-radius: {SEARCH_HEIGHT // 2}px; }}
+QFrame#SearchBar:hover {{ border-color: {P['line_strong']}; }}
+QFrame#SearchBar[typing="true"] {{ border: {RING}px solid {P['teal']}; padding: 0px; }}
+QLineEdit[role="search"], QLineEdit[role="search"]:hover, QLineEdit[role="search"]:focus {{ background: transparent;
+    border: none; padding: 0px; color: {P['text']}; placeholder-text-color: {P['muted']}; }}
+QPushButton#SearchClear {{ background: transparent; border: {LINE}px solid transparent; padding: 0px; min-height: 0px;
+    border-radius: {SEARCH_CLEAR // 2}px; }}
+QPushButton#SearchClear:hover {{ background: {P['hover']}; }}
+QPushButton#SearchClear:pressed {{ background: {P['pressed']}; }}
+QPushButton#SearchClear:focus {{ border: {RING}px solid {P['teal']}; }}
 QLabel[role="clock"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
 QLabel[role="gain"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
 QLabel[role="gain_zero"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}

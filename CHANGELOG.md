@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.11.0 — 26 December 2026
+
+**Player**
+- **A search bar above the list**, always in sight: type part of a title, artist, album or file name, in any order, and
+  only the songs that match stay. It says how many ("3 of 9 songs"). Enter plays the first one; Esc or the ✕ shows
+  everything again. Ctrl+F jumps to it. Searching never changes the list or what plays next.
+- **Small covers beside the titles**, with rounded corners. They are read as you scroll, so a big music folder opens as
+  fast as before. A song without a cover shows a quiet square with a note; the playing song's bars move on its cover.
+- In the smallest window the list may now shrink to about three songs, so the page still fits without scrolling.
+
 ## v.8.10.0 — 22 December 2026
 
 A full check of the whole app, and the repairs and additions that came out of it. Nothing was taken away.

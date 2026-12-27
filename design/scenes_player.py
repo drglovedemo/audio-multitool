@@ -91,7 +91,7 @@ def _fill(window, temp, long_too=False):
     from tools.player import logic
     tab = _tab(window)
     folder = _make_songs(temp)
-    tab.finder.close_box()                      # (left by another scene, like the sleep timer)
+    tab.finder.clear()                          # (left by another scene, like the sleep timer)
     tab.sleep.choose(None)
     tab.clear_list()
     paths = [folder] + ([temp / 'Single' / LONG[0]] if long_too else [])

@@ -539,6 +539,10 @@ class EqPanel(QWidget):
         self.rate_note.setVisible(bool(off))
 
     # ----- what the user does -----
+    @property
+    def sliders_shown(self) -> bool:
+        return self._sliders_shown
+
     def toggle_sliders(self):
         """Show or hide the sliders. Since V5.2 they open and close over ``motion.NORMAL`` instead of the list below
         jumping; pressing again half-way turns round from where they are."""
