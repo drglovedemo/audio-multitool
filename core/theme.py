@@ -16,6 +16,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QIcon, QImage,
 from PySide6.QtWidgets import QApplication
 
 from . import fonts, skins, system
+from .skins.base import LOGO
 
 
 # ---------- Palette ----------
@@ -676,6 +677,7 @@ def _restyle(app, before: dict) -> None:
         window.setUpdatesEnabled(False)
     try:
         app.setFont(app_font())
+        app.setWindowIcon(app_icon())
         app.setPalette(native_palette())      # before the sheet, so each widget's colours are worked out only once
         if app.styleSheet():
             app.setStyleSheet('')
@@ -816,11 +818,11 @@ def rescheme(get_mode) -> None:
 
 # ---------- icons ----------
 
-# The app icon (v.8.11.1, owner's choice): a white waveform and a grey dot on black. Drawn on a 128-unit grid.
+# The app icon (v.8.11.1, owner's choice): a white waveform and a grey dot on black; while the app runs, in the skin's
+# own colours (Skin.logo, v.8.12.0). Drawn on a 128-unit grid.
 # Up to SMALL_ICON px the dot goes and three thicker bars stay, so it still reads in a taskbar or a tab.
 SMALL_ICON = 24
 BIG_ICON = 64           # from this size up, slightly thinner bars and a smaller dot
-LOGO_GROUND, LOGO_BARS, LOGO_DOT = '#000000', '#f2f2f2', '#8c8c8c'     # the brand mark's own colours, in every skin
 _BARS = ((32, 76, 52), (50, 92, 36), (68, 80, 48), (86, 70, 58))     # x, bottom y, top y
 _BARS_SMALL = ((34, 80, 48), (60, 96, 32), (86, 78, 50))
 
@@ -828,10 +830,10 @@ _BARS_SMALL = ((34, 80, 48), (60, 96, 32), (86, 78, 50))
 MAC_ICON_MARGIN = 0.1   # macOS draws icons about 80 % of the canvas, with empty space round them; without it the logo looks too big
 
 
-def _draw_icon(size: int, margin: float = 0.0) -> QImage:
-    """App icon (the brand mark does not change with the theme): black square, white waveform, grey dot (three
-    thicker bars, no dot, at 24 px and below).
+def _draw_icon(size: int, margin: float = 0.0, colours: tuple[str, str, str] = LOGO) -> QImage:
+    """App icon: square, waveform and dot in ``colours`` (three thicker bars, no dot, at 24 px and below).
     `margin` leaves that share of the canvas empty on every side (the Mac Dock and .icns need it)."""
+    ground, bars, dot = colours
     image = QImage(size, size, QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
     p = QPainter(image)
@@ -840,29 +842,34 @@ def _draw_icon(size: int, margin: float = 0.0) -> QImage:
     p.scale(size * (1 - 2 * margin) / 128.0, size * (1 - 2 * margin) / 128.0)
     small = size <= SMALL_ICON
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QBrush(QColor(LOGO_GROUND)))
+    p.setBrush(QBrush(QColor(ground)))
     p.drawRoundedRect(QRectF(0, 0, 128, 128), 28, 28)
-    pen = QPen(QColor(LOGO_BARS), 16 if small else 11 if size >= BIG_ICON else 13)
+    pen = QPen(QColor(bars), 16 if small else 11 if size >= BIG_ICON else 13)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     p.setPen(pen)
     for x, bottom, top in (_BARS_SMALL if small else _BARS):
         p.drawLine(QPointF(x, bottom), QPointF(x, top))
     if not small:
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(QColor(LOGO_DOT)))
+        p.setBrush(QBrush(QColor(dot)))
         radius = 10 if size >= BIG_ICON else 11
         p.drawEllipse(QPointF(97, 40), radius, radius)
     p.end()
     return image
 
 
-@cache
 def app_icon() -> QIcon:
-    """Drawn once, then reused (it is asked for several times while the window starts)."""
+    """The logo in the colours of the skin in use. What shows it asks again when the skin changes (``bind``)."""
+    return _icon(skin().logo)
+
+
+@cache
+def _icon(colours: tuple[str, str, str]) -> QIcon:
+    """Drawn once for each skin, then reused (it is asked for several times while the window starts)."""
     icon = QIcon()
     margin = MAC_ICON_MARGIN if system.IS_MAC else 0.0
     for size in (16, 24, 32, 48, 64, 128, 256):
-        icon.addPixmap(QPixmap.fromImage(_draw_icon(size, margin)))
+        icon.addPixmap(QPixmap.fromImage(_draw_icon(size, margin, colours)))
     return icon
 
 

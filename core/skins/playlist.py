@@ -115,4 +115,5 @@ QFrame#NowPlayingDock {{ border: 1px solid; border-top-color: {body_shade}; bord
 SKIN = Skin(key='playlist', light=LIGHT, dark=DARK, ui='Arimo', display='Silkscreen', mono='Arimo',
             font_files=('Arimo-400.ttf', 'Arimo-500.ttf', 'Arimo-600.ttf', 'Silkscreen-400.ttf'),
             display_weight=400, text_scale=0.97, radius=0, radius_panel=0, radius_small=0, radius_switch=0, row_trim=6,
-            stroke=2.0, own_keys=True, decorate=decorate, sheet=sheet)
+            stroke=2.0, own_keys=True, decorate=decorate, sheet=sheet,
+            logo=('#262740', '#00f000', '#e3c766'))

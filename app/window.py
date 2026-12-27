@@ -312,7 +312,7 @@ class MainWindow(QMainWindow):
         screenshots) every page is built at once."""
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
-        self.setWindowIcon(app_icon())
+        theme.bind(self, lambda: self.setWindowIcon(app_icon()))       # in the skin's colours
         self.setMinimumSize(*MINIMUM_SIZE)
         self.resize(*default_size())
         self.setAcceptDrops(True)
@@ -357,7 +357,7 @@ class MainWindow(QMainWindow):
         brand = QHBoxLayout(brand_area)
         brand.setContentsMargins(0, 0, 0, 0)
         logo = QLabel()
-        logo.setPixmap(app_icon().pixmap(26, 26))
+        theme.bind(logo, lambda: logo.setPixmap(app_icon().pixmap(26, 26)))
         brand.addWidget(logo)
         brand.addWidget(label('Audio Multitool', 'brand'))
         brand.addStretch()

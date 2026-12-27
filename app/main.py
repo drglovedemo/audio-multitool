@@ -133,15 +133,13 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
     from core import fonts
     from core.style import AppStyle
     from core import settings, theme
-    from core.theme import app_icon
     from .window import MainWindow, install_excepthook
     startlog.note('window code loaded')
 
     app.setApplicationName('Audio Multitool')
-    app.setWindowIcon(app_icon())
     fonts.load()                     # the app's own fonts (core/fonts.py), before the style sheet names them
     app.setStyle(AppStyle())         # Fusion with painted check boxes and rounded drop-down lists (core/style.py)
-    # the skin (v.8.9.0), in light, dark or the computer's own (v.8.6.0)
+    # the skin (v.8.9.0), in light, dark or the computer's own (v.8.6.0); also sets the app's icon
     theme.apply(settings.current().get('appearance') or 'system', skin=settings.current().get('skin') or '')
     theme.follow_system(lambda: settings.current().get('appearance') or 'system')
     startlog.note('style set')

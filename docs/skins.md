@@ -28,6 +28,8 @@ Names are our own; no logo, artwork, skin file or picture of those programs is u
   `key_arrow`, `nav_arrow`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
   rows, never `TEXT` / `DIM` (Playlist 98's lists are green).
 - `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
+- `logo=(ground, bars, dot)` (v.8.12.0): the app's logo in the window, sidebar, tray, taskbar and Dock while the skin is in
+  use, the same in light and dark. `theme.bind` redraws it on a switch. The `.ico` / `.icns` files always have `base.LOGO`.
 - `core/skinpicker.py`: the cards. Each paints a small app from the skin's own values, so it can never be out of date.
 
 ## Adding or removing a skin

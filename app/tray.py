@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from core import theme
 from core.theme import app_icon
 
 from . import texts
@@ -33,6 +34,7 @@ class Tray:
         self.menu.addSeparator()
         self.menu.addAction(texts.TRAY_QUIT, window.quit_app)
         self.icon.setContextMenu(self.menu)
+        theme.bind(self.menu, lambda: self.icon.setIcon(app_icon()))     # the logo follows the skin
         self.icon.activated.connect(self._activated)
         self.icon.show()
         QApplication.instance().setQuitOnLastWindowClosed(False)     # a hidden window must not end the app

@@ -3,7 +3,7 @@ Hidden windows only."""
 import json
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QFileDialog, QTreeWidget, QTreeWidgetItem
@@ -260,6 +260,44 @@ def test_the_setup_windows_cards_show_their_whole_words(qtbot, qapp, app_look, i
             assert card.height() >= card.heightForWidth(card.width()), (name, card.skin.key)
     setup.look_continue.click()
     assert setup.look_step is None and setup.programs_step.isVisible()
+
+
+@pytest.mark.parametrize('name', skins.NAMES)
+def test_every_skins_logo_can_be_read(name):
+    ground, bars, dot = skins.get(name).logo
+    assert ratio(bars, ground) >= 4.5
+    assert ratio(dot, ground) >= 2.3        # only an ornament: gone at small sizes
+
+
+def _ground(icon) -> str:
+    return icon.pixmap(QSize(128, 128)).toImage().pixelColor(64, 20 if theme.system.IS_MAC else 8).name()
+
+
+@pytest.mark.gui
+def test_the_logo_follows_the_skin_everywhere_at_once(qapp, window, isolated_settings):
+    from PySide6.QtWidgets import QLabel
+    from app.tray import Tray
+    tray = Tray(window)
+    side = [w for w in window.findChildren(QLabel) if w.pixmap().size() == theme.app_icon().pixmap(26, 26).size()]
+    try:
+        for name in (*skins.NAMES, skins.DEFAULT):
+            window.settings_page.skins.choose(name)
+            ground = skins.get(name).logo[0]
+            assert _ground(window.windowIcon()) == _ground(tray.icon.icon()) == _ground(qapp.windowIcon()) == ground
+            wanted = theme.app_icon().pixmap(26, 26).toImage()
+            assert any(w.pixmap().toImage() == wanted for w in side)
+    finally:
+        tray.remove()
+        qapp.setQuitOnLastWindowClosed(True)
+
+
+def test_the_icon_files_keep_the_brand_colours_in_every_skin(qapp, tmp_path):
+    theme.apply('light', skin='silver')
+    theme.save_ico(tmp_path / 'silver.ico')
+    theme.apply('light', skin='pocket')
+    theme.save_ico(tmp_path / 'pocket.ico')
+    assert (tmp_path / 'silver.ico').read_bytes() == (tmp_path / 'pocket.ico').read_bytes()
+    assert theme._draw_icon(64).pixelColor(32, 4).name() == skins.get('mono').logo[0] == theme.LOGO[0]
 
 
 @pytest.mark.gui

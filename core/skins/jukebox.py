@@ -109,4 +109,5 @@ QFrame#NowPlayingDock {{ {glass('#2c3222', '#22271a') if dark else glass('#cdd3b
 
 SKIN = Skin(key='jukebox', light=LIGHT, dark=DARK, ui='Noto Sans', display='Noto Sans', mono='Noto Sans',
             font_files=('NotoSans-400.ttf', 'NotoSans-500.ttf', 'NotoSans-600.ttf'), display_weight=500,
-            text_scale=0.95, radius=8, radius_panel=6, radius_small=3, radius_switch=9, row_trim=6, own_keys=True, decorate=decorate, sheet=sheet)
+            text_scale=0.95, radius=8, radius_panel=6, radius_small=3, radius_switch=9, row_trim=6, own_keys=True, decorate=decorate, sheet=sheet,
+            logo=('#26282b', '#8dbdf8', '#d6deb0'))
