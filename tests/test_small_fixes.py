@@ -27,6 +27,10 @@ def test_the_menu_name_does_nothing_and_logs_nothing_off_a_mac(monkeypatch, capl
     assert caplog.text == ''
 
 
+# The only right to change anything: restarting runs that GitHub cancelled for want of a machine
+MAY_WRITE = {'restart-lost-jobs.yml': ['  actions: write']}
+
+
 def test_every_workflow_has_read_only_permissions():
     files = sorted(WORKFLOWS.glob('*.yml'))
     assert files
@@ -35,4 +39,5 @@ def test_every_workflow_has_read_only_permissions():
         assert 'permissions:' in lines, f'{workflow.name} has no permissions block'
         block = lines[lines.index('permissions:') + 1:][:2]
         assert block[0] == '  contents: read', workflow.name
-        assert not any('write' in line for line in lines if not line.lstrip().startswith('#')), workflow.name
+        writes = [line for line in lines if 'write' in line and not line.lstrip().startswith('#')]
+        assert writes == MAY_WRITE.get(workflow.name, []), workflow.name
