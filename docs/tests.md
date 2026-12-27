@@ -56,6 +56,11 @@
   `macos-latest`, Python 3.15 (from `.python-version`), ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It tests the Windows code paths when you work on a Mac, and the other way round.
   On Windows it keeps crash dumps and prints the stack when the test program died ("Where it crashed").
+- **Cancelled Mac jobs restart by themselves:** GitHub cancels a job after 15 minutes when it has no machine free.
+  `.github/workflows/restart-lost-jobs.yml` then runs `.github/restart_lost_jobs.py`, which starts only those jobs again, at most
+  three times, and only while the commit is the newest of its branch. A run with a real failure is left alone. So a red run
+  whose Mac job has 0 steps may turn green later: look at the newest try. What it decides about a run:
+  `python .github/restart_lost_jobs.py <owner/repo> <run id> --dry-run`.
 - A test that presses `Ctrl+…` must release Ctrl afterwards (`qtbot.keyRelease(window, Key_Control)`),
   or Qt keeps Ctrl "held" and later tests that select table rows toggle instead (see `test_polish.press`).
 - **A modal dialog in a test hangs forever** (nobody can click it offscreen). If a test

@@ -27,7 +27,8 @@ audio-multitool/
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
 ├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
 │                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
-│                            setup-online.yml: real program installs on both when the setup code changes
+│                            setup-online.yml: real program installs on both when the setup code changes;
+│                            restart-lost-jobs.yml: `.github/restart_lost_jobs.py` when a run ends (docs/tests.md)
 ├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window
