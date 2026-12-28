@@ -37,6 +37,7 @@ audio-multitool/
 │   ├── window.py            MainWindow, Navigator (sidebar + pages), ToolError page, LogSink, excepthook
 │   ├── keys_window.py       F1: the list of every keyboard shortcut, page by page (v.8.10.0)
 │   ├── placement.py         Where the window opens: size, place, maximized, last page (v.8.10.0)
+│   ├── fullscreen.py        F11 seen as a movement: a sheet over the screen, both looks in a moving frame (Windows)
 │   ├── titlebar.py          Main window's top strip, Windows window buttons and drag/resize hit tests, Mac drag
 │   ├── registry.py          Finds tools/<name>/tool.py files; imports tool widgets
 │   ├── parts.py             Shared look parts (v.8.5.0): status line with a Lucide icon, the red error block, problem

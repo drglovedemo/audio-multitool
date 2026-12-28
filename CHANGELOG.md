@@ -12,6 +12,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.13.3 — 28 December 2026
+
+- **Fullscreen moves again** (F11 on Windows): the window grows to the whole screen, or returns to its place, while its old look
+  goes over into the new one, with no empty moment. F11 again turns it round half-way; clicking, scrolling or typing ends
+  the movement at once.
+- **Easier to see:** the Tab key's ring on the open page in the sidebar, in Monochrome and in dark Jukebox.
+
 ## v.8.13.2 — 28 December 2026
 
 - **Sidebar:** the page you choose no longer gets a grey outline before the sliding box reaches it.

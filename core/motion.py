@@ -123,6 +123,20 @@ _MODIFIERS = (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_M
 _blends: dict[int, _Blend] = {}         # id(area) -> the blend running there
 
 
+def is_use(event: QEvent) -> bool:
+    """Is this somebody using a widget: a click, the wheel, a key? (Not Ctrl alone, maybe the beginning of a shortcut, nor a
+    key that is only held.)"""
+    kind = event.type()
+    return kind in _INPUT and (kind != QEvent.Type.KeyPress
+                               or event.key() not in _MODIFIERS and not event.isAutoRepeat())
+
+
+def settle():
+    """Everything finds its place now, before a picture is taken of it (one place moves the next, so three rounds)."""
+    for _round in range(3):
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+
+
 class _Pictures(QWidget):
     """Lies over ``area`` while it changes: how it looked, going over into how it looks now. Clicks go through it."""
 
@@ -160,8 +174,7 @@ class _Blend(QObject):
 
     def start(self, duration: int):
         """The change is made: take the new look, and go."""
-        for _round in range(3):                 # a page seen for the first time finds its places (one place moves the next)
-            QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        settle()
         if not self.sheets:                     # that gave the area another size
             return
         for sheet, (new, _corner) in zip(self.sheets, as_seen(self.areas)):
@@ -191,9 +204,8 @@ class _Blend(QObject):
         if kind == QEvent.Type.Resize:
             if self.sheets and obj in self.areas:
                 self.end()
-        elif kind in _INPUT and isinstance(obj, QWidget) and (obj is self.area or self.area.isAncestorOf(obj)):
-            if kind != QEvent.Type.KeyPress or event.key() not in _MODIFIERS:      # (Ctrl alone: maybe the next page's key)
-                self.end()
+        elif is_use(event) and isinstance(obj, QWidget) and (obj is self.area or self.area.isAncestorOf(obj)):
+            self.end()
         return False
 
 

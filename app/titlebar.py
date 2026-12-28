@@ -4,13 +4,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import cache
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QHBoxLayout, QLineEdit,
                                QMainWindow, QPushButton, QWidget)
 
 from core import icons, system, theme
 
 from . import texts
+from .fullscreen import Flight, on_screen
 
 IS_WINDOWS, IS_MAC = system.IS_WINDOWS, system.IS_MAC
 ACTIVE = IS_WINDOWS or IS_MAC       # the app draws its own top strip
@@ -32,6 +33,7 @@ class TitleBar(QWidget):
         self.window_ = window
         self._windowed_placement = None
         self._was_maximized = False
+        self.flight = Flight(window, contents_place)        # the movement to fullscreen and back
         self.setObjectName('TitleBar')
         self.setProperty('drag_area', True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)      # a skin may draw on it (Playlist 98)
@@ -77,6 +79,10 @@ class TitleBar(QWidget):
             self._window_command(SC_MAXIMIZE, self.window_.showMaximized)
 
     def toggle_fullscreen(self):
+        """Windows fullscreen and back, seen as a movement (``app/fullscreen.py``)."""
+        self.flight.go(self._switch_fullscreen)
+
+    def _switch_fullscreen(self):
         """Switch to Windows fullscreen or restore the prior window placement."""
         window = self.window_
         if window.isFullScreen():
@@ -92,6 +98,8 @@ class TitleBar(QWidget):
                     # A regular expanded client area still reserves frame pixels in Qt fullscreen.
                     window.windowHandle().setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
             window.showFullScreen()
+        if QApplication.platformName() == 'windows':
+            _fit(window)                    # now, not a moment later: the movement takes a picture of it
 
     def was_maximized(self) -> bool:
         """In fullscreen: whether the window behind it was maximized."""
@@ -241,6 +249,7 @@ def _user32():
                                   ctypes.c_int, ctypes.c_uint]
     user.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
     user.ScreenToClient.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
     user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     placement_args = [wintypes.HWND, ctypes.POINTER(_placement_type())]
     user.GetWindowPlacement.argtypes = placement_args
@@ -255,6 +264,20 @@ def _window_placement(window: QMainWindow):
     if _user32().GetWindowPlacement(int(window.winId()), byref(placement)):
         return placement
     return None
+
+
+def contents_place(window: QMainWindow) -> QRectF:
+    """Where the window's contents really are on the screens. With our own top strip, Qt's answer is up to 2 px beside it."""
+    screen = window.screen()
+    if QApplication.platformName() != 'windows' or screen is None:
+        return on_screen(window)
+    from ctypes import byref, wintypes
+    hwnd, corner, size = int(window.winId()), wintypes.POINT(0, 0), wintypes.RECT()
+    if not _user32().ClientToScreen(hwnd, byref(corner)) or not _user32().GetClientRect(hwnd, byref(size)):
+        return on_screen(window)
+    origin, ratio = QPointF(screen.geometry().topLeft()), window.devicePixelRatioF()    # (a screen's corner is not scaled)
+    place = origin + (QPointF(corner.x, corner.y) - origin) / ratio
+    return QRectF(place.x(), place.y(), size.right / ratio, size.bottom / ratio)
 
 
 def _restore_windowed(window: QMainWindow, placement) -> bool:

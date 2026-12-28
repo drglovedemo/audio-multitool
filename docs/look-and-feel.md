@@ -30,7 +30,8 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   layers, a rounded square so macOS 26 shows it unboxed; the bars stay readable on a dark taskbar.
 - Native fonts (Segoe UI on Windows, system font on a Mac, pt × 4/3 there); simple line icons, no emoji.
 - Motion only to remove a visible jump, short ease-out, off with Reduce Motion (`core/motion.py`). Pages go over
-  straight into each other (`motion.blend`, v.8.13.1; before, they faded in from an empty page, a flash in the dark), the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
+  straight into each other (`motion.blend`, v.8.13.1; before, they faded in from an empty page, a flash in the dark), the window grows
+  to fullscreen and back (`app/fullscreen.py`, v.8.13.3), the sidebar marker (`QFrame#NavMarker`) slides, menus and drop-down lists fade in, buttons fade
   their hover colours (two in-between looks per kind, `theme.hover_steps`, stepped by `core/style.py`). Since v.8.2.0:
   text, drop-down and number boxes fade their hover outline the same way; new rows of the four list pages fade in
   (`widgets.fade_new_rows`: a short-lived layer in the list's colour over each new row, so every page's own delegates
