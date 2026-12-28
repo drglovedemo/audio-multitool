@@ -67,6 +67,7 @@ QStackedWidget#Pages, QStackedWidget#Pages QWidget#Page {{ background: transpare
 QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {edge}; }}
 QPushButton[nav="true"] {{ font-weight: 400; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {ink}; font-weight: 600; }}
+QPushButton[nav="true"]:checked:focus {{ border-color: {ink}; }}
 QLabel[role="version"][open="true"] {{ color: {ink}; }}
 QToolButton[navmenu="true"]:hover {{ background: rgba(128, 128, 128, 90); }}
 QFrame#NavMarker {{ {glass(*main)} border: 1px solid {rim}; }}

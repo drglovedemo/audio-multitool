@@ -215,6 +215,13 @@ the change is made at once, and a sheet over the area draws the old picture goin
   first time needs its layouts done before the picture; at 125 % and 150 % a widget can begin between two pixels.
 - The fade after switching to and from fullscreen went: it started from an empty window.
 
+**Fullscreen (v.8.13.3, Windows, `app/fullscreen.py`):** the change is made at once while the window is as good as see-through; a
+click-through sheet over the screen draws both looks in a frame that moves from the old place to the new one (`LONG`, 250 ms).
+- Windows gives the window its last few pixels a moment after the change, so the picture is taken again then.
+- With our own top strip, Qt's place for the window is up to 2 px beside the real one: `titlebar.contents_place` asks Windows.
+- F11 again goes on from what is seen; using the window ends it; after 1.2 s the window is seen whatever happened.
+- Minimising and maximising stay Windows' own movements.
+
 **Animated (6):**
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.

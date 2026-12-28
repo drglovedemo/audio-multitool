@@ -52,6 +52,7 @@ QPushButton[role="segment"] {{ border-color: {p['key_face']}; }}
 QLabel[role="title"] {{ {mono} font-size: 16pt; }}
 QPushButton[nav="true"] {{ {mono} font-size: 10pt; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {p['nav_ink']}; font-weight: 500; }}
+QPushButton[nav="true"]:checked:focus {{ border-color: {p['nav_ink']}; }}
 QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QToolButton[navmenu="true"]:hover {{ background: rgba(128, 128, 128, 90); }}
 QFrame#NavMarker {{ border: none; }}

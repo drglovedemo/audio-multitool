@@ -12,7 +12,7 @@ import traceback
 from collections import deque
 from datetime import datetime
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Signal
 
 from . import applog, texts
 from .errors import Cancelled, MultitoolError, file_problem
@@ -29,6 +29,7 @@ class Job(QObject):
     logged = Signal(str)
     finished = Signal(object)      # result (None if failed or cancelled)
     failed = Signal(str)
+    told = Signal(object)          # the job itself, after everyone was told that it finished
 
     def __init__(self, title: str, tool: str, fn, parent=None, ask_before_close: bool = True):
         super().__init__(parent)
@@ -112,6 +113,7 @@ class Job(QObject):
         if self.state == FAILED:
             self.failed.emit(self.error)
         self.finished.emit(self.result if self.state == DONE else None)
+        self.told.emit(self)
 
 
     def _fail(self, error: MultitoolError):
@@ -147,7 +149,7 @@ class JobManager(QObject):
             job.failed.connect(on_failed)
         if self.stopping:
             job.token.cancel()
-        job.finished.connect(lambda _result, job=job: QTimer.singleShot(0, self, lambda: self._let_go(job)))
+        job.told.connect(self._let_go)
         self.jobs.append(job)
         self.added.emit(job)
         if start:
@@ -156,10 +158,10 @@ class JobManager(QObject):
 
     def _let_go(self, job: Job):
         """After everyone has had a finished job's answer (v.8.10.0): forget its work and its result, which can hold a
-        whole library, and take the oldest finished jobs off a long list. Its title, state and log lines stay."""
-        if job.thread is not None and job.thread.is_alive():        # still telling the others that it finished
-            QTimer.singleShot(20, self, lambda: self._let_go(job))
-            return
+        whole library, and take the oldest finished jobs off a long list. Its title, state and log lines stay.
+
+        Asked for with a signal of its own, sent last (v.8.13.3): signals arrive in the order they were sent, so every
+        ``finished`` handler ran before this, also one that was added later."""
         job.fn = job.result = None
         finished = [j for j in self.jobs if not j.active]
         for old in finished[:-KEPT_JOBS]:

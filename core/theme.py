@@ -349,6 +349,8 @@ QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparen
 QPushButton[nav="true"]:hover {{ background: {p['nav_hover']}; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['nav_text']};
     font-weight: 600; }}
+    /* no outline of its own: it would stand there before the marker arrives */
+QPushButton[nav="true"]:checked {{ border-color: transparent; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: {r}px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 3px; }}
 QToolButton[navmenu="true"]:hover {{ background: {p['pressed']}; }}
