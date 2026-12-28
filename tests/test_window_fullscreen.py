@@ -38,6 +38,7 @@ def window(qtbot, monkeypatch):
     monkeypatch.setattr(win, 'setWindowOpacity', lambda opacity: setattr(win, 'seen', opacity), raising=False)
     yield win
     win.title_bar.flight.end()
+    theme.apply('light', skin=skins.DEFAULT)       # (the skin would stay for the tests that follow)
     theme.plain()
 
 
