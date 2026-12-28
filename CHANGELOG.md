@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.13.0 — 27 December 2026
+
+**Two new skins** (Settings → App → Skin), each with a light and a dark version and its own logo colours:
+- **Two-ink print:** a poster in pink and blue ink on cream paper, with printed dots up the sidebar. Dark: the same
+  poster on blue paper.
+- **Tracker 87:** an 80s home computer with pixel letters and raised square keys. Light is grey and blue; dark is blue,
+  white and orange.
+- The skin cards now stand four in a row, in Settings and in the setup window.
+
 ## v.8.12.0 — 27 December 2026
 
 - **The logo takes the colours of your skin**: in the window, the sidebar, the tray and the taskbar or Dock, as soon as

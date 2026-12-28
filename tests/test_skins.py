@@ -29,6 +29,7 @@ SKIN_CONTRAST = [
     ('nav_arrow', 'nav_active', 3.0), ('faint', 'field', 4.5), ('warning', 'surface', 4.5), ('warning', 'selection', 4.5),
     ('danger', 'panel', 4.5), ('danger', 'selection', 4.5), ('teal', 'selection', 4.5), ('ok', 'panel', 4.5),
     ('ok', 'selection', 4.5), ('text', 'bar_fill', 4.5), ('text', 'menu_hover', 4.5), ('fader', 'background', 3.0),
+    ('nav_text', 'nav_ground', 4.5), ('nav_text', 'nav_hover', 4.5), ('nav_quiet', 'nav_ground', 4.5),
     ('list_text', 'changed', 4.5), ('list_text', 'changed_selected', 4.5),
     *((words, ground, 4.5) for words in ('list_text', 'list_dim', 'playing')
       for ground in ('list_ground', 'stripe', 'selection'))]
@@ -131,10 +132,11 @@ def test_the_packaged_app_gets_the_skins_fonts_and_textures():
     from packager import recipe
     shipped = {(folder, source.replace('\\', '/').rsplit('/', 1)[-1]) for source, folder in recipe.licence_datas()}
     assert {('assets/fonts/skins', path.name) for path in fonts.SKIN_FOLDER.iterdir()} <= shipped
-    assert {('assets/skins', 'brushed-light.png'), ('assets/skins', 'brushed-dark.png')} <= shipped
+    textures = {f'{name}-{mode}.png' for name in ('brushed', 'riso', 'halftone', 'drag') for mode in MODES}
+    assert {('assets/skins', name) for name in textures} <= shipped
     assert {f'core.skins.{name}' for name in skins.NAMES} <= set(recipe.app_modules())
     notices = (recipe.ROOT / 'THIRD-PARTY-NOTICES.md').read_text(encoding='utf-8')
-    for family in ('Arimo', 'Hanken Grotesk', 'IBM Plex', 'Noto Sans', 'Selawik', 'Silkscreen'):
+    for family in ('Arimo', 'Bricolage Grotesque', 'Hanken Grotesk', 'IBM Plex', 'Noto Sans', 'Selawik', 'Silkscreen', 'Workbench'):
         assert family in notices
 
 
@@ -161,6 +163,14 @@ def test_going_to_a_skin_and_back_leaves_the_default_look_as_it_was(name, qapp):
     assert theme.skin().key == name
     theme.apply('light', skin=skins.DEFAULT)
     assert (qapp.styleSheet(), dict(theme.PALETTE), theme.RADIUS, qapp.font().family()) == before
+
+
+def test_pixel_letters_only_get_sizes_on_their_grid(monkeypatch):
+    monkeypatch.setitem(theme._state, 'skin', 'tracker')
+    assert theme.scale_points('8.5pt 10pt 13pt 15pt 20pt', 1) == '12.0pt 12.0pt 12.0pt 24.0pt 24.0pt'
+    assert theme.scale_points('10pt 20pt', 4 / 3) == '16.0pt 32.0pt'        # a Mac's points are smaller
+    monkeypatch.setitem(theme._state, 'skin', 'jukebox')
+    assert theme.scale_points('10pt', 1) == '9.5pt'
 
 
 @pytest.mark.parametrize('name', OTHERS)
@@ -325,7 +335,7 @@ def test_old_settings_start_with_the_default_skin_and_a_choice_is_kept(tmp_path)
 
 
 def test_only_the_skin_in_use_loads_its_fonts(qapp, isolated_settings, monkeypatch):
-    """Start-up stays fast: Settings is built with the window, but the six skins' letters wait until it is looked at."""
+    """Start-up stays fast: Settings is built with the window, but the other skins' letters wait until it is looked at."""
     asked = []
     monkeypatch.setattr(fonts, 'load_files', lambda names: asked.extend(names))
     SkinPicker(isolated_settings).deleteLater()

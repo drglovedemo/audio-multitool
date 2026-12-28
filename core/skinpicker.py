@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QGridLayout, QSizeP
 from . import fonts, motion, skins, texts, theme
 
 SETTING = 'skin'
-COLUMNS = 3
+COLUMNS = 4
 GAP = 12                    # px between the cards
 PAD = 8                     # px from a card's edge to its picture and words
 PICTURE = QSize(160, 100)   # the picture's smallest size; it grows with the card and keeps this shape
@@ -39,18 +39,18 @@ def paint_app(painter: QPainter, box: QRectF, skin: skins.Skin, mode: str) -> No
     outline.addRoundedRect(box, theme.RADIUS_SMALL + 1, theme.RADIUS_SMALL + 1)
     painter.setClipPath(outline)
     painter.fillRect(box, QColor(p['background']))
+    block(0, 0, 42, 100, p['nav_ground'])
     if skin.decorate is not None:
         painter.save()
         skin.decorate(painter, QRectF(box.left() + 42 * unit, box.top(), box.width() - 42 * unit, box.height()), p, mode)
         painter.restore()
-    block(0, 0, 42, 100, p['surface'])
     for number, tool in enumerate(TOOLS):
         top = 14 + number * 11
         is_open = number == OPEN
         if is_open:
             block(3, top - 2.5, 36, 9, p['nav_active'], corner, p['border'])
-        block(6.5, top, 4, 4, icons.get(tool, p['nav_ink'] if is_open else p['muted']), skin.radius * 0.3 * unit)
-        block(14, top + 1, (15, 19, 13, 16, 11)[number], 2, p['nav_ink'] if is_open else p['text'], unit)
+        block(6.5, top, 4, 4, icons.get(tool, p['nav_ink'] if is_open else p['nav_quiet']), skin.radius * 0.3 * unit)
+        block(14, top + 1, (15, 19, 13, 16, 11)[number], 2, p['nav_ink'] if is_open else p['nav_text'], unit)
     block(48, 11, 34, 3.5, p['text'], unit)
     for left in (48, 72):
         block(left, 19, 21, 7.5, p['key_face'], corner, p['border'])
@@ -97,10 +97,12 @@ class SkinCard(QAbstractButton):
     # ----- fonts and size -----
     def _fonts(self) -> tuple[QFont, QFont]:
         name = QFont(self.skin.name_font or self.skin.ui)
-        name.setPointSizeF(theme.app_font().pointSizeF())
+        grid = self.skin.text_step * theme.FONT_SCALE       # pixel letters are only sharp in their own size
+        name.setPointSizeF(grid or theme.app_font().pointSizeF())
         name.setWeight(QFont.Weight.DemiBold)
         note = theme.app_font()
-        note.setPointSizeF(note.pointSizeF() * 0.9)
+        if not theme.skin().text_step:
+            note.setPointSizeF(note.pointSizeF() * 0.9)
         return name, note
 
     def _picture_height(self, width: int) -> int:
@@ -185,7 +187,7 @@ class SkinCard(QAbstractButton):
 
 
 class SkinPicker(QWidget):
-    """The cards, three across. Tab reaches the chosen one, the arrow keys choose the next."""
+    """The cards, four across. Tab reaches the chosen one, the arrow keys choose the next."""
 
     changed = Signal()          # another skin is on the app now
 

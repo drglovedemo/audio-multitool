@@ -391,6 +391,7 @@ def test_the_sidebars_names_fit_in_spanish(qtbot, look):
         item = next(button for button in window.tabs.buttons if 'Biblioteca' in button.text())      # the longest
         item.setChecked(True)
         less = 400 - item.width()
+        usual = window.sidebar.width()
         item.setFixedWidth(400)             # drawn with room to spare: how much does the name need?
         cut = {}
         for name in skins.NAMES:
@@ -407,6 +408,7 @@ def test_the_sidebars_names_fit_in_spanish(qtbot, look):
             last = max(x for x in range(start, 394) for y in range(8, item.height() - 8)
                        if picture.pixel(x, y) != picture.pixel(390, y))
             need = (last - start + 1) / too_big
+            room += window.sidebar.minimumWidth() - usual           # (a skin with wide letters gets a wider sidebar)
             if need > room:
                 cut[name] = f'{need:.0f} px of {room}'
         cut.pop('mono', None)               # its typewriter letters need about 190 px: only a shorter name helps

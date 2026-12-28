@@ -255,12 +255,14 @@ FOLDER_NOT_ALLOWED = 'This app is not allowed to write in “{folder}”. Choose
 
 # ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
 SKIN_NAMES = {'silver': 'Hi-fi silver', 'mono': 'Monochrome', 'tagger': 'Tag desk', 'playlist': 'Playlist 98',
-              'jukebox': 'Jukebox', 'pocket': 'Pocket synth'}
+              'jukebox': 'Jukebox', 'pocket': 'Pocket synth', 'twoink': 'Two-ink print', 'tracker': 'Tracker 87'}
 SKIN_NOTES = {'silver': 'The original: a silver hi-fi with a green display',
               'mono': 'Black and white, typewriter labels',
               'tagger': 'Classic Windows: compact lists, coloured icons',
               'playlist': 'A late-90s music player: green on black, steel keys',
               'jukebox': 'Brushed metal, striped lists, glossy blue',
-              'pocket': 'Warm and rounded, thin lines, a colour per tool'}
+              'pocket': 'Warm and rounded, thin lines, a colour per tool',
+              'twoink': 'A poster in pink and blue ink, with printed dots',
+              'tracker': 'An 80s home computer: pixel letters, square keys'}
 
 language.register(__name__)

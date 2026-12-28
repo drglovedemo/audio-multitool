@@ -12,7 +12,7 @@ import logging
 from .base import Skin
 
 DEFAULT = 'silver'
-NAMES = ('silver', 'mono', 'tagger', 'playlist', 'jukebox', 'pocket')     # in the order the pickers show them
+NAMES = ('silver', 'mono', 'tagger', 'playlist', 'jukebox', 'pocket', 'twoink', 'tracker')     # in the order the pickers show them
 _loaded: dict[str, Skin | None] = {}
 
 

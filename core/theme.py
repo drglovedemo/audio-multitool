@@ -114,7 +114,11 @@ for _p in (LIGHT, DARK):
                'list_ground': _p['panel'],      # behind the lists' rows
                'key_face': _p['panel'],         # a normal button
                'key_arrow': _p['muted'],        # the small arrow on a normal button that opens a menu
-               'fader': _p['primary']})         # the equalizer's raised part
+               'fader': _p['primary'],          # the equalizer's raised part
+               'nav_ground': _p['surface'],     # the sidebar, for a skin that gives it a colour of its own: its ground,
+               'nav_text': _p['text'],          # its words,
+               'nav_quiet': _p['muted'],        # the icons of the pages that are not open,
+               'nav_hover': _p['hover']})       # and a page's button under the mouse
 
 PALETTES = {'light': LIGHT, 'dark': DARK}       # the default skin's
 MODES = ('system', 'light', 'dark')
@@ -231,7 +235,7 @@ def hover_steps(p: dict, own_keys: bool = False) -> str:
                                         'border-color': (p['border'], p['danger'])}),
         ('QPushButton[role="segment"]', {'background': (p['key_face'], p['panel_hover']), 'color': (p['muted'], p['text']),
                                          'border-color': (p['border'], p['border'])}),
-        ('QPushButton[nav="true"]', {'background': (None, p['hover']), 'color': (p['text'], p['text']),
+        ('QPushButton[nav="true"]', {'background': (None, p['nav_hover']), 'color': (p['nav_text'], p['nav_text']),
                                      'border-color': (None, None)}),
         ('QPushButton[role="caption"]', {'background': (None, p['hover'])}),
         ('QPushButton[role="caption_close"]', {'background': (None, p['caption_close'])}),
@@ -325,7 +329,7 @@ QLabel[role="title"] {{ font-size: 15pt; font-weight: 600; }}
 QLabel[role="big_title"] {{ font-size: 20pt; font-weight: 600; }}
 QLabel[role="big"] {{ font-size: 13pt; font-weight: 500; }}
 QLabel[role="big_dim"] {{ color: {p['muted']}; font-size: 11pt; }}
-QLabel[role="brand"] {{ font-size: 10pt; font-weight: 600; }}
+QLabel[role="brand"] {{ color: {p['nav_text']}; font-size: 10pt; font-weight: 600; }}
 QLabel[role="section"] {{ color: {p['text']}; font-size: 11pt; font-weight: 600; }}
 QLabel[role="strong"] {{ font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['text']}; font-size: 11pt; font-weight: 600; }}
@@ -338,12 +342,12 @@ QLabel[role="empty"] {{ color: {p['muted']}; font-size: 10.5pt; }}
 
 /* sidebar: the faceplate; the open page is a raised panel with an outline (QFrame#NavMarker slides behind the
    buttons) */
-QFrame#Sidebar {{ background: {p['surface']}; border-right: 1px solid {p['border']}; }}
+QFrame#Sidebar {{ background: {p['nav_ground']}; border-right: 1px solid {p['border']}; }}
 QPushButton[nav="true"] {{ background: transparent; border: 1px solid transparent; border-radius: {r}px;
-    color: {p['text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
+    color: {p['nav_text']}; padding: 6px 1px 6px 10px; text-align: left; font-size: 10pt; font-weight: 500; }}
     /* little room on the right: "Biblioteca y etiquetas" in the open page's bolder letters just fits */
-QPushButton[nav="true"]:hover {{ background: {p['hover']}; }}
-QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['text']};
+QPushButton[nav="true"]:hover {{ background: {p['nav_hover']}; }}
+QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ background: transparent; color: {p['nav_text']};
     font-weight: 600; }}
 QFrame#NavMarker {{ background: {p['nav_active']}; border: 1px solid {p['border']}; border-radius: {r}px; }}
 QToolButton[navmenu="true"] {{ background: transparent; border: none; border-radius: {small}px; padding: 3px; }}
@@ -588,11 +592,17 @@ QMessageBox QLabel#qt_msgboxex_icon_label, QMessageBox QLabel#qt_msgbox_label {{
 
 
 def scale_points(qss: str, factor: float = FONT_SCALE) -> str:
-    """Multiply every 'NNpt' size in a style sheet by the computer's factor and the skin's."""
+    """Multiply every 'NNpt' size in a style sheet by the computer's factor and the skin's, and bring it to the skin's
+    grid when it has one (``Skin.text_step``)."""
+    step = skin().text_step * factor
     factor *= skin().text_scale
-    if factor == 1:
+    if factor == 1 and not step:
         return qss
-    return re.sub(r'(\d+(?:\.\d+)?)pt', lambda m: f'{float(m.group(1)) * factor:.1f}pt', qss)
+
+    def scaled(match) -> str:
+        size = float(match.group(1)) * factor
+        return f'{max(1, round(size / step)) * step if step else size:.1f}pt'
+    return re.sub(r'(\d+(?:\.\d+)?)pt', scaled, qss)
 
 
 def current_qss() -> str:
