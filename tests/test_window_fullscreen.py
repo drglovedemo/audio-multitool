@@ -199,7 +199,7 @@ def test_no_pictures_are_kept(window, qtbot, monkeypatch):
     qtbot.waitUntil(lambda: not gc.collect() and not len(made), timeout=5000)
 
 
-# ----- the sidebar (v.8.13.2: the open page's button has no outline of its own) -----
+# ----- the sidebar (v.8.13.3: the open page's button has no outline of its own) -----
 
 @pytest.mark.parametrize('mode', ['light', 'dark'])
 @pytest.mark.parametrize('skin', skins.NAMES)

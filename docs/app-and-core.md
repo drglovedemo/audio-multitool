@@ -609,7 +609,8 @@ See section 9. `Job(title, tool, fn, ask_before_close=True)`, states
 `Queued/Running/Done/Failed/Cancelled`; `JobManager.submit(...)`, `active(tool)`,
 `cancel_all()`, `clear_finished()`, `stop(seconds, longer, busy)` (closing: cancel, wait, start nothing new; the jobs'
 signals are off from then on, so no late answer opens a box). v.8.10.0: once every `finished` handler has run, a job's `fn`
-and `result` are dropped (read `job.result` in the handler, not later), and only the newest `KEPT_JOBS` (200) finished
+and `result` are dropped (read `job.result` in the handler, not later; v.8.13.3: asked for by the signal `told`, sent after
+`finished`, so it always comes last), and only the newest `KEPT_JOBS` (200) finished
 jobs stay in the list (`removed` tells Activity). V4.1: a job keeps its last `KEPT_LINES` (500) log lines (`job.lines()`, thread-safe) and
 `job.problem`, the `MultitoolError` it failed with, for its Details window.
 

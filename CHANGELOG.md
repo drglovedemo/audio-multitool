@@ -18,10 +18,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   goes over into the new one, with no empty moment. F11 again turns it round half-way; clicking, scrolling or typing ends
   the movement at once.
 - **Easier to see:** the Tab key's ring on the open page in the sidebar, in Monochrome and in dark Jukebox.
-
-## v.8.13.2 — 28 December 2026
-
 - **Sidebar:** the page you choose no longer gets a grey outline before the sliding box reaches it.
+- **Fixed: a rare fault when a background task ends.** Its result could be cleared away a moment too early. The app's own
+  update could then say that it failed although it was ready.
+
+(There was no 8.13.2; the number was skipped. Its change to the sidebar is in this version.)
 
 ## v.8.13.1 — 28 December 2026
 

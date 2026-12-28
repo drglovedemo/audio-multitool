@@ -1,9 +1,10 @@
 """Finished jobs do not pile up in memory in a long session (v.8.10.0)."""
 import gc
+import threading
 import weakref
-from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import Qt, QTimer
 
 from core import jobs as jobs_module
 from core.jobs import DONE, JobManager
@@ -35,15 +36,25 @@ def test_a_finished_job_lets_go_of_its_result_after_everyone_had_it(qtbot):
     assert job.state == DONE and job.lines() == ['read it'] and manager.jobs == [job]      # Details still work
 
 
-def test_a_result_is_kept_while_the_job_still_tells_others_that_it_finished(qtbot):
-    """On a busy computer the first listener was served, and the result forgotten, before the last one was told."""
-    manager, telling = JobManager(), [True]
-    job = manager.submit('Read', 'Library', lambda job: None, start=False)
-    job.state, job.result, job.thread = DONE, 'songs', SimpleNamespace(is_alive=lambda: telling[0])
-    manager._let_go(job)
-    assert job.result == 'songs'
-    telling[0] = False
-    qtbot.waitUntil(lambda: job.result is None and job.fn is None, timeout=5000)
+def test_the_last_listener_still_finds_the_result_when_a_clean_up_is_already_due(qtbot, monkeypatch):
+    """v.8.13.3: the job is over, but its last listener's turn has not come yet. A timer of the manager that is due by then
+    can run first (Qt does not promise an order), so here it always does."""
+    manager, seen, served, due, wait = JobManager(), [], threading.Event(), [], QTimer.singleShot
+    monkeypatch.setattr(QTimer, 'singleShot', staticmethod(
+        lambda ms, *rest: due.append(rest[-1]) if rest[0] is manager else wait(ms, *rest)))
+    job = manager.submit('Read', 'Library', lambda job: 'songs', start=False)
+
+    def first(_result):                         # served in the window's thread, after the manager's own listeners
+        served.set()
+        job.thread.join(5)                      # the last listener was told, and waits for its turn
+        for clean_up in due:
+            clean_up()
+    job.finished.connect(first)
+    job.finished.connect(lambda _result: served.wait(5), Qt.ConnectionType.DirectConnection)       # (in the job's thread)
+    job.finished.connect(lambda _result: seen.append(job.result))
+    job.start()
+    qtbot.waitUntil(lambda: len(seen) == 1 and job.fn is None, timeout=8000)
+    assert seen == ['songs'] and job.result is None
 
 
 def test_only_the_newest_finished_jobs_stay_in_activity(qtbot, monkeypatch):
