@@ -106,7 +106,7 @@ audio-multitool/
 │   │                        rows fade in); wrapping button rows
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
-│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); page_in
+│   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
 │

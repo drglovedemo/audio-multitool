@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QHBoxLayout, QLineEdit,
                                QMainWindow, QPushButton, QWidget)
 
-from core import icons, motion, system, theme
+from core import icons, system, theme
 
 from . import texts
 
@@ -92,7 +92,6 @@ class TitleBar(QWidget):
                     # A regular expanded client area still reserves frame pixels in Qt fullscreen.
                     window.windowHandle().setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
             window.showFullScreen()
-        motion.fade_in(window.centralWidget(), key='fullscreen')
 
     def was_maximized(self) -> bool:
         """In fullscreen: whether the window behind it was maximized."""
