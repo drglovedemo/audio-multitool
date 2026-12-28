@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.13.1 — 28 December 2026
+
+- **Fixed: a flash when you change pages.** Every change passed through an empty page for a moment: black in the dark
+  skins, pale in the light ones, and longer when you clicked through quickly. The page you leave now goes over straight into
+  the next one, its title too. Clicking, scrolling or typing during the change works at once.
+- **The same in the Player**, between the list and the big view.
+- **Fullscreen** (F11 on Windows) no longer begins and ends with an empty window; it is simply there.
+
 ## v.8.13.0 — 27 December 2026
 
 **Two new skins** (Settings → App → Skin), each with a light and a dark version and its own logo colours:

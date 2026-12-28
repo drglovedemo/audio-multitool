@@ -5,6 +5,7 @@ import inspect
 import sys
 import threading
 import traceback
+from contextlib import nullcontext
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
@@ -133,7 +134,7 @@ class Navigator(QObject):
         self.menu_buttons: dict[int, QToolButton] = {}
         self._menus: dict[int, object] = {}
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
-        self.fade_with: list[QWidget] = []      # fade in with each new page (the page title)
+        self.blend_with: list[QWidget] = []     # change together with the page (the page title)
         self.before_open = None                 # called with a page's index before it shows (builds a waiting page)
 
     def addTab(self, widget: QWidget, title: str, icon: str | None = None, bottom: bool = False,
@@ -239,14 +240,14 @@ class Navigator(QObject):
             if self.before_open is not None:
                 self.before_open(index)
             switched = index != self.stack.currentIndex()
-            self.stack.setCurrentIndex(index)
-            self.buttons[index].setChecked(True)
-            self.clear_stale_hover()
-            self.changed.emit(index)
-            shown = self.stack.isVisible()          # nothing moves while the window is being built
-            self.place_marker(slide=switched and shown)
-            if switched and shown:                  # the new page fades in and rises 6 px (redesign step 6)
-                motion.page_in(self.stack.widget(index), owner=self.stack, also=self.fade_with)
+            moves = switched and self.stack.isVisible()     # nothing moves while the window is being built
+            # the old page goes over straight into the new one (v.8.13.1)
+            with motion.blend(self.stack, also=self.blend_with) if moves else nullcontext():
+                self.stack.setCurrentIndex(index)
+                self.buttons[index].setChecked(True)
+                self.clear_stale_hover()
+                self.changed.emit(index)
+            self.place_marker(slide=moves)
 
     def clear_stale_hover(self):
         """A button the mouse is no longer on must not keep its grey hover look (v.8.5.2): when the page changes fast,
@@ -389,8 +390,7 @@ class MainWindow(QMainWindow):
         header = QHBoxLayout()
         header.setContentsMargins(28, titlebar.HEADER_TOP, 28, 4)
         self.page_title = label('', 'title')
-        header.addWidget(self.page_title)
-        header.addStretch()
+        header.addWidget(self.page_title, 1)    # as wide as the page: it keeps its size when the words change
         content.addLayout(header)
         self.stack = QStackedWidget()
         self.stack.setObjectName('Pages')
@@ -426,7 +426,7 @@ class MainWindow(QMainWindow):
         self._popped_note = ''
 
         self.tabs = Navigator(self.stack, top_nav, bottom_nav)
-        self.tabs.fade_with = [self.page_title]
+        self.tabs.blend_with = [self.page_title]
         self.tabs.changed.connect(lambda i: self.page_title.setText(self.tabs.tabText(i)))
         self.tabs.changed.connect(self._note_tool)
         startlog.note('window frame')

@@ -114,21 +114,19 @@ def test_1_the_cover_cross_fades_to_the_next_songs(qtbot, window):
     assert not view.has_image() and view._before is None
 
 
-def test_2_big_view_and_list_view_fade_in_and_rapid_toggling_ends_right(qtbot, window):
+def test_2_rapid_toggling_of_big_view_ends_right(qtbot, window):
     tab = window.tool_widgets['player']
     window.show_tool('player')
+    finish(motion.running(window.stack, 'page'))
     tab.set_big_view(True)
-    animation = motion.running(tab.big_panel, 'fade')
-    middle(animation)
-    assert 0 < tab.big_panel.graphicsEffect().opacity() < 1 and not tab.table.isVisible()
+    middle(motion.running(tab, 'page'))
     tab.set_big_view(False)
     tab.set_big_view(True)                                     # quickly back again
-    for widget in (tab.big_panel, tab.cover, tab.now_words, tab.eq_panel, tab.table):
-        running = motion.running(widget, 'fade')
-        if running:
-            finish(running)
+    animation = motion.running(tab, 'page')
+    assert animation.duration() == motion.NORMAL
+    finish(animation)
     assert tab.big_panel.isVisible() and not tab.table.isVisible() and not tab.eq_panel.isVisible()
-    assert all(w.graphicsEffect() is None for w in (tab.big_panel, tab.cover, tab.now_words, tab.eq_panel, tab.table))
+    assert not motion._blends
 
 
 def test_3_the_equalizer_opens_and_closes_smoothly_and_can_turn_round(qtbot, window):
@@ -247,21 +245,6 @@ def test_with_animations_off_in_settings_nothing_moves(qtbot, window, monkeypatc
 
 # ----- redesign step 6: pages, the sidebar marker, menus, hover -----
 
-def test_a_new_page_fades_in_and_rises_6_px_with_its_title(qtbot, window):
-    window.show_tool('converter')
-    page = window.tool_widgets['converter']
-    animation = motion.running(window.stack, 'page')
-    assert animation.duration() == motion.PAGE == 160
-    middle(animation)
-    assert 0 < page.graphicsEffect().opacity() < 1 and 0 < window.page_title.graphicsEffect().opacity() < 1
-    assert 0 < page.y() <= 6
-    window.show_tool('analyzer')                    # switched again half-way: the page before ends at once
-    assert page.graphicsEffect() is None and page.y() == 0
-    finish(motion.running(window.stack, 'page'))
-    analyzer = window.tool_widgets['analyzer']
-    assert analyzer.graphicsEffect() is None and analyzer.y() == 0 and window.page_title.graphicsEffect() is None
-
-
 def test_the_sidebar_marker_slides_to_the_page_chosen(qtbot, window):
     nav = window.tabs
     first = nav.buttons[nav.currentIndex()]
@@ -333,7 +316,10 @@ def test_without_motion_buttons_menus_and_pages_jump(qtbot, monkeypatch):
     assert button.property('hin') is None and motion.running(button, 'hover') is None
     page = QWidget()
     qtbot.addWidget(page)
-    assert motion.page_in(page) is None and page.graphicsEffect() is None
+    page.show()
+    with motion.blend(page):
+        pass
+    assert motion.running(page, 'page') is None and not motion._blends
     assert motion.popup_in(page) is None
 
 

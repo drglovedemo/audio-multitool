@@ -14,8 +14,10 @@ jumps straight to the end state, so the code that uses them is the same either w
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 
-from PySide6.QtCore import QEasingCurve, QObject, Qt, QVariantAnimation
+from PySide6.QtCore import QCoreApplication, QEasingCurve, QEvent, QObject, QPoint, QPointF, QRect, Qt, QVariantAnimation
+from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
 QUICK = 150                     # ms: small things (a control fading in)
@@ -23,7 +25,7 @@ NORMAL = 200                    # ms: a panel or a picture
 LONG = 250                      # ms: the largest movement (a drawer)
 HOVER = 100                     # ms: a button's colours when the mouse comes or goes (redesign step 6)
 MENU = 120                      # ms: a menu or drop-down list opening: fades in and moves 4 px
-PAGE = 160                      # ms: a page coming in: fades in and rises 6 px
+PAGE = 160                      # ms: one page going over into the next (``blend``)
 EASING = QEasingCurve.Type.OutCubic     # fast start, gentle stop; never past the end
 SETTING = 'animations'          # settings key (default on)
 ENV = 'AUDIO_MULTITOOL_MOTION'  # 'off' or 'on': overrides the setting (tests)
@@ -116,48 +118,121 @@ def fade_in(widget: QWidget, *, duration: int = QUICK, key: str = 'fade'):
                  done=lambda: widget.setGraphicsEffect(None))
 
 
-_page_ends: dict[int, object] = {}       # id(owner) -> how to finish its page animation at once
+_INPUT = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.Wheel, QEvent.Type.KeyPress)
+_MODIFIERS = (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt, Qt.Key.Key_Meta)
+_blends: dict[int, _Blend] = {}         # id(area) -> the blend running there
 
 
-def page_in(page: QWidget, *, owner: QObject | None = None, rise: int = 6, duration: int = PAGE, also=()):
-    """A page that was just switched to fades in while rising ``rise`` px into place (``also``: more widgets that
-    fade with it, the page title). One at a time per ``owner`` (the page stack): switching again first finishes the
-    page before at once. The opacity effects are removed at the end: they would slow tables down."""
-    owner = owner if owner is not None else page
-    finish = _page_ends.pop(id(owner), None)
-    stop(owner, 'page')
-    if finish is not None:
-        finish()
-    if not enabled():
-        return None
-    widgets = [page, *also]
-    effects = []
-    for widget in widgets:
-        effect = QGraphicsOpacityEffect(widget)
-        effect.setOpacity(0.0)
-        widget.setGraphicsEffect(effect)
-        effects.append(effect)
-    home = page.pos()
+class _Pictures(QWidget):
+    """Lies over ``area`` while it changes: how it looked, going over into how it looks now. Clicks go through it."""
 
-    def step(value):
-        try:
-            for effect in effects:
-                effect.setOpacity(value)
-            page.move(home.x(), home.y() + round(rise * (1 - value)))
-        except RuntimeError:                    # a page or its effect went away meanwhile
-            pass
+    def __init__(self, area: QWidget, old: QPixmap, corner: QPointF):
+        super().__init__(area)
+        self.old, self.new, self.corner, self.part = old, None, corner, 0.0
+        self.ensurePolished()                   # first: the style sheet would take the last of these off again
+        for attribute in (Qt.WidgetAttribute.WA_TransparentForMouseEvents, Qt.WidgetAttribute.WA_NoSystemBackground,
+                          Qt.WidgetAttribute.WA_OpaquePaintEvent):      # what lies under it is not drawn for each step
+            self.setAttribute(attribute)
+        self.setGeometry(area.rect())
 
-    def done():
-        _page_ends.pop(id(owner), None)
-        try:
-            for widget, effect in zip(widgets, effects):
-                if widget.graphicsEffect() is effect:
-                    widget.setGraphicsEffect(None)
-            page.move(home)
-        except RuntimeError:
-            pass
-    _page_ends[id(owner)] = done
-    return tween(owner, 'page', 0.0, 1.0, step, duration=duration, done=done)
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.drawPixmap(self.corner, self.old)
+        if self.new is not None:
+            painter.setOpacity(self.part)
+            painter.drawPixmap(self.corner, self.new)
+
+
+class _Blend(QObject):
+    """One change under way. Using what lies under it (a click, the wheel, a key) ends it at once, and so does another
+    size."""
+
+    def __init__(self, area: QWidget, areas: list[QWidget]):
+        super().__init__(area)
+        self.area, self.areas, slot = area, areas, id(area)
+        self.sheets = [_Pictures(each, *old) for each, old in zip(areas, as_seen(areas))]
+        before = _blends.get(slot)              # its pictures were still there to be taken: now it can go
+        if before is not None:
+            before.end()
+        _blends[slot] = self
+        self.destroyed.connect(lambda *_: _blends.get(slot) is self and _blends.pop(slot, None))
+        QApplication.instance().installEventFilter(self)
+
+    def start(self, duration: int):
+        """The change is made: take the new look, and go."""
+        for _round in range(3):                 # a page seen for the first time finds its places (one place moves the next)
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        if not self.sheets:                     # that gave the area another size
+            return
+        for sheet, (new, _corner) in zip(self.sheets, as_seen(self.areas)):
+            sheet.new = new
+            sheet.show()
+            sheet.raise_()                      # (a page stack lifts the page it shows)
+        tween(self.area, 'page', 0.0, 1.0, self.step, duration=duration, done=self.end)
+
+    def step(self, value: float):
+        for sheet in self.sheets:
+            sheet.part = value
+            sheet.update()
+
+    def end(self):
+        sheets, self.sheets = self.sheets, []
+        if _blends.get(id(self.area)) is self:
+            del _blends[id(self.area)]
+            stop(self.area, 'page')
+        QApplication.instance().removeEventFilter(self)
+        for sheet in sheets:
+            sheet.hide()
+            sheet.deleteLater()
+        self.deleteLater()
+
+    def eventFilter(self, obj, event):
+        kind = event.type()
+        if kind == QEvent.Type.Resize:
+            if self.sheets and obj in self.areas:
+                self.end()
+        elif kind in _INPUT and isinstance(obj, QWidget) and (obj is self.area or self.area.isAncestorOf(obj)):
+            if kind != QEvent.Type.KeyPress or event.key() not in _MODIFIERS:      # (Ctrl alone: maybe the next page's key)
+                self.end()
+        return False
+
+
+def as_seen(areas: list[QWidget]) -> list[tuple[QPixmap, QPointF]]:
+    """These parts of the window as they are on the screen now, with whatever lies under and over them. (Cut out of one
+    picture of the whole window, and each with the place of its corner: at 125 % or 150 % scaling a widget can begin between
+    two pixels, and the letters would jump by a part of one.)"""
+    window = areas[0].window()
+    whole, pictures = window.grab(), []
+    ratio = whole.devicePixelRatio()
+    for area in areas:
+        place = area.mapTo(window, QPoint(0, 0))
+        left, top = round(place.x() * ratio), round(place.y() * ratio)
+        right, bottom = round((place.x() + area.width()) * ratio), round((place.y() + area.height()) * ratio)
+        pictures.append((whole.copy(QRect(left, top, right - left, bottom - top)),          # (keeps the scaling)
+                         QPointF(left / ratio - place.x(), top / ratio - place.y())))
+    return pictures
+
+
+@contextmanager
+def blend(area: QWidget, *, also=(), duration: int = PAGE):
+    """``with motion.blend(stack): stack.setCurrentIndex(…)``: what ``area`` shows changes as a whole (another page), and the
+    old look goes over straight into the new one, with no empty moment between them (in a dark skin that is a black
+    flash). The change is made at once; only pictures lie over it for a moment. ``also``: more widgets that change with it
+    (the page title). A change during a change goes on from what is seen at that moment."""
+    before = _blends.get(id(area))
+    if not enabled() or not area.isVisible():
+        if before is not None:
+            before.end()
+        yield
+        return
+    now = _Blend(area, [area, *also])
+    try:
+        yield
+    except BaseException:
+        now.end()
+        raise
+    if now.sheets:                              # (not ended meanwhile by a new size or the next change)
+        now.start(duration)
 
 
 def popup_in(window: QWidget, *, up: bool = False, distance: int = 4, duration: int = MENU):

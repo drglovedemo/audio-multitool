@@ -362,7 +362,7 @@ class PlayerTab(QWidget):
         self.queue.set_repeat(saved['repeat'])
         self.big_view = saved['big_view']
         self._show_now_playing(None)
-        self._apply_view(animate=False)             # never animate at start-up
+        self._apply_view()                          # never animate at start-up
 
     # ----- small builders -----
     def retheme(self):
@@ -1384,17 +1384,14 @@ class PlayerTab(QWidget):
         Remembered between runs. The add buttons stay while the list is empty, so an empty big view is never a trap."""
         self.big_view = bool(big)
         logic.save_options(big_view=self.big_view)
-        self._apply_view(animate=True)
+        with motion.blend(self, duration=motion.NORMAL):       # the one view goes over straight into the other
+            self._apply_view()
 
-    def _apply_view(self, animate: bool = True):
+    def _apply_view(self):
         big = self.big_view
         for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.finder, self.table):
             widget.setVisible(not big)
         self.big_panel.setVisible(big)
-        if animate:                                 # what just appeared fades in (V5.2); the rest is already there
-            for widget in ((self.big_panel,) if big else (self.cover, self.now_words, self.eq_panel, self.output_button,
-                                                          self.finder, self.table)):
-                motion.fade_in(widget, duration=motion.NORMAL)
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
         self.view_button.setText(text)

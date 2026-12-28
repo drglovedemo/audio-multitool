@@ -206,10 +206,19 @@ delegates and covers cell widgets too; at most 60 rows (hundreds arriving togeth
 shows and not in the first 2 s after start-up; the layer is deleted at the end. The mock-up's 4 px drop is left out
 (a moving row would need every delegate to draw it moved). Not done: menu items' own highlight fade.
 
+**Changed in v.8.13.1: no empty moment.** A new page used to fade in from opacity 0, so every change showed a bare page first:
+a black flash in the dark skins. `motion.blend(area)` is a `with` block around the change: it takes a picture of the old look,
+the change is made at once, and a sheet over the area draws the old picture going over into the new one (`PAGE`, 160 ms).
+- A change during a change starts from what is seen then. A click, the wheel, a key or a new size ends it at once.
+- The sheet is opaque, so the page under it is not drawn for each step: 2-3 ms a step instead of 6-10 (offscreen, 1440×900).
+- Traps: a page stack lifts the page it shows over the sheet (so the sheets are raised after the change); a page seen for the
+  first time needs its layouts done before the picture; at 125 % and 150 % a widget can begin between two pixels.
+- The fade after switching to and from fullscreen went: it started from an empty window.
+
 **Animated (6):**
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
-2. Big view / List view: what appears fades in (`PlayerTab._apply_view`).
+2. Big view / List view: the one goes over into the other (`PlayerTab.set_big_view`, `motion.blend`).
 3. Adjust bands (Show / Hide equalizer before v.8.1.0): the fold-out's maximum height moves (`EqPanel.toggle_sliders`, key
    `reveal`), so the list slides; the button's › turns 90° over 200 ms (`widgets.FoldButton`, key `chevron`).
 4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the
