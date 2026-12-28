@@ -12,6 +12,10 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.13.2 — 28 December 2026
+
+- **Sidebar:** the page you choose no longer gets a grey outline before the sliding box reaches it.
+
 ## v.8.13.1 — 28 December 2026
 
 - **Fixed: a flash when you change pages.** Every change passed through an empty page for a moment: black in the dark
