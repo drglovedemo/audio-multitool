@@ -260,7 +260,7 @@ class SettingsPage(QWidget):
                                  self.shortcuts_button))
         # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
         self.skins = SkinPicker(ctx.settings)
-        self.skins.setMaximumWidth(600)         # small pictures are enough: the row stays below half a window
+        self.skins.setMaximumWidth(800)         # small pictures are enough: the row stays below half a window
         skin_row = SettingRow(texts.SKIN, texts.SKIN_NOTE)
         skins_line = QHBoxLayout()              # keeps the row as high as the cards at their real width
         skins_line.addWidget(self.skins, 1)

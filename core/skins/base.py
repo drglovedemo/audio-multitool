@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 
 # Roles that few skins set apart -> the role whose colour they take otherwise
 FOLLOWS = {'list_text': 'text', 'list_dim': 'muted', 'playing': 'teal', 'nav_arrow': 'muted', 'key_arrow': 'muted',
-           'list_ground': 'panel', 'key_face': 'panel'}
+           'list_ground': 'panel', 'key_face': 'panel',
+           'nav_ground': 'surface', 'nav_text': 'text', 'nav_quiet': 'muted', 'nav_hover': 'hover'}
 
 # The brand logo's ground, bars and dot; the icon files (program, shortcuts) always have these
 LOGO = ('#000000', '#f2f2f2', '#8c8c8c')
@@ -23,11 +24,13 @@ class Skin:
     font_files: tuple[str, ...] = ()    # in assets/fonts/skins, loaded when the skin is first used
     display_weight: int = 900
     text_scale: float = 1.0             # all text sizes, for a font that looks bigger or smaller than Schibsted Grotesk
+    text_step: float = 0                # pt: every size becomes a multiple of this (pixel letters are only sharp on their grid)
     radius: int = 4                     # px: buttons, boxes
     radius_panel: int = 4               # px: lists, groups, menus, pop-ups
     radius_small: int = 2               # px: chips, check boxes, menu items
     radius_switch: int = 3              # px: an on/off switch (9 = a pill)
     row_trim: int = 0                   # px taken off the height of list rows
+    sidebar_grows: bool = False         # wide letters: the sidebar takes the width its longest page name needs
     stroke: float = 1.75                # icon line width
     own_keys: bool = False              # the skin draws its keys itself (bevels, glass): no fading hover colours
     finish: bool = True                 # small repairs Hi-fi silver goes without (theme.finish)
@@ -37,7 +40,7 @@ class Skin:
     icon_fill: float = 0.0              # 0-1: how strongly those icons are also filled
     logo: tuple[str, str, str] = LOGO   # the app's logo while the skin is in use: ground, bars, dot (light and dark)
     name_font: str = ''                 # the skin's name in the picker (default: ``ui``)
-    # draws the window's ground in the picker's small picture: (painter, box, palette, 'light' or 'dark')
+    # draws the window's ground in the picker's small picture: (painter, the page beside the sidebar, palette, 'light' or 'dark')
     decorate: Callable | None = None
     sheet: Callable[[dict, bool], str] | None = None    # (palette, dark) -> rules after the app's own style sheet
 

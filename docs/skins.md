@@ -1,6 +1,6 @@
 # Skins (v.8.9.0)
 
-Six complete looks, each with a light and a dark version. Same layout, same controls, same words: only colours, fonts,
+Eight complete looks, each with a light and a dark version. Same layout, same controls, same words: only colours, fonts,
 corners, line widths, row heights and textures change. Chosen in the setup window (after the language) and in Settings →
 App → Skin; saved as `skin` in the settings; changes at once. "Hi-fi silver" is the default and is unchanged.
 
@@ -12,9 +12,11 @@ App → Skin; saved as `skin` in the settings; changes at once. "Hi-fi silver" i
 | `playlist` | Playlist 98 / Playlist 98 | Winamp 2's classic skin | bevelled steel keys, gold rules in the title bar, green on black lists, orange sliders (Arimo, Silkscreen in the display) |
 | `jukebox` | Jukebox / Rocola | iTunes 4 | brushed metal, blue-striped lists, glossy keys and scroll bars, olive display (Noto Sans) |
 | `pocket` | Pocket synth / Sinte de bolsillo | Teenage Engineering's OP-1 | warm white, round keys, thin letters and icons, one colour per tool, black display (Hanken Grotesk) |
+| `twoink` | Two-ink print / Dos tintas | risograph posters | fluorescent pink and blue ink on cream paper (dark: on blue paper), heavy outlines, printed dots up the sidebar (Bricolage Grotesque) |
+| `tracker` | Tracker 87 / Tracker 87 | the Amiga's desktop: 2.0 (light), 1.3 (dark) | raised square keys, a drag bar along the top, pixel letters; dark has a white sidebar (Workbench) |
 
-Names are our own; no logo, artwork, skin file or picture of those programs is used. The metal is drawn by
-`design/make_textures.py`. Fonts are free (OFL) with their licences beside them in `assets/fonts/skins`.
+Names are our own; no logo, artwork, skin file or picture of those programs is used. The metal, paper,
+printed dots and drag bars are drawn by `design/make_textures.py`. Fonts are free (OFL) with their licences beside them in `assets/fonts/skins`.
 
 ## How it works
 - `core/skins/<key>.py` holds one `SKIN = Skin(...)` (`base.py` explains every field). `core/skins/__init__.py` lists the
@@ -25,12 +27,15 @@ Names are our own; no logo, artwork, skin file or picture of those programs is u
   Write `theme.RADIUS`; `from core.theme import RADIUS` would freeze the first skin's value.
 - A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own.
 - Roles that only some skins set apart (`base.FOLLOWS`: `list_text`, `list_dim`, `list_ground`, `playing`, `key_face`,
-  `key_arrow`, `nav_arrow`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
+  `key_arrow`, `nav_arrow`, and the sidebar's `nav_ground`, `nav_text`, `nav_quiet`, `nav_hover`) take the colour of the role they came from. Use `theme.LIST_TEXT` / `LIST_DIM` for words in list
   rows, never `TEXT` / `DIM` (Playlist 98's lists are green).
 - `own_keys=True` (bevels, glass): keys change at once under the mouse, without the 100 ms colour steps.
 - `logo=(ground, bars, dot)` (v.8.12.0): the app's logo in the window, sidebar, tray, taskbar and Dock while the skin is in
   use, the same in light and dark. `theme.bind` redraws it on a switch. The `.ico` / `.icns` files always have `base.LOGO`.
-- `core/skinpicker.py`: the cards. Each paints a small app from the skin's own values, so it can never be out of date.
+- `text_step=12` (v.8.13.0, Tracker 87): every text size becomes a multiple of 12 pt, the only sizes in which its pixel
+  letters are sharp. Its one weight is shipped as 400, 500, 600 and 700, or Qt would smear a false bold.
+- `sidebar_grows=True` (Tracker 87): the sidebar gets as wide as the longest page name needs (Spanish: 250 px, not 210).
+- `core/skinpicker.py`: the cards, four in a row (`COLUMNS`), so the setup window stays low enough for small screens. Each paints a small app from the skin's own values, so it can never be out of date.
 
 ## Adding or removing a skin
 1. Copy the nearest file in `core/skins`, change its values, add its key to `NAMES`.
@@ -45,4 +50,7 @@ Removing one: delete its file and its key in `NAMES`.
 - `theme.finish` holds small repairs that only the new skins get; Hi-fi silver was left as it was. In silver the
   Audio | Video and − / + buttons are square although its rules ask for rounded ones (`pos` is a name Qt uses itself, so the
   rules never matched), the seek handle misses its top and bottom line, and hint words in empty boxes are paler than 4.5:1.
+- Tracker 87's letters are wide: at 1280 px some Library buttons show only their icon, and in Spanish in the smallest
+  window (960 x 600) the Library page scrolls sideways.
+- In Monochrome, "biblioteca y etiquetas" is cut off in the sidebar (Spanish).
 - Silkscreen (Playlist 98's display) has no arrow sign and an unusual "&"; the arrow comes from another font.

@@ -261,10 +261,12 @@ FOLDER_NOT_ALLOWED = 'Esta app no tiene permiso para escribir en “{folder}”.
 
 # ----- the skins (core/skins, shown by core/skinpicker.py): their names, a few words about each -----
 SKIN_NAMES = {'silver': 'Hi-fi plata', 'mono': 'Monocromo', 'tagger': 'Escritorio', 'playlist': 'Playlist 98',
-              'jukebox': 'Rocola', 'pocket': 'Sinte de bolsillo'}
+              'jukebox': 'Rocola', 'pocket': 'Sinte de bolsillo', 'twoink': 'Dos tintas', 'tracker': 'Tracker 87'}
 SKIN_NOTES = {'silver': 'El original: un equipo plateado con pantalla verde',
               'mono': 'Blanco y negro, letras de máquina de escribir',
               'tagger': 'Windows clásico: listas compactas, íconos de color',
               'playlist': 'Un reproductor de los 90: verde sobre negro, teclas de acero',
               'jukebox': 'Metal cepillado, listas a rayas, azul brillante',
-              'pocket': 'Cálido y redondeado, líneas finas, un color por herramienta'}
+              'pocket': 'Cálido y redondeado, líneas finas, un color por herramienta',
+              'twoink': 'Un cartel en tinta rosa y azul, con puntos de imprenta',
+              'tracker': 'Una computadora de los 80: letras de pixeles, teclas cuadradas'}

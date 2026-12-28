@@ -4,7 +4,7 @@ Read this before touching any UI. Values live in one place: `PALETTE` and the sc
 fonts in `core/fonts.py`, icons in `core/icons.py`. This file explains the choices. The approved style tile:
 `design/style-tile.html` (open it in a browser). Older research and measured contrasts: `docs/design.md`.
 
-**Skins (v.8.9.0):** this file describes the default, "Hi-fi silver". Five more looks live in `core/skins`; their sources,
+**Skins (v.8.9.0):** this file describes the default, "Hi-fi silver". Seven more looks live in `core/skins`; their sources,
 reasons and rules are in `docs/skins.md`. Layout, controls, states and words below hold for all of them; the palette,
 fonts, sizes of corners and the "Refuse" list on textures and bevels are silver's own. Check new UI in every skin.
 

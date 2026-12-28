@@ -31,6 +31,7 @@ from .update import texts as update_texts
 
 
 DEFAULT_SIZE = (1440, 900)
+SIDEBAR_WIDTH = 210             # px; a skin with wide letters may take more (Skin.sidebar_grows)
 MINIMUM_SIZE = (960, 600)       # fits a 1366×768 screen with the taskbar and title bar
 SETUP_AFTER_SHOW_MS = 250       # after a hidden start, when the language step opens once the window is shown (v.8.4.0)
 CLOSE_WAIT_S = 15               # closing waits this long at most for the cancelled jobs to end, and
@@ -88,7 +89,7 @@ class VersionFit(QObject):
     "Settings", and a Mac's font is wider). With room it sits as before; short of room it moves closer to the button's
     edge; still short, it hides there and the button's tooltip adds it (it is also in the window title and in
     Settings → Updates). Measured with the open page's semi-bold, the button's border, padding and icon (theme.QSS)."""
-    MARGINS = (12, 6)               # px from the button's right edge: as before, then closer
+    MARGINS = (12, 6, 3)            # px from the button's right edge: as before, then closer
     GAP = 6                         # px at least between the name and the version
     TEXT_START = 3 + 9 + 4          # the button's left border and padding, and the gap after its icon
 
@@ -148,7 +149,7 @@ class Navigator(QObject):
         item.setAccessibleName(title)           # the shown text starts with spaces (they make room for the icon)
         tab_focus(item)
         if icon:
-            theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.icon_colour(icon, theme.DIM),
+            theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.icon_colour(icon, theme.PALETTE['nav_quiet']),
                                                              theme.icon_colour(icon, theme.PALETTE['nav_ink']))))
         item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
         item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
@@ -162,6 +163,14 @@ class Navigator(QObject):
             item.setChecked(True)
         return index
 
+    def names_width(self) -> int:
+        """The button width the longest page name needs in the open page's bolder letters."""
+        font = theme.app_font()                 # the buttons' size is the body's (theme.QSS)
+        font.setWeight(QFont.Weight.DemiBold)
+        metrics = QFontMetrics(font)
+        return max(VersionFit.TEXT_START + item.iconSize().width() + metrics.horizontalAdvance(item.text()) + 2
+                   for item in self.buttons)
+
     def _add_menu_button(self, item: QPushButton, index: int, title: str, menu, menu_label: str):
         inside = QHBoxLayout(item)
         inside.setContentsMargins(0, 0, 6, 0)
@@ -170,7 +179,7 @@ class Navigator(QObject):
         arrow.setCursor(Qt.CursorShape.PointingHandCursor)
         tab_focus(arrow)
         def draw_arrow(_open=None):             # on the open page's own colour, a skin may need another one
-            colour = theme.PALETTE['nav_arrow'] if item.isChecked() else theme.DIM
+            colour = theme.PALETTE['nav_arrow'] if item.isChecked() else theme.PALETTE['nav_quiet']
             arrow.setIcon(QIcon(icons.line_icon('chevron_down', colour, 16)))
         theme.bind(arrow, draw_arrow)
         item.toggled.connect(draw_arrow)
@@ -347,9 +356,9 @@ class MainWindow(QMainWindow):
         root.setSpacing(0)
 
         # ----- sidebar -----
-        sidebar = QFrame()
+        self.sidebar = sidebar = QFrame()
         sidebar.setObjectName('Sidebar')
-        sidebar.setFixedWidth(210)
+        sidebar.setFixedWidth(SIDEBAR_WIDTH)
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(12, titlebar.SIDEBAR_TOP, 12, 14)
         side.setSpacing(4)
@@ -440,6 +449,7 @@ class MainWindow(QMainWindow):
         version_box.addStretch()
         version_box.addWidget(version)
         self.version_fit = VersionFit(settings_button, version, version_box)
+        theme.bind(self.sidebar, self._fit_sidebar)
         first = self.tool_widgets.get(self._first) if self._first else None
         self.tabs.setCurrentIndex(self.stack.indexOf(first) if first is not None else 0)
         self._add_shortcuts()
@@ -504,6 +514,12 @@ class MainWindow(QMainWindow):
                 self._add_menu(index, widget)
             if spec.description:
                 self.tabs.setTabToolTip(index, spec.description)
+
+    def _fit_sidebar(self):
+        """The usual width; as wide as the longest page name in a skin with wide letters (Tracker 87 in Spanish)."""
+        margins = self.sidebar.layout().contentsMargins()
+        needed = self.tabs.names_width() + margins.left() + margins.right() if theme.skin().sidebar_grows else 0
+        self.sidebar.setFixedWidth(max(SIDEBAR_WIDTH, needed))
 
     def _waiting_allowed(self, tool_id: str) -> bool:
         """In a lazy start, every page waits but the one shown first (``first``, else the first tool found)."""
