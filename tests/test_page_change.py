@@ -123,14 +123,16 @@ def test_the_marker_starts_with_the_page(window):
 
 
 def test_with_animations_off_the_page_is_there_at_once(window, monkeypatch):
+    window.show_tool('analyzer')                        # (a page that does not change by itself, as Settings does)
+    arrive(window)
+    QApplication.processEvents()
+    whole = seen(window)
     window.show_tool('converter')
     monkeypatch.setenv(motion.ENV, 'off')               # in the middle of one: that ends too
-    window.show_tool('settings')
+    window.show_tool('analyzer')
     assert moving(window) is None and not motion._blends
-    now = seen(window)
-    QApplication.processEvents()
-    assert window.settings_page.isVisible() and window.page_title.text() == window.tabs.tabText(window.tabs.currentIndex())
-    assert outside(seen(window), now) < 0.02
+    assert window.page_title.text() == window.tabs.tabText(window.tabs.currentIndex())
+    assert outside(seen(window), whole) <= 0.001
 
 
 def test_a_page_can_be_used_during_the_switch(window, qtbot):
