@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout
 from core import media, playlist, safety, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
+from core.buttonlayout import ButtonLayout, Groups
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import Cancelled, MultitoolError
 from core.folders import group_by_folder
@@ -20,7 +21,7 @@ from core.foldertree import SORT_ROLE, FolderTree, GroupItem
 from core.intake import not_added, show_skipped
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
-from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, divider, fade_new_rows,
+from core.widgets import (ElideMiddleDelegate, EmptyState, TagDelegate, add_shortcut, button, fade_new_rows,
                           footer, label, open_folder, page, show_file)
 
 from . import logic, memory, tagging, texts
@@ -28,6 +29,7 @@ from .mixbar import MixBar
 from .tag_window import TagSaver
 
 MIX_KEYS = 'Ctrl+Shift+M'
+PAGE_MARGIN = 28            # px left and right of the page
 COLUMN_KEYS = ['File', 'BPM', 'Key', 'Camelot', 'Notes']     # remembered under these, whatever the language
 FILE, BPM, KEY, CAMELOT, NOTES = range(len(COLUMN_KEYS))
 
@@ -113,26 +115,25 @@ class AnalyzerTab(QWidget):
         self._refresh.setInterval(250)
         self._refresh.timeout.connect(self._show_late)
 
-        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        across = QHBoxLayout(self)          # the page, and beside it the column of the "Side column" button layout
+        across.setContentsMargins(0, 0, 0, 0)
+        across.setSpacing(0)
+        page_box = QVBoxLayout()            # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
         page_box.setSpacing(0)
+        across.addLayout(page_box, 1)
         layout = QVBoxLayout()
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(PAGE_MARGIN, 8, PAGE_MARGIN, 16)
         layout.setSpacing(12)
         page_box.addLayout(layout, 1)
+        # The buttons; ``ButtonLayout`` (below) puts them in ``top`` and ``actions``, or where Settings says (v.8.16.0)
         top = FlowRow(spacing=6)            # wraps on a narrow window (wider Windows text, UX-11)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
-        top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
-        top.addWidget(self.add_folder_button)
-        top.addWidget(divider(vertical=True))
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
-        top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
-        top.addWidget(self.clear_button)
-        top.add_stretch()                   # BPM range is a page setting: on the right (redesign step 6)
-        range_pair = QWidget()                # the label and its menu stay together when the row wraps
+        range_pair = QWidget()              # the label and its menu stay together; a page setting: on the right
         range_row = QHBoxLayout(range_pair)
         range_row.setContentsMargins(0, 0, 0, 0)
         range_row.setSpacing(8)
@@ -146,8 +147,7 @@ class AnalyzerTab(QWidget):
         self.range_box.setToolTip(texts.RANGE_TIP)
         self.range_box.currentIndexChanged.connect(self._range_changed)
         range_name.setBuddy(self.range_box)
-        range_row.addWidget(self.range_box)
-        top.addWidget(range_pair)
+        range_row.addWidget(self.range_box, 1)
         layout.addLayout(top)
 
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
@@ -172,7 +172,7 @@ class AnalyzerTab(QWidget):
         layout.addWidget(self.table, 1)
 
         # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
-        strip, foot = footer()
+        strip, foot = footer(PAGE_MARGIN)
         actions = FlowRow(spacing=6)        # wraps on a narrow window
         # What Copy and CSV leave out, shown before they are used (UX-16); hidden when every song has a result.
         self.scope = label('', 'dim', wrap=True)
@@ -181,27 +181,29 @@ class AnalyzerTab(QWidget):
         self.status = label('', 'dim')
         self.status.setWordWrap(True)
         self.play_button = button(texts.PLAY, lambda: self.play_selected(True), None, texts.PLAY_TIP, icon='play')
-        actions.addWidget(self.play_button)
-        actions.addWidget(button(texts.OPEN_FOLDER, self.open_reports_folder, None, texts.OPEN_FOLDER_TIP,
-                                 icon='folder_open'))
+        self.open_button = button(texts.OPEN_FOLDER, self.open_reports_folder, None, texts.OPEN_FOLDER_TIP,
+                                  icon='folder_open')
         self.copy_button = button(texts.COPY, self.copy_results, None, texts.COPY_TIP, icon='copy')
-        actions.addWidget(self.copy_button)
         self.save_button = button(texts.SAVE, self.save_csv, None, texts.SAVE_TIP, icon='csv')
-        actions.addWidget(self.save_button)
         self.playlist_button = button(texts.SAVE_PLAYLIST, self.ask_playlist_name, None, texts.SAVE_PLAYLIST_TIP,
                                       icon='list_view')
-        actions.addWidget(self.playlist_button)
         self.tags_button = button(texts.SAVE_TAGS, self.save_tags, None, texts.SAVE_TAGS_TIP, icon='save')
-        actions.addWidget(self.tags_button)
-        actions.add_stretch()
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
-        actions.addWidget(self.cancel_button)
+        self.cancel_button.setVisible(False)
         self.start_button = button(texts.ANALYZE, self.start, 'primary', texts.ANALYZE_TIP, icon='analyzer')
         self.table.itemSelectionChanged.connect(self._set_enabled)
-        actions.addWidget(self.start_button)
         foot.addLayout(actions)
         foot.addWidget(self.status)
         page_box.addWidget(strip)
+        self.buttons = ButtonLayout(self, ctx.settings, 'analyzer', Groups(
+            add=[self.add_files_button, self.add_folder_button], edit=[self.remove_button, self.clear_button],
+            results=[self.play_button, self.open_button, self.copy_button, self.save_button, self.playlist_button,
+                     self.tags_button], plain=[self.play_button, self.open_button],
+            short={self.copy_button: texts.COPY_SHORT, self.save_button: texts.SAVE_SHORT,
+                   self.playlist_button: texts.SAVE_PLAYLIST_SHORT, self.tags_button: texts.SAVE_TAGS_SHORT},
+            own=[range_pair], choices={range_pair: self.range_box}, finish=[self.cancel_button, self.start_button],
+            needed=[self.cancel_button], longest=texts.ANALYZE_SELECTED.format(count=999)),
+            across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
         self._set_enabled()
 
     # ----- state -----
@@ -229,19 +231,23 @@ class AnalyzerTab(QWidget):
             remaining = failed + unfinished
             self.start_button.setText(texts.ANALYZE_COUNT.format(count=remaining) if remaining else texts.ANALYZE)
         self.start_button.setEnabled(not self._busy and bool(selected or failed + unfinished))
-        self.copy_button.setText(texts.COPY_COUNT.format(count=shown) if shown else texts.COPY)
-        self.save_button.setText(texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE)
+        say = self.buttons.say
+        number = texts.COUNT_SUFFIX.format(count=shown) if shown else ''
+        say(self.copy_button, texts.COPY_COUNT.format(count=shown) if shown else texts.COPY, texts.COPY_SHORT + number)
+        say(self.save_button, texts.SAVE_COUNT.format(count=shown) if shown else texts.SAVE, texts.SAVE_SHORT + number)
         self.copy_button.setEnabled(bool(shown))
         self.save_button.setEnabled(bool(shown) and not self._busy)
         self.playlist_button.setEnabled(bool(entries) and not self._busy)      # with "Show songs that mix" at least one
         to_tag = len(self._to_tag())
-        self.tags_button.setText(texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS)
+        say(self.tags_button, texts.SAVE_TAGS_COUNT.format(count=to_tag) if to_tag else texts.SAVE_TAGS,
+            texts.SAVE_TAGS_SHORT + (texts.COUNT_SUFFIX.format(count=to_tag) if to_tag else ''))
         self.tags_button.setEnabled(bool(to_tag) and not self._busy)
         note = (texts.SCOPE_SHOWN.format(count=shown) if filtered else
                 logic.scope_note(ready, failed, unfinished) if ready else '')
         self.scope.setText(note)
         self.scope.setVisible(bool(note))
         self.cancel_button.setVisible(self._busy)
+        self.buttons.fit()
 
     # ----- rows -----
     def _selected_ids(self) -> list[int]:
@@ -551,22 +557,23 @@ class AnalyzerTab(QWidget):
 
     def _context_menu(self, point):
         hit = self.table.itemAt(point)
-        if hit is None:
-            return
         menu = QMenu(self)
-        play = QAction(texts.PLAY_MENU, menu)
-        play.triggered.connect(lambda: self.play_selected(True))
-        menu.addAction(play)
-        queue = QAction(texts.ADD_TO_QUEUE, menu)
-        queue.triggered.connect(lambda: self.play_selected(False))
-        menu.addAction(queue)
-        add_send_menu(menu, self.ctx.bus, 'analyzer', self.send_selected)
-        if not isinstance(hit, GroupItem):
+        if hit is not None:
+            play = QAction(texts.PLAY_MENU, menu)
+            play.triggered.connect(lambda: self.play_selected(True))
+            menu.addAction(play)
+            queue = QAction(texts.ADD_TO_QUEUE, menu)
+            queue.triggered.connect(lambda: self.play_selected(False))
+            menu.addAction(queue)
+            add_send_menu(menu, self.ctx.bus, 'analyzer', self.send_selected)
+        if hit is not None and not isinstance(hit, GroupItem):
             menu.addSeparator()
             menu.addAction(self._mix_action(hit.payload, menu))
             menu.addSeparator()
             add_details_action(menu, lambda: self.show_row_details(hit))
-        menu.exec(self.table.viewport().mapToGlobal(point))
+        self.buttons.add_lines(menu, without=(self.play_button,) if hit is not None else ())      # "Minimal"
+        if not menu.isEmpty():
+            menu.exec(self.table.viewport().mapToGlobal(point))
 
     def _mix_action(self, entry, menu) -> QAction:
         action = QAction(texts.MIX_MENU, menu)

@@ -111,7 +111,7 @@ STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apa
 SKIN = 'Tema'
 SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
 GROUP_LAYOUT = 'Distribución de los botones'
-LAYOUT_PAGES = {'converter': 'Convertir'}
+LAYOUT_PAGES = {'converter': 'Convertir', 'analyzer': 'BPM y tonalidad'}
 LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
 LAYOUT_NOTES = {
     'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',

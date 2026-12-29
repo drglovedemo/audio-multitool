@@ -15,8 +15,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtGui import QAction, QActionGroup
+from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout,
+                               QWidget)
 
 from . import texts
 from .flow import FlowRow
@@ -36,16 +37,21 @@ class Groups:
     add: list[QPushButton]                  # the first one is Minimal's "Add"
     edit: list[QPushButton]                 # change the list: Remove, Clear
     results: list[QPushButton]              # do something with what is there: Play, Open folder…
-    own: list[QPushButton]                  # the page's own quiet tools
+    own: list[QWidget]                      # the page's own quiet tools, also a drop-down with its name (``choices``)
     finish: list[QPushButton]               # the last one is the main button
     needed: list[QPushButton] = field(default_factory=list)     # those of ``finish`` that only show when needed (Cancel last)
     short: dict[QPushButton, str] = field(default_factory=dict)     # shorter words for a narrow Top bar
+    plain: list[QPushButton] = field(default_factory=list)      # those of ``results`` whose icon says enough: in a
+                                            # narrow Top bar they give up their words first
+    choices: dict[QWidget, QComboBox] = field(default_factory=dict)     # those of ``own`` that hold a drop-down
+    longest: str = ''                       # the main button's longest words: room is kept for them, so nothing jumps
+                                            # when other songs are selected
 
     @property
     def main(self) -> QPushButton:
         return self.finish[-1]
 
-    def all(self) -> list[QPushButton]:
+    def all(self) -> list[QWidget]:
         return [*self.add, *self.edit, *self.results, *self.own, *self.finish]
 
 
@@ -67,8 +73,9 @@ class ButtonLayout(QObject):
         self.top, self.foot, self.foot_box, self.status, self.margins = top, foot, foot_box, status, margins
         self.shown: str | None = None           # the layout in use (Classic too while Side column has no room)
         self._line: OneLine | None = None       # Top bar: words give way to icons before the bar wraps
+        self._short: dict[QPushButton, str] = {}        # ... or to shorter words first
         self._lines: list[QFrame] = []          # the thin lines between groups
-        self._status_policy = status.sizePolicy()
+        self._status_width = status.sizePolicy().horizontalPolicy()
         self.drawer = QWidget(page)             # Minimal keeps the buttons of the "…" menu here, out of sight
         self.drawer.setVisible(False)
         self.more = MenuButton('', None, texts.MORE_BUTTONS, parent=self.drawer)
@@ -120,10 +127,22 @@ class ButtonLayout(QObject):
         hints = [button.sizeHint() for button in self.groups.all()]
         left, above, right, below = COLUMN_MARGINS
         groups = len(self._column_groups())
-        width = max(hint.width() for hint in hints) + left + right + 1
+        width = self._stack_width() + left + right + 1
         height = (sum(hint.height() for hint in hints) + above + below + (groups - 1)
                   + COLUMN_GAP * (len(hints) + groups - 2))
         return self.page.width() - width >= PAGE_ROOM and self.page.height() >= height
+
+    def _spare(self) -> int:
+        """How much wider the main button gets with its longest words."""
+        main, longest = self.groups.main, self.groups.longest
+        main.ensurePolished()
+        letters = main.fontMetrics()
+        return max(0, letters.horizontalAdvance(longest) - letters.horizontalAdvance(main.text())) if longest else 0
+
+    def _stack_width(self) -> int:
+        """The side column's width without its margins: the widest button, the main one with its longest words."""
+        g = self.groups
+        return max(max(b.sizeHint().width() for b in g.all()), g.main.sizeHint().width() + self._spare())
 
     # ----- placing -----
     def arrange(self):
@@ -142,7 +161,9 @@ class ButtonLayout(QObject):
         elif layout == LAYOUT_TOP:
             self.top.fill(self._with_lines([g.add, g.edit, g.results]), [*g.own, *g.finish], together=g.needed[-1:])
             folder = {button: '' for button in g.add[1:]}
-            steps = [dict.fromkeys([*g.edit, *g.own], ''), dict(g.short), dict.fromkeys(g.results, ''), folder]
+            quiet = [button for button in (*g.edit, *g.own) if button not in g.choices]
+            self._short = dict(g.short)
+            steps = [dict.fromkeys(quiet, ''), dict.fromkeys(g.plain, ''), self._short, dict.fromkeys(g.results, ''), folder]
             self._line = OneLine(self.top, self.page, self.margins, [step for step in steps if step])
         elif layout == LAYOUT_SIDE:
             self._fill_column()
@@ -157,12 +178,10 @@ class ButtonLayout(QObject):
         minimal = layout == LAYOUT_MINIMAL
         self.foot_box.setDirection(QBoxLayout.Direction.RightToLeft if minimal else QBoxLayout.Direction.TopToBottom)
         self.foot_box.setStretchFactor(self.status, 1 if minimal else 0)
-        if minimal:                             # a long status wraps in the room left, the buttons keep theirs
-            policy = QSizePolicy(self._status_policy)       # (a copy: it must keep saying "higher when narrower")
-            policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
-            self.status.setSizePolicy(policy)
-        else:
-            self.status.setSizePolicy(self._status_policy)
+        policy = self.status.sizePolicy()       # as it is now: a label only says "higher when narrower" once it has words
+        # Minimal: a long status wraps in the room left, the buttons keep theirs
+        policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored if minimal else self._status_width)
+        self.status.setSizePolicy(policy)
         self.column.setVisible(layout == LAYOUT_SIDE)
         for widget in (*g.all(), *self._lines, self.more):
             if not put_away(widget):            # moving a widget hides it: show it now, not one frame later
@@ -212,36 +231,46 @@ class ButtonLayout(QObject):
             for button in group:
                 set_stacked(button, button is not self.groups.main)
                 self._stack.addWidget(button)
+        left, _above, right, _below = COLUMN_MARGINS
+        self.column.setMinimumWidth(self._stack_width() + left + right + 1)     # the same for any selection
 
     def _order_tabs(self):
         """The Tab key goes through the buttons over the list, the page, then those under it: in every layout."""
         g, page = self.groups, self.page
-        own = {*g.all(), self.more}
+        own = {*g.all(), *g.choices.values(), self.more}
         body, widget = [], page.nextInFocusChain()
         while widget is not None and widget is not page:
             if (widget not in own and page.isAncestorOf(widget) and widget.window() is page.window()
                     and widget.focusPolicy() != Qt.FocusPolicy.NoFocus and widget.focusProxy() is None):
                 body.append(widget)
             widget = widget.nextInFocusChain()
-        order = [g.add[0], self.more, *g.add[1:], *g.edit, *g.own, *body, *g.results, *g.finish]
+        order = [g.add[0], self.more, *g.add[1:], *g.edit, *(g.choices.get(w, w) for w in g.own), *body, *g.results,
+                 *g.finish]
         for before, after in zip(order, order[1:]):
             QWidget.setTabOrder(before, after)
 
     # ----- words -----
-    def say(self, button: QPushButton, words: str):
-        """New words for a button that may stand as an icon alone right now."""
+    def say(self, button: QPushButton, words: str, short: str | None = None):
+        """New words (and shorter ones) for a button that may stand as an icon alone right now."""
+        if short is not None:
+            self.groups.short[button] = short
         if self._line is not None and button in self._line.words:
-            self._line.say(button, words, self.groups.short.get(button, ''))
+            self._line.say(button, words, '')
+            if button in self._short:
+                self._short[button] = self.groups.short[button]
         else:
             set_words(button, words)
 
     def fit(self):
         """After buttons got other words, appeared or went: the Top bar looks again what has room."""
         if self._line is not None:
+            self._line.margins = self.margins + self._spare()
             self._line.fit()
 
     # ----- Minimal's menus -----
     def _fill_more(self):
+        for old in self.more.menu.findChildren(QMenu, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            old.deleteLater()
         self.more.menu.clear()
         self.add_lines(self.more.menu)
 
@@ -255,8 +284,24 @@ class ButtonLayout(QObject):
             if lines and not menu.isEmpty():
                 menu.addSeparator()
             for button in lines:
+                if button in self.groups.choices:
+                    self._add_choice(menu, self.groups.choices[button])
+                    continue
                 action = QAction(button.text().replace('&', '&&'), menu)
                 action.setEnabled(button.isEnabled())
                 action.setToolTip(button.toolTip())
                 action.triggered.connect(lambda _checked=False, b=button: b.click())
                 menu.addAction(action)
+
+    @staticmethod
+    def _add_choice(menu: QMenu, box: QComboBox):
+        """A drop-down as a submenu: its name, and a line per choice with a mark at the one in use."""
+        choices = menu.addMenu(box.accessibleName().replace('&', '&&'))
+        choices.setEnabled(box.isEnabled())
+        choices.menuAction().setToolTip(box.toolTip())
+        group = QActionGroup(choices)
+        for index in range(box.count()):
+            action = QAction(box.itemText(index).replace('&', '&&'), group, checkable=True)
+            action.setChecked(index == box.currentIndex())
+            action.triggered.connect(lambda _checked=False, i=index: box.setCurrentIndex(i))
+            choices.addAction(action)

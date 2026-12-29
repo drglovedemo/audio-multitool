@@ -896,10 +896,16 @@ soon as the setting does.
   through `ButtonLayout.say`, then `fit`.
 - **Side column** needs `PAGE_ROOM` px beside it and its full height; else Classic shows and the choice stays saved. Room is
   measured on the page, never on something inside a scroll area (its scroll bar would change the answer, for ever).
+- **What need not be a button:** a drop-down with its name (BPM range) stands in `own` and in `choices` (widget → its box); Minimal
+  shows it as a submenu with a mark at the choice in use.
+- **Nothing jumps when songs are selected:** `longest` is the main button's longest words; the column's width and the Top bar's
+  shortening always count with them. In a narrow Top bar `plain` (buttons whose
+  icon says enough) lose their words first, then `short` gives others shorter ones, and only then do icons stand alone.
+- The status label's size policy is changed, never saved and put back: an empty label does not say "higher when narrower" yet.
 - Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
   from "only just moved". The Tab key's order is the same in every layout.
 - A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
-  `tools/converter/tests/test_button_layouts.py`.
+  `tools/converter/tests/test_button_layouts.py` (what all pages share), `tools/analyzer/tests/test_button_layouts.py`.
 
 ### `core/columns.py`
 `Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start

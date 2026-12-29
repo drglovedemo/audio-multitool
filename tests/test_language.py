@@ -35,6 +35,8 @@ SAME_IN_SPANISH = {
     'tools.downloader.texts.MODE_VIDEO',
     'tools.downloader.texts.YTDLP_SAYS',    # only the program's name and its own line
     'tools.library.texts.SKIP_REASON',      # only the name and the system's reason, in brackets
+    'tools.analyzer.texts.SAVE_SHORT',      # CSV: the kind of file
+    'tools.analyzer.texts.COUNT_SUFFIX',    # only the number, in brackets
     'core.texts.COVER_CROPPED_END',         # only the full stop
     'tools.converter.texts.STREAM_CHANNELS[1]',     # mono
     'tools.converter.texts.COUNT_SUFFIX',   # only a number in brackets

@@ -280,6 +280,24 @@ def convert_done(window, temp):
     tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
 
 
+def _bpm_layout(layout: str, running: bool = False, more: bool = False):
+    """BPM & Key's page in one of the button layouts; ``more``: the picture is Minimal's "…" menu."""
+    def shown(window, temp):
+        from PySide6.QtCore import Qt
+        from core.settings import BUTTON_LAYOUT
+        tab = window.tool_widgets['analyzer']
+        tab.ctx.settings.update_section(BUTTON_LAYOUT, analyzer=layout)
+        bpm_key(window, temp)
+        tab._set_busy(running)
+        if not more:
+            return None
+        menu = tab.buttons.more.menu
+        menu.aboutToShow.emit()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        return menu
+    return shown
+
+
 def _convert_layout(layout: str, scene=convert_done):
     """Convert's page in one of the button layouts (Settings → Button layout, v.8.16.0)."""
     def shown(window, temp):
@@ -550,6 +568,14 @@ SCENES = {
     'convert-classic': _convert_layout('classic'),
     'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,
+    'bpm-top': _bpm_layout('top'),
+    'bpm-top-running': _bpm_layout('top', running=True),
+    'bpm-side': _bpm_layout('side'),
+    'bpm-side-running': _bpm_layout('side', running=True),
+    'bpm-minimal': _bpm_layout('minimal'),
+    'bpm-minimal-running': _bpm_layout('minimal', running=True),
+    'bpm-minimal-more': _bpm_layout('minimal', more=True),
+    'bpm-classic': _bpm_layout('classic'),
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,

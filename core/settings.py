@@ -25,7 +25,7 @@ COVER_LEFT, COVER_CENTRE, COVER_RIGHT = COVER_PLACES = ('left', 'centre', 'right
 # How a list page places its buttons (core/buttonlayout.py, v.8.16.0): the section 'button_layout' holds one per page
 BUTTON_LAYOUT = 'button_layout'
 LAYOUT_CLASSIC, LAYOUT_TOP, LAYOUT_SIDE, LAYOUT_MINIMAL = ALL_LAYOUTS = ('classic', 'top', 'side', 'minimal')
-BUTTON_LAYOUTS = {'converter': ALL_LAYOUTS}         # page -> the layouts it can have
+BUTTON_LAYOUTS = {'converter': ALL_LAYOUTS, 'analyzer': ALL_LAYOUTS}       # page -> the layouts it can have
 MEDIA_KEYS = 'player_media_keys'        # Settings → App (Windows): the keyboard's media keys work the Player (v.8.10.0)
 
 DEFAULTS = {

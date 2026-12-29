@@ -14,13 +14,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ## v.8.16.0 — 28 December 2026
 
-- **New: choose where the buttons are on the Convert page,** in Settings → Button layout. The page changes at once and the
-  choice is remembered:
+- **New: choose where the buttons are on the Convert and BPM & Key pages,** each its own way, in Settings → Button layout. The
+  page changes at once and the choice is remembered:
   - **Classic:** as before, and what you get until you choose another.
-  - **Top bar:** every button in one bar over the list. In a narrow window some show only their icon.
+  - **Top bar:** every button in one bar over the list. In a narrow window some have shorter words or only their icon.
   - **Side column:** the buttons in a column beside the list, which gets the full height. In a narrow window the page shows
     Classic until there is room again.
-  - **Minimal:** only Add files and the Convert button. The rest is in the “…” menu and in the list’s right-click menu.
+  - **Minimal:** only Add files and the main button (Convert or Analyze). The rest, the BPM range too, is in the “…” menu and in
+    the list’s right-click menu.
 - In every layout the main button stays in sight, Cancel appears beside it while something runs, and the shortcuts work.
 
 ## v.8.15.0 — 28 December 2026

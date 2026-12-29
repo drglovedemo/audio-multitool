@@ -235,7 +235,7 @@ class ConverterTab(QWidget):
             results=[self.open_button, self.play_button, self.send_button], own=[self.capabilities_button],
             finish=[self.recheck_button, self.cancel_button, self.beside_button, self.start_button],
             needed=[self.recheck_button, self.cancel_button],
-            short={self.beside_button: texts.CONVERT_BESIDE_SHORT}),
+            short={self.beside_button: texts.CONVERT_BESIDE_SHORT}, longest=texts.CONVERT_SELECTED.format(count=999)),
             across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
 
         self._set_enabled()

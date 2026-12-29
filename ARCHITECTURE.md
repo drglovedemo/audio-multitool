@@ -237,7 +237,7 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
 - **Button layouts (v.8.16.0):** a list page never places its own buttons; it hands them to `core/buttonlayout.py`, which puts
-  them where Settings → Button layout says. Rules and how to add a page: `docs/app-and-core.md` 7. So far: Convert.
+  them where Settings → Button layout says. Rules and how to add a page: `docs/app-and-core.md` 7. So far: Convert, BPM & Key.
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
 - **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
