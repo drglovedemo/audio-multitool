@@ -905,11 +905,13 @@ soon as the setting does.
   the upper row is in a scroll area, whose bar always has its room kept free (`core.narrow.SCROLL_BAR`).
 - A page that fits itself to its width measures what the column leaves (Library: its scroll area), not the page.
 - **Nothing jumps when songs are selected:** `longest` is the main button's longest words; the column's width and the Top bar's
-  shortening always count with them. In a narrow Top bar `plain` (buttons whose
+  shortening always count with them (`FlowRow.spare`: only on the main button's side). In a narrow Top bar `plain` (buttons whose
   icon says enough) lose their words first, then `short` gives others shorter ones, and only then do icons stand alone.
 - The status label's size policy is changed, never saved and put back: an empty label does not say "higher when narrower" yet.
 - Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
   from "only just moved". The Tab key's order is the same in every layout.
+- **Use for all pages** writes every page's own choice (`everywhere`: Classic where the layout is not offered); nothing else is
+  saved. While the pages differ it is empty. The mouse wheel changes none of these drop-downs.
 - A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
   `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in `tools/analyzer` and
   `tools/library`.

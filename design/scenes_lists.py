@@ -334,6 +334,20 @@ def convert_more(window, temp):
     return menu
 
 
+def settings_layout_different(window, temp):
+    """The same while the pages have different layouts."""
+    from core.settings import BUTTON_LAYOUT
+    window.ctx.settings.update_section(BUTTON_LAYOUT, library='side', converter='top', analyzer='minimal')
+    settings_layout(window, temp)
+
+
+def settings_layout_top(window, temp):
+    """... and with the Top bar for all, which Library does not have."""
+    from core.settings import BUTTON_LAYOUT
+    window.ctx.settings.update_section(BUTTON_LAYOUT, library='classic', converter='top', analyzer='top')
+    settings_layout(window, temp)
+
+
 def settings_layout(window, temp):
     """Settings scrolled to Button layout."""
     window.show_tool('settings')
@@ -588,6 +602,8 @@ SCENES = {
     'convert-minimal-running': _convert_layout('minimal', convert_running),
     'convert-minimal-more': convert_more,
     'settings-layout': settings_layout,
+    'settings-layout-different': settings_layout_different,
+    'settings-layout-top': settings_layout_top,
     'convert-classic': _convert_layout('classic'),
     'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,

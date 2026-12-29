@@ -50,7 +50,7 @@ audio-multitool/
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Button layout, Advanced), fold-outs
-│   ├── layout_rows.py       Settings → Button layout: a drop-down per page
+│   ├── layout_rows.py       Settings → Button layout: a drop-down per page, and one for all
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)

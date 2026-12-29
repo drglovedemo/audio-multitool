@@ -23,6 +23,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
     Classic until there is room again.
   - **Minimal:** only Add files and the main button (Save all changes, Convert or Analyze). The rest, the BPM range too, is in the
     “…” menu and in the list’s right-click menu.
+- **Use for all pages,** at the top of the same group, gives every page the same layout in one go. Library & Tags stays on Classic
+  when you choose Top bar there.
 - In every layout the main button stays in sight, Cancel appears beside it while something runs, and the shortcuts work.
 - **Fixed: at some window sizes Library & Tags could get stuck** showing and hiding its scroll bar and its buttons’ words without
   end.

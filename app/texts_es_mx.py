@@ -112,6 +112,11 @@ SKIN = 'Tema'
 SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
 GROUP_LAYOUT = 'Distribución de los botones'
 LAYOUT_PAGES = {'library': 'Biblioteca y etiquetas', 'converter': 'Convertir', 'analyzer': 'BPM y tonalidad'}
+LAYOUT_ALL = 'Usar en todas las páginas'
+LAYOUT_DIFFERENT = 'Distintas'
+LAYOUT_ALL_SAME = 'Todas las páginas de abajo tienen esta distribución.'
+LAYOUT_ALL_DIFFERENT = 'Las páginas de abajo tienen distribuciones distintas. Elige una aquí para usarla en todas.'
+LAYOUT_ALL_WITHOUT = 'Todas las páginas de abajo, pero Clásica en {pages}: tiene demasiados botones para una barra.'
 LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
 LAYOUT_NOTES = {
     'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',

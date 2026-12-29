@@ -115,6 +115,11 @@ SKIN = 'Skin'
 SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
 GROUP_LAYOUT = 'Button layout'
 LAYOUT_PAGES = {'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key'}
+LAYOUT_ALL = 'Use for all pages'
+LAYOUT_DIFFERENT = 'Different'                  # shown in its drop-down while the pages have different layouts
+LAYOUT_ALL_SAME = 'Every page below has this layout.'
+LAYOUT_ALL_DIFFERENT = 'The pages below have different layouts. Choose one here to give it to all of them.'
+LAYOUT_ALL_WITHOUT = 'All pages below, but Classic for {pages}: it has too many buttons for one bar.'
 LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'side': 'Side column', 'minimal': 'Minimal'}
 LAYOUT_NOTES = {
     'classic': 'Add buttons over the list, the other actions and the main button under it.',

@@ -218,6 +218,7 @@ def test_a_button_layout_per_page(window, name):
     from core.settings import BUTTON_LAYOUT
     rows, page = window.settings_page.layout_rows, window.tool_widgets[name]
     box = rows.boxes[name]
+    assert rows.rows[name].title.text() == texts.LAYOUT_PAGES[name].replace('&', '&&')     # else "BPM _Key" is drawn
     assert box.currentData() == 'classic'
     for layout in ('minimal', 'classic'):
         box.setCurrentIndex(box.findData(layout))
@@ -228,3 +229,41 @@ def test_a_button_layout_per_page(window, name):
     assert (box.findData('top') < 0) == (name == 'library')             # too many buttons for one bar
     others = [other for key, other in rows.boxes.items() if key != name]
     assert others and all(other.currentData() == 'classic' for other in others)         # each page has its own
+
+
+def test_one_button_layout_for_all_pages(window):
+    from app import texts
+    from core.settings import BUTTON_LAYOUT
+    rows, settings = window.settings_page.layout_rows, window.ctx.settings
+    every, note = rows.all_box, rows.all_row.note_labels[0]
+
+    def shown():
+        return {page: window.tool_widgets[page].buttons.wanted() for page in rows.boxes}
+    assert every.currentData() == 'classic' and note.text() == texts.LAYOUT_ALL_SAME
+    changes = []
+    settings.on_change(changes.append)
+    every.setCurrentIndex(every.findData('minimal'))
+    assert set(shown().values()) == {'minimal'} and {box.currentData() for box in rows.boxes.values()} == {'minimal'}
+    assert changes == [BUTTON_LAYOUT]                       # saved once, not once per page
+    rows.boxes['converter'].setCurrentIndex(rows.boxes['converter'].findData('side'))
+    assert every.currentIndex() == -1 and every.placeholderText() == texts.LAYOUT_DIFFERENT     # they differ now ...
+    assert note.text() == texts.LAYOUT_ALL_DIFFERENT
+    assert shown() == {'library': 'minimal', 'converter': 'side', 'analyzer': 'minimal'}        # ... and stay as they are
+    every.setCurrentIndex(every.findData('top'))
+    assert shown() == {'library': 'classic', 'converter': 'top', 'analyzer': 'top'}             # Library has no Top bar
+    assert every.currentData() == 'top' and texts.LAYOUT_PAGES['library'] in note.text()
+    every.setCurrentIndex(every.findData('classic'))
+    assert set(shown().values()) == {'classic'} and note.text() == texts.LAYOUT_ALL_SAME
+
+
+def test_the_wheel_scrolls_past_the_button_layouts(window):
+    """Scrolling through Settings with the mouse over a drop-down must not change what was chosen."""
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+    rows = window.settings_page.layout_rows
+    for box in (rows.all_box, *rows.boxes.values()):
+        event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(box, event)
+        assert box.currentData() == 'classic'

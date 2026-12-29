@@ -22,6 +22,7 @@ class FlowRow(QLayout):
         self._align = align
         self.together = False                           # the right part wraps as one (``fill``)
         self._keep: list = []                           # ... counting these also while they are hidden
+        self.spare = 0                                  # px its last button may still grow by: counted when deciding what fits
         self._right_from: int | None = None             # items from this one on sit against the right edge
         self._heights: dict[int, int] = {}              # width -> height, until the row changes
         self.setSpacing(spacing)
@@ -48,7 +49,7 @@ class FlowRow(QLayout):
         ``together`` (a list, also an empty one): when one line is too narrow, everything on the right goes to the second
         line. The widgets in the list count while they are hidden too, so nothing jumps when they show."""
         self._items.clear()
-        self.together, self._keep = together is not None, together or []
+        self.together, self._keep, self.spare = together is not None, together or [], 0
         self._right_from = None
         for widget in left:
             self.addWidget(widget)
@@ -108,12 +109,13 @@ class FlowRow(QLayout):
     def one_line_width(self) -> int:
         """What the row needs to stay on one line."""
         margins = self.contentsMargins()
-        return self._width(self._items) + margins.left() + margins.right()
+        return self._width(self._items) + self.spare + margins.left() + margins.right()
 
     def two_lines_width(self) -> int:
         """... and with the right part on a line of its own."""
         margins, at = self.contentsMargins(), self._right_from or 0
-        return max(self._width(self._items[:at]), self._width(self._items[at:])) + margins.left() + margins.right()
+        right = self._width(self._items[at:]) + self.spare
+        return max(self._width(self._items[:at]), right) + margins.left() + margins.right()
 
     def sizeHint(self):
         """Everything on one line (what the row would like)."""

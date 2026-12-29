@@ -4,7 +4,7 @@ import pytest
 from PySide6.QtCore import QPoint, QRect
 from PySide6.QtWidgets import QApplication, QMenu
 
-from core import theme
+from core import fonts, theme
 from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
@@ -139,11 +139,16 @@ def test_a_line_is_off_when_its_button_is(tab):
     assert not menu[texts.COPY].isEnabled() and not menu[texts.SAVE_PLAYLIST].isEnabled()
 
 
+@pytest.mark.parametrize('own_letters', [False, True])
 @pytest.mark.parametrize('layout', ['top', 'side'])
-def test_choosing_songs_moves_nothing(tab, layout):
-    """The main button says "Analyze 2 selected songs": it may grow, but no list, column or other word may jump."""
+def test_choosing_songs_moves_nothing(tab, layout, own_letters):
+    """The main button says "Analyze 2 selected songs": it may grow, but no list, column or other word may jump. In the app's own
+    letters too: narrower, so other widths are the tight ones."""
+    if own_letters:
+        fonts.load()
+        tab.setFont(QApplication.font())
     choose(tab, layout)
-    for width in (1800, 1300, 1100, 900):
+    for width in range(1800, 700, -50):
         tab.resize(width, 1000)
         tab.table.clearSelection()
         settle(tab)
@@ -151,7 +156,7 @@ def test_choosing_songs_moves_nothing(tab, layout):
 
         def now():
             settle(tab)
-            return tab.buttons.shown, tab.table.width(), [b.text() for b in others]
+            return tab.buttons.shown, tab.table.geometry(), [b.text() for b in others]
         before = now()
         tab.table.selectAll()
         assert tab.start_button.text() == texts.ANALYZE_SELECTED.format(count=4)
