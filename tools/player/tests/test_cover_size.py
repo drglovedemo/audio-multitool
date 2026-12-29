@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
+from core.narrow import OneLine
 from tools.player import coversize, logic
 from tools.player.tests.test_ui import fill, make_tab     # noqa: F401 (a fixture)
 
@@ -228,3 +229,33 @@ def test_the_page_buttons_drop_their_words_before_the_add_buttons_wrap(qtbot, ta
     settle()
     assert not any(b.text() for b in buttons) and tab.add_row.height() == height
     assert all(b.accessibleName() and b.accessibleName() in b.toolTip() for b in buttons)      # still named
+
+
+@pytest.mark.parametrize('place', ['centre', 'left'])
+def test_the_scroll_bar_and_the_buttons_words_never_take_turns_for_ever(qtbot, make_tab, monkeypatch, place):     # noqa: F811
+    """GitHub's Mac run (v.8.15.0): at widths where the words fitted only without the scroll bar, the bar took the words
+    away, the page then fitted, the bar went, the words came back, and so on until the stack was full."""
+    fits = []
+    for kind in (OneLine, coversize.CoverSize):
+        def fit(self, real=kind.fit):
+            fits.append(kind)
+            if len(fits) < 300:                     # the old fault ends as a failed test, not as a crash
+                real(self)
+        monkeypatch.setattr(kind, 'fit', fit)
+    logic.save_options(cover_place=place)
+    page = make_tab()
+    page.show()
+    page.resize(1600, 900)
+    settle()
+    words = page.bar_words.row.sizeHint().width() + 56      # the page's margins
+    for width in range(words - 4, words + 24, 4):
+        for spare in range(-40, 150, 24):
+            page.resize(width, 900)
+            settle()
+            fits.clear()
+            page.resize(width, page.scroll.widget().heightForWidth(width) + spare)
+            settle()
+            for _ in range(2):                              # the equalizer's sliders open, then close
+                page.eq_panel.toggle_button.click()
+                settle()
+            assert len(fits) < 100, (width, spare)

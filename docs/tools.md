@@ -822,7 +822,9 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 **The cover's place and size (`coversize.py`).** Place (v.8.15.0, option `cover_place`: left, centre, right; Settings writes the same
 option and `on_change` brings it here): in the centre cover, name and transport row stand under each other; at a side the cover is
 as high as the other two together. Dragging the cover snaps it to the place nearest to it (`_snap`). When the list cannot keep
-its least height with a 96 px cover in the centre (`centre_fits`), it is shown on the left meanwhile. Size (v.8.14.0): `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
+its least height with a 96 px cover in the centre (`centre_fits`), it is shown on the left meanwhile. What fits
+(here and for the words of the top row, `bar_words`) is always measured with `look.SCROLL_BAR` kept free: an answer that depends
+on the page's scroll bar being there makes the two take turns for ever. Size (v.8.14.0): `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
 dragged; `CoverSize` keeps `wanted` (option `cover_size`, 96 px at least) and shows as much of it as fits (`fitting`: clear of the
 play buttons, 160 px for the song's name, the list at its least height). It looks again when the window's size or the page's
 layout changes, so a cover that made room for the equalizer's sliders grows back. Double-click: the usual size.

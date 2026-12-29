@@ -99,13 +99,18 @@ class CoverSize(QObject):
         tab.ctx.settings.on_change(self._setting_changed)
 
     # ----- what fits -----
+    def _width(self) -> int:
+        """The page's width with the scroll bar's room always kept free: what fits must never depend on whether the bar is
+        there, or cover and bar would take turns for ever."""
+        return self.tab.scroll.maximumViewportSize().width() - look.SCROLL_BAR
+
     def _across(self) -> int:
         margins = self.content.layout().contentsMargins()
-        return self.viewport.width() - margins.left() - margins.right()
+        return self._width() - margins.left() - margins.right()
 
     def _height(self) -> int:
         """What the cover, the name and the play buttons may take together while the list keeps its least height."""
-        spare = self.viewport.height() - self.content.heightForWidth(self.viewport.width())
+        spare = self.viewport.height() - self.content.heightForWidth(self._width())
         return spare + self.tab.head.totalMinimumHeightForWidth(self._across())
 
     def _under(self) -> int:

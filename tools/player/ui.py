@@ -193,7 +193,10 @@ class PlayerTab(QWidget):
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player, what=mini_texts.OPEN)
         bar.addWidget(self.mini_button, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(bar)
-        self.bar_words = OneLine(bar, content, layout.contentsMargins().left() + layout.contentsMargins().right(),
+        # measured on the scroll area with the scroll bar's room kept free: were the bar to change the answer, words and bar
+        # would take turns for ever
+        self.bar_words = OneLine(bar, self.scroll, layout.contentsMargins().left() + layout.contentsMargins().right()
+                                 + look.SCROLL_BAR,
                                  [{self.edit_button: '', self.view_button: '', self.mini_button: ''},
                                   {self.remove_button: '', self.clear_button: ''}, {self.add_folder_button: ''}])
 
