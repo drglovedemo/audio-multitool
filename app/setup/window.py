@@ -6,7 +6,7 @@ app stays usable, and installs keep running in Activity when it is closed. Texts
 v.8.4.0: its first step is the language (on the first start, even when every program is found, and with Run setup
 again): two choices, each written in its own language, the computer's language picked to begin with. The choice is
 saved and the rest of setup shows in it at once. v.8.9.0: the second step is the skin; choosing one changes the whole
-app behind the window at once. The main window keeps the language it was built in until a restart:
+app behind the window at once. v.8.18.0: the third is the options (``options.py``). The main window keeps the language it was built in until a restart:
 when they differ, the programs step says so and offers Restart now.
 """
 from __future__ import annotations
@@ -22,6 +22,7 @@ from core.widgets import Segmented, button, label, set_icon, set_role
 from .. import texts as app_texts
 from ..parts import StatusLabel, set_problem
 from . import runner, sources, texts
+from .options import OptionsStep
 
 
 class _Row:
@@ -89,8 +90,10 @@ class SetupWindow(QDialog):
     language_chosen = Signal(str)       # the language step saved this language (v.8.4.0)
     restart_wanted = Signal()           # Restart now: the main window restarts the app in the new language
 
-    def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None):
+    def __init__(self, installs: runner.Installs, parent: QWidget | None = None, built_language: str | None = None,
+                 page=None):
         super().__init__(parent)
+        self.page = page                # the Settings page, whose switches the options step offers (None: no such step)
         fonts.load()                    # the app's fonts, also if this window ever opens before the main window
         self.installs = installs
         # The language the main window was built in: a different choice needs a restart to show everywhere.
@@ -100,6 +103,7 @@ class SetupWindow(QDialog):
         layout.setContentsMargins(20, 18, 20, 18)
         self.language_step: QWidget | None = None
         self.look_step: QWidget | None = None
+        self.options_step: OptionsStep | None = None
         self.programs_step: QWidget | None = None
         self._programs_language = None
         self._sized = False
@@ -120,6 +124,7 @@ class SetupWindow(QDialog):
         if self.language_step is not None:
             self._drop(self.language_step)
         self._drop_look()
+        self._drop_options()
         self.language_step = step = QWidget()
         column = QVBoxLayout(step)
         column.setContentsMargins(0, 0, 0, 0)
@@ -174,7 +179,7 @@ class SetupWindow(QDialog):
         column.addStretch()
         buttons = QHBoxLayout()
         buttons.addStretch()
-        self.look_continue = button(texts.BUTTON_CONTINUE, self.show_programs, 'primary')
+        self.look_continue = button(texts.BUTTON_CONTINUE, self.show_options, 'primary')
         buttons.addWidget(self.look_continue)
         column.addLayout(buttons)
         self.layout().addWidget(step)
@@ -190,6 +195,27 @@ class SetupWindow(QDialog):
             self._drop(self.look_step)
             self.look_step = None
 
+    def show_options(self):
+        """The options of Settings → App that many people want (v.8.18.0)."""
+        if self.page is None:
+            self.show_programs()
+            return
+        self._drop_look()
+        self._drop_options()
+        self.options_step = OptionsStep(self.page, self.show_programs)
+        self.layout().addWidget(self.options_step)
+        self.options_step.setVisible(True)
+        self.programs_step.setVisible(False)
+        self._defaults_off()
+        self.options_step.continue_button.setDefault(True)
+        self.setWindowTitle(texts.OPTIONS_TITLE)
+        self._resize_to_step()
+
+    def _drop_options(self):
+        if self.options_step is not None:
+            self._drop(self.options_step)
+            self.options_step = None
+
     def show_programs(self):
         """The programs step, made again when the language changed since it was made (its texts are in the old one)."""
         if self.programs_step is None or self._programs_language != language.current():
@@ -200,6 +226,7 @@ class SetupWindow(QDialog):
             self._drop(self.language_step)
             self.language_step = None
         self._drop_look()
+        self._drop_options()
         self.programs_step.setVisible(True)
         self.setWindowTitle(texts.WINDOW_TITLE)
         changed = language.current() != self.built_language
@@ -329,7 +356,7 @@ class SetupWindow(QDialog):
         self.install_all.setVisible(len(waiting) >= 2)
         self.summary.setVisible(everything_found)
         set_role(self.done_button, None if waiting else 'primary')
-        if self.language_step is None and self.look_step is None:      # on those steps their Continue is the default
+        if self.language_step is self.look_step is self.options_step is None:      # on those steps their Continue is the default
             (self.install_all if len(waiting) >= 2 else self.done_button).setDefault(True)
         if self._sized and self.programs_step.isVisible():
             self.fit()

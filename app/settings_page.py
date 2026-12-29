@@ -1,6 +1,7 @@
 """Settings tab: output folder, external programs, and the log of files the app created."""
 from __future__ import annotations
 
+import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,7 +22,7 @@ from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
-from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, texts, tray
+from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
 from .activity import ACTIVITY_KEYS
 from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
@@ -68,6 +69,7 @@ class SettingsPage(QWidget):
     programs_checked = Signal(int, object)      # check number, program_report()
     restart_wanted = Signal()                   # Restart now (a new language, v.8.4.0): the window restarts the app
 
+    open_with_said = Signal(str, str)           # what the row "Open audio files" says now, and its role (setup shows it too)
     shortcuts_wanted = Signal()                 # the list of keyboard shortcuts (v.8.10.0): the window shows it
 
     def __init__(self, ctx: Context, parent=None):
@@ -300,6 +302,15 @@ class SettingsPage(QWidget):
         self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
         self.close_to_tray.setEnabled(tray.available())
         tray_row = app_group.add(SettingRow(texts.TRAY, texts.TRAY_NOTE, self.close_to_tray))
+        # In the Start menu and so in Windows' search (v.8.18.0, Windows only)
+        self.start_menu = Switch()
+        self.start_menu.setAccessibleName(texts.START_MENU)
+        self.start_menu_row = app_group.add(SettingRow(texts.START_MENU, texts.START_MENU_NOTE, self.start_menu))
+        self.start_menu_note = self.start_menu_row.add_note(StatusLabel())
+        self._show_start_menu_state()
+        self.start_menu.toggled.connect(self.set_start_menu)
+        self.start_menu_row.setVisible(system.IS_WINDOWS)
+        self.start_menu_note.setVisible(bool(self.start_menu_note.text()))
         self.start_with_windows = Switch()
         self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
         start_row = app_group.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
@@ -559,7 +570,7 @@ class SettingsPage(QWidget):
         made once, then shown again. ``language_step``: start with the language (v.8.4.0), else with the programs."""
         if self.setup_window is None:
             from .setup.window import SetupWindow
-            self.setup_window = SetupWindow(self.installs, self.window(), self.built_language)
+            self.setup_window = SetupWindow(self.installs, self.window(), self.built_language, page=self)
             self.setup_window.language_chosen.connect(self.language_chosen)
             self.setup_window.restart_wanted.connect(self.restart_wanted)
         self.setup_window.begin(language_step)
@@ -612,6 +623,7 @@ class SettingsPage(QWidget):
     def _say_open_with(self, text: str, role: str = 'dim'):
         self.open_with_note.setText(text)
         set_role(self.open_with_note, role)
+        self.open_with_said.emit(text, role)
 
     def _show_open_with_state(self):
         """Windows: say whether it is set up for this folder. (A Mac has nothing to read back.)"""
@@ -624,6 +636,35 @@ class SettingsPage(QWidget):
                 state = 'off'
             self._say_open_with({'off': texts.OPEN_WITH_WINDOWS_ABOUT, 'on': texts.OPEN_WITH_WINDOWS_DONE,
                                  'moved': texts.OPEN_WITH_MOVED}[state], 'warning' if state == 'moved' else 'dim')
+
+    # ----- the Start menu (v.8.18.0) -----
+    def _say_start_menu(self, text: str, role: str = 'dim'):
+        self.start_menu_note.setText(text)
+        set_role(self.start_menu_note, role)
+        self.start_menu_note.setVisible(bool(text))
+
+    def _show_start_menu_state(self):
+        """A shortcut to another place shows as off: turning it on puts it right."""
+        if system.IS_WINDOWS:
+            state = startmenu.state()
+            self.start_menu.setChecked(state == 'on')
+            self._say_start_menu(texts.START_MENU_MOVED if state == 'moved' else '', 'warning')
+
+    def set_start_menu(self, on: bool):
+        try:
+            startmenu.turn_on() if on else startmenu.turn_off()
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            self._say_start_menu(texts.START_MENU_FAILED.format(error=error), 'error')
+            return
+        self._say_start_menu('')
+
+    def option_problem(self, switch: Switch) -> str:
+        """What went wrong when this switch was last used ('': nothing), for setup's options step."""
+        notes = {self.start_menu: (self.start_menu_note, texts.START_MENU_FAILED),
+                 self.right_click: (self.right_click_note, texts.RIGHT_CLICK_FAILED),
+                 self.start_with_windows: (self.start_note, texts.START_CHANGE_FAILED)}
+        note, failed = notes.get(switch, (None, ''))
+        return note.text() if note is not None and note.text().startswith(failed.split('{')[0]) else ''
 
     # ----- right-click → Add to queue (v.8.7.0) -----
     def _say_right_click(self, text: str, role: str = 'dim'):

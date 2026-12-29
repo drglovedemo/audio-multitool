@@ -158,6 +158,11 @@ TRAY = 'El botón Cerrar deja la app abierta en la bandeja'
 TRAY_NOTE = ('La ventana se oculta en vez de cerrarse, así que las canciones que abras después suenan de inmediato. Haz '
              'clic en el ícono de la bandeja para mostrarla; elige Salir en su menú para cerrar la app.')
 NO_TRAY = 'Esta computadora no muestra una bandeja, así que la app no puede ocultarse ahí.'
+START_MENU = 'Mostrar en el menú Inicio y en la búsqueda de Windows'
+START_MENU_NOTE = ('Escribe "audio multitool" en el menú Inicio para abrir la app. Agrega un solo acceso directo, solo para ti; al '
+                   'apagarlo se quita.')
+START_MENU_MOVED = 'El acceso directo del menú Inicio abre la app desde otro lugar. Enciende esto para que abra esta.'
+START_MENU_FAILED = 'No se pudo cambiar el menú Inicio: {error}'
 START_WITH_WINDOWS = 'Iniciar con Windows'
 START_WITH_WINDOWS_NOTE = ('Se abre oculta en la bandeja cuando inicias sesión en Windows, así que la primera canción '
                            'que abras suena de inmediato.')

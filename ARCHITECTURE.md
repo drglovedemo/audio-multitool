@@ -81,10 +81,10 @@ audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
 │   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
-│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), launch.py, startcheck.py, shortcut.py, texts*.py,
+│   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
 │   │                        parts.py (shared look parts), layout_rows.py (Settings → Button layout), placement.py (window size and last page),
 │   │                        keys_window.py (F1), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
-│   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
+│   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across

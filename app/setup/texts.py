@@ -13,6 +13,16 @@ LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it lat
 LOOK_TITLE = 'Choose a skin'
 LOOK_INTRO = 'Pick how Audio Multitool looks. You can change it later in Settings → App.'
 
+# ----- its third step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
+OPTIONS_TITLE = 'Choose your options'
+OPTIONS_INTRO = 'Turn on what you like. You can change all of it later in Settings → App.'
+START_MENU_NOTE = 'If you want to keep the app’s folder somewhere else, move it there first.'
+TRAY_NOTE = 'Songs you open later play at once. To close the app: Quit in the tray icon’s menu.'
+START_NOTE = 'Starts hidden in the tray when you sign in.'
+RIGHT_CLICK_NOTE = 'For audio files and folders in Explorer, under Show more options.'
+REOPEN_NOTE = 'Your songs come back where you left them, paused.'
+OPEN_WITH_NOTE = 'Set up adds the app to "Open with". You then choose it for your files yourself.'
+
 # ----- the setup window -----
 WINDOW_TITLE = 'Set up programs'
 INTRO = ('Audio Multitool uses these free programs. Install downloads one from its publisher into the app\'s own '
@@ -62,7 +72,7 @@ STATUS_PLACING = 'Installing…'
 
 # ----- Settings → Programs -----
 RUN_SETUP_AGAIN = 'Run setup again'
-RUN_SETUP_AGAIN_TIP = 'Choose the language and the skin, see which programs are found and install the missing ones.'
+RUN_SETUP_AGAIN_TIP = 'Choose the language, the skin and the options, see which programs are found and install the missing ones.'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
 REINSTALL_TIP = ('Download {unit} from {publisher} again. The copy that does not work is replaced once the new one is '
                  'checked.')
