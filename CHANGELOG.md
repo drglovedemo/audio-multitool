@@ -12,6 +12,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.19.0 — 29 December 2026
+
+- **Fixed: clicks that did nothing (Windows).** The top third of Minimize, Maximize and Close (and the right edge of Close) resized the
+  window instead of pressing the button, and the app got made-up extra clicks a little beside the real ones, so small buttons such as
+  the arrow beside Player missed some. The cause was in the app's own window frame, not in your computer or mouse. Every button now
+  counts up to its last pixel, on every page.
+- **Fixed: a quick click while the mouse is already moving on counts,** on every button, also when you let go a little beside it.
+- **Buttons that open a menu** open it as the mouse button goes down. Pressing the button again closes the menu.
+- **New: the windows that open from the app look like the app (Windows).** The setup, questions, messages and lists have their title and
+  Close button in the skin's own look, instead of Windows' title bar. On a Mac they stay as they were.
+
 ## v.8.18.0 — 29 December 2026
 
 - **New: the app in the Start menu and in Windows search.** Settings → App → *Show in the Start menu and Windows search* adds a shortcut

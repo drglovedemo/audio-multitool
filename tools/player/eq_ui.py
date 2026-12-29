@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QInpu
 
 from core import motion, theme
 from core.flow import FlowRow
-from core.widgets import FoldButton, Switch, button, label, set_icon, set_role
+from core.widgets import FoldButton, Switch, button, label, opens_menu, set_icon, set_role
 
 from . import texts
 from .eq_presets import (BANDS, CUSTOM, MAX_BANDS, MAX_GAIN, MAX_OWN, MIN_BANDS, PRESETS, check_name, free_frequency,
@@ -252,7 +252,8 @@ class EqPanel(QWidget):
         self.preset_box.setMinimumWidth(130)
         self.preset_box.activated.connect(self._preset_chosen)
         header.addWidget(self.preset_box)
-        self.preset_more = button('', self._show_preset_menu, 'icon', texts.PRESET_MORE_TIP)
+        self.preset_more = button('', None, 'icon', texts.PRESET_MORE_TIP)
+        opens_menu(self.preset_more, self._show_preset_menu)
         set_icon(self.preset_more, 'more')
         self.preset_more.setAccessibleName(texts.PRESET_MORE)
         self.preset_menu = QMenu(self)

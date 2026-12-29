@@ -12,6 +12,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)     # no console window on the screen
+
 ALBUM = 'Con Todo El Mundo'
 SONGS = [   # file, title, artist, album, length (s), cover number (None: no cover)
     ('01 Como Me Quieres.mp3', 'Cómo Me Quieres', 'Khruangbin', ALBUM, 215, 0),
@@ -31,7 +33,7 @@ LONG = ('10 Long.mp3', 'Maria También (Live at the Sydney Opera House with the 
 
 def _ffmpeg(*args):
     subprocess.run([shutil.which('ffmpeg'), '-hide_banner', '-v', 'error', '-nostdin', '-y', *map(str, args)],
-                   check=True)
+                   check=True, creationflags=NO_WINDOW)
 
 
 def _cover(path: Path, number: int):

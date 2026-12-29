@@ -335,6 +335,7 @@ QLabel[role="strong"] {{ font-weight: 600; }}
 QLabel[role="heading"] {{ color: {p['text']}; font-size: 11pt; font-weight: 600; }}
 QLabel[role="version"] {{ color: {p['muted']}; font-size: 9pt; }}
 QLabel[role="dim"] {{ color: {p['muted']}; }}
+QLabel[role="window_title"] {{ color: {p['text']}; font-weight: 600; padding: 0px 6px; }}   /* app/dialogbar.py */
 QLabel[role="error"] {{ color: {p['danger']}; }}
 QLabel[role="ok"] {{ color: {p['ok']}; }}
 QLabel[role="warning"] {{ color: {p['warning']}; }}
