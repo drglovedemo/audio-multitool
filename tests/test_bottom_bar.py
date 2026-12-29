@@ -25,6 +25,8 @@ def window(qtbot, qapp):
     win.show()
     qtbot.waitExposed(win)
     qtbot.waitUntil(lambda: not win.jobs.active(), timeout=15000)
+    # ... and the start-up check of the programs has said its words: they would replace a test's own (seen on GitHub's Mac)
+    qtbot.waitUntil(lambda: win._programs_missing is not None, timeout=15000)
     win.bottom_bar.setStyleSheet(theme.QSS)
     return win
 
