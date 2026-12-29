@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.16.2 — 29 December 2026
+
+- **Fixed: the Player's cover flashed,** jumping between big and small without end while a song was shown: with a cover you had made
+  bigger, and with the usual size in a lower window. It now keeps still, at the size you chose or the biggest that fits.
+
 ## v.8.16.1 — 29 December 2026
 
 - **Top bar on a Mac:** at some window widths, choosing songs in BPM & Key made other buttons change their words ("Copy results"
