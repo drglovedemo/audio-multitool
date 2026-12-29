@@ -67,6 +67,7 @@ def run(args, env: dict, cwd=None) -> Program:
         _desktop = _user.CreateDesktopW(NAME, None, None, 0, 0x10000000, None)
         if not _desktop:
             raise ctypes.WinError(ctypes.get_last_error())
+    env = {k: v for k, v in env.items() if k != 'PYTHONDONTWRITEBYTECODE'}      # a real start has its code compiled
     info = STARTUPINFO(cb=ctypes.sizeof(STARTUPINFO), desktop=NAME)
     made = PROCESS_INFORMATION()
     block = ctypes.create_unicode_buffer('\0'.join(f'{k}={v}' for k, v in sorted(env.items())) + '\0\0')
