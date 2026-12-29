@@ -23,6 +23,8 @@ TEXT_MODULES = ['core.texts', 'app.texts', 'app.setup.texts', 'app.update.texts'
 # Texts that are the same in both languages on purpose: names, symbols and numbers only.
 SAME_IN_SPANISH = {
     "core.texts.TAGS_FIELD_NAMES['bpm']",
+    "tools.player.texts.MINUTES",              # "34 min" and "1 h 12 min" are written the same
+    "tools.player.texts.HOURS",
     "core.texts.SKIN_NAMES['playlist']",      # Playlist 98: a name
     "core.texts.SKIN_NAMES['tracker']",       # Tracker 87: a name
     'core.texts.FINDER',                    # the Mac's file manager is called Finder in Spanish too

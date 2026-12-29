@@ -26,6 +26,8 @@ LUCIDE = {
     'chevron_down': '<path d="m6 9 6 6 6-6" />',  # chevron-down
     'chevron_right': '<path d="m9 18 6-6-6-6" />',  # chevron-right
     'chevron_up': '<path d="m18 15-6-6-6 6" />',  # chevron-up
+    'locate': '<line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> '
+              '<circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" />',  # locate-fixed
     'undo': '<path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />',  # undo-2
     'redo': '<path d="m15 14 5-5-5-5" /> <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" />',  # redo-2
     'revert': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" />',  # rotate-ccw

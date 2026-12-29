@@ -177,7 +177,8 @@ Deliberate design decisions. Don't break them.
   (not a Job); the EQ runs in that path (flat EQ: the samples pass untouched). The next song is decoded ahead and joined without
   a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the
   system default output or the one chosen (a missing one falls back until it returns). `tools/player/remember.py` keeps the
-  list for the next start. Details: `docs/tools.md` 8.5.
+  list for the next start. The list can be dragged into order, says what is next and follows the playing song (`dragging.py`,
+  `listhead.py`, `follow.py`). Details: `docs/tools.md` 8.5.
 - **Closing:** `MainWindow.quit_app`/`close_again`: pages may refuse (unsaved edits: save, forget, stay), a song being swapped
   is waited for; ffmpeg and yt-dlp end with the app, also after a crash (`core/winjob.py`, Windows).
 

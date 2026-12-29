@@ -152,6 +152,7 @@ class FindBox(QFrame):
         finally:
             table.setUpdatesEnabled(True)
             self._show_count()
+            self.tab.list_head.finding_changed()
 
     def _show_count(self):
         """"2 of 13 songs" in the bar, and the words in the list when there is none."""

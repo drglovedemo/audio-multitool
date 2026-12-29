@@ -17,7 +17,8 @@ from .lucide import LUCIDE
 OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo', 'redo', 'revert', 'refresh', 'activity',
                'close', 'remove',
                'plus', 'shuffle', 'repeat', 'repeat_one', 'chevron_down', 'chevron_right', 'chevron_up', 'list_view',
-               'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external'}
+               'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external',
+               'locate'}
 STROKE = 1.75           # one stroke width for every icon (Lucide draws 2 on a 24 grid; 1.75 suits 16-18 px)
 
 

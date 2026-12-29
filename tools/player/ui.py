@@ -37,10 +37,13 @@ from core.columns import Columns
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
 from .coversize import CoverSize
 from .covers import Thumbs, decode_cover
+from .dragging import RowDrag
 from .eq_ui import EqPanel, name_dialog
 from .find import KEYS as FIND_KEYS, FindBox
+from .follow import Follower
 from .layouts import PlayerLayout
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
+from .listhead import ListHead
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
@@ -318,6 +321,9 @@ class PlayerTab(QWidget):
         self.finder = FindBox(self)
         add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
         self.list_menu = ListMenu(self)
+        self.row_drag = RowDrag(self)
+        self.follower = Follower(self)
+        self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, what is next, how long it lasts
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
         for keys, step, what in ((UP_KEYS, -1, texts.MENU_UP), (DOWN_KEYS, 1, texts.MENU_DOWN)):
@@ -341,7 +347,7 @@ class PlayerTab(QWidget):
         self.status_button.setVisible(False)
         self._status_action = None
         for part in (self.bar_box, self.add_row, self.big_panel, self.cover, self.now_words, self.head_box, self.transport_row,
-                     self.no_volume, self.volume_part, self.output_button, self.seek_row, self.sound_row, self.finder,
+                     self.no_volume, self.volume_part, self.output_button, self.seek_row, self.sound_row, self.list_head,
                      self.table, self.foot_row, self.add_files_button, self.add_folder_button, self.bar_line,
                      self.remove_button, self.clear_button, self.more_button, self.edit_button, self.view_button,
                      self.mini_button):
@@ -427,8 +433,7 @@ class PlayerTab(QWidget):
         save.triggered.connect(lambda: self.ask_playlist_name())
         menu.addMenu(self.sleep.menu)
         menu.addSeparator()
-        undo = menu.addAction((texts.UNDO_REMOVE.format(count=len(undos[-1].gone)) if undos else texts.UNDO_WHAT)
-                              + f'\t{shortcut_text(UNDO_KEYS)}')
+        undo = menu.addAction(self.list_menu.undo_words() + f'\t{shortcut_text(UNDO_KEYS)}')
         undo.setEnabled(bool(undos))
         undo.triggered.connect(lambda: self.list_menu.undo())
         if self.last_list.can_bring_back():
@@ -603,6 +608,7 @@ class PlayerTab(QWidget):
     def _refill(self):
         """Redraw the whole list from the queue: songs added through a folder sit under one folder row
         (a run of songs from the same folder; another tool's Play can split a folder in two)."""
+        place = self.table.verticalScrollBar().value()
         self._folder_rows.clear()
         self.table.clear_all()
         self._tail = (None, {}, {})
@@ -612,8 +618,24 @@ class PlayerTab(QWidget):
         self.restore_open_folders()
         self.finder.apply()
         self._mark_folders()
+        self._folder_lengths()
         self._update_buttons()
         self._look_ahead()
+        self.follower.redrawn(place)
+
+    def _folder_lengths(self):
+        """Each folder row says how long its songs last, under Length."""
+        lengths = {}
+        for track in self.queue.tracks:
+            above = self.table.song_for(track).parent()
+            while above is not None:
+                lengths[id(above)] = lengths.get(id(above), 0) + (track.length or 0)
+                above = above.parent()
+        dim = QColor(theme.LIST_DIM)
+        for group in self._folder_rows:
+            group.setText(LENGTH, logic.time_text(lengths.get(id(group), 0)))
+            group.setTextAlignment(LENGTH, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            group.setForeground(LENGTH, dim)
 
     def folder_rows(self) -> list:
         """Every folder row, each before the folder rows inside it."""
@@ -654,6 +676,7 @@ class PlayerTab(QWidget):
             group.setExpanded(group.folder in self._open_folders)
         self.finder.apply()
         self._mark_folders()
+        self._folder_lengths()
         self._update_buttons()
         self._look_ahead()
 
@@ -751,19 +774,22 @@ class PlayerTab(QWidget):
     def _mark_playing(self):
         """Move the play marks to the playing song: only its row, the row that had them and their folder rows change
         (v.8.6.1: redrawing every row at each song change took ~90 ms at 2,000 songs)."""
-        style = self._row_style()
+        style, another = self._row_style(), self._marked is not self.queue.current
         for track in (self._marked, self.queue.current):
             song = self.table.song_for(track) if track is not None else None
             if song is not None:
                 self._mark_song(song, track, style)
         self._marked = self.queue.current
         self._mark_folders()
+        if another:
+            self.follower.song_changed()
 
     def _mark_all(self):
         """Every row again (a theme switch changes the colours)."""
         style = self._row_style()
         for song in self.table.songs():
             self._mark_song(song, song.payload, style)
+        self._folder_lengths()
         self._marked = self.queue.current
         self._mark_folders(every=True)
 
@@ -863,6 +889,7 @@ class PlayerTab(QWidget):
         self.finder.apply()
         self._mark_folders()
         self._tail = self._find_tail()
+        self._folder_lengths()
         self._update_buttons()
         self._look_ahead()
 
@@ -1023,6 +1050,7 @@ class PlayerTab(QWidget):
         """Tell the engine which song follows the one playing, so it can join them without a gap (v.8.10.0). Called
         after everything that may change that: another song, the list, shuffle, repeat."""
         self.last_list.changed()
+        self.list_head.refresh()
         if self.audio is None:
             return
         track = None if self.sleep.after_song else self.queue.upcoming()
@@ -1358,6 +1386,7 @@ class PlayerTab(QWidget):
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
         self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys=shortcut_text('Space')))
+        self.list_head.refresh()
         has_songs = bool(len(self.queue))
         for widget in (self.play_button, self.previous_button, self.next_button, self.remove_button,
                        self.clear_button):

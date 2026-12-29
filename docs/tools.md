@@ -921,8 +921,22 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
   one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
   needed every day.
-- **Search (v.8.10.0, always shown since v.8.11.0; `find.py`, `FindBox`):** a pill-shaped bar between the equalizer and the
-  list, hidden only in the big view; **Ctrl+F** goes to it (Esc or ✕ empties it, Esc in an empty bar goes to the list; Enter
+- **Dragging (v.8.20.0; `dragging.py`, `RowDrag`):** event filters on the list, not Qt's drag and drop (that moves rows itself, and dropped
+  files belong to the window). A plain left press on a row that ends up selected, moved past `startDragDistance`, starts it; moves
+  are taken from Qt, which would select every row passed. `place()` turns the mouse into "before row n of this folder" and
+  `DropMark` draws the line and the tag; at a folder's first or last place only its own songs go inside, others go beside the whole
+  folder. `ListMenu.move_to(parent, at)` does the move: a song in the middle of another folder gets `folder = None`, which splits
+  that folder's row in two (as Play next does); back in its own folder (`belongs`) it joins it again. Undo step: `Moved` (the order and the
+  songs' folders). Off while finding. A drop in 5,000 songs: ~80 ms. The shuffled order never changes by it (the message says so).
+- **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, "Next: …" (`Queue.upcoming()`, what the engine is
+  told), the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
+  `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. In a
+  narrow window the times give way first, and a search takes the whole line. Folder rows show their length (`_folder_lengths`).
+- **Following (v.8.20.0; `follow.py`, `Follower`):** `_mark_playing` calls `song_changed` for another song, and the list scrolls to it unless the
+  person scrolled it out of sight (wheel, keys, scroll bar: `following`). A closed folder is not opened, the list goes to its row;
+  the button and **Ctrl+L** (`go`) do open it, and leave the big view and the search. `_refill` keeps the scroll place (`redrawn`).
+- **Search (v.8.10.0, always shown since v.8.11.0; `find.py`, `FindBox`):** a pill-shaped bar at the left of the line above
+  the list (`ListHead`), hidden only in the big view; **Ctrl+F** goes to it (Esc or ✕ empties it, Esc in an empty bar goes to the list; Enter
   plays the first match, Down goes to the songs). Every word must be in the title, artist, album or file name
   (`PlayerTrack.find_text`, `logic.folded`: no accents, capitals, or curly quotes). The bar shows "3 of 9 songs"; `NoMatch`
   says in the list when there is none. It only hides rows, never the queue: `apply()` runs again after rows are added, taken
