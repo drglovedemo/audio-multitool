@@ -7,7 +7,8 @@ audio-multitool/
 ├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
-│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
+│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
+│                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
 ├── README.md                User-facing overview and setup (Windows and Mac)
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
@@ -22,7 +23,8 @@ audio-multitool/
 │                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests):
-│                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
+│                            bench.py, memory.py, cold_start.py and warm_open.py (start with a song, app closed /
+│                            open, on hidden_desktop.py's invisible Windows desktop), results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
 ├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds

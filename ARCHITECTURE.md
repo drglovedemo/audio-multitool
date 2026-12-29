@@ -158,7 +158,8 @@ Deliberate design decisions. Don't break them.
 - **Add to queue (v.8.7.0, Windows):** `rightclick` writes per-user verbs (audio extensions' `SystemFileAssociations`,
   `Directory`) that run `run.pyw --queue "%1"`; the copy hands the item over with `"queue": true`, `single.Incoming`
   gathers a selection (`queued` signal) and `MainWindow.queue_paths` → Player `queue_files` appends without playing.
-- **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`), else create
+- **Start:** `run.pyw` → `app.main.main()`: hand files to a running copy before Qt loads (`handover`; the packaged
+  Windows program does that even earlier, `packager/hooks/first_hand_over.py`, v.8.13.4), else create
   `QApplication`, claim the single copy (`single`), choose the language, build `MainWindow` (tools found by `registry`), show
   it. Only the page shown first is built before `show()`; the others are built one per event-loop turn right after, or at once
   when clicked or sent files (`tool_widget`); tests build every page at once (`build_all()`). After the window is up: check

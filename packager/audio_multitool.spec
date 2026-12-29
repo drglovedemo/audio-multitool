@@ -12,7 +12,9 @@ IS_MAC = sys.platform == 'darwin'
 
 a = Analysis([str(ROOT / 'run.pyw')], pathex=[str(ROOT)], hiddenimports=recipe.app_modules(),
              datas=recipe.licence_datas() + recipe.library_licence_datas(),   # + each library's licence text (audit N1)
-             excludes=recipe.EXCLUDES, noarchive=False)
+             excludes=recipe.EXCLUDES, noarchive=False,
+             runtime_hooks=recipe.first_hooks())       # before PyInstaller's own, which load Qt (v.8.13.4)
+a.scripts = recipe.needed_scripts(a.scripts)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=recipe.NAME, console=False, upx=False,
           icon=str(recipe.ICONS / ('app.icns' if IS_MAC else 'app.ico')),
