@@ -335,7 +335,9 @@ class PlayerLayout(QObject):
         minimal, side = layout == LAYOUT_MINIMAL, layout == LAYOUT_SIDE
         panel, header = tab.eq_panel, tab.eq_panel.header
         inside = panel.isAncestorOf(header) and (not minimal or self.equalizer_open)
-        for widget, on in ((tab.big_panel, big), (tab.cover, not big), (tab.now_words, not big), (tab.list_head, not big),
+        song = not big and (side or not tab.tall_list)      # the cover and the name: a taller list takes their room
+        tab.list_head.show_tall(tab.tall_list, not side)
+        for widget, on in ((tab.big_panel, big), (tab.cover, song), (tab.now_words, song), (tab.list_head, not big),
                            (tab.table, not big), (tab.bar_box, not minimal), (self.corner, minimal), (self.column, side),
                            (self.line, side), (tab.sound_row, not big and (inside or panel.bands_open)), (panel, True),
                            (header, True), (tab.output_button, True), (tab.volume_part, True), (tab.no_volume, not side),

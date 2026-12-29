@@ -18,7 +18,7 @@ OPEN_SHAPES = {'converter', 'send', 'clear', 'sort', 'reorder', 'number', 'undo'
                'close', 'remove',
                'plus', 'shuffle', 'repeat', 'repeat_one', 'chevron_down', 'chevron_right', 'chevron_up', 'list_view',
                'big_view', 'equalizer', 'sliders', 'check', 'more', 'analyzer', 'install', 'downloader', 'external',
-               'locate'}
+               'locate', 'play_next', 'taller', 'cover_back'}
 STROKE = 1.75           # one stroke width for every icon (Lucide draws 2 on a 24 grid; 1.75 suits 16-18 px)
 
 

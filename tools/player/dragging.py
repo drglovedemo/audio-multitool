@@ -134,6 +134,7 @@ class RowDrag(QObject):
         songs = self.tab.selected_tracks()
         self.mark.words = songs[0].title if len(songs) == 1 else songs_text(len(songs))
         self.dragging = True
+        self.tab.row_buttons.away()
         return True
 
     def stop(self):

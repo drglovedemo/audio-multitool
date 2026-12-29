@@ -96,7 +96,7 @@ COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the s
 COVER_SIZES = {'cover_size': COVER_SIZE,        # two button layouts have a size of their own (v.8.17.0)
                'cover_size_top': COVER_LEAST, 'cover_size_side': 220}
 
-DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False,       # volume in percent
+DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False, 'tall_list': False,       # volume in percent
             'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
             'cover_place': settings.COVER_CENTRE,     # the page's cover: left, centre or right (v.8.15.0)
             **COVER_SIZES}                  # px: the page's cover, dragged by its corner (v.8.14.0)
@@ -108,7 +108,8 @@ def options() -> dict:
     volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
             'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
-            'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos']),
+            'big_view': saved['big_view'] is True, 'tall_list': saved['tall_list'] is True,
+            'mini_pos': _point(saved['mini_pos']),
             'cover_place': (saved['cover_place'] if saved['cover_place'] in settings.COVER_PLACES
                             else settings.COVER_CENTRE),
             **{key: _cover_side(saved[key], usual) for key, usual in COVER_SIZES.items()}}
@@ -348,6 +349,13 @@ class Queue:
             return None
         order = self._shuffled if self.shuffle else self._tracks
         return sum(t.length or 0 for t in order[self._index(self._current, order) + 1:])
+
+    def behind(self) -> list[PlayerTrack]:
+        """The songs before the current one in the order of play: the music has gone past them."""
+        if self._current is None:
+            return []
+        order = self._shuffled if self.shuffle else self._tracks
+        return order[:self._index(self._current, order)]
 
     def _index(self, track, within=None) -> int | None:
         if track is None:

@@ -95,6 +95,9 @@ def _fill(window, temp, long_too=False):
     folder = _make_songs(temp)
     tab.finder.clear()                          # (left by another scene, like the sleep timer)
     tab.row_drag.stop()
+    tab.row_buttons.away()
+    if tab.tall_list:
+        tab.toggle_tall_list()
     tab.sleep.choose(None)
     tab.clear_list()
     paths = [folder] + ([temp / 'Single' / LONG[0]] if long_too else [])
@@ -180,6 +183,21 @@ def player_drag(window, temp):
     tab.row_drag.mark.words = 'Friday Morning'
     tab.row_drag._mouse = QPoint(rect.left() + 120, rect.top() + 4)
     tab.row_drag._show()
+
+
+def player_tall(window, temp):
+    """The taller list, with the mouse on a song."""
+    from PySide6.QtWidgets import QApplication
+    tab = _fill(window, temp)
+    _view(tab, preset='Bass boost')
+    tab.toggle_tall_list()
+    tab.queue.set_shuffle(False)
+    _play(tab, 'Friday Morning')
+    _player_page(window)
+    QApplication.processEvents()
+    song = next(song for song in tab.table.songs() if song.payload.title == 'Break Apart')
+    tab.row_buttons.over(tab.table.visualItemRect(song).center())
+    tab.list_menu.select([s.payload for s in tab.table.songs() if s.payload.title == 'Ontario'])
 
 
 def player_eq(window, temp):
@@ -325,6 +343,7 @@ SCENES = {
     'player-paused': player_paused,
     'player-long': player_long,
     'player-drag': player_drag,
+    'player-tall': player_tall,
     'player-eq': player_eq,
     'player-big': player_big,
     'player-big-long': player_big_long,

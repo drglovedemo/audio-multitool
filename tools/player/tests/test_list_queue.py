@@ -345,3 +345,112 @@ def test_a_closed_folder_opens_only_with_the_button(tab, qtbot):    # noqa: F811
     qtbot.wait(10)
     assert folder.isExpanded() and in_sight(tab) and not tab.big_view and not tab.finder.finding
     assert not tab.list_head.go_button.isVisible()
+
+
+# --- how the rows look, the buttons on them, the taller list (v.8.21.0) ------------------------------
+
+def test_songs_behind_the_playing_one_are_past(tab):    # noqa: F811
+    assert tab.table.past == frozenset() and tab.table.playing is None
+    tab.play_track(item(tab, 'd').payload)
+    assert tab.table.playing.title == 'd'
+    assert tab.table.past == {id(item(tab, t).payload) for t in 'abc'}
+    drag(tab, item(tab, 'a'), item(tab, 'x'), True)             # moved after it: it will play again
+    assert id(item(tab, 'a').payload) not in tab.table.past
+    tab.toggle_shuffle()                                        # a new round, with the playing song first
+    assert tab.table.past == frozenset()
+    tab.next()
+    assert tab.table.past == {id(item(tab, 'd').payload)}
+    tab.clear_list()
+    assert tab.table.past == frozenset() and tab.table.playing is None
+
+
+def colour_of(tab, row, column):    # noqa: F811
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QStyleOptionViewItem
+    index = tab.table.indexFromItem(row, column)
+    option = QStyleOptionViewItem()
+    tab.table.itemDelegateForIndex(index).initStyleOption(option, index)
+    return option.palette.color(QPalette.ColorRole.Text).name(), option.backgroundBrush.color().name()
+
+
+def test_the_rows_show_it(tab):    # noqa: F811
+    from core import theme
+    from tools.player.rowlook import playing_ground
+    item(tab, 'a').payload.problem = 'broken'
+    tab.play_track(item(tab, 'c').payload)
+    tab._mark_all()
+    for column in range(4):
+        assert colour_of(tab, item(tab, 'b'), column)[0] == theme.PALETTE['faint']
+        assert colour_of(tab, item(tab, 'c'), column)[1] == playing_ground()
+        assert colour_of(tab, item(tab, 'd'), column)[0] != theme.PALETTE['faint']
+    assert colour_of(tab, item(tab, 'a'), 0)[0] == theme.ERROR.lower()      # what could not be played stays red
+
+
+def test_the_words_can_be_read_on_the_tint_in_every_skin():
+    from core import skins, theme
+    from tests.test_dark_mode import ratio
+    from tools.player.rowlook import TINT
+    for name in skins.NAMES:
+        for mode in ('light', 'dark'):
+            palette = skins.get(name).palette(mode)
+            ground = theme.mix(palette['panel'], palette['playing'], TINT)
+            for role in ('playing', 'list_text'):
+                assert ratio(palette[role], ground) >= 4.5, (name, mode, role)
+
+
+def hover(tab, title):    # noqa: F811
+    view, at = tab.table.viewport(), tab.table.visualItemRect(item(tab, title)).center()
+    QApplication.sendEvent(view, QMouseEvent(QEvent.Type.MouseMove, QPointF(at), QPointF(view.mapToGlobal(at)),
+                                             Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    return tab.row_buttons
+
+
+def test_buttons_on_the_song_under_the_mouse(tab, qtbot):    # noqa: F811
+    tab.play_track(item(tab, 'a').payload)
+    buttons = hover(tab, 'e')
+    assert buttons.isVisible() and buttons.song.title == 'e' and buttons.next_button.isVisible()
+    row = tab.table.visualItemRect(item(tab, 'e'))
+    assert row.top() <= buttons.y() and buttons.geometry().bottom() <= row.bottom()
+    buttons.next_button.click()
+    assert tab.queue.upcoming().title == 'e'
+    buttons.remove_button.click()                               # a second click at once does nothing
+    assert len(tab.queue) == 6
+    qtbot.waitUntil(lambda: not buttons._rest.isActive())
+    hover(tab, 'c').remove_button.click()
+    assert 'c' not in order(tab) and len(tab.queue) == 5
+    tab.list_menu.undo()
+    assert len(tab.queue) == 6
+    qtbot.waitUntil(lambda: not buttons._rest.isActive())
+    assert not hover(tab, 'a').next_button.isVisible() and buttons.isVisible()      # the playing one can only go
+
+
+def test_the_buttons_are_not_in_the_way(tab):    # noqa: F811
+    view, folder = tab.table.viewport(), tab.table.topLevelItem(0)
+    assert hover(tab, 'b').isVisible()
+    tab.row_buttons.over(tab.table.visualItemRect(folder).center())
+    assert not tab.row_buttons.isVisible()                      # a folder has none
+    hover(tab, 'b')
+    drag(tab, item(tab, 'b'), item(tab, 'x'), drop=False)
+    assert not tab.row_buttons.isVisible()
+    tab.row_drag.stop()
+    hover(tab, 'b')
+    QApplication.sendEvent(view, QEvent(QEvent.Type.Leave))
+    assert not tab.row_buttons.isVisible()
+    tab.table.setColumnWidth(0, 120)
+    assert not hover(tab, 'b').isVisible()
+
+
+def test_a_taller_list(tab, make_tab, qtbot):    # noqa: F811
+    before, head = tab.table.height(), tab.list_head
+    assert head.tall_button.isVisible() and tab.cover.isVisible()
+    head.tall_button.click()
+    qtbot.waitUntil(lambda: tab.table.height() > before + 100)
+    assert not tab.cover.isVisible() and not tab.now_words.isVisible() and tab.play_button.isVisible()
+    assert head.tall_button.accessibleName() == texts.SHOW_COVER and make_tab().tall_list
+    tab.set_big_view(True)                                      # the big view shows its own cover all the same
+    assert tab.big_cover.isVisible()
+    tab.set_big_view(False)
+    assert not tab.cover.isVisible()
+    head.tall_button.click()
+    qtbot.waitUntil(lambda: tab.table.height() == before)
+    assert tab.cover.isVisible() and tab.now_words.isVisible()

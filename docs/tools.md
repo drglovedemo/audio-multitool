@@ -932,6 +932,13 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   told), the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).
   `refresh()` runs in `_look_ahead` and `_update_buttons` (~0.1 ms at 5,000 songs); the position only changes the time left. In a
   narrow window the times give way first, and a search takes the whole line. Folder rows show their length (`_folder_lengths`).
+- **How the rows look (v.8.21.0; `rowlook.py`, `QueueTree`, `SongDelegate`):** the playing row's tint and the dimmed songs that are past
+  (`Queue.behind()`, the order of play) are decided while drawing, so a song change touches no other row. `_show_order()` (from
+  `_look_ahead` and `_update_buttons`) tells the list. `TINT` stays lighter than a selected row; a test checks the words on it in every skin.
+- **Buttons on the row under the mouse (v.8.21.0; `rowbuttons.py`, `RowButtons`):** one pair for the whole list, over the end of the title.
+  After a click they stay, doing nothing, for as long as a double-click lasts: the next song has moved under the mouse.
+- **Taller list (v.8.21.0):** `toggle_tall_list`, setting `tall_list`: `PlayerLayout.show_parts` hides the cover and the name (not in Side
+  column, nor in the big view). The button is in `ListHead`.
 - **Following (v.8.20.0; `follow.py`, `Follower`):** `_mark_playing` calls `song_changed` for another song, and the list scrolls to it unless the
   person scrolled it out of sight (wheel, keys, scroll bar: `following`). A closed folder is not opened, the list goes to its row;
   the button and **Ctrl+L** (`go`) do open it, and leave the big view and the search. `_refill` keeps the scroll place (`redrawn`).

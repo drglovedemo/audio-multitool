@@ -25,6 +25,10 @@ LUCIDE = {
     'folder_open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />',  # folder-open
     'chevron_down': '<path d="m6 9 6 6 6-6" />',  # chevron-down
     'chevron_right': '<path d="m9 18 6-6-6-6" />',  # chevron-right
+    'play_next': '<path d="M3 5h6" /> <path d="M3 12h13" /> <path d="M3 19h13" /> <path d="m16 8-3-3 3-3" /> '
+                 '<path d="M21 19V7a2 2 0 0 0-2-2h-6" />',  # list-start
+    'taller': '<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="m9 16 3-3 3 3" />',  # panel-top-close
+    'cover_back': '<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 9h18" /> <path d="m15 14-3 3-3-3" />',  # panel-top-open
     'chevron_up': '<path d="m18 15-6-6-6 6" />',  # chevron-up
     'locate': '<line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> '
               '<circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" />',  # locate-fixed

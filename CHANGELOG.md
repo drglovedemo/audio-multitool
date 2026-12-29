@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.21.0 — 29 December 2026
+
+- **The playing song stands out more** in the Player's list: its whole row has a light tint, in every skin.
+- **Songs that are already past are dimmed,** so you see at a glance where you are, also with Shuffle on.
+- **New: Play next and Remove on the song under the mouse,** without the right-click menu. Undo (Ctrl+Z) brings a removed song back.
+- **New: a taller list.** The small button at the right end of the line above the list hides the cover and the song's name, so about
+  seven more songs fit; the same button brings them back. The app remembers it. (Not in the Side column layout, where the cover
+  takes no room from the list.)
+
 ## v.8.20.0 — 29 December 2026
 
 - **New: drag songs to put them in order** in the Player's list. A line shows where they will go, and the list scrolls when you hold them
