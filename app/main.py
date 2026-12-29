@@ -208,7 +208,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
         QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
-        QTimer.singleShot(0, window.settings_page.updates.startup)
+        QTimer.singleShot(0, window.start_updates)
     return leave(app.exec(), window)
 
 
