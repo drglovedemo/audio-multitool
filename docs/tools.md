@@ -348,7 +348,7 @@ undoing a hidden song's edit and bringing edits back end the search. Reorder and
 "Failed" is `Track.failed` (the last save); "Same title" is `same_titles` (extras like "(Official Video)" do
 not count, "(Live)" does). The choices' words stay short: the box is as wide as the longest, and the page must fit 960 px.
 
-**`narrow.py`** (v.8.10.0, `OneLine`): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
+**`core/narrow.py`** (v.8.10.0, `OneLine`; shared with the Player since v.8.15.0): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
 words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,
 never `setText`. Used by the toolbar, the editor's header and the bottom row.
 
@@ -810,7 +810,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs; `LIST_LOW_HEIGHT`, 124 px, while the sliders are closed) instead of shrinking to its header.
 Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯**;
-*now playing* (the cover, 140 px: as high as this row and the transport row together, v.8.14.0; title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
+**Edit tags** / **Big view** / **Mini player** at their right (`OneLine`: icons alone when narrow); *now playing* (`arrange_head`: the cover, 140 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
 next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the equalizer row; the search bar (`find.py`); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three level marks on its small cover (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them, `LevelClock` moves them while playing and the
@@ -819,7 +819,10 @@ the reason as a tooltip. The page ends with a status line. Play/pause is the onl
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
 
-**The cover's size (`coversize.py`, v.8.14.0):** `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
+**The cover's place and size (`coversize.py`).** Place (v.8.15.0, option `cover_place`: left, centre, right; Settings writes the same
+option and `on_change` brings it here): in the centre cover, name and transport row stand under each other; at a side the cover is
+as high as the other two together. Dragging the cover snaps it to the place nearest to it (`_snap`). When the list cannot keep
+its least height with a 96 px cover in the centre (`centre_fits`), it is shown on the left meanwhile. Size (v.8.14.0): `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
 dragged; `CoverSize` keeps `wanted` (option `cover_size`, 96 px at least) and shows as much of it as fits (`fitting`: clear of the
 play buttons, 160 px for the song's name, the list at its least height). It looks again when the window's size or the page's
 layout changes, so a cover that made room for the equalizer's sliders grows back. Double-click: the usual size.

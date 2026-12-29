@@ -7,8 +7,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QPushButton, QWidget
 
-from core.flow import FlowRow
-from core.widgets import set_words
+from .flow import FlowRow
+from .widgets import set_words
 
 
 class OneLine(QObject):

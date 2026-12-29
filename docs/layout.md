@@ -124,7 +124,7 @@ audio-multitool/
 │   │                        texts.py (every text of the tool; Spanish in texts_es_mx.py)
 │   ├── library/             + export_ui.py (Apple/Spotify export popup), history.py (undo and redo of unsaved edits),
 │   │                        recovery.py (unsaved edits kept in case of a crash), tidy.py + tidy_ui.py (Tidy names…), rename.py +
-│   │                        rename_ui.py (file names from tags), find.py (Find and the chooser), narrow.py (button rows that stay on
+│   │                        rename_ui.py (file names from tags), find.py (Find and the chooser), (core/narrow.py: button rows that stay on
 │   │                        one line), pictures.py (pasted or dropped covers), texts.py (every text of the tool; Spanish in
 │   │                        texts_es_mx.py; the export report file's lines stay English)
 │   ├── converter/           texts.py (every text of the tool; Spanish in texts_es_mx.py)
@@ -132,7 +132,7 @@ audio-multitool/
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
-│                            covers.py (decoding covers, the list's small ones), coversize.py (dragging the page's cover bigger or smaller), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            covers.py (decoding covers, the list's small ones), coversize.py (the page's cover: its place and size), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,

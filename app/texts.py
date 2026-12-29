@@ -113,6 +113,10 @@ STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’
                    'corner; Activity opens with {keys}')
 SKIN = 'Skin'
 SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
+COVER_PLACE = 'Cover on the Player page'
+COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the play buttons; at a side the song list gets more room. '
+                    'You can also drag the cover there.')
+COVER_PLACE_CHOICES = {'left': 'Left', 'centre': 'Center', 'right': 'Right'}
 APPEARANCE = 'Appearance'
 APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'
 APPEARANCE_CHOICES = {'system': 'System', 'light': 'Light', 'dark': 'Dark'}

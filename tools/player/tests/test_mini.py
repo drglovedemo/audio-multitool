@@ -57,7 +57,7 @@ def png(colour='#7a4b2e') -> bytes:
 def test_it_is_built_only_when_first_opened_and_toggles(qtbot, window):
     _holder, tab = window()
     assert tab.mini is None                                  # nothing of it at start-up
-    assert tab.mini_button.text() == mini_texts.OPEN
+    assert tab.mini_button.accessibleName() == mini_texts.OPEN
     tab.toggle_mini_player()
     qtbot.waitExposed(tab.mini)
     first = tab.mini

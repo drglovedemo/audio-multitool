@@ -378,7 +378,7 @@ def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
     tab.cycle_repeat()
     qtbot.waitUntil(lambda: logic.options()['volume'] == 35, timeout=3000)
     assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all', 'big_view': False,
-                               'mini_pos': None, 'cover_size': logic.COVER_SIZE}
+                               'mini_pos': None, 'cover_size': logic.COVER_SIZE, 'cover_place': 'centre'}
     other = make_tab()
     assert other.volume_slider.value() == 35 and other.queue.shuffle and other.queue.repeat == 'all'
     assert other.table.topLevelItemCount() == 0                       # the old list is not reopened

@@ -15,7 +15,7 @@ from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
 from core.jobs import CANCELLED
 from core.toolkit import Context
-from core.settings import MEDIA_KEYS, REOPEN_LIST, STATUS_BAR
+from core.settings import COVER_CENTRE, MEDIA_KEYS, REOPEN_LIST, STATUS_BAR
 from core.skinpicker import SkinPicker
 from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
@@ -276,6 +276,16 @@ class SettingsPage(QWidget):
         self.appearance.setAccessibleName(texts.APPEARANCE)
         self.appearance.currentIndexChanged.connect(lambda: self.set_appearance(self.appearance.currentData()))
         app_group.add(SettingRow(texts.APPEARANCE, texts.APPEARANCE_NOTE, self.appearance, buddy=self.appearance))
+        # The Player's cover: left, centre or right (v.8.15.0); dragging the cover there changes it too
+        self.cover_place = QComboBox()
+        for key, name in texts.COVER_PLACE_CHOICES.items():
+            self.cover_place.addItem(name, key)
+        self.cover_place.setAccessibleName(texts.COVER_PLACE)
+        self._show_cover_place()
+        self.cover_place.currentIndexChanged.connect(
+            lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
+        ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
+        app_group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
         # Animations (V5.2)
         self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
         self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
@@ -553,6 +563,14 @@ class SettingsPage(QWidget):
         self.setup_window.raise_()
         self.setup_window.activateWindow()
         return self.setup_window
+
+    def _show_cover_place(self):
+        saved = self.ctx.settings.section('player').get('cover_place')
+        index = self.cover_place.findData(saved)
+        try:
+            self.cover_place.setCurrentIndex(index if index >= 0 else self.cover_place.findData(COVER_CENTRE))
+        except RuntimeError:                        # the window is gone
+            pass
 
     def set_appearance(self, mode: str):
         """Save the look chosen here and switch the whole app to it now (no restart)."""
