@@ -12,7 +12,7 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
-## v.8.16.1 — 2026-12-29
+## v.8.16.1 — 29 December 2026
 
 - **Top bar on a Mac:** at some window widths, choosing songs in BPM & Key made other buttons change their words ("Copy results"
   became "Copy"). They now stay as they are.
