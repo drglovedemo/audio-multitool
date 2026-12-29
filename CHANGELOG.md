@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.16.1 — 29 December 2026
+
+- **Top bar on a Mac:** at some window widths, choosing songs in BPM & Key made other buttons change their words ("Copy results"
+  became "Copy"). They now stay as they are.
+
 ## v.8.16.0 — 28 December 2026
 
 - **New: choose where the buttons are on the Library & Tags, Convert and BPM & Key pages,** each its own way, in Settings → Button
