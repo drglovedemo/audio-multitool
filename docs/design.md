@@ -144,7 +144,7 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 (slider tracks, handles and focus rings need 3:1 against what is next to them).
 
 **Direction for the Player page (same palette and roles as the rest of the app, no new colours):**
-- **Now playing** at the top: cover (about 96 px, square, no shadow), title in bold, artist and
+- **Now playing** at the top: cover (140 px, resizable by its corner since v.8.14.0, square, no shadow), title in bold, artist and
   album in dim text, **Edit tags** as a ghost button. No blurred art background.
 - **Transport row** under it: previous, play/pause, next. Play/pause is the only teal-filled
   button on the page. Shuffle and repeat are line icons that turn teal when on. Volume is a short
@@ -223,6 +223,8 @@ click-through sheet over the screen draws both looks in a frame that moves from 
 - Minimising and maximising stay Windows' own movements.
 
 **Animated (6):**
+0. The mini player opening (v.8.14.1, `mini.open`): fades in while it rises 16 px to its place, 200 ms (`motion.popup_in`, as
+   the menus). A press on it ends the movement; closed on its way up, it remembers the place it was going to.
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
 2. Big view / List view: the one goes over into the other (`PlayerTab.set_big_view`, `motion.blend`).

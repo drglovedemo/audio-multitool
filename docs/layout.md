@@ -132,7 +132,7 @@ audio-multitool/
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
-│                            covers.py (decoding covers, the list's small ones), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            covers.py (decoding covers, the list's small ones), coversize.py (dragging the page's cover bigger or smaller), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,

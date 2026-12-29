@@ -85,8 +85,11 @@ def time_text(seconds) -> str:
     return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
 
 
+COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the song's row and the play buttons; the smallest
+
 DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False,       # volume in percent
-            'mini_pos': None}               # where the mini player was: [x, y] (V7.55)
+            'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
+            'cover_size': COVER_SIZE}      # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
 def options() -> dict:
@@ -95,7 +98,12 @@ def options() -> dict:
     volume = saved['volume'] if isinstance(saved['volume'], (int, float)) else DEFAULTS['volume']
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
             'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
-            'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos'])}
+            'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos']),
+            'cover_size': _cover_side(saved['cover_size'])}
+
+
+def _cover_side(value) -> int:
+    return max(COVER_LEAST, min(int(value), 4096)) if _number(value) else COVER_SIZE
 
 
 def _point(value) -> list[int] | None:

@@ -8,9 +8,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
-from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QFrame, QHeaderView, QLabel,
-                               QMessageBox, QPushButton, QSizePolicy, QStyledItemDelegate, QTabBar, QToolButton,
-                               QTreeView, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QComboBox, QFrame,
+                               QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
+                               QStyledItemDelegate, QTabBar, QTextEdit, QToolButton, QTreeView, QWidget)
 
 from . import system, texts
 
@@ -221,11 +221,24 @@ class _KeyGuard(QObject):
                 return widget
         return None
 
+    @classmethod
+    def _takes_double(cls, handle: QWindow, where) -> bool:
+        """Is there a list or a text at this place of the window? Buttons, page buttons, sliders and the like take every
+        press as a click of its own."""
+        window = cls._window_of(handle)
+        widget = window.childAt(where) if window is not None else None
+        if isinstance(widget, QLabel):              # one whose words can be selected; not one that is a button
+            return bool(widget.textInteractionFlags() & Qt.TextInteractionFlag.TextSelectableByMouse)
+        return isinstance(widget, QLineEdit) or bool(widget is not None and widget.property('takes_double_click')) or (
+            widget is not None and isinstance(widget.parentWidget(), (QAbstractItemView, QTextEdit, QPlainTextEdit)))
+
     def _clicks(self, window, event, kind) -> bool:
         """True when this mouse event must not go on as it is. The echo of a click is dropped (``DoubleClickFilter``).
         Qt cannot see that two clicks make a double-click when the echoes carry times from two different clocks, so on
         a computer where echoes were seen, a press near the last one within the system's double-click time is sent on
-        as a double-click press instead (without this, double-clicking a song in the Player did nothing)."""
+        as a double-click press instead (without this, double-clicking a song in the Player did nothing). Only where a
+        double-click means something (``_takes_double``): Qt does not pass on the release after a double-click press made
+        here, so every second quick click on a button was lost (v.8.14.0)."""
         now = time.monotonic()
         if kind == QEvent.Type.MouseButtonDblClick:
             self._last_press = None
@@ -240,7 +253,7 @@ class _KeyGuard(QObject):
         self._last_press = (now, where, event.button())
         if (last is not None and last[2] == event.button() and now - last[0] < QApplication.doubleClickInterval() / 1000
                 and (where - last[1]).manhattanLength() <= QApplication.startDragDistance()
-                and now - self._echo_seen < 10.0):
+                and now - self._echo_seen < 10.0 and self._takes_double(window, event.position().toPoint())):
             self._last_press = None
             from PySide6.QtGui import QGuiApplication, QMouseEvent
             self._made = QMouseEvent(QEvent.Type.MouseButtonDblClick, event.position(), event.scenePosition(),

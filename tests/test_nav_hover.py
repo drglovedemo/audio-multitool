@@ -31,3 +31,23 @@ def test_a_missed_leave_does_not_leave_the_old_entry_highlighted(qtbot, monkeypa
     motion.stop(old, 'hover')
     QApplication.processEvents()
     assert old.property('hin') is None
+
+
+def test_a_page_opens_on_the_press_even_when_the_release_comes_beside_the_button(qtbot):
+    """v.8.14.0: a quick click with the mouse already moving on was lost."""
+    from PySide6.QtCore import QPoint
+    host = QWidget()
+    qtbot.addWidget(host)
+    top, bottom, stack = QVBoxLayout(host), QVBoxLayout(), QStackedWidget()
+    nav = Navigator(stack, top, bottom)
+    for name in ('One', 'Two', 'Three'):
+        nav.addTab(QWidget(), name)
+    host.show()
+    opened = []
+    nav.changed.connect(opened.append)
+    qtbot.mousePress(nav.buttons[2], Qt.MouseButton.LeftButton)
+    assert nav.currentIndex() == 2 and opened == [2]
+    qtbot.mouseRelease(nav.buttons[2], Qt.MouseButton.LeftButton, pos=QPoint(5, -60))
+    assert nav.currentIndex() == 2 and nav.buttons[2].isChecked() and not nav.buttons[0].isChecked()
+    qtbot.mouseClick(nav.buttons[1], Qt.MouseButton.LeftButton)
+    assert nav.currentIndex() == 1 and opened == [2, 1]             # once per click

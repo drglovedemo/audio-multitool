@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent, QWindow
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
+from core import motion
 from tools.player import logic, mini, mini_texts, ui
 
 from .test_ui import fill, make_tab, playing_title, wait_state    # noqa: F401  (make_tab is a fixture)
@@ -221,6 +222,28 @@ def test_its_place_is_remembered_and_never_off_the_screens(qtbot, window):
     logic.save_options(mini_pos=[room.right() + 5000, room.bottom() + 5000])   # a monitor that was unplugged
     tab.show_mini_player()
     assert room.contains(mini_player.pos())
+
+
+def test_it_fades_in_while_it_rises_to_its_place(qtbot, window, monkeypatch):
+    """v.8.14.1 (owner's wish): it used to pop up at once."""
+    _holder, tab = window()
+    monkeypatch.setenv(motion.ENV, 'on')
+    place = QGuiApplication.primaryScreen().availableGeometry().topLeft() + QPoint(40, 50)
+    logic.save_options(mini_pos=[place.x(), place.y()])
+    tab.show_mini_player()
+    mini_player = tab.mini
+    assert mini_player.isVisible() and mini_player.windowOpacity() < 0.5
+    assert mini_player.x() == place.x() and place.y() < mini_player.y() <= place.y() + 16
+    mini_player.close()                                                 # on its way up: where it was going counts
+    assert logic.options()['mini_pos'] == [place.x(), place.y()] and mini_player.windowOpacity() == 1.0
+    tab.show_mini_player()
+    qtbot.waitUntil(lambda: motion.running(mini_player, 'popup') is None, timeout=2000)
+    assert mini_player.pos() == place and mini_player.windowOpacity() == 1.0
+    mini_player.close()
+    tab.show_mini_player()
+    monkeypatch.setattr(QWindow, 'startSystemMove', lambda self: True)
+    QTest.mousePress(mini_player, Qt.MouseButton.LeftButton, pos=QPoint(4, 60))        # a drag ends the movement
+    assert motion.running(mini_player, 'popup') is None and mini_player.windowOpacity() == 1.0
 
 
 def test_texts_and_names_for_screen_readers(qtbot, window):

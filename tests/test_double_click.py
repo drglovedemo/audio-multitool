@@ -88,3 +88,21 @@ def test_a_double_click_still_works_when_every_click_arrives_twice(qtbot, monkey
     qtbot.wait(700)
     _click_with_echoes(window, where, qtbot)
     assert doubled == ['two']                    # a click much later starts over
+
+
+def test_every_quick_click_on_a_button_counts_when_every_click_arrives_twice(qtbot, monkeypatch):
+    """v.8.14.0: the second of two quick clicks became a double-click, whose release Qt never gave to the button."""
+    from PySide6.QtWidgets import QPushButton
+    monkeypatch.setattr(widgets, '_guard', None)
+    button = QPushButton('Pause')
+    qtbot.addWidget(button)
+    button.resize(100, 40)
+    button.show()
+    qtbot.waitExposed(button)
+    widgets._key_guard()
+    clicks = []
+    button.clicked.connect(lambda: clicks.append(1))
+    for _ in range(6):
+        _click_with_echoes(button.windowHandle(), QPointF(button.rect().center()), qtbot)
+        qtbot.wait(60)
+    assert len(clicks) == 6

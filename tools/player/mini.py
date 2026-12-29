@@ -20,7 +20,7 @@ from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
-from core import theme
+from core import motion, theme
 from core.widgets import add_shortcut, label, shortcut_text
 
 from . import logic
@@ -31,6 +31,7 @@ WIDTH = 380                         # px; the height follows from the contents (
 COVER = 72
 MARGIN = 24                         # px from the screen's corner the first time
 VOLUME_STEP = 5                     # Up / Down
+RISE = 16                           # px it comes up while it fades in (v.8.14.1)
 MOST_ROUND = 12                     # px: corners twice as round as the skin's buttons (Hi-fi silver: 8), at most this
 
 
@@ -40,6 +41,7 @@ class MiniPlayer(CompactPlayer):
                          | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)     # the corners outside the curve
         self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow, True)
+        self._home = QPoint()                       # the place it opens at
         self._drag_from = None                      # where a drag by hand started (no system move), else None
         self.setWindowTitle(T.WINDOW_TITLE)
 
@@ -121,6 +123,7 @@ class MiniPlayer(CompactPlayer):
         """A press on an empty spot (the cover and the words count: they take no clicks) starts moving the window."""
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
+        self._settle()                          # a drag has the window from now on
         handle = self.windowHandle()
         if handle is not None and handle.startSystemMove():
             self._drag_from = None              # the system moves it (snapping and screen edges as usual)
@@ -159,9 +162,13 @@ class MiniPlayer(CompactPlayer):
 
     # ----- opening, closing, where it is -----
     def open(self):
-        """Show it where it was last time (if that place is still on a screen), else near a corner of the screen."""
+        """Show it where it was last time (if that place is still on a screen), else near a corner of the screen. It fades in
+        while it rises to its place (v.8.14.1)."""
         self.sync()
-        self.move(self._place())
+        if not self.isVisible():
+            self._home = self._place()
+            self.move(self._home)
+            motion.popup_in(self, up=True, distance=RISE, duration=motion.NORMAL)
         self.show()
         self.raise_()
         self.activateWindow()
@@ -181,13 +188,21 @@ class MiniPlayer(CompactPlayer):
         room = screen.availableGeometry()
         return QPoint(room.right() - size.width() - MARGIN, room.bottom() - size.height() - MARGIN - 40)
 
+    def _settle(self) -> bool:
+        """End the opening movement here, fully seen. True if it was still on its way."""
+        moving = motion.stop(self, 'popup')
+        if moving:
+            self.setWindowOpacity(1.0)
+        return moving
+
     def show_full_window(self):
         self.tab.full_window_wanted.emit()
         self.close()
 
     def hideEvent(self, event):
         if not event.spontaneous():                 # closed, not the whole app hidden by the system
-            logic.save_options(mini_pos=[self.x(), self.y()])
+            place = self._home if self._settle() else self.pos()       # closed on its way up: where it was going
+            logic.save_options(mini_pos=[place.x(), place.y()])
         super().hideEvent(event)
 
 

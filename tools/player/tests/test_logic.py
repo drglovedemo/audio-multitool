@@ -64,9 +64,11 @@ def test_time_text():
 
 
 def test_remembered_settings_are_always_valid(isolated_settings):
-    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off', 'big_view': False, 'mini_pos': None}
+    assert logic.options() == {'volume': 80, 'shuffle': False, 'repeat': 'off', 'big_view': False,
+                               'mini_pos': None, 'cover_size': logic.COVER_SIZE}
     logic.save_options(volume=250, shuffle='yes', repeat='sideways', big_view='yes', mini_pos='corner')
-    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off', 'big_view': False, 'mini_pos': None}
+    assert logic.options() == {'volume': 100, 'shuffle': False, 'repeat': 'off', 'big_view': False,
+                               'mini_pos': None, 'cover_size': logic.COVER_SIZE}
     for bad in ([1], [1, 2, 3], [1.5, 2], [True, 2], [10**6, 0], None):
         logic.save_options(mini_pos=bad)
         assert logic.options()['mini_pos'] is None, bad

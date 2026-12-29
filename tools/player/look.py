@@ -23,6 +23,9 @@ from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGH
 
 KEY = 32                    # px: a transport key's square (tile: .tk)
 PLAY_WIDTH = 44             # px: the black play key (tile: .tk.play)
+KEY_GAP = 6                 # px between the transport keys
+ROW_GAP = 12                # px between the page's rows
+COVER_GAP = 16              # px between the cover and what is beside it
 ICON = 18                   # px: the transport icons
 INLINE_HEIGHT = 20          # px: a small button in the status line (Undo): its words' 18 px and the outline
 
