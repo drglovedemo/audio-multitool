@@ -259,3 +259,39 @@ def test_the_scroll_bar_and_the_buttons_words_never_take_turns_for_ever(qtbot, m
                 page.eq_panel.toggle_button.click()
                 settle()
             assert len(fits) < 100, (width, spare)
+
+
+@pytest.mark.parametrize('artist', ['An artist', ''])
+@pytest.mark.parametrize('place', ['centre', 'left', 'right'])
+@pytest.mark.parametrize('side', [logic.COVER_SIZE, 325, 2000])
+def test_the_cover_never_flashes_while_a_song_is_shown(qtbot, make_tab, monkeypatch, side, place, artist):       # noqa: F811
+    """v.8.16.2: with a song's name on the page Qt has no "height for this width" for it and answers -1. Taken for a height,
+    it made the cover jump between two sizes for ever."""
+    logic.save_options(cover_place=place, cover_size=side)
+    page = make_tab()
+    page.show()
+    fill(page, 'a.mp3', 'b.mp3')
+    track = page.queue.tracks[0]
+    track.artist, track.album = artist, ''
+    page._show_now_playing(track)
+    settle()
+    changes = []
+    real = coversize.CoverSize._show
+
+    def show(self, where, size):
+        if (where, size) != (self.place, self.shown):
+            changes.append((where, size))
+        real(self, where, size)
+    monkeypatch.setattr(coversize.CoverSize, '_show', show)
+    for height in range(1400, 500, -30):
+        page.resize(1700, height)
+        settle()
+        changes.clear()
+        for _ in range(4):
+            settle()
+        assert not changes, (height, changes[:4])
+        if page.scroll.verticalScrollBar().maximum() == 0:          # and it is as big as there is room for, no smaller
+            fits = page.cover_size.fitting(side, page.cover_size.place)
+            assert page.cover.width() == fits
+            if place == 'centre' == page.cover_size.place and fits < side:
+                assert page.table.height() - page.table.minimumHeight() <= 1

@@ -80,6 +80,13 @@ class Grip(QWidget):
             painter.drawLine(QPointF(edge, edge - far), QPointF(edge - far, edge))
 
 
+def least_height(layout, width: int) -> int:
+    """The least height of a layout at this width. Qt answers -1 when the height does not depend on the width (so here as soon
+    as a song's name is shown): then its ordinary least height counts. Never use that -1 as a height (v.8.16.2)."""
+    height = layout.totalMinimumHeightForWidth(width)
+    return height if height >= 0 else layout.totalMinimumSize().height()
+
+
 class CoverSize(QObject):
     """Keeps the cover at the place and size chosen, or as near to them as fits."""
 
@@ -111,12 +118,12 @@ class CoverSize(QObject):
 
     def _height(self) -> int:
         """What the cover, the name and the play buttons may take together while the list keeps its least height."""
-        spare = self.viewport.height() - self.content.heightForWidth(self._width())
-        return spare + self.tab.head.totalMinimumHeightForWidth(self._across())
+        spare = self.viewport.height() - least_height(self.content.layout(), self._width())
+        return spare + least_height(self.tab.head, self._across())
 
     def _under(self) -> int:
         """What stands under a cover in the middle: the song's name and the play buttons."""
-        words = self.tab.now_words.layout().totalMinimumHeightForWidth(self._across())
+        words = least_height(self.tab.now_words.layout(), self._across())
         return words + look.KEY + 2 * look.ROW_GAP
 
     def centre_fits(self) -> bool:
