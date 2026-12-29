@@ -90,7 +90,11 @@ The look has two palettes with the same role names ("Hi-fi silver" light, "Hi-fi
 the setting `appearance` (Settings → App → Appearance); System follows Qt's `colorSchemeChanged`. How a part stays live:
 the app style sheet is rebuilt (`theme._restyle`, v.8.6.1: the old sheet is taken off before the new one is set, because
 changing a running app's sheet makes Qt restyle every widget once per level of boxes above it, ~10 times here, while
-off-then-on restyles it twice; 0.95 s → 0.35 s on the Windows PC); painted parts read `PALETTE` when they paint; icons and a widget's own style sheet are
+off-then-on restyles it twice; 0.95 s → 0.35 s on the Windows PC; v.8.13.4: `theme._Aside` leaves out two kinds of work Qt
+did for nothing: telling every widget of the plain look between the two sheets, and restyling the inside of a widget with
+its own sheet (the Player's page) once per level of boxes; `theme._lay_out` then lays the visible page out from the inside
+to the outside, so once; 0.5 s → 0.2 s, on the Settings page 0.75 s → 0.32 s. A part placed by hand in `resizeEvent` must also be placed in a
+`theme.bind`, like Paste in the link box: a switch no longer resizes its box on the way); painted parts read `PALETTE` when they paint; icons and a widget's own style sheet are
 built inside `theme.bind(widget, build)` (or a `retheme()` method) so a switch rebuilds them; palette colours stored in
 list rows are mapped to the new palette. The body font (Schibsted Grotesk 10 pt) is the application's font
 (`theme.app_font`, v.8.6.1), not a rule of the sheet: a `*` font rule made Qt set every widget's font again at each
