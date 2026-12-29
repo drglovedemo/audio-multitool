@@ -207,7 +207,7 @@ def test_minimal_adds_its_lines_to_the_right_click_menu(tab, monkeypatch):
 
 
 def test_new_words_reach_a_button_that_stands_as_an_icon(tab):
-    tab.resize(700, 700)
+    tab.resize(600, 700)                    # (narrow also for the smaller letters a skin's test leaves behind)
     choose(tab, 'top')
     assert tab.send_button.text() == '' and tab.send_button.toolTip().startswith(texts.SEND_ALL)
     tab.buttons.say(tab.send_button, texts.SEND_SELECTED)

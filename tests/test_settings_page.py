@@ -211,10 +211,16 @@ def test_with_animations_the_fold_slides_and_the_pop_up_rises_and_fades(qtbot, w
     assert popup.isHidden() and popup.graphicsEffect() is None
 
 
-@pytest.mark.parametrize('name', ['library', 'converter', 'analyzer'])
+def parts(page):
+    """What places the buttons of a page (the Player has its own)."""
+    return page.layouts if hasattr(page, 'layouts') else page.buttons
+
+
+@pytest.mark.parametrize('name', ['downloader', 'library', 'converter', 'analyzer', 'player'])
 def test_a_button_layout_per_page(window, name):
     """v.8.16.0: chosen in Settings, used by the page at once; the note under it says what it does."""
     from app import texts
+    from app.layout_rows import note_of
     from core.settings import BUTTON_LAYOUT
     rows, page = window.settings_page.layout_rows, window.tool_widgets[name]
     box = rows.boxes[name]
@@ -222,8 +228,8 @@ def test_a_button_layout_per_page(window, name):
     assert box.currentData() == 'classic'
     for layout in ('minimal', 'classic'):
         box.setCurrentIndex(box.findData(layout))
-        assert page.buttons.shown == layout == window.ctx.settings.section(BUTTON_LAYOUT)[name]
-        assert rows.rows[name].note_labels[0].text() == texts.LAYOUT_NOTES[layout]
+        assert parts(page).wanted() == layout == window.ctx.settings.section(BUTTON_LAYOUT)[name]
+        assert rows.rows[name].note_labels[0].text() == note_of(name, layout)
     window.ctx.settings.update_section(BUTTON_LAYOUT, **{name: 'minimal'})          # changed elsewhere: shown here
     assert box.currentData() == 'minimal'
     assert (box.findData('top') < 0) == (name == 'library')             # too many buttons for one bar
@@ -238,7 +244,7 @@ def test_one_button_layout_for_all_pages(window):
     every, note = rows.all_box, rows.all_row.note_labels[0]
 
     def shown():
-        return {page: window.tool_widgets[page].buttons.wanted() for page in rows.boxes}
+        return {page: parts(window.tool_widgets[page]).wanted() for page in rows.boxes}
     assert every.currentData() == 'classic' and note.text() == texts.LAYOUT_ALL_SAME
     changes = []
     settings.on_change(changes.append)
@@ -248,9 +254,9 @@ def test_one_button_layout_for_all_pages(window):
     rows.boxes['converter'].setCurrentIndex(rows.boxes['converter'].findData('side'))
     assert every.currentIndex() == -1 and every.placeholderText() == texts.LAYOUT_DIFFERENT     # they differ now ...
     assert note.text() == texts.LAYOUT_ALL_DIFFERENT
-    assert shown() == {'library': 'minimal', 'converter': 'side', 'analyzer': 'minimal'}        # ... and stay as they are
+    assert shown() == {**dict.fromkeys(rows.boxes, 'minimal'), 'converter': 'side'}             # ... and stay as they are
     every.setCurrentIndex(every.findData('top'))
-    assert shown() == {'library': 'classic', 'converter': 'top', 'analyzer': 'top'}             # Library has no Top bar
+    assert shown() == {**dict.fromkeys(rows.boxes, 'top'), 'library': 'classic'}                # Library has no Top bar
     assert every.currentData() == 'top' and texts.LAYOUT_PAGES['library'] in note.text()
     every.setCurrentIndex(every.findData('classic'))
     assert set(shown().values()) == {'classic'} and note.text() == texts.LAYOUT_ALL_SAME

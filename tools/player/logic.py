@@ -86,11 +86,13 @@ def time_text(seconds) -> str:
 
 
 COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the song's row and the play buttons; the smallest
+COVER_SIZES = {'cover_size': COVER_SIZE,        # two button layouts have a size of their own (v.8.17.0)
+               'cover_size_top': COVER_LEAST, 'cover_size_side': 220}
 
 DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False,       # volume in percent
             'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
             'cover_place': settings.COVER_CENTRE,     # the page's cover: left, centre or right (v.8.15.0)
-            'cover_size': COVER_SIZE}      # px: the page's cover, dragged by its corner (v.8.14.0)
+            **COVER_SIZES}                  # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
 def options() -> dict:
@@ -102,11 +104,11 @@ def options() -> dict:
             'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos']),
             'cover_place': (saved['cover_place'] if saved['cover_place'] in settings.COVER_PLACES
                             else settings.COVER_CENTRE),
-            'cover_size': _cover_side(saved['cover_size'])}
+            **{key: _cover_side(saved[key], usual) for key, usual in COVER_SIZES.items()}}
 
 
-def _cover_side(value) -> int:
-    return max(COVER_LEAST, min(int(value), 4096)) if _number(value) else COVER_SIZE
+def _cover_side(value, usual: int) -> int:
+    return max(COVER_LEAST, min(int(value), 4096)) if _number(value) else usual
 
 
 def _point(value) -> list[int] | None:

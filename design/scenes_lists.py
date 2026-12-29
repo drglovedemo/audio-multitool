@@ -334,6 +334,22 @@ def convert_more(window, temp):
     return menu
 
 
+def _download_layout(layout: str, scene=None, more: bool = False):
+    """Download's page in one of the button layouts; ``more``: the picture is Minimal's "…" menu."""
+    def shown(window, temp):
+        from PySide6.QtCore import Qt
+        from core.settings import BUTTON_LAYOUT
+        _downloader(window).ctx.settings.update_section(BUTTON_LAYOUT, downloader=layout)
+        (scene or download_running)(window, temp)
+        if not more:
+            return None
+        menu = window.tool_widgets['downloader'].buttons.more.menu
+        menu.aboutToShow.emit()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        return menu
+    return shown
+
+
 def settings_layout_different(window, temp):
     """The same while the pages have different layouts."""
     from core.settings import BUTTON_LAYOUT
@@ -627,4 +643,12 @@ SCENES = {
     'download-album': download_album,
     'download-paste-error': download_paste_error,
     'download-running': download_running,
+    'download-top': _download_layout('top'),
+    'download-top-links': _download_layout('top', download_links),
+    'download-side': _download_layout('side'),
+    'download-side-links': _download_layout('side', download_links),
+    'download-minimal': _download_layout('minimal'),
+    'download-minimal-links': _download_layout('minimal', download_links),
+    'download-minimal-more': _download_layout('minimal', more=True),
+    'download-classic': _download_layout('classic'),
 }

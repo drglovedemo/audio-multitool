@@ -884,7 +884,7 @@ inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder com
 ### `core/buttonlayout.py` (v.8.16.0): where a list page puts its buttons
 
 Settings → Button layout (`app/layout_rows.py`) offers each page of `core.settings.BUTTON_LAYOUTS` its layouts; the choice is in
-the section `button_layout` (page → `classic`, `top`, `side`, `minimal`; anything else means Classic). A page makes its buttons
+the section `button_layout` (page → `classic`, `top`, `side`, `minimal`, for the Player also `bottom`; anything else means Classic). A page makes its buttons
 without placing them, says what each is for (`Groups`: add, edit, results, own, finish with the main button last, `needed` =
 those that show only when needed, like Cancel) and makes one `ButtonLayout`, which fills the page's rows and changes them as
 soon as the setting does.
@@ -899,6 +899,10 @@ soon as the setting does.
 - **What need not be a button:** a drop-down with its name (BPM range) stands in `own` and in `choices` (widget → its box); Minimal
   shows it as a submenu with a mark at the choice in use. A `MenuButton` is a submenu with the same lines; a button that makes its
   menu anew each time (Library's Columns…) says how in `menus`. A button that stays down (Reorder) is a line with a mark.
+- **`fixed`** (Download's format and options, v.8.17.0) is what to make: it always stays over the list. Such a page has no Add button; in
+  Classic its main button is in that same row, and in Top bar the actions keep together on the right (three lines otherwise).
+- **Emptying a layout:** always `core.widgets.empty_layout`, never `takeAt` in a loop: PySide keeps the old item alive, and the
+  widget's next place then works with its old size (parts cut off, gaps).
 - **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
 - **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
   layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:
@@ -911,10 +915,11 @@ soon as the setting does.
 - Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
   from "only just moved". The Tab key's order is the same in every layout.
 - **Use for all pages** writes every page's own choice (`everywhere`: Classic where the layout is not offered); nothing else is
-  saved. While the pages differ it is empty. The mouse wheel changes none of these drop-downs.
-- A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
-  `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in `tools/analyzer` and
-  `tools/library`.
+  saved. While the pages differ (also with the Player on Bottom bar, which is not offered there) it is empty. The mouse wheel changes none of these drop-downs.
+- A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages); a sentence of its own under a layout in Settings:
+  `LAYOUT_NOTES_OWN` (`page.layout`). Tests:
+  `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in the other tools.
+- The Player's page is built differently and has `tools/player/layouts.py`: `docs/tools.md` 8.5.
 
 ### `core/columns.py`
 `Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start

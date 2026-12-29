@@ -4,16 +4,20 @@
 the nearest of the three; Settings has the same choice. **How big:** its lower corner is dragged, the list below gives or takes
 the room; a double-click there brings the usual size back. Both are remembered. What is shown may differ for a while: when a
 small window or the equalizer's sliders need the room, the cover gets smaller, and in the middle, where every pixel of it
-costs the list room, it goes to the left. It comes back when there is room again."""
+costs the list room, it goes to the left. It comes back when there is room again.
+
+The page's button layouts (layouts.py, v.8.17.0) change what there is room for: "Side column" and "Minimal" have no middle, and
+"Top bar" and "Side column" remember a size of their own."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPointF, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 
 from core import motion, theme
 from core.narrow import SCROLL_BAR
-from core.settings import COVER_CENTRE, COVER_LEFT, COVER_RIGHT
+from core.buttonlayout import PAGE_ROOM
+from core.settings import COVER_CENTRE, COVER_LEFT, COVER_RIGHT, LAYOUT_BOTTOM, LAYOUT_MINIMAL, LAYOUT_SIDE, LAYOUT_TOP
 
 from . import logic, look, texts
 
@@ -61,7 +65,7 @@ class Grip(QWidget):
 
     def mouseDoubleClickEvent(self, _event):        # noqa: N802
         self._from = None
-        self.sizes.wanted = logic.COVER_SIZE
+        self.sizes.wanted = logic.COVER_SIZES[self.sizes.key]
         self.sizes.fit()
         self.sizes.save()
 
@@ -94,7 +98,7 @@ class CoverSize(QObject):
         super().__init__(tab)
         self.tab, self.content, self.viewport = tab, content, tab.scroll.viewport()
         options = logic.options()
-        self.wanted, self.shown = options['cover_size'], 0
+        self.sides, self.shown = {key: options[key] for key in logic.COVER_SIZES}, 0
         self.wanted_place, self.place = options['cover_place'], None
         self._pressed = None                        # the cover is held: (the mouse's x, the cover's middle then)
         self.closed = False
@@ -105,6 +109,19 @@ class CoverSize(QObject):
         for watched in (tab.cover, content, self.viewport):
             watched.installEventFilter(self)
         tab.ctx.settings.on_change(self._setting_changed)
+
+    @property
+    def key(self) -> str:
+        """The setting with the size chosen for the page's button layout."""
+        return {LAYOUT_TOP: 'cover_size_top', LAYOUT_SIDE: 'cover_size_side'}.get(self.tab.layouts.shown, 'cover_size')
+
+    @property
+    def wanted(self) -> int:
+        return self.sides[self.key]
+
+    @wanted.setter
+    def wanted(self, side: int):
+        self.sides[self.key] = side
 
     # ----- what fits -----
     def _width(self) -> int:
@@ -119,6 +136,8 @@ class CoverSize(QObject):
     def _height(self) -> int:
         """What the cover, the name and the play buttons may take together while the list keeps its least height."""
         spare = self.viewport.height() - least_height(self.content.layout(), self._width())
+        if self.tab.layouts.cover_over_page(self.place):        # it is not among those three: a row of its own
+            spare += self.shown + look.ROW_GAP
         return spare + least_height(self.tab.head, self._across())
 
     def _under(self) -> int:
@@ -132,7 +151,10 @@ class CoverSize(QObject):
     def fitting(self, side: int, place: str) -> int:
         """This side, or the biggest that fits there. In the middle the list must keep its least height; at a side the cover
         stays clear of the play buttons and leaves room for the song's name, and the usual size costs the list nothing."""
-        across = self._across()
+        layouts = self.tab.layouts
+        if layouts.shown == LAYOUT_SIDE:
+            return max(logic.COVER_LEAST, min(side, self._column_room()))
+        across = self._across() - (layouts.corner.sizeHint().width() if layouts.shown == LAYOUT_MINIMAL else 0)
         if place == COVER_CENTRE:
             side = min(side, across, self._height() - self._under())
         else:
@@ -142,10 +164,29 @@ class CoverSize(QObject):
                 side = max(logic.COVER_SIZE, min(side, self._height()))
         return max(logic.COVER_LEAST, side)
 
+    def _column_room(self) -> int:
+        """The biggest cover for which the side column is not higher than the page, and the list keeps its width."""
+        column = self.tab.layouts.column
+        margins = column.layout().contentsMargins()
+        across = column.minimumWidth()
+        others = least_height(column.layout(), across) - self.shown
+        self.tab.layouts.side_needs(others + logic.COVER_LEAST)
+        return min(self.tab.height() - others, self.tab.width() - PAGE_ROOM - margins.left() - margins.right() - 1)
+
+    def allowed(self) -> str:
+        """The place chosen, or the left where the page's layout has no middle."""
+        return COVER_LEFT if self.wanted_place == COVER_CENTRE and not self.tab.layouts.middle else self.wanted_place
+
+    def arrange_again(self):
+        """Another button layout: everything goes to its new place."""
+        self.place, self.shown = None, 0
+        self._show(self.allowed(), min(self.wanted, logic.COVER_SIZES[self.key]))
+        self.fit()
+
     def fit(self):
         """Show the place and size chosen, or as much of them as there is room for."""
         if self.tab.isVisible() and not self.tab.big_view:
-            place = self.wanted_place
+            place = self.allowed()
             if place == COVER_CENTRE and not self.centre_fits():
                 place = COVER_LEFT
             self._show(place, self.fitting(self.wanted, place))
@@ -161,10 +202,10 @@ class CoverSize(QObject):
             with motion.blend(self.tab, duration=motion.NORMAL):      # the one look goes over straight into the other
                 self.fit()
                 if not self.tab.isVisible():
-                    self._show(place, self.shown)
+                    self._show(self.allowed(), self.shown)
 
     def save(self):
-        logic.save_options(cover_size=self.wanted, cover_place=self.wanted_place)
+        logic.save_options(**{self.key: self.wanted}, cover_place=self.wanted_place)
 
     def _setting_changed(self, key):
         if key == 'player' and not self.closed:     # Settings, or a save of our own (then nothing changes)
@@ -172,9 +213,16 @@ class CoverSize(QObject):
 
     def _snap(self, x: float):
         """The cover is dragged: the place whose middle is nearest to where the cover's middle would be now."""
+        layouts = self.tab.layouts
+        if layouts.shown == LAYOUT_SIDE:                    # the whole column changes sides
+            half = layouts.column.width() / 2
+            left = self._pressed[1] + x - self._pressed[0] < self.tab.width() / 2
+            if abs(self._pressed[1] + x - self._pressed[0] - (half if self.place == COVER_LEFT else self.tab.width() - half)) > half:
+                self.choose_place(COVER_LEFT if left else COVER_RIGHT)
+            return
         across, half = self._across(), self.shown / 2
         middles = {COVER_LEFT: half, COVER_CENTRE: across / 2, COVER_RIGHT: across - half}
-        if self.place != COVER_CENTRE and not self.centre_fits():
+        if not layouts.middle or self.place != COVER_CENTRE and not self.centre_fits():
             del middles[COVER_CENTRE]
         middle = self._pressed[1] + x - self._pressed[0]
         self.choose_place(min(middles, key=lambda place: abs(middles[place] - middle)))
@@ -183,12 +231,15 @@ class CoverSize(QObject):
     def _show(self, place: str, side: int):
         if place != self.place:
             self.place = place
-            self.tab.arrange_head(place)
+            self.tab.layouts.put(place)
             self.shown = 0
         if side != self.shown:
             self.shown = side
             self.tab.cover.setFixedSize(side, side)
-            self.tab.now_words.setMinimumHeight(0 if place == COVER_CENTRE else max(0, side - look.ROW_GAP - look.KEY))
+            column = self.tab.layouts.shown == LAYOUT_SIDE
+            if column:
+                self.tab.layouts.set_column_width(side)
+            self.tab.now_words.setMinimumHeight(0 if column or place == COVER_CENTRE else max(0, side - look.ROW_GAP - look.KEY))
             self.grip.put(side, place == COVER_RIGHT)
 
     def eventFilter(self, watched, event):          # noqa: N802
@@ -208,17 +259,23 @@ class CoverSize(QObject):
             self.grip.hide()
         elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) \
                 and event.button() == Qt.MouseButton.LeftButton:
-            left = self.content.layout().contentsMargins().left()
-            self._pressed = event.globalPosition().x(), cover.geometry().x() - left + self.shown / 2
+            if self.tab.layouts.shown == LAYOUT_SIDE:
+                at = cover.mapTo(self.tab, QPoint()).x()
+            else:
+                at = cover.mapTo(self.content, QPoint()).x() - self.content.layout().contentsMargins().left()
+            self._pressed = event.globalPosition().x(), at + self.shown / 2
             return True
         elif kind == QEvent.Type.MouseMove and self._pressed is not None:
             x = event.globalPosition().x()
             if cover.cursor().shape() == Qt.CursorShape.ClosedHandCursor \
                     or abs(x - self._pressed[0]) >= QApplication.startDragDistance():
                 cover.setCursor(Qt.CursorShape.ClosedHandCursor)
-                self._snap(x)
+                if self.tab.layouts.shown != LAYOUT_BOTTOM:     # (there it goes into another part: that would let go of it)
+                    self._snap(x)
             return True
         elif kind == QEvent.Type.MouseButtonRelease and self._pressed is not None:
+            if self.tab.layouts.shown == LAYOUT_BOTTOM and cover.cursor().shape() == Qt.CursorShape.ClosedHandCursor:
+                self._snap(event.globalPosition().x())
             self._pressed = None
             cover.setCursor(Qt.CursorShape.OpenHandCursor)
             self.save()

@@ -111,18 +111,27 @@ STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apa
 SKIN = 'Tema'
 SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
 GROUP_LAYOUT = 'Distribución de los botones'
-LAYOUT_PAGES = {'library': 'Biblioteca y etiquetas', 'converter': 'Convertir', 'analyzer': 'BPM y tonalidad'}
+LAYOUT_PAGES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
+                'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
 LAYOUT_ALL = 'Usar en todas las páginas'
 LAYOUT_DIFFERENT = 'Distintas'
 LAYOUT_ALL_SAME = 'Todas las páginas de abajo tienen esta distribución.'
 LAYOUT_ALL_DIFFERENT = 'Las páginas de abajo tienen distribuciones distintas. Elige una aquí para usarla en todas.'
 LAYOUT_ALL_WITHOUT = 'Todas las páginas de abajo, pero Clásica en {pages}: tiene demasiados botones para una barra.'
-LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
+LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'bottom': 'Barra inferior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
 LAYOUT_NOTES = {
     'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',
     'top': 'Todos los botones en una barra arriba de la lista.',
     'side': 'Los botones en una columna junto a la lista. En una ventana angosta la página usa la Clásica.',
     'minimal': 'Solo Agregar y el botón principal. Lo demás está en el menú “…” y en el menú de clic derecho de la lista.'}
+LAYOUT_NOTES_OWN = {
+    'downloader.classic': 'Descargar junto a sus opciones, arriba de la lista; las demás acciones, abajo.',
+    'downloader.minimal': 'Solo las opciones y Descargar. Lo demás está en el menú “…” y en el menú de clic derecho de la lista.',
+    'player.classic': 'La portada, los botones de reproducción y el ecualizador arriba de la lista.',
+    'player.top': 'El ecualizador pasa a la barra de arriba y la portada es más pequeña: más espacio para la lista.',
+    'player.bottom': 'La portada arriba; el nombre de la canción, los botones de reproducción, el ecualizador y el volumen, abajo.',
+    'player.side': 'La portada, los botones de reproducción y el ecualizador en una columna junto a la lista. En una ventana angosta la página usa la Clásica.',
+    'player.minimal': 'Solo la portada, los botones de reproducción y Agregar archivos. Lo demás está en el menú “…”.'}
 COVER_PLACE = 'Portada en la página Reproductor'
 COVER_PLACE_NOTE = ('Al centro queda encima del nombre de la canción y de los botones de reproducción; a un lado, la lista tiene más '
                     'espacio. También puedes arrastrar la portada en esa página.')

@@ -225,7 +225,7 @@ def test_the_page_buttons_drop_their_words_before_the_add_buttons_wrap(qtbot, ta
     settle()
     assert all(b.text() for b in buttons)
     height = tab.add_row.height()
-    tab.resize(tab.bar_words.row.sizeHint().width() + tab.bar_words.margins - 10, 900)      # just too narrow for the words
+    tab.resize(tab.layouts.words[0].row.sizeHint().width() + tab.layouts.words[0].margins - 10, 900)      # just too narrow for the words
     settle()
     assert not any(b.text() for b in buttons) and tab.add_row.height() == height
     assert all(b.accessibleName() and b.accessibleName() in b.toolTip() for b in buttons)      # still named
@@ -247,7 +247,7 @@ def test_the_scroll_bar_and_the_buttons_words_never_take_turns_for_ever(qtbot, m
     page.show()
     page.resize(1600, 900)
     settle()
-    words = page.bar_words.row.sizeHint().width() + 56      # the page's margins
+    words = page.layouts.words[0].row.sizeHint().width() + 56      # the page's margins
     for width in range(words - 4, words + 24, 4):
         for spare in range(-40, 150, 24):
             page.resize(width, 900)

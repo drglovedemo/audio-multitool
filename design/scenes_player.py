@@ -287,6 +287,20 @@ def mini_paused(window, temp):
     return _mini(window, temp, LONG[1], 'paused', 20)
 
 
+def _player_layout(layout: str, scene=player_playing, place: str = 'centre', menu: bool = False):
+    """The Player in one of the button layouts (Settings → Button layout, v.8.17.0), the cover at ``place``."""
+    def shown(window, temp):
+        from core.settings import BUTTON_LAYOUT
+        settings = window.ctx.settings
+        settings.update_section(BUTTON_LAYOUT, player=layout)
+        settings.update_section('player', cover_place=place)
+        result = scene(window, temp)
+        if not menu:
+            return result
+        return player_more_menu(window, temp)
+    return shown
+
+
 SCENES = {
     'player-empty': player_empty,
     'player-playing': player_playing,
@@ -301,6 +315,20 @@ SCENES = {
     'player-sleep-menu': player_sleep_menu,
     'player-list-menu': player_list_menu,
     'player-more-menu': player_more_menu,
+    'player-top': _player_layout('top'),
+    'player-top-left': _player_layout('top', place='left'),
+    'player-top-eq': _player_layout('top', player_eq),
+    'player-bottom': _player_layout('bottom'),
+    'player-bottom-left': _player_layout('bottom', place='left'),
+    'player-bottom-eq': _player_layout('bottom', player_eq),
+    'player-side': _player_layout('side'),
+    'player-side-right': _player_layout('side', place='right'),
+    'player-side-eq': _player_layout('side', player_eq),
+    'player-side-long': _player_layout('side', player_long),
+    'player-minimal': _player_layout('minimal'),
+    'player-minimal-right': _player_layout('minimal', place='right'),
+    'player-minimal-more': _player_layout('minimal', menu=True),
+    'player-classic': _player_layout('classic'),
     'dock-playing': dock_playing,
     'dock-paused': dock_paused,
     'dock-long': dock_long,

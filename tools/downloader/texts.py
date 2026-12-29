@@ -88,6 +88,13 @@ FORCE = 'Download skipped again'
 FORCE_N = 'Download skipped again ({count})'
 FORCE_TIP = ('Download the songs that were skipped because they were downloaded before. If the old file is still '
              'there, the new one is saved next to it as “name (1)”; nothing is replaced.')
+# shorter words for a narrow window (button layout "Top bar")
+RETRY_SHORT = 'Retry ({count})'
+CONTINUE_SHORT = 'Continue ({count})'
+FORCE_SHORT = 'Skipped ({count})'
+SEND_SHORT = 'Library{count}'
+FOLDER_SHORT = 'Folder'
+MORE_SHORT = 'More'
 CLEAR_LIST = 'Clear list'
 CLEAR_LIST_TIP = 'Empty the list. Nothing is deleted.'
 

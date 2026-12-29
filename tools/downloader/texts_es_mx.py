@@ -81,6 +81,12 @@ FORCE = 'Descargar omitidas otra vez'
 FORCE_N = 'Descargar omitidas otra vez ({count})'
 FORCE_TIP = ('Descarga las canciones que se omitieron porque ya se habían descargado antes. Si el archivo anterior '
              'sigue ahí, el nuevo se guarda junto a él como “nombre (1)”; no se reemplaza nada.')
+RETRY_SHORT = 'Reintentar ({count})'
+CONTINUE_SHORT = 'Continuar ({count})'
+FORCE_SHORT = 'Omitidas ({count})'
+SEND_SHORT = 'Biblioteca{count}'
+FOLDER_SHORT = 'Carpeta'
+MORE_SHORT = 'Más'
 CLEAR_LIST = 'Vaciar lista'
 CLEAR_LIST_TIP = 'Vacía la lista. No se borra nada.'
 

@@ -12,6 +12,21 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.17.0 — 29 December 2026
+
+- **New: Download and the Player have button layouts too,** in Settings → Button layout. Now every page has its own.
+- **Download:** Classic, Top bar, Side column and Minimal, as on the other pages. The link box and the format stay where they are;
+  the layout moves Open folder, Send to Library, Retry, Clear list and the Download button.
+- **The Player has five of its own:**
+  - **Classic:** as before, and what you get until you choose another.
+  - **Top bar:** the equalizer joins the buttons at the top and the cover is smaller, so more of the list shows.
+  - **Bottom bar:** the song's name, the play buttons, the equalizer and the volume along the bottom of the page.
+  - **Side column:** a big cover with everything about the song in a column, beside the list, on the side you chose for the cover.
+    In a small window the page shows Classic until there is room again.
+  - **Minimal:** the cover, the play buttons, the volume and Add files. The rest, the equalizer too, is in the “…” menu.
+  - Top bar and Side column each remember their own cover size. The big view and the mini player look the same in all five.
+- **Use for all pages** gives the Player the same layout as the others; Bottom bar is only for the Player, so choose it there.
+
 ## v.8.16.2 — 29 December 2026
 
 - **Fixed: the Player's cover flashed,** jumping between big and small without end while a song was shown: with a cover you had made

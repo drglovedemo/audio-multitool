@@ -824,11 +824,26 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 option and `on_change` brings it here): in the centre cover, name and transport row stand under each other; at a side the cover is
 as high as the other two together. Dragging the cover snaps it to the place nearest to it (`_snap`). When the list cannot keep
 its least height with a 96 px cover in the centre (`centre_fits`), it is shown on the left meanwhile. What fits
-(here and for the words of the top row, `bar_words`) is always measured with `core.narrow.SCROLL_BAR` kept free: an answer that depends
+(here and for the words of the top row, `layouts.words`) is always measured with `core.narrow.SCROLL_BAR` kept free: an answer that depends
 on the page's scroll bar being there makes the two take turns for ever. Size (v.8.14.0): `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
 dragged; `CoverSize` keeps `wanted` (option `cover_size`, 96 px at least) and shows as much of it as fits (`fitting`: clear of the
 play buttons, 160 px for the song's name, the list at its least height). It looks again when the window's size or the page's
 layout changes, so a cover that made room for the equalizer's sliders grows back. Double-click: the usual size.
+Top bar and Side column have a size of their own (`logic.COVER_SIZES`: `cover_size_top`, `cover_size_side`).
+
+**The page's button layouts (`layouts.py`, `PlayerLayout`, v.8.17.0).** Settings → Button layout: Classic, Top bar, Bottom bar, Side
+column, Minimal. `ui.py` makes every part once, in a box of its own (`bar_box`, `head_box`, `seek_row`, `sound_row`, `foot_row`);
+`arrange` chooses the layout, `CoverSize` the cover's place and size, and `put(place)` puts the boxes there.
+- **Side column** needs its width, its height with the smallest cover (`side_needs`) and `PAGE_ROOM` for the list; else Classic shows and
+  the choice stays saved. It stands on the right when the cover's place is the right one, on the left otherwise.
+- **Bottom bar:** a cover in the middle is at the top of the page, one at a side in the bar. While it is dragged there it moves only
+  when let go: moving a widget to another parent loses the mouse. In a narrow window the equalizer's row goes to the top.
+- **The equalizer's row at the top** shares the buttons' line, or has a line of its own where that is too narrow (`_header_fits_bar`): it is
+  never parted.
+- **Minimal:** `add_lines` puts the hidden buttons in "…" (and Equalizer, which shows its row; Sound output, its own menu).
+- The equalizer's row (`EqPanel.header`) stands apart from its sliders in Top, Bottom and Side; the sliders open over the list.
+- The big view puts Classic back first, so it is the same in all five. The Tab key follows the page as it is read (`_order_tabs`).
+- Never use Qt's -1 ("no idea") as a height (`coversize.least_height`): the page then flashes between two sizes (v.8.16.2).
 
 **The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
 when the window opens). **Since v.8.1.0 (redesign step 2)** one header row that is always visible: the **Equalizer** switch

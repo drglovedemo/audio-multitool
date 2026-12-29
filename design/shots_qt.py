@@ -36,6 +36,8 @@ def main(argv=None) -> int:
 
     from design import silent
     silent.mute()   # scenes show warning boxes: no Windows alert sounds on the PC (design/silent.py)
+    from design import clipboard
+    clipboard.stand_in()
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
     app = QApplication(sys.argv[:1])

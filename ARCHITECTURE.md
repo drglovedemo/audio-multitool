@@ -90,7 +90,7 @@ audio-multitool/
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
 │                            intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
-│                            skins/ (one file per skin) + skinpicker, buttonlayout (Classic, Top bar, Side column, Minimal), icons/lucide (Lucide icons), language, texts*
+│                            skins/ (one file per skin) + skinpicker, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
 │                            texts*.py, tests/, and a file per larger part (list: docs/layout.md)
@@ -237,7 +237,8 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
 - **Button layouts (v.8.16.0):** a list page never places its own buttons; it hands them to `core/buttonlayout.py`, which puts
-  them where Settings → Button layout says. Rules and how to add a page: `docs/app-and-core.md` 7. So far: Library, Convert, BPM & Key.
+  them where Settings → Button layout says. The Player has its own, `tools/player/layouts.py` (v.8.17.0, one more: Bottom bar).
+  Rules and how to add a page: `docs/app-and-core.md` 7.
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
 - **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).

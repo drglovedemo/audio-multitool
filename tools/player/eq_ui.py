@@ -226,6 +226,7 @@ class EqPanel(QWidget):
     ``set_state``); ``gains`` is a list of whole dB values, one per band, low to high (``freqs()`` gives the bands'
     frequencies and ``limiter()`` whether the limiter is on)."""
     changed = Signal(object, bool)
+    bands_shown = Signal()                  # the sliders open, or are closed now (the Player's page makes room, v.8.17.0)
     presets_changed = Signal(object)        # the owner's presets after a save, rename or delete: [{'name', 'freqs', 'gains'}]
 
     def __init__(self, gains=None, on: bool = True, parent=None, *, freqs=None, limiter: bool = True, own_presets=()):
@@ -237,7 +238,8 @@ class EqPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
-        # one row: the Equalizer switch, the preset list and "Adjust bands ›" (wraps onto a second line when narrow)
+        # one row: the Equalizer switch, the preset list and "Adjust bands ›" (wraps onto a second line when narrow). In some
+        # of the page's button layouts it stands elsewhere, apart from the sliders (layouts.py)
         self.header = QWidget()
         header = FlowRow(self.header)
         self.eq_switch = Switch(texts.EQ_NAME, on, tip=texts.EQ_TIP)
@@ -543,6 +545,11 @@ class EqPanel(QWidget):
     def sliders_shown(self) -> bool:
         return self._sliders_shown
 
+    @property
+    def bands_open(self) -> bool:
+        """Are the sliders seen (also while they are just closing)?"""
+        return not self.bands_widget.isHidden()
+
     def toggle_sliders(self):
         """Show or hide the sliders. Since V5.2 they open and close over ``motion.NORMAL`` instead of the list below
         jumping; pressing again half-way turns round from where they are."""
@@ -553,6 +560,7 @@ class EqPanel(QWidget):
         # turning round half-way starts from the height it has got to (its limit is the animated value)
         start = area.maximumHeight() if motion.running(self, 'reveal') else (0 if show else area.height())
         area.setVisible(True)
+        self.bands_shown.emit()
         self._fit_scroll()
         target = area.sizeHint().height() if show else 0
         area.setMaximumHeight(start)
@@ -560,6 +568,7 @@ class EqPanel(QWidget):
         def done():
             area.setMaximumHeight(16777215)          # QWIDGETSIZE_MAX: free again
             area.setVisible(show)
+            self.bands_shown.emit()
         motion.tween(self, 'reveal', start, target, lambda value: area.setMaximumHeight(round(value)),
                      duration=motion.NORMAL, done=done)
 

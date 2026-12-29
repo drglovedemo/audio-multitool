@@ -141,6 +141,7 @@ CHOSEN_BUSY = ('The sound output “{name}” could not be opened (another app m
                'uses “{using}” for now and tries “{name}” again later.')
 CHOSEN_BACK = 'The Player plays on “{name}” again.'
 OUTPUT_NAME = 'Sound output'
+OUTPUT_LINE = 'Sound output: {name}'          # a line of the "…" menu (button layout "Minimal")
 OUTPUT_TIP = 'Sound output: {name}. Click to choose where the Player plays (the computer\'s sound stays where it is).'
 OUTPUT_DEFAULT = 'Follow the {system} default'
 OUTPUT_DEFAULT_SHORT = 'the {system} default'

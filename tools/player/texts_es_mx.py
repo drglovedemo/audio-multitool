@@ -133,6 +133,7 @@ CHOSEN_BUSY = ('No se pudo abrir la salida de sonido “{name}” (puede que otr
                'usa “{using}” por ahora y vuelve a intentar con “{name}” más tarde.')
 CHOSEN_BACK = 'El Reproductor vuelve a sonar en “{name}”.'
 OUTPUT_NAME = 'Salida de sonido'
+OUTPUT_LINE = 'Salida de sonido: {name}'
 OUTPUT_TIP = ('Salida de sonido: {name}. Haz clic para elegir dónde suena el Reproductor (el sonido de la computadora '
               'se queda donde está).')
 OUTPUT_DEFAULT = 'Seguir la predeterminada de {system}'
