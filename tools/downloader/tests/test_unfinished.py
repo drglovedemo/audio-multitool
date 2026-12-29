@@ -30,6 +30,12 @@ def kept() -> list[dict]:
     raise AssertionError('the file stays locked')
 
 
+def wait_until_written(qtbot, tab):
+    """The file is written a moment later, on a thread of its own: slow on a busy computer."""
+    qtbot.waitUntil(lambda: not tab._keep_timer.isActive() and not any(
+        thread.name == 'save-settings unfinished downloads' for thread in threading.enumerate()), timeout=5000)
+
+
 # ---------- the file ----------
 
 def test_requests_come_back_as_they_were():
@@ -139,7 +145,7 @@ def test_cancelled_links_are_kept_until_the_list_is_cleared(qtbot, make_tab):
     qtbot.waitUntil(lambda: bool(tab.saved_ids), timeout=5000)
     tab.cancel()
     qtbot.waitUntil(lambda: not tab.running, timeout=5000)
-    qtbot.wait(60)
+    wait_until_written(qtbot, tab)
     assert [(e['url'], e['done']) for e in kept()] == [(SET, ['site 1'])]
     tab.clear_list()
     qtbot.waitUntil(lambda: not file().exists(), timeout=5000)
