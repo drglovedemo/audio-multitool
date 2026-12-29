@@ -2,6 +2,7 @@
 (tools/converter/tests/test_button_layouts.py); here: this page's own buttons, and its BPM range, which is a drop-down."""
 import pytest
 from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QMenu
 
 from core import fonts, theme
@@ -161,6 +162,45 @@ def test_choosing_songs_moves_nothing(tab, layout, own_letters):
         tab.table.selectAll()
         assert tab.start_button.text() == texts.ANALYZE_SELECTED.format(count=4)
         assert now() == before, width
+
+
+@pytest.fixture
+def mac_letters():
+    """Letters whose widths are not whole pixels, as on a Mac."""
+    fonts.load()
+    before = QApplication.font()
+    font = QFont(before)
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    QApplication.setFont(font)
+    yield
+    QApplication.setFont(before)
+
+
+def test_the_main_button_is_reckoned_to_the_pixel(mac_letters, tab):
+    """v.8.16.1: on a Mac the room kept for its longest words was a pixel off, and choosing songs changed other words."""
+    choose(tab, 'top')
+    main, row = tab.start_button, tab.buttons.top
+    words = [texts.ANALYZE, *(texts.ANALYZE_COUNT.format(count=n) for n in range(1, 60)),
+             *(texts.ANALYZE_SELECTED.format(count=n) for n in range(1, 60))]
+    needs = set()
+    for text in words:
+        main.setText(text)
+        needs.add(main.sizeHint().width() + tab.buttons._spare())
+    assert len(needs) == 1
+
+    main.setText(texts.ANALYZE)
+    tab.resize(WIDE[0] * 2, WIDE[1])
+    tab.table.clearSelection()
+    settle(tab)
+    tight = row.one_line_width() + tab.buttons._top_margins()       # the narrowest page with every word on one line
+    for width in range(tight - 3, tight + 4):
+        tab.resize(width, WIDE[1])
+        tab.table.clearSelection()
+        settle(tab)
+        before = [b.text() for b in tab.buttons.groups.results]
+        tab.table.selectAll()
+        settle(tab)
+        assert [b.text() for b in tab.buttons.groups.results] == before, width
 
 
 def test_a_narrow_top_bar_says_it_shorter_before_icons_stand_alone(tab):

@@ -142,11 +142,14 @@ class ButtonLayout(QObject):
         return self.page.width() - width >= PAGE_ROOM and self.page.height() >= height
 
     def _spare(self) -> int:
-        """How much wider the main button gets with its longest words."""
+        """How much wider the main button gets with its longest words. Measured the way Qt measures a button's own words
+        (``QFontMetrics.size``): ``horizontalAdvance`` rounds otherwise, and on a Mac that was a pixel off (v.8.16.1)."""
         main, longest = self.groups.main, self.groups.longest
+        if not longest:
+            return 0
         main.ensurePolished()
-        letters = main.fontMetrics()
-        return max(0, letters.horizontalAdvance(longest) - letters.horizontalAdvance(main.text())) if longest else 0
+        letters, shown = main.fontMetrics(), Qt.TextFlag.TextShowMnemonic
+        return max(0, letters.size(shown, longest).width() - letters.size(shown, main.text()).width())
 
     def _stack_width(self) -> int:
         """The side column's width without its margins: the widest button, the main one with its longest words."""
