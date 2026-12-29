@@ -14,6 +14,7 @@
    JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
    started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
    Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
+   The packaged Windows program already tried `handover.first` before all this (v.8.13.4, `docs/packaging.md` section 4.1).
 0b. **V6.9, started with songs only:** `startlog.begin()` (each later step is noted: Qt loaded, window built, window shown,
    FFmpeg ready, sound output open, first sound; V6.95: also window code loaded, style set, window frame, each page; one line goes to `startup-times.log` next to settings.json at the first
    sound, or after 60 s) and `wake_ffmpeg()`: `ffmpeg -version` on a background thread, before Qt is imported. On a
@@ -303,6 +304,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   build; Settings then turns the controls off and shows that text, and `run` refuses.
 
 ### `app/handover.py` (V5.95): the hand-over without Qt
+- **Nothing slow at the top** of this module, `app/focus.py` and `core/system.py` (v.8.13.4): json, re, getpass, socket,
+  pathlib and logging are imported only where used (or replaced by the one call needed; tests compare the results with
+  json's and getpass's own). A test fails when the packaged program's first step loads one of them.
+- `first(args) -> bool`: `send` for a command line; only `packager/hooks/first_hand_over.py` calls it.
 - `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app);
   `single` re-exports it and `NAME_ENV`.
 - `send(paths, name=None) -> bool`: Mac/Linux connect an `AF_UNIX` socket to `socket_path(name)` = `$TMPDIR/<name>`, which

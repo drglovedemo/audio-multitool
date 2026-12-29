@@ -4,6 +4,7 @@ registration (a fake registry everywhere; the real one, under test-only names, o
 types, and the Settings group. No default app is ever changed: tests use test-only names and made-up extensions."""
 from __future__ import annotations
 
+import json
 import os
 import plistlib
 import subprocess
@@ -134,6 +135,67 @@ def test_a_copy_hands_over_without_loading_qt(qtbot, name):
     assert copy.stdout.read().strip() == 'SENT'
     assert batches == [(['/music/x song.mp3'], False)]
     server.close()
+
+
+# The packaged Windows program's first step (v.8.13.4): the script PyInstaller runs before its own preparations.
+FIRST_STEP = ('import sys\nsys.path.insert(0, ".")\n'
+              'exec(compile(open("packager/hooks/first_hand_over.py", encoding="utf-8").read(), "first", "exec"))\n'
+              'slow = {"json", "re", "logging", "pathlib", "getpass", "socket", "inspect", "PySide6"} & set(sys.modules)\n'
+              'print("WENT ON", sorted(slow))\n')
+
+
+def first_step(*args, code=FIRST_STEP):
+    return subprocess.Popen([sys.executable, '-I', '-c', code, *args], cwd=ROOT, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, env=dict(os.environ),
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+
+def test_the_packaged_programs_first_step_hands_the_songs_over_and_quits(qtbot, name, tmp_path):
+    song = tmp_path / "Süß 'é' 日本.mp3"
+    song.write_bytes(b'')
+    handed, server = single.claim([], name)
+    incoming = single.Incoming(server)
+    batches, queued = [], []
+    incoming.ready.connect(lambda paths, more: batches.append(paths))
+    incoming.queued.connect(queued.append)
+    copy = first_step(str(song), '--background')
+    qtbot.waitUntil(lambda: copy.poll() is not None and bool(batches), timeout=30000)
+    assert (copy.returncode, copy.stdout.read(), batches) == (0, '', [[str(song)]])      # it quit before going on
+    copy = first_step('--queue', str(song))
+    qtbot.waitUntil(lambda: copy.poll() is not None and bool(queued), timeout=30000)
+    assert (copy.returncode, copy.stdout.read(), queued) == (0, '', [[str(song)]])
+    server.close()
+
+
+@pytest.mark.skipif(not system.IS_WINDOWS, reason='only the Windows program has this step')
+def test_the_first_step_goes_on_without_a_running_copy_and_loads_nothing_slow(name):
+    copy = first_step(str(ROOT / 'README.md'))
+    assert copy.communicate(timeout=60)[0].strip() == 'WENT ON []' and copy.returncode == 0
+
+
+def test_an_error_in_the_first_step_leaves_the_normal_start_alone(name):
+    broken = 'import sys\nsys.path.insert(0, ".")\nfrom app import handover\nhandover.send = None\n' + FIRST_STEP
+    copy = first_step(code=broken)
+    assert copy.communicate(timeout=60)[0].startswith('WENT ON') and copy.returncode == 0
+
+
+def test_the_message_is_what_json_would_write(monkeypatch):
+    monkeypatch.setattr(system, 'process_started', lambda: 1766900000.1234567)
+    files = ['C:\\Musik\\Süß "live".mp3', '/m/日本 🎵.flac', '/m/odd \udce9 \n.wav', '']
+    data = {'files': files, 'started': 1766900000.1234567}
+    assert handover.message(files) == json.dumps(data).encode() + b'\n'
+    assert handover.message([], queue=True) == json.dumps({**data, 'files': [], 'queue': True}).encode() + b'\n'
+
+
+def test_the_user_in_the_name_is_pythons_own_answer(monkeypatch):
+    import getpass
+    monkeypatch.delenv(single.NAME_ENV, raising=False)
+    monkeypatch.setenv('LOGNAME', '')
+    monkeypatch.setenv('USER', 'Jörg M.²')
+    assert getpass.getuser() == 'Jörg M.²' and single.server_name() == 'AudioMultitool-J_rg_M._'
+    monkeypatch.delenv('USER')
+    monkeypatch.delenv('LOGNAME')
+    assert handover._user() == getpass.getuser()
 
 
 def test_the_fast_hand_over_gives_up_when_no_copy_runs(name):

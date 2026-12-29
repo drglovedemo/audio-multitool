@@ -230,19 +230,41 @@ program (`sys.frozen`, set by PyInstaller).
   nothing is stored next to the program, so replacing the folder with a newer build keeps everything.
 - **Run tests** is off (Settings → Advanced says why): a build has no Python and no test files. Each build is instead
   started by GitHub with its start-up check.
-- Single running copy and file hand-over (`app/handover.py`, `app/single.py`) are unchanged: a one-folder build is one
-  process, like `pythonw.exe`. Mac: `argv_emulation=False`, so Finder's open-file events reach Qt as before.
+- Single running copy and file hand-over (`app/handover.py`, `app/single.py`) work the same: a one-folder build is one
+  process, like `pythonw.exe`. On Windows the hand-over comes earlier (section 4.1). Mac: `argv_emulation=False`, so Finder's open-file events reach Qt as before.
 - The Mac bundle id is `local.audio-multitool.packaged` (the source `.app` uses `local.audio-multitool`), so macOS
   keeps their permissions (Full Disk Access for Safari sign-in) apart.
 - Version: window title from `core.__version__`; also the Windows program's Properties (version file from
   `recipe.windows_version_text`, which also makes Task Manager say "Audio Multitool") and the Mac's Get Info.
 - The command-line tools (`python -m tools.…`) exist only in the source version.
 
+### 4.1 The Windows program's first steps (v.8.13.4)
+
+PyInstaller runs its own preparations ("runtime hooks") before `run.pyw`. Measured on a Windows PC, milliseconds after
+the program was started: its starter program and Python are ready at 56; then `pyi_rth_inspect` until 105,
+`pyi_rth_pyside6` until 211 (it imports QtCore), `pyi_rth_pkgutil` until 214, `pyi_rth_multiprocessing` until 236. For a
+normal start most of that is only moved (the app needs QtCore, inspect and subprocess anyway). For a double-clicked song
+while the app is open, all of it was wasted. So:
+
+- **`packager/hooks/first_hand_over.py`** runs first (`recipe.first_hooks()`, PyInstaller puts a spec's own
+  `runtime_hooks` before its own): `handover.first` gives the files to the running copy and the program ends there. When no
+  copy runs (or on any error) nothing has changed: the preparations follow and `app.main` asks again, then `single.claim`.
+- It ends with `os._exit`: after `sys.exit` PyInstaller's starter program needed another ~55 ms.
+- **`pyi_rth_multiprocessing` is left out** (`recipe.NEEDLESS_HOOKS`): it only serves programs that start themselves again
+  as `multiprocessing` workers. The app has none (a test checks); one that did would need the hook back.
+- Windows only: a Mac opens songs in the running copy itself, and the Mac app was not timed.
+
+Measure with `perf/warm_open.py` (double-click while open) and `perf/cold_start.py` (app closed), old and new build
+taking turns (medians, December 2026): double-click while open 295 → 63 ms (20 runs each); app closed, "Python running"
+250 → 220 ms and first sound 1475 → 1460 ms (12 runs each). Of the 63 ms about 55 are Python and PyInstaller's starter
+program starting at all; the hand-over itself takes about 6.
+
 ## 5. Files
 
 | File | What it does |
 |---|---|
-| `packager/recipe.py` | Name, version, every app module (PyInstaller is told about all of them: tools are found by name at run time), excluded packages, Mac Info.plist, Windows version text |
+| `packager/recipe.py` | Name, version, every app module (PyInstaller is told about all of them: tools are found by name at run time), excluded packages, the start-up scripts (section 4.1), Mac Info.plist, Windows version text |
+| `packager/hooks/first_hand_over.py` | The Windows program's first step (section 4.1) |
 | `packager/audio_multitool.spec` | PyInstaller's recipe (one folder; Mac: `.app` bundle) |
 | `packager/build.py` | Makes the icon (drawn by `core/theme.py`), runs PyInstaller, Mac: checks the signature and zips with `ditto`, then runs the start-up check |
 | `packager/check.py` | Starts a build (or the source version) with temporary settings and `AUDIO_MULTITOOL_CHECK`; fails if any module, tool page, numpy/scipy or Qt Multimedia did not load; times the start |

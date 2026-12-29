@@ -7,7 +7,8 @@ audio-multitool/
 ├── run.pyw, requirements.txt, pytest.ini, conftest.py (shared test fixtures: isolated settings, generated audio)
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
-│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt
+│                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
+│                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
 ├── README.md                User-facing overview and setup (Windows and Mac)
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
@@ -23,8 +24,9 @@ audio-multitool/
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
-│                            sitecustomize.py: notes timings inside the app's own process; Windows, on an invisible desktop:
-│                            hidden_desktop.py, cold_start.py (a start with a song), in_use.py (skins, pages, lists)
+│                            sitecustomize.py: notes timings inside the app's own process); Windows, on an invisible desktop:
+│                            hidden_desktop.py, cold_start.py and warm_open.py (a start with a song, app closed / open),
+│                            in_use.py (skins, pages, lists)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
 ├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
 │                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
