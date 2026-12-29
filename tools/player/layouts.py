@@ -76,6 +76,7 @@ class PlayerLayout(QObject):
         corner.setSpacing(4)
         self.corner.setVisible(False)
         self.line = divider()
+        self.line.setParent(tab)                # never without a parent, also in the layouts that do not show it (docs/lessons.md)
         self.line.setFixedSize(1, 16777215)
         self.line.setMinimumHeight(0)
         self.column = QWidget(tab)
