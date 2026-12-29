@@ -23,7 +23,8 @@ audio-multitool/
 │                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
-│                            sitecustomize.py: notes timings inside the app's own process)
+│                            sitecustomize.py: notes timings inside the app's own process; Windows, on an invisible desktop:
+│                            hidden_desktop.py, cold_start.py (a start with a song), in_use.py (skins, pages, lists)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
 ├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (ffmpeg + yt-dlp); build.yml: builds
 │                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);

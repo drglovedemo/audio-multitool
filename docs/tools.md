@@ -794,7 +794,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
   be played: it has no sound in it), so the page skips it like a broken one instead of looping through it with repeat.
   A seek past the real end (tags say longer) just ends the song.
 - `QtBackend` (created on the sound thread; it imports QtMultimedia, so that loads only on first play):
-  `default_output()` → `Device(id, name, rate)`, `has_output(device)` (still in `QMediaDevices.audioOutputs()`),
+  `default_output()` → `Device(id, name)` (`own_rate(device)` asks for its rate, only when it is about to be opened: some drivers need over 0.5 s and Qt stops all of Python meanwhile, v.8.13.4), `has_output(device)` (still in `QMediaDevices.audioOutputs()`),
   `open(device, SinkFormat, buffer_bytes)` → `QtSink`.
   `QtSink` maps Qt's calls to `free`, `buffered`, `write`, `state`, `error`, `suspend`, `resume`,
   `set_volume`, `close` (stopped and freed on the sound thread). Tests use a fake with the same methods
