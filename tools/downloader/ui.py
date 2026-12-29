@@ -72,12 +72,16 @@ class LinkBox(QPlainTextEdit):
         super().__init__()
         self.paste_button = button(texts.PASTE, paste, None, texts.PASTE_TIP, icon='paste')
         self.paste_button.setParent(self)
-        self.setViewportMargins(0, 0, self.paste_button.sizeHint().width() + 2 * self.GAP, 0)
+        theme.bind(self, self._fit_paste)               # another skin's letters make Paste wider or narrower
         # a scroll bar appearing (many links) moves the viewport: Paste moves with it
         self.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self._place_paste))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._place_paste()
+
+    def _fit_paste(self):
+        self.setViewportMargins(0, 0, self.paste_button.sizeHint().width() + 2 * self.GAP, 0)
         self._place_paste()
 
     def _place_paste(self):

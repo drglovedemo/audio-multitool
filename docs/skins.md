@@ -22,7 +22,7 @@ printed dots and drag bars are drawn by `design/make_textures.py`. Fonts are fre
 - `core/skins/<key>.py` holds one `SKIN = Skin(...)` (`base.py` explains every field). `core/skins/__init__.py` lists the
   keys. A skin that is missing or has a fault is logged and left out; the default is used. No Qt in these files.
 - `theme.apply(mode, skin=key)` refills the one `PALETTE`, loads the skin's fonts (only then), builds the style sheet and
-  restyles the app, exactly like a light/dark switch (same time: about 0.7 s with every page open).
+  restyles the app, exactly like a light/dark switch (same time: about 0.2 s, v.8.13.4).
 - `theme.RADIUS`, `RADIUS_PANEL`, `RADIUS_SMALL`, `RADIUS_SWITCH`, `FONT_FAMILY`, `MONO`, `DISPLAY`… are looked up in the skin each time.
   Write `theme.RADIUS`; `from core.theme import RADIUS` would freeze the first skin's value.
 - A skin's `sheet(palette, dark)` returns style-sheet rules put after the app's own.

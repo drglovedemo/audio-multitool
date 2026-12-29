@@ -5,7 +5,7 @@ from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QPushButton
 
-from core import safety
+from core import safety, theme
 from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
@@ -41,6 +41,24 @@ def test_paste_sits_inside_the_link_boxs_top_right_corner_and_pastes(tab):
     QGuiApplication.clipboard().setText('look at https://soundcloud.com/a/b')
     tab.paste_button.click()
     assert tab.urls.toPlainText() == 'https://soundcloud.com/a/b'
+
+
+def test_paste_fits_its_words_after_a_change_of_skin_as_after_a_fresh_start(qtbot, isolated_settings, qapp):
+    """v.8.13.4: Paste is placed by hand; it kept the size of the skin before."""
+    def places(tab):
+        qapp.processEvents()
+        return tab.paste_button.geometry(), tab.urls.viewport().geometry()
+    try:
+        theme.apply('light', skin='silver')
+        switched = make_tab(qtbot, isolated_settings)
+        narrow = switched.paste_button.width()
+        theme.apply('light', skin='tracker')
+        fresh = make_tab(qtbot, isolated_settings)
+        assert switched.paste_button.size() == switched.paste_button.sizeHint() and switched.paste_button.width() != narrow
+        assert places(switched) == places(fresh)
+    finally:
+        theme.apply('light', skin='silver')
+        theme.plain()
 
 
 def test_one_row_holds_the_choices_more_options_and_download(qtbot, tab):

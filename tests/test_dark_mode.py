@@ -9,7 +9,7 @@ import json
 import pytest
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QFileDialog, QPushButton, QWidget
+from PySide6.QtWidgets import QFileDialog, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from app.window import MainWindow
 from core import fonts, settings, theme
@@ -176,9 +176,9 @@ class _StyleChanges(QObject):
         return False
 
 
-def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp, monkeypatch):
-    """v.8.6.1: a switch took 2.2 s on Windows because Qt restyled each widget about ten times; now twice (about 5
-    style-change events per widget instead of 10), with the same fonts and colours as before the switch."""
+def test_a_switch_restyles_each_widget_once_and_ends_as_it_started(qtbot, qapp, monkeypatch):
+    """v.8.6.1: a switch took 2.2 s on Windows because Qt restyled each widget about ten times; then twice (5
+    style-change events per widget), since v.8.13.4 once (about 1.2), with the same fonts and colours as before."""
     theme.apply('light')                # as app.main does: the look first, then the window
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
     window = MainWindow()
@@ -202,7 +202,7 @@ def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp,
         theme.apply('dark')
     finally:
         qapp.removeEventFilter(changes)
-    assert changes.count <= 7 * len(qapp.allWidgets())
+    assert changes.count <= 2 * len(qapp.allWidgets())
     assert window.isVisible() and window.updatesEnabled()       # drawing is on again
     qapp.processEvents()
     assert looks() != before
@@ -211,6 +211,39 @@ def test_a_switch_restyles_each_widget_twice_and_ends_as_it_started(qtbot, qapp,
     after = looks()
     both = before.keys() & after.keys()
     assert len(both) > 30 and {key: after[key] for key in both} == {key: before[key] for key in both}
+
+
+def test_a_widget_with_its_own_sheet_is_restyled_once_however_deep_its_boxes_are(qtbot, qapp):
+    """v.8.13.4: Qt restyled everything inside such a widget (the Player's page) again for each level of boxes, when the
+    app's sheet came off and when the new one was set: more than half of a switch."""
+    theme.apply('light')
+    page = QWidget()
+    qtbot.addWidget(page)
+    inner = page
+    for _ in range(6):
+        box = QWidget()
+        QVBoxLayout(inner).addWidget(box)
+        inner = box
+    own, usual = QLabel('own'), QLabel('usual')
+    own.setProperty('own', True)
+    usual.setProperty('role', 'dim')
+    column = QVBoxLayout(inner)
+    column.addWidget(own)
+    column.addWidget(usual)
+    sheet = 'QLabel[own="true"] { color: #123456; }'       # no retheme(): the switch itself must see to it
+    page.setStyleSheet(sheet)
+    page.show()
+    qtbot.waitExposed(page)
+    marks = [(widget, mark, widget.testAttribute(mark)) for widget in qapp.allWidgets()
+             for mark in (Qt.WidgetAttribute.WA_WState_Polished, Qt.WidgetAttribute.WA_SetStyle)]
+    changes = _StyleChanges()
+    usual.installEventFilter(changes)
+    theme.apply('dark')
+    assert 1 <= changes.count <= 4          # it was 20, more with each further box
+    assert page.styleSheet() == sheet
+    assert own.palette().color(QPalette.ColorRole.WindowText).name() == '#123456'
+    assert usual.palette().color(QPalette.ColorRole.WindowText).name() == theme.DARK['muted']
+    assert [(widget, mark, widget.testAttribute(mark)) for widget, mark, _ in marks] == marks       # Qt's marks are back
 
 
 def test_the_settings_choice_switches_the_app_and_is_saved(window, qapp):
