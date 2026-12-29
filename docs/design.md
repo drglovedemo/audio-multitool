@@ -223,6 +223,8 @@ click-through sheet over the screen draws both looks in a frame that moves from 
 - Minimising and maximising stay Windows' own movements.
 
 **Animated (6):**
+0. The mini player opening (v.8.14.1, `mini.open`): fades in while it rises 16 px to its place, 200 ms (`motion.popup_in`, as
+   the menus). A press on it ends the movement; closed on its way up, it remembers the place it was going to.
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
 2. Big view / List view: the one goes over into the other (`PlayerTab.set_big_view`, `motion.blend`).

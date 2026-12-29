@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.14.1 — 28 December 2026
+
+- **The mini player opens smoothly:** it fades in while it rises to its place, instead of popping up. (Not with animations
+  switched off in Settings.)
+
 ## v.8.14.0 — 28 December 2026
 
 - **New: resize the cover on the Player page.** Rest the mouse on it and drag its bottom right corner: the song list below gives
