@@ -881,6 +881,41 @@ tool that wants a standard output folder opened even while it is empty asks for 
 inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
 `open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
 
+### `core/buttonlayout.py` (v.8.16.0): where a list page puts its buttons
+
+Settings → Button layout (`app/layout_rows.py`) offers each page of `core.settings.BUTTON_LAYOUTS` its layouts; the choice is in
+the section `button_layout` (page → `classic`, `top`, `side`, `minimal`; anything else means Classic). A page makes its buttons
+without placing them, says what each is for (`Groups`: add, edit, results, own, finish with the main button last, `needed` =
+those that show only when needed, like Cancel) and makes one `ButtonLayout`, which fills the page's rows and changes them as
+soon as the setting does.
+
+- Buttons are **moved, never made twice**: enabled, hidden and words are the page's business and count in every layout.
+  Minimal's hidden ones wait in `drawer`; a line of the "…" menu, or of the right-click menu (`add_lines`), clicks its button.
+- **Top bar:** `FlowRow.fill(..., together=[Cancel])` sends the whole right part to a second line when one is too narrow, and
+  counts Cancel while it is hidden, so nothing jumps when it shows. `OneLine` shortens words first. New words for a button go
+  through `ButtonLayout.say`, then `fit`.
+- **Side column** needs `PAGE_ROOM` px beside it and its full height; else Classic shows and the choice stays saved. Room is
+  measured on the page, never on something inside a scroll area (its scroll bar would change the answer, for ever).
+- **What need not be a button:** a drop-down with its name (BPM range) stands in `own` and in `choices` (widget → its box); Minimal
+  shows it as a submenu with a mark at the choice in use. A `MenuButton` is a submenu with the same lines; a button that makes its
+  menu anew each time (Library's Columns…) says how in `menus`. A button that stays down (Reorder) is a line with a mark.
+- **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
+- **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
+  layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:
+  the upper row is in a scroll area, whose bar always has its room kept free (`core.narrow.SCROLL_BAR`).
+- A page that fits itself to its width measures what the column leaves (Library: its scroll area), not the page.
+- **Nothing jumps when songs are selected:** `longest` is the main button's longest words; the column's width and the Top bar's
+  shortening always count with them (`FlowRow.spare`: only on the main button's side). In a narrow Top bar `plain` (buttons whose
+  icon says enough) lose their words first, then `short` gives others shorter ones, and only then do icons stand alone.
+- The status label's size policy is changed, never saved and put back: an empty label does not say "higher when narrower" yet.
+- Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
+  from "only just moved". The Tab key's order is the same in every layout.
+- **Use for all pages** writes every page's own choice (`everywhere`: Classic where the layout is not offered); nothing else is
+  saved. While the pages differ it is empty. The mouse wheel changes none of these drop-downs.
+- A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
+  `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in `tools/analyzer` and
+  `tools/library`.
+
 ### `core/columns.py`
 `Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start
 widths, and who gets the spare width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no

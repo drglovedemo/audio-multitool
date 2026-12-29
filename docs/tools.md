@@ -350,7 +350,8 @@ not count, "(Live)" does). The choices' words stay short: the box is as wide as 
 
 **`core/narrow.py`** (v.8.10.0, `OneLine`; shared with the Player since v.8.15.0): keeps a row of buttons on one line by dropping words in steps (icon alone, or short
 words); the full words are the accessible name and the tooltip's first line. Texts of such a button are set with `say`,
-never `setText`. Used by the toolbar, the editor's header and the bottom row.
+never `setText` (the toolbar and the bottom row: through `self.buttons.say`, `core/buttonlayout.py`). It measures the scroll area with
+`SCROLL_BAR` kept free, never what is inside it: up to v.8.15.0 the bar and the words could take turns for ever here.
 
 **`pictures.py`** (v.8.10.0): the bytes of a copied or dropped picture (`picture_in(QMimeData)`): one picture file, the
 JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
@@ -823,7 +824,7 @@ button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`,
 option and `on_change` brings it here): in the centre cover, name and transport row stand under each other; at a side the cover is
 as high as the other two together. Dragging the cover snaps it to the place nearest to it (`_snap`). When the list cannot keep
 its least height with a 96 px cover in the centre (`centre_fits`), it is shown on the left meanwhile. What fits
-(here and for the words of the top row, `bar_words`) is always measured with `look.SCROLL_BAR` kept free: an answer that depends
+(here and for the words of the top row, `bar_words`) is always measured with `core.narrow.SCROLL_BAR` kept free: an answer that depends
 on the page's scroll bar being there makes the two take turns for ever. Size (v.8.14.0): `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
 dragged; `CoverSize` keeps `wanted` (option `cover_size`, 96 px at least) and shows as much of it as fits (`fitting`: clear of the
 play buttons, 160 px for the song's name, the list at its least height). It looks again when the window's size or the page's

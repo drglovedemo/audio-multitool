@@ -56,6 +56,7 @@ AGE_MONTHS = Plural('{count} month old', '{count} months old')
 AGE_YEARS = Plural('{count} year old', '{count} years old')
 
 # ----- core.widgets -----
+MORE_BUTTONS = 'More actions'
 SHORTCUT = 'Shortcut: {keys}'                       # added to a button's tooltip
 OPEN = 'Open'                                       # screen readers: a fold-out's state
 CLOSED = 'Closed'

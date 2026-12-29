@@ -56,6 +56,7 @@ AGE_YEARS = Plural('de hace {count} año', 'de hace {count} años')
 # ----- core.widgets -----
 STEP_LESS = 'Menos'
 STEP_MORE = 'Más'
+MORE_BUTTONS = 'Más acciones'
 SHORTCUT = 'Atajo: {keys}'
 OPEN = 'Abierto'
 CLOSED = 'Cerrado'

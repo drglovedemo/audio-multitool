@@ -12,6 +12,23 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.16.0 — 28 December 2026
+
+- **New: choose where the buttons are on the Library & Tags, Convert and BPM & Key pages,** each its own way, in Settings → Button
+  layout. The page changes at once and the choice is remembered:
+  - **Classic:** as before, and what you get until you choose another.
+  - **Top bar:** every button in one bar over the list. In a narrow window some have shorter words or only their icon. Not for
+    Library & Tags, which has too many buttons for one bar.
+  - **Side column:** the buttons in a column beside the list, which gets the full height. In a narrow window the page shows
+    Classic until there is room again.
+  - **Minimal:** only Add files and the main button (Save all changes, Convert or Analyze). The rest, the BPM range too, is in the
+    “…” menu and in the list’s right-click menu.
+- **Use for all pages,** at the top of the same group, gives every page the same layout in one go. Library & Tags stays on Classic
+  when you choose Top bar there.
+- In every layout the main button stays in sight, Cancel appears beside it while something runs, and the shortcuts work.
+- **Fixed: at some window sizes Library & Tags could get stuck** showing and hiding its scroll bar and its buttons’ words without
+  end.
+
 ## v.8.15.0 — 28 December 2026
 
 - **The Player's cover stands in the middle,** with the song's name above the play buttons, all in one line down the page.

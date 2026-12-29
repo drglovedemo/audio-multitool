@@ -55,6 +55,8 @@ SAVE_TAGS_COUNT = 'Guardar en etiquetas ({count})'
 SAVE_TAGS_TIP = ('Escribe el BPM y la tonalidad en las etiquetas de las canciones, donde los leen los programas para DJ y '
                  'Biblioteca y etiquetas: las canciones seleccionadas, o todas las que tienen resultado. Antes muestra lo '
                  'que se va a escribir.')
+COPY_SHORT, SAVE_SHORT, SAVE_PLAYLIST_SHORT, SAVE_TAGS_SHORT = 'Copiar', 'CSV', 'Lista…', 'Etiquetas'
+COUNT_SUFFIX = ' ({count})'
 CANCEL = 'Cancelar'
 ANALYZE = 'Analizar'
 ANALYZE_SELECTED = Plural('Analizar {count} canción seleccionada', 'Analizar {count} canciones seleccionadas')

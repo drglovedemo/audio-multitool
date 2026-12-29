@@ -34,7 +34,7 @@ Last updated: v.8.10.0 (22 December 2026).
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container); *Convert next to originals* (v.8.8.0) writes into each source's folder (ground rule 1). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), Button layout (per page), *Advanced → Run tests*. |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". Many users are
 not programmers: write UI text, changelog entries and explanations in plain language.
@@ -82,7 +82,7 @@ audio-multitool/
 ├── app/                     The window: main.py, window.py, titlebar.py, fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
 │   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), launch.py, startcheck.py, shortcut.py, texts*.py,
-│   │                        parts.py (shared look parts), placement.py (window size and last page),
+│   │                        parts.py (shared look parts), layout_rows.py (Settings → Button layout), placement.py (window size and last page),
 │   │                        keys_window.py (F1), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language step + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
@@ -90,7 +90,7 @@ audio-multitool/
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
 │                            intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
-│                            skins/ (one file per skin) + skinpicker, icons/lucide (Lucide icons), language, texts*
+│                            skins/ (one file per skin) + skinpicker, buttonlayout (Classic, Top bar, Side column, Minimal), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
 │                            texts*.py, tests/, and a file per larger part (list: docs/layout.md)
@@ -236,6 +236,8 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
 - Every colour is in `PALETTE` (`core/theme.py`), and so are the Player's sizes and font names (v.8.5.1); one style sheet
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
+- **Button layouts (v.8.16.0):** a list page never places its own buttons; it hands them to `core/buttonlayout.py`, which puts
+  them where Settings → Button layout says. Rules and how to add a page: `docs/app-and-core.md` 7. So far: Library, Convert, BPM & Key.
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
 - **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).

@@ -190,7 +190,7 @@ def test_library_shows_its_fields_in_a_small_window(qtbot, monkeypatch, in_langu
     last = tab.boxes['album_artist' if size[1] < 700 else 'bpm']
     assert last.mapTo(viewport, QPoint(0, last.height())).y() <= viewport.height()
     for button in (tab.sort_button, tab.clear_meta_button, tab.play_button, tab.save_all_button):
-        words = tab.toolbar_line.words | tab.head_line.words | tab.foot_line.words
+        words = {b: said for line in (*tab.buttons.narrow, tab.head_line) for b, said in line.words.items()}
         assert button.accessibleName() == words[button]
         assert button.text() == words[button] or button.toolTip().startswith(words[button])
     assert tab.save_original_button.text() in (texts.SAVE_ORIGINAL, texts.SAVE_ORIGINAL_SHORT)      # saves keep words

@@ -7,7 +7,7 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 
-from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QIODevice, QItemSelection, QItemSelectionModel,
+from PySide6.QtCore import (QAbstractItemModel, QBuffer, QByteArray, QEvent, QIODevice, QItemSelection, QItemSelectionModel,
                             QItemSelectionRange, QModelIndex, QPoint, QRect, QSize, Qt, QObject, QTimer, QUrl, Signal)
 from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QIcon, QImage, QImageReader, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap)
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
 from core import icons, media, safety, system, tags, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
+from core.buttonlayout import ButtonLayout, Groups
 from core.errors import MultitoolError
 from core.folders import folder_title, group_by_folder
 from core.columns import Columns
@@ -25,6 +26,7 @@ from core.details import add_details_action, add_details_key, show_details
 from core.flow import FlowRow
 from core.foldertree import folder_icon
 from core.intake import not_added, show_skipped
+from core.narrow import SCROLL_BAR, OneLine
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (STATUS_ROLE, EmptyState, MenuButton, RowDelegate, StatusDelegate, add_box_button,
@@ -35,7 +37,6 @@ from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
 from .find import FindBar, found
 from .history import History
-from core.narrow import OneLine
 from .recovery import RecoveryFile, entry_of
 from .pictures import has_picture, picture_in
 from .rename_ui import RenameDialog
@@ -832,9 +833,13 @@ class LibraryTab(QWidget):
         # On a small window (or with Activity open) the page scrolls instead of squeezing the list or the editor until
         # they overlap (UX-11); the list keeps room for a few rows. The bottom strip (Play… Save all changes) stays put
         # under the scrolling part, behind a line across the page (style tile, v.8.5.0).
-        outer = QVBoxLayout(self)
+        across = QHBoxLayout(self)          # the page, and beside it the column of the "Side column" button layout
+        across.setContentsMargins(0, 0, 0, 0)
+        across.setSpacing(0)
+        outer = QVBoxLayout()
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        across.addLayout(outer, 1)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -847,35 +852,24 @@ class LibraryTab(QWidget):
 
         # ----- top bar (the same on every list page): Add normal, a short line, Remove/Clear quiet, then the page's own
         # tools quiet on the right, each with its icon. The row wraps onto a second line when narrow; the counts sit
-        # at the far right.
+        # at the far right. ``ButtonLayout`` (below) puts them there, or where Settings says (v.8.16.0).
         bar = QHBoxLayout()
         bar.setSpacing(12)
         top = self.toolbar = FlowRow(spacing=6)
         bar.addLayout(top, 1)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
-        top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, tip=texts.ADD_FOLDER_TIP, icon='add_folder')
-        top.addWidget(self.add_folder_button)
-        top.addWidget(divider(vertical=True))
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
-        top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
-        top.addWidget(self.clear_button)
-        top.add_stretch()
         self.sort_button = button(texts.SORT_BY_ALBUM, self.sort_by_album, 'ghost', texts.SORT_BY_ALBUM_TIP, icon='sort')
-        top.addWidget(self.sort_button)
         self.reorder_button = button(texts.REORDER, self.toggle_reorder, 'ghost',
                                      texts.REORDER_TIP.format(key=system.ALT_KEY), icon='reorder')
         self.reorder_button.setCheckable(True)
-        top.addWidget(self.reorder_button)
         self.columns_button = button(texts.COLUMNS_BUTTON, lambda: self.columns.menu().exec(
             self.columns_button.mapToGlobal(self.columns_button.rect().bottomLeft())), 'ghost', texts.COLUMNS_TIP,
             icon='columns')
-        top.addWidget(self.columns_button)
         layout.addLayout(bar)
-        self.toolbar_line = OneLine(top, content, 2 * PAGE_MARGIN, [
-            {self.sort_button: '', self.reorder_button: '', self.columns_button: ''}])
 
         # ----- after a crash: the edits that were not saved -----
         self.recovery_strip = QFrame()
@@ -995,7 +989,7 @@ class LibraryTab(QWidget):
                        self.clear_meta_button):
             head.addWidget(widget)
         editor_box.addLayout(head)
-        self.head_line = OneLine(head, content, 2 * PAGE_MARGIN, [
+        self.head_line = OneLine(head, self.scroll, 2 * PAGE_MARGIN + SCROLL_BAR, [
             {self.number_button: '', self.revert_button: '', self.clear_meta_button: ''}])
 
         editor_layout = self.editor_layout = QHBoxLayout()
@@ -1123,42 +1117,30 @@ class LibraryTab(QWidget):
         layout.addWidget(editor)
 
         # ----- bottom strip: Play, Send to Convert, Export for ▾ on the left; the saves on the right; the status under
-        strip, foot_box = footer()
+        strip, foot_box = footer(PAGE_MARGIN)
         foot = self.foot = FlowRow(spacing=6)
         self.play_button = button(texts.PLAY, lambda: self.play_selected(True), None, texts.PLAY_TIP, icon='play')
-        foot.addWidget(self.play_button)
         self.send_button = button(texts.SEND_TO_CONVERT, self.send_to_convert, None, texts.SEND_TO_CONVERT_TIP,
                                   icon='converter')
-        foot.addWidget(self.send_button)
         self.explicit_choice = False        # "Mark as Explicit" in the export window, remembered for the next one
         self.export_button = MenuButton(texts.EXPORT_FOR, tip=texts.EXPORT_FOR_TIP, up=True)
         self.apple_action = self.export_button.add_action(
             'Apple Music', lambda: self.export(logic.APPLE), texts.EXPORT_APPLE_TIP)
         self.spotify_action = self.export_button.add_action(
             'Spotify', lambda: self.export(logic.SPOTIFY), texts.EXPORT_SPOTIFY_TIP)
-        foot.addWidget(self.export_button)
-        foot.add_stretch()
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
-        foot.addWidget(self.cancel_button)
         # "Save to original" (v.8.8.0): a normal key with the pencil, before the two saves into "Tagged"; it
         # always asks first
         self.save_original_button = button(texts.SAVE_ORIGINAL, self.save_to_original, None, texts.SAVE_ORIGINAL_TIP,
                                            icon='edit')
-        foot.addWidget(self.save_original_button)
         self.save_selected_button = button(texts.SAVE_SELECTED, lambda: self.save(self.selected()), None, texts.SAVE_TIP,
                                            icon='save')
-        foot.addWidget(self.save_selected_button)
         self.save_all_button = button(texts.SAVE_ALL, lambda: self.save(self.model.tracks), 'primary', texts.SAVE_TIP,
                                       icon='save_all')
-        foot.addWidget(self.save_all_button)
         # Ctrl+S works even while the button is dimmed, so it can say "Nothing to save."
         add_shortcut(self, 'Ctrl+S', lambda: self.save(self.model.tracks), shown_on=self.save_all_button)
         self._save_all_tip = self.save_all_button.toolTip()
-        self.foot_line = OneLine(foot, strip, 2 * PAGE_MARGIN, [
-            {self.save_all_button: texts.SAVE_ALL_SHORT}, {self.play_button: '', self.send_button: ''},
-            {self.save_original_button: texts.SAVE_ORIGINAL_SHORT},
-            {self.save_selected_button: texts.SAVE_SELECTED_SHORT}])
         foot_box.addLayout(foot)
         under = QHBoxLayout()
         under.setSpacing(12)
@@ -1168,9 +1150,24 @@ class LibraryTab(QWidget):
         self.keep_folders_box.setToolTip(texts.KEEP_FOLDERS_TIP)
         self.keep_folders_box.setChecked(bool(ctx.settings.section('library', {'keep_folders': False})['keep_folders']))
         self.keep_folders_box.toggled.connect(lambda on: self.ctx.settings.update_section('library', keep_folders=on))
-        under.addWidget(self.keep_folders_box, 0, Qt.AlignmentFlag.AlignTop)
         foot_box.addLayout(under)
         outer.addWidget(strip)
+        self.buttons = ButtonLayout(self, ctx.settings, 'library', Groups(
+            add=[self.add_files_button, self.add_folder_button], edit=[self.remove_button, self.clear_button],
+            results=[self.play_button, self.send_button, self.export_button],
+            own=[self.sort_button, self.reorder_button, self.columns_button],
+            finish=[self.cancel_button, self.save_original_button, self.save_selected_button, self.save_all_button],
+            needed=[self.cancel_button], aside=[self.keep_folders_box],
+            menus={self.columns_button: self.columns.menu},
+            short={self.save_all_button: texts.SAVE_ALL_SHORT, self.save_original_button: texts.SAVE_ORIGINAL_SHORT,
+                   self.save_selected_button: texts.SAVE_SELECTED_SHORT},
+            narrow_top=[[self.sort_button, self.reorder_button, self.columns_button]],
+            narrow_foot=[[self.save_all_button], [self.play_button, self.send_button], [self.save_original_button],
+                         [self.save_selected_button]],
+            longest=texts.WITH_COUNT.format(words=texts.SAVE_ALL, count=999)),
+            across=across, top=top, foot=foot, foot_box=foot_box, status=self.status, margins=2 * PAGE_MARGIN,
+            scrolls=True, status_row=under)
+        self.scroll.installEventFilter(self)        # its width is the page's without the side column
 
         self._fit_page(low=False, narrow=False)
         self.update_editor()
@@ -1289,10 +1286,10 @@ class LibraryTab(QWidget):
         of = lambda words, count: texts.WITH_COUNT.format(words=words, count=count) if self.finding else words
         self.export_button.setText(of(texts.EXPORT_FOR, taken))
         hidden = changed - changed_shown
-        self.foot_line.say(self.save_all_button, of(texts.SAVE_ALL, changed), of(texts.SAVE_ALL_SHORT, changed),
-                           self._save_all_tip + ('\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
-        self.foot_line.say(self.send_button, of(texts.SEND_TO_CONVERT, taken), str(taken) if self.finding else '')
-        self.foot_line.fit()
+        self.buttons.say(self.save_all_button, of(texts.SAVE_ALL, changed), of(texts.SAVE_ALL_SHORT, changed),
+                         self._save_all_tip + ('\n' + texts.HIDDEN_UNSAVED.format(count=hidden) if hidden else ''))
+        self.buttons.say(self.send_button, of(texts.SEND_TO_CONVERT, taken), str(taken) if self.finding else '')
+        self.buttons.fit()
         self.head_line.fit()
 
     def refresh(self):
@@ -1870,7 +1867,12 @@ class LibraryTab(QWidget):
 
     def resizeEvent(self, event):   # noqa: N802 (Qt's name)
         super().resizeEvent(event)
-        self._fit_page(low=self.height() < LOW_PAGE, narrow=self.width() < NARROW_PAGE)
+        self._fit_page(low=self.height() < LOW_PAGE, narrow=self.scroll.width() < NARROW_PAGE)
+
+    def eventFilter(self, watched, event):      # noqa: N802 (Qt's name)
+        if event.type() == QEvent.Type.Resize:      # the scroll area: also when a side column comes or goes
+            self._fit_page(low=self.height() < LOW_PAGE, narrow=self.scroll.width() < NARROW_PAGE)
+        return False
 
     def _fit_page(self, low: bool, narrow: bool):
         """A small window: a smaller cover and smaller gaps, so the fields fit under the list and beside each other."""
@@ -2217,10 +2219,12 @@ class LibraryTab(QWidget):
 
     def context_menu(self, point):
         index = self.view.indexAt(point)
-        if index.isValid():
-            menu = self.row_menu(self.model.node_at(index))
+        menu = self.row_menu(self.model.node_at(index)) if index.isValid() else QMenu(self)
+        self.buttons.add_lines(menu, without=(self.play_button, self.send_button, self.remove_button) if index.isValid()
+                               else ())                 # "Minimal"
+        if not menu.isEmpty():
             menu.exec(self.view.viewport().mapToGlobal(point))
-            menu.deleteLater()
+        menu.deleteLater()
 
     def row_menu(self, node) -> QMenu:
         """The right-click menu of a song's or a folder's row."""

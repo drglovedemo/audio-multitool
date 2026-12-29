@@ -165,6 +165,7 @@ DETAILS_NOTES = 'Notes:'
 # ----- converting -----
 NOTHING_TO_PLAY = 'Nothing converted yet to play. Convert the files first.'
 CONVERT_BESIDE = 'Convert next to originals'
+CONVERT_BESIDE_SHORT = 'Next to originals'
 CONVERT_BESIDE_TIP = ('Puts each converted file in the same folder as its original, instead of “Converted”. A file in '
                       'the same format replaces its original (the old version goes to the Recycle Bin). Asks first.')
 CONVERT_BESIDE_TITLE = 'Convert next to your originals?'

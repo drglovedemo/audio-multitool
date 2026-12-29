@@ -49,7 +49,8 @@ audio-multitool/
 │   ├── activity.py          BottomBar, MessagePopup (messages while the status bar is off), ActivityDrawer,
 │   │                        ActivityPanel (job list), LogView; ACTIVITY_KEYS (Ctrl/⌘+J)
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
-│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Advanced), fold-outs
+│   ├── settings_page.py     Settings page: grouped rows (Files, Programs, Downloads, App, Button layout, Advanced), fold-outs
+│   ├── layout_rows.py       Settings → Button layout: a drop-down per page, and one for all
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
 │   ├── handover.py          Hands files to the running copy before Qt loads (socket/pipe); server_name()
 │   ├── single.py            One running copy: claim() (lock file + local socket), Incoming (files in order)
@@ -109,6 +110,7 @@ audio-multitool/
 │   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
 │   │                        rows fade in); wrapping button rows
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
+│   ├── buttonlayout.py      Classic, Top bar, Side column, Minimal: places a list page's buttons (v.8.16.0)
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)

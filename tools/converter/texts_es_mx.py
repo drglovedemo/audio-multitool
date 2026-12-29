@@ -160,6 +160,7 @@ DETAILS_NOTES = 'Notas:'
 # ----- converting -----
 NOTHING_TO_PLAY = 'Aún no hay nada convertido para reproducir. Primero convierte los archivos.'
 CONVERT_BESIDE = 'Convertir junto a los originales'
+CONVERT_BESIDE_SHORT = 'Junto a los originales'
 CONVERT_BESIDE_TIP = ('Pone cada archivo convertido en la misma carpeta que su original, en lugar de “Converted”. Un '
                       'archivo del mismo formato reemplaza a su original (la versión anterior va a la Papelera de '
                       'reciclaje). Pregunta antes.')

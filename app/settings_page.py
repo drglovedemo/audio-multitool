@@ -23,6 +23,7 @@ from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, 
 
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, texts, tray
 from .activity import ACTIVITY_KEYS
+from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
@@ -346,6 +347,9 @@ class SettingsPage(QWidget):
         self.right_click.toggled.connect(self.set_right_click)
         self.right_click_row.setVisible(system.IS_WINDOWS)
         self.right_click_note.setVisible(bool(self.right_click_note.text()))
+
+        # ===== Button layout (v.8.16.0) =====
+        self.layout_rows = LayoutRows(group('Button layout', texts.GROUP_LAYOUT), ctx.settings)
 
         # ===== Advanced (folded): the app's own tests =====
         advanced = group('Advanced', texts.GROUP_ADVANCED)

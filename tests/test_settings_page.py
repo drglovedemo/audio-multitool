@@ -39,7 +39,7 @@ def press(qtbot, window, keys):
 
 def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
     page = window.settings_page
-    assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Advanced']
+    assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Button layout', 'Advanced']
     assert [group.heading.text() for group in page.findChildren(SettingGroup)] == list(page.groups)
     assert page.findChildren(QGroupBox) == [] and page.findChildren(QCheckBox) == []
     for switch in (page.status_bar, page.animations, page.close_to_tray, page.start_with_windows, page.test_online,
@@ -209,3 +209,61 @@ def test_with_animations_the_fold_slides_and_the_pop_up_rises_and_fades(qtbot, w
     assert fading is not None and popup.isVisible()
     finish(fading)
     assert popup.isHidden() and popup.graphicsEffect() is None
+
+
+@pytest.mark.parametrize('name', ['library', 'converter', 'analyzer'])
+def test_a_button_layout_per_page(window, name):
+    """v.8.16.0: chosen in Settings, used by the page at once; the note under it says what it does."""
+    from app import texts
+    from core.settings import BUTTON_LAYOUT
+    rows, page = window.settings_page.layout_rows, window.tool_widgets[name]
+    box = rows.boxes[name]
+    assert rows.rows[name].title.text() == texts.LAYOUT_PAGES[name].replace('&', '&&')     # else "BPM _Key" is drawn
+    assert box.currentData() == 'classic'
+    for layout in ('minimal', 'classic'):
+        box.setCurrentIndex(box.findData(layout))
+        assert page.buttons.shown == layout == window.ctx.settings.section(BUTTON_LAYOUT)[name]
+        assert rows.rows[name].note_labels[0].text() == texts.LAYOUT_NOTES[layout]
+    window.ctx.settings.update_section(BUTTON_LAYOUT, **{name: 'minimal'})          # changed elsewhere: shown here
+    assert box.currentData() == 'minimal'
+    assert (box.findData('top') < 0) == (name == 'library')             # too many buttons for one bar
+    others = [other for key, other in rows.boxes.items() if key != name]
+    assert others and all(other.currentData() == 'classic' for other in others)         # each page has its own
+
+
+def test_one_button_layout_for_all_pages(window):
+    from app import texts
+    from core.settings import BUTTON_LAYOUT
+    rows, settings = window.settings_page.layout_rows, window.ctx.settings
+    every, note = rows.all_box, rows.all_row.note_labels[0]
+
+    def shown():
+        return {page: window.tool_widgets[page].buttons.wanted() for page in rows.boxes}
+    assert every.currentData() == 'classic' and note.text() == texts.LAYOUT_ALL_SAME
+    changes = []
+    settings.on_change(changes.append)
+    every.setCurrentIndex(every.findData('minimal'))
+    assert set(shown().values()) == {'minimal'} and {box.currentData() for box in rows.boxes.values()} == {'minimal'}
+    assert changes == [BUTTON_LAYOUT]                       # saved once, not once per page
+    rows.boxes['converter'].setCurrentIndex(rows.boxes['converter'].findData('side'))
+    assert every.currentIndex() == -1 and every.placeholderText() == texts.LAYOUT_DIFFERENT     # they differ now ...
+    assert note.text() == texts.LAYOUT_ALL_DIFFERENT
+    assert shown() == {'library': 'minimal', 'converter': 'side', 'analyzer': 'minimal'}        # ... and stay as they are
+    every.setCurrentIndex(every.findData('top'))
+    assert shown() == {'library': 'classic', 'converter': 'top', 'analyzer': 'top'}             # Library has no Top bar
+    assert every.currentData() == 'top' and texts.LAYOUT_PAGES['library'] in note.text()
+    every.setCurrentIndex(every.findData('classic'))
+    assert set(shown().values()) == {'classic'} and note.text() == texts.LAYOUT_ALL_SAME
+
+
+def test_the_wheel_scrolls_past_the_button_layouts(window):
+    """Scrolling through Settings with the mouse over a drop-down must not change what was chosen."""
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+    rows = window.settings_page.layout_rows
+    for box in (rows.all_box, *rows.boxes.values()):
+        event = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+        QApplication.sendEvent(box, event)
+        assert box.currentData() == 'classic'

@@ -134,6 +134,23 @@ def library_edits(window, temp):
     tab.status.setText('Read 12 songs')
 
 
+def _library_layout(layout: str, scene=None, more: bool = False):
+    """Library's page in one of the button layouts; ``more``: the picture is Minimal's "…" menu."""
+    def shown(window, temp):
+        from PySide6.QtCore import Qt
+        from core.settings import BUTTON_LAYOUT
+        tab = window.tool_widgets['library']
+        tab.ctx.settings.update_section(BUTTON_LAYOUT, library=layout)
+        result = (scene or library_edits)(window, temp)
+        if not more:
+            return result
+        menu = tab.buttons.more.menu
+        menu.aboutToShow.emit()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        return menu
+    return shown
+
+
 def library_one(window, temp):
     """One song selected, with a new cover waiting to be saved."""
     from tools.library import logic
@@ -278,6 +295,67 @@ def convert_done(window, temp):
         item.output = item.path                     # as if made: Play and Send count them
     tab._update_result_buttons()
     tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
+
+
+def _bpm_layout(layout: str, running: bool = False, more: bool = False):
+    """BPM & Key's page in one of the button layouts; ``more``: the picture is Minimal's "…" menu."""
+    def shown(window, temp):
+        from PySide6.QtCore import Qt
+        from core.settings import BUTTON_LAYOUT
+        tab = window.tool_widgets['analyzer']
+        tab.ctx.settings.update_section(BUTTON_LAYOUT, analyzer=layout)
+        bpm_key(window, temp)
+        tab._set_busy(running)
+        if not more:
+            return None
+        menu = tab.buttons.more.menu
+        menu.aboutToShow.emit()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        return menu
+    return shown
+
+
+def _convert_layout(layout: str, scene=convert_done):
+    """Convert's page in one of the button layouts (Settings → Button layout, v.8.16.0)."""
+    def shown(window, temp):
+        from core.settings import BUTTON_LAYOUT
+        _converter(window, temp).ctx.settings.update_section(BUTTON_LAYOUT, converter=layout)
+        return scene(window, temp)
+    return shown
+
+
+def convert_more(window, temp):
+    """Minimal's "…" menu: the menu itself is the picture."""
+    from PySide6.QtCore import Qt
+    _convert_layout('minimal')(window, temp)
+    menu = window.tool_widgets['converter'].buttons.more.menu
+    menu.aboutToShow.emit()
+    menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    return menu
+
+
+def settings_layout_different(window, temp):
+    """The same while the pages have different layouts."""
+    from core.settings import BUTTON_LAYOUT
+    window.ctx.settings.update_section(BUTTON_LAYOUT, library='side', converter='top', analyzer='minimal')
+    settings_layout(window, temp)
+
+
+def settings_layout_top(window, temp):
+    """... and with the Top bar for all, which Library does not have."""
+    from core.settings import BUTTON_LAYOUT
+    window.ctx.settings.update_section(BUTTON_LAYOUT, library='classic', converter='top', analyzer='top')
+    settings_layout(window, temp)
+
+
+def settings_layout(window, temp):
+    """Settings scrolled to Button layout."""
+    window.show_tool('settings')
+    page = window.settings_page
+    bar = page.scroll.verticalScrollBar()
+    until = time.monotonic() + 1.5                  # the page grows while its programs are looked up
+    wait(lambda: time.monotonic() > until)
+    bar.setValue(bar.maximum())                     # it is the last group but one
 
 
 def convert_capabilities(window, temp):
@@ -508,10 +586,35 @@ SCENES = {
     'library-export': library_export,
     'library-export-spotify': library_export_spotify,
     'library-find': library_find,
+    'library-side': _library_layout('side'),
+    'library-side-saving': _library_layout('side', library_saving),
+    'library-minimal': _library_layout('minimal'),
+    'library-minimal-saving': _library_layout('minimal', library_saving),
+    'library-minimal-more': _library_layout('minimal', more=True),
+    'library-classic': _library_layout('classic'),
     'convert-running': convert_running,
     'convert-done': convert_done,
+    'convert-top': _convert_layout('top'),
+    'convert-top-running': _convert_layout('top', convert_running),
+    'convert-side': _convert_layout('side'),
+    'convert-side-running': _convert_layout('side', convert_running),
+    'convert-minimal': _convert_layout('minimal'),
+    'convert-minimal-running': _convert_layout('minimal', convert_running),
+    'convert-minimal-more': convert_more,
+    'settings-layout': settings_layout,
+    'settings-layout-different': settings_layout_different,
+    'settings-layout-top': settings_layout_top,
+    'convert-classic': _convert_layout('classic'),
     'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,
+    'bpm-top': _bpm_layout('top'),
+    'bpm-top-running': _bpm_layout('top', running=True),
+    'bpm-side': _bpm_layout('side'),
+    'bpm-side-running': _bpm_layout('side', running=True),
+    'bpm-minimal': _bpm_layout('minimal'),
+    'bpm-minimal-running': _bpm_layout('minimal', running=True),
+    'bpm-minimal-more': _bpm_layout('minimal', more=True),
+    'bpm-classic': _bpm_layout('classic'),
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,
