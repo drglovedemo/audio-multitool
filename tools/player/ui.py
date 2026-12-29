@@ -26,7 +26,7 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
-from core.narrow import OneLine
+from core.narrow import SCROLL_BAR, OneLine
 from core.settings import COVER_CENTRE, COVER_RIGHT
 from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon,
                           set_role, set_words, shortcut_text, show_file)
@@ -196,7 +196,7 @@ class PlayerTab(QWidget):
         # measured on the scroll area with the scroll bar's room kept free: were the bar to change the answer, words and bar
         # would take turns for ever
         self.bar_words = OneLine(bar, self.scroll, layout.contentsMargins().left() + layout.contentsMargins().right()
-                                 + look.SCROLL_BAR,
+                                 + SCROLL_BAR,
                                  [{self.edit_button: '', self.view_button: '', self.mini_button: ''},
                                   {self.remove_button: '', self.clear_button: ''}, {self.add_folder_button: ''}])
 

@@ -12,6 +12,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 
 from core import motion, theme
+from core.narrow import SCROLL_BAR
 from core.settings import COVER_CENTRE, COVER_LEFT, COVER_RIGHT
 
 from . import logic, look, texts
@@ -102,7 +103,7 @@ class CoverSize(QObject):
     def _width(self) -> int:
         """The page's width with the scroll bar's room always kept free: what fits must never depend on whether the bar is
         there, or cover and bar would take turns for ever."""
-        return self.tab.scroll.maximumViewportSize().width() - look.SCROLL_BAR
+        return self.tab.scroll.maximumViewportSize().width() - SCROLL_BAR
 
     def _across(self) -> int:
         margins = self.content.layout().contentsMargins()

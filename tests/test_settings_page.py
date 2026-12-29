@@ -211,7 +211,7 @@ def test_with_animations_the_fold_slides_and_the_pop_up_rises_and_fades(qtbot, w
     assert popup.isHidden() and popup.graphicsEffect() is None
 
 
-@pytest.mark.parametrize('name', ['converter', 'analyzer'])
+@pytest.mark.parametrize('name', ['library', 'converter', 'analyzer'])
 def test_a_button_layout_per_page(window, name):
     """v.8.16.0: chosen in Settings, used by the page at once; the note under it says what it does."""
     from app import texts
@@ -219,11 +219,12 @@ def test_a_button_layout_per_page(window, name):
     rows, page = window.settings_page.layout_rows, window.tool_widgets[name]
     box = rows.boxes[name]
     assert box.currentData() == 'classic'
-    for layout in ('top', 'minimal', 'classic'):
+    for layout in ('minimal', 'classic'):
         box.setCurrentIndex(box.findData(layout))
         assert page.buttons.shown == layout == window.ctx.settings.section(BUTTON_LAYOUT)[name]
         assert rows.rows[name].note_labels[0].text() == texts.LAYOUT_NOTES[layout]
-    window.ctx.settings.update_section(BUTTON_LAYOUT, **{name: 'top'})          # changed elsewhere: shown here
-    assert box.currentData() == 'top'
+    window.ctx.settings.update_section(BUTTON_LAYOUT, **{name: 'minimal'})          # changed elsewhere: shown here
+    assert box.currentData() == 'minimal'
+    assert (box.findData('top') < 0) == (name == 'library')             # too many buttons for one bar
     others = [other for key, other in rows.boxes.items() if key != name]
     assert others and all(other.currentData() == 'classic' for other in others)         # each page has its own

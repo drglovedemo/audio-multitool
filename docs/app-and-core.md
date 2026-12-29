@@ -897,7 +897,13 @@ soon as the setting does.
 - **Side column** needs `PAGE_ROOM` px beside it and its full height; else Classic shows and the choice stays saved. Room is
   measured on the page, never on something inside a scroll area (its scroll bar would change the answer, for ever).
 - **What need not be a button:** a drop-down with its name (BPM range) stands in `own` and in `choices` (widget → its box); Minimal
-  shows it as a submenu with a mark at the choice in use.
+  shows it as a submenu with a mark at the choice in use. A `MenuButton` is a submenu with the same lines; a button that makes its
+  menu anew each time (Library's Columns…) says how in `menus`. A button that stays down (Reorder) is a line with a mark.
+- **`aside`** (Library's *Keep folders in Tagged*) stands beside the status, in `status_row`, and is a line of the menu in Minimal.
+- **A Classic page with many buttons** (Library) says what gives way in a narrow window in `narrow_top` and `narrow_foot`; the
+  layout then owns those `OneLine`s (`buttons.narrow`), because the buttons leave their rows in the other layouts. `scrolls=True`:
+  the upper row is in a scroll area, whose bar always has its room kept free (`core.narrow.SCROLL_BAR`).
+- A page that fits itself to its width measures what the column leaves (Library: its scroll area), not the page.
 - **Nothing jumps when songs are selected:** `longest` is the main button's longest words; the column's width and the Top bar's
   shortening always count with them. In a narrow Top bar `plain` (buttons whose
   icon says enough) lose their words first, then `short` gives others shorter ones, and only then do icons stand alone.
@@ -905,7 +911,8 @@ soon as the setting does.
 - Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
   from "only just moved". The Tab key's order is the same in every layout.
 - A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
-  `tools/converter/tests/test_button_layouts.py` (what all pages share), `tools/analyzer/tests/test_button_layouts.py`.
+  `tools/converter/tests/test_button_layouts.py` (what all pages share), and the files of the same name in `tools/analyzer` and
+  `tools/library`.
 
 ### `core/columns.py`
 `Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start

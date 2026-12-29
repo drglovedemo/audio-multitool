@@ -10,9 +10,13 @@ from PySide6.QtWidgets import QPushButton, QWidget
 from .flow import FlowRow
 from .widgets import set_words
 
+SCROLL_BAR = 16             # px kept free for a page's own scroll bar when deciding what fits (the widest skin's is 14)
+
 
 class OneLine(QObject):
-    """Keeps ``row`` on one line of ``inside`` (the widget whose width counts, less ``margins``).
+    """Keeps ``row`` on one line of ``inside`` (the widget whose width counts, less ``margins``). Never something inside a
+    scroll area: use the area itself and add ``SCROLL_BAR`` to the margins. Were the bar to change the answer, the words and
+    the bar would take turns for ever.
 
     ``steps``: what gives way, first to last; every step is {button: its short words, or '' for the icon alone}. The
     buttons of a step change together, so a group never looks half and half. In a row whose right part

@@ -12,16 +12,17 @@ in every layout. Buttons that only show when they are needed (Cancel) stand besi
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup
-from PySide6.QtWidgets import (QBoxLayout, QComboBox, QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout,
+from PySide6.QtWidgets import (QAbstractButton, QBoxLayout, QComboBox, QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout,
                                QWidget)
 
 from . import texts
 from .flow import FlowRow
-from .narrow import OneLine
+from .narrow import SCROLL_BAR, OneLine
 from .settings import BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC, LAYOUT_MINIMAL, LAYOUT_SIDE, LAYOUT_TOP
 from .widgets import MenuButton, divider, set_icon, set_stacked, set_words
 
@@ -44,6 +45,11 @@ class Groups:
     plain: list[QPushButton] = field(default_factory=list)      # those of ``results`` whose icon says enough: in a
                                             # narrow Top bar they give up their words first
     choices: dict[QWidget, QComboBox] = field(default_factory=dict)     # those of ``own`` that hold a drop-down
+    menus: dict[QPushButton, Callable[[], QMenu]] = field(default_factory=dict)    # buttons that open a menu made anew each
+                                            # time: a submenu in Minimal (a ``MenuButton`` needs no entry)
+    aside: list[QAbstractButton] = field(default_factory=list)  # beside the status in every layout, lines of the menu in Minimal
+    narrow_top: list[list[QPushButton]] = field(default_factory=list)      # Classic, for a page with many buttons: what
+    narrow_foot: list[list[QPushButton]] = field(default_factory=list)     # gives way in each row, first to last (``short``)
     longest: str = ''                       # the main button's longest words: room is kept for them, so nothing jumps
                                             # when other songs are selected
 
@@ -64,15 +70,18 @@ def put_away(widget: QWidget) -> bool:
 class ButtonLayout(QObject):
     """Places the buttons of ``page``. ``top`` is the empty row over the list, ``foot`` the one in ``foot_box`` (the
     bottom strip's layout) with ``status`` under it; ``across`` holds the page and gets the side column at its end.
-    ``margins``: what the page leaves free left and right of ``top``."""
+    ``margins``: what the page leaves free left and right of ``top``; ``scrolls``: ``top`` is in a scroll area, whose bar may
+    take some of it. ``status_row``: the row in ``foot_box`` with the status and ``Groups.aside`` (else ``status`` itself)."""
 
     def __init__(self, page: QWidget, settings, key: str, groups: Groups, *, across: QHBoxLayout, top: FlowRow,
-                 foot: FlowRow, foot_box: QVBoxLayout, status: QWidget, margins: int):
+                 foot: FlowRow, foot_box: QVBoxLayout, status: QWidget, margins: int, scrolls: bool = False,
+                 status_row: QHBoxLayout | None = None):
         super().__init__(page)
         self.page, self.settings, self.key, self.groups = page, settings, key, groups
         self.top, self.foot, self.foot_box, self.status, self.margins = top, foot, foot_box, status, margins
         self.shown: str | None = None           # the layout in use (Classic too while Side column has no room)
-        self._line: OneLine | None = None       # Top bar: words give way to icons before the bar wraps
+        self.scrolls, self.status_row = scrolls, status_row
+        self.narrow: list[OneLine] = []         # words give way to icons before a row wraps
         self._short: dict[QPushButton, str] = {}        # ... or to shorter words first
         self._lines: list[QFrame] = []          # the thin lines between groups
         self._status_width = status.sizePolicy().horizontalPolicy()
@@ -158,13 +167,17 @@ class ButtonLayout(QObject):
         if layout == LAYOUT_CLASSIC:
             self.top.fill(self._with_lines([g.add, g.edit]), g.own)
             self.foot.fill(g.results, g.finish)
+            for row, steps, margins in ((self.top, g.narrow_top, self._top_margins()), (self.foot, g.narrow_foot, self.margins)):
+                if steps:
+                    steps = [{button: g.short.get(button, '') for button in step} for step in steps]
+                    self.narrow.append(OneLine(row, self.page, margins, steps))
         elif layout == LAYOUT_TOP:
             self.top.fill(self._with_lines([g.add, g.edit, g.results]), [*g.own, *g.finish], together=g.needed[-1:])
             folder = {button: '' for button in g.add[1:]}
             quiet = [button for button in (*g.edit, *g.own) if button not in g.choices]
             self._short = dict(g.short)
             steps = [dict.fromkeys(quiet, ''), dict.fromkeys(g.plain, ''), self._short, dict.fromkeys(g.results, ''), folder]
-            self._line = OneLine(self.top, self.page, self.margins, [step for step in steps if step])
+            self.narrow.append(OneLine(self.top, self.page, self._top_margins(), [step for step in steps if step]))
         elif layout == LAYOUT_SIDE:
             self._fill_column()
         else:
@@ -177,22 +190,27 @@ class ButtonLayout(QObject):
         # Minimal: the status and the main button share one line
         minimal = layout == LAYOUT_MINIMAL
         self.foot_box.setDirection(QBoxLayout.Direction.RightToLeft if minimal else QBoxLayout.Direction.TopToBottom)
-        self.foot_box.setStretchFactor(self.status, 1 if minimal else 0)
+        for button in g.aside:
+            if minimal:
+                button.setParent(self.drawer)
+            elif self.status_row.indexOf(button) < 0:
+                self.status_row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        self.foot_box.setStretchFactor(self.status if self.status_row is None else self.status_row, 1 if minimal else 0)
         policy = self.status.sizePolicy()       # as it is now: a label only says "higher when narrower" once it has words
         # Minimal: a long status wraps in the room left, the buttons keep theirs
         policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored if minimal else self._status_width)
         self.status.setSizePolicy(policy)
         self.column.setVisible(layout == LAYOUT_SIDE)
-        for widget in (*g.all(), *self._lines, self.more):
+        for widget in (*g.all(), *g.aside, *self._lines, self.more):
             if not put_away(widget):            # moving a widget hides it: show it now, not one frame later
                 widget.setVisible(True)
         self.fit()                              # only now: hidden buttons count as no width
 
     def _empty(self):
         """Take every button out of its place; they keep their parents until they get a new one."""
-        if self._line is not None:
-            self._line.close()
-            self._line = None
+        for line in self.narrow:
+            line.close()
+        self.narrow = []
         self.top.fill([], [])
         self.foot.fill([], [])
         while self._stack.count():
@@ -237,7 +255,7 @@ class ButtonLayout(QObject):
     def _order_tabs(self):
         """The Tab key goes through the buttons over the list, the page, then those under it: in every layout."""
         g, page = self.groups, self.page
-        own = {*g.all(), *g.choices.values(), self.more}
+        own = {*g.all(), *g.aside, *g.choices.values(), self.more}
         body, widget = [], page.nextInFocusChain()
         while widget is not None and widget is not page:
             if (widget not in own and page.isAncestorOf(widget) and widget.window() is page.window()
@@ -245,27 +263,36 @@ class ButtonLayout(QObject):
                 body.append(widget)
             widget = widget.nextInFocusChain()
         order = [g.add[0], self.more, *g.add[1:], *g.edit, *(g.choices.get(w, w) for w in g.own), *body, *g.results,
-                 *g.finish]
+                 *g.finish, *g.aside]
         for before, after in zip(order, order[1:]):
             QWidget.setTabOrder(before, after)
 
     # ----- words -----
-    def say(self, button: QPushButton, words: str, short: str | None = None):
-        """New words (and shorter ones) for a button that may stand as an icon alone right now."""
+    def _top_margins(self) -> int:
+        return self.margins + (SCROLL_BAR if self.scrolls else 0)
+
+    def say(self, button: QPushButton, words: str, short: str | None = None, tip: str | None = None):
+        """New words (shorter ones, another tooltip) for a button that may stand as an icon alone right now."""
         if short is not None:
             self.groups.short[button] = short
-        if self._line is not None and button in self._line.words:
-            self._line.say(button, words, '')
+        line = next((line for line in self.narrow if button in line.words), None)
+        if line is None:
+            set_words(button, words)
+            if tip is not None:
+                button.setToolTip(tip)
+        elif self.shown == LAYOUT_TOP:          # shorter words are a step of their own there, before the icon alone
+            line.say(button, words, '', tip)
             if button in self._short:
                 self._short[button] = self.groups.short[button]
         else:
-            set_words(button, words)
+            line.say(button, words, self.groups.short.get(button, ''), tip)
 
     def fit(self):
-        """After buttons got other words, appeared or went: the Top bar looks again what has room."""
-        if self._line is not None:
-            self._line.margins = self.margins + self._spare()
-            self._line.fit()
+        """After buttons got other words, appeared or went: the rows look again what has room."""
+        for line in self.narrow:
+            if self.shown == LAYOUT_TOP:
+                line.margins = self._top_margins() + self._spare()
+            line.fit()
 
     # ----- Minimal's menus -----
     def _fill_more(self):
@@ -279,7 +306,8 @@ class ButtonLayout(QObject):
         ``without``: those the menu has already. A line does what its button does, and is off when the button is."""
         if self.shown != LAYOUT_MINIMAL:
             return
-        for group in self._column_groups():
+        *groups, finish = self._column_groups()
+        for group in (*groups, [*finish, *self.groups.aside]):
             lines = [b for b in group if b.parent() is self.drawer and b not in without and not put_away(b)]
             if lines and not menu.isEmpty():
                 menu.addSeparator()
@@ -287,11 +315,30 @@ class ButtonLayout(QObject):
                 if button in self.groups.choices:
                     self._add_choice(menu, self.groups.choices[button])
                     continue
+                if button in self.groups.menus or isinstance(button, MenuButton):
+                    self._add_submenu(menu, button)
+                    continue
                 action = QAction(button.text().replace('&', '&&'), menu)
                 action.setEnabled(button.isEnabled())
                 action.setToolTip(button.toolTip())
+                if button.isCheckable():
+                    action.setCheckable(True)
+                    action.setChecked(button.isChecked())
                 action.triggered.connect(lambda _checked=False, b=button: b.click())
                 menu.addAction(action)
+
+    def _add_submenu(self, menu: QMenu, button: QPushButton):
+        """A button that opens a menu: the same lines as a submenu."""
+        lines = menu.addMenu(button.text().replace('&', '&&'))
+        lines.setEnabled(button.isEnabled())
+        lines.setToolTipsVisible(True)
+        lines.menuAction().setToolTip(button.toolTip())
+        if button in self.groups.menus:
+            source = self.groups.menus[button]()
+            source.setParent(lines, source.windowFlags())       # its lines live as long as this menu
+        else:
+            source = button.menu
+        lines.addActions(source.actions())
 
     @staticmethod
     def _add_choice(menu: QMenu, box: QComboBox):

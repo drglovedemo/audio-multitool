@@ -134,6 +134,23 @@ def library_edits(window, temp):
     tab.status.setText('Read 12 songs')
 
 
+def _library_layout(layout: str, scene=None, more: bool = False):
+    """Library's page in one of the button layouts; ``more``: the picture is Minimal's "…" menu."""
+    def shown(window, temp):
+        from PySide6.QtCore import Qt
+        from core.settings import BUTTON_LAYOUT
+        tab = window.tool_widgets['library']
+        tab.ctx.settings.update_section(BUTTON_LAYOUT, library=layout)
+        result = (scene or library_edits)(window, temp)
+        if not more:
+            return result
+        menu = tab.buttons.more.menu
+        menu.aboutToShow.emit()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        return menu
+    return shown
+
+
 def library_one(window, temp):
     """One song selected, with a new cover waiting to be saved."""
     from tools.library import logic
@@ -555,6 +572,12 @@ SCENES = {
     'library-export': library_export,
     'library-export-spotify': library_export_spotify,
     'library-find': library_find,
+    'library-side': _library_layout('side'),
+    'library-side-saving': _library_layout('side', library_saving),
+    'library-minimal': _library_layout('minimal'),
+    'library-minimal-saving': _library_layout('minimal', library_saving),
+    'library-minimal-more': _library_layout('minimal', more=True),
+    'library-classic': _library_layout('classic'),
     'convert-running': convert_running,
     'convert-done': convert_done,
     'convert-top': _convert_layout('top'),

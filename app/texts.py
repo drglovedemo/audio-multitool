@@ -114,7 +114,7 @@ STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’
 SKIN = 'Skin'
 SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
 GROUP_LAYOUT = 'Button layout'
-LAYOUT_PAGES = {'converter': 'Convert', 'analyzer': 'BPM & Key'}
+LAYOUT_PAGES = {'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key'}
 LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'side': 'Side column', 'minimal': 'Minimal'}
 LAYOUT_NOTES = {
     'classic': 'Add buttons over the list, the other actions and the main button under it.',
