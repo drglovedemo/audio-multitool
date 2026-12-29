@@ -140,7 +140,8 @@ audio-multitool/
 │                            layouts.py (the page's button layouts), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
-│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,
+│                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), dragging.py, find.py,
+│                            listhead.py (search, "Next: …", times), follow.py (the list follows the playing song),
 │                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card
 │                            and decoder
 │

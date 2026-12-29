@@ -1,9 +1,11 @@
 """What can be done with songs already in the Player's list (v.8.10.0): the right-click menu, Play next, moving songs,
-Show in Explorer, Edit tags, and Undo after Remove and Clear.
+Show in Explorer, Edit tags, and Undo after Remove, Clear and dragging.
 
 **Moving** works on the rows as they are shown. A song moves among the rows of its own folder; past the first or last of
 them it leaves the folder and stands on its own above or below it (its file stays where it is), so moving never splits a
 folder's row in two. A selected folder row moves with all its songs. Whole rows are stepped over, open or closed.
+**Dragging** (v.8.20.0, ``dragging.py``) goes exactly where the line is (``move_to``): in the middle of another folder the song
+stands on its own there, between that folder's two parts, as with Play next. Back in its own folder, it belongs to it again.
 """
 from __future__ import annotations
 
@@ -35,10 +37,18 @@ class Removed:
     open_folders: set = field(default_factory=set)
 
 
+@dataclass
+class Moved:
+    """Songs dragged to another place, with what is needed to put them back."""
+    before: tuple                   # the whole list as it was
+    folders: list                   # (song, the folder it was shown in) for those that changed
+    songs: list
+
+
 class ListMenu:
     def __init__(self, tab):
         self.tab = tab
-        self.undos: list[Removed] = []
+        self.undos: list[Removed | Moved] = []
         self.menu = QMenu(tab)
         self.send_menu = None
 
@@ -78,7 +88,7 @@ class ListMenu:
             menu.addSeparator()
             add(texts.REMOVE, tab.remove_selected, 'Delete')
         if self.undos:
-            add(texts.UNDO_REMOVE.format(count=len(self.undos[-1].gone)), self.undo, UNDO_KEYS)
+            add(self.undo_words(), self.undo, UNDO_KEYS)
 
     # ----- what plays next -----
     def play_next(self):
@@ -230,6 +240,56 @@ class ListMenu:
         ids = {id(t) for t in going}
         self._take_order(going + [t for t in self.tab.table.payloads() if id(t) not in ids])
 
+    # ----- dragging -----
+    def belongs(self, row, parent: GroupItem) -> bool:
+        """Is this row in that folder, or does it come from it (and may go back in)?"""
+        if row.parent() is parent:
+            return True
+        home = row.folder.parent if isinstance(row, GroupItem) else row.payload.path.parent
+        return home == parent.folder
+
+    def move_to(self, parent: GroupItem | None, at: int) -> bool:
+        """The selected rows go before the row ``at`` of ``parent`` (None: the list itself). False if nothing changed."""
+        rows = self._chosen_rows() if self.can_move() else []
+        above = parent
+        while above is not None and rows:       # a folder cannot go into itself
+            if any(above is row for row in rows):
+                return False
+            above = above.parent()
+        if not rows:
+            return False
+        tab, table = self.tab, self.tab.table
+        inside = parent or table.invisibleRootItem()
+        songs = table.payloads()
+        position = {id(t): i for i, t in enumerate(songs)}
+        if at < inside.childCount():
+            place = position[id(self._songs(inside.child(at))[0])]
+        else:
+            place = position[id(self._songs(inside.child(inside.childCount() - 1))[-1])] + 1
+        going = [t for row in rows for t in self._songs(row)]
+        ids = {id(t) for t in going}
+        order = ([t for t in songs[:place] if id(t) not in ids] + going + [t for t in songs[place:] if id(t) not in ids])
+        was = [(t, t.folder) for t in going]
+        for row in rows:
+            if row.parent() is parent:
+                continue
+            if parent is not None and self.belongs(row, parent):
+                for song in self._songs(row):
+                    song.folder = self._top(parent).folder
+            else:
+                self._on_its_own(row)
+        changed = [(t, folder) for t, folder in was if t.folder != folder]
+        if not changed and all(a is b for a, b in zip(order, songs)):
+            return False
+        self._keep(Moved(tab.queue.tracks, changed, going))
+        place = table.verticalScrollBar().value()
+        self._take_order(order)
+        table.verticalScrollBar().setValue(place)       # the rows land under the mouse: the list does not jump
+        self._show_selected()
+        tab._say(texts.MOVED.format(count=len(going), title=going[0].title)
+                 + (' ' + texts.MOVED_SHUFFLE if tab.queue.shuffle else ''), action=self.undo_action())
+        return True
+
     def _take_order(self, order):
         songs = self.tab.selected_tracks()
         self.tab.queue.reorder(order)
@@ -273,15 +333,28 @@ class ListMenu:
     def remember(self, before, gone, current=None):
         """Songs are about to go off the list (``current``: the current song if it is one of them)."""
         tab = self.tab
-        self.undos.append(Removed(before, list(gone), current, tab.place_to_remember(), tab.queue.finished,
-                                  tab.last_list.own, set(tab._open_folders)))
+        self._keep(Removed(before, list(gone), current, tab.place_to_remember(), tab.queue.finished,
+                           tab.last_list.own, set(tab._open_folders)))
+
+    def _keep(self, step):
+        self.undos.append(step)
         del self.undos[:-MOST_UNDOS]
+
+    def undo_words(self) -> str:
+        """What Undo would do now."""
+        if not self.undos:
+            return texts.UNDO_WHAT
+        last = self.undos[-1]
+        return texts.UNDO_MOVE if isinstance(last, Moved) else texts.UNDO_REMOVE.format(count=len(last.gone))
 
     def undo(self):
         """Put the songs removed last back where they were. If the music stopped with them, that song waits, paused."""
         if not self.undos:
             return
         tab, last = self.tab, self.undos.pop()
+        if isinstance(last, Moved):
+            self._move_back(last)
+            return
         tab.queue.put_back(last.before, last.gone)
         tab.last_list.own = tab.last_list.own or last.own
         tab._open_folders |= last.open_folders
@@ -297,6 +370,18 @@ class ListMenu:
         if len(last.gone) <= MOST_SELECTED:
             self.select(last.gone)
         tab._say(texts.PUT_BACK.format(count=len(last.gone)), action=self.undo_action())
+
+    def _move_back(self, last: Moved):
+        """The list in the order it had before; songs added since stay after the others."""
+        tab = self.tab
+        for song, folder in last.folders:
+            song.folder = folder
+        now, known = {id(t) for t in tab.queue.tracks}, {id(t) for t in last.before}
+        tab.queue.reorder([t for t in last.before if id(t) in now] + [t for t in tab.queue.tracks if id(t) not in known])
+        tab._refill()
+        if len(last.songs) <= MOST_SELECTED:
+            self.select(last.songs)
+        tab._say(texts.MOVED_BACK, action=self.undo_action())
 
     def undo_action(self):
         """The Undo beside the message while there is something to put back."""

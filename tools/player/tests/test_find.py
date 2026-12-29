@@ -38,8 +38,9 @@ def test_the_bar_is_there_above_the_list_and_gives_way_to_the_big_view(tab):    
     tab.resize(1000, 760)
     tab.show()
     tab.layout().activate()
-    assert tab.eq_panel.geometry().bottom() < tab.finder.y() and tab.finder.geometry().bottom() < tab.table.y()
-    assert tab.finder.width() == tab.table.width()
+    head = tab.list_head                                        # v.8.20.0: it shares its line with "Next: …" and the times
+    assert tab.eq_panel.geometry().bottom() < head.y() and head.geometry().bottom() < tab.table.y()
+    assert head.width() == tab.table.width() and 200 <= tab.finder.width() < head.width() / 2
     tab.set_big_view(True)
     assert not tab.finder.isVisibleTo(tab)
     tab.set_big_view(False)
@@ -174,10 +175,10 @@ def test_the_bar_never_makes_the_page_wider(qtbot, qapp, in_language, make_tab, 
         tab.resize(750, 560)                                    # the smallest window less the sidebar
         tab.show()
         qtbot.wait(20)
-        tab.finder.hide()
+        tab.list_head.hide()
         qtbot.wait(20)
         plain = tab.scroll.widget().minimumSizeHint().width()      # as wide as the rest of the page needs
-        tab.finder.show()
+        tab.list_head.show()
         tab.finder.open()
         tab.finder.box.setText('a')
         qtbot.wait(20)

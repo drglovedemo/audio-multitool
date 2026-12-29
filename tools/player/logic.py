@@ -85,6 +85,13 @@ def time_text(seconds) -> str:
     return f'{hours}:{minutes:02d}:{secs:02d}' if hours else f'{minutes}:{secs:02d}'
 
 
+def minutes_text(seconds: float) -> str:
+    """How long a list lasts, in words: "34 min", "1 h 12 min". Any music at all is at least a minute."""
+    minutes = max(1, round(seconds / 60)) if seconds > 0 else 0
+    hours, rest = divmod(minutes, 60)
+    return texts.HOURS.format(hours=hours, minutes=rest) if hours else texts.MINUTES.format(minutes=minutes)
+
+
 COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the song's row and the play buttons; the smallest
 COVER_SIZES = {'cover_size': COVER_SIZE,        # two button layouts have a size of their own (v.8.17.0)
                'cover_size_top': COVER_LEAST, 'cover_size_side': 220}
@@ -329,6 +336,18 @@ class Queue:
 
     def play_order(self) -> list[PlayerTrack]:
         return list(self._shuffled if self.shuffle else self._tracks)
+
+    def total_length(self) -> float:
+        """Seconds of the whole list (a song whose length is not known counts as nothing)."""
+        return sum(t.length or 0 for t in self._tracks)
+
+    def still_to_come(self) -> float | None:
+        """Seconds of the songs after the current one until the music stops; None when nothing is current, the list is
+        over, or repeat means it never stops."""
+        if self._current is None or self.finished or self.repeat != REPEAT_OFF:
+            return None
+        order = self._shuffled if self.shuffle else self._tracks
+        return sum(t.length or 0 for t in order[self._index(self._current, order) + 1:])
 
     def _index(self, track, within=None) -> int | None:
         if track is None:

@@ -54,6 +54,8 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.
 - **Lists:** a cell's words start and end 8 px inside their column, exactly under the header's; numbers line up on the
   right and so does their header. An icon in a button stands 6 px before its words.
+- **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,
+  1 px border) beside the mouse with the song's name or "3 songs". The rows themselves stay put until let go.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,

@@ -94,6 +94,7 @@ def _fill(window, temp, long_too=False):
     tab = _tab(window)
     folder = _make_songs(temp)
     tab.finder.clear()                          # (left by another scene, like the sleep timer)
+    tab.row_drag.stop()
     tab.sleep.choose(None)
     tab.clear_list()
     paths = [folder] + ([temp / 'Single' / LONG[0]] if long_too else [])
@@ -164,6 +165,21 @@ def player_long(window, temp):
     tab.queue.set_shuffle(False)
     _play(tab, LONG[1], at=251)
     _player_page(window)
+
+
+def player_drag(window, temp):
+    """A song on its way to another place in the list."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QApplication
+    player_playing(window, temp)
+    tab = _tab(window)
+    QApplication.processEvents()
+    songs = {song.payload.title: song for song in tab.table.songs()}
+    tab.list_menu.select([songs['Friday Morning'].payload])
+    rect = tab.table.visualItemRect(songs['Lady and Man'])
+    tab.row_drag.mark.words = 'Friday Morning'
+    tab.row_drag._mouse = QPoint(rect.left() + 120, rect.top() + 4)
+    tab.row_drag._show()
 
 
 def player_eq(window, temp):
@@ -308,6 +324,7 @@ SCENES = {
     'player-playing': player_playing,
     'player-paused': player_paused,
     'player-long': player_long,
+    'player-drag': player_drag,
     'player-eq': player_eq,
     'player-big': player_big,
     'player-big-long': player_big_long,

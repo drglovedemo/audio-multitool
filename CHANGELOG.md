@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.20.0 — 29 December 2026
+
+- **New: drag songs to put them in order** in the Player's list. A line shows where they will go, and the list scrolls when you hold them
+  near its top or bottom. Several selected songs move together, and a folder moves whole. A song dropped among another folder's
+  songs plays exactly there and stands on its own; dropped back in its own folder, it belongs to it again. **Esc** cancels, and
+  **Undo** (Ctrl+Z) puts them back. Your files never move, only the list.
+- **New: "Next: …" above the list** says which song comes next, also with Shuffle on.
+- **New: how long the list is,** and how much is left: "9 songs · 35 min · 26 min left". Each folder shows its total too.
+- **New: the list follows the playing song.** If you scroll away it stays where you are looking; the new target button (or **Ctrl+L**)
+  goes back to the playing song and opens its folder.
+- The search bar shares its line with these, so the list did not get smaller.
+
 ## v.8.19.0 — 29 December 2026
 
 - **Fixed: clicks that did nothing (Windows).** The top third of Minimize, Maximize and Close (and the right edge of Close) resized the
