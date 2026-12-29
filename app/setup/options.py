@@ -1,0 +1,93 @@
+"""The setup's options step (v.8.18.0): the switches of Settings → App that many people want and that start switched off, so
+nobody has to find them there.
+
+Nothing is decided here: every switch is a copy of the one in Settings (``SettingsPage``), and Continue sets that one, which
+does the work. Until then nothing changes, so closing the window changes nothing. The Start menu's switch starts on the first
+time (the owner's choice); all others show how things are."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+from core import system
+from core.widgets import SettingGroup, SettingRow, Switch, button, label, set_role
+
+from .. import startmenu
+from .. import texts as app_texts
+from ..parts import StatusLabel
+from . import texts
+
+
+class OptionsStep(QWidget):
+    def __init__(self, page, go_on):
+        super().__init__()
+        self.page, self.go_on = page, go_on
+        self.switches: dict[Switch, tuple[Switch, StatusLabel]] = {}   # here -> in Settings, and what went wrong here
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(16)
+        column.addWidget(label(texts.OPTIONS_TITLE, 'title'))
+        column.addWidget(label(texts.OPTIONS_INTRO, 'dim', wrap=True))
+        self.group = SettingGroup('')
+        self.group.heading.setVisible(False)
+        column.addWidget(self.group)
+        if system.IS_WINDOWS:
+            self.start_menu = self._add(page.start_menu, app_texts.START_MENU, texts.START_MENU_NOTE)
+            if not page.ctx.settings.get(startmenu.OFFERED):
+                self.start_menu.setChecked(True)
+        self.close_to_tray = self._add(page.close_to_tray, app_texts.TRAY, texts.TRAY_NOTE)
+        if system.IS_WINDOWS:
+            self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS, texts.START_NOTE)
+            self.right_click = self._add(page.right_click, app_texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
+        self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST, texts.REOPEN_NOTE)
+        if system.IS_WINDOWS or system.IS_MAC:
+            self.open_with_note = StatusLabel()
+            self.open_with = button(app_texts.BUTTON_SET_UP, page.set_up_open_with, None, app_texts.SET_UP_TIP)
+            self.open_with.setAccessibleName(app_texts.SET_UP_NAME)
+            row = self.group.add(SettingRow(app_texts.OPEN_WITH, texts.OPEN_WITH_NOTE, self.open_with))
+            row.add_note(self.open_with_note).setVisible(False)
+            page.open_with_said.connect(self._open_with_said)
+        self.group.line_up()
+        column.addStretch()
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        self.continue_button = button(texts.BUTTON_CONTINUE, self.apply, 'primary')
+        buttons.addWidget(self.continue_button)
+        column.addLayout(buttons)
+
+    def _add(self, original: Switch, title: str, note: str) -> Switch:
+        switch = Switch(checked=original.isChecked())
+        switch.setAccessibleName(title)
+        switch.setEnabled(original.isEnabled())
+        row = self.group.add(SettingRow(title, note, switch))
+        problem = StatusLabel()
+        row.add_note(problem).setVisible(False)
+        self.switches[switch] = original, problem
+        return switch
+
+    def _open_with_said(self, text: str, role: str):
+        try:
+            self.open_with_note.setText(text)
+            set_role(self.open_with_note, role)
+            self.open_with_note.setVisible(bool(text))
+            self.open_with.setEnabled(self.page.open_with_setup.isEnabled())
+        except RuntimeError:                    # the step is gone
+            pass
+
+    def apply(self):
+        """Continue: what differs from Settings is set there. If something fails it is said here, once; Continue then goes on."""
+        failed = False
+        for switch, (original, problem) in self.switches.items():
+            if switch.isChecked() == original.isChecked():
+                continue
+            original.setChecked(switch.isChecked())
+            wrong = self.page.option_problem(original)
+            problem.setText(wrong)
+            set_role(problem, 'error')
+            problem.setVisible(bool(wrong))
+            failed = failed or bool(wrong)
+        self.page.ctx.settings.set(startmenu.OFFERED, True)
+        if failed:
+            self.window().fit()
+        else:
+            self.go_on()

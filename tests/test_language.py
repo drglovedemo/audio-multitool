@@ -243,6 +243,8 @@ def test_first_start_without_a_language_shows_the_language_step_first(qtbot, iso
     assert setup.windowTitle() == 'Elige un tema' and setup.look_step.isVisible() and setup.look_continue.isDefault()
     assert setup.language_step is None and not setup.programs_step.isVisible()
     setup.look_continue.click()
+    assert setup.windowTitle() == 'Elige tus opciones' and setup.look_step is None      # (v.8.18.0)
+    setup.options_step.continue_button.click()
     assert setup.windowTitle() == 'Configurar programas' and setup.programs_step.isVisible()
     assert setup.look_step is None
     assert setup.rows['ffmpeg'].name.text() == 'ffmpeg y ffprobe'
@@ -262,6 +264,7 @@ def test_the_language_step_starts_with_the_computers_language(qtbot, isolated_se
     setup.language_continue.click()                               # the same as the window: no restart needed
     assert isolated_settings.get(language.SETTING) == language.SPANISH
     setup.look_continue.click()
+    setup.options_step.continue_button.click()
     assert not setup.restart_button.isVisible() and setup.windowTitle() == 'Configurar programas'
 
 
@@ -272,6 +275,7 @@ def test_run_setup_again_shows_the_language_step_and_a_missing_program_does_not(
     assert setup.language_step is not None and setup.language_step.isVisible()
     setup.language_continue.click()                                # English again: nothing to restart
     setup.look_continue.click()
+    setup.options_step.continue_button.click()
     assert not setup.restart_button.isVisible()
     setup.close()
     monkeypatch.setattr(programs, 'missing', lambda *names: ['deno'])
@@ -358,12 +362,13 @@ def test_the_setup_window_in_spanish_has_no_cut_off_buttons(qtbot, isolated_sett
     win.show()
     setup = win.settings_page.open_setup()
     qtbot.waitExposed(setup)
-    for step in ('language', 'look', 'programs'):
+    for step in ('language', 'look', 'options', 'programs'):
         visible = [b for b in setup.findChildren(QAbstractButton) if b.isVisible() and b.text().strip()]
         assert visible and all(b.width() >= b.sizeHint().width() - 2 for b in visible), step
         assert setup.height() >= setup.layout().totalHeightForWidth(setup.width()) - 1, step
         if step != 'programs':
-            (setup.language_continue if step == 'language' else setup.look_continue).click()
+            (setup.language_continue if step == 'language' else setup.look_continue if step == 'look'
+             else setup.options_step.continue_button).click()
     assert setup.windowTitle() == texts.WINDOW_TITLE == 'Configurar programas'
 
 

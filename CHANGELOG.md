@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.18.0 — 29 December 2026
+
+- **New: the app in the Start menu and in Windows search.** Settings → App → *Show in the Start menu and Windows search* adds a shortcut
+  for you (no administrator rights); switching it off takes it out again. If you move the app's folder, Settings says so, and turning it
+  on again puts it right. In the setup it starts switched on. On a Mac, Spotlight already finds the app in Applications.
+- **New: the setup has a step for the options.** After the language and the skin you can switch on what you like: the Start menu, keeping
+  the app in the tray, Start with Windows, "Add to queue" in the right-click menu, reopening the Player's last list, and opening audio
+  files with the app. Nothing changes until you press Continue. If you already use the app: Settings → Programs → **Run setup again**.
+
 ## v.8.17.0 — 29 December 2026
 
 - **New: Download and the Player have button layouts too,** in Settings → Button layout. Now every page has its own.

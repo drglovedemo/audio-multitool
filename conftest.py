@@ -146,6 +146,15 @@ def fake_run_registry(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def fake_start_menu(tmp_path, monkeypatch):
+    """No test puts a shortcut in the real Start menu (v.8.18.0)."""
+    from app import startmenu
+    place = tmp_path / 'Start menu'
+    monkeypatch.setattr(startmenu, 'folder', lambda: place)
+    return place
+
+
+@pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
     """Every test gets its own settings file and output folder, with English chosen as the language (as after the
     first start; tests of the language step clear it) and in use."""

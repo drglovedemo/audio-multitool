@@ -335,6 +335,28 @@ def setup_look(window, temp):
     return setup
 
 
+def setup_options(window, temp):
+    """The setup window's options step, as on a first start (nothing on this computer is read or changed)."""
+    from app import startmenu
+    from app.setup.window import SetupWindow
+    _reset(window)
+    page = window.settings_page
+    window.ctx.settings.set(startmenu.OFFERED, None)
+    for switch in (page.start_menu, page.close_to_tray, page.start_with_windows, page.right_click):
+        switch.blockSignals(True)
+        switch.setChecked(False)
+        switch.setEnabled(True)
+        switch.blockSignals(False)
+    setup = SetupWindow(page.installs, None, page=page)
+    _hidden(setup)
+    setup.resize(600, 420)
+    window._setup = setup
+    setup.show()
+    setup.show_options()
+    _settle()
+    return setup
+
+
 def settings_skins(window, temp):
     """Settings scrolled to the skin cards."""
     page = _settings(window, ALL_FOUND)
@@ -470,6 +492,7 @@ SCENES = {
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
     'app-setup-look': setup_look,
+    'app-setup-options': setup_options,
     'app-settings-skins': settings_skins,
     'app-setup-programs': setup_programs,
     'app-setup-installing': setup_installing,

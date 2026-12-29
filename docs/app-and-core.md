@@ -412,6 +412,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   ''), `needed(unit)`, `broken` (set by Settings' check and `MainWindow.try_programs`, signal `checked`), `update(program, ended)` (= `Context.update_program`), `newest`; `start(unit, update=False)` submits a Job (tool "Setup", asks before closing), `cancel`,
   `running`, `job`; signals `progress` (a job moved on) and `changed` (one started or ended). After an install it clears
   a Settings path that no longer exists (logged). `missing_programs(unit)`, `can_install(unit)`, `broken_path(name)`.
+- `options.py` (v.8.18.0): `OptionsStep`, the setup's third step. Each switch is a copy of the one in Settings (`SetupWindow(page=)`);
+  Continue sets that one, which does the work, so both places always agree and closing the window changes nothing. What fails is said
+  in its row (`SettingsPage.option_problem`), once; the next Continue goes on. The Start menu's switch starts on until the step was
+  passed once (`start_menu_offered`). `app/startmenu.py` makes the shortcut (`QFile.link`; from source a copy of the project's own).
 - `window.py`: `SetupWindow` (QDialog, shown with `show()`: it does not block the app): a row per group (name,
   purpose and publisher; status; thin progress bar; Install / Cancel / Try again), Install all (2+ groups missing),
   "All programs are ready.", Continue. `refresh()` looks everything up again; `show_progress()` only updates running rows.

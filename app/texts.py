@@ -160,6 +160,11 @@ TRAY = 'Close button keeps the app running in the tray'
 TRAY_NOTE = ('The window hides instead of closing, so songs you open later play at once. Click the tray icon to show '
              'it; choose Quit in its menu to close the app.')
 NO_TRAY = 'This computer shows no tray area, so the app cannot hide there.'
+START_MENU = 'Show in the Start menu and Windows search'
+START_MENU_NOTE = ('Type "audio multitool" in the Start menu to open the app. It adds one shortcut, only for you; off takes it out '
+                   'again.')
+START_MENU_MOVED = 'The Start menu’s shortcut opens the app from another place. Turn this on to make it open this one.'
+START_MENU_FAILED = 'Could not change the Start menu: {error}'
 START_WITH_WINDOWS = 'Start with Windows'
 START_WITH_WINDOWS_NOTE = ('Starts hidden in the tray when you sign in to Windows, so the first song you open plays at '
                            'once.')

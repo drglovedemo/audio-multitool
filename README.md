@@ -125,8 +125,8 @@ version is published there. Builds of unreleased changes: **Actions** → **Buil
 2. Right-click it → **Extract All…** → type `%LOCALAPPDATA%\Programs` as the folder → **Extract**. (The zip holds an
    `Audio Multitool` folder, so the program ends up in `%LOCALAPPDATA%\Programs\Audio Multitool`.)
 3. Double-click **Audio Multitool.exe** in that folder. If Windows still says "Windows protected your PC": **More info →
-   Run anyway**. To keep it handy, right-click the .exe → **Pin to Start**, or **Show more options → Send to → Desktop
-   (create shortcut)**.
+   Run anyway**. The setup that opens the first time can put the app in the Start menu and in Windows search
+   (also later: Settings → App).
 
 **Mac**
 1. Double-click the downloaded `Audio-Multitool-<version>-mac.zip` (Safari may already have opened it; from Actions
