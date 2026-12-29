@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut, QWindow
 from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSlider, QApplication, QComboBox, QFrame,
                                QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
@@ -87,6 +87,23 @@ def tab_focus(widget: QWidget):
     """Make a button reachable with the Tab key but not by a mouse click, so its keyboard focus ring (see
     ``core.theme``) appears only for people using the keyboard, never as a leftover after a click."""
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
+
+def opens_menu(widget: QAbstractButton, show):
+    """A button that opens a menu does so as the mouse button goes down, like Windows' own (v.8.19.0; before, a quick click
+    whose release came beside a small arrow was lost). A press while its menu is open closes the menu, and only that."""
+    closed = [-1.0]
+
+    def press():
+        if time.monotonic() - closed[0] < 0.1:      # this very press closed it: Qt hands it on to the button
+            return
+        show()
+        menu = QApplication.activePopupWidget()
+        if menu is not None and hasattr(menu, 'aboutToHide'):
+            menu.aboutToHide.connect(lambda: closed.__setitem__(0, time.monotonic()), Qt.ConnectionType.SingleShotConnection)
+            widget.setDown(False)                   # the menu gets the release, not the button
+    widget.setProperty('on_press', True)
+    widget.pressed.connect(press)
 
 
 def shortcut_text(keys: str | QKeySequence) -> str:
@@ -182,6 +199,7 @@ class _KeyGuard(QObject):
         self._last_press = None                     # (when, where, button) of the last press let through
         self._echo_seen = -100.0                    # when an echo was last dropped (this computer sends them)
         self._made = None
+        self._held = None                           # (button, when) of the press that has no release yet
         self._focus = None                          # the focused control this filter is on
 
     def watch(self, app):
@@ -262,12 +280,38 @@ class _KeyGuard(QObject):
             return True
         return False
 
+    NEAR, QUICK = 12, 0.35                          # px beside the button, seconds: still a click
+
+    def _quick_click(self, handle: QWindow, event, kind):
+        """A quick click whose release came a little beside the button, because the mouse was already moving on, counts
+        (v.8.19.0). Pressing, moving away slowly and letting go still does nothing."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        window, where = self._window_of(handle), event.position().toPoint()
+        held, self._held = self._held, None
+        if window is None or QApplication.activePopupWidget() is not None:
+            return
+        if kind != QEvent.Type.MouseButtonRelease:
+            widget = window.childAt(where)
+            while widget is not None and not isinstance(widget, QAbstractButton):
+                widget = None if widget.isWindow() else widget.parentWidget()
+            if widget is not None and widget.isEnabled() and not widget.property('on_press'):
+                self._held = (widget, time.monotonic())
+        elif held is not None and time.monotonic() - held[1] < self.QUICK:
+            try:
+                area, place = held[0].rect(), held[0].mapFrom(window, where)
+            except RuntimeError:                    # the button is gone
+                return
+            if not area.contains(place) and area.adjusted(-self.NEAR, -self.NEAR, self.NEAR, self.NEAR).contains(place):
+                QTimer.singleShot(0, held[0], held[0].click)        # after Qt is done with the release
+
     def eventFilter(self, obj, event):
         kind = event.type()
         if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
                     QEvent.Type.MouseButtonDblClick) and isinstance(obj, QWindow):
             if self._clicks(obj, event, kind):
                 return True                         # an echo, or a press turned into a double-click
+            self._quick_click(obj, event, kind)
         if kind == QEvent.Type.ShortcutOverride:
             if isinstance(obj, QWidget) and event.modifiers() == Qt.KeyboardModifier.NoModifier:
                 # Qt asks the focused control, then its parents up to the window, until one takes the key.
@@ -1211,7 +1255,7 @@ class MenuButton(QPushButton):
         self.up, self.align = up, align
         self.menu = QMenu(self)
         self.menu.setToolTipsVisible(True)
-        self.clicked.connect(self.show_menu)
+        opens_menu(self, self.show_menu)
 
     def add_action(self, text: str, slot, tip: str = ''):
         from PySide6.QtGui import QAction

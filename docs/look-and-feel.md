@@ -55,6 +55,15 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   resize edge and the drag areas. Windows 11 suppresses the frame outline through DWM. The native size adjustment
   runs only with the Windows Qt plugin. macOS keeps its system buttons and uses the top strip and sidebar name for
   dragging and double-click zoom. Linux uses its system bar.
+- **Clicks (v.8.19.0):** `titlebar.native_event` answers every WM_NCHITTEST itself, for each window with
+  `ExpandedClientAreaHint`. Never let Qt 6.12 answer (`QWindowsWindow::handleNonClientHitTest`): it makes the outer 8 px a resize
+  edge over the buttons, and at each hit test it compares `GetAsyncKeyState` with the last one and sends a mouse press or
+  release of its own, beside the real one. Those were the "doubled clicks" of v.8.4.1 (`DoubleClickFilter` stays as a safety net).
+  `core.widgets.opens_menu`: a menu button acts on the press. `_KeyGuard._quick_click`: a quick release up to 12 px beside a
+  button still clicks it.
+- **Windows that open from the app (v.8.19.0):** `core.style.AppStyle.polish` hands every `QDialog` (not file choosers) to
+  `app/dialogbar.py` before it first shows: a strip with title and Close, contents 32 px lower. Property `own_heading`: no title in
+  the strip (the setup). Windows only.
 - **Windows window transitions (v.8.3.2):** keep the native caption style in windowed mode and send system commands
   from the minimize and maximize/restore buttons. F11 switches fullscreen, hides the strip, and restores the prior
   window state on exit. The page fades through `core.motion`.

@@ -64,6 +64,7 @@ def sheet(p: dict, dark: bool) -> str:
 QWidget#TitleBar {{ background-image: url("{TEXTURES}/drag-{'dark' if dark else 'light'}.png"); background-repeat: repeat-x;
     background-position: top left; }}
 QWidget#TitleBar QPushButton {{ background: {p['background']}; }}
+QWidget#TitleBar QLabel {{ background: {p['background']}; }}
 QWidget#TitleBar QPushButton[role="caption"]:hover {{ background: {p['hover']}; }}
 QWidget#TitleBar QPushButton[role="caption_close"]:hover {{ background: {p['caption_close']}; }}
 {'QFrame#Sidebar { border-right: none; }' if dark else ''}

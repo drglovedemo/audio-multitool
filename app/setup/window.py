@@ -99,6 +99,7 @@ class SetupWindow(QDialog):
         # The language the main window was built in: a different choice needs a restart to show everywhere.
         self.built_language = built_language or language.current()
         self.setMinimumWidth(560)
+        self.setProperty('own_heading', True)       # each step says its title itself (app/dialogbar.py)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         self.language_step: QWidget | None = None

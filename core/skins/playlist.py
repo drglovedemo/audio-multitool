@@ -86,6 +86,7 @@ QWidget#TitleBar {{ background: qlineargradient(spread:repeat, x1:0, y1:0, x2:0,
     stop:0.5 {p['background']}, stop:0.501 {gold}, stop:0.66 {gold}, stop:0.661 {gold_dark}, stop:0.83 {gold_dark},
     stop:0.831 {p['background']}, stop:1 {p['background']}); }}
 QWidget#TitleBar QPushButton {{ background: {p['background']}; border: none; }}
+QWidget#TitleBar QLabel {{ background: {p['background']}; }}
 QWidget#TitleBar QPushButton[role="caption"]:hover {{ background: {p['hover']}; }}
 QWidget#TitleBar QPushButton[role="caption_close"]:hover {{ background: {p['caption_close']}; }}
 QTableView, QTreeView, QListView, QLineEdit, QPlainTextEdit, QTextEdit, QComboBox, QSpinBox {{

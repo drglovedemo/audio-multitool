@@ -14,16 +14,16 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, 
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
-from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, theme
+from core import applog, icons, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme
 from core.bus import Bus
 from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
 from core.theme import app_icon
 from core.toolkit import Context
 from core import texts as core_texts
-from core.widgets import add_shortcut, glyph_icon, label, page, tab_focus
+from core.widgets import add_shortcut, glyph_icon, label, opens_menu, page, tab_focus
 
-from . import focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
+from . import dialogbar, focus, keys_window, launch, lostsongs, placement, registry, texts, titlebar, tray
 from .activity import ACTIVITY_KEYS, ActivityDrawer, BottomBar, LogView, MessagePopup
 from .parts import ProblemBlock, ask as confirm, tell_error as error_box
 from .settings_page import SettingsPage
@@ -50,6 +50,9 @@ def default_size() -> tuple[int, int]:
     free = screen.availableGeometry()
     return (max(MINIMUM_SIZE[0], min(DEFAULT_SIZE[0], free.width() - 16)),
             max(MINIMUM_SIZE[1], min(DEFAULT_SIZE[1], free.height() - 40)))
+
+
+style.dress_dialog = dialogbar.dress       # every window that opens from the app gets the app's own title bar
 
 
 class LogSink(QObject):
@@ -188,7 +191,7 @@ class Navigator(QObject):
         arrow.setIconSize(QSize(16, 16))
         arrow.setToolTip(menu_label or texts.NAV_MORE)
         arrow.setAccessibleName(texts.NAV_MORE_NAME.format(title=title, what=(menu_label or texts.NAV_MORE).lower()))
-        arrow.clicked.connect(lambda _=False: self.show_menu(index))
+        opens_menu(arrow, lambda: self.show_menu(index))
         inside.addStretch()
         inside.addWidget(arrow)
         self.menu_buttons[index] = arrow

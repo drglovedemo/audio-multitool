@@ -24,13 +24,14 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen
 from PySide6.QtGui import QCursor
-from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QLabel, QLineEdit,
                                QMenu, QPushButton, QProxyStyle, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTabBar,
                                QTableView, QToolButton, QTreeView)
 
 from . import icons, motion, theme
 from .widgets import BOX_ICON, BOX_SIGNS, CELL_PAD
 
+dress_dialog = None         # set by app/window.py: what every QDialog gets before it first shows
 BOX = 16            # px: the check box, as in the style tile (its size is set in the style sheet: a Python pixelMetric
                     # here would be asked thousands of times while the window is built, costing start-up time)
 CHECK_MS = 100      # the box fills and the mark draws in
@@ -184,6 +185,8 @@ class AppStyle(QProxyStyle):
             target.installEventFilter(_opener())
         elif isinstance(target, QMenu) and not target.isVisible():
             round_menu(target)
+        elif isinstance(target, QDialog) and dress_dialog is not None:
+            dress_dialog(target)                    # the app's own title bar (app/dialogbar.py, v.8.19.0)
         elif isinstance(target, QLabel) and target.inherits('QTipLabel'):    # Qt's tooltip window: new for each tooltip
             round_tip(target)
         if _fades(target) and not target.property('hover_fade') and not _embedded(target):

@@ -26,7 +26,7 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
-from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon,
+from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
 
 from . import logic, look, mediakeys
@@ -165,7 +165,8 @@ class PlayerTab(QWidget):
         self.bar_line = divider(vertical=True)
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
-        self.more_button = button('', self._show_more, 'icon', texts.MORE_TIP)     # what is not needed every day
+        self.more_button = button('', None, 'icon', texts.MORE_TIP)     # what is not needed every day
+        opens_menu(self.more_button, self._show_more)
         set_icon(self.more_button, 'more')
         self.more_button.setAccessibleName(texts.MORE)
         self.more_menu = QMenu(self)
@@ -237,7 +238,8 @@ class PlayerTab(QWidget):
         volume.setSpacing(8)
         # the Player's own sound output (v.8.8.0). v.8.8.1: a quiet key with the speaker and the output's name
         # ("Windows default", "Speakers"), at the right end of the equalizer row under the volume, so it is found
-        self.output_button = button('', self._show_outputs, 'ghost', icon='output')
+        self.output_button = button('', None, 'ghost', icon='output')
+        opens_menu(self.output_button, self._show_outputs)
         self._output_choice = logic.output_choice()     # (id, name), or None: the system default
         self._outputs = None                            # [(id, name)] once the sound thread has listed them
         self.outputs_menu = None
