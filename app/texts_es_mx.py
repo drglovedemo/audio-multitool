@@ -110,6 +110,14 @@ STATUS_BAR_NOTE = ('La barra de abajo con los mensajes y Actividad. Si está apa
                    'la esquina; Actividad se abre con {keys}')
 SKIN = 'Tema'
 SKIN_NOTE = 'Cómo se ve la app. Cada tema tiene una versión clara y una oscura. Se aplica al instante.'
+GROUP_LAYOUT = 'Distribución de los botones'
+LAYOUT_PAGES = {'converter': 'Convertir'}
+LAYOUT_CHOICES = {'classic': 'Clásica', 'top': 'Barra superior', 'side': 'Columna lateral', 'minimal': 'Mínima'}
+LAYOUT_NOTES = {
+    'classic': 'Los botones para agregar arriba de la lista; las demás acciones y el botón principal, abajo.',
+    'top': 'Todos los botones en una barra arriba de la lista.',
+    'side': 'Los botones en una columna junto a la lista. En una ventana angosta la página usa la Clásica.',
+    'minimal': 'Solo Agregar y el botón principal. Lo demás está en el menú “…” y en el menú de clic derecho de la lista.'}
 COVER_PLACE = 'Portada en la página Reproductor'
 COVER_PLACE_NOTE = ('Al centro queda encima del nombre de la canción y de los botones de reproducción; a un lado, la lista tiene más '
                     'espacio. También puedes arrastrar la portada en esa página.')

@@ -22,6 +22,10 @@ RETRY_S, RETRY_STEP_S = 5.0, 0.25       # then goes on in the background for thi
 STATUS_BAR = 'status_bar'       # Settings → App → Status bar (redesign step 4); off: messages pop up in the corner
 REOPEN_LIST = 'player_reopen_list'      # Settings → App: the Player goes on with its last list (v.8.10.0)
 COVER_LEFT, COVER_CENTRE, COVER_RIGHT = COVER_PLACES = ('left', 'centre', 'right')   # 'cover_place' in the section 'player' (v.8.15.0)
+# How a list page places its buttons (core/buttonlayout.py, v.8.16.0): the section 'button_layout' holds one per page
+BUTTON_LAYOUT = 'button_layout'
+LAYOUT_CLASSIC, LAYOUT_TOP, LAYOUT_SIDE, LAYOUT_MINIMAL = ALL_LAYOUTS = ('classic', 'top', 'side', 'minimal')
+BUTTON_LAYOUTS = {'converter': ALL_LAYOUTS}         # page -> the layouts it can have
 MEDIA_KEYS = 'player_media_keys'        # Settings → App (Windows): the keyboard's media keys work the Player (v.8.10.0)
 
 DEFAULTS = {
@@ -47,6 +51,7 @@ DEFAULTS = {
     # The Player's last list, song and place come back at the start (tools/player/reopen.py).
     REOPEN_LIST: True,
     MEDIA_KEYS: True,
+    BUTTON_LAYOUT: dict.fromkeys(BUTTON_LAYOUTS, LAYOUT_CLASSIC),
     # Self-update of the packaged app (app/update, V7.45): when GitHub was last asked (seconds since 1970; at most once
     # a day at start-up), and the newer release found then (None: none).
     'update_checked': 0,

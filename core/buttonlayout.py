@@ -1,0 +1,262 @@
+"""Button layouts of the list pages (v.8.16.0): the same buttons in one of four places, chosen per page in Settings.
+
+- Classic: Add, Remove… over the list; what to do with the results, and the main button, under it.
+- Top bar: everything in one bar over the list.
+- Side column: a column beside the page, group under group, the main button at its bottom right. Classic shows while
+  the window has no room for it.
+- Minimal: only Add and the main button; the rest are lines of a "…" menu, and of the list's right-click menu.
+
+A page makes its buttons, says which group each belongs to (``Groups``) and leaves placing them to ``ButtonLayout``.
+Buttons are moved, never made twice, so what a page does with one (switch it off, hide it, give it other words) counts
+in every layout. Buttons that only show when they are needed (Cancel) stand beside the main button in all of them.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+
+from . import texts
+from .flow import FlowRow
+from .narrow import OneLine
+from .settings import BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC, LAYOUT_MINIMAL, LAYOUT_SIDE, LAYOUT_TOP
+from .widgets import MenuButton, divider, set_icon, set_stacked, set_words
+
+PAGE_ROOM = 720             # px the page keeps beside the side column, about what it has in the smallest window; with less,
+                            # Classic shows
+COLUMN_MARGINS = (16, 8, 16, 12)
+COLUMN_GAP = 6
+
+
+@dataclass
+class Groups:
+    """A page's buttons by what they are for, each group in its order."""
+    add: list[QPushButton]                  # the first one is Minimal's "Add"
+    edit: list[QPushButton]                 # change the list: Remove, Clear
+    results: list[QPushButton]              # do something with what is there: Play, Open folder…
+    own: list[QPushButton]                  # the page's own quiet tools
+    finish: list[QPushButton]               # the last one is the main button
+    needed: list[QPushButton] = field(default_factory=list)     # those of ``finish`` that only show when needed (Cancel last)
+    short: dict[QPushButton, str] = field(default_factory=dict)     # shorter words for a narrow Top bar
+
+    @property
+    def main(self) -> QPushButton:
+        return self.finish[-1]
+
+    def all(self) -> list[QPushButton]:
+        return [*self.add, *self.edit, *self.results, *self.own, *self.finish]
+
+
+def put_away(widget: QWidget) -> bool:
+    """Did the page itself hide this widget? (``isHidden`` also says yes for one that was only just moved.)"""
+    return (widget.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide)
+            and widget.testAttribute(Qt.WidgetAttribute.WA_WState_Hidden))
+
+
+class ButtonLayout(QObject):
+    """Places the buttons of ``page``. ``top`` is the empty row over the list, ``foot`` the one in ``foot_box`` (the
+    bottom strip's layout) with ``status`` under it; ``across`` holds the page and gets the side column at its end.
+    ``margins``: what the page leaves free left and right of ``top``."""
+
+    def __init__(self, page: QWidget, settings, key: str, groups: Groups, *, across: QHBoxLayout, top: FlowRow,
+                 foot: FlowRow, foot_box: QVBoxLayout, status: QWidget, margins: int):
+        super().__init__(page)
+        self.page, self.settings, self.key, self.groups = page, settings, key, groups
+        self.top, self.foot, self.foot_box, self.status, self.margins = top, foot, foot_box, status, margins
+        self.shown: str | None = None           # the layout in use (Classic too while Side column has no room)
+        self._line: OneLine | None = None       # Top bar: words give way to icons before the bar wraps
+        self._lines: list[QFrame] = []          # the thin lines between groups
+        self._status_policy = status.sizePolicy()
+        self.drawer = QWidget(page)             # Minimal keeps the buttons of the "…" menu here, out of sight
+        self.drawer.setVisible(False)
+        self.more = MenuButton('', None, texts.MORE_BUTTONS, parent=self.drawer)
+        set_icon(self.more, 'more')
+        self.more.menu.aboutToShow.connect(self._fill_more)
+        self.column = QWidget(page)
+        self.column.setVisible(False)
+        beside = QHBoxLayout(self.column)
+        beside.setContentsMargins(0, 0, 0, 0)
+        beside.setSpacing(0)
+        line = divider()
+        line.setFixedSize(1, 16777215)
+        line.setMinimumHeight(0)
+        beside.addWidget(line)
+        self._stack = QVBoxLayout()
+        self._stack.setContentsMargins(*COLUMN_MARGINS)
+        self._stack.setSpacing(COLUMN_GAP)
+        beside.addLayout(self._stack)
+        across.addWidget(self.column)
+        page.installEventFilter(self)
+        settings.on_change(self._setting_changed)
+        self.arrange()
+        self._order_tabs()
+
+    # ----- which layout -----
+    def wanted(self) -> str:
+        """The layout chosen in Settings (Classic for one this page does not have)."""
+        saved = self.settings.section(BUTTON_LAYOUT).get(self.key)
+        return saved if saved in BUTTON_LAYOUTS[self.key] else LAYOUT_CLASSIC
+
+    def _setting_changed(self, key: str):
+        if key == BUTTON_LAYOUT:
+            try:
+                self.arrange()
+            except RuntimeError:                # the window is gone
+                pass
+
+    def eventFilter(self, watched, event):      # noqa: N802 (Qt's name)
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+            if self.wanted() == LAYOUT_SIDE:
+                self.arrange()
+        elif event.type() in (QEvent.Type.StyleChange, QEvent.Type.FontChange) and self.wanted() == LAYOUT_SIDE:
+            QTimer.singleShot(0, self, self.arrange)        # other letters: measured once every button has them
+        return False
+
+    def _has_room(self) -> bool:
+        """Room for the side column? Counted with every button, also those hidden now: the page must not jump when
+        Cancel appears."""
+        hints = [button.sizeHint() for button in self.groups.all()]
+        left, above, right, below = COLUMN_MARGINS
+        groups = len(self._column_groups())
+        width = max(hint.width() for hint in hints) + left + right + 1
+        height = (sum(hint.height() for hint in hints) + above + below + (groups - 1)
+                  + COLUMN_GAP * (len(hints) + groups - 2))
+        return self.page.width() - width >= PAGE_ROOM and self.page.height() >= height
+
+    # ----- placing -----
+    def arrange(self):
+        """Put every button where the chosen layout wants it. Does nothing when they stand there already."""
+        layout = self.wanted()
+        if layout == LAYOUT_SIDE and not self._has_room():
+            layout = LAYOUT_CLASSIC
+        if layout == self.shown:
+            return
+        self._empty()
+        self.shown = layout
+        g = self.groups
+        if layout == LAYOUT_CLASSIC:
+            self.top.fill(self._with_lines([g.add, g.edit]), g.own)
+            self.foot.fill(g.results, g.finish)
+        elif layout == LAYOUT_TOP:
+            self.top.fill(self._with_lines([g.add, g.edit, g.results]), [*g.own, *g.finish], together=g.needed[-1:])
+            folder = {button: '' for button in g.add[1:]}
+            steps = [dict.fromkeys([*g.edit, *g.own], ''), dict(g.short), dict.fromkeys(g.results, ''), folder]
+            self._line = OneLine(self.top, self.page, self.margins, [step for step in steps if step])
+        elif layout == LAYOUT_SIDE:
+            self._fill_column()
+        else:
+            beside_main = [*g.needed, g.main]
+            self.top.fill([g.add[0], self.more], [])
+            self.foot.fill([], beside_main)
+            for button in g.all():
+                if button is not g.add[0] and button not in beside_main:
+                    button.setParent(self.drawer)
+        # Minimal: the status and the main button share one line
+        minimal = layout == LAYOUT_MINIMAL
+        self.foot_box.setDirection(QBoxLayout.Direction.RightToLeft if minimal else QBoxLayout.Direction.TopToBottom)
+        self.foot_box.setStretchFactor(self.status, 1 if minimal else 0)
+        if minimal:                             # a long status wraps in the room left, the buttons keep theirs
+            policy = QSizePolicy(self._status_policy)       # (a copy: it must keep saying "higher when narrower")
+            policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+            self.status.setSizePolicy(policy)
+        else:
+            self.status.setSizePolicy(self._status_policy)
+        self.column.setVisible(layout == LAYOUT_SIDE)
+        for widget in (*g.all(), *self._lines, self.more):
+            if not put_away(widget):            # moving a widget hides it: show it now, not one frame later
+                widget.setVisible(True)
+        self.fit()                              # only now: hidden buttons count as no width
+
+    def _empty(self):
+        """Take every button out of its place; they keep their parents until they get a new one."""
+        if self._line is not None:
+            self._line.close()
+            self._line = None
+        self.top.fill([], [])
+        self.foot.fill([], [])
+        while self._stack.count():
+            self._stack.takeAt(0)
+        for line in self._lines:
+            line.setVisible(False)
+            line.deleteLater()
+        self._lines = []
+        if self.shown == LAYOUT_SIDE:
+            for button in self.groups.all():
+                set_stacked(button, False)
+        self.more.setParent(self.drawer)
+
+    def _with_lines(self, groups: list[list[QPushButton]]) -> list[QWidget]:
+        """The groups one after another with an upright line between them."""
+        row: list[QWidget] = []
+        for group in filter(None, groups):
+            if row:
+                self._lines.append(divider(vertical=True))
+                row.append(self._lines[-1])
+            row += group
+        return row
+
+    def _column_groups(self) -> list[list[QPushButton]]:
+        g = self.groups
+        return [group for group in (g.add, g.edit, g.results, g.own, g.finish) if group]
+
+    def _fill_column(self):
+        groups = self._column_groups()
+        for number, group in enumerate(groups):
+            if number == len(groups) - 1:
+                self._stack.addStretch(1)       # the main button at the bottom, where it is in Classic
+            elif number:
+                self._lines.append(divider())
+                self._stack.addWidget(self._lines[-1])
+            for button in group:
+                set_stacked(button, button is not self.groups.main)
+                self._stack.addWidget(button)
+
+    def _order_tabs(self):
+        """The Tab key goes through the buttons over the list, the page, then those under it: in every layout."""
+        g, page = self.groups, self.page
+        own = {*g.all(), self.more}
+        body, widget = [], page.nextInFocusChain()
+        while widget is not None and widget is not page:
+            if (widget not in own and page.isAncestorOf(widget) and widget.window() is page.window()
+                    and widget.focusPolicy() != Qt.FocusPolicy.NoFocus and widget.focusProxy() is None):
+                body.append(widget)
+            widget = widget.nextInFocusChain()
+        order = [g.add[0], self.more, *g.add[1:], *g.edit, *g.own, *body, *g.results, *g.finish]
+        for before, after in zip(order, order[1:]):
+            QWidget.setTabOrder(before, after)
+
+    # ----- words -----
+    def say(self, button: QPushButton, words: str):
+        """New words for a button that may stand as an icon alone right now."""
+        if self._line is not None and button in self._line.words:
+            self._line.say(button, words, self.groups.short.get(button, ''))
+        else:
+            set_words(button, words)
+
+    def fit(self):
+        """After buttons got other words, appeared or went: the Top bar looks again what has room."""
+        if self._line is not None:
+            self._line.fit()
+
+    # ----- Minimal's menus -----
+    def _fill_more(self):
+        self.more.menu.clear()
+        self.add_lines(self.more.menu)
+
+    def add_lines(self, menu: QMenu, without: tuple[QPushButton, ...] = ()):
+        """Minimal: a line in ``menu`` for each button that is not on the page (nothing in the other layouts).
+        ``without``: those the menu has already. A line does what its button does, and is off when the button is."""
+        if self.shown != LAYOUT_MINIMAL:
+            return
+        for group in self._column_groups():
+            lines = [b for b in group if b.parent() is self.drawer and b not in without and not put_away(b)]
+            if lines and not menu.isEmpty():
+                menu.addSeparator()
+            for button in lines:
+                action = QAction(button.text().replace('&', '&&'), menu)
+                action.setEnabled(button.isEnabled())
+                action.setToolTip(button.toolTip())
+                action.triggered.connect(lambda _checked=False, b=button: b.click())
+                menu.addAction(action)

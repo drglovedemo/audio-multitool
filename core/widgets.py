@@ -1567,6 +1567,11 @@ class EmptyState(EmptyHint):
             painter.end()
 
 
+def set_stacked(widget: QWidget, on: bool):
+    """A button in a column of buttons (v.8.16.0): its icon and words start at the left, in line with the others."""
+    _set_property(widget, 'stacked', on)
+
+
 def divider(vertical: bool = False, length: int = 18) -> QFrame:
     """A 1 px line: across a page (above an editor or the bottom strip), or upright between two toolbar groups."""
     line = QFrame()

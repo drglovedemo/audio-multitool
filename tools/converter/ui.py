@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFram
 from core import jobs, media, safety, theme
 from core import texts as core_texts
 from core.bus import busy_note, intake_note, play_note
+from core.buttonlayout import ButtonLayout, Groups
 from core.details import add_details_action, add_details_key, show_details, tree_item_text
 from core.errors import MultitoolError
 from core.folders import group_by_folder
@@ -32,6 +33,7 @@ from . import logic, texts
 
 COLUMN_KEYS = ['Source file', 'Audio stream', 'Status / output']      # remembered under these, whatever the language
 STATUS = 2
+PAGE_MARGIN = 28            # px left and right of the page
 
 
 class _Relay(QObject):
@@ -58,26 +60,26 @@ class ConverterTab(QWidget):
         self._refresh.timeout.connect(self._refresh_buttons)
         opts = logic.options()
 
-        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        across = QHBoxLayout(self)          # the page, and beside it the column of the "Side column" button layout
+        across.setContentsMargins(0, 0, 0, 0)
+        across.setSpacing(0)
+        page_box = QVBoxLayout()            # the page, then the bottom strip behind a line (style tile, v.8.5.0)
         page_box.setContentsMargins(0, 0, 0, 0)
         page_box.setSpacing(0)
+        across.addLayout(page_box, 1)
         layout = QVBoxLayout()
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(PAGE_MARGIN, 8, PAGE_MARGIN, 16)
         layout.setSpacing(12)
         page_box.addLayout(layout, 1)
+        # The buttons; ``ButtonLayout`` (below) puts them in ``top`` and ``actions``, or where Settings says (v.8.16.0)
         top = FlowRow(spacing=6)            # wraps on a narrow window (wider Windows text, UX-11)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
-        top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
-        top.addWidget(self.add_folder_button)
-        top.addWidget(divider(vertical=True))
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
-        top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
-        top.addWidget(self.clear_button)
-        top.add_stretch()                   # the page's own tool, quiet on the right (redesign step 6)
-        top.addWidget(button(texts.CAPABILITIES, self.show_capabilities, 'ghost', texts.CAPABILITIES_TIP, icon='info'))
+        self.capabilities_button = button(texts.CAPABILITIES, self.show_capabilities, 'ghost', texts.CAPABILITIES_TIP,
+                                          icon='info')      # the page's own tool, quiet on the right (redesign step 6)
         layout.addLayout(top)
 
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
@@ -206,35 +208,35 @@ class ConverterTab(QWidget):
         self._saved_choice = opts
 
         # The bottom strip: what to do with the results on the left, the main key on the right, the status under.
-        strip, foot = footer()
+        strip, foot = footer(PAGE_MARGIN)
         actions = FlowRow(spacing=6)        # wraps on a narrow window
         self.status = label(texts.STATUS_CHECKING, 'dim')
         self.status.setWordWrap(True)
-        actions.addWidget(button(texts.OPEN_FOLDER, self.open_results_folder, None, texts.OPEN_FOLDER_TIP,
-                                 icon='folder_open'))
+        self.open_button = button(texts.OPEN_FOLDER, self.open_results_folder, None, texts.OPEN_FOLDER_TIP,
+                                  icon='folder_open')
         self.play_button = button(texts.PLAY, lambda: self.play_outputs(True), None, texts.PLAY_TIP, icon='play')
         self.play_button.setEnabled(False)
-        actions.addWidget(self.play_button)
         self.send_button = button(texts.SEND_ALL, self.send_to_library, None, texts.SEND_TIP, icon='library')
         self.send_button.setEnabled(False)
-        actions.addWidget(self.send_button)
-        actions.add_stretch()
         self.recheck_button = button(texts.RECHECK, lambda: self.discover(refresh=True), None, texts.RECHECK_TIP,
                                      icon='refresh')
         self.recheck_button.setVisible(False)
-        actions.addWidget(self.recheck_button)
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
-        actions.addWidget(self.cancel_button)
         # "Convert next to originals" (v.8.8.0): a normal key before the main one; it always asks first
         self.beside_button = button(texts.CONVERT_BESIDE, lambda: self.start(beside=True), None,
                                     texts.CONVERT_BESIDE_TIP, icon='folder')
-        actions.addWidget(self.beside_button)
         self.start_button = button(texts.CONVERT, self.start, 'primary', texts.CONVERT_TIP, icon='converter')
-        actions.addWidget(self.start_button)
         foot.addLayout(actions)
         foot.addWidget(self.status)
         page_box.addWidget(strip)
+        self.buttons = ButtonLayout(self, ctx.settings, 'converter', Groups(
+            add=[self.add_files_button, self.add_folder_button], edit=[self.remove_button, self.clear_button],
+            results=[self.open_button, self.play_button, self.send_button], own=[self.capabilities_button],
+            finish=[self.recheck_button, self.cancel_button, self.beside_button, self.start_button],
+            needed=[self.recheck_button, self.cancel_button],
+            short={self.beside_button: texts.CONVERT_BESIDE_SHORT}),
+            across=across, top=top, foot=actions, foot_box=foot, status=self.status, margins=2 * PAGE_MARGIN)
 
         self._set_enabled()
         self.discover()
@@ -439,6 +441,7 @@ class ConverterTab(QWidget):
         count = len(self._to_convert()) if self.items else 0
         words = texts.CONVERT_SELECTED if self._selected_rows() else texts.CONVERT_COUNT
         self.start_button.setText(words.format(count=count) if count else texts.CONVERT)
+        self.buttons.fit()
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -590,15 +593,13 @@ class ConverterTab(QWidget):
     def _update_result_buttons(self):
         paths, selection = self.result_paths()
         count = texts.COUNT_SUFFIX.format(count=len(paths)) if paths else ''
-        self.send_button.setText((texts.SEND_SELECTED if selection else texts.SEND_ALL) + count)
+        self.buttons.say(self.send_button, (texts.SEND_SELECTED if selection else texts.SEND_ALL) + count)
         self.send_button.setEnabled(bool(paths))
         self.play_button.setEnabled(bool(paths))
 
     def _context_menu(self, point):
         hit = self.table.itemAt(point)
-        if hit is None:
-            return
-        shown = hit.songs() if isinstance(hit, GroupItem) else [hit]
+        shown = [] if hit is None else hit.songs() if isinstance(hit, GroupItem) else [hit]
         menu = QMenu(self)
         if any(song.payload.output for song in shown):      # only a finished song can be played
             play = QAction(texts.PLAY_MENU, menu)
@@ -608,8 +609,9 @@ class ConverterTab(QWidget):
             queue.triggered.connect(lambda: self.play_outputs(False))
             menu.addAction(queue)
             add_send_menu(menu, self.ctx.bus, 'converter', self.send_selected)
-        if not isinstance(hit, GroupItem):
+        if hit is not None and not isinstance(hit, GroupItem):
             add_details_action(menu, lambda: self.show_row_details(hit))
+        self.buttons.add_lines(menu, without=(self.play_button, self.send_button))      # "Minimal"
         if not menu.isEmpty():
             menu.exec(self.table.viewport().mapToGlobal(point))
 

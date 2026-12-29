@@ -881,6 +881,26 @@ tool that wants a standard output folder opened even while it is empty asks for 
 inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder commands (`explorer /select,` / `os.startfile`;
 `open -R` / `open`). `keep_until_closed(window)` keeps a window opened with `open()` alive when it has no parent.
 
+### `core/buttonlayout.py` (v.8.16.0): where a list page puts its buttons
+
+Settings → Button layout (`app/layout_rows.py`) offers each page of `core.settings.BUTTON_LAYOUTS` its layouts; the choice is in
+the section `button_layout` (page → `classic`, `top`, `side`, `minimal`; anything else means Classic). A page makes its buttons
+without placing them, says what each is for (`Groups`: add, edit, results, own, finish with the main button last, `needed` =
+those that show only when needed, like Cancel) and makes one `ButtonLayout`, which fills the page's rows and changes them as
+soon as the setting does.
+
+- Buttons are **moved, never made twice**: enabled, hidden and words are the page's business and count in every layout.
+  Minimal's hidden ones wait in `drawer`; a line of the "…" menu, or of the right-click menu (`add_lines`), clicks its button.
+- **Top bar:** `FlowRow.fill(..., together=[Cancel])` sends the whole right part to a second line when one is too narrow, and
+  counts Cancel while it is hidden, so nothing jumps when it shows. `OneLine` shortens words first. New words for a button go
+  through `ButtonLayout.say`, then `fit`.
+- **Side column** needs `PAGE_ROOM` px beside it and its full height; else Classic shows and the choice stays saved. Room is
+  measured on the page, never on something inside a scroll area (its scroll bar would change the answer, for ever).
+- Moving a widget hides it, so `arrange` shows it again before anything is measured; `put_away` tells "hidden by the page"
+  from "only just moved". The Tab key's order is the same in every layout.
+- A new page: add it to `BUTTON_LAYOUTS` and `LAYOUT_PAGES` (both languages). Tests:
+  `tools/converter/tests/test_button_layouts.py`.
+
 ### `core/columns.py`
 `Columns(view, names, …)` sets up every list's columns (the five tools' lists and Activity's): which are shown, their start
 widths, and who gets the spare width. v.8.10.0: `weights={column: share}` divides the spare width unevenly (`share()`, no

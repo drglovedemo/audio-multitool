@@ -280,6 +280,35 @@ def convert_done(window, temp):
     tab._say(texts.CONVERTED_INTO.format(count=5, folder='Converted') + texts.CONVERTED_FAILED.format(count=1))
 
 
+def _convert_layout(layout: str, scene=convert_done):
+    """Convert's page in one of the button layouts (Settings → Button layout, v.8.16.0)."""
+    def shown(window, temp):
+        from core.settings import BUTTON_LAYOUT
+        _converter(window, temp).ctx.settings.update_section(BUTTON_LAYOUT, converter=layout)
+        return scene(window, temp)
+    return shown
+
+
+def convert_more(window, temp):
+    """Minimal's "…" menu: the menu itself is the picture."""
+    from PySide6.QtCore import Qt
+    _convert_layout('minimal')(window, temp)
+    menu = window.tool_widgets['converter'].buttons.more.menu
+    menu.aboutToShow.emit()
+    menu.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    return menu
+
+
+def settings_layout(window, temp):
+    """Settings scrolled to Button layout."""
+    window.show_tool('settings')
+    page = window.settings_page
+    bar = page.scroll.verticalScrollBar()
+    until = time.monotonic() + 1.5                  # the page grows while its programs are looked up
+    wait(lambda: time.monotonic() > until)
+    bar.setValue(bar.maximum())                     # it is the last group but one
+
+
 def convert_capabilities(window, temp):
     """What this computer's FFmpeg can write and read."""
     from PySide6.QtCore import Qt
@@ -510,6 +539,15 @@ SCENES = {
     'library-find': library_find,
     'convert-running': convert_running,
     'convert-done': convert_done,
+    'convert-top': _convert_layout('top'),
+    'convert-top-running': _convert_layout('top', convert_running),
+    'convert-side': _convert_layout('side'),
+    'convert-side-running': _convert_layout('side', convert_running),
+    'convert-minimal': _convert_layout('minimal'),
+    'convert-minimal-running': _convert_layout('minimal', convert_running),
+    'convert-minimal-more': convert_more,
+    'settings-layout': settings_layout,
+    'convert-classic': _convert_layout('classic'),
     'convert-capabilities': convert_capabilities,
     'bpm-key-results': bpm_key,
     'bpm-from-tags': bpm_from_tags,

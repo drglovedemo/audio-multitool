@@ -20,6 +20,8 @@ class FlowRow(QLayout):
         super().__init__(parent)
         self._items: list = []
         self._align = align
+        self.together = False                           # the right part wraps as one (``fill``)
+        self._keep: list = []                           # ... counting these also while they are hidden
         self._right_from: int | None = None             # items from this one on sit against the right edge
         self._heights: dict[int, int] = {}              # width -> height, until the row changes
         self.setSpacing(spacing)
@@ -39,6 +41,22 @@ class FlowRow(QLayout):
         before against the left; when a line is too narrow they wrap like the rest."""
         self._right_from = len(self._items)
         self._heights.clear()
+
+    def fill(self, left: list, right: list, together: list | None = None):
+        """Only these widgets from now on: ``left`` from the left, ``right`` against the right edge (v.8.16.0). What
+        was in the row before keeps its parent; the caller puts it elsewhere.
+        ``together`` (a list, also an empty one): when one line is too narrow, everything on the right goes to the second
+        line. The widgets in the list count while they are hidden too, so nothing jumps when they show."""
+        self._items.clear()
+        self.together, self._keep = together is not None, together or []
+        self._right_from = None
+        for widget in left:
+            self.addWidget(widget)
+        if right:
+            self.add_stretch()
+        for widget in right:
+            self.addWidget(widget)
+        self.invalidate()
 
     def count(self):
         return len(self._items)
@@ -82,6 +100,21 @@ class FlowRow(QLayout):
         super().setContentsMargins(*margins)
         self._heights.clear()
 
+    def _width(self, items: list) -> int:
+        widths = [i.sizeHint().width() for i in items if not i.isEmpty()]
+        widths += [i.widget().sizeHint().width() for i in items if i.isEmpty() and i.widget() in self._keep]
+        return sum(widths) + self.spacing() * max(0, len(widths) - 1)
+
+    def one_line_width(self) -> int:
+        """What the row needs to stay on one line."""
+        margins = self.contentsMargins()
+        return self._width(self._items) + margins.left() + margins.right()
+
+    def two_lines_width(self) -> int:
+        """... and with the right part on a line of its own."""
+        margins, at = self.contentsMargins(), self._right_from or 0
+        return max(self._width(self._items[:at]), self._width(self._items[at:])) + margins.left() + margins.right()
+
     def sizeHint(self):
         """Everything on one line (what the row would like)."""
         visible = [i for i in self._items if not i.isEmpty()]
@@ -105,9 +138,11 @@ class FlowRow(QLayout):
         area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
         hints = {id(i): i.sizeHint() for i in self._items if not i.isEmpty()}     # each button asked once
         lines, line, used = [], [], 0
+        split = self._items[self._right_from:] if self.together and self.one_line_width() > rect.width() else []
+        first_right = next((i for i in split if not i.isEmpty()), None)
         for item in (i for i in self._items if not i.isEmpty()):
             width = hints[id(item)].width()
-            if line and used + self.spacing() + width > area.width():
+            if line and (item is first_right or used + self.spacing() + width > area.width()):
                 lines.append(line)
                 line, used = [], 0
             used += (self.spacing() if line else 0) + width

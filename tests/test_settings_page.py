@@ -39,7 +39,7 @@ def press(qtbot, window, keys):
 
 def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
     page = window.settings_page
-    assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Advanced']
+    assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Button layout', 'Advanced']
     assert [group.heading.text() for group in page.findChildren(SettingGroup)] == list(page.groups)
     assert page.findChildren(QGroupBox) == [] and page.findChildren(QCheckBox) == []
     for switch in (page.status_bar, page.animations, page.close_to_tray, page.start_with_windows, page.test_online,
@@ -209,3 +209,18 @@ def test_with_animations_the_fold_slides_and_the_pop_up_rises_and_fades(qtbot, w
     assert fading is not None and popup.isVisible()
     finish(fading)
     assert popup.isHidden() and popup.graphicsEffect() is None
+
+
+def test_a_button_layout_per_page(window):
+    """v.8.16.0: chosen in Settings, used by the page at once; the note under it says what it does."""
+    from app import texts
+    from core.settings import BUTTON_LAYOUT
+    rows, convert = window.settings_page.layout_rows, window.tool_widgets['converter']
+    box = rows.boxes['converter']
+    assert box.currentData() == 'classic'
+    for layout in ('top', 'minimal', 'classic'):
+        box.setCurrentIndex(box.findData(layout))
+        assert convert.buttons.shown == layout == window.ctx.settings.section(BUTTON_LAYOUT)['converter']
+        assert rows.rows['converter'].note_labels[0].text() == texts.LAYOUT_NOTES[layout]
+    window.ctx.settings.update_section(BUTTON_LAYOUT, converter='top')          # changed elsewhere: shown here
+    assert box.currentData() == 'top'

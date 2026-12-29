@@ -399,6 +399,8 @@ QPushButton[role="icon"] {{ padding: 4px 6px; }}
 QPushButton[role="ghost"]:hover, QPushButton[role="icon"]:hover {{ background: {p['hover']}; color: {p['text']}; }}
 QPushButton[role="ghost"]:pressed, QPushButton[role="icon"]:pressed {{ background: {p['pressed']}; }}
 QPushButton[role="ghost"]:checked {{ background: {p['pressed']}; color: {p['text']}; }}
+/* a button in a column of buttons (core/buttonlayout.py): icons and words in line */
+QPushButton[stacked="true"] {{ text-align: left; }}
 /* a button inside a list's row: low enough for the 24 px rows of some skins */
 QPushButton[role="ghost"][cell="true"] {{ min-height: 14px; padding-top: 2px; padding-bottom: 2px; }}
 /* number box buttons (core/stepper.py): round, 28 px, a normal button's colours */

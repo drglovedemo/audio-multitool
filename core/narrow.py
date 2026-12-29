@@ -15,13 +15,15 @@ class OneLine(QObject):
     """Keeps ``row`` on one line of ``inside`` (the widget whose width counts, less ``margins``).
 
     ``steps``: what gives way, first to last; every step is {button: its short words, or '' for the icon alone}. The
-    buttons of a step change together, so a group never looks half and half."""
+    buttons of a step change together, so a group never looks half and half. In a row whose right part
+    goes to a second line as one (``FlowRow.fill``), that comes last: then both lines say as much as they have room for."""
 
     def __init__(self, row: FlowRow, inside: QWidget, margins: int, steps: list[dict[QPushButton, str]]):
         super().__init__(inside)
         self.row, self.inside, self.margins, self.steps = row, inside, margins, steps
         self.words = {button: button.text() for step in steps for button in step}
         self.tips = {button: button.toolTip() for button in self.words}
+        self.names = {button: button.accessibleName() for button in self.words}
         self._fitted = None             # what the last look was for: most calls change nothing
         for button, words in self.words.items():
             button.setAccessibleName(words)
@@ -44,6 +46,15 @@ class OneLine(QObject):
                 step[button] = short
         button.setAccessibleName(words)
 
+    def close(self):
+        """The row is given up (another button layout, v.8.16.0): every button has its full words and own tooltip again."""
+        self.inside.removeEventFilter(self)
+        for button, words in self.words.items():
+            set_words(button, words)
+            button.setToolTip(self.tips[button])
+            button.setAccessibleName(self.names[button])
+        self.deleteLater()
+
     def fit(self):
         """As many full words as there is room for (all of them while the page is not shown: its size means nothing)."""
         room = self.inside.width() - self.margins if self.inside.isVisible() else 1 << 20
@@ -54,15 +65,22 @@ class OneLine(QObject):
         if now == self._fitted:
             return
         self._fitted = now
-        for given in range(len(self.steps) + 1):        # how many steps give way
-            shown = dict(self.words)
-            for step in self.steps[:given]:
-                shown.update(step)
-            for button, words in shown.items():
-                if button.text() != words:
-                    set_words(button, words)
-            self.row.invalidate()
-            if self.row.sizeHint().width() <= room:
+        if getattr(self.row, 'together', False):        # (some rows are a plain QHBoxLayout)
+            widths = (self.row.one_line_width, self.row.two_lines_width)
+        else:
+            widths = (lambda: self.row.sizeHint().width(),)
+        for width in widths:
+            for given in range(len(self.steps) + 1):        # how many steps give way
+                shown = dict(self.words)
+                for step in self.steps[:given]:
+                    shown.update(step)
+                for button, words in shown.items():
+                    if button.text() != words:
+                        set_words(button, words)
+                self.row.invalidate()
+                if fits := width() <= room:
+                    break
+            if fits:
                 break
         for button, words in shown.items():
             full = self.words[button]

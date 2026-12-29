@@ -113,6 +113,14 @@ STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’
                    'corner; Activity opens with {keys}')
 SKIN = 'Skin'
 SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
+GROUP_LAYOUT = 'Button layout'
+LAYOUT_PAGES = {'converter': 'Convert'}
+LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'side': 'Side column', 'minimal': 'Minimal'}
+LAYOUT_NOTES = {
+    'classic': 'Add buttons over the list, the other actions and the main button under it.',
+    'top': 'Every button in one bar over the list.',
+    'side': 'The buttons in a column beside the list. In a narrow window the page shows Classic.',
+    'minimal': 'Only Add and the main button. The rest is in the “…” menu and in the list’s right-click menu.'}
 COVER_PLACE = 'Cover on the Player page'
 COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the play buttons; at a side the song list gets more room. '
                     'You can also drag the cover there.')

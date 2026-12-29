@@ -200,7 +200,8 @@ def test_the_saved_language_is_used_at_the_next_start(qtbot, qapp, isolated_sett
         assert win.page_title.text() == 'Configuración'
         page = win.settings_page
         assert [group.heading.text() for group in page.groups.values()] == \
-            ['Archivos', 'Programas', 'Descargas', 'Aplicación', 'Avanzado']
+            ['Archivos', 'Programas', 'Descargas', 'Aplicación', 'Distribución de los botones',
+             'Avanzado']
         assert page.language.currentData() == language.SPANISH and page.language_restart.isHidden()
     finally:
         if translator is not None:
