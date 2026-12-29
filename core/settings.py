@@ -21,6 +21,7 @@ SAVE_TRIES, SAVE_STEP_S = 3, 0.02       # a save tries this often at once (it ru
 RETRY_S, RETRY_STEP_S = 5.0, 0.25       # then goes on in the background for this long
 STATUS_BAR = 'status_bar'       # Settings → App → Status bar (redesign step 4); off: messages pop up in the corner
 REOPEN_LIST = 'player_reopen_list'      # Settings → App: the Player goes on with its last list (v.8.10.0)
+COVER_LEFT, COVER_CENTRE, COVER_RIGHT = COVER_PLACES = ('left', 'centre', 'right')   # 'cover_place' in the section 'player' (v.8.15.0)
 MEDIA_KEYS = 'player_media_keys'        # Settings → App (Windows): the keyboard's media keys work the Player (v.8.10.0)
 
 DEFAULTS = {

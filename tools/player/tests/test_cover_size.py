@@ -1,4 +1,4 @@
-"""The page's cover: dragged bigger or smaller by its corner, the list gives or takes the room (v.8.14.0)."""
+"""The page's cover: its size (dragged by its corner, the list gives or takes the room, v.8.14.0) and its place (v.8.15.0)."""
 from __future__ import annotations
 
 import pytest
@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
+from core.narrow import OneLine
 from tools.player import coversize, logic
 from tools.player.tests.test_ui import fill, make_tab     # noqa: F401 (a fixture)
 
@@ -15,6 +16,8 @@ LEFT, NONE = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
 
 @pytest.fixture
 def tab(qtbot, make_tab):                           # noqa: F811
+    """The cover on the left: there its usual size costs the list nothing."""
+    logic.save_options(cover_place='left')
     page = make_tab()
     page.resize(1300, 900)
     page.show()
@@ -85,7 +88,7 @@ def test_a_small_window_borrows_the_room_and_gives_it_back(qtbot, tab):
 
 
 def test_the_songs_name_keeps_its_room_in_a_narrow_window(tab):
-    tab.resize(694, 504)
+    tab.resize(560, 504)
     settle()
     assert tab.scroll.horizontalScrollBar().maximum() == 0
     # how wide the buttons beside it are depends on the computer's letters
@@ -117,3 +120,142 @@ def test_the_corner_takes_double_clicks_also_where_every_click_arrives_twice(tab
     grip.show()
     assert _KeyGuard._takes_double(handle, grip.mapTo(tab, QPoint(5, 5)))
     assert not _KeyGuard._takes_double(handle, tab.play_button.mapTo(tab, QPoint(5, 5)))
+
+
+# ----- its place (v.8.15.0) -----
+
+def spots(tab):
+    """(left edge, middle, right edge, top, bottom) in the page."""
+    def of(widget):
+        at = widget.mapTo(tab, QPoint(0, 0))
+        return at.x(), at.x() + widget.width() / 2, at.x() + widget.width(), at.y(), at.y() + widget.height()
+    return {name: of(getattr(tab, name)) for name in
+            ('cover', 'now_words', 'play_button', 'volume_slider', 'table', 'shuffle_button', 'repeat_button')}
+
+
+def slide(tab, dx, release=True):
+    """Drag the cover itself sideways."""
+    cover = tab.cover
+    start = cover.mapToGlobal(QPoint(30, 30))
+    def send(kind, at, buttons=LEFT):
+        QApplication.sendEvent(cover, QMouseEvent(kind, QPointF(cover.mapFromGlobal(at)), QPointF(at),
+                                                  LEFT if kind != QEvent.Type.MouseMove else Qt.MouseButton.NoButton, buttons, NONE))
+    send(QEvent.Type.MouseButtonPress, start)
+    for part in (0.25, 0.5, 0.75, 1.0):
+        send(QEvent.Type.MouseMove, start + QPoint(round(dx * part), 0))
+        settle()
+    if release:
+        send(QEvent.Type.MouseButtonRelease, start + QPoint(dx, 0), Qt.MouseButton.NoButton)
+        settle()
+
+
+def check_place(tab, place):
+    at = spots(tab)
+    assert tab.cover_size.place == place
+    assert abs(at['play_button'][1] - at['table'][1]) <= 2                  # the play buttons: always in the middle
+    if place == 'centre':
+        assert abs(at['cover'][1] - at['table'][1]) <= 1
+        assert at['cover'][4] < at['now_words'][3] and at['now_words'][4] < at['play_button'][3]      # under each other
+        assert abs(at['now_words'][1] - at['table'][1]) <= 1 and tab.title_label.alignment() & Qt.AlignmentFlag.AlignHCenter
+    elif place == 'left':
+        assert at['cover'][0] == at['table'][0] and at['cover'][2] < at['now_words'][0] + 17
+        assert at['volume_slider'][0] > at['repeat_button'][2]
+        assert at['cover'][4] == at['play_button'][4]                       # as high as the name and the keys together
+    else:
+        assert abs(at['cover'][2] - at['table'][2]) <= 1 and tab.title_label.alignment() & Qt.AlignmentFlag.AlignRight
+        assert at['volume_slider'][2] < at['shuffle_button'][0] and at['cover'][0] > at['repeat_button'][2]
+
+
+def test_a_new_player_has_the_cover_in_the_middle_above_the_name_and_the_keys(qtbot, make_tab):     # noqa: F811
+    page = make_tab()
+    page.resize(1300, 900)
+    page.show()
+    fill(page, 'a.mp3')
+    settle()
+    check_place(page, 'centre')
+    assert page.cover.width() == logic.COVER_SIZE
+
+
+def test_dragging_the_cover_snaps_it_left_centre_and_right(qtbot, tab):
+    check_place(tab, 'left')
+    slide(tab, 60)                                  # not half-way to the middle: it stays
+    check_place(tab, 'left')
+    slide(tab, 500)
+    check_place(tab, 'centre')
+    slide(tab, 500)
+    check_place(tab, 'right')
+    assert logic.options()['cover_place'] == 'right'                        # remembered
+    slide(tab, -1100)
+    check_place(tab, 'left')
+
+
+def test_settings_moves_it_too_and_the_corner_works_everywhere(qtbot, tab):
+    for place, dx in (('centre', 50), ('right', -100)):
+        tab.ctx.settings.update_section('player', cover_place=place)        # what Settings does
+        settle()
+        check_place(tab, place)
+        side = tab.cover.width()
+        drag(qtbot, tab, dx, 0)
+        assert tab.cover.width() == side + 100
+        check_place(tab, place)
+        drag(qtbot, tab, 0, -100)
+
+
+def test_a_low_window_shows_a_centred_cover_on_the_left_meanwhile(qtbot, tab):
+    tab.ctx.settings.update_section('player', cover_place='centre')
+    settle()
+    tab.resize(1000, 480)
+    settle()
+    check_place(tab, 'left')
+    assert logic.options()['cover_place'] == 'centre'
+    tab.resize(1300, 900)
+    settle()
+    check_place(tab, 'centre')
+
+
+@pytest.mark.parametrize('bad', ['top', None, 3, ['left']])
+def test_a_damaged_saved_place_is_put_right(isolated_settings, bad):
+    logic.save_options(cover_place=bad)
+    assert logic.options()['cover_place'] == 'centre'
+
+
+def test_the_page_buttons_drop_their_words_before_the_add_buttons_wrap(qtbot, tab):
+    buttons = tab.edit_button, tab.view_button, tab.mini_button
+    tab.resize(1600, 900)
+    settle()
+    assert all(b.text() for b in buttons)
+    height = tab.add_row.height()
+    tab.resize(tab.bar_words.row.sizeHint().width() + tab.bar_words.margins - 10, 900)      # just too narrow for the words
+    settle()
+    assert not any(b.text() for b in buttons) and tab.add_row.height() == height
+    assert all(b.accessibleName() and b.accessibleName() in b.toolTip() for b in buttons)      # still named
+
+
+@pytest.mark.parametrize('place', ['centre', 'left'])
+def test_the_scroll_bar_and_the_buttons_words_never_take_turns_for_ever(qtbot, make_tab, monkeypatch, place):     # noqa: F811
+    """GitHub's Mac run (v.8.15.0): at widths where the words fitted only without the scroll bar, the bar took the words
+    away, the page then fitted, the bar went, the words came back, and so on until the stack was full."""
+    fits = []
+    for kind in (OneLine, coversize.CoverSize):
+        def fit(self, real=kind.fit):
+            fits.append(kind)
+            if len(fits) < 300:                     # the old fault ends as a failed test, not as a crash
+                real(self)
+        monkeypatch.setattr(kind, 'fit', fit)
+    logic.save_options(cover_place=place)
+    page = make_tab()
+    page.show()
+    page.resize(1600, 900)
+    settle()
+    words = page.bar_words.row.sizeHint().width() + 56      # the page's margins
+    for width in range(words - 4, words + 24, 4):
+        for spare in range(-40, 150, 24):
+            page.resize(width, 900)
+            settle()
+            fits.clear()
+            page.resize(width, page.scroll.widget().heightForWidth(width) + spare)
+            settle()
+            for _ in range(2):                              # the equalizer's sliders open, then close
+                page.eq_panel.toggle_button.click()
+                settle()
+            assert len(fits) < 100, (width, spare)

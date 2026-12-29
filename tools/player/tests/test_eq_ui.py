@@ -446,12 +446,12 @@ def test_the_page_only_scrolls_when_its_parts_do_not_fit_at_their_smallest(qtbot
     assert tab.scroll.verticalScrollBar().maximum() == 0 and tab.table.height() >= ui.LIST_LOW_HEIGHT
 
 
-def test_edit_tags_big_view_and_mini_player_are_quiet_and_level_with_the_title(tab):
-    """Redesign step 2: the three buttons sit on the song title's line, at the top of the now-playing row."""
-    title = tab.title_label.mapTo(tab, QPoint(0, 0)).y()
+def test_edit_tags_big_view_and_mini_player_are_quiet_and_level_with_the_add_buttons(tab):
+    """v.8.15.0: the three buttons sit at the right end of the add row (before, on the song title's line)."""
+    row = tab.add_files_button.mapTo(tab, QPoint(0, 0)).y()
     for widget in (tab.edit_button, tab.view_button, tab.mini_button):
         assert widget.property('role') == 'ghost'
-        assert abs(widget.mapTo(tab, QPoint(0, 0)).y() - title) <= 8, widget.text()
+        assert abs(widget.mapTo(tab, QPoint(0, 0)).y() - row) <= 8, widget.accessibleName()
 
 
 @pytest.fixture

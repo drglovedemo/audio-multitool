@@ -35,7 +35,7 @@ from . import logic, recovery, rename, texts
 from .export_ui import ExportChoice, ExportDialog
 from .find import FindBar, found
 from .history import History
-from .narrow import OneLine
+from core.narrow import OneLine
 from .recovery import RecoveryFile, entry_of
 from .pictures import has_picture, picture_in
 from .rename_ui import RenameDialog

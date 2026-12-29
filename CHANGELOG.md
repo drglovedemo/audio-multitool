@@ -12,6 +12,15 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.15.0 — 28 December 2026
+
+- **The Player's cover stands in the middle,** with the song's name above the play buttons, all in one line down the page.
+- **New: put the cover where you like it.** Drag it sideways and it snaps to the left, the middle or the right. The same
+  choice is in Settings → App → Cover on the Player page. At a side the song list has room for about three more songs.
+- When the window is too low for a cover in the middle, it goes to the left until there is room again.
+- **Edit tags, Big view and Mini player** moved up beside the add buttons. In a narrow window they show only their icons;
+  Remove, Clear and Add folder follow when there is still too little room.
+
 ## v.8.14.1 — 28 December 2026
 
 - **The mini player opens smoothly:** it fades in while it rises to its place, instead of popping up. (Not with animations

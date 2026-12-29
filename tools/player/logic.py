@@ -89,6 +89,7 @@ COVER_SIZE, COVER_LEAST = 140, 96       # px: the page's cover, as high as the s
 
 DEFAULTS = {'volume': 80, 'shuffle': False, 'repeat': REPEAT_OFF, 'big_view': False,       # volume in percent
             'mini_pos': None,               # where the mini player was: [x, y] (V7.55)
+            'cover_place': settings.COVER_CENTRE,     # the page's cover: left, centre or right (v.8.15.0)
             'cover_size': COVER_SIZE}      # px: the page's cover, dragged by its corner (v.8.14.0)
 
 
@@ -99,6 +100,8 @@ def options() -> dict:
     return {'volume': int(max(0, min(100, volume))), 'shuffle': saved['shuffle'] is True,
             'repeat': saved['repeat'] if saved['repeat'] in REPEAT_MODES else REPEAT_OFF,
             'big_view': saved['big_view'] is True, 'mini_pos': _point(saved['mini_pos']),
+            'cover_place': (saved['cover_place'] if saved['cover_place'] in settings.COVER_PLACES
+                            else settings.COVER_CENTRE),
             'cover_size': _cover_side(saved['cover_size'])}
 
 

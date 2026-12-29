@@ -118,3 +118,15 @@ def test_questions_use_a_lucide_sign_instead_of_the_systems(qtbot):
     parts.box_icon(box, 'refresh')
     assert box.icon() == QMessageBox.Icon.NoIcon and not box.iconPixmap().isNull()
     assert 'vfd_alert' in theme.PALETTE
+
+
+def test_settings_and_the_player_agree_on_the_covers_place(qtbot, window):     # v.8.15.0
+    window.show_tool('player')
+    sizes, choice = window.tool_widgets['player'].cover_size, window.settings_page.cover_place
+    assert choice.currentData() == sizes.wanted_place == 'centre'
+    for place in ('right', 'left', 'centre'):
+        choice.setCurrentIndex(choice.findData(place))
+        assert sizes.wanted_place == place
+    sizes.choose_place('right')                             # dragged there
+    sizes.save()
+    assert choice.currentData() == 'right'

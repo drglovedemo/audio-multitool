@@ -26,6 +26,7 @@ PLAY_WIDTH = 44             # px: the black play key (tile: .tk.play)
 KEY_GAP = 6                 # px between the transport keys
 ROW_GAP = 12                # px between the page's rows
 COVER_GAP = 16              # px between the cover and what is beside it
+SCROLL_BAR = 16             # px kept free for the page's scroll bar when deciding what fits (the widest skin's is 14)
 ICON = 18                   # px: the transport icons
 INLINE_HEIGHT = 20          # px: a small button in the status line (Undo): its words' 18 px and the outline
 

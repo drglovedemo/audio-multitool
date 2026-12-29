@@ -145,7 +145,9 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 
 **Direction for the Player page (same palette and roles as the rest of the app, no new colours):**
 - **Now playing** at the top: cover (140 px, resizable by its corner since v.8.14.0, square, no shadow), title in bold, artist and
-  album in dim text, **Edit tags** as a ghost button. No blurred art background.
+  album in dim text. v.8.15.0: all in the middle, straight above the play buttons; the cover can also go left or right (dragged,
+  or in Settings), with the title beside it. **Edit tags**, Big view and Mini player are ghost buttons at the right of the add
+  row. No blurred art background.
 - **Transport row** under it: previous, play/pause, next. Play/pause is the only teal-filled
   button on the page. Shuffle and repeat are line icons that turn teal when on. Volume is a short
   slider at the right end.
