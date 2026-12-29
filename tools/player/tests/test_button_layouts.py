@@ -296,3 +296,15 @@ def test_a_skin_with_wider_letters_keeps_everything(qtbot, tab, layout):
 def test_an_unknown_layout_means_classic(tab, bad):
     choose(tab, bad)
     assert tab.layouts.shown == 'classic'
+
+
+@pytest.mark.parametrize('layout', ['classic', 'top', 'bottom', 'side', 'minimal'])
+def test_no_part_of_the_page_is_without_a_parent(make_tab, qapp, layout):    # noqa: F811
+    """Python would delete such a part at any moment, also while Qt goes through all widgets: a crash (docs/lessons.md)."""
+    known = qapp.allWidgets()                   # (kept: a freed one's id could come again)
+    before = set(map(id, known))
+    tab = make_tab()
+    tab.layouts.shown = layout
+    tab.layouts.put(tab.cover_size.place or 'centre')
+    loose = [w for w in qapp.allWidgets() if id(w) not in before and w.parentWidget() is None and w is not tab]
+    assert not loose

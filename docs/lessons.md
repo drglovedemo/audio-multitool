@@ -51,6 +51,11 @@
   second time, mid-destruction: a segmentation fault, seen once on GitHub's Mac (looked random), reproduced every time
   on Windows with a small script. Use `single.weakly(method)` (a weak reference) for handlers on objects the receiver
   owns, and test such crashes in a separate process so a returning bug fails one test, not the whole run.
+- **Every widget gets a parent at once, also one that is not shown yet** (v.8.21.0). A widget only Python knows is deleted whenever
+  Python's memory clean-up comes by. If that happens while Qt walks through all widgets (a new style sheet), Qt goes on with the
+  deleted one: a segmentation fault, seen once on GitHub's Mac. The Player's side line had no parent in four of its five layouts since
+  v.8.17.0. A small script crashes every time with such a widget and never with a parent. The app has one Player page for as long as it
+  runs, so there it could not happen; `test_no_part_of_the_page_is_without_a_parent` looks after it.
 - **Never delete a `Job` (or its window) while its thread may still send signals** (v.8.9.0). `Job.state` becomes Done a moment
   before `changed` and `finished` are emitted. A script that deletes the job manager at once crashes every time; waiting for
   the thread first never does. `conftest.py` now waits for these threads before the windows go. The app itself has the
