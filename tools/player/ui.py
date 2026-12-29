@@ -16,8 +16,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QScrollArea,
-                               QSlider, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMenu,
+                               QScrollArea, QSlider, QVBoxLayout, QWidget)
 
 from core import icons, media, motion, playlist, startlog, system, tags, theme
 from core import texts as core_texts
@@ -35,6 +35,7 @@ from . import mini_texts as T
 from core.columns import Columns
 
 from .compact import SKIP_SECONDS, SeekSlider, VolumeSlider, icon
+from .coversize import CoverSize
 from .covers import Thumbs, decode_cover
 from .eq_ui import EqPanel, name_dialog
 from .find import KEYS as FIND_KEYS, FindBox
@@ -47,7 +48,6 @@ from .sleep import SleepTimer
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
 RESTART_AFTER = 3.0                 # Previous restarts the song when it has played longer than this
-COVER_SIZE = 96
 LONG_STATUS = 80                    # characters: a longer message is also in the status line's tooltip
 BIG_LOAD = 500                      # songs added at once from which Python stops re-checking them (see _show_added)
 MANY_ROWS = 200                     # removing more songs than this at once redraws the list (faster than one by one)
@@ -112,6 +112,7 @@ class PlayerTab(QWidget):
         self.audio = None                   # AudioOutput, created by warm_up or on the first Play
         self.mini = None                    # the mini player, built the first time it is opened (V7.55)
         self.state = 'stopped'
+        self._wanted: str | None = None     # 'playing' or 'paused': what was asked for, until the engine is there
         self._failures = 0                  # songs in a row that could not be played
         self._ahead = None                  # the song the engine was told follows this one without a gap
         self._ahead_token = 0               # its number: one more each time the engine is told
@@ -152,7 +153,7 @@ class PlayerTab(QWidget):
         outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
-        layout.setSpacing(12)
+        layout.setSpacing(look.ROW_GAP)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
         top = FlowRow(self.add_row, spacing=6)
@@ -174,12 +175,21 @@ class PlayerTab(QWidget):
         top.add_stretch()
         layout.addWidget(self.add_row)
 
-        # now playing
+        # now playing: the cover on the left, as high as the song's row and the transport row together (v.8.14.0). The
+        # transport row lies across the whole width, so its buttons stay in the middle of the page
+        head = QGridLayout()
+        head.setHorizontalSpacing(0)                # the gap beside the cover goes with it (see _apply_view)
+        head.setVerticalSpacing(look.ROW_GAP)
+        head.setColumnStretch(1, 1)
+        head.setRowStretch(0, 1)
+        layout.addLayout(head)
+        song = self._song_box = QVBoxLayout()       # the song's row, or the big view under its buttons
+        song.setSpacing(look.ROW_GAP)
+        head.addLayout(song, 0, 1)
         now = QHBoxLayout()
         now.setSpacing(16)
         self.cover = CoverView(blank=look.page_colours)    # scaled from the full-size picture, cross-fades (V5.2)
-        self.cover.setFixedSize(COVER_SIZE, COVER_SIZE)
-        now.addWidget(self.cover)
+        head.addWidget(self.cover, 0, 0, 2, 1, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.now_words = QWidget()                  # the small cover and these words give way to the big view
         words = QVBoxLayout(self.now_words)
         words.setContentsMargins(0, 0, 0, 0)
@@ -194,7 +204,7 @@ class PlayerTab(QWidget):
         words.addStretch()
         now.addWidget(self.now_words, 1)
         now.addStretch()                            # takes the room when the words are hidden (big view)
-        acts = QHBoxLayout()                        # three quiet buttons, close together
+        acts = self.acts_row = QHBoxLayout()        # three quiet buttons, close together
         acts.setSpacing(4)
         now.addLayout(acts)
         now.setAlignment(acts, Qt.AlignmentFlag.AlignTop)
@@ -209,7 +219,7 @@ class PlayerTab(QWidget):
         self.mini_button.setAccessibleName(mini_texts.OPEN)
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player, what=mini_texts.OPEN)
         acts.addWidget(self.mini_button)
-        layout.addLayout(now)
+        song.addLayout(now)
 
         # the big view: the cover as large as the room allows, then title, artist and album on lines of their own
         self.big_panel = QWidget()
@@ -225,12 +235,12 @@ class PlayerTab(QWidget):
         for widget in (self.big_title, self.big_artist, self.big_album):
             big.addWidget(widget)
         self.big_panel.setVisible(False)
-        layout.addWidget(self.big_panel, 1)
+        song.addWidget(self.big_panel, 1)
         self._cover_image = QImage()            # the full-size cover of the song playing (both views scale from it)
 
         # transport
         transport = QHBoxLayout()
-        transport.setSpacing(6)
+        transport.setSpacing(look.KEY_GAP)
         self.shuffle_button = self._icon_button('shuffle', texts.SHUFFLE, self.toggle_shuffle)
         self.previous_button = self._icon_button('previous', T.PREVIOUS, self.previous)
         self.play_button = button('', self.toggle_play, 'primary')     # the black key (tile: .tk.play)
@@ -272,7 +282,8 @@ class PlayerTab(QWidget):
         add_shortcut(self, MUTE_KEYS, self.toggle_mute, what=f'{texts.MUTE} / {texts.UNMUTE}')
         volume.addWidget(self.mute_button)
         volume.addWidget(self.volume_slider)
-        layout.addLayout(transport)
+        head.addLayout(transport, 1, 0, 1, 2)
+        self.cover.raise_()                     # over the transport row's empty left part: its corner can be dragged
 
         # seek bar
         seek = QHBoxLayout()
@@ -362,6 +373,7 @@ class PlayerTab(QWidget):
         self.queue.set_repeat(saved['repeat'])
         self.big_view = saved['big_view']
         self._show_now_playing(None)
+        self.cover_size = CoverSize(self, content)
         self._apply_view()                          # never animate at start-up
 
     # ----- small builders -----
@@ -983,6 +995,7 @@ class PlayerTab(QWidget):
         if track is None:
             return
         self._held = None
+        self._wanted = 'playing' if self.state != 'playing' else None
         audio = self._ensure_output()
         audio.preload_eq()                      # from the first Play on, so switching the EQ on later never waits
         audio.play(track.path, start)
@@ -994,7 +1007,7 @@ class PlayerTab(QWidget):
         (v.8.10.0). The sound output stays closed, so headphones are not woken by a list that only came back."""
         track = self.queue.current
         self._held = self._inside(track, position)
-        self._asked = None
+        self._asked = self._wanted = None
         self.state = 'paused'
         self.levels.set_playing(False)
         self._show_now_playing(track)
@@ -1030,6 +1043,12 @@ class PlayerTab(QWidget):
             self._ahead_token += 1
             self.audio.set_next(track.path if track is not None else None, self._ahead_token)
 
+    @property
+    def is_playing(self) -> bool:
+        """Playing (or about to), counting a press of Play/Pause the engine has not answered yet: its answer comes a
+        moment later, and a quick second press must turn the first one round, not repeat it (v.8.14.0)."""
+        return (self._wanted or self.state) in ('playing', 'connecting')
+
     def toggle_play(self):
         if not len(self.queue):
             self._say(texts.NO_SONGS)
@@ -1037,10 +1056,14 @@ class PlayerTab(QWidget):
         if self._held is not None:
             self._failures = 0
             self._start(self._held)
-        elif self.state in ('playing', 'connecting'):     # connecting: the pause lands as soon as the output is open
-            self.audio.pause()
-        elif self.state == 'paused':
-            self.audio.resume()
+        elif self.state != 'stopped' or self._wanted:
+            if self.is_playing:                 # connecting: the pause lands as soon as the output is open
+                self._wanted = 'paused'
+                self.audio.pause()
+            else:
+                self._wanted = 'playing'
+                self.audio.resume()
+            self._update_buttons()              # the button answers at once
         elif self.queue.resume() is not None:
             self._failures = 0
             self._start()
@@ -1094,7 +1117,7 @@ class PlayerTab(QWidget):
 
     def _stop(self):
         self._ahead, self._stale_token = None, self._ahead_token
-        self._asked = None
+        self._asked = self._wanted = None
         if self._held is not None:              # the engine never had this song: it has no news to send
             self._held, self.state = None, 'stopped'
         elif self.audio is not None:
@@ -1106,6 +1129,8 @@ class PlayerTab(QWidget):
         if self._held is not None:
             return                              # late news about the song before
         self.state = state
+        if state in ('stopped', self._wanted):
+            self._wanted = None
         if state == 'stopped':
             self._asked = None
         elif state == 'paused':
@@ -1257,7 +1282,7 @@ class PlayerTab(QWidget):
             self._start()
 
     def _error(self, message: str):
-        self._asked = None
+        self._asked = self._wanted = None
         self._say(message, error=True)
         self.ctx.log(f'Player: {message}')
         track = self.queue.current
@@ -1338,7 +1363,7 @@ class PlayerTab(QWidget):
     def _update_buttons(self):
         if self.media_keys is not None:
             self.media_keys.update()
-        playing = self.state in ('playing', 'connecting')
+        playing = self.is_playing
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
         self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys=shortcut_text('Space')))
@@ -1392,6 +1417,7 @@ class PlayerTab(QWidget):
         for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.finder, self.table):
             widget.setVisible(not big)
         self.big_panel.setVisible(big)
+        self._song_box.setContentsMargins(0 if big else look.COVER_GAP, 0, 0, 0)
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
         self.view_button.setText(text)
@@ -1399,6 +1425,7 @@ class PlayerTab(QWidget):
         self.view_button.setAccessibleName(text)
         self.view_button.setToolTip(tip + '\n' + T.SHORTCUT.format(keys=shortcut_text(BIG_VIEW_KEYS)))
         self._update_buttons()
+        self.cover_size.fit()
 
     # ----- the mini player (V7.55) -----
     def toggle_mini_player(self):

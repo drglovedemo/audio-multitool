@@ -12,6 +12,19 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.14.0 — 28 December 2026
+
+- **New: resize the cover on the Player page.** Rest the mouse on it and drag its bottom right corner: the song list below gives
+  or takes the room. The size is remembered; a double-click on the corner brings the usual one back. The cover stays clear
+  of the play buttons and always leaves room for a few songs and the song's name.
+- **The cover is bigger from the start:** it now fills the empty corner beside the play buttons. The list loses nothing.
+- **Fixed: quick clicks that did nothing.** On computers where Windows sends every click twice, every second quick click on the
+  same button was lost, in the whole app.
+- **Fixed: Pause pressed quickly.** A second press that came before the sound had answered the first one did nothing. Now
+  every press counts, and the button changes at once.
+- **Sidebar:** a page opens as soon as the mouse button goes down, so a quick click while the mouse is already moving on
+  is no longer lost.
+
 ## v.8.13.4 — 28 December 2026
 
 **Faster** (measured on a Windows PC):

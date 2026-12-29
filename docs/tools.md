@@ -810,7 +810,7 @@ must win (it affects every song), and ffmpeg's "No such file" says the same thin
 **The page (`ui.py`, `PlayerTab`, V3.45).** Since V4.7 inside a frameless `QScrollArea`: when the equalizer and the list do not
 both fit, the page scrolls and the list keeps `LIST_MIN_HEIGHT` (170 px, about five songs; `LIST_LOW_HEIGHT`, 124 px, while the sliders are closed) instead of shrinking to its header.
 Columns via `core.columns.Columns` (Album fills the rest; Length right-aligned; hidden ones remembered). Top to bottom: Add files… (**Ctrl+O**) / Add folder… / Remove / Clear / **⋯**;
-*now playing* (cover 96 px, title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
+*now playing* (the cover, 140 px: as high as this row and the transport row together, v.8.14.0; title, "artist · album", **Edit tags**); the transport row (shuffle, previous, play/pause,
 next, repeat in the middle of the page (v.8.2.0: equal stretch on both sides), the volume on the right: the speaker (mute, v.8.10.0) and the slider: `VolumeSlider`, a click sets it there and the strip is 28 px tall); the seek bar (elapsed, `SeekSlider`, total); the equalizer row; the search bar (`find.py`); the song tree (`COLUMNS`: Title,
 Artist, Album, Length). The playing song is bold with three level marks on its small cover (v.8.2.0,
 `levels.py`: `LevelDelegate` draws them, `LevelClock` moves them while playing and the
@@ -818,6 +818,11 @@ list shows, with motion on; still otherwise); its folder row shows the play mark
 the reason as a tooltip. The page ends with a status line. Play/pause is the only teal-filled
 button. Icons are drawn in `core/icons.py` (`play`, `pause`, `previous`, `next`, `shuffle`, `repeat`, `repeat_one`,
 `speaker`, plus `player` for the sidebar); shuffle and repeat are dim when off and teal when on.
+
+**The cover's size (`coversize.py`, v.8.14.0):** `Grip`, the cover's bottom right corner (seen while the mouse is on the cover), is
+dragged; `CoverSize` keeps `wanted` (option `cover_size`, 96 px at least) and shows as much of it as fits (`fitting`: clear of the
+play buttons, 160 px for the song's name, the list at its least height). It looks again when the window's size or the page's
+layout changes, so a cover that made room for the equalizer's sliders grows back. Double-click: the usual size.
 
 **The equalizer panel (`eq_ui.py`, `EqPanel`, V3.65)** sits between the seek bar and the list; no sound or scipy in it (the page builds it
 when the window opens). **Since v.8.1.0 (redesign step 2)** one header row that is always visible: the **Equalizer** switch
@@ -940,7 +945,8 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   (EQ off) / ~21 ms (EQ on), 6-9 ms without. Memory: ~+10 MB (Qt Multimedia) early; with the EQ on ~+100 MB peak (numpy,
   scipy) at ~1 s instead of at the first song. Tried and dropped: importing the EQ maths at the very start of a cold open
   (window shown 0.35 s later for 30 ms earlier sound: one Python thread runs at a time). Double-click a row = play it. `toggle_play` (button and
-  **Space**): pause / resume / start the current song / start the first. **Left / Right** = 5 s back / forward
+  **Space**): pause / resume / start the current song / start the first; `is_playing` counts
+  a press the engine has not answered yet (`_wanted`, v.8.14.0), so quick presses alternate. **Left / Right** = 5 s back / forward
   (`skip`, only while the page is shown) **unless the focused control keeps the key** (`core.widgets.keeps_key`, V4.0: a
   button reached with Tab keeps Space and the arrows, a slider or folder row keeps Left/Right). **Enter** (and the keypad's)
   plays the focused song or opens/closes a focused folder row (`_play_current`, a `WidgetShortcut` on the list: Qt on a Mac

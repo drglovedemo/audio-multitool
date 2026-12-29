@@ -152,7 +152,8 @@ class Navigator(QObject):
         if icon:
             theme.bind(item, lambda: item.setIcon(glyph_icon(icon, theme.icon_colour(icon, theme.PALETTE['nav_quiet']),
                                                              theme.icon_colour(icon, theme.PALETTE['nav_ink']))))
-        item.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
+        # on the press, like a browser's tabs (v.8.14.0): a quick click whose release came beside the button was lost
+        item.pressed.connect(lambda i=index: self.setCurrentIndex(i))
         item.installEventFilter(self)           # the marker follows its button when the sidebar moves things
         self.group.addButton(item)
         (self.bottom if bottom else self.top).addWidget(item)

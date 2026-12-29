@@ -207,7 +207,7 @@ class CompactPlayer(QWidget):
     def sync(self):
         tab = self.tab
         track = tab.queue.current
-        playing = tab.state in ('playing', 'connecting')
+        playing = tab.is_playing
         self.title_label.set_full_text(track.title if track else T.NOTHING)
         self.artist_label.set_full_text((track.artist or track.album or '') if track else '')
         length = track.length if track else 0

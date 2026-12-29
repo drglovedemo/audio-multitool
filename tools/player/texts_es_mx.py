@@ -69,6 +69,7 @@ EDIT_TAGS_TIP = 'Abre esta canción en Biblioteca y etiquetas para cambiar sus e
 BIG_VIEW = 'Vista grande'
 LIST_VIEW = 'Vista de lista'
 BIG_VIEW_TIP = 'Muestra la portada en grande y oculta la lista de canciones y el ecualizador.'
+COVER_GRIP_TIP = 'Arrastra para cambiar el tamaño de la portada. Haz doble clic para el tamaño normal.'
 LIST_VIEW_TIP = 'Vuelve a mostrar la lista de canciones y el ecualizador.'
 MUTE = 'Silenciar'
 UNMUTE = 'Activar el sonido'

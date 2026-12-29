@@ -144,7 +144,7 @@ a [Spotify community request](https://community.spotify.com/forum/en/discussion/
 (slider tracks, handles and focus rings need 3:1 against what is next to them).
 
 **Direction for the Player page (same palette and roles as the rest of the app, no new colours):**
-- **Now playing** at the top: cover (about 96 px, square, no shadow), title in bold, artist and
+- **Now playing** at the top: cover (140 px, resizable by its corner since v.8.14.0, square, no shadow), title in bold, artist and
   album in dim text, **Edit tags** as a ghost button. No blurred art background.
 - **Transport row** under it: previous, play/pause, next. Play/pause is the only teal-filled
   button on the page. Shuffle and repeat are line icons that turn teal when on. Volume is a short

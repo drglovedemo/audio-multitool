@@ -142,6 +142,26 @@ def test_play_button_pauses_and_resumes_and_space_does_the_same(qtbot, make_tab)
     wait_state(qtbot, tab, 'playing')
 
 
+def test_every_quick_press_of_play_counts_before_the_sound_thread_has_answered(qtbot, make_tab):
+    """v.8.14.0: a second press before the engine's answer repeated the first one, so it seemed to be lost."""
+    tab = make_tab(seconds=30.0, speed=1.0)
+    fill(tab, 'a.mp3')
+    tab.toggle_play()
+    tab.toggle_play()                                        # pressed again before the song could begin
+    assert tab.play_button.accessibleName() == 'Play'
+    wait_state(qtbot, tab, 'paused')
+    for presses in (2, 3, 4, 5):
+        was = tab.is_playing
+        for _ in range(presses):
+            tab.toggle_play()
+        assert tab.is_playing == (was if presses % 2 == 0 else not was)
+        shown = 'Pause' if tab.is_playing else 'Play'
+        assert tab.play_button.accessibleName() == shown     # the button answers at once
+        qtbot.waitUntil(lambda: tab._wanted is None, timeout=5000)
+        wait_state(qtbot, tab, 'playing' if shown == 'Pause' else 'paused')
+        assert tab.audio.state == tab.state and tab.play_button.accessibleName() == shown
+
+
 def test_pause_while_the_output_is_connecting_pauses_instead_of_starting_again(qtbot, make_tab, fakes, monkeypatch):
     """A Bluetooth output can take ~2 s to open; the button shows Pause meanwhile (v.8.10.0)."""
     tab = make_tab(seconds=30.0, speed=1.0)
@@ -358,7 +378,7 @@ def test_volume_shuffle_and_repeat_are_remembered(qtbot, make_tab):
     tab.cycle_repeat()
     qtbot.waitUntil(lambda: logic.options()['volume'] == 35, timeout=3000)
     assert logic.options() == {'volume': 35, 'shuffle': True, 'repeat': 'all', 'big_view': False,
-                               'mini_pos': None}
+                               'mini_pos': None, 'cover_size': logic.COVER_SIZE}
     other = make_tab()
     assert other.volume_slider.value() == 35 and other.queue.shuffle and other.queue.repeat == 'all'
     assert other.table.topLevelItemCount() == 0                       # the old list is not reopened
