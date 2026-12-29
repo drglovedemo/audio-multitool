@@ -22,6 +22,7 @@ SEARCH_LEAST, SEARCH_MOST = 200, 340    # px
 SEARCH_ROOM = 330               # px: what a search and its "2 of 13 songs" need; with less the bar takes the whole line
 NEXT_LEAST = 150                # px: "Next: …" keeps this much; the times give way first
 GAP = 12
+KEY = 28                        # px: the two small buttons
 
 
 class ListHead(QWidget):
@@ -42,7 +43,7 @@ class ListHead(QWidget):
         self.go_button = button('', follower.go, 'icon', texts.GO_TO_PLAYING)
         set_icon(self.go_button, 'locate')
         self.go_button.setAccessibleName(texts.GO_TO_PLAYING)
-        self._away = False
+        self._away, self._can = False, False
         self.go_button.setVisible(False)
         row.addWidget(self.go_button)
         add_shortcut(tab, GO_KEYS, follower.go, what=texts.GO_TO_PLAYING)
@@ -50,9 +51,22 @@ class ListHead(QWidget):
         self.times = label('', 'clock')
         self.times.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.times)
+        self.tall_button = button('', tab.toggle_tall_list, 'icon')
+        for small in (self.go_button, self.tall_button):
+            small.setFixedSize(KEY, KEY)
+        row.addWidget(self.tall_button)
         follower.away.connect(self._show_go)
         tab.position_shown.connect(self.show_position)
         self._place = 0.0
+
+    def show_tall(self, tall: bool, can: bool):
+        """The button that hides the cover for a taller list, or brings it back (``can``: this layout has it over the list)."""
+        self._can = can
+        words = texts.SHOW_COVER if tall else texts.TALL_LIST
+        set_icon(self.tall_button, 'cover_back' if tall else 'taller')
+        self.tall_button.setAccessibleName(words)
+        self.tall_button.setToolTip(texts.SHOW_COVER_TIP if tall else texts.TALL_LIST_TIP)
+        self._arrange()
 
     def _show_go(self, away: bool):
         self._away = away
@@ -111,8 +125,10 @@ class ListHead(QWidget):
         room.setRetainSizeWhenHidden(not whole)     # the words beside it do not jump when it comes
         self.go_button.setSizePolicy(room)
         self.go_button.setVisible(self._away and not whole)
+        self.tall_button.setVisible(self._can and not whole)
         metrics = self.times.fontMetrics()
-        room = width - bar - NEXT_LEAST - self.go_button.sizeHint().width() - 3 * GAP
+        room = width - bar - NEXT_LEAST - KEY - 3 * GAP
+        room -= (KEY + GAP) if self._can else 0
         words = ''
         for words in (' · '.join(part for part in (self._total, self._left) if part), self._left or self._total, ''):
             if metrics.horizontalAdvance(words) + 2 <= room:

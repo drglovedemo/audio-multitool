@@ -23,7 +23,7 @@ from core import icons, media, motion, playlist, startlog, system, tags, theme
 from core import texts as core_texts
 from core.folders import folder_title, natural_key
 from core.flow import FlowRow
-from core.foldertree import FolderTree, GroupItem, folder_icon
+from core.foldertree import GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
 from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, opens_menu, page, set_icon,
@@ -47,6 +47,8 @@ from .listhead import ListHead
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
+from .rowbuttons import RowButtons
+from .rowlook import QueueTree, SongDelegate
 from .sleep import SleepTimer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
@@ -301,7 +303,8 @@ class PlayerTab(QWidget):
         sound.addWidget(self.eq_panel, 1)
 
         # the list
-        self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
+        self.table = QueueTree(list(texts.COLUMNS), texts.LIST_NAME)
+        self.table.setItemDelegate(SongDelegate(self.table))
         self.columns = Columns(self.table, list(texts.COLUMNS), widths={ARTIST: 140, ALBUM: 140, LENGTH: 80},
                                identity=(TITLE,), weights={TITLE: 2, ARTIST: 1, ALBUM: 1}, right=(LENGTH,), fill=ALBUM,
                                key=('player', 'hidden_columns'), keys=COLUMN_KEYS)
@@ -322,6 +325,7 @@ class PlayerTab(QWidget):
         add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
         self.list_menu = ListMenu(self)
         self.row_drag = RowDrag(self)
+        self.row_buttons = RowButtons(self)
         self.follower = Follower(self)
         self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, what is next, how long it lasts
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -365,6 +369,7 @@ class PlayerTab(QWidget):
         self.queue.set_shuffle(saved['shuffle'])
         self.queue.set_repeat(saved['repeat'])
         self.big_view = saved['big_view']
+        self.tall_list = saved['tall_list']
         self._show_now_playing(None)
         self.cover_size = CoverSize(self, content)
         self._apply_view()                          # never animate at start-up
@@ -1046,11 +1051,16 @@ class PlayerTab(QWidget):
         self._update_buttons()
         self._look_ahead()
 
+    def _show_order(self):
+        """What the list says about the order of play: what is next, the time left, which songs are past."""
+        self.list_head.refresh()
+        self.table.show_order(self.queue)
+
     def _look_ahead(self):
         """Tell the engine which song follows the one playing, so it can join them without a gap (v.8.10.0). Called
         after everything that may change that: another song, the list, shuffle, repeat."""
         self.last_list.changed()
-        self.list_head.refresh()
+        self._show_order()
         if self.audio is None:
             return
         track = None if self.sleep.after_song else self.queue.upcoming()
@@ -1386,7 +1396,7 @@ class PlayerTab(QWidget):
         self.play_button.setIcon(icon('pause' if playing else 'play', theme.PALETTE['on_primary'], look.ICON))
         self.play_button.setAccessibleName(T.PAUSE if playing else T.PLAY)
         self.play_button.setToolTip((T.PAUSE if playing else T.PLAY) + '\n' + T.SHORTCUT.format(keys=shortcut_text('Space')))
-        self.list_head.refresh()
+        self._show_order()
         has_songs = bool(len(self.queue))
         for widget in (self.play_button, self.previous_button, self.next_button, self.remove_button,
                        self.clear_button):
@@ -1431,6 +1441,15 @@ class PlayerTab(QWidget):
         logic.save_options(big_view=self.big_view)
         with motion.blend(self, duration=motion.NORMAL):       # the one view goes over straight into the other
             self._apply_view()
+
+    def toggle_tall_list(self):
+        """The list takes the room of the cover and the song's name, or gives it back. Remembered between runs."""
+        self.tall_list = not self.tall_list
+        logic.save_options(tall_list=self.tall_list)
+        with motion.blend(self, duration=motion.NORMAL):
+            self.layouts.show_parts()
+            self.cover_size.fit()
+        self.follower.look_soon()
 
     def _apply_view(self):
         big = self.big_view

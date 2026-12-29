@@ -59,6 +59,11 @@ QPushButton#SearchClear {{ background: transparent; border: {LINE}px solid trans
 QPushButton#SearchClear:hover {{ background: {P['hover']}; }}
 QPushButton#SearchClear:pressed {{ background: {P['pressed']}; }}
 QPushButton#SearchClear:focus {{ border: {RING}px solid {P['teal']}; }}
+QFrame#RowButtons {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; border-radius: {theme.RADIUS}px; }}
+QFrame#RowButtons QPushButton {{ background: transparent; border: none; padding: 0px; min-height: 0px;
+    border-radius: {theme.RADIUS_SMALL}px; }}
+QFrame#RowButtons QPushButton:hover {{ background: {P['hover']}; }}
+QFrame#RowButtons QPushButton:pressed {{ background: {P['pressed']}; }}
 QLabel[role="clock"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_SMALL}; color: {P['muted']}; }}
 QLabel[role="gain"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['text']}; }}
 QLabel[role="gain_zero"] {{ font-family: {theme.MONO}; font-weight: 500; font-size: {SIZE_NUMBER}; color: {P['muted']}; }}

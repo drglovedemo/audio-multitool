@@ -25,9 +25,10 @@ from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from core import motion, theme
 from core.foldertree import SongItem
-from core.widgets import CELL_PAD, RowDelegate
+from core.widgets import CELL_PAD
 
 from . import covers
+from .rowlook import PAST_COVER, SongDelegate
 
 PERIOD = 0.9                    # s: one rise (or fall)
 OFFSETS = (0.0, 0.3, 0.6)       # s: how far each bar is ahead
@@ -158,13 +159,12 @@ class LevelClock(QObject):
         return False
 
 
-class LevelDelegate(RowDelegate):
+class LevelDelegate(SongDelegate):
     """The title cells of the Player's list: a song's small cover (``covers``, v.8.11.0) before its title, and the moving
     marks on the playing song's. Folder rows are as always."""
 
     def __init__(self, view, clock: LevelClock, thumbs):
         super().__init__(view)
-        self.view = view
         self.clock = clock
         self.thumbs = thumbs
 
@@ -194,6 +194,8 @@ class LevelDelegate(RowDelegate):
         side, playing = self.cover_side(), bool(index.data(LEVEL_ROLE))
         square = QRectF(room.left(), option.rect.top() + (option.rect.height() - side) // 2, side, side)
         cover = self.thumbs.get(song.payload, side, painter.device().devicePixelRatioF())
+        painter.setOpacity(PAST_COVER if id(song.payload) in self.view.past else 1.0)
         colour = covers.draw(painter, square, cover, playing)
+        painter.setOpacity(1.0)
         if playing:
             paint_marks(painter, square, heights(self.clock.seconds), colour)
