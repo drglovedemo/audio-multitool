@@ -14,11 +14,15 @@
    JSON line as `single.send`. If the running copy took it, this copy returns 0 (Mac: the copy exits ~47 ms after it
    started, was ~180 ms). Any failure (nobody listening, a crashed copy's socket, a pipe busy for over 1 s, no `TMPDIR` on a
    Mac) returns False within a few ms and the start goes on to step 2, whose `single.claim` tries again the Qt way.
+   The packaged Windows program already tried `handover.first` before all this (v.8.13.4, `docs/packaging.md` section 4.1).
 0b. **V6.9, started with songs only:** `startlog.begin()` (each later step is noted: Qt loaded, window built, window shown,
    FFmpeg ready, sound output open, first sound; V6.95: also window code loaded, style set, window frame, each page; one line goes to `startup-times.log` next to settings.json at the first
    sound, or after 60 s) and `wake_ffmpeg()`: `ffmpeg -version` on a background thread, before Qt is imported. On a
    cold PC the first ffmpeg start waits for the virus scanner (~0.7 s measured for a fresh copy of a 190 MB build);
    this moves that wait into the window build instead of before the first sound.
+0c. **v.8.13.4, Windows:** `wake_graphics()` calls `Direct3DCreate9` once on a side thread. Qt does the same inside its
+   first window (its OpenGL check; no attribute or environment variable skips it) and the first time in a program costs
+   ~0.25 s on a PC with a modern screen (Windows lists every screen mode); after this, Qt's own costs ~0.15 s.
 1. On Windows, set the AppUserModelID (so the taskbar shows the app's icon, not Python's). On a
    Mac, `system.add_program_dirs()` adds Homebrew's folders to PATH (an app opened from Finder
    has a bare PATH; yt-dlp also needs deno on it) and `system.set_mac_app_name()` makes the menu
@@ -42,7 +46,7 @@
      (every page since v.8.10.0: Download 61 → 42 ms, the Player 152 → 85 ms, measured when they joined). A page moved in after it was built had its whole look worked out twice (~20-30 ms per page on Windows).
      A page that fails halfway is hidden and deleted, and the error page takes its place.
      **v.8.6.2 (lazy pages):** `app.main` builds `MainWindow(lazy=True, first=...)`: only the first page (the Player
-     when songs were opened, else Download) and Settings are built; every other tool gets an empty page and its sidebar
+     when songs were opened, else Download) is built; every other tool gets an empty page and its sidebar
      button, and its code is imported only when it is built. `build_rest()` builds them one per event-loop turn (the
      Player first, so its sidebar panel and ▾ menu arrive at once); with songs it waits for `startlog.when_finished`
      (first sound) or `BUILD_AFTER_SONG_MS` (3 s), so building never competes with starting playback (40 ms buffer).
@@ -51,7 +55,10 @@
      built after `warm_up` gets ready as it is built). A tool whose code fails shows the error page when it is built.
      `MainWindow()` without `lazy` (tests, `design/shots_qt.py`) builds everything at once; `build_all()` finishes a
      lazy window (the packaged start-up check calls it).
-   - Adds the Settings page last (pinned to the bottom of the sidebar).
+   - Adds the Settings page last (pinned to the bottom of the sidebar). **v.8.13.4:** in a lazy start it waits too and is
+     built after the tools' pages, or when something asks for `window.settings_page` (a property). The program installs
+     and the self-update live in that page: `_build_settings` connects them, and `start_updates()` (called by `app.main`)
+     confirms a finished update as soon as it is there.
    - `QTimer.singleShot(200, check_programs_in_background)`: after the window is up, check that
      ffmpeg/ffprobe/yt-dlp **can be found** (a PATH lookup only) and show "Ready" or
      "Missing: …" in the bottom bar. **v.8.6.1:** the search runs on a thread and only the answer comes back
@@ -297,6 +304,10 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   build; Settings then turns the controls off and shows that text, and `run` refuses.
 
 ### `app/handover.py` (V5.95): the hand-over without Qt
+- **Nothing slow at the top** of this module, `app/focus.py` and `core/system.py` (v.8.13.4): json, re, getpass, socket,
+  pathlib and logging are imported only where used (or replaced by the one call needed; tests compare the results with
+  json's and getpass's own). A test fails when the packaged program's first step loads one of them.
+- `first(args) -> bool`: `send` for a command line; only `packager/hooks/first_hand_over.py` calls it.
 - `server_name()`: `AudioMultitool-<user>` (`AUDIO_MULTITOOL_INSTANCE` replaces it in tests and test copies of the app);
   `single` re-exports it and `NAME_ENV`.
 - `send(paths, name=None) -> bool`: Mac/Linux connect an `AF_UNIX` socket to `socket_path(name)` = `$TMPDIR/<name>`, which

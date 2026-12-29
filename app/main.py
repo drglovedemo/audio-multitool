@@ -37,6 +37,28 @@ def wake_ffmpeg():
     threading.Thread(target=run, name='wake-ffmpeg', daemon=True).start()
 
 
+def wake_graphics():
+    """Start Direct3D 9 once on a side thread while Qt loads (v.8.13.4, Windows). Qt does this itself for its first window
+    (a check for OpenGL, which the app never uses, and which no setting skips), and the first time in a program it takes
+    ~0.25 s here: Windows lists every mode of every screen. Afterwards Qt needs ~0.15 s for it. Never raises."""
+    if os.name != 'nt':
+        return
+    import ctypes
+    import threading
+
+    def run():
+        try:
+            library = ctypes.WinDLL('d3d9.dll', winmode=0x800)       # from Windows' own folder only
+            library.Direct3DCreate9.restype = ctypes.c_void_p
+            made = library.Direct3DCreate9(32)                      # 32: D3D_SDK_VERSION
+            if made:
+                methods = ctypes.cast(ctypes.c_void_p.from_address(made).value, ctypes.POINTER(ctypes.c_void_p))
+                ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(methods[2])(made)        # IUnknown::Release
+        except (OSError, AttributeError):
+            pass
+    threading.Thread(target=run, name='wake-graphics', daemon=True).start()
+
+
 def use_language(app):
     """Choose the language before any widget is built (v.8.4.0): the one the owner chose, else the computer's own (the
     setup window then asks). Qt's own words (Yes, No, Close, a text box's right-click menu) come from the translations
@@ -102,6 +124,8 @@ def main(argv=None) -> int:
     if files:
         startlog.begin()
         wake_ffmpeg()
+    if not hidden:
+        wake_graphics()
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(args)
@@ -184,7 +208,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
         QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds
         # later, in the background (packaged app only; never in the start-up check or the tests, which skip main()).
-        QTimer.singleShot(0, window.settings_page.updates.startup)
+        QTimer.singleShot(0, window.start_updates)
     return leave(app.exec(), window)
 
 

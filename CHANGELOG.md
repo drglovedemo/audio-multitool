@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.13.4 — 28 December 2026
+
+**Faster** (measured on a Windows PC):
+- **Opening a song while the app is closed:** the music starts about a second sooner on a PC with several sound outputs.
+  At every start the app asked each output for its preferred format; some drivers take over half a second to answer, and
+  the window froze meanwhile. Now only the output that plays is asked. Plugging in headphones no longer causes that pause.
+- **The window appears sooner:** Settings is built just after it instead of before, and Windows' graphics check starts
+  earlier, in the background.
+- **Opening a song while the app is open** (downloaded Windows app): it reaches the app in about 0.06 s instead of 0.3 s.
+- **Changing the skin, or light and dark:** 0.2-0.3 s instead of about 0.5 s; with Settings open 0.3 s instead of 0.8 s.
+- **Fixed:** the Paste button on the Download page keeps the right size after a change of skin.
+
 ## v.8.13.3 — 28 December 2026
 
 - **Fullscreen moves again** (F11 on Windows): the window grows to the whole screen, or returns to its place, while its old look

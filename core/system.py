@@ -1,11 +1,9 @@
 """Which computer the app runs on, and the few things that differ between Windows and macOS."""
 from __future__ import annotations
 
-import logging
 import os
 import sys
 import time
-from pathlib import Path
 
 _FIRST_IMPORTED = time.time()           # close to when this program started (core.system is imported first)
 
@@ -66,8 +64,9 @@ def process_started() -> float:
     return _FIRST_IMPORTED
 
 
-def app_data_dir(app_name: str) -> Path:
-    """Where settings and download history live."""
+def app_data_dir(app_name: str):
+    """Where settings and download history live (a ``Path``)."""
+    from pathlib import Path        # not at the top, like logging below: app/handover.py must start fast (v.8.13.4)
     if IS_MAC:
         return Path.home() / 'Library' / 'Application Support' / app_name
     return Path(os.environ.get('APPDATA') or str(Path.home())) / app_name
@@ -81,6 +80,7 @@ def add_program_dirs() -> None:
     """
     if not IS_MAC:
         return
+    from pathlib import Path
     current = os.environ.get('PATH', '').split(os.pathsep)
     wanted = [str(Path(sys.executable).parent)] + [os.path.expanduser(d) for d in MAC_PROGRAM_DIRS]
     missing = [d for d in wanted if d not in current and os.path.isdir(d)]
@@ -120,4 +120,5 @@ def set_mac_app_name(name: str) -> None:
             for key in ('CFBundleName', 'CFBundleDisplayName'):
                 call(info, 'setObject:forKey:', string(name), string(key))
     except Exception as error:      # cosmetic only: the app runs fine under the name "Python", but say why
+        import logging
         logging.getLogger(__name__).warning('Could not set the Mac menu-bar name to %r: %s', name, error)

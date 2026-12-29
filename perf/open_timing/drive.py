@@ -8,22 +8,32 @@ import json, os, subprocess, sys, time, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
+ROOT = Path(os.environ.get('PERF_ROOT') or HERE.parents[1])      # PERF_ROOT: another copy of the code, to compare
+if os.name == 'nt':             # on an invisible desktop, one timing at a time (perf/hidden_desktop.py)
+    sys.path.insert(0, str(HERE.parent))
+    import hidden_desktop
+    hidden_desktop.take_turn()
+
+    def start(args, env, cwd):
+        return hidden_desktop.run(args, env, cwd)
+else:
+    def start(args, env, cwd):
+        return subprocess.Popen([str(a) for a in args], env=env, cwd=cwd)
 S = Path(tempfile.gettempdir()) / 'multitool-open-timing'
 S.mkdir(exist_ok=True)
 PY = sys.executable; RUN = str(ROOT / 'run.pyw')
 MUSIC = S / 'music'
-if not MUSIC.exists():
-    MUSIC.mkdir()
-    for i in (1, 2, 3, 5, 12):
+MUSIC.mkdir(exist_ok=True)
+for i in (1, 2, 3, 5, 12):
+    if not (MUSIC / f'{i} song.mp3').exists():      # (Windows' clean-up may have taken the files and left the folder)
         subprocess.run([shutil.which('ffmpeg') or 'ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i',
                         f'sine=frequency={200 + i * 20}:duration=200', '-b:a', '192k', '-metadata', f'title=Song {i}',
-                        str(MUSIC / f'{i} song.mp3')], check=True)
+                        str(MUSIC / f'{i} song.mp3')], check=True, creationflags=0x08000000 if os.name == 'nt' else 0)
 BATCH = sys.argv[1] if __name__ == '__main__' else None
 
 def env(log, name):
     cfg = S / f'cfg-{name}.json'
-    cfg.write_text(json.dumps({'player': {'volume': 0, 'eq_on': False}}))
+    cfg.write_text(json.dumps({'language': 'en', 'player': {'volume': 0, 'eq_on': False}}))
     e = dict(os.environ, PYTHONPATH=os.pathsep.join([str(HERE / 'probe'), str(ROOT)]), PROBE_LOG=str(log), PROBE_BATCH_MS=BATCH,
              AUDIO_MULTITOOL_INSTANCE=name, AUDIO_MULTITOOL_CONFIG=str(cfg), AUDIO_MULTITOOL_MOTION='off')
     return e
@@ -57,7 +67,7 @@ def cold(song, i):
     log = S / f'log-cold-{BATCH}-{i}.jsonl'; log.unlink(missing_ok=True)
     name = f'probe-{uuid.uuid4().hex[:8]}'
     t0 = time.time()
-    p = subprocess.Popen([PY, RUN, str(song)], env=env(log, name), cwd=ROOT)
+    p = start([PY, RUN, str(song)], env(log, name), ROOT)
     try:
         evs = wait(log, lambda e: any(x['ev'] == 'first_write' for x in e))
         return breakdown(evs, t0)
@@ -67,18 +77,20 @@ def cold(song, i):
 def warm(songs):
     log = S / f'log-warm-{BATCH}.jsonl'; log.unlink(missing_ok=True)
     name = f'probe-{uuid.uuid4().hex[:8]}'; e = env(log, name)
-    p = subprocess.Popen([PY, RUN], env=e, cwd=ROOT)
+    p = start([PY, RUN], e, ROOT)
     results = []
     try:
         wait(log, lambda ev: any(x['ev'] == 'window_shown' for x in ev)); time.sleep(3)
+        # (a virtual environment's python.exe starts a second process: ask the log who the running copy is)
+        running = next(x['pid'] for x in events(log) if x['ev'] == 'window_shown')
         for song in songs:
             t0 = time.time()
-            subprocess.run([PY, RUN, str(song)], env=e, cwd=ROOT, check=True)
+            start([PY, RUN, str(song)], e, ROOT).wait()
             t_exit = time.time()
             evs = wait(log, lambda ev: any(x['ev'] == 'first_write' and x['t'] >= t0 for x in ev))
-            b = breakdown([x for x in evs if x['pid'] == p.pid or x['ev'] == 'python_up'], t0)
+            b = breakdown([x for x in evs if x['pid'] == running or x['ev'] == 'python_up'], t0)
             b['second_copy_exit'] = round((t_exit - t0) * 1000)
-            results.append(b); time.sleep(2.5)
+            results.append(b); time.sleep(1.5)
     finally:
         p.terminate(); p.wait()
     return results
@@ -87,7 +99,7 @@ if __name__ != '__main__':
     BATCH = os.environ.get('PROBE_BATCH_MS', '500')
 songs = sorted(MUSIC.glob('*.mp3'))
 if __name__ == '__main__':
-  res = {'batch_ms': int(BATCH), 'cold': [cold(songs[i % len(songs)], i) for i in range(4)], 'warm': warm(songs)}
+  res = {'batch_ms': int(BATCH), 'cold': [cold(songs[i % len(songs)], i) for i in range(int(os.environ.get('PERF_COLD', '4')))], 'warm': warm(songs)}
   Path(sys.argv[2]).write_text(json.dumps(res, indent=1))
   for k in ('cold', 'warm'):
     print(k)

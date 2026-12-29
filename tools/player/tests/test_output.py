@@ -1477,3 +1477,36 @@ def test_a_chosen_output_that_refuses_to_open_falls_back_to_the_default_and_is_t
     run(feeder, clock, 0.2)
     assert backend.opened[-1][0] is fakes.INTERFACE
     assert kinds(events, 'note')[-1] == (texts.CHOSEN_BACK.format(name='Interface'), False)
+
+
+def test_listing_the_outputs_never_asks_a_driver_for_its_format(monkeypatch):
+    """Some drivers take over half a second to answer and stop all of Python meanwhile (v.8.13.4): only the output that
+    is about to be opened is asked."""
+    from PySide6 import QtMultimedia
+    asked = []
+
+    class QtDevice:
+        def __init__(self, name):
+            self.name = name
+
+        def isNull(self):               # noqa: N802 (Qt's name)
+            return False
+
+        def id(self):
+            return self.name.encode()
+
+        def description(self):
+            return self.name
+
+        def preferredFormat(self):      # noqa: N802 (Qt's name)
+            asked.append(self.name)
+            return type('Format', (), {'sampleRate': lambda _: 96000})()
+
+    devices = [QtDevice('Speakers'), QtDevice('Slow driver')]
+    monkeypatch.setattr(QtMultimedia, 'QMediaDevices', type('QMediaDevices', (), {
+        'audioOutputs': staticmethod(lambda: devices), 'defaultAudioOutput': staticmethod(lambda: devices[0])}))
+    backend = output.QtBackend()
+    assert [device.name for device in backend.outputs()] == ['Speakers', 'Slow driver']
+    speakers = backend.default_output()
+    assert backend.has_output(speakers) and asked == []
+    assert backend.own_rate(speakers) == 96000 and asked == ['Speakers']

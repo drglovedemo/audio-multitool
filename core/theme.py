@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QIcon, QImage, QPainter, QPalette, QPen, QPixmap
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from . import fonts, skins, system
 from .skins.base import LOGO
@@ -676,9 +676,9 @@ def _restyle(app, before: dict) -> None:
 
     Fast on purpose (v.8.6.1; a switch took 2.2 s on Windows before). Changing the sheet of a running app makes Qt
     restyle every widget once for each level of windows and boxes above it (about ten times each here). Taking the sheet
-    off first and then setting the new one restyles each widget twice instead; the end result is the same as a fresh
-    start (tests/test_dark_mode.py checks). The visible windows stop drawing meanwhile, so they repaint once at the end
-    instead of showing the in-between plain look.
+    off first and then setting the new one avoids that (``_Aside`` keeps those two steps short); the end result is the
+    same as a fresh start (tests/test_dark_mode.py checks). The visible windows stop drawing meanwhile, so they repaint
+    once at the end instead of showing the in-between plain look.
 
     The body font is set before and after the sheet, and in between by core.style (``hold_font``): a sheet change gives
     menus, lists and tooltips the platform's own fonts again, which the old ``*`` font rule used to hide."""
@@ -691,9 +691,14 @@ def _restyle(app, before: dict) -> None:
         app.setFont(app_font())
         app.setWindowIcon(app_icon())
         app.setPalette(native_palette())      # before the sheet, so each widget's colours are worked out only once
-        if app.styleSheet():
-            app.setStyleSheet('')
-        app.setStyleSheet(current_qss())
+        aside = _Aside(app)
+        try:
+            if app.styleSheet():
+                app.setStyleSheet('')
+            aside.back(own_sheets=False)
+            app.setStyleSheet(current_qss())
+        finally:
+            aside.back()
         app.setFont(app_font())     # for widgets made from now on, also where core.style is not in use (tests)
         _remap_items(app, before, PALETTE)
         for widget in app.allWidgets():
@@ -704,9 +709,64 @@ def _restyle(app, before: dict) -> None:
                 except Exception:       # one widget must not stop the others from restyling
                     pass
             widget.update()
+        aside.restyle_own_sheets()
+        _lay_out(app)
     finally:
         for window in windows:
             window.setUpdatesEnabled(True)      # and repaint, once
+
+
+class _Aside:
+    """While the app's sheet is changed (v.8.13.4), two kinds of work that Qt would do for nothing are left out:
+
+    - between the old sheet and the new one no widget is told of a new style (Qt tells those without WA_SetStyle): each
+      would work out its size and place in the plain look. Qt still takes the old look off every widget;
+    - a widget with a sheet of its own (the Player's page) and all inside it are passed over by both changes (Qt restyles
+      those with WA_WState_Polished): Qt would restyle them again for each level of boxes, more than half of a switch.
+      Setting their own sheet again once the new app sheet is on restyles them, once."""
+
+    def __init__(self, app):
+        every = app.allWidgets()
+        polished, own_style = Qt.WidgetAttribute.WA_WState_Polished, Qt.WidgetAttribute.WA_SetStyle
+        self.own_sheets = [(widget, widget.styleSheet()) for widget in every if widget.styleSheet()]
+        self.inside = {part for widget, _ in self.own_sheets for part in (widget, *widget.findChildren(QWidget))}
+        self.marks = [(widget, own_style, False) for widget in every if not widget.testAttribute(own_style)]
+        self.marks += [(widget, polished, True) for widget in self.inside if widget.testAttribute(polished)]
+        for widget, mark, usual in self.marks:
+            widget.setAttribute(mark, not usual)
+
+    def back(self, own_sheets: bool = True) -> None:
+        """Put the marks back; ``own_sheets=False``: not yet those of the widgets with their own sheet."""
+        for widget, mark, usual in self.marks:
+            if own_sheets or widget not in self.inside:
+                try:
+                    widget.setAttribute(mark, usual)
+                except RuntimeError:        # deleted meanwhile
+                    pass
+
+    def restyle_own_sheets(self) -> None:
+        """Restyle the widgets with their own sheet, except where ``retheme()`` has just given them a new one."""
+        for widget, before in self.own_sheets:
+            try:
+                if widget.styleSheet() == before:
+                    widget.setStyleSheet(before)
+            except RuntimeError:        # deleted meanwhile
+                pass
+
+
+def _lay_out(app) -> None:
+    """Lay the visible widgets out in their new fonts and margins, the innermost first (v.8.13.4). Left to itself Qt
+    starts anywhere and lays a page out again each time a part of it changes its size: 120 ms on the Settings page."""
+    def depth(widget) -> int:
+        steps = 0
+        while (widget := widget.parentWidget()) is not None:
+            steps += 1
+        return steps
+    for widget in sorted((w for w in app.allWidgets() if w.isVisible() and w.layout() is not None), key=depth, reverse=True):
+        try:
+            widget.layout().activate()
+        except RuntimeError:        # deleted meanwhile
+            pass
 
 
 def plain() -> None:

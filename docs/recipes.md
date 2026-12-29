@@ -16,4 +16,7 @@ Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file sh
   tests in `tests/test_tags.py`. A tag that is only carried along when converting: one line in `core/tagcopy.py` `MORE`.
 - **Change the colours:** the five colours in `theme.PALETTE`; re-measure contrast (`tests/test_access.py`,
   `tests/test_controls.py`) and update the measured values in `docs/design.md`.
-- **Measure speed:** `perf/bench.py` and `perf/open_timing/`.
+- **Measure speed:** `perf/bench.py` (work code, hidden window), `perf/open_timing/` (a song opened, step by step) and, on
+  Windows with the real drawing on an invisible desktop (`perf/hidden_desktop.py`), `perf/cold_start.py` (a start with a
+  song; give it two folders or programs to compare them in turns) and `perf/in_use.py` (skins, pages, lists). Compare old
+  and new only in turns: the same start can take twice as long on a busy PC.

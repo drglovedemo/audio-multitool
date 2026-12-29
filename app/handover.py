@@ -4,6 +4,10 @@ Explorer starts one copy of the app per opened song. Each copy only has to pass 
 so this module does that with Python's own socket (macOS) or named pipe (Windows), the same channel ``QLocalServer``
 listens on in ``app.single``. Loading Qt for it took most of each copy's ~0.18 s on the Mac.
 
+In the packaged Windows program ``first`` runs before anything else (v.8.13.4, ``packager/hooks/first_hand_over.py``):
+even PyInstaller's own preparations load Qt. So nothing slow is imported at the top here, in ``app.focus`` or in
+``core.system`` (json, re, getpass, pathlib and logging together took longer than the hand-over itself).
+
 ``send`` answers True only when the running copy has the files. Anything else (nobody running, a crashed copy's
 leftover socket, a busy pipe, an unusual temp folder) answers False and ``app.main`` falls back to ``single.claim``,
 the Qt way that also takes the lock and starts listening. Nothing is sent twice: once the message is written, the
@@ -11,11 +15,7 @@ answer is True, even if the running copy is slow to say "ok".
 """
 from __future__ import annotations
 
-import getpass
-import json
 import os
-import re
-import socket
 import time
 
 from core import system
@@ -28,17 +28,29 @@ REPLY_S = 3.0                             # waiting for its "ok" (the files are 
 
 def server_name() -> str:
     """The socket's name: one per user (and per test, through ``AUDIO_MULTITOOL_INSTANCE``)."""
-    name = os.environ.get(NAME_ENV) or f'AudioMultitool-{getpass.getuser()}'
-    return re.sub(r'[^A-Za-z0-9_.-]', '_', name)
+    name = os.environ.get(NAME_ENV) or f'AudioMultitool-{_user()}'
+    return ''.join(c if c.isascii() and (c.isalnum() or c in '_.-') else '_' for c in name)
+
+
+def _user() -> str:
+    """``getpass.getuser()``, which reads the same variables in this order, without its slow import (v.8.13.4)."""
+    for variable in ('LOGNAME', 'USER', 'LNAME', 'USERNAME'):
+        if os.environ.get(variable):
+            return os.environ[variable]
+    import getpass
+    return getpass.getuser()
 
 
 def message(paths, queue: bool = False) -> bytes:
     """One JSON line: the files and when this copy started (``Incoming`` uses it to keep a selection together).
     ``queue`` (v.8.7.0, right-click → Add to queue): the files only join the end of the queue."""
-    data = {'files': [str(p) for p in paths], 'started': system.process_started()}
-    if queue:
-        data['queue'] = True
-    return json.dumps(data).encode() + b'\n'
+    try:
+        from _json import encode_basestring_ascii as quoted         # what json itself writes text with, without the
+    except ImportError:                                             # rest of json and re (v.8.13.4)
+        from json import dumps as quoted
+    files = ', '.join(quoted(str(p)) for p in paths)
+    more = ', "queue": true' if queue else ''
+    return f'{{"files": [{files}], "started": {system.process_started()!r}{more}}}\n'.encode()
 
 
 def socket_path(name: str) -> str | None:
@@ -46,6 +58,12 @@ def socket_path(name: str) -> str | None:
     ``TMPDIR``; without it a Mac asks the system for the folder, which Python cannot, so None (the Qt way is used)."""
     folder = os.environ.get('TMPDIR') or (None if system.IS_MAC else '/tmp')
     return os.path.join(folder, name) if folder else None
+
+
+def first(args) -> bool:
+    """The packaged program's very first step (v.8.13.4): ``send`` for the command line's files, as ``app.main`` does.
+    False: nobody has them, start normally (``app.main`` asks again: another copy may have started listening by then)."""
+    return send([a for a in args if os.path.exists(a)], queue='--queue' in args)
 
 
 def send(paths, name: str | None = None, queue: bool = False) -> bool:
@@ -61,6 +79,7 @@ def send(paths, name: str | None = None, queue: bool = False) -> bool:
 
 
 def _send_unix(path: str, data: bytes) -> bool:
+    import socket
     if not hasattr(socket, 'AF_UNIX'):
         return False
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
@@ -109,7 +128,7 @@ def _send_pipe(pipe: str, data: bytes) -> bool:
                     break
             except OSError:
                 break
-            time.sleep(0.005)
+            time.sleep(0.001)                # it usually answers within a few milliseconds
         return True
     finally:
         _winapi.CloseHandle(handle)

@@ -70,6 +70,27 @@ def test_the_build_includes_every_part_of_the_app_but_no_tests():
     assert not [m for m in modules if '.tests' in m or m.endswith('__main__')]
 
 
+def test_the_windows_build_hands_songs_over_before_pyinstallers_own_preparations():
+    """v.8.13.4: those load Qt, which a second copy that only passes a song on does not need."""
+    [hook] = recipe.first_hooks(windows=True)
+    assert Path(hook).is_file() and recipe.first_hooks(windows=False) == []
+    found = [(name, 'x.py', 'PYSOURCE') for name in ('first_hand_over', 'pyi_rth_pyside6', 'pyi_rth_multiprocessing', 'run')]
+    assert [name for name, *_ in recipe.needed_scripts(found, windows=True)] == ['first_hand_over', 'pyi_rth_pyside6', 'run']
+    assert recipe.needed_scripts(found, windows=False) == found
+    spec = (recipe.ROOT / 'packager' / 'audio_multitool.spec').read_text('utf-8')
+    assert 'runtime_hooks=recipe.first_hooks()' in spec and 'recipe.needed_scripts(a.scripts)' in spec
+
+
+def test_the_app_starts_no_multiprocessing_workers():
+    """Why ``recipe.NEEDLESS_HOOKS`` may leave PyInstaller's preparation for them out."""
+    for package in recipe.PACKAGES:
+        for path in (recipe.ROOT / package).rglob('*.py'):
+            if 'tests' not in path.parts:
+                text = path.read_text('utf-8')
+                assert 'import multiprocessing' not in text and 'from multiprocessing' not in text, path
+                assert 'ProcessPoolExecutor' not in text, path
+
+
 def test_the_version_comes_from_the_app():
     assert recipe.version() == __version__
     assert recipe.version_numbers('7.05') == (7, 5, 0, 0)

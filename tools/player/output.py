@@ -71,7 +71,7 @@ class Device:
     """A sound output as the Feeder sees it. ``id`` is stable for one device."""
     id: bytes
     name: str
-    rate: int                   # the device's own (preferred) sample rate
+    rate: int | None = None     # its own (preferred) sample rate; None: not asked yet (``QtBackend.own_rate``)
 
 
 @dataclass(frozen=True)
@@ -497,8 +497,9 @@ class Feeder:
     def _formats(self, device):
         """What to ask the output for, best first: float, else 16-bit; its own rate, else 48 or 44.1 kHz;
         stereo, else mono. ffmpeg resamples to the rate that was accepted, so nothing plays at the wrong speed."""
+        own_rate = device.rate or self.backend.own_rate(device)
         for channels in (stream.CHANNELS, 1):
-            for rate in dict.fromkeys((device.rate, *RATES)):
+            for rate in dict.fromkeys((own_rate, *RATES)):
                 for sample in (FLOAT, INT16):
                     yield SinkFormat(rate, sample, channels)
 
@@ -812,7 +813,7 @@ class QtBackend:
                 continue
             key = bytes(qt_device.id())
             self._qt_devices[key] = qt_device
-            found.append(Device(key, qt_device.description(), qt_device.preferredFormat().sampleRate() or 48000))
+            found.append(Device(key, qt_device.description()))
         return found
 
     def default_output(self) -> Device | None:
@@ -822,7 +823,13 @@ class QtBackend:
             return None
         key = bytes(device.id())
         self._qt_devices[key] = device
-        return Device(key, device.description(), device.preferredFormat().sampleRate() or 48000)
+        return Device(key, device.description())
+
+    def own_rate(self, device: Device) -> int:
+        """The output's preferred sample rate. Asked only for the output about to be opened (v.8.13.4): some drivers take
+        over half a second to answer, and Qt stops all of Python meanwhile. Asking every output for the list in the menu
+        froze the window for that long at each start."""
+        return self._qt_devices[device.id].preferredFormat().sampleRate() or 48000
 
     def open(self, device: Device, fmt: SinkFormat, buffer_bytes: int) -> QtSink:
         from PySide6.QtMultimedia import QAudioFormat, QAudioSink

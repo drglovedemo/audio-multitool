@@ -433,9 +433,12 @@ class MainWindow(QMainWindow):
         self.tabs.before_open = self._build_at
         self.load_tools()
         startlog.note('tools loaded')
-        self.settings_page = self._build_page(SettingsPage)
-        startlog.note('Settings page')
-        settings_index = self.tabs.addTab(self.settings_page, texts.SETTINGS, 'settings', bottom=True)
+        # Settings waits too in a lazy start (v.8.13.4): nobody sees it yet, and it is the biggest page (``settings_page``)
+        self._settings_page: SettingsPage | None = None
+        self._settings_empty = QWidget(self.stack)
+        page(self._settings_empty)
+        self._updates_wanted = False            # start_updates() came before the page
+        settings_index = self.tabs.addTab(self._settings_empty, texts.SETTINGS, 'settings', bottom=True)
         settings_button = self.tabs.buttons[settings_index]
         version = label(core.shown_version(), 'version')
         version.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -467,18 +470,9 @@ class MainWindow(QMainWindow):
         self.programs_checked.connect(self._programs_known)
         QTimer.singleShot(200, self.check_programs_in_background)
         self.programs_tried.connect(self._programs_started)
-        self.settings_page.installs.changed.connect(self.check_programs)
-        self.ctx.update_program = self.settings_page.installs.update
-        self.settings_page.restart_wanted.connect(self.restart_app)
-        self.settings_page.shortcuts_wanted.connect(self.show_shortcuts)
-        # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
+        self.ctx.update_program = lambda *args, **more: self.settings_page.installs.update(*args, **more)
         self.update_question = None
-        updates = self.settings_page.updates
-        updates.note_changed.connect(self.show_update_note)
-        updates.ready.connect(self.ask_restart_for_update)
-        updates.restart_wanted.connect(self.restart_for_update)
         self.bottom_bar.note_clicked.connect(self.show_updates)
-        self.show_update_note()
         QTimer.singleShot(1500, self.sweep_temp_folders)
         self.songs_lost.connect(self.tell_lost_songs)
         # Tray icon (V7.05): while "Close button keeps the app running in the tray" is on, or after a hidden start.
@@ -490,6 +484,8 @@ class MainWindow(QMainWindow):
         self.update_tray()
         self.ctx.settings.on_change(lambda key: self.apply_status_bar() if key == settings.STATUS_BAR else None)
         self.apply_status_bar()
+        if not lazy:
+            self._build_settings()
         # Without this Qt gives the opening focus to the first button it finds (Activity), whose keyboard ring would
         # show before anyone touched the keyboard. The first Tab press then starts from the top of the window.
         self.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -559,6 +555,9 @@ class MainWindow(QMainWindow):
 
     def _build_at(self, index: int):
         """The Navigator is about to show page ``index``: build it first if it is still waiting."""
+        if self._settings_page is None and self.stack.indexOf(self._settings_empty) == index:
+            self._build_settings()
+            return
         for tool_id, (_spec, empty) in list(self._waiting.items()):
             if self.stack.indexOf(empty) == index:
                 self._build_waiting(tool_id)
@@ -568,13 +567,8 @@ class MainWindow(QMainWindow):
         """Put the real page where its empty one waited: same place in the stack, same sidebar button."""
         spec, empty = self._waiting.pop(tool_id)
         index = self.stack.indexOf(empty)
-        current = self.stack.currentWidget() is empty
         widget = self._make_tool(spec)
-        self.stack.insertWidget(index, widget)
-        if current:
-            self.stack.setCurrentWidget(widget)
-        self.stack.removeWidget(empty)
-        empty.deleteLater()
+        self._put_in_place(empty, widget)
         self._add_menu(index, widget)
         if tool_id == 'player':
             self._connect_player()
@@ -584,6 +578,48 @@ class MainWindow(QMainWindow):
                 ready()
             except Exception:
                 self.sink.write(f'{tool_id} could not get ready early:\n{traceback.format_exc()}')
+
+    def _put_in_place(self, empty: QWidget, widget: QWidget):
+        """The real page takes the place of its empty one in the stack."""
+        current = self.stack.currentWidget() is empty
+        self.stack.insertWidget(self.stack.indexOf(empty), widget)
+        if current:
+            self.stack.setCurrentWidget(widget)
+        self.stack.removeWidget(empty)
+        empty.deleteLater()
+
+    @property
+    def settings_page(self) -> SettingsPage:
+        """The Settings page, with the program installs and the self-update it holds; built now if it was still
+        waiting (v.8.13.4)."""
+        if self._settings_page is None:
+            self._build_settings()
+        return self._settings_page
+
+    def _build_settings(self):
+        """Build the Settings page in its place and connect what it holds to the window."""
+        self._settings_page = made = self._build_page(SettingsPage)
+        startlog.note('Settings page')
+        self._put_in_place(self._settings_empty, made)
+        made.installs.changed.connect(self.check_programs)
+        made.restart_wanted.connect(self.restart_app)
+        made.shortcuts_wanted.connect(self.show_shortcuts)
+        # Self-update (V7.45): its note in the bottom bar, the restart question, and closing for the restart.
+        made.updates.note_changed.connect(self.show_update_note)
+        made.updates.ready.connect(self.ask_restart_for_update)
+        made.updates.restart_wanted.connect(self.restart_for_update)
+        self.show_update_note()
+        if self._updates_wanted:
+            self._updates_wanted = False
+            made.updates.startup()
+
+    def start_updates(self):
+        """Self-update's start-up work (``app.main``): confirm a just-finished update, then the quiet check. Done as soon
+        as the Settings page, which holds it, is there: it is built right after the tools' pages."""
+        if self._settings_page is None:
+            self._updates_wanted = True
+        else:
+            self._settings_page.updates.startup()
 
     def build_rest(self, after_sound: bool = False):
         """Build the waiting pages, one per turn of the event loop, so the window never stops responding for long
@@ -596,13 +632,16 @@ class MainWindow(QMainWindow):
         if self._waiting:
             # the Player first: its panel joins the sidebar, so it should not pop in last
             self._build_waiting('player' if 'player' in self._waiting else next(iter(self._waiting)))
-            if self._waiting:
-                QTimer.singleShot(0, self.build_rest)
+            QTimer.singleShot(0, self.build_rest)
+        elif self._settings_page is None:
+            self._build_settings()
 
     def build_all(self):
         """Build every waiting page now (tests and tools that need them all)."""
         while self._waiting:
             self._build_waiting(next(iter(self._waiting)))
+        if self._settings_page is None:
+            self._build_settings()
 
     def _sidebar_menu_of(self, widget):
         """A tool page may offer ``sidebar_menu()`` (see Navigator.addTab): the ▾ menu next to its button.
@@ -994,7 +1033,8 @@ class MainWindow(QMainWindow):
     def _show_programs(self, missing):
         if missing:
             self.bottom_bar.show_message(setup_texts.BAR_MISSING.format(count=len(missing), names=', '.join(missing)), error=True)
-        elif broken := [name for name in programs.NEEDED if name in self.settings_page.installs.broken]:
+        elif self._settings_page is not None and (      # (nothing is known to be broken before that page is there)
+                broken := [name for name in programs.NEEDED if name in self._settings_page.installs.broken]):
             self.bottom_bar.show_message(setup_texts.BAR_BROKEN.format(count=len(broken), names=', '.join(broken)), error=True)
         else:
             self.bottom_bar.show_message(texts.READY, announce=False)

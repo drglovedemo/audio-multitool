@@ -16,9 +16,9 @@ def patch_single(m):
     if os.environ.get('PROBE_BATCH_MS'):
         m.BATCH_MS = int(os.environ['PROBE_BATCH_MS'])
     add = m.Incoming.add
-    def a(self, paths, started=None):
+    def a(self, paths, *rest, **more):
         if paths: ev('arrived', n=len(list(paths)))
-        return add(self, paths, started)
+        return add(self, paths, *rest, **more)
     m.Incoming.add = a
     emit_orig = m.Incoming.__init__
     def init(self, *x, **k):
@@ -26,24 +26,24 @@ def patch_single(m):
         self.ready.connect(lambda paths, more: ev('handed', fresh=[] if more else paths, late=paths if more else []))
     m.Incoming.__init__ = init
     claim = m.claim
-    def c(paths, name=None):
-        r = claim(paths, name); ev('claimed', handed_over=r[0]); return r
+    def c(*x, **k):
+        r = claim(*x, **k); ev('claimed', handed_over=r[0]); return r
     m.claim = c
 
 def patch_logic(m):
     lm = m.load_many
-    def w(paths, cancel=None):
-        ev('read_start'); r = lm(paths, cancel); ev('read_end', n=len(r[0])); return r
+    def w(*x, **k):
+        ev('read_start'); r = lm(*x, **k); ev('read_end', n=len(r[0])); return r
     m.load_many = w
 
 def patch_ui(m):
     P = m.PlayerTab
     st, ld = P._start, P._loaded
-    def s(self, start=0.0):
+    def s(self, *x, **k):
         t = self.queue.current
-        ev('play_called', song=t.path.name if t else None); return st(self, start)
-    def l(self, found, play_now=False, opened=None):
-        r = ld(self, found, play_now, opened)
+        ev('play_called', song=t.path.name if t else None); return st(self, *x, **k)
+    def l(self, *x, **k):
+        r = ld(self, *x, **k)
         ev('queue', order=[t.path.name for t in self.queue.tracks],
            current=self.queue.current.path.name if self.queue.current else None)
         return r
@@ -53,12 +53,12 @@ def patch_output(m):
     F, S = m.Feeder, m.QtSink
     dp, es, bg = F._do_play, F._ensure_sink, F._begin
     state = {'armed': False}
-    def p(self, path, start=0.0):
-        ev('sound_thread_play'); state['armed'] = True; return dp(self, path, start)
+    def p(self, *x, **k):
+        ev('sound_thread_play'); state['armed'] = True; return dp(self, *x, **k)
     def e(self):
         t = time.time(); r = es(self); ev('sink_ready', ms=round((time.time() - t) * 1000, 1)); return r
-    def b(self, start, keep_state=False):
-        r = bg(self, start, keep_state); ev('decoder_started'); return r
+    def b(self, *x, **k):
+        r = bg(self, *x, **k); ev('decoder_started'); return r
     wr = S.write
     def w(self, data):
         n = wr(self, data)

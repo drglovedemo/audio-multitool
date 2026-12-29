@@ -71,3 +71,42 @@ def test_a_tool_failing_later_still_shows_its_error_page(qtbot, monkeypatch):
     window.build_all()
     assert isinstance(window.tool_widgets['library'], ToolError)
     assert sorted(window.tool_widgets) == ALL
+
+
+def test_settings_waits_too_and_its_place_stays_the_last(qtbot):
+    window = _window(qtbot)
+    assert window._settings_page is None                   # v.8.13.4: the biggest page, and nobody sees it yet
+    window.build_rest()
+    qtbot.waitUntil(lambda: window._settings_page is not None, timeout=5000)
+    assert sorted(window.tool_widgets) == ALL              # it comes after the tools' pages
+    assert window.stack.indexOf(window.settings_page) == len(ALL) and window.stack.count() == len(ALL) + 1
+
+
+def test_settings_is_built_when_clicked_or_asked_for(qtbot):
+    window = _window(qtbot)
+    window.tabs.buttons[len(ALL)].click()
+    assert window.tabs.currentWidget() is window._settings_page is not None
+    other = _window(qtbot)
+    other.show_tool('settings')
+    assert other.tabs.currentWidget() is other._settings_page is not None
+
+
+def test_a_finished_update_is_confirmed_as_soon_as_settings_is_there(qtbot, monkeypatch):
+    """The helper that swapped the app waits for this; it must not depend on anyone opening Settings."""
+    from app.update.runner import Updates
+    started = []
+    monkeypatch.setattr(Updates, 'startup', lambda self: started.append(self))
+    window = _window(qtbot)
+    window.start_updates()
+    assert started == []
+    window.build_rest()
+    qtbot.waitUntil(lambda: bool(started), timeout=5000)
+    assert started == [window.settings_page.updates]
+    window.start_updates()                                 # the page is there: at once
+    assert len(started) == 2
+
+
+def test_the_program_check_does_not_build_settings(qtbot):
+    window = _window(qtbot)
+    window._programs_known([])
+    assert window._settings_page is None
