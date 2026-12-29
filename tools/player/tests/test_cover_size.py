@@ -6,7 +6,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from tools.player import logic
+from tools.player import coversize, logic
 from tools.player.tests.test_ui import fill, make_tab     # noqa: F401 (a fixture)
 
 pytestmark = pytest.mark.gui
@@ -87,7 +87,10 @@ def test_a_small_window_borrows_the_room_and_gives_it_back(qtbot, tab):
 def test_the_songs_name_keeps_its_room_in_a_narrow_window(tab):
     tab.resize(694, 504)
     settle()
-    assert tab.cover.width() == logic.COVER_LEAST and tab.scroll.horizontalScrollBar().maximum() == 0
+    assert tab.scroll.horizontalScrollBar().maximum() == 0
+    # how wide the buttons beside it are depends on the computer's letters
+    assert tab.now_words.width() >= coversize.WORDS_LEAST or tab.cover.width() == logic.COVER_LEAST
+    assert logic.COVER_LEAST <= tab.cover.width() <= logic.COVER_SIZE
 
 
 def test_a_double_click_brings_the_usual_size_back_and_the_size_survives_a_restart(qtbot, tab, make_tab):    # noqa: F811
