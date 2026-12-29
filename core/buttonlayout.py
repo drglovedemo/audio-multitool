@@ -24,7 +24,7 @@ from . import texts
 from .flow import FlowRow
 from .narrow import SCROLL_BAR, OneLine
 from .settings import BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC, LAYOUT_MINIMAL, LAYOUT_SIDE, LAYOUT_TOP
-from .widgets import MenuButton, divider, set_icon, set_stacked, set_words
+from .widgets import MenuButton, SplitButton, divider, empty_layout, set_icon, set_stacked, set_words
 
 PAGE_ROOM = 720             # px the page keeps beside the side column, about what it has in the smallest window; with less,
                             # Classic shows
@@ -50,12 +50,20 @@ class Groups:
     aside: list[QAbstractButton] = field(default_factory=list)  # beside the status in every layout, lines of the menu in Minimal
     narrow_top: list[list[QPushButton]] = field(default_factory=list)      # Classic, for a page with many buttons: what
     narrow_foot: list[list[QPushButton]] = field(default_factory=list)     # gives way in each row, first to last (``short``)
+    fixed: list[QWidget] = field(default_factory=list)          # stand first in the row over the list in every layout: what
+                                            # to make, not what to do (Download's format). Such a page has no Add button (its
+                                            # links box is that), and in Classic its main button is in that row too
     longest: str = ''                       # the main button's longest words: room is kept for them, so nothing jumps
                                             # when other songs are selected
 
     @property
     def main(self) -> QPushButton:
         return self.finish[-1]
+
+    @property
+    def main_words(self) -> QPushButton:
+        """The part of the main button that has the words (a ``SplitButton`` has an arrow beside it)."""
+        return self.main.main if isinstance(self.main, SplitButton) else self.main
 
     def all(self) -> list[QWidget]:
         return [*self.add, *self.edit, *self.results, *self.own, *self.finish]
@@ -142,14 +150,17 @@ class ButtonLayout(QObject):
         return self.page.width() - width >= PAGE_ROOM and self.page.height() >= height
 
     def _spare(self) -> int:
-        """How much wider the main button gets with its longest words. Measured the way Qt measures a button's own words
-        (``QFontMetrics.size``): ``horizontalAdvance`` rounds otherwise, and on a Mac that was a pixel off (v.8.16.1)."""
-        main, longest = self.groups.main, self.groups.longest
-        if not longest:
+        """How much wider the main button gets with its longest words: asked of the button itself. Widths of words alone are not
+        enough: they round otherwise on a Mac (v.8.16.1), and a button with a short word ("Add") is wider than it needs."""
+        main, longest = self.groups.main_words, self.groups.longest
+        words = main.text()
+        if not longest or words == longest:
             return 0
-        main.ensurePolished()
-        letters, shown = main.fontMetrics(), Qt.TextFlag.TextShowMnemonic
-        return max(0, letters.size(shown, longest).width() - letters.size(shown, main.text()).width())
+        now = main.sizeHint().width()
+        main.setText(longest)
+        most = main.sizeHint().width()
+        main.setText(words)
+        return max(0, most - now)
 
     def _stack_width(self) -> int:
         """The side column's width without its margins: the widest button, the main one with its longest words."""
@@ -167,7 +178,10 @@ class ButtonLayout(QObject):
         self._empty()
         self.shown = layout
         g = self.groups
-        if layout == LAYOUT_CLASSIC:
+        if layout == LAYOUT_CLASSIC and g.fixed:
+            self.top.fill(g.fixed, g.finish)
+            self.foot.fill(g.results, g.edit)
+        elif layout == LAYOUT_CLASSIC:
             self.top.fill(self._with_lines([g.add, g.edit]), g.own)
             self.foot.fill(g.results, g.finish)
             for row, steps, margins in ((self.top, g.narrow_top, self._top_margins()), (self.foot, g.narrow_foot, self.margins)):
@@ -175,20 +189,26 @@ class ButtonLayout(QObject):
                     steps = [{button: g.short.get(button, '') for button in step} for step in steps]
                     self.narrow.append(OneLine(row, self.page, margins, steps))
         elif layout == LAYOUT_TOP:
-            self.top.fill(self._with_lines([g.add, g.edit, g.results]), [*g.own, *g.finish], together=g.needed[-1:])
+            if g.fixed:                         # in a narrow window what to make is the first line, what to do the second
+                left, right = g.fixed, [*self._with_lines([g.results, [*g.edit, *g.own]]), *g.finish]
+            else:
+                left, right = self._with_lines([g.add, g.edit, g.results]), [*g.own, *g.finish]
+            self.top.fill(left, right, together=g.needed[-1:])
             folder = {button: '' for button in g.add[1:]}
             quiet = [button for button in (*g.edit, *g.own) if button not in g.choices]
             self._short = dict(g.short)
-            steps = [dict.fromkeys(quiet, ''), dict.fromkeys(g.plain, ''), self._short, dict.fromkeys(g.results, ''), folder]
+            alone = [button for button in g.results if not isinstance(button, MenuButton)]     # (its icon is only the ▾)
+            steps = [dict.fromkeys(quiet, ''), dict.fromkeys(g.plain, ''), self._short, dict.fromkeys(alone, ''), folder]
             self.narrow.append(OneLine(self.top, self.page, self._top_margins(), [step for step in steps if step]))
         elif layout == LAYOUT_SIDE:
+            self.top.fill(g.fixed, [])
             self._fill_column()
         else:
             beside_main = [*g.needed, g.main]
-            self.top.fill([g.add[0], self.more], [])
-            self.foot.fill([], beside_main)
+            self.top.fill(g.fixed or [g.add[0], self.more], [])
+            self.foot.fill([], [self.more, *beside_main] if g.fixed else beside_main)
             for button in g.all():
-                if button is not g.add[0] and button not in beside_main:
+                if button not in g.add[:1] and button not in beside_main:
                     button.setParent(self.drawer)
         # Minimal: the status and the main button share one line
         minimal = layout == LAYOUT_MINIMAL
@@ -204,7 +224,7 @@ class ButtonLayout(QObject):
         policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored if minimal else self._status_width)
         self.status.setSizePolicy(policy)
         self.column.setVisible(layout == LAYOUT_SIDE)
-        for widget in (*g.all(), *g.aside, *self._lines, self.more):
+        for widget in (*g.fixed, *g.all(), *g.aside, *self._lines, self.more):
             if not put_away(widget):            # moving a widget hides it: show it now, not one frame later
                 widget.setVisible(True)
         self.fit()                              # only now: hidden buttons count as no width
@@ -216,8 +236,7 @@ class ButtonLayout(QObject):
         self.narrow = []
         self.top.fill([], [])
         self.foot.fill([], [])
-        while self._stack.count():
-            self._stack.takeAt(0)
+        empty_layout(self._stack)
         for line in self._lines:
             line.setVisible(False)
             line.deleteLater()
@@ -239,7 +258,8 @@ class ButtonLayout(QObject):
 
     def _column_groups(self) -> list[list[QPushButton]]:
         g = self.groups
-        return [group for group in (g.add, g.edit, g.results, g.own, g.finish) if group]
+        groups = (g.results, g.edit, g.own, g.finish) if g.fixed else (g.add, g.edit, g.results, g.own, g.finish)
+        return [group for group in groups if group]
 
     def _fill_column(self):
         groups = self._column_groups()
@@ -258,6 +278,8 @@ class ButtonLayout(QObject):
     def _order_tabs(self):
         """The Tab key goes through the buttons over the list, the page, then those under it: in every layout."""
         g, page = self.groups, self.page
+        if g.fixed:                             # they were made in that order
+            return
         own = {*g.all(), *g.aside, *g.choices.values(), self.more}
         body, widget = [], page.nextInFocusChain()
         while widget is not None and widget is not page:

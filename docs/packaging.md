@@ -285,8 +285,8 @@ these releases, so the names and the zip layout below must not change.
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
    The script refuses a run built from different files (it compares git trees). It downloads both apps (with retries:
    GitHub's connection sometimes drops), zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with
-   `Audio Multitool/` at the top, takes the Mac zip as built, uses the version's CHANGELOG entry as the notes, tags the
-   target commit, publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
+   `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
+   target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
    version on both systems.
 
 **Building on your own computer** (not needed; GitHub does it): from the project folder,

@@ -114,18 +114,27 @@ STATUS_BAR_NOTE = ('The bar at the bottom with messages and Activity. When it’
 SKIN = 'Skin'
 SKIN_NOTE = 'How the app looks. Every skin has a light and a dark version. Applies at once.'
 GROUP_LAYOUT = 'Button layout'
-LAYOUT_PAGES = {'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key'}
+LAYOUT_PAGES = {'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key',
+                'player': 'Player'}
 LAYOUT_ALL = 'Use for all pages'
 LAYOUT_DIFFERENT = 'Different'                  # shown in its drop-down while the pages have different layouts
 LAYOUT_ALL_SAME = 'Every page below has this layout.'
 LAYOUT_ALL_DIFFERENT = 'The pages below have different layouts. Choose one here to give it to all of them.'
 LAYOUT_ALL_WITHOUT = 'All pages below, but Classic for {pages}: it has too many buttons for one bar.'
-LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'side': 'Side column', 'minimal': 'Minimal'}
+LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'bottom': 'Bottom bar', 'side': 'Side column', 'minimal': 'Minimal'}
 LAYOUT_NOTES = {
     'classic': 'Add buttons over the list, the other actions and the main button under it.',
     'top': 'Every button in one bar over the list.',
     'side': 'The buttons in a column beside the list. In a narrow window the page shows Classic.',
     'minimal': 'Only Add and the main button. The rest is in the “…” menu and in the list’s right-click menu.'}
+LAYOUT_NOTES_OWN = {                            # a page that is built differently says it in its own words
+    'downloader.classic': 'Download beside its options over the list, the other actions under it.',
+    'downloader.minimal': 'Only the options and Download. The rest is in the “…” menu and in the list’s right-click menu.',
+    'player.classic': 'The cover, the play buttons and the equalizer over the list.',
+    'player.top': 'The equalizer joins the buttons in the bar at the top, and the cover is smaller: more room for the list.',
+    'player.bottom': 'The cover at the top; the song’s name, the play buttons, the equalizer and the volume along the bottom.',
+    'player.side': 'The cover, the play buttons and the equalizer in a column beside the list. In a narrow window the page shows Classic.',
+    'player.minimal': 'Only the cover, the play buttons and Add files. The rest is in the “…” menu.'}
 COVER_PLACE = 'Cover on the Player page'
 COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the play buttons; at a side the song list gets more room. '
                     'You can also drag the cover there.')

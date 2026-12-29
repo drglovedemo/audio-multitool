@@ -1567,6 +1567,17 @@ class EmptyState(EmptyHint):
             painter.end()
 
 
+def empty_layout(box):
+    """Take everything out of a row or column; the widgets keep their parents until they get a new place. Not with ``takeAt``
+    alone: Qt then goes on telling the old place when a widget's size changes, and its new place keeps the old size."""
+    while box.count():
+        widget = box.itemAt(0).widget()
+        if widget is not None:
+            box.removeWidget(widget)
+        else:
+            box.takeAt(0)
+
+
 def set_stacked(widget: QWidget, on: bool):
     """A button in a column of buttons (v.8.16.0): its icon and words start at the left, in line with the others."""
     _set_property(widget, 'stacked', on)

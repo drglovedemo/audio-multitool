@@ -5,14 +5,15 @@
 <build-run-id> is a green **Build apps** run whose files are exactly the target's (default: ``origin/main``): the
 merge commit's own run, or the branch's run when ``main`` did not move (same files, so the same apps). It downloads
 both apps (with retries), zips the Windows folder with ``Audio Multitool/`` at the top (what the self-update expects),
-uses the version's CHANGELOG entry as the notes, publishes ``V<version>`` (a normal, stable release) on the target and
+uses the CHANGELOG entries since the last published version as the notes, publishes ``V<version>`` (a normal, stable release) on the target and
 checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off.
-Needs ``gh`` signed in. Not part of the app.
+Needs ``gh`` signed in. Not part of the app. The tag may be there already, if it is on the target commit.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,15 +40,31 @@ def tree(commit: str) -> str:
     return run('git', 'rev-parse', f'{commit}^{{tree}}')
 
 
-def notes(version: str) -> str:
-    text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+def refusal(version: str, tagged: str, target: str, published: set[str]) -> str:
+    """Why this version cannot be published ('' if it can). ``tagged``: the commit its tag is on ('' without a tag);
+    ``published``: the versions GitHub has a release of."""
+    if version in published:
+        return f'V{version} is already released: raise the version first.'
+    if tagged and tagged != target:
+        return f'The tag V{version} is on {tagged[:7]}, not on the target {target[:7]}: put that right first.'
+    return ''
+
+
+def notes(version: str, published: set[str] = frozenset(), text: str | None = None) -> str:
+    """The version's CHANGELOG entry, and those of versions before it that were never published."""
+    text = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8') if text is None else text
     start = text.find(f'## v.{version} ')                 # semver entries (8.0.0 on); older ones were "## V7.75 "
     if start < 0:
         start = text.find(f'## V{version} ')
     if start < 0:
         sys.exit(f'CHANGELOG.md has no entry for v.{version}.')
     body = text[text.index('\n', start) + 1:]
-    return body.split('\n---', 1)[0].strip() + '\n'
+    body = body.split('\n---', 1)[0]
+    for heading in re.finditer(r'^## [vV]\.?(\S+) ', body, re.MULTILINE):
+        if heading[1] in published:
+            body = body[:heading.start()]
+            break
+    return body.strip() + '\n'
 
 
 def zip_windows(folder: Path, out: Path) -> None:
@@ -72,8 +89,11 @@ def main() -> None:
 
     run('git', 'fetch', '-q', 'origin', retries=4)
     target = run('git', 'rev-parse', args.target)
-    if run('git', 'tag', '-l', f'V{version}'):
-        sys.exit(f'V{version} is already released: raise the version first.')
+    tagged = run('git', 'rev-list', '-n', '1', f'V{version}') if run('git', 'tag', '-l', f'V{version}') else ''
+    listed = json.loads(run('gh', 'release', 'list', '--limit', '1000', '--json', 'tagName', retries=4))
+    published = {release['tagName'].lstrip('vV') for release in listed}
+    if problem := refusal(version, tagged, target, published):
+        sys.exit(problem)
     info = json.loads(run('gh', 'run', 'view', args.run_id, '--json', 'workflowName,conclusion,headSha', retries=4))
     if info['workflowName'] != 'Build apps' or info['conclusion'] != 'success':
         sys.exit(f'Run {args.run_id} is not a green Build apps run ({info["workflowName"]}: {info["conclusion"]}).')
@@ -89,7 +109,7 @@ def main() -> None:
         if not mac.is_file():
             sys.exit(f'The Mac download has no {mac.name}.')
         zip_windows(work / 'win', windows)
-        (work / 'notes.md').write_bytes(notes(version).encode('utf-8'))
+        (work / 'notes.md').write_bytes(notes(version, published).encode('utf-8'))
         run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
             '--notes-file', str(work / 'notes.md'), str(windows), str(mac), retries=2)
 

@@ -26,10 +26,8 @@ from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem, folder_icon
 from core.sendto import send_files
 from core.toolkit import Context
-from core.narrow import SCROLL_BAR, OneLine
-from core.settings import COVER_CENTRE, COVER_RIGHT
 from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, page, set_icon,
-                          set_role, set_words, shortcut_text, show_file)
+                          set_role, shortcut_text, show_file)
 
 from . import logic, look, mediakeys
 from . import mini_texts, texts
@@ -41,6 +39,7 @@ from .coversize import CoverSize
 from .covers import Thumbs, decode_cover
 from .eq_ui import EqPanel, name_dialog
 from .find import KEYS as FIND_KEYS, FindBox
+from .layouts import PlayerLayout
 from .levels import LEVEL_ROLE, LevelClock, LevelDelegate, still_icon
 from .listmenu import DOWN_KEYS, UNDO_KEYS, UP_KEYS, ListMenu
 from .nowplaying import CoverView, LinesLabel
@@ -144,63 +143,47 @@ class PlayerTab(QWidget):
 
         # When the equalizer and the list cannot both fit (a small window), the page scrolls instead of squeezing the
         # list down to its header (UX-11); the list keeps room for about five songs.
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.scroll = QScrollArea()
+        # The parts are made here; layouts.py puts them in their places (Settings → Button layout, v.8.17.0).
+        across = QHBoxLayout(self)
+        across.setContentsMargins(0, 0, 0, 0)
+        across.setSpacing(0)
+        self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = _Content()
         self.scroll.setWidget(content)
         self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: QTimer.singleShot(0, self, self._drop_scroll_bar))
-        outer.addWidget(self.scroll)
         layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 8, 28, 11)    # 16 px less the 5 px the status line grew by (its Undo button)
         layout.setSpacing(look.ROW_GAP)
 
         self.add_row = QWidget()                    # hidden in the big view while the list has songs
-        top = FlowRow(self.add_row, spacing=6)
+        FlowRow(self.add_row, spacing=6)
         self.add_files_button = button(texts.ADD_FILES, self.add_files, icon='add_file')
         add_shortcut(self, 'Ctrl+O', self.add_files, shown_on=self.add_files_button)
-        top.addWidget(self.add_files_button)
         self.add_folder_button = button(texts.ADD_FOLDER, self.add_folder, icon='add_folder')
-        top.addWidget(self.add_folder_button)
-        top.addWidget(divider(vertical=True))
+        self.bar_line = divider(vertical=True)
         self.remove_button = button(texts.REMOVE, self.remove_selected, 'ghost', texts.REMOVE_TIP, icon='remove')
-        top.addWidget(self.remove_button)
         self.clear_button = button(texts.CLEAR, self.clear_list, 'ghost', texts.CLEAR_TIP, icon='clear')
-        top.addWidget(self.clear_button)
         self.more_button = button('', self._show_more, 'icon', texts.MORE_TIP)     # what is not needed every day
         set_icon(self.more_button, 'more')
         self.more_button.setAccessibleName(texts.MORE)
         self.more_menu = QMenu(self)
-        top.addWidget(self.more_button)
-        top.add_stretch()
         # on the right three quiet buttons, close together (v.8.15.0: they stood beside the song's name). They drop their
         # words before the add buttons have to wrap
-        bar = QHBoxLayout()
-        bar.setSpacing(4)
-        bar.addWidget(self.add_row, 1)
-        bar.addStretch()                            # takes the room when the add buttons are hidden (big view)
+        self.bar_box = _Content()
+        self.bar = QHBoxLayout(self.bar_box)
+        self.bar.setContentsMargins(0, 0, 0, 0)
+        self.bar.setSpacing(4)
         self.edit_button = button(texts.EDIT_TAGS, self.edit_tags, 'ghost', texts.EDIT_TAGS_TIP, icon='edit')
-        bar.addWidget(self.edit_button, 0, Qt.AlignmentFlag.AlignTop)
         self.view_button = button(texts.BIG_VIEW, self.toggle_big_view, 'ghost', icon='big_view')
         add_shortcut(self, BIG_VIEW_KEYS, self.toggle_big_view, what=f'{texts.BIG_VIEW} / {texts.LIST_VIEW}')
-        bar.addWidget(self.view_button, 0, Qt.AlignmentFlag.AlignTop)
         self.mini_button = button(mini_texts.OPEN, self.toggle_mini_player, 'ghost',
                                   mini_texts.OPEN_TIP + '\n' + mini_texts.SHORTCUT.format(keys=shortcut_text(MINI_KEYS)),
                                   icon='mini_player')
         self.mini_button.setAccessibleName(mini_texts.OPEN)
         add_shortcut(self, MINI_KEYS, self.toggle_mini_player, what=mini_texts.OPEN)
-        bar.addWidget(self.mini_button, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addLayout(bar)
-        # measured on the scroll area with the scroll bar's room kept free: were the bar to change the answer, words and bar
-        # would take turns for ever
-        self.bar_words = OneLine(bar, self.scroll, layout.contentsMargins().left() + layout.contentsMargins().right()
-                                 + SCROLL_BAR,
-                                 [{self.edit_button: '', self.view_button: '', self.mini_button: ''},
-                                  {self.remove_button: '', self.clear_button: ''}, {self.add_folder_button: ''}])
-
-        # now playing: the cover, the song's name and the transport row; arrange_head puts them in their places
+        # now playing: the cover, the song's name and the transport row
         self.cover = CoverView(blank=look.page_colours)    # scaled from the full-size picture, cross-fades (V5.2)
         self.now_words = QWidget()                  # the small cover and these words give way to the big view
         words = QVBoxLayout(self.now_words)
@@ -227,7 +210,6 @@ class PlayerTab(QWidget):
         for widget in (self.big_title, self.big_artist, self.big_album):
             big.addWidget(widget)
         self.big_panel.setVisible(False)
-        layout.addWidget(self.big_panel, 1)
         self._cover_image = QImage()            # the full-size cover of the song playing (both views scale from it)
 
         # transport
@@ -246,7 +228,6 @@ class PlayerTab(QWidget):
         self.repeat_button = self._icon_button('repeat', texts.REPEAT, self.cycle_repeat)
         # the buttons sit in the middle of the page (v.8.2.0): the room on one side and the volume part on the other get equal shares (stretch 1 each), so the volume no longer pushes them left
         self.no_volume = QWidget()
-        transport.addWidget(self.no_volume, 1)
         for widget in (self.shuffle_button, self.previous_button, self.play_button, self.next_button,
                        self.repeat_button):
             transport.addWidget(widget)
@@ -254,17 +235,14 @@ class PlayerTab(QWidget):
         volume = QHBoxLayout(self.volume_part)
         volume.setContentsMargins(0, 0, 0, 0)
         volume.setSpacing(8)
-        transport.addWidget(self.volume_part, 1)
         # the Player's own sound output (v.8.8.0). v.8.8.1: a quiet key with the speaker and the output's name
         # ("Windows default", "Speakers"), at the right end of the equalizer row under the volume, so it is found
         self.output_button = button('', self._show_outputs, 'ghost', icon='output')
         self._output_choice = logic.output_choice()     # (id, name), or None: the system default
         self._outputs = None                            # [(id, name)] once the sound thread has listed them
         self.outputs_menu = None
-        self._update_output_tip()
         self.volume_slider = VolumeSlider()
         self.volume_slider.setRange(0, 100)
-        self.volume_slider.setFixedWidth(110)
         self.volume_slider.setAccessibleName(T.VOLUME)
         self.volume_slider.setToolTip(texts.VOLUME_TIP)
         self.volume_slider.setValue(saved['volume'])
@@ -277,15 +255,16 @@ class PlayerTab(QWidget):
         add_shortcut(self, MUTE_KEYS, self.toggle_mute, what=f'{texts.MUTE} / {texts.UNMUTE}')
         volume.addWidget(self.mute_button)
         volume.addWidget(self.volume_slider)
-        self.head = QGridLayout()
+        self.head_box = _Content()
+        self.head = QGridLayout(self.head_box)
+        self.head.setContentsMargins(0, 0, 0, 0)
         self.head.setHorizontalSpacing(0)           # the gap beside the cover belongs to the words
         self.head.setVerticalSpacing(look.ROW_GAP)
-        layout.addLayout(self.head)
-        self.arrange_head(saved['cover_place'])
-        self.cover.raise_()                     # over the transport row's empty end: its corner can be dragged
 
         # seek bar
-        seek = QHBoxLayout()
+        self.seek_row = QWidget()
+        seek = QHBoxLayout(self.seek_row)
+        seek.setContentsMargins(0, 0, 0, 0)
         seek.setSpacing(10)
         self.elapsed_label = label('0:00', 'clock')     # Red Hat Mono, so the numbers line up
         self.elapsed_label.setMinimumWidth(52)
@@ -303,7 +282,6 @@ class PlayerTab(QWidget):
         seek.addWidget(self.elapsed_label)
         seek.addWidget(self.seek_slider, 1)
         seek.addWidget(self.total_label)
-        layout.addLayout(seek)
 
         # equalizer
         remembered = logic.eq_options()
@@ -311,11 +289,11 @@ class PlayerTab(QWidget):
                                 limiter=remembered['limiter'], own_presets=logic.custom_presets())
         self.eq_panel.changed.connect(self._eq_changed)
         self.eq_panel.presets_changed.connect(logic.save_custom_presets)      # the owner's own presets (v.8.8.0)
-        sound = QHBoxLayout()                   # the equalizer, and on the right where the Player plays
+        self.sound_row = _Content()             # the equalizer, and on the right where the Player plays
+        sound = QHBoxLayout(self.sound_row)
+        sound.setContentsMargins(0, 0, 0, 0)
         sound.setSpacing(12)
         sound.addWidget(self.eq_panel, 1)
-        sound.addWidget(self.output_button, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
-        layout.addLayout(sound)
 
         # the list
         self.table = FolderTree(list(texts.COLUMNS), texts.LIST_NAME)
@@ -336,8 +314,6 @@ class PlayerTab(QWidget):
         self.table.itemCollapsed.connect(self._folder_toggled)
         EmptyState(self.table, texts.EMPTY_HINT, 'player')
         self.finder = FindBox(self)
-        layout.addWidget(self.finder)
-        layout.addWidget(self.table, 1)
         add_shortcut(self, FIND_KEYS, self.finder.open, what=texts.FIND)
         self.list_menu = ListMenu(self)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -346,7 +322,9 @@ class PlayerTab(QWidget):
             add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
                 Qt.ShortcutContext.WidgetShortcut)
 
-        foot = QHBoxLayout()                        # the message, and at most one thing to do about it (Undo)
+        self.foot_row = QWidget()                   # the message, and at most one thing to do about it (Undo)
+        foot = QHBoxLayout(self.foot_row)
+        foot.setContentsMargins(0, 0, 0, 0)
         foot.setSpacing(8)
         self.status = label('', 'dim')
         self.status.setMinimumHeight(look.INLINE_HEIGHT)    # the line keeps its height when the button comes and goes
@@ -360,7 +338,15 @@ class PlayerTab(QWidget):
         foot.addWidget(self.sleep.button)
         self.status_button.setVisible(False)
         self._status_action = None
-        layout.addLayout(foot)
+        for part in (self.bar_box, self.add_row, self.big_panel, self.cover, self.now_words, self.head_box, self.transport_row,
+                     self.no_volume, self.volume_part, self.output_button, self.seek_row, self.sound_row, self.finder,
+                     self.table, self.foot_row, self.add_files_button, self.add_folder_button, self.bar_line,
+                     self.remove_button, self.clear_button, self.more_button, self.edit_button, self.view_button,
+                     self.mini_button):
+            if part.parentWidget() is None:         # none is a window of its own, also not for a moment
+                part.setParent(content)
+        self.layouts = PlayerLayout(self, across, layout)
+        self._update_output_tip()
 
         add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
         add_shortcut(self, 'Left', lambda: self.skip(-SKIP_SECONDS), what=T.KEY_BACK.format(seconds=SKIP_SECONDS))
@@ -395,38 +381,6 @@ class PlayerTab(QWidget):
                 and self.scroll.widget().heightForWidth(room.width()) <= room.height()):
             self.scroll.setVerticalScrollBarPolicy(off)
             self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-
-    def arrange_head(self, place: str):
-        """The cover, the song's name and the transport row (v.8.15.0). ``place`` of the cover: in the middle the three stand
-        under each other; left or right the cover is as high as the other two together and the name stands beside it. The
-        transport row always lies across the whole width, so its buttons stay in the middle of the page; the volume is at
-        the end where the cover is not."""
-        head, at = self.head, Qt.AlignmentFlag
-        for widget in (self.cover, self.now_words, self.transport_row):
-            head.removeWidget(widget)
-        centre, right = place == COVER_CENTRE, place == COVER_RIGHT
-        side = at.AlignHCenter if centre else at.AlignRight if right else at.AlignLeft
-        if centre:
-            head.addWidget(self.cover, 0, 0, 1, 2, at.AlignTop | side)
-            head.addWidget(self.now_words, 1, 0, 1, 2)
-            head.addWidget(self.transport_row, 2, 0, 1, 2)
-        else:
-            head.addWidget(self.cover, 0, 1 if right else 0, 2, 1, at.AlignTop | side)
-            head.addWidget(self.now_words, 0, 0 if right else 1)
-            head.addWidget(self.transport_row, 1, 0, 1, 2)
-        head.setColumnStretch(0, 1 if right else 0)
-        head.setColumnStretch(1, 0 if right else 1)
-        head.setRowStretch(0, 0 if centre else 1)
-        gap = 0 if centre else look.COVER_GAP
-        self.now_words.layout().setContentsMargins(0 if right else gap, 0, gap if right else 0, 0)
-        for words in (self.title_label, self.detail_label):
-            words.setAlignment(side | at.AlignTop)
-        row = self.transport_row.layout()
-        for widget in (self.no_volume, self.volume_part):
-            row.removeWidget(widget)
-        row.insertWidget(0, self.volume_part if right else self.no_volume, 1)
-        row.addWidget(self.no_volume if right else self.volume_part, 1)
-        row.setAlignment(self.volume_part, (at.AlignLeft if right else at.AlignRight) | at.AlignVCenter)
 
     def _keep_list_room(self):
         """The least height of the list; below it the page scrolls instead (UX-11)."""
@@ -465,6 +419,7 @@ class PlayerTab(QWidget):
     def _fill_more_menu(self):
         menu, undos = self.more_menu, self.list_menu.undos
         menu.clear()
+        self.layouts.add_lines(menu)                # button layout "Minimal": what is not on the page
         save = menu.addAction(texts.SAVE_LIST)
         save.setEnabled(bool(len(self.queue)))
         save.triggered.connect(lambda: self.ask_playlist_name())
@@ -1196,11 +1151,14 @@ class PlayerTab(QWidget):
             shown, words = texts.OUTPUT_MISSING.format(name=name), texts.OUTPUT_MISSING.format(name=short)
         else:
             shown, words = name, short
-        set_words(self.output_button, words.replace('&', '&&'))         # "&" is not a shortcut key
-        self.output_button.setToolTip(texts.OUTPUT_TIP.format(name=name))
+        self.layouts.say(self.output_button, words.replace('&', '&&'), texts.OUTPUT_TIP.format(name=name))     # ("&": no shortcut key)
+        self.layouts.fit()
         self.output_button.setAccessibleName(f'{texts.OUTPUT_NAME}: {shown}')
 
     def _show_outputs(self):
+        self.show_outputs_at(self.output_button)
+
+    def show_outputs_at(self, under: QWidget):
         """The speaker: a menu with "Follow the Windows default" and every output the sound thread listed (a chosen one
         that is not connected stays in it, ticked). The list is asked for again, so a newly connected output shows up."""
         audio = self._ensure_output()
@@ -1208,7 +1166,7 @@ class PlayerTab(QWidget):
         if self.outputs_menu is None:
             self.outputs_menu = QMenu(self)
         self._fill_outputs_menu()
-        self.outputs_menu.popup(self.output_button.mapToGlobal(self.output_button.rect().bottomLeft()))
+        self.outputs_menu.popup(under.mapToGlobal(under.rect().bottomLeft()))
 
     def _fill_outputs_menu(self):
         menu = self.outputs_menu
@@ -1445,15 +1403,14 @@ class PlayerTab(QWidget):
 
     def _apply_view(self):
         big = self.big_view
-        for widget in (self.cover, self.now_words, self.eq_panel, self.output_button, self.finder, self.table):
-            widget.setVisible(not big)
-        self.big_panel.setVisible(big)
+        self.layouts.arrange()
+        self.layouts.show_parts()
         text = texts.LIST_VIEW if big else texts.BIG_VIEW
         tip = texts.LIST_VIEW_TIP if big else texts.BIG_VIEW_TIP
         set_icon(self.view_button, 'list_view' if big else 'big_view')
-        self.bar_words.say(self.view_button, text, '', tip + '\n' + T.SHORTCUT.format(keys=shortcut_text(BIG_VIEW_KEYS)))
+        self.layouts.say(self.view_button, text, tip + '\n' + T.SHORTCUT.format(keys=shortcut_text(BIG_VIEW_KEYS)))
         self._update_buttons()
-        self.bar_words.fit()
+        self.layouts.fit()
         self.cover_size.fit()
 
     # ----- the mini player (V7.55) -----

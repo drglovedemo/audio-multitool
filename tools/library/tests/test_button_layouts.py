@@ -153,7 +153,7 @@ def test_classic_still_says_it_shorter_in_a_narrow_window(tab):
     tab.resize(*WIDE)
     settle(tab)
     assert tab.sort_button.text() == texts.SORT_BY_ALBUM and tab.save_all_button.text() == texts.SAVE_ALL
-    tab.resize(760, 700)
+    tab.resize(660, 700)                    # (narrow also for the smaller letters a skin's test leaves behind)
     settle(tab)
     assert tab.sort_button.text() == '' and tab.sort_button.toolTip().startswith(texts.SORT_BY_ALBUM)
     assert tab.save_all_button.text() == texts.SAVE_ALL_SHORT and tab.save_all_button.toolTip().startswith(texts.SAVE_ALL)

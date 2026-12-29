@@ -86,10 +86,13 @@ Player panel, mini player); status line with icon, red error block, problem row 
 32 px with 46×32 window buttons. Library's list starts with eight columns (Album Artist, Disc, Explicit and Cover
 hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
 
-**Button layouts (v.8.16.0, Settings → Button layout):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
+**Button layouts (v.8.16.0, Settings → Button layout; Download v.8.17.0):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
 one: the main key is in sight (in the column and in Minimal at the bottom right, as in Classic), Cancel stands beside it, the
 kinds of buttons stay the same, thin lines part the groups; in the column icons and words line up on the left, the main key's
 are centred. Check a new button on such a page in all four.
+**The Player's (v.8.17.0, `tools/player/layouts.py`):** those four and Bottom bar. In every one the play key is in the middle of its row,
+the seek bar is as wide as that part of the page, and the cover keeps to the place chosen for it. Cover to begin with: 140 px, 96 in Top bar, 220
+in Side column. The equalizer's sliders always open over the list, never in a bar. The big view is Classic's in all five.
 
 ## Screenshot scenes
 `python design/shots_qt.py [--skin mono] [--mode dark] [--only library,gallery]` saves pictures of every page and the controls gallery to

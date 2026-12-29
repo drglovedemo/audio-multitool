@@ -21,6 +21,11 @@ def everywhere(layout: str) -> dict[str, str]:
     return {page: layout if layout in layouts else LAYOUT_CLASSIC for page, layouts in BUTTON_LAYOUTS.items()}
 
 
+def note_of(page: str, layout: str) -> str:
+    """What this layout does on this page."""
+    return texts.LAYOUT_NOTES_OWN.get(f'{page}.{layout}') or texts.LAYOUT_NOTES[layout]
+
+
 class LayoutRows(QObject):
     """Fills ``group`` with "Use for all pages" and a row per page of ``BUTTON_LAYOUTS``; the note under each says what its
     choice does. The first one is empty ("Different") while the pages differ."""
@@ -43,7 +48,7 @@ class LayoutRows(QObject):
             box.setAccessibleName(f'{texts.GROUP_LAYOUT}: {texts.LAYOUT_PAGES[page]}')
             self.boxes[page] = box
             self.rows[page] = group.add(SettingRow(texts.LAYOUT_PAGES[page].replace('&', '&&'),     # (a single & marks a key)
-                                                   texts.LAYOUT_NOTES[LAYOUT_CLASSIC], box, buddy=box))
+                                                   note_of(page, LAYOUT_CLASSIC), box, buddy=box))
         self.show_saved()
         for page, box in self.boxes.items():
             box.currentIndexChanged.connect(lambda _index, page=page: self._chosen(page))
@@ -69,7 +74,7 @@ class LayoutRows(QObject):
         for page, box in self.boxes.items():
             with QSignalBlocker(box):                   # showing what is saved is not choosing it
                 box.setCurrentIndex(max(0, box.findData(saved.get(page))))      # Classic is every page's first
-            self.rows[page].note_labels[0].setText(texts.LAYOUT_NOTES[box.currentData()])
+            self.rows[page].note_labels[0].setText(note_of(page, box.currentData()))
         used = {page: box.currentData() for page, box in self.boxes.items()}
         same = next((layout for layout in ALL_LAYOUTS if everywhere(layout) == used), None)
         with QSignalBlocker(self.all_box):

@@ -21,7 +21,8 @@ audio-multitool/
 │                            scenes.py (the scene list + controls gallery; scenes_app.py, scenes_lists.py,
 │                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
 │                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),
-│                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process)
+│                            silent.py (mutes Windows alert sounds inside shots_qt.py's own process), clipboard.py (a clipboard of
+│                            its own for the pictures: never the computer's)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests):
 │                            bench.py, memory.py, results-darwin.json, open_timing/ (drive.py, verify.py, probe/ with
 │                            sitecustomize.py: notes timings inside the app's own process); Windows, on an invisible desktop:
@@ -110,7 +111,7 @@ audio-multitool/
 │   │                        SettingRow/FoldRow/SettingGroup, ProgressCellDelegate, TagDelegate, RowFadeIn: new list
 │   │                        rows fade in); wrapping button rows
 │   │                        (add_stretch: right-hand part); resizable/hideable columns
-│   ├── buttonlayout.py      Classic, Top bar, Side column, Minimal: places a list page's buttons (v.8.16.0)
+│   ├── buttonlayout.py      Classic, Top bar, Side column, Minimal: places a page's buttons (not the Player's; v.8.16.0)
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)
@@ -134,7 +135,8 @@ audio-multitool/
 │   └── player/              ui.py, logic.py (queue), stream.py (ffmpeg decoder thread), output.py (sound thread,
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
-│                            covers.py (decoding covers, the list's small ones), coversize.py (the page's cover: its place and size), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            covers.py (decoding covers, the list's small ones), coversize.py (the page's cover: its place and size),
+│                            layouts.py (the page's button layouts), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, Undo), find.py,

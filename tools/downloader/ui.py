@@ -10,12 +10,13 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QMenu,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QMenu,
                                QMessageBox, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
                                QWidget)
 
 from core import links, motion, proc, programs, safety, system, theme
 from core.bus import play_note
+from core.buttonlayout import ButtonLayout, Groups
 from core.details import add_details_action, add_details_key, show_details, table_row_text
 from core.errors import Cancelled, MultitoolError, any_file_problem, explain
 from core.sendto import add_send_menu, send_files
@@ -33,6 +34,7 @@ from .notice import Notice
 from .run import LinkToken, Run
 from .unfinished import UnfinishedFile, entry_of, request_of
 
+PAGE_MARGIN = 28         # px left and right of the page
 PROGRESS_COLUMN = 2      # the progress bars (painted by progress.ProgressDelegate)
 PLAY_COLUMN = 6          # the small Play button of a finished song (or playlist, or album)
 KEEP_LINKS_MS = 1000     # at most this long after a song was saved the file of unfinished links knows it
@@ -143,11 +145,15 @@ class DownloaderTab(QWidget):
         self.run_counts = {'saved': 0, 'skipped': 0, 'failed': 0}
 
         opts = logic.options()
-        page_box = QVBoxLayout(self)        # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        across = QHBoxLayout(self)          # the page, and beside it the column of the "Side column" button layout
+        across.setContentsMargins(0, 0, 0, 0)
+        across.setSpacing(0)
+        page_box = QVBoxLayout()            # the page, then the bottom strip behind a line (style tile, v.8.5.0)
+        across.addLayout(page_box, 1)
         page_box.setContentsMargins(0, 0, 0, 0)
         page_box.setSpacing(0)
         layout = QVBoxLayout()
-        layout.setContentsMargins(28, 8, 28, 16)
+        layout.setContentsMargins(PAGE_MARGIN, 8, PAGE_MARGIN, 16)
         layout.setSpacing(12)
         page_box.addLayout(layout, 1)
         self.urls = LinkBox(self.paste)
@@ -163,7 +169,6 @@ class DownloaderTab(QWidget):
         options = FlowRow(spacing=10)
         self.mode_switch = Segmented([('audio', texts.MODE_AUDIO), ('video', texts.MODE_VIDEO)], opts['mode'])
         self.mode_switch.on_change(lambda _value: self._mode_changed())
-        options.addWidget(self.mode_switch)
         self.rule = QComboBox()
         self.rule.setAccessibleName(texts.FORMAT_NAME)
         for key in logic.AUDIO_RULES:
@@ -171,7 +176,6 @@ class DownloaderTab(QWidget):
         self.rule.setCurrentIndex(max(0, self.rule.findData(opts['format'])))
         self.rule.setToolTip(texts.FORMAT_NAME)
         self.rule.currentIndexChanged.connect(lambda: logic.save_options(format=self.rule.currentData()))
-        options.addWidget(self.rule)
         self.quality = QComboBox()                  # in the format's place while Video is chosen
         self.quality.setAccessibleName(texts.QUALITY_NAME)
         self.quality.setToolTip(texts.QUALITY_TIP)
@@ -179,20 +183,15 @@ class DownloaderTab(QWidget):
             self.quality.addItem(texts.VIDEO_QUALITIES[key], key)
         self.quality.setCurrentIndex(max(0, self.quality.findData(opts['video_quality'])))
         self.quality.currentIndexChanged.connect(lambda: logic.save_options(video_quality=self.quality.currentData()))
-        options.addWidget(self.quality)
         self.more_button = FoldButton(texts.MORE_OPTIONS, self.toggle_more, texts.MORE_OPTIONS_TIP)
-        options.addWidget(self.more_button)
-        options.add_stretch()
         self.cancel_button = button(texts.CANCEL, self.cancel, 'danger', icon='close')
         self.cancel_button.setVisible(False)
-        options.addWidget(self.cancel_button)
         self.download = SplitButton(texts.DOWNLOAD, self.start, texts.DOWNLOAD_MENU_NAME)
         self.start_button = self.download.main
         set_icon(self.start_button, 'downloader')
         self.download_arrow = self.download.arrow
         self.album_action = self.download_arrow.add_action(
             texts.ALBUM_ACTION, self.start_album, texts.ALBUM_ACTION_TIP)
-        options.addWidget(self.download)
         layout.addLayout(options)
 
         # ----- More options: folds out under the row (remembered) -----
@@ -266,33 +265,35 @@ class DownloaderTab(QWidget):
 
         # The bottom strip, behind a line: Open folder ▾, Send to Library, the "again" buttons when there is something
         # to retry or skip (they wrap onto another line when too wide), and Clear list on the right.
-        strip, foot = footer()
+        strip, foot = footer(PAGE_MARGIN)
         bottom = FlowRow(spacing=6)
         self.folder_button = MenuButton(texts.OPEN_FOLDER, None, texts.OPEN_FOLDER_TIP, up=True)
         self.folder_button.add_action(texts.OUTPUT_FOLDER, self.open_results_folder, texts.OUTPUT_FOLDER_TIP)
         self.folder_button.add_action(texts.ALBUMS_FOLDER, self.open_albums, texts.ALBUMS_FOLDER_TIP)
-        bottom.addWidget(self.folder_button)
         self.send_button = button(texts.SEND_TO_LIBRARY, self.send_to_library, None, texts.SEND_TO_LIBRARY_TIP,
                                   icon='library')
         self.send_button.setEnabled(False)
-        bottom.addWidget(self.send_button)
         self.retry_button = button(texts.RETRY_FAILED, self.retry_failed, None, texts.RETRY_FAILED_TIP, icon='refresh')
         self.retry_button.setVisible(False)
-        bottom.addWidget(self.retry_button)
         self.continue_button = button(texts.CONTINUE, self.continue_cancelled, None, texts.CONTINUE_TIP,
                                       icon='downloader')
         self.continue_button.setVisible(False)
-        bottom.addWidget(self.continue_button)
         self.force_button = button(texts.FORCE, self.force_download, None, texts.FORCE_TIP, icon='downloader')
         self.force_button.setVisible(False)
-        bottom.addWidget(self.force_button)
-        bottom.add_stretch()
         self.clear_button = button(texts.CLEAR_LIST, self.clear_list, 'ghost', texts.CLEAR_LIST_TIP, icon='clear')
-        bottom.addWidget(self.clear_button)
         foot.addLayout(bottom)
         self.summary = label('', 'dim', wrap=True)              # its own line: a long summary never squeezes buttons
         foot.addWidget(self.summary)
         page_box.addWidget(strip)
+        self.buttons = ButtonLayout(self, ctx.settings, 'downloader', Groups(
+            add=[], edit=[self.clear_button], own=[],
+            fixed=[self.mode_switch, self.rule, self.quality, self.more_button],
+            results=[self.folder_button, self.send_button, self.retry_button, self.continue_button, self.force_button],
+            finish=[self.cancel_button, self.download], needed=[self.cancel_button],
+            short={self.more_button: texts.MORE_SHORT, self.folder_button: texts.FOLDER_SHORT,
+                   self.send_button: texts.SEND_SHORT.format(count='')},
+            longest=max(texts.DOWNLOAD, texts.ADD_TO_DOWNLOADS, key=len)),
+            across=across, top=options, foot=bottom, foot_box=foot, status=self.summary, margins=2 * PAGE_MARGIN)
         self._mode_changed()
 
         try:
@@ -329,6 +330,7 @@ class DownloaderTab(QWidget):
         self.rule.setVisible(audio)
         self.quality.setVisible(not audio)
         self.tidy.setEnabled(audio)
+        self.buttons.fit()                      # the two lists are not equally wide
         logic.save_options(mode='audio' if audio else 'video')
 
     # ----- running -----
@@ -594,13 +596,17 @@ class DownloaderTab(QWidget):
         many songs (links for Continue); greyed out while downloads are running."""
         failed = sum(len(self.results[i].missing or self.results[i].errors) for i in self.failed_links if i in self.results)
         skipped = sum(self.results[i].skipped for i in self.skipped_links if i in self.results)
-        self.retry_button.setText(texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED)
-        self.force_button.setText(texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE)
-        self.continue_button.setText(texts.CONTINUE_N.format(count=len(self.unfinished_links)))
+        say, stopped = self.buttons.say, len(self.unfinished_links)
+        say(self.retry_button, texts.RETRY_FAILED_N.format(count=failed) if failed else texts.RETRY_FAILED,
+            texts.RETRY_SHORT.format(count=failed))
+        say(self.force_button, texts.FORCE_N.format(count=skipped) if skipped else texts.FORCE,
+            texts.FORCE_SHORT.format(count=skipped))
+        say(self.continue_button, texts.CONTINUE_N.format(count=stopped), texts.CONTINUE_SHORT.format(count=stopped))
         for widget, indexes in ((self.retry_button, self.failed_links), (self.continue_button, self.unfinished_links),
                                 (self.force_button, self.skipped_links)):
             widget.setVisible(bool(indexes))
             widget.setEnabled(not busy)
+        self.buttons.fit()
 
     def _add_retry(self, menu: QMenu, index: int):
         """Continue this link, or Retry failed songs, on the right-click menu of a link that needs it."""
@@ -642,9 +648,10 @@ class DownloaderTab(QWidget):
 
     def _context_menu(self, point):
         row = self.table.rowAt(point.y())
-        if row < 0:
-            return
         menu = QMenu(self)
+        if row < 0:
+            self._open_menu(menu, point)
+            return
         index = rows.own_link(self.table, row)
         if index is None or self.batch_kinds[index] != 'download':
             if self._playable(row):                     # a song under a playlist, or an album row
@@ -659,7 +666,7 @@ class DownloaderTab(QWidget):
                 self._add_retry(menu, index)
             self._add_show_file(menu, row)
             add_details_action(menu, lambda: self.show_row_details(row))
-            menu.exec(self.table.viewport().mapToGlobal(point))
+            self._open_menu(menu, point)
             return
         url = self.batch_urls[index]
         if self._playable(row):
@@ -681,7 +688,12 @@ class DownloaderTab(QWidget):
         copy.triggered.connect(lambda: QGuiApplication.clipboard().setText(url))
         menu.addAction(copy)
         add_details_action(menu, lambda: self.show_row_details(row))
-        menu.exec(self.table.viewport().mapToGlobal(point))
+        self._open_menu(menu, point)
+
+    def _open_menu(self, menu: QMenu, point):
+        self.buttons.add_lines(menu)                    # button layout "Minimal": the page's hidden buttons too
+        if not menu.isEmpty():
+            menu.exec(self.table.viewport().mapToGlobal(point))
 
     def show_row_details(self, row: int | None = None):
         """The Details window of a row (the current row when none is given): its whole status, every error of its
@@ -836,6 +848,7 @@ class DownloaderTab(QWidget):
         if self._artwork is not None:
             self._artwork.get_button.setEnabled(not busy)
         self.cancel_button.setVisible(busy or bool(self._counting))
+        self.buttons.fit()
 
     def _update_start_button(self):
         ready = not self._busy or bool(logic.parse_urls(self.urls.toPlainText()))
@@ -1281,8 +1294,10 @@ class DownloaderTab(QWidget):
     def _update_send_button(self):
         paths, selection = self.result_paths()
         count = f' ({len(paths)})' if paths else ''
-        self.send_button.setText((texts.SEND_SELECTED if selection else texts.SEND_ALL).format(count=count))
+        self.buttons.say(self.send_button, (texts.SEND_SELECTED if selection else texts.SEND_ALL).format(count=count),
+                         texts.SEND_SHORT.format(count=count))
         self.send_button.setEnabled(bool(paths))
+        self.buttons.fit()
 
     def send_to_library(self):
         files, _selection = self.result_paths()
