@@ -286,23 +286,22 @@ The order is **merge, release, then test**: GitHub's full tests take too long to
 3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
    (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
-   **On the owner's MacBook (the usual way since 30 December 2026):** when `main` holds the release, on the Mac in the project folder:
+   **The Mac app (the usual way since 30 December 2026):** GitHub's free Macs can keep a build waiting for 20 minutes. `gh workflow run "Build apps" --ref <branch>
+   -f mac=namespace` builds the Mac app on a rented one (Namespace, profile `mac-build`; about 2 minutes, paid per minute). Use it for the one
+   build that is released, never for each push; if it does not start, leave `-f mac=namespace` out.
+   **On the owner's MacBook (the backup):** when `main` holds the release, on the Mac in the project folder:
    `git switch main && git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It
    runs all tests, builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`,
    which nobody else sees. Then here `python packager/release.py <build-run-id> --mac macbook`: only the run's Windows half has to be
    green; it checks that both apps come from the same files, publishes, and removes the draft. Never register the Mac as a GitHub
    runner: the project is public.
-   **Without waiting for a Mac:** GitHub's free Macs can keep a build waiting for 20 minutes. `gh workflow run "Build apps" --ref <branch>
-   -f mac=namespace` builds the Mac app on a rented one (Namespace, profile `mac-build`; about 2 minutes, paid per minute). Use it for the one
-   build that is released, never for each push; if it does not start, leave `-f mac=namespace` out.
    The script refuses a run built from different files (it compares git trees). It downloads both apps (with retries:
    GitHub's connection sometimes drops), zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with
    `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
    target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
    version on both systems.
-4. **The Mac's tests** run in `packager/mac_build.py`, before it builds. Without the MacBook: `gh workflow run Tests --ref main`, and read
-   the result before the release, or right after it when it is urgent. GitHub tests nothing by itself any more (30 December 2026: both
-   computers had passed the same tests each time, and its Macs keep one waiting).
+4. **The Mac's tests:** `gh workflow run Tests --ref main`; read the result before the release, or right after it when it is urgent (what they
+   find is then fixed in the next one). GitHub tests nothing by itself any more, only pull requests.
 
 ### 5.2 The pictures in README.md
 

@@ -1,5 +1,5 @@
 # The app's automatic tests on clean Windows and macOS machines: for code that other people send in, and on request
-# (Actions -> Tests -> Run workflow). The owner's own PC and Mac test each release (packager/run_tests.py).
+# (Actions -> Tests -> Run workflow). The owner's PC tests with packager/run_tests.py.
 # Real downloads (--online) are not run here.
 name: Tests
 
