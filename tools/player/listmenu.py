@@ -106,11 +106,11 @@ class ListMenu:
             return
         before, current = tab.queue.tracks, tab.queue.current
         rows = self._chosen_rows()
+        beside = {id(t) for t in songs if current is not None and tab.queue.beside(t, current)}
         tab.queue.bring_next(songs)
         if any(a is not b for a, b in zip(before, tab.queue.tracks)):
             for row in rows:                    # a song from the playing song's own folder stays in it
-                first = self._songs(row)[0]
-                if current is None or first.folder != current.folder or first.path.parent != current.path.parent:
+                if id(self._songs(row)[0]) not in beside:
                     self._on_its_own(row, {id(t) for t in songs})
             tab._refill()
             self.select(songs)
@@ -213,7 +213,7 @@ class ListMenu:
     def _moved(self):
         """The rows were moved in the list: the queue takes their order."""
         tab = self.tab
-        tab.queue.reorder(tab.table.payloads())
+        tab.queue.reorder(tab.table.payloads(), tab.selected_tracks())
         if tab._as_redrawn():
             tab.rows_moved()
         else:                                   # two parts of one folder meet: they become one row again
@@ -300,7 +300,7 @@ class ListMenu:
 
     def _take_order(self, order):
         songs = self.tab.selected_tracks()
-        self.tab.queue.reorder(order)
+        self.tab.queue.reorder(order, songs)
         self.tab._refill()
         self.select(songs)
 
@@ -385,7 +385,8 @@ class ListMenu:
         for song, folder in last.folders:
             song.folder = folder
         now, known = {id(t) for t in tab.queue.tracks}, {id(t) for t in last.before}
-        tab.queue.reorder([t for t in last.before if id(t) in now] + [t for t in tab.queue.tracks if id(t) not in known])
+        tab.queue.reorder([t for t in last.before if id(t) in now] + [t for t in tab.queue.tracks if id(t) not in known],
+                          last.songs)
         tab._refill()
         if len(last.songs) <= MOST_SELECTED:
             self.select(last.songs)

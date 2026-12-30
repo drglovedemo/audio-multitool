@@ -109,7 +109,7 @@ def test_play_next_of_a_found_song_leaves_its_hidden_neighbours_where_they_are(t
     tab.table.clearSelection()
     next(g for g in tab._folder_rows if g.folder == OTHER).setSelected(True)
     tab.list_menu.play_next()
-    assert order(tab) == '1423x567' and tab.queue.tracks[6 - 1].folder == OTHER and shown(tab) == '4'
+    assert order(tab) == '4123x567' and tab.queue.upcoming().title == '4' and tab.queue.tracks[6 - 1].folder == OTHER and shown(tab) == '4'
 
 
 def test_songs_added_while_finding_are_found_too(tab):    # noqa: F811

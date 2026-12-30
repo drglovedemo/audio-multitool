@@ -205,7 +205,8 @@ sprang back and forth up to 22 times in 200 ms. So `core/unfold.py` lays the par
 layout off while it moves, and after every step has the whole page find its place first (`motion.settle(area)`: as many
 rounds as the part lies deep; the settings page needs more than the three of a page change). A new fold-out uses `unfold`, with
 `folded` when the page has a space above it. Folder rows (`core/rowfold.py`) use two pictures of the list instead: only a click,
-a double click or a key animates; what the app opens itself does not. Left as it is: in the Player's layouts other than
+a double click or a key animates; what the app opens itself does not. A list that gets its scroll bar meanwhile takes a new picture and
+slides on (v.8.25.2), and the arrow takes every press itself, a double click too, up to 8 px beside it. Left as it is: in the Player's layouts other than
 Classic the space above the equalizer's bands (12 px) still goes in one step at the very end of closing.
 
 **Added in v.8.2.0 (the redesign's last ones):** text, drop-down and number boxes fade their hover outline in two steps

@@ -96,7 +96,7 @@ class RowDrag(QObject):
                 return True                     # another button while the first is down
             plain = event.button() == Qt.MouseButton.LeftButton and not event.modifiers()
             at = event.position().toPoint()
-            self._pressed = at if plain and self.table.itemAt(at) is not None else None
+            self._pressed = at if plain and self.table.itemAt(at) is not None and self.table.arrow_at(at) is None else None
         elif kind == QEvent.Type.MouseMove and self._pressed is not None:
             if not event.buttons() & Qt.MouseButton.LeftButton:
                 self.stop()                     # let go where the app did not hear it

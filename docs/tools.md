@@ -620,8 +620,8 @@ own) → `output.Feeder` on the **sound thread** writes it into a `QAudioSink` i
   same file can be in the list twice. `load_track(path)`: tags via `tags.read_tags`; files mutagen
   cannot read (videos, `.mka`…) get the file name as title and their length from `media.probe`; an
   unreadable file raises `MediaError`. `load_many` records each track's added folder in `folder`.
-- `Queue`: the shown list (`tracks`) and the current song. `add`, `play_next` (right after the current
-  song), `remove(indexes)` (returns True if the current song went: nothing is current then, and
+- `Queue`: the shown list (`tracks`) and the current song. `add`, `play_next` (they play right after the
+  current song; above its folder in the list), `remove(indexes)` (returns True if the current song went: nothing is current then, and
   `next()`/`previous()` carry on from where it was), `move(indexes, to)`, `clear`, `select(index)`.
   `next()` / `previous()` return the new list position, or `None` at the end/start (the current song
   stays current). `song_ended()` = `next()`, except **repeat one** replays the same song (the Next
@@ -929,7 +929,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   Songs added or played before the list is back stay after it. 5,000 songs: read 30 ms on the thread, shown in 0.22 s.
 - **Working on the list (v.8.10.0; `listmenu.py`, `ListMenu`):** right-click (or the menu key) → Play, Play next, Move to
   top / up / down (**Alt+Up / Alt+Down** in the list), Edit tags, Send to ▸, Show in Explorer/Finder, Remove; shown with `popup()`, never
-  `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes). Moving works on rows: a song
+  `exec()`. *Play next* = `Queue.bring_next` (with shuffle on only the order of play changes; no folder is split, see below). Moving works on rows: a song
   moves inside its folder and leaves it at its edge (`folder = None`), so a folder row is never split; a folder row moves with
   its songs. Up / down takes the neighbour row across (~15 ms at 5,000 songs) and then `Queue.reorder` + `rows_moved()`; a move
   that joins two parts of a folder is redrawn. **Undo** (**Ctrl+Z**, the button beside the message, the ⋯ menu; last 20): Remove
@@ -937,12 +937,18 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   current song went with them and nothing plays now, it is held paused at its place. `_say(text, action=(words, slot))` shows
   one small button beside the status message until the next message. The **⋯** button on the add row holds what is not
   needed every day.
+- **Folders stay whole (v.8.25.2, `Queue._detour`):** songs put in while a song in the middle of a folder plays (opened from Explorer or
+  Finder, Play on another page, Play next) stand *above* that folder's rows. They still play next, and then the music goes back:
+  the queue keeps the song it left after and the songs on the detour, and `play_order()` has them in the order they play in, so
+  Next, Previous, `upcoming`, `still_to_come` and repeat need nothing of their own. It ends when the music has gone past the song it
+  went back to, when another song is picked, or when the songs are removed or moved by hand; it is saved with the list
+  (`SavedList.detour`). An opened song already in the list on its own gets one too (`play_between`).
 - **Dragging (v.8.20.0; `dragging.py`, `RowDrag`):** event filters on the list, not Qt's drag and drop (that moves rows itself, and dropped
   files belong to the window). A plain left press on a row that ends up selected, moved past `startDragDistance`, starts it; moves
   are taken from Qt, which would select every row passed. `place()` turns the mouse into "before row n of this folder" and
   `DropMark` draws the line and the tag; at a folder's first or last place only its own songs go inside, others go beside the whole
   folder. `ListMenu.move_to(parent, at)` does the move: a song in the middle of another folder gets `folder = None`, which splits
-  that folder's row in two (as Play next does); back in its own folder (`belongs`) it joins it again. Undo step: `Moved` (the order and the
+  that folder's row in two (the one way left to do that); back in its own folder (`belongs`) it joins it again. Undo step: `Moved` (the order and the
   songs' folders). Off while finding. A drop in 5,000 songs: ~80 ms. The shuffled order never changes by it (the message says so).
 - **The line above the list (v.8.20.0; `listhead.py`, `ListHead`):** the search bar, "Next: …" (`Queue.upcoming()`, what the engine is
   told), the button to the playing song, and "9 songs · 35 min · 26 min left" (`total_length`, `still_to_come`: none with repeat on).

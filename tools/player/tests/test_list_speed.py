@@ -108,9 +108,9 @@ def test_the_play_command_goes_out_before_the_list_is_redrawn(tab):
         setattr(tab, name, lambda *args, original=original, name=name: (tab.log.append(('list', name)),
                                                                        original(*args)))
     tab.log.clear()
-    tab._loaded((loose('opened.mp3'), []), play_now=True, opened='first')     # after the playing song: a redraw
+    tab._loaded((loose('opened.mp3'), []), play_now=True, opened='first')     # above the playing song's folder: a redraw
     assert tab.log == [('play', 'opened.mp3'), ('list', '_refill')]
-    assert tab.queue.current.title == 'opened' and tab.queue.tracks[3] is tab.queue.current
+    assert tab.queue.current.title == 'opened' and tab.queue.tracks[0] is tab.queue.current
     assert same_as_a_redraw(tab)
 
 

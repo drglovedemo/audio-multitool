@@ -132,6 +132,52 @@ def test_a_folder_slides_open_and_closed_and_turns_round(qtbot, tree, moving):
     assert not first.isExpanded()
 
 
+def test_a_long_folder_that_brings_the_scroll_bar_slides_too(qtbot, tree, moving):
+    """Owner's report (v.8.25.1): the list gets narrower for its scroll bar, and that ended the slide at its first picture."""
+    group = tree.groups()[1]
+    for number in range(170):
+        tree.add_song([f'More {number}', ''], object(), group)
+    qtbot.wait(20)
+    assert not tree.verticalScrollBar().isVisible()
+    press(tree, group)
+    qtbot.waitUntil(tree.verticalScrollBar().isVisible)
+    slide = tree._slide
+    assert slide is not None and slide.isVisible() and slide.size() == tree.viewport().size()
+    assert slide.open.pixmap.width() == round(slide.width() * slide.open.pixmap.devicePixelRatio())
+    motion.running(tree, 'fold').setCurrentTime(motion.NORMAL // 2)
+    assert slide.shown() > 100
+    press(tree, group)                                                  # and back, while the bar goes away again
+    qtbot.waitUntil(lambda: not tree.verticalScrollBar().isVisible())
+    assert tree._slide is slide and slide.size() == tree.viewport().size()
+    qtbot.waitUntil(lambda: tree._slide is None)
+    assert not group.isExpanded()
+
+
+def test_every_click_on_the_arrow_counts(qtbot, tree):
+    """A quick second click arrives as a double click; a little beside the arrow is the arrow too; a small move with the
+    button down selects nothing."""
+    group, view = tree.groups()[1], tree.viewport()
+    slot = tree.arrow_slot(tree.indexFromItem(group))
+    kinds, left, none = QEvent.Type, Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+
+    def send(kind, at, button=left, down=left):
+        QApplication.sendEvent(view, QMouseEvent(kind, QPointF(at), QPointF(view.mapToGlobal(at)), button, down,
+                                                 Qt.KeyboardModifier.NoModifier))
+    beside, away = QPoint(slot.right() + 6, slot.center().y()), QPoint(120, slot.bottom() + 40)
+    for at in (slot.center(), beside, slot.topLeft()):
+        for turn in range(6):                       # what the system sends for six quick clicks
+            send(kinds.MouseButtonDblClick if turn % 2 else kinds.MouseButtonPress, at)
+            assert group.isExpanded() == (turn % 2 == 0)
+            send(kinds.MouseButtonRelease, at, down=none)
+    send(kinds.MouseButtonPress, slot.center())
+    send(kinds.MouseMove, away, none)
+    send(kinds.MouseButtonRelease, away, down=none)
+    assert group.isExpanded() and not tree.selectedItems()
+    send(kinds.MouseButtonPress, QPoint(120, slot.center().y()))
+    send(kinds.MouseButtonRelease, QPoint(120, slot.center().y()), down=none)
+    assert group.isSelected() and group.isExpanded()                    # on its name, a click selects as ever
+
+
 def test_keys_slide_too_but_what_the_app_opens_does_not(qtbot, tree, moving):
     group = tree.groups()[2]                                            # the last one: nothing below it
     group.setExpanded(True)

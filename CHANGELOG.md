@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.25.2 — 30 December 2026
+
+- **Fixed: a folder in the Player's list could show as two.** Opening a song from Explorer or Finder while a song in the middle of a
+  folder played cut the folder's row in half. The folder stays whole now: the opened song stands above it, plays at once, and then the
+  music goes on in the folder where it was, also after a restart. The same for **Play next** and for Play from another page.
+- **Fixed: opening a long folder had no animation.** When the list got its scroll bar, the slide was cut off at its first picture.
+- **Fixed: some clicks on a folder's arrow did nothing.** A quick second click counts now, and the place to click is wider. The same in
+  the lists of Library & tags, Convert and BPM & Key.
+- **Opening a song that is already in the list** goes back to the folder afterwards too, if it stands on its own there.
+
 ## v.8.25.1 — 30 December 2026
 
 - **Everything that folds open does so smoothly now:** the rows in Settings (Files created, Programs, Run tests), More options in Download,
