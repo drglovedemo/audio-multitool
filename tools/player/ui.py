@@ -52,6 +52,7 @@ from .rowbuttons import RowButtons
 from .rowlook import QueueTree, SongDelegate
 from .rowsize import RowSize
 from .sleep import SleepTimer
+from .visualizer import Visualizer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
@@ -364,6 +365,7 @@ class PlayerTab(QWidget):
             if part.parentWidget() is None:         # none is a window of its own, also not for a moment
                 part.setParent(content)
         self.layouts = PlayerLayout(self, across, layout)
+        self.visualizer = Visualizer(self, content)     # the bars beside the cover
         self._update_output_tip()
 
         add_shortcut(self, 'Space', self.toggle_play, what=T.KEY_PLAY)
@@ -1057,6 +1059,7 @@ class PlayerTab(QWidget):
         self._asked = self._wanted = None
         self.state = 'paused'
         self.levels.set_playing(False)
+        self.visualizer.set_playing(False)
         self._show_now_playing(track)
         self._position_changed(self._held)
         self._mark_playing()
@@ -1194,6 +1197,7 @@ class PlayerTab(QWidget):
         elif state == 'paused':
             self.last_list.changed()            # the place in the song
         self.levels.set_playing(state == 'playing')
+        self.visualizer.set_playing(state == 'playing')
         if state == 'playing':
             startlog.finish('first sound')     # only after a start with songs; once
             if self.status.text().startswith(texts.CONNECTING):
@@ -1362,6 +1366,7 @@ class PlayerTab(QWidget):
     # ----- what is shown -----
     def _show_now_playing(self, track):
         same = track is not None and track is getattr(self, '_shown_track', None)
+        self.visualizer.look_soon()             # a longer name takes more room
         self._shown_track = track
         if not same:                            # the same song again (repeat one, Previous) keeps its cover
             self._cover_image = QImage()
@@ -1632,6 +1637,7 @@ class PlayerTab(QWidget):
         self._save_eq()
         self.last_list.close()
         self.cover_size.closed = True
+        self.visualizer.close()
         self.thumbs.stop()
         self.sleep.close()
         if self.media_keys is not None:

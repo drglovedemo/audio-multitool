@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.35.0 — 30 December 2026
+
+- **Bars that move with the music, beside the Player's cover**, like those in the logo: the bass next to the cover, the treble at the edges. They
+  show the real sound after the equalizer, so more bass moves the bass bars higher; the volume does not change them. Paused, they sink
+  to a thin line. With the cover at a side they stand on the other side of the song's name; where there is no room there are none.
+- They are on from the start. The switch is in Settings → Player (**Bars beside the cover**), and they also need **Animations** switched on. While the
+  Player is not on the screen they do nothing at all.
+
 ## v.8.34.0 — 30 December 2026
 
 - **Updates get themselves ready.** When there is a new version, the app now downloads and tests it in the background and then asks you to

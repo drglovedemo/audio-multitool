@@ -150,6 +150,7 @@ class Feeder:
 
     def __init__(self, backend, notify=None, *, decoder=stream.Decoder, buffer_ms: int = BUFFER_MS,
                  clock=time.monotonic, log=None):
+        self.tap = None                         # the visualizer's (soundtap.SoundTap), while it is seen
         self.backend = backend          # set later by AudioOutput, on the sound thread
         self.notify = notify or (lambda kind, value: None)   # notify(kind, value), from the sound thread
         self._make_decoder = decoder
@@ -648,6 +649,9 @@ class Feeder:
                     break
                 if not data:
                     continue                                # all of it kept back: the limiter looks ahead first
+                tap = self.tap
+                if tap is not None:
+                    tap.push(data)
                 self._pending = to_output(data, fmt)
             taken = sink.write(self._pending[:free - free % fmt.frame_bytes])
             if taken <= 0:
@@ -656,6 +660,8 @@ class Feeder:
             self._pending = self._pending[taken:]
             free -= taken
         buffered = sink.buffered()
+        if (tap := self.tap) is not None:
+            tap.heard((len(self._pending) + buffered) // fmt.frame_bytes, fmt.rate)
         if self._old_until is not None and self._written - buffered >= self._old_until[0]:
             self._old_until = None              # what was at the old volume has been played
             sink.set_volume(1.0)
@@ -1029,6 +1035,10 @@ class AudioOutput(QObject):
 
     def seek(self, seconds: float):
         self._feeder.post('seek', seconds)
+
+    def set_tap(self, tap):
+        """Who sees the sound as it is played (``soundtap.SoundTap``, v.8.35.0); None: nobody."""
+        self._feeder.tap = tap
 
     @property
     def volume(self) -> float:

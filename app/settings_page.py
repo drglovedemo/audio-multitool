@@ -123,7 +123,7 @@ class SettingsPage(QWidget):
                                                   texts.GROUP_ADVANCED))
         for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
-                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs')):
+                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'), (self.visualizer_row, 'visualizer')):
             overview.also_found_by(row, texts.FIND_WORDS[words])
         for row in self.update_rows:
             overview.also_found_by(row, texts.FIND_WORDS['updates'])
@@ -231,6 +231,11 @@ class SettingsPage(QWidget):
         for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
             chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
         group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
+        # The bars beside the cover (v.8.35.0, tools/player/visualizer.py; on unless switched off)
+        self.visualizer = Switch(checked=ctx.settings.section('player').get('visualizer') is not False)
+        self.visualizer.setAccessibleName(texts.VISUALIZER)
+        self.visualizer.toggled.connect(lambda on: self.ctx.settings.update_section('player', visualizer=on))
+        self.visualizer_row = group.add(SettingRow(texts.VISUALIZER, texts.VISUALIZER_NOTE, self.visualizer))
         # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
         self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
         self.reopen_list.setAccessibleName(texts.REOPEN_LIST)

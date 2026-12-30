@@ -62,7 +62,7 @@ FIND_WORDS = {
     'skin': 'tema colores diseño estilo', 'appearance': 'modo oscuro noche tema colores negro blanco',
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
-    'programs': 'instalar actualizar descargar ruta'}
+    'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
@@ -183,6 +183,9 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro canciones'
 BRING_FORWARD_NOTE = ('Haz doble clic en una canción en el Explorador o en Finder y la app pasa al frente, aunque esté '
                       'minimizada o en la bandeja. Apagado: la canción suena igual, pero la ventana se queda donde está.')
+VISUALIZER = 'Barras junto a la portada que se mueven con la música'
+VISUALIZER_NOTE = ('Muestran el sonido como lo escuchas, después del ecualizador. Necesitan espacio junto a la portada y '
+                   '“Animaciones” encendido.')
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
 REOPEN_LIST_NOTE = ('Tus canciones regresan con la última donde la dejaste, en pausa. Las que abras desde el Explorador o '
                     'Finder siguen sonando de inmediato. Apagado: el Reproductor empieza vacío y su lista no se guarda.')

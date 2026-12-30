@@ -152,7 +152,7 @@ audio-multitool/
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), fileinfo.py (File info),
 │                            dragging.py, find.py,
 │                            listhead.py (search, "Next: …", times), follow.py (the list follows the playing song),
-│                            rowlook.py (tint, row height), rowsize.py (the size grip in the list's header), rowbuttons.py (Play next and Remove under the mouse),
+│                            rowlook.py (tint, row height), rowsize.py (the size grip in the list's header), visualizer.py + soundtap.py (the bars beside the cover and the sound they see), rowbuttons.py (Play next and Remove under the mouse),
 │                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card
 │                            and decoder
 │
