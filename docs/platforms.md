@@ -30,8 +30,8 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | Install button (V7.3); the command `winget install DenoLand.Deno` only where nothing can be downloaded | Install button on Apple silicon; `brew install deno` elsewhere |
 | Body text (`theme.app_font`, `skins.base.weight`, v.8.25.3) | vertical hinting, weight 500 (`Skin.windows_weight`): letters stand on the rows of pixels | Qt's defaults, weight 400 |
-| GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
-| GitHub builds (`.github/workflows/build.yml`) | `windows-latest`: the folder is the download | `macos-latest` (Apple Silicon): a `ditto` zip is the download |
+| Where all tests run | the owner's PC, `packager/run_tests.py` | GetMac, `.github/workflows/mac.yml` |
+| Where the app is built | the owner's PC, `packager/windows_build.py`: the folder is the download | GetMac (Apple silicon): a `ditto` zip is the download |
 | Settings → Files → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |

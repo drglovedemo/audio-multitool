@@ -134,12 +134,11 @@ in the project folder). Afterwards quit it, then
 `Rename-Item "$env:APPDATA\Audio Multitool" "Audio Multitool (setup test)"` and
 `Rename-Item "$env:APPDATA\Audio Multitool (real)" "Audio Multitool"`; move the test folder to the Recycle Bin by hand.
 On a Mac Homebrew's programs are always found (`add_program_dirs`), so there the window only shows with
-Run setup again; GitHub's "Setup downloads" workflow installs all three on a real Apple silicon Mac instead.
+Run setup again; the Mac job (`-f what=downloads`) installs all three on a real Apple silicon Mac instead.
 
 **Tests:** `tests/test_setup.py` (fake downloads: lookup order, checksum formats, wrong checksum, cancel, a program
 that does not start, no overwrite, zip problems, http refused, the mirror, the window and Settings buttons); `--online`
-runs real installs (and one through the mirror). `.github/workflows/setup-online.yml` ("Setup downloads") runs those on Windows and macOS when the setup code
-changes. `app/startcheck.py` also builds the setup window and counts the trusted certificates inside each packaged build.
+runs real installs (and one through the mirror). On a Mac: `gh workflow run Mac -f what=downloads`; on Windows `python -m pytest --online -k real_install tests/test_setup.py`. Do both after a change to the setup.
 
 ### 3.2 Self-update (`app/update/`, V7.45)
 
@@ -271,7 +270,8 @@ program starting at all; the hand-over itself takes about 6.
 | `packager/check.py` | Starts a build (or the source version) with temporary settings and `AUDIO_MULTITOOL_CHECK`; fails if any module, tool page, numpy/scipy or Qt Multimedia did not load; times the start |
 | `app/startcheck.py` | Inside the app: writes that report once the window is up and quits (only when the variable is set) |
 | `packager/release.py` | Publishes the GitHub release of the version on `main` (section 5.1) |
-| `.github/workflows/build.yml` | Builds on `windows-latest` and `macos-latest` for every push to `main` or any branch (not doc-only pushes) and on request (Actions → Build apps → Run workflow); keeps the downloads 30 days |
+| `.github/workflows/mac.yml` | All Mac tests and the Mac app, on GetMac, only on request; keeps the download 30 days |
+| `packager/windows_build.py` | The Windows app, on the owner's PC |
 
 ### 5.1 Releases
 
@@ -279,29 +279,28 @@ Merging into `main` makes no release: a GitHub release `V<version>` is published
 one. Between releases they share **one upcoming version** and one CHANGELOG entry. The self-update (section 3.2) reads
 these releases, so the names and the zip layout below must not change.
 
-The order is **merge, release, then test**: GitHub's full tests take too long to hold up every release.
+Since 30 December 2026 nothing runs on GitHub's own machines (its Macs kept a build waiting for 20 minutes): Windows is tested and built on
+the owner's PC, the Mac on GetMac (getmac.io, a rented Apple M4, label `getmac`; free plan 100 minutes a month, a full run takes about 5).
 
-1. **Test:** commit on a branch; all tests on the Windows PC with `python packager/run_tests.py`.
-2. **Merge** with `--no-ff` once they pass, push `main`. GitHub builds both apps on the push.
-3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
-   (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
-   merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
-   **The Mac app (the usual way since 30 December 2026):** GitHub's free Macs can keep a build waiting for 20 minutes. `gh workflow run "Build apps" --ref <branch>
-   -f mac=namespace` builds the Mac app on a rented one (Namespace, profile `mac-build`; about 2 minutes, paid per minute). Use it for the one
-   build that is released, never for each push; if it does not start, leave `-f mac=namespace` out.
-   **On the owner's MacBook (the backup):** when `main` holds the release, on the Mac in the project folder:
-   `git switch main && git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It
-   runs all tests, builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`,
-   which nobody else sees. Then here `python packager/release.py <build-run-id> --mac macbook`: only the run's Windows half has to be
-   green; it checks that both apps come from the same files, publishes, and removes the draft. Never register the Mac as a GitHub
-   runner: the project is public.
-   The script refuses a run built from different files (it compares git trees). It downloads both apps (with retries:
-   GitHub's connection sometimes drops), zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with
-   `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
-   target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
-   version on both systems.
-4. **The Mac's tests:** `gh workflow run Tests --ref main`; read the result before the release, or right after it when it is urgent (what they
-   find is then fixed in the next one). GitHub tests nothing by itself any more, only pull requests.
+1. **Windows tests:** commit on a branch; `python packager/run_tests.py` on the PC (about 3 minutes, all tests in parts).
+2. **Merge** with `--no-ff` once they pass, push `main`.
+3. **The Mac:** `gh workflow run Mac --ref main` runs all Mac tests and, if they pass, builds the app. (A run of the branch counts too, when its
+   files are the same as `main`'s.) Find it with `gh run list -w Mac -L 1`.
+4. **Release:** `python packager/release.py <mac-run-id>` in the project folder on the PC, with `main` checked out. It builds the Windows app
+   itself (`packager/windows_build.py`: an environment of its own with exactly the locked packages, the start-up check, no names of this
+   computer in the app), unless that was done from the same files. It refuses a Mac run that did not test, and any app built from different files
+   (it compares git trees). It zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with `Audio Multitool/` at the top, takes the Mac
+   zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the target commit (a `V<version>` tag that is
+   already on that commit is fine; on another commit the script stops), publishes a normal release and checks that the self-update finds the
+   new version on both systems.
+
+**On the owner's MacBook (the backup, when GetMac is down):** when `main` holds the release, on the Mac in the project folder: `git switch main &&
+git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It runs all tests, builds in
+`build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`, which nobody else
+sees. Then on the PC `python packager/release.py --macbook`: the same checks; it removes the draft. Never register the MacBook as a GitHub
+runner: the project is public.
+
+**Pull requests:** no code of others runs anywhere by itself. Read it first; then test it like a branch of one's own.
 
 ### 5.2 The pictures in README.md
 

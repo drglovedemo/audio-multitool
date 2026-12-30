@@ -1,5 +1,5 @@
-"""Build the packaged app with PyInstaller (V7.15). GitHub does this for every change (.github/workflows/build.yml);
-to build on your own computer instead, see docs/packaging.md.
+"""Build the packaged app with PyInstaller (V7.15). On Windows packager/windows_build.py runs this,
+on a Mac .github/workflows/mac.yml or packager/mac_build.py; see docs/packaging.md.
 
     python packager/build.py            (with packager/requirements-build.txt installed)
 

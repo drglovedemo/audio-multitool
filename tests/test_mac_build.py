@@ -1,7 +1,7 @@
 """packager/mac_build.py and the part of release.py that takes its app. (Nothing here builds, uploads or asks GitHub.)"""
 import hashlib
 
-from packager import mac_build, release, run_tests
+from packager import mac_build, release, run_tests, windows_build
 
 
 def test_only_a_python_for_older_macs_too_may_build():
@@ -41,12 +41,31 @@ def test_the_release_takes_only_the_same_files_and_a_whole_download(tmp_path):
     assert 'whole' in release.macbook_problem(paper, '9.1.0', 'tree1', archive)
 
 
-def test_the_windows_half_is_enough():
-    jobs = [{'name': 'Build (windows-latest)', 'conclusion': 'success'}, {'name': 'Build (macos-latest)', 'conclusion': ''}]
-    assert release.windows_ready({'jobs': jobs})
-    jobs[0]['conclusion'] = 'failure'
-    assert not release.windows_ready({'jobs': jobs})
+def test_only_a_mac_run_that_tested_and_built_is_released():
+    def info(tests='success', build='success', name='Mac', end='success'):
+        return {'workflowName': name, 'conclusion': end, 'jobs': [{'steps': [{'name': 'Run all tests', 'conclusion': tests},
+                                                                            {'name': 'Build and check', 'conclusion': build}]}]}
+    assert release.run_problem(info()) == ''
+    assert 'both test and build' in release.run_problem(info(tests='skipped'))
+    assert 'both test and build' in release.run_problem(info(build='skipped'))
+    assert 'green' in release.run_problem(info(end='failure')) and 'green' in release.run_problem(info(name='Mac icon'))
+    assert 'not finished' in release.run_problem(info(end=''))
+    names = (run_tests.ROOT / '.github' / 'workflows' / 'mac.yml').read_text('utf-8')
+    assert '- name: Run all tests\n' in names and '- name: Build and check\n' in names
     assert mac_build.draft_tag('9.1.0') == 'mac-build-9.1.0'
+
+
+def test_only_the_windows_app_that_was_built_from_these_files_is_released(tmp_path):
+    app = tmp_path / 'app'
+    (app / 'in').mkdir(parents=True)
+    (app / 'a.exe').write_bytes(b'one')
+    (app / 'in' / 'b.dll').write_bytes(b'two')
+    paper = {'version': '9.1.0', 'tree': 'tree1', 'sum': windows_build.folder_sum(app)}
+    assert windows_build.problem(paper, '9.1.0', 'tree1', app) == ''
+    assert 'other files' in windows_build.problem(paper, '9.1.0', 'tree2', app)
+    assert 'other files' in windows_build.problem({}, '9.1.0', 'tree1', app)
+    (app / 'in' / 'b.dll').write_bytes(b'2wo')
+    assert 'not the one' in windows_build.problem(paper, '9.1.0', 'tree1', app)
 
 
 def test_every_test_file_is_in_exactly_one_part():
@@ -64,9 +83,3 @@ ERROR tests/test_c.py::test_d
 1 failed, 12 passed, 1 error in 3.21s"""
     assert run_tests.passed_in(said) == 12 and run_tests.passed_in('no tests ran') == 0
     assert run_tests.failed_in(said) == ['tests/test_a.py::test_b[one - two]', 'tests/test_c.py::test_d']
-
-
-def test_github_tests_only_on_request_and_for_others():
-    text = (run_tests.ROOT / '.github' / 'workflows' / 'tests.yml').read_text('utf-8')
-    head = text[text.index('\non:'):text.index('permissions:')]
-    assert 'pull_request:' in head and 'workflow_dispatch:' in head and 'push:' not in head

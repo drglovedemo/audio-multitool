@@ -64,7 +64,7 @@ pins the exact versions: PySide6, mutagen, numpy (imported lazily), scipy (Playe
 | Hidden in the tray | `python run.pyw --background` (what Start with Windows runs; shows the window if there is no tray) |
 | Command line, no window | `python -m tools.downloader|library|converter|analyzer --help` (the Player has no CLI) |
 | Tests | `python -m pytest -q` (`--online` adds real downloads); or Settings → Advanced → Run tests |
-| Packaged app (no Python) | GitHub → Actions → Build apps → Artifacts; `Audio Multitool.exe` / `Audio Multitool.app` (README) |
+| Packaged app (no Python) | the release page; test copies: `packager/windows_build.py --anyway`, `gh workflow run Mac -f what=build` |
 | Build or check it yourself | `python packager/build.py`; `python packager/check.py [program] --times 5` (start check + timing) |
 
 `python` means the project's interpreter (`.venv/bin/python` or `.\.venv\Scripts\python.exe`), run from the project
@@ -102,7 +102,7 @@ audio-multitool/
 │                            pictures → docs/screenshots/), font/icon generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
-├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs), all read-only; restart-lost-jobs.yml + ../restart_lost_jobs.py (starts jobs again that GitHub had no machine for; may restart runs, nothing else)
+├── .github/workflows/       mac.yml: Mac tests and app on GetMac, on request. Nothing runs on GitHub's own machines
 ├── README.md, CHANGELOG.md, ARCHITECTURE.md, DESIGN.md, CLAUDE.md, AGENTS.md, LICENSE (GPL-3.0), THIRD-PARTY-NOTICES.md
 ├── requirements.txt, requirements-lock.txt, .python-version, pytest.ini, conftest.py, .gitignore, .gitattributes
 └── Generated locally, not in git: .venv/, Audio Multitool.lnk/.app, assets/*.ico, build/, dist/
@@ -250,7 +250,7 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
 
 ## 12. Tests
 
-- `python -m pytest -q` (about 4 minutes on GitHub's Windows); Settings → Advanced → Run tests runs the same suites with plain-language
+- `python -m pytest -q` (`packager/run_tests.py`: the same in parts, about 3 minutes); Settings → Advanced → Run tests runs the same suites with plain-language
   results (`app/selftest.py`). GitHub runs the offline tests on Windows and macOS for every push and pull request.
 - Latest results: the repository's Actions tab. A hanging test usually means a modal dialog opened in the hidden window. On
   Windows, delete test files with `remove_when_free`, not a bare `unlink()`.
@@ -268,17 +268,17 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what a user will notice).
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new branch, pushed to GitHub
   (`drglovedemo/audio-multitool`). Once the affected tests pass locally, merge into `main` (`--no-ff`)
-  without waiting for GitHub's tests; read those after the release and fix what they find in the next one.
+  and push. A release needs all tests on Windows and on the Mac (`docs/packaging.md` section 5.1).
 - **The repository is public: never commit secrets or personal data** (no
   email, user names or home paths in files or commit messages; commits use the GitHub no-reply address). Licence:
   **GPL-3.0-or-later** (`LICENSE`, `THIRD-PARTY-NOTICES.md`, both shipped inside the packaged app; mutagen requires it). **A
   library added to `requirements.txt` must also go into `recipe.LICENCE_LIBRARIES`** (a test enforces it).
 - **Releases** are made by hand: `packager/release.py` publishes `V<version>` from `main`'s newest
-  green Build apps run with the same files. Changes merged between releases share one upcoming version and one
+  green Mac run with the same files; the Windows app is built on the PC. Changes merged between releases share one upcoming version and one
   CHANGELOG entry: `docs/packaging.md` section 5.1.
 - Line endings **LF** (`.gitattributes`); Python's `write_text` on Windows writes CRLF, so write bytes.
 - **Package versions:** change `requirements-lock.txt` (and `packager/requirements-build.txt`) together with
-  requirements.txt, as in `docs/packaging.md` section 1; GitHub's tests and builds must pass on both systems.
+  requirements.txt, as in `docs/packaging.md` section 1; tests and builds must pass on both systems.
 
 ---
 

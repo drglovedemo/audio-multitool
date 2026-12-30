@@ -27,10 +27,6 @@ def test_the_menu_name_does_nothing_and_logs_nothing_off_a_mac(monkeypatch, capl
     assert caplog.text == ''
 
 
-# The only right to change anything: restarting runs that GitHub cancelled for want of a machine
-MAY_WRITE = {'restart-lost-jobs.yml': ['  actions: write']}
-
-
 def test_every_workflow_has_read_only_permissions():
     files = sorted(WORKFLOWS.glob('*.yml'))
     assert files
@@ -40,4 +36,12 @@ def test_every_workflow_has_read_only_permissions():
         block = lines[lines.index('permissions:') + 1:][:2]
         assert block[0] == '  contents: read', workflow.name
         writes = [line for line in lines if 'write' in line and not line.lstrip().startswith('#')]
-        assert writes == MAY_WRITE.get(workflow.name, []), workflow.name
+        assert writes == [], workflow.name
+
+
+def test_nothing_runs_on_githubs_own_machines_or_by_itself():
+    """The owner's rule (30 December 2026): Windows on the owner's PC, the Mac on GetMac, whose minutes are limited."""
+    for workflow in WORKFLOWS.glob('*.yml'):
+        lines = [line.strip() for line in workflow.read_text(encoding='utf-8').splitlines() if not line.lstrip().startswith('#')]
+        assert {line for line in lines if line.startswith('runs-on:')} == {'runs-on: getmac'}, workflow.name
+        assert not {'push:', 'pull_request:', 'pull_request_target:', 'schedule:', 'workflow_run:'} & set(lines), workflow.name
