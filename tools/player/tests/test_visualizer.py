@@ -237,3 +237,23 @@ def test_the_setting_is_on_unless_switched_off(isolated_settings):
     assert logic.options()['visualizer'] is True
     logic.save_options(visualizer=False)
     assert logic.options()['visualizer'] is False
+
+
+# ----- its looks (v.8.37.0) -----
+@pytest.mark.gui
+def test_a_choice_shows_at_once_and_the_covers_colours_come_with_the_song(qtbot, tab):
+    from PySide6.QtGui import QColor, QImage
+    bars = tab.visualizer
+    logic.save_options(visualizer_shape='wave', visualizer_colour='cover', visualizer_size='thin')
+    assert all(side.look.shape == 'wave' and side.look.step == 10 for side in bars.sides)
+    without = bars.paint
+    cover = QImage(100, 100, QImage.Format.Format_RGB32)
+    cover.fill(QColor('#2060ff'))
+    tab._show_cover(tab.queue.current, cover)
+    animation = motion.running(bars, 'colours')
+    assert bars.paint != without or animation is not None               # it goes over, not at once
+    qtbot.waitUntil(lambda: motion.running(bars, 'colours') is None, timeout=3000)
+    red, _green, blue = bars.paint.stops[0]
+    assert blue > 0.9 and red < 0.5 and all(side.paint == bars.paint for side in bars.sides)
+    tab._show_cover(tab.queue.current, None)
+    qtbot.waitUntil(lambda: bars.paint == without, timeout=3000)

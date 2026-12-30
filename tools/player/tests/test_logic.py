@@ -53,9 +53,9 @@ def test_load_track_of_a_damaged_file_is_a_plain_error(tmp_path):
         load_track(path)
 
 
-def test_the_player_is_in_the_sidebar_after_bpm_and_key():
+def test_the_player_is_first_in_the_sidebar():
+    assert [tool.name for tool in registry.discover()] == ['player', 'downloader', 'library', 'converter', 'analyzer']
     found = {tool.name: tool for tool in registry.discover()}
-    assert found['player'].spec.order == 50 and found['player'].spec.order > found['analyzer'].spec.order
     assert registry.widget_class(found['player'].spec).__name__ == 'PlayerTab'
 
 

@@ -116,6 +116,8 @@ def test_1_the_cover_cross_fades_to_the_next_songs(qtbot, window):
 
 
 def test_2_rapid_toggling_of_big_view_ends_right(qtbot, window):
+    window.show_tool('converter')
+    finish(motion.running(window.stack, 'page'))
     tab = window.tool_widgets['player']
     window.show_tool('player')
     finish(motion.running(window.stack, 'page'))
@@ -200,6 +202,7 @@ def test_5_activity_slides_open_and_closed_and_turns_round(qtbot, window):
 
 def test_sidebar_reverses_a_page_transition(qtbot, window):
     from tools.player.logic import PlayerTrack
+    window.show_tool('converter')
     player, panel = window.tool_widgets['player'], window.player_panel
     player.queue.add([PlayerTrack(Path('song.mp3'), 'Song')])
     player.queue.select(0)
@@ -264,7 +267,7 @@ def test_the_sidebar_marker_slides_to_the_page_chosen(qtbot, window):
 def test_the_marker_fades_over_to_settings_and_back(qtbot, window):
     """Between the tools and Settings the sidebar is empty: the marker does not fly through it."""
     nav = window.tabs
-    window.show_tool('player')
+    window.show_tool('analyzer')
     finish(motion.running(nav.marker, 'slide'))
     player, settings = nav.buttons[nav.currentIndex()], nav.buttons[-1]
     for old, new in ((player, settings), (settings, player)):

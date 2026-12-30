@@ -337,7 +337,8 @@ class PlayerTab(QWidget):
         self.list_head = ListHead(self, self.finder, self.follower)     # the search bar, what is next, how long it lasts
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.list_menu.show)
-        add_shortcut(self, fileinfo.KEYS, self.list_menu.file_info, what=texts.INFO_TITLE)
+        info = add_shortcut(self, fileinfo.KEYS, self.list_menu.file_info, what=texts.INFO_TITLE)
+        info.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)      # (Activity's list has this key too)
         for keys, step, what in ((UP_KEYS, -1, texts.MENU_UP), (DOWN_KEYS, 1, texts.MENU_DOWN)):
             add_shortcut(self.table, keys, lambda step=step: self.list_menu.move(step), what=what).setContext(
                 Qt.ShortcutContext.WidgetShortcut)
@@ -1376,6 +1377,7 @@ class PlayerTab(QWidget):
             if track is None or not track.has_cover:
                 for view in (self.cover, self.big_cover):
                     view.set_image(None, animate=True)
+                self.visualizer.set_cover(None)
             # a cover being read: the old one stays until it arrives, then they cross-fade (V5.2, _show_cover)
         self.big_title.set_full_text(track.title if track is not None else T.NOTHING)
         self.big_artist.set_full_text(track.artist if track is not None else '')
@@ -1421,6 +1423,7 @@ class PlayerTab(QWidget):
         self._cover_image, self.cover_coming = image, False
         for view in (self.cover, self.big_cover):
             view.set_image(image, animate=True)     # the old cover (or the quiet square) cross-fades to this one
+        self.visualizer.set_cover(image)
         self.shown.emit()
 
     @property

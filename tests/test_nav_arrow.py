@@ -137,6 +137,7 @@ def test_the_arrow_keeps_its_colours_on_the_open_page_and_on_the_others(window, 
     monkeypatch.setattr(widgets, 'chevron_icon', lambda angle, colour, size=14, real=widgets.chevron_icon:
                         drawn.append(colour) or real(angle, colour, size))
     theme.apply('dark', skin='mono')
+    window.show_tool('library')
     window.show_tool('player')
     assert drawn[-1] == theme.PALETTE['nav_arrow']
     window.show_tool('library')

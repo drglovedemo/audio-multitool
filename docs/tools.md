@@ -1001,6 +1001,11 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   45 Hz to 13 kHz, evenly spaced in octaves, +3.2 dB an octave from 200 Hz; the volume is taken out again. `Visualizer._rooms` cuts the free room beside the
   cover from what stands there; two `Bars` widgets lie exactly in it, so nothing else is redrawn but the page's ground. 30 pictures a second; after a late one
   the next is left out. Hidden page, minimized, switched off, no animations: no timer and no tap. Option `visualizer`.
+  **Its looks (v.8.37.0):** `core/visuals.py` holds the choices (`look_of`: `visualizer_shape`, `_colour`, `_size`, `_speed`, `_colours` in the section `player`; the
+  usual ones are exactly the look of v.8.35.0), the colours (`Paint`: three stops and how they fade) and the drawing (`Side`). `core/covercolours.py` finds up to three
+  colours of a cover: 40 × 40 pixels, grouped by hue and brightness, at least `APART` from each other, `readable` on the page's ground (about 4 ms, once a song and
+  only with "Cover colors"). `Visualizer.set_cover` lets them go over as the cover does. The preview in Settings (`app/visualizer_settings.py`) uses the same `Side` with
+  made-up sound and runs only while it is seen. Measured, 1920 × 1030, share of one core: bars 9-12 %, wave 6-10 %, dots 11-17 %.
   Measured on the PC (30 December 2026, a hidden window, 8 s each, three times): about 11 % of one core more than without (0.5 % of the whole processor), no dropouts;
   0.5 ms of it a picture is ours, the rest Qt drawing the page's ground again.
 - **The size grip (v.8.33.0; `rowsize.py`, `RowSize`):** a child of the list's header; `ListHeader.lead` moves the word "Title" aside for it. Option

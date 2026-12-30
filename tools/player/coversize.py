@@ -102,6 +102,7 @@ class CoverSize(QObject):
         self.wanted_place, self.place = options['cover_place'], None
         self._pressed = None                        # the cover is held: (the mouse's x, the cover's middle then)
         self.closed = False
+        self._slides = None                         # the movement of Activity that is waited for
         self.grip = Grip(self, tab.cover)
         tab.cover.setCursor(Qt.CursorShape.OpenHandCursor)
         tab.cover.setToolTip(texts.COVER_MOVE_TIP)
@@ -248,8 +249,18 @@ class CoverSize(QObject):
             return self._cover_event(kind, event)
         if kind == QEvent.Type.Resize and watched is self.viewport \
                 or kind in (QEvent.Type.LayoutRequest, QEvent.Type.Show) and watched is self.content:
-            self.fit()
+            sliding = motion.running(self.tab.window(), 'drawer')
+            if sliding is None:
+                self.fit()
+            elif sliding is not self._slides:       # Activity opens or closes: once, when it stands. On the way the cover got
+                self._slides = sliding              # smaller for two pictures and then went to the left (v.8.37.0)
+                sliding.finished.connect(self._stands)
         return False
+
+    def _stands(self):
+        self._slides = None
+        with motion.blend(self.tab, duration=motion.NORMAL):
+            self.fit()
 
     def _cover_event(self, kind, event) -> bool:
         cover = self.tab.cover

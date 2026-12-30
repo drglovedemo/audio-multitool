@@ -209,7 +209,8 @@ LIST_TEXT_GROWS = 0.2           # how much bigger the list's letters are beside 
 LIST_COVER_GAP = 5              # between it and the title (more than Qt's own 3)
 COVER_VEIL, ON_COVER = '#99000000', '#ffffff'   # the playing song's cover is darkened, its level marks white on it
 STEPPER_BUTTON = 28             # the round - and + buttons of a number box (core/stepper.py)
-TIP_PAD_V, TIP_PAD_H = 5, 8     # a tooltip's padding, up and down, left and right
+TIP_PAD_V, TIP_PAD_H = 0, 2     # a tooltip's padding, up and down, left and right. Qt adds the larger one again on every side, and 3 px:
+                                # its words stand 5 px from the top and 7 px from the side (5 and 8 here made 16 and 20)
 
 
 def _blend(a: str | None, b: str | None, amount: float) -> str:
@@ -330,7 +331,7 @@ QMainWindow, QDialog, QWidget#Page, QStackedWidget#Pages {{ background: {p['back
 QWidget {{ background: transparent; }}
 QDialog {{ background: {p['background']}; }}   /* after the QWidget rule, so popups aren't see-through */
 QToolTip {{ {font}font-size: {BODY_SIZE}; background: {p['text']}; color: {p['on_primary']};
-    border: 1px solid {p['text']}; padding: 5px 8px; border-radius: {panel}px; }}
+    border: 1px solid {p['text']}; padding: {TIP_PAD_V}px {TIP_PAD_H}px; border-radius: {panel}px; }}
     /* really round: core.style.round_tip makes the tooltip's window see-through. Its own window, so the body font is
        named here too, in case a platform gives tooltips a font of their own */
 

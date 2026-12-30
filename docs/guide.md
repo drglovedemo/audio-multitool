@@ -67,7 +67,9 @@ When the app starts, your last list is back with the song paused where you left 
 
 **Right-click** a song to play it next, move it, edit its tags, show its file or see its **File info** (file type, codec, bit rate, sample rate, bit depth, size…); **Undo** puts back what Remove or Clear took away. The **⋯** button has Find, *Save the list as a playlist* (`.m3u8`) and the **sleep timer**; Add files also opens `.m3u8` and `.m3u` playlists. On Windows the keyboard's media keys work the Player from any program.
 
-**Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The visualizer moves on both sides of it (Settings → Player turns it off). The Player remembers which view you used.
+**Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The visualizer moves on both sides of it.
+
+The **visualizer** beside the cover can be bars, a wave or dots, in the skin's color, the colors of the cover, or one or two of your own; its size and movement can be changed too, and it can be off (Settings → Player, with a preview). The Player remembers which view you used.
 
 **Mini player** (Ctrl+Shift+M, or the tray icon's menu) opens a small window that stays on top of other windows, also while the main window is minimised or in the tray: cover, title and artist, previous / play-pause / next, a seek bar and the volume, and a button back to the full window. Drag it by any empty spot to move it; × closes it. It opens where you left it.
 
@@ -86,7 +88,7 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 
 | Keys | What it does |
 |---|---|
-| Ctrl+1 … Ctrl+5 | Download, Library & Tags, Convert, BPM & Key, Player |
+| Ctrl+1 … Ctrl+5 | Player, Download, Library & Tags, Convert, BPM & Key |
 | Ctrl+6 | Settings |
 | Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key, Player) |
 | Space | Play / pause (Player) |

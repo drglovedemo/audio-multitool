@@ -244,6 +244,7 @@ def test_on_the_player_page_a_button_reached_with_tab_keeps_the_arrows_and_the_s
 # ---------- the Activity drawer and the keyboard (UX-07) ----------
 
 def test_opening_activity_with_the_keyboard_moves_the_focus_in_and_closing_gives_it_back(qtbot, window):
+    window.show_tool('downloader')
     box = window.tool_widgets['downloader'].urls
     box.setFocus()
     set_keyboard_mode(window, True)

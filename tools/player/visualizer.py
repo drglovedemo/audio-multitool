@@ -1,4 +1,4 @@
-"""The bars beside the page's cover that move with the music (v.8.35.0), as in the logo: the bass next to the cover, the treble
+"""The bars (or wave, or dots: ``core/visuals.py``) beside the page's cover that move with the music (v.8.35.0), as in the logo: the bass next to the cover, the treble
 at the edges, where they get lower and paler.
 
 In the big view too (v.8.36.0), beside the large cover.
@@ -12,74 +12,22 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QWidget
 
-from core import motion, theme
+from core import covercolours, motion, settings, theme, visuals
 
 from . import logic
 from .soundtap import SoundTap, Spectrum
 
 FRAME_MS = 33                   # about 30 pictures a second
-STEP, WIDE = 10, 4              # px: from bar to bar, and a bar's width
 GAP = 18                        # px between the cover (or the song's name) and the first bar
 LEAST_WIDTH, LEAST_HEIGHT = 120, 48     # px: with less room there are no bars on that side
-LINE = 2                        # px: the still line
-TALLEST, SHORTEST = 0.92, 0.12  # of the height: the first bar's most, the last one's
-STRONG, FAINT = 0.55, 0.05      # how opaque the first and the last bar are
-RISE, FALL, SINK = 0.65, 0.20, 0.10     # how much of the way a bar goes in one picture: up, down, and down when paused
 STILL = 0.004                   # below this a bar has come to rest
 LATE = 2.5                      # pictures: the window was busy this long, so the next one is left out too
 LOOK_AGAIN = 15                 # pictures: how often the free room is looked at again (a longer name)
 QUIETEST = 0.01                 # volume: below it the bars get smaller with it
-
-
-class Bars(QWidget):
-    """The bars on one side. ``towards``: -1 they spread to the left, 1 to the right."""
-
-    def __init__(self, parent, towards: int):
-        super().__init__(parent)
-        self.towards = towards
-        self.levels = ()
-        self._colours: tuple = (None, [])
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.hide()
-
-    @property
-    def count(self) -> int:
-        return self.width() // STEP
-
-    def show_levels(self, levels):
-        self.levels = levels
-        self.update()
-
-    def colours(self) -> list[QColor]:
-        """From strong to faint, in the skin's colour for what plays."""
-        key = theme.PALETTE['playing'], self.count
-        if self._colours[0] != key:
-            found = []
-            for number in range(self.count):
-                colour = QColor(key[0])
-                colour.setAlphaF(STRONG * (1 - number / self.count) ** 1.1 + FAINT)
-                found.append(colour)
-            self._colours = key, found
-        return self._colours[1]
-
-    def paintEvent(self, _event):       # noqa: N802 (Qt's name)
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        middle, tall, count = self.height() / 2, self.height(), self.count
-        for number, colour in enumerate(self.colours()):
-            level = float(self.levels[number]) if number < len(self.levels) else 0.0
-            share = SHORTEST + (TALLEST - SHORTEST) * (1 - number / count) ** 0.9
-            height = max(LINE, level * share * tall)
-            x = number * STEP if self.towards > 0 else self.width() - number * STEP - WIDE
-            painter.setBrush(colour)
-            round_ = min(WIDE, height) / 2
-            painter.drawRoundedRect(QRectF(x, middle - height / 2, WIDE, height), round_, round_)
 
 
 class Visualizer(QObject):
@@ -87,7 +35,10 @@ class Visualizer(QObject):
         super().__init__(tab)
         self.tab, self.content = tab, content
         self.tap = SoundTap()
-        self.sides = [Bars(content, -1), Bars(content, 1)]
+        self.look = visuals.look_of(settings.current().section('player'))
+        self.sides = [visuals.Side(content, -1, self.look), visuals.Side(content, 1, self.look)]
+        self._cover, self._colours = QImage(), None     # the playing song's cover; its colours, once they are asked for
+        self.paint = visuals.paint_for(self.look)
         self.playing = False
         self.clock = time.perf_counter
         self._levels = None                 # what is shown now, for the side with more bars
@@ -107,6 +58,7 @@ class Visualizer(QObject):
         tab.ctx.settings.on_change(self._setting_changed)
         for bars in self.sides:
             theme.bind(bars, bars.update)
+        theme.bind(self.sides[0], self._themed)
         self.on = logic.options()['visualizer']
 
     # ----- when -----
@@ -145,12 +97,44 @@ class Visualizer(QObject):
         if key not in ('player', motion.SETTING):
             return
         try:
-            on = logic.options()['visualizer']
+            on, look = logic.options()['visualizer'], visuals.look_of(settings.current().section('player'))
+            if look != self.look:
+                self.look = look
+                self._recolour()
+                self.arrange()
+                self._move()                    # (paused too: in its new shape at once)
             if on != self.on or key == motion.SETTING:
                 self.on = on
                 self.arrange()
         except RuntimeError:                # the window is gone
             pass
+
+    # ----- its colours -----
+    def set_cover(self, image: QImage | None):
+        """The cover of the song that plays now: with "Cover colors" the colours go over as the cover does."""
+        self._cover, self._colours = image if image is not None else QImage(), None
+        if self.look.colour == visuals.COVER:
+            self._recolour(slowly=True)
+
+    def _themed(self):
+        self._colours = None                    # (what can be seen depends on the ground)
+        self._recolour()
+
+    def _recolour(self, slowly: bool = False):
+        if self.look.colour == visuals.COVER and self._colours is None:
+            self._colours = covercolours.of_cover(self._cover, QColor(theme.PALETTE['background']))
+        before, after = self.paint, visuals.paint_for(self.look, self._colours or ())
+        if slowly and self.seen() and motion.enabled():
+            motion.tween(self, 'colours', 0.0, 1.0, lambda part: self._show_paint(before.towards(after, part)),
+                         duration=motion.COVER, easing=motion.EVEN, done=lambda: self._show_paint(after))
+        else:
+            motion.stop(self, 'colours')
+            self._show_paint(after)
+
+    def _show_paint(self, paint):
+        self.paint = paint
+        for side in self.sides:
+            side.set_look(self.look, paint)
 
     def eventFilter(self, part, event):     # noqa: N802 (Qt's name)
         if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.Resize, QEvent.Type.Move, QEvent.Type.Show, QEvent.Type.Hide,
@@ -243,15 +227,16 @@ class Visualizer(QObject):
         import numpy as np
         if self._levels is None or len(self._levels) != bars:
             self._levels = np.zeros(bars)
-        wanted, fall = np.zeros(bars), SINK
+        rise, fall, sink = visuals.MOVES[self.look.speed]
+        wanted, down = np.zeros(bars), sink
         if self.playing:
-            fall, sound = FALL, self.tap.latest()
+            down, sound = fall, self.tap.latest()
             if sound is not None:
                 samples, rate = sound
                 if self._spectrum is None or (self._spectrum.bars, self._spectrum.rate) != (bars, rate):
                     self._spectrum = Spectrum(bars, rate)
                 wanted = self._spectrum.levels(samples, 1 / max(QUIETEST, self.tab.audio.volume))
-        self._levels = self._levels + (wanted - self._levels) * np.where(wanted > self._levels, RISE, fall)
+        self._levels = self._levels + (wanted - self._levels) * np.where(wanted > self._levels, rise, down)
         if not self.playing and not self._up():
             self._levels = np.zeros(bars)
         for side in self.sides:

@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.37.0 — 30 December 2026
+
+- **The visualizer is yours to change** (Settings → Player). Its switch is now a list: Off, Bars, Wave or Dots. Three more choices under it:
+  **color** (the skin's, the colors of the song's cover, one color of your own, or a gradient of two), **size** and **movement**. A moving
+  preview shows each choice at once, also without music. It looks as before until you change something.
+- **Colors of the cover:** the strongest two or three, made lighter or darker where they would not be seen. They change with the song; a
+  black-and-white cover gives greys, and a song without a cover the skin's color.
+- **The Player is the first page now**, also in the list of keys: Ctrl+1 is the Player, Ctrl+2 Download, and so on. The app still opens
+  where you left it.
+- **On the Player page:** opening Activity no longer makes the cover twitch, and Ctrl+I in Activity's list shows the job's details there too.
+- **Smaller tooltips.** The space around their words was counted twice; now it is a third of that.
+
 ## v.8.36.0 — 30 December 2026
 
 - **Big view opens and closes with a real movement.** The cover grows out of its place into the large one, and shrinks back; the rest fades.

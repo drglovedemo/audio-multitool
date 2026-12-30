@@ -46,11 +46,11 @@ def test_ctrl_numbers_switch_tools_and_open_settings(qtbot, window):
     press(qtbot, window, 'Ctrl+4')
     assert window.tabs.currentIndex() == 3
     press(qtbot, window, 'Ctrl+5')
-    assert titles[window.tabs.currentIndex()] == 'Player'
+    assert titles[window.tabs.currentIndex()] == 'BPM & Key'
     press(qtbot, window, 'Ctrl+6')
     assert titles[window.tabs.currentIndex()] == 'Settings'
     press(qtbot, window, 'Ctrl+1')
-    assert window.tabs.currentIndex() == 0
+    assert window.tabs.currentIndex() == 0 and titles[0] == 'Player'
     assert shortcut_text('Ctrl+1') in window.tabs.buttons[0].toolTip()
     assert shortcut_text('Ctrl+5') in window.tabs.buttons[4].toolTip()
     assert shortcut_text('Ctrl+6') in window.tabs.buttons[-1].toolTip()
@@ -60,6 +60,7 @@ def test_ctrl_numbers_switch_tools_and_open_settings(qtbot, window):
 
 @pytest.mark.parametrize('tool', ['library', 'converter', 'analyzer', 'player'])
 def test_ctrl_o_adds_files_on_the_page_shown(qtbot, window, tool):
+    window.show_tool('downloader')
     press(qtbot, window, 'Ctrl+O')                      # Download has no Ctrl+O: nothing opens
     assert opened == []
     window.show_tool(tool)
@@ -128,6 +129,7 @@ def test_texts_fit_the_system(window):
 
 def test_player_keys_work_only_while_the_player_is_shown(qtbot, window):
     player = window.tool_widgets['player']
+    window.show_tool('converter')
     press(qtbot, window, 'Space')                       # another page is shown: nothing happens
     assert player.status.text() == ''
     window.show_tool('player')

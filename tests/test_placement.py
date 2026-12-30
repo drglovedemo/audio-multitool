@@ -37,7 +37,7 @@ def test_a_damaged_entry_opens_the_window_as_on_the_first_start(qtbot, saved):
     window = MainWindow(lazy=True)
     qtbot.addWidget(window)
     assert (window.width(), window.height()) == default_size() and not window.isMaximized()
-    assert sorted(window.tool_widgets) == ['downloader']
+    assert sorted(window.tool_widgets) == ['player']
 
 
 def opened(qtbot, **saved) -> MainWindow:
@@ -79,7 +79,7 @@ def test_size_place_and_page_come_back(qtbot, one_screen):
 @pytest.mark.gui
 def test_a_page_that_no_longer_exists_means_the_first_one(qtbot):
     window = opened(qtbot, page='karaoke')
-    assert window.tabs.currentIndex() == 0 and sorted(window.tool_widgets) == ['downloader']
+    assert window.tabs.currentIndex() == 0 and sorted(window.tool_widgets) == ['player']
 
 
 @pytest.mark.gui

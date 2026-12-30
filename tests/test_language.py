@@ -208,7 +208,7 @@ def test_the_saved_language_is_used_at_the_next_start(qtbot, qapp, isolated_sett
         assert language.current() == language.SPANISH
         win = window()
         names = [button.accessibleName() for button in win.tabs.buttons]
-        assert names == ['Descargar', 'Biblioteca y etiquetas', 'Convertir', 'BPM y tonalidad', 'Reproductor',
+        assert names == ['Reproductor', 'Descargar', 'Biblioteca y etiquetas', 'Convertir', 'BPM y tonalidad',
                          'Configuración']
         win.show_tool('settings')
         assert win.page_title.text() == 'Configuración'

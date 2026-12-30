@@ -38,10 +38,10 @@ def test_every_shortcut_of_the_window_has_words(window):
 
 def test_the_list_goes_page_by_page(window):
     found = listed(window)
-    assert list(found) == [texts.SHORTCUTS_EVERYWHERE, 'Download', 'Library & Tags', 'Convert', 'BPM & Key', 'Player',
+    assert list(found) == [texts.SHORTCUTS_EVERYWHERE, 'Player', 'Download', 'Library & Tags', 'Convert', 'BPM & Key',
                            'Settings', 'Activity', 'Mini player']
     everywhere = found[texts.SHORTCUTS_EVERYWHERE]
-    assert everywhere['Library & Tags'] == shortcut_text('Ctrl+2') and everywhere['Settings'] == shortcut_text('Ctrl+6')
+    assert everywhere['Library & Tags'] == shortcut_text('Ctrl+3') and everywhere['Settings'] == shortcut_text('Ctrl+6')
     assert everywhere['Activity'] == shortcut_text('Ctrl+J') and everywhere[texts.SHORTCUTS] == 'F1'
     assert found['Library & Tags'] == {'Add files…': shortcut_text('Ctrl+O'), 'Remove from list': shortcut_text('Delete'),
                                        'Save all changes': shortcut_text('Ctrl+S'), 'Undo': shortcut_text('Ctrl+Z'),
