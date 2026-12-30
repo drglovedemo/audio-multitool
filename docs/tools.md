@@ -152,8 +152,8 @@ Tests: `test_publish.py`.
 - **A playlist in parts at the same time (V6.4).** `download` first asks `_split_plan`: only when `split_candidate`
   (a YouTube link with one `list=` starting with `SPLIT_LISTS` = `PL` (playlists) or `OLAK5uy_` (albums); a song link
   inside one only with `PLAYLIST_ALL`; never `PLAYLIST_VIDEO`, Mixes `RD…` (they change each time), channels, SoundCloud
-  or other sites) and "Downloads at once" is 2 or more, it lists the playlist (`list_tracks`, ~1 s) and `split_parts`
-  makes W = min(Downloads at once, songs) parts `k::W` (part k: songs k, k+W, k+2W…; yt-dlp's own `--playlist-items`
+  or other sites) and "Downloads at the same time" is 2 or more, it lists the playlist (`list_tracks`, ~1 s) and `split_parts`
+  makes W = min(Downloads at the same time, songs) parts `k::W` (part k: songs k, k+W, k+2W…; yt-dlp's own `--playlist-items`
   slices, so every song is in exactly one part whatever the count). No split (one go, exactly as before) for fewer
   than 2 songs, any listing error (logged), or two songs with the same title (casefolded): in one go they are
   saved in the playlist's order ("name", "name (1)"). Each part is one `_download_part` (the old body of `download`: its own temp workspace, own

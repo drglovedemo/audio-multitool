@@ -218,7 +218,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
   (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them. A running job is shown before one
   that waits, and the button counts them apart ("1 of 2 running"). The update note is short; its tooltip says where to go.
-- **`MessagePopup`** (redesign step 4): while Settings → Look → *Status bar* is off, `MainWindow` hides the bottom bar and
+- **`MessagePopup`** (redesign step 4): while Settings → Look → *Status bar at the bottom* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
   movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
@@ -253,7 +253,7 @@ search out of three directions (tabs, an index beside the long page).
 - A new setting: put its row into a group in the right `_make_…` method; it is found by its own words at once.
 
 What follows describes the rows; the groups they stood in before v.8.29.0 are in brackets where the text still names them.
-V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
+V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files processed at the same time", "Which tests to run",
 "Files created by the app") and its visible label is its `setBuddy`; the program status labels are renamed with their result
 ("ffmpeg: found, …", "yt-dlp: problem: …") because a label's accessible name replaces its text.
 The page sits in a frameless `QScrollArea` (V3.3), so on a small window it scrolls instead of squeezing.
@@ -286,19 +286,19 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    Checks run in the background (see section 5): `check_programs()` bumps a check number, starts a thread running
    `program_report()`, which emits `programs_checked(number, report)`; `show_programs` ignores outdated results.
 3. **Downloads.** *Use sign-in from browser* (V3.2): None, then `system.COOKIE_BROWSERS` (Chrome, Firefox, Edge, Brave;
-   Safari on a Mac only); saves `cookies_browser` (only the browser's yt-dlp name); the note says yt-dlp reads that
-   browser's sign-in only while downloading. *Downloads at once* (`parallel_downloads`, 1–8).
+   Safari on a Mac only); saves `cookies_browser` (only the browser's yt-dlp name); yt-dlp reads that
+   browser's sign-in only while downloading. *Downloads at the same time* (`parallel_downloads`, 1–8).
 4. **App.** *Updates* (V7.45): `self.updates` (`app/update/runner.Updates`) and `self.updates_box`
    (`app/update/panel.UpdatesBox`, a `SettingRow`): version and status as notes, Check for updates; release notes and
    Update / Cancel, progress, Restart now, Open the releases page under the row. The source version shows only "updated
-   with git". `show_updates()` scrolls to it (the bottom bar's note). *Files at once* (`parallel_files`, 0 = Automatic).
-   *Status bar* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
+   with git". `show_updates()` scrolls to it (the bottom bar's note). *Files processed at the same time* (`parallel_files`, 0 = Automatic).
+   *Status bar at the bottom* (`status_bar`, setting `status_bar`, default on; see `MainWindow.apply_status_bar`). *Reopen the Player's last list* (v.8.10.0,
    `core.settings.REOPEN_LIST`, default on; the Player reads it, docs/tools.md). *Use the keyboard's media keys* (v.8.10.0,
    `MEDIA_KEYS`, default on; the row is hidden on a Mac). *Cover on the Player page*
-   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Rows in the Player's list (v.8.23.0: compact, roomy; `folder_rows`, and `row_cover` back to None: `choose_rows`).
+   (v.8.15.0: left, center, right; writes `cover_place` in the section `player`, as dragging the cover there does), Row height in the Player's list (v.8.23.0: compact, roomy; `folder_rows`, and `row_cover` back to None: `choose_rows`).
    *Animations* (V5.2,
    `animations`; a note "Your computer asks for less motion, so nothing moves." when the system's reduce-motion is on).
-   *Close button keeps the app running in the tray* (`close_to_tray`) and *Start with Windows* (Windows only; `start_note`
+   *Keep running in the tray when I close the window* (`close_to_tray`) and *Start with Windows, hidden in the tray* (Windows only; `start_note`
    says why it can't be used). *Open audio files with Audio Multitool* (V5.1; Windows and Mac only, `open_with_box`):
    **Set up** runs `fileassoc.set_up_windows` / `set_up_mac` as a Job; on Windows it then opens the Default apps page
    (`default_apps_link`). The note says what to do next (Open with → … → Always / Get Info → Change All…), or the state on
@@ -374,7 +374,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   selection's songs after the current one are put back in name order in their own places; the current song and every other
   song stay where they are. The Player reads successive open requests one at a time on background jobs, so an earlier
   read finishing slowly cannot take playback back from a newer request. A failed or cancelled read releases the next request;
-  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()` when Settings → Windows → *Bring the window forward when I open songs* is on (default; `app/focus.py`, v.8.7.1: the copy Explorer started calls `AllowSetForegroundWindow` before the hand-over, the running copy restores and raises its window with Win32 calls). It writes
+  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()` when Settings → Windows → *Bring the window to the front when I open a song* is on (default; `app/focus.py`, v.8.7.1: the copy Explorer started calls `AllowSetForegroundWindow` before the hand-over, the running copy restores and raises its window with Win32 calls). It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
 ### `app/tray.py` and `app/autostart.py` (V7.05): tray and Start with Windows
