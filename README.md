@@ -6,14 +6,14 @@ play them with an equalizer.** One app instead of five, open source, without ads
 [![Latest version](https://img.shields.io/github/v/release/drglovedemo/audio-multitool?label=latest%20version&color=444)](https://github.com/drglovedemo/audio-multitool/releases/latest)
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-444)](LICENSE)
 
-**[⬇ Download for Windows or Mac](https://github.com/drglovedemo/audio-multitool/releases/latest)** · [How to install](#install) ·
+**[Download for Windows or Mac](https://github.com/drglovedemo/audio-multitool/releases/latest)** · [How to install](#install) ·
 [What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Report a problem](https://github.com/drglovedemo/audio-multitool/issues)
 
 ![The Player: the cover, title and artist of the song playing, the equalizer, and a list of albums with their covers](docs/screenshots/player.png)
 
 ## What it does
 
-| | |
+| Page | What you can do there |
 |---|---|
 | **Download** | Music (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites, whole playlists too, with yt-dlp. A set or playlist can become one numbered and tagged album. |
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
