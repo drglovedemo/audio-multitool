@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.23.1 — 29 December 2026
+
+- **Fixed: "Roomy" did nothing in a list without folders.** It changed only folder rows. Now every row of the Player's list gets higher,
+  with a bigger cover, songs too. The setting is now called "Rows in the Player's list" (Settings → App).
+
 ## v.8.23.0 — 29 December 2026
 
 - **Folders in the Player's list show a cover:** the first one found in their songs. A folder at the top that holds other folders keeps

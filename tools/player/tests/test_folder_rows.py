@@ -1,4 +1,4 @@
-"""Folder rows of the Player's list (v.8.23.0): a cover from a song inside, compact or roomy, and the tint on the closed folder that
+"""The rows of the Player's list (v.8.23.0): a folder's cover from a song inside, compact or roomy, and the tint on the closed folder that
 holds the playing song."""
 from __future__ import annotations
 
@@ -73,14 +73,51 @@ def test_settings_switches_between_compact_and_roomy_at_once(qtbot, tab, reads):
         tab.table.viewport().grab()
         return [tab.table.visualItemRect(row).height() for row in (one, one.child(0), tab.table.topLevelItem(0))]
     low = heights()
-    assert low[0] == low[1]
+    assert len(set(low)) == 1
     tab.ctx.settings.update_section('player', folder_rows='roomy')
     high = heights()
-    assert high[0] >= theme.FOLDER_ROW and high[1:] == low[1:]              # only the folders with a cover are higher
+    assert high[0] >= theme.ROOMY_ROW and len(set(high)) == 1               # every row
     quiet(qtbot, tab)
-    assert {side for _track, side in tab.thumbs._done} >= {theme.FOLDER_COVER, theme.LIST_COVER}
+    assert {side for _track, side in tab.thumbs._done} >= {theme.ROOMY_COVER, theme.LIST_COVER}
     tab.ctx.settings.update_section('player', folder_rows='compact')
     assert heights() == low
+
+
+def picture(tab):
+    tab.table.viewport().grab()
+    return tab.table.viewport().grab().toImage()
+
+
+@pytest.mark.parametrize('elsewhere', [False, True])
+def test_roomy_changes_a_list_without_folders(qtbot, make_tab, reads, elsewhere):    # noqa: F811
+    """v.8.23.0 changed only folder rows: with loose songs the switch did nothing. ``elsewhere``: switched on another page."""
+    tab = make_tab()
+    tab.resize(900, 700)
+    tab.show()
+    qtbot.waitExposed(tab)
+    tab._loaded(([logic.PlayerTrack(MUSIC / f'{n}.mp3', n, 'A', 'B', 1.0, has_cover=True) for n in 'abc'], []))
+    assert not tab.folder_rows()
+    quiet(qtbot, tab)
+    before = picture(tab)
+    if elsewhere:
+        tab.hide()
+    tab.ctx.settings.update_section('player', folder_rows='roomy')
+    tab.show()
+    qtbot.waitExposed(tab)
+    quiet(qtbot, tab)
+    assert [tab.table.visualItemRect(song).height() for song in tab.table.songs()] == [theme.ROOMY_ROW] * 3
+    assert picture(tab) != before
+
+
+def test_the_row_at_the_top_stays_there(tab):
+    tab._loaded(([track('long', str(n)) for n in range(300)], []))
+    for group in tab.folder_rows():
+        group.setExpanded(True)
+    tab.table.viewport().grab()
+    tab.table.verticalScrollBar().setValue(tab.table.verticalScrollBar().maximum() // 2)
+    top = tab.table.itemAt(1, 1)
+    tab.ctx.settings.update_section('player', folder_rows='roomy')
+    assert tab.table.itemAt(1, 1) is top
 
 
 def test_a_wrong_saved_value_is_compact(isolated_settings):

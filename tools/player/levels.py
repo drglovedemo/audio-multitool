@@ -163,8 +163,8 @@ class LevelClock(QObject):
 
 class LevelDelegate(SongDelegate):
     """The title cells of the Player's list: a song's small cover (``covers``, v.8.11.0) before its title, and the moving
-    marks on the playing song's. A folder row has the cover of a song in it (v.8.23.0, ``QueueTree.folder_cover``); with ``roomy`` it is
-    higher, its cover bigger and the number of songs stands under its name."""
+    marks on the playing song's. A folder row has the cover of a song in it (v.8.23.0, ``QueueTree.folder_cover``); with ``roomy`` every
+    row is higher and its cover bigger, and a folder's number of songs stands under its name."""
 
     def __init__(self, view, clock: LevelClock, thumbs):
         super().__init__(view)
@@ -173,15 +173,18 @@ class LevelDelegate(SongDelegate):
         self.roomy = False
 
     def cover_side(self) -> int:
-        """The cover's size in px: smaller in the lower rows of some skins."""
+        """The cover's size in px: smaller in the lower rows of some skins, bigger in roomy rows."""
+        if self.roomy:
+            return theme.ROOMY_COVER
         return min(theme.LIST_COVER, self.row_height - theme.skin().row_trim - theme.LIST_COVER_ROOM)
 
     def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
         """The icon is an empty one that keeps the cover's room; a roomy folder's words are drawn in ``paint``."""
         super().initStyleOption(option, index)
-        side = self._side(self.view.itemFromIndex(index))
+        item = self.view.itemFromIndex(index)
+        side = self._side(item)
         if side:
-            if side == theme.FOLDER_COVER:
+            if self.roomy and isinstance(item, GroupItem):
                 option.text = ''
             option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
             option.icon = _blank_icon()
@@ -189,16 +192,14 @@ class LevelDelegate(SongDelegate):
 
     def _side(self, item) -> int:
         """The size of this row's cover (0: it has none, only an icon)."""
-        if isinstance(item, GroupItem):
-            if not self.view.folder_cover(item)[0]:
-                return 0
-            return theme.FOLDER_COVER if self.roomy else self.cover_side()
-        return self.cover_side() if isinstance(item, SongItem) else 0
+        if isinstance(item, GroupItem) and not self.view.folder_cover(item)[0]:
+            return 0
+        return self.cover_side() if isinstance(item, (GroupItem, SongItem)) else 0
 
     def sizeHint(self, option, index):      # noqa: N802 (Qt's name)
         size = super().sizeHint(option, index)
-        if self.roomy and self._side(self.view.itemFromIndex(index)) == theme.FOLDER_COVER:
-            size.setHeight(max(size.height(), theme.FOLDER_ROW))
+        if self.roomy:                      # every row the same: Qt lays out a long list faster then
+            size.setHeight(max(size.height(), theme.ROOMY_ROW))
         return size
 
     def paint(self, painter, option, index):
@@ -223,7 +224,7 @@ class LevelDelegate(SongDelegate):
         if playing:
             # an open folder's marks stand still: the song's own move
             paint_marks(painter, square, heights(0.0 if folder and item.isExpanded() else self.clock.seconds), colour)
-        if side == theme.FOLDER_COVER:
+        if folder and self.roomy:
             self._two_lines(painter, opt, item, square.right() + 2 * theme.LIST_COVER_GAP)
 
     @staticmethod

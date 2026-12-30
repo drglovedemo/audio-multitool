@@ -16,8 +16,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QModelIndex, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QImage
-from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QMenu,
-                               QScrollArea, QSlider, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
+                               QLabel, QMenu, QScrollArea, QSlider, QVBoxLayout, QWidget)
 
 from core import icons, media, motion, playlist, startlog, system, tags, theme
 from core import texts as core_texts
@@ -764,13 +764,15 @@ class PlayerTab(QWidget):
         return self.table.indexFromItem(row, TITLE) if row is not None else QModelIndex()
 
     def _show_folder_rows(self):
-        """Compact or roomy folder rows (Settings, v.8.23.0). Compact rows are all of one height, which Qt lays out faster."""
+        """Compact or roomy rows (Settings, v.8.23.0; every row since v.8.23.1). The row at the top stays there."""
         roomy = logic.options()['folder_rows'] == ROWS_ROOMY
         try:
             if roomy != self.titles.roomy:
                 self.titles.roomy = roomy
-                self.table.setUniformRowHeights(not roomy)
-                self.table.scheduleDelayedItemsLayout()
+                top = self.table.itemAt(1, 1)
+                self.table.doItemsLayout()
+                if top is not None:
+                    self.table.scrollToItem(top, QAbstractItemView.ScrollHint.PositionAtTop)
         except RuntimeError:                        # the window is gone
             pass
 
