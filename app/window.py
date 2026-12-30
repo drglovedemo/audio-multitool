@@ -486,6 +486,7 @@ class MainWindow(QMainWindow):
         self.bus.receiver = self.route_files
         self.bus.offers = self.takes_files
         self.bus.play.connect(self.route_play)
+        self.bus.play_set.connect(self.route_set)
         # The programs are looked for on a thread (v.8.6.1): on the window's thread the search waited for the songs'
         # tag reading started with the app and froze the window for 100-300 ms. The settings note follows "Ready".
         self._programs_missing: list | None = None      # the start-up check's answer, once it came
@@ -817,12 +818,19 @@ class MainWindow(QMainWindow):
 
     def route_play(self, paths: list, now: bool):
         """A tool's Play / Add to queue button: hand the songs to the Player (the page is not switched)."""
-        handler = getattr(self.tool_widget('player'), 'play_files', None)
+        self._to_player('play_files', paths, now)
+
+    def route_set(self, paths: list):
+        """BPM & Key's "Play the set": the songs play in exactly this order."""
+        self._to_player('play_set', paths)
+
+    def _to_player(self, call: str, *given):
+        handler = getattr(self.tool_widget('player'), call, None)
         if handler is None:
             self.bottom_bar.show_message(texts.PLAYER_UNAVAILABLE_SONG, error=True)
             return
         try:
-            handler(paths, now)
+            handler(*given)
         except Exception:
             self.sink.write(traceback.format_exc())
 

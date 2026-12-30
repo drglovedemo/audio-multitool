@@ -12,6 +12,7 @@ class Bus(QObject):
     files = Signal(str, list)      # (target tool id, [paths]): files a tool has taken (for observers and tests)
     show_tool = Signal(str)        # ask the window to switch to a tool's tab
     play = Signal(list, bool)      # ([paths], start now?): ask the Player to play or queue songs
+    play_set = Signal(list)        # [paths]: ask the Player to play a DJ set, in this order also with shuffle on
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -40,12 +41,25 @@ class Bus(QObject):
         """Ask the Player to play these songs now (``now``: right after the one playing, and start
         the first) or only add them to the end of its list. Files and folders that no longer exist are
         left out; those are returned so the tool can say so in plain words."""
-        paths = [str(p) for p in paths]
-        missing = [p for p in paths if not os.path.exists(p)]
-        found = [p for p in paths if p not in missing]
+        found, missing = self._there(paths)
         if found:
             self.play.emit(found, now)
         return missing
+
+    def play_in_order(self, paths) -> list[str]:
+        """Like ``play_files`` with ``now``, for a DJ set: its songs play in exactly this order, whatever the Player's
+        shuffle says, and take the place of the set that was sent before."""
+        found, missing = self._there(paths)
+        if found:
+            self.play_set.emit(found)
+        return missing
+
+    @staticmethod
+    def _there(paths) -> tuple[list[str], list[str]]:
+        """(the paths that exist, the others)"""
+        paths = [str(p) for p in paths]
+        missing = [p for p in paths if not os.path.exists(p)]
+        return [p for p in paths if p not in missing], missing
 
 
 def _noun(what: str, count: int) -> str:
