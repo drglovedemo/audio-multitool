@@ -299,6 +299,15 @@ class SettingsPage(QWidget):
             lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
         ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
         app_group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
+        # The Player's folder rows: compact or roomy (v.8.23.0)
+        self.folder_rows = QComboBox()
+        for key, name in texts.FOLDER_ROWS_CHOICES.items():
+            self.folder_rows.addItem(name, key)
+        self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
+        self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
+        self.folder_rows.currentIndexChanged.connect(
+            lambda: self.ctx.settings.update_section('player', folder_rows=self.folder_rows.currentData()))
+        app_group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
         # Animations (V5.2)
         self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
         self.animations.setAccessibleName(texts.ANIMATIONS_NAME)

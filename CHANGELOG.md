@@ -12,6 +12,17 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.23.0 — 29 December 2026
+
+- **Folders in the Player's list show a cover:** the first one found in their songs. A folder at the top that holds other folders keeps
+  its folder icon.
+- **New: compact or roomy folders.** Settings → App → "Folders in the Player's list". Compact keeps the rows as low as before; Roomy
+  has bigger covers, with the number of songs under the name.
+- **The folder that is playing stands out:** while it is closed, its row has the same light tint as the playing song, with the moving marks
+  on its cover.
+- **A calmer list in the Monochrome skin:** the Player's list is one dark gray (white in light mode) with thin lines instead of black
+  and gray stripes, and its outline is no longer bright white. The other lists' stripes are softer in dark mode.
+
 ## v.8.22.0 — 29 December 2026
 
 - **Fixed: Windows' error sound when nothing went wrong.** The app played it for every message in the bar at the bottom, for example

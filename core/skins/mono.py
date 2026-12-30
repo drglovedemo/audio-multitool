@@ -30,7 +30,7 @@ DARK = {
     'caption_close': '#c01818',
     'vfd_glass': '#121212', 'vfd_edge': '#2b2b2b', 'vfd_hover': '#262626', 'vfd_text': '#f2f2f2', 'vfd_dim': '#9a9a9a',
     'vfd_track': '#3d3d3d', 'vfd_alert': '#ff8f8f',
-    'key_ink': '#e6e6e6', 'nav_ink': '#000000', 'nav_arrow': '#000000', 'list_ground': '#000000', 'key_face': '#272727', 'stripe': '#191919', 'fader': '#e4e4e4',
+    'key_ink': '#e6e6e6', 'nav_ink': '#000000', 'nav_arrow': '#000000', 'list_ground': '#121212', 'key_face': '#272727', 'stripe': '#191919', 'fader': '#e4e4e4',
 }
 
 
@@ -57,7 +57,8 @@ QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QToolButton[navmenu="true"]:hover {{ background: rgba(128, 128, 128, 90); }}
 QFrame#NavMarker {{ border: none; }}
 QFrame#Sidebar {{ border-right: none; }}
-QHeaderView, QHeaderView::section {{ background: {p['background']}; }}
+QHeaderView, QHeaderView::section {{ background: {p['list_ground']}; }}
+QTreeView[queue="true"]:focus {{ border-color: {p['line_strong']}; }}
 QHeaderView::section {{ color: {p['muted']}; border-right: none; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton {{ font-size: 10pt; }}
 """
@@ -66,4 +67,5 @@ QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton {{ font-size: 10pt; }}
 SKIN = Skin(key='mono', light=LIGHT, dark=DARK, ui='IBM Plex Sans', display='IBM Plex Mono', mono='IBM Plex Mono',
             font_files=('IBMPlexSans-400.ttf', 'IBMPlexSans-500.ttf', 'IBMPlexSans-600.ttf', 'IBMPlexMono-500.ttf',
                         'IBMPlexMono-600.ttf'),
-            display_weight=500, name_font='IBM Plex Mono', radius=9, radius_panel=9, radius_small=5, radius_switch=9, stroke=2.0, sheet=sheet)
+            display_weight=500, name_font='IBM Plex Mono', radius=9, radius_panel=9, radius_small=5, radius_switch=9, stroke=2.0, plain_queue=True,
+            sheet=sheet)

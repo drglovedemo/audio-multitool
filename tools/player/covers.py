@@ -106,30 +106,31 @@ class Thumbs(QObject):
     def __init__(self, view):
         super().__init__(view)
         self.view = view
-        self._size = None                       # (side, ratio): the list's rows and screen now
-        self._done: OrderedDict = OrderedDict()     # song -> QPixmap (None: it could not be read)
+        self._ratio = None                      # the screen's pixel ratio now
+        self._done: OrderedDict = OrderedDict()     # (song, side) -> QPixmap (None: it could not be read)
         self._lock = threading.Lock()
-        self._waiting: deque = deque()          # songs to read, the last asked at the end
-        self._coming: set = set()               # songs taken by the thread whose cover has not arrived yet
+        self._waiting: deque = deque()          # (song, side) to read, the last asked at the end
+        self._coming: set = set()               # those taken by the thread whose cover has not arrived yet
         self._running = False
         self.read.connect(self._arrived)
 
     def get(self, track, side: int, ratio: float) -> QPixmap | None:
         """This song's cover if it is there; else it is asked for and its row is drawn again when it has come."""
-        if (side, ratio) != self._size:         # other rows (a skin) or another screen
-            self._size = (side, ratio)
+        if ratio != self._ratio:                # another screen
+            self._ratio = ratio
             self._done.clear()
         if not track.has_cover:
             return None
-        if track in self._done:
-            self._done.move_to_end(track)
-            return self._done[track]
+        wanted = track, side                    # a folder's cover can be bigger than its songs' (roomy rows)
+        if wanted in self._done:
+            self._done.move_to_end(wanted)
+            return self._done[wanted]
         with self._lock:
-            if track in self._coming:
+            if wanted in self._coming:
                 return None
-            if track in self._waiting:
-                self._waiting.remove(track)
-            self._waiting.append(track)
+            if wanted in self._waiting:
+                self._waiting.remove(wanted)
+            self._waiting.append(wanted)
             if len(self._waiting) > WAITING:
                 self._waiting.popleft()
             start = not self._running
@@ -149,9 +150,10 @@ class Thumbs(QObject):
                 if not self._waiting:
                     self._running = False
                     return
-                track, size = self._waiting.pop(), self._size
-                self._coming.add(track)
-            side, ratio = size
+                track, side = self._waiting.pop()
+                ratio = self._ratio
+                self._coming.add((track, side))
+            size = side, ratio
             try:
                 found = tags.read_cover(track.path)
                 # twice the size: a picture that is not square is cut to its middle, and shrinking once more is smoother
@@ -165,13 +167,14 @@ class Thumbs(QObject):
 
     def _arrived(self, track, size, image):
         with self._lock:
-            self._coming.discard(track)
-        if size == self._size:                  # (else: drawn again below, which asks for the right size)
-            self._done[track] = None if image is None or image.isNull() else QPixmap.fromImage(image)
+            self._coming.discard((track, size[0]))
+        if size[1] == self._ratio:                  # (else: drawn again below, which asks for the right size)
+            self._done[track, size[0]] = None if image is None or image.isNull() else QPixmap.fromImage(image)
             while len(self._done) > KEPT:
                 self._done.popitem(last=False)
-        song = self.view.song_for(track)
-        if song is not None and not song.isHidden():
-            rect = self.view.visualItemRect(song)
+        row = self.view.song_for(track)
+        while row is not None:                  # the song's row, and the folders that may show its cover
+            rect = self.view.visualItemRect(row)
             if not rect.isEmpty():
                 self.view.viewport().update(rect)
+            row = row.parent()
