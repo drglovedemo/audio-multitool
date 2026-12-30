@@ -154,7 +154,7 @@ names; … for "more follows"; Settings paths with → ("Configuración → Prog
    960×600 with files loaded, MP3 and Advanced.
 4. **BPM & Key** (`tools/analyzer`): **done** (v.8.4.0). Notes: the BPM range combo box keeps the saved
    name as item data (`RANGE_NAMES` only changes the shown words); a key stays "A minor" in `Result.key` and
-   `logic.shown_key` / `texts.KEY_MODES` translate it where it is shown, copied or saved; Copy and the CSV file follow
+   `logic.shown_key` / `texts.KEY_MODES` and `NOTE_NAMES` (La, Fa#, Sib: as chord sheets write them; short: Lam) translate it where it is shown, copied or saved; Copy and the CSV file follow
    the language (`CSV_HEADER`), unlike Library's export report.
 5. **Player** (`tools/player`: ui.py, eq_ui.py, nowplaying.py, compact.py, dock.py, mini.py and `mini_texts.py`, logic
    messages): **done** (v.8.4.0). `texts.py` holds everything but the mini player's words and the few the page shares

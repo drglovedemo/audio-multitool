@@ -17,6 +17,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **The small arrow on the Player's button in the side menu turns like a folder's arrow:** it points right, and down while its menu is
   open. Its color under the mouse no longer flickers through other shades (Monochrome, Jukebox and Tracker 87), and it stays easy to
   see in Playlist 98 and Two-ink print.
+- **In Spanish, keys have their Spanish names** in BPM & Key: La menor, Fa# menor, Sib mayor. The Camelot codes (8A) stay the same, and
+  so does what Save to tags writes, because DJ programs read those.
 
 ## v.8.25.2 — 30 December 2026
 

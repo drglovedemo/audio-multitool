@@ -32,6 +32,16 @@ STATUS_NOT_DONE = 'Sin analizar'
 FROM_TAGS = 'datos de sus etiquetas'
 FROM_TAGS_TIP = 'Viene de las etiquetas de la canción; la app no la ha analizado.'
 KEY_MODES = {'major': 'mayor', 'minor': 'menor'}
+NOTE_NAMES = {'C': 'Do', 'C#': 'Do#', 'Db': 'Reb', 'D': 'Re', 'Eb': 'Mib', 'E': 'Mi', 'F': 'Fa', 'F#': 'Fa#', 'G': 'Sol',
+              'G#': 'Sol#', 'Ab': 'Lab', 'A': 'La', 'Bb': 'Sib', 'B': 'Si'}     # (as chord sheets write them)
+
+# ----- a DJ set: how one song goes into the next -----
+CHANGE_KEYS = {'same': 'misma tonalidad', 'up': 'sube un paso de tonalidad', 'down': 'baja un paso de tonalidad',
+               'twin': 'mayor y menor del mismo número', 'lift': 'sube dos pasos de tonalidad', 'far': 'las tonalidades chocan'}
+CHANGE_SAME_BPM = 'mismo BPM'
+CHANGE_DOUBLE = 'al doble de velocidad'
+CHANGE_HALF = 'a la mitad de velocidad'
+CHANGE_UNKNOWN = 'no se puede saber: falta el BPM o la tonalidad'
 
 # ----- the buttons under the list -----
 PLAY = 'Reproducir'

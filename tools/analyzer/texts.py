@@ -5,7 +5,7 @@ from ``count``. The command line (``cli.py``) stays English.
 
 What the code compares stays language-free: the BPM range is saved as ``logic.AUTOMATIC`` or "70–140" (the combo box
 keeps it as item data and shows ``RANGE_NAMES``), and a key is kept as "A minor" (``logic.Result.key``): ``KEY_MODES``
-only changes the words *shown* ("A menor").
+and ``NOTE_NAMES`` only change the words *shown* ("La menor").
 """
 from core import language
 from core.language import Plural
@@ -38,6 +38,17 @@ STATUS_NOT_DONE = 'Not analyzed'
 FROM_TAGS = 'values from its tags'          # beside the state, when the values shown are the tags' own
 FROM_TAGS_TIP = 'From the song’s own tags; not analyzed by the app.'
 KEY_MODES = {'major': 'major', 'minor': 'minor'}    # the shown words after the note's letter ("A minor")
+
+# How a key's notes are written; Spanish has its own names (La menor, short: Lam)
+NOTE_NAMES = {note: note for note in ('C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'Ab', 'A', 'Bb', 'B')}
+
+# ----- a DJ set: how one song goes into the next (setorder.py) -----
+CHANGE_KEYS = {'same': 'same key', 'up': 'one key step up', 'down': 'one key step down', 'twin': 'major and minor of the same number',
+               'lift': 'two key steps up', 'far': 'the keys clash'}
+CHANGE_SAME_BPM = 'same BPM'
+CHANGE_DOUBLE = 'at double speed'
+CHANGE_HALF = 'at half speed'
+CHANGE_UNKNOWN = 'can’t tell: a BPM or key is missing'
 
 # ----- the buttons under the list -----
 PLAY = 'Play'

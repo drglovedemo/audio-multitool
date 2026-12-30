@@ -54,9 +54,15 @@ def save_options(**values):
 
 
 def shown_key(key: str) -> str:
-    """A key as the page shows it: "A minor" → "A menor" in Spanish (the key itself is kept in English)."""
+    """A key as the page shows it: "A minor" → "La menor" in Spanish (the key itself is kept in English)."""
     note, _, mode = key.partition(' ')
-    return f'{note} {texts.KEY_MODES.get(mode, mode)}' if mode else key
+    return f'{texts.NOTE_NAMES.get(note, note)} {texts.KEY_MODES.get(mode, mode)}' if mode else key
+
+
+def short_key(key: str) -> str:
+    """The same, short: "A minor" → "Am", in Spanish "Lam"."""
+    note, _, mode = key.partition(' ')
+    return texts.NOTE_NAMES.get(note, note) + ('m' if mode == 'minor' else '') if mode else key
 
 
 def key_name(tonic: int, minor: bool) -> str:
