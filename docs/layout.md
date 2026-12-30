@@ -9,7 +9,8 @@ audio-multitool/
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
 │                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
-├── README.md                User-facing overview and setup (Windows and Mac)
+├── README.md                The front page: what it does, pictures (docs/screenshots), install; docs/guide.md = every tool in
+│                            detail, docs/from-source.md = setup for the source version, tests
 ├── LICENSE, THIRD-PARTY-NOTICES.md   GPL-3.0 text; the libraries inside the app and their licences (both go into the packaged app)
 ├── CHANGELOG.md             Update log, newest first; version-number rules at the top
 ├── ARCHITECTURE.md          This file
@@ -17,7 +18,7 @@ audio-multitool/
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── design/                  Development tools for the look, not part of the app (and not imported by it):
 │                            style-tile.html (the approved Hi-fi silver style tile), shots_qt.py (hidden screenshots of
-│                            every page: `python design/shots_qt.py [--only ...]`, saved in design/shots, ignored by git),
+│                            every page: `python design/shots_qt.py [--only ...]`, saved in design/shots, ignored by git), preview.py (the pictures in README.md),
 │                            scenes.py (the scene list + controls gallery; scenes_app.py, scenes_lists.py,
 │                            scenes_player.py hold each area's scenes, e.g. `download-paste-error`), gen_lucide.py (writes
 │                            core/lucide.py from Lucide's SVGs), make_fonts.py (cuts assets/fonts from Google's variable fonts),

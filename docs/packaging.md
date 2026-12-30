@@ -1,12 +1,12 @@
 # Packaged app, first-time setup, self-update, locked versions and the Python version (V7.15, V7.3, V7.45)
 
 How the app is built into a program that runs without Python, why it is done this way, and how the exact package
-versions are kept. User-facing download and start steps are in README.md ("Packaged app").
+versions are kept. User-facing download and start steps are in README.md ("Install") and `docs/guide.md`.
 
 ## 1. One Python version, exact package versions
 
 - **`.python-version`** holds the one Python version (major.minor) for Windows, the Mac and GitHub: **3.15**. GitHub's
-  workflows read it (`python-version-file`); README's setup steps name it.
+  workflows read it (`python-version-file`); the setup steps in `docs/from-source.md` name it.
   Chosen on 10 December 2026: on a Windows PC the source version opened its window in ~0.7 s on 3.15 and ~0.95 s on
   3.14 (fresh environments in the same folder, `packager/check.py --times 5`); packaged builds were alike (0.64 vs 0.69 s).
   Every package has ready-made 3.15 downloads (wheels) for Windows and Mac (checked on PyPI).
@@ -18,7 +18,7 @@ versions are kept. User-facing download and start steps are in README.md ("Packa
 - **`packager/requirements-build.txt`** = the lock + PyInstaller and its helpers (pinned; `pefile`/`pywin32-ctypes` on
   Windows, `macholib` on the Mac).
 - `tests/test_packaging.py` checks that every package in requirements.txt is locked at a version that fits, that every
-  line is an exact pin, and that both workflows and README use the pin and the lock.
+  line is an exact pin, and that both workflows and `docs/from-source.md` use the pin and the lock.
 
 **Updating the locked versions** (for example a new PySide6):
 1. Make a fresh environment with the pinned Python: Windows `py -3.15 -m venv %TEMP%\lock-venv`, Mac
@@ -293,6 +293,14 @@ The order is **merge, release, then test**: GitHub's full tests take too long to
    target commit (a `V<version>` tag that is already on that commit is fine; on another commit the script stops), publishes a normal release (pre-releases until v.8.8.1) and checks that the self-update finds the new
    version on both systems.
 4. **Test after the release:** read the result of GitHub's Tests run. What it finds is fixed in the next release.
+
+### 5.2 The pictures in README.md
+
+`python design/preview.py` makes all of `docs/screenshots/` again, hidden and silent; `--only player,library` some of them. Do it when a
+change shows in one of them, and look through them before each release. The songs come from `design/preview-music/` (a folder per album,
+songs with tags and covers; git ignores it, so another computer needs its own). A picture that would show a name or folder of the
+computer is not saved. Look at each one before committing it: no links, no private names. `tests/test_front_page.py` checks that README
+shows exactly these pictures.
 
 **Building on your own computer** (not needed; GitHub does it): from the project folder,
 `.\.venv\Scripts\python.exe -m pip install -r packager\requirements-build.txt` then

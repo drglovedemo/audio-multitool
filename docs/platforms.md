@@ -39,7 +39,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 
 **Mac setup:** `brew install python@3.15 ffmpeg yt-dlp deno`, `python3.15 -m venv .venv`,
 `.venv/bin/python -m pip install -r requirements-lock.txt`, `.venv/bin/python -m app.shortcut --desktop`,
-then Settings → Advanced → Run tests (steps are in README.md).
+then Settings → Advanced → Run tests (steps are in `docs/from-source.md`).
 
 **Mac notes**
 - Homebrew's ffmpeg has **no `libvorbis`**. Convert hides the Ogg Vorbis preset when the encoder

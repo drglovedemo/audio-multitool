@@ -6,7 +6,7 @@ Moved out of ARCHITECTURE.md section 14 on 12 December 2026 to keep that file sh
   'tools.<name>.ui:<Class>', description=)`), `logic.py` (no Qt), `ui.py` (a `QWidget` taking `ctx`; call
   `widgets.page(self)`), optional `cli.py` + `__main__.py`, `tests/`. Add a sidebar glyph in `theme.ICONS` and a drawing
   in `core/icons.py`; write only through `ctx.guard()`; slow work with `ctx.jobs.submit`; add the tests folder to
-  `selftest.SUITES`; update this file, README and CHANGELOG.
+  `selftest.SUITES`; update this file, README, `docs/guide.md` and CHANGELOG.
 - **Add or translate user-facing text:** a constant in the area's `texts.py` and its Spanish in `texts_es_mx.py`
   (same name and `{fields}`); never a bare string in the code. Translating a whole tool: `docs/translation.md`.
 - **Add a setting:** global → `settings.DEFAULTS` + a control in `SettingsPage`; tool-only → the tool's `DEFAULTS` +
