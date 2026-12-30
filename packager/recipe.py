@@ -53,6 +53,7 @@ class LicenceMissing(RuntimeError):
 
 
 FONTS = ROOT / 'assets' / 'fonts'           # the app's own fonts and their OFL licences (core/fonts.py, v.8.5.0)
+MAC_ICON = ROOT / 'assets' / 'mac-icon'      # the Mac app's icon, ready made (packager/mac_icon.py)
 ICONS_FOLDER = ROOT / 'assets' / 'icons'    # image files the style sheet needs (core/theme.py ICON_FOLDER)
 
 
@@ -132,6 +133,13 @@ def font_datas() -> list[tuple[str, str]]:
            [(str(path), 'assets/icons') for path in sorted(ICONS_FOLDER.glob('*.svg'))]
 
 
+def mac_icon_datas(mac: bool | None = None) -> list[tuple[str, str]]:
+    """The layered icon for macOS 26 and newer, beside Info.plist's ``CFBundleIconName`` (made by packager/mac_icon.py). In the
+    bundle before it is signed."""
+    import sys
+    return [(str(MAC_ICON / 'Assets.car'), '.')] if (sys.platform == 'darwin' if mac is None else mac) else []
+
+
 def version() -> str:
     """``core.__version__``, read from the file (nothing of the app is imported)."""
     text = (ROOT / 'core' / '__init__.py').read_text(encoding='utf-8')
@@ -180,7 +188,7 @@ def info_plist() -> dict:
     sys.path.insert(0, str(ROOT))
     from app.fileassoc import document_types
     return {'CFBundleName': NAME, 'CFBundleDisplayName': NAME, 'CFBundleShortVersionString': version(),
-            'CFBundleVersion': version(), 'NSHighResolutionCapable': True,
+            'CFBundleVersion': version(), 'NSHighResolutionCapable': True, 'CFBundleIconName': 'AppIcon',
             'LSApplicationCategoryType': 'public.app-category.music', 'CFBundleDocumentTypes': document_types()}
 
 

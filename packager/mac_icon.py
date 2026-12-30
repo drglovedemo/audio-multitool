@@ -73,6 +73,23 @@ def compile_() -> None:
             if not made.is_file():
                 sys.exit(f'actool made no {name}:\n{done.stdout}\n{done.stderr}')
             (FOLDER / name).write_bytes(made.read_bytes())
+        large_sizes(Path(folder))
+
+
+def large_sizes(folder: Path) -> None:
+    """actool's .icns ends at 256 px: older macOS would blow that up in Finder's large previews. Icon Composer draws the rest."""
+    def run(*args):
+        subprocess.run([str(arg) for arg in args], check=True, capture_output=True)
+    tools = Path(subprocess.run(['xcode-select', '-p'], check=True, capture_output=True, text=True).stdout.strip()).parent
+    drawer = tools / 'Applications' / 'Icon Composer.app' / 'Contents' / 'Executables' / 'ictool'
+    icons = folder / 'AppIcon.iconset'
+    run('iconutil', '-c', 'iconset', FOLDER / 'AppIcon.icns', '-o', icons)
+    for name, canvas in (('icon_256x256', 256), ('icon_256x256@2x', 512), ('icon_512x512', 512), ('icon_512x512@2x', 1024)):
+        side, picture = round(canvas * 824 / 1024), icons / f'{name}.png'       # Apple's grid: the shape is 824 of 1024
+        run(drawer, SOURCE, '--export-image', '--output-file', picture, '--platform', 'macOS', '--rendition', 'Default',
+            '--width', side, '--height', side, '--scale', 1)
+        run('sips', '--padToHeightWidth', canvas, canvas, picture)
+    run('iconutil', '-c', 'icns', icons, '-o', FOLDER / 'AppIcon.icns')
 
 
 if __name__ == '__main__':

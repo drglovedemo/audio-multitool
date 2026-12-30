@@ -701,7 +701,8 @@ def _restyle(app, before: dict) -> None:
         window.setUpdatesEnabled(False)
     try:
         app.setFont(app_font())
-        app.setWindowIcon(app_icon())
+        if (icon := window_icon()) is not None:
+            app.setWindowIcon(icon)
         app.setPalette(native_palette())      # before the sheet, so each widget's colours are worked out only once
         aside = _Aside(app)
         try:
@@ -947,6 +948,20 @@ def app_icon() -> QIcon:
     return _icon(skin().logo)
 
 
+def window_icon() -> QIcon | None:
+    """The icon of the windows, in the task bar too. On a Mac it would take the Dock icon's place with a flat picture, so there the
+    packaged app sets none (None) and keeps macOS's own layered one (v.8.32.0); the copy run from the project folder shows its
+    picture, else the Dock would show Python's."""
+    if not system.IS_MAC:
+        return app_icon()
+    return None if getattr(sys, 'frozen', False) else _mac_icon()
+
+
+@cache
+def _mac_icon() -> QIcon:
+    return QIcon(str(Path(__file__).resolve().parent.parent / 'assets' / 'mac-icon' / 'AppIcon.icns'))
+
+
 @cache
 def _icon(colours: tuple[str, str, str]) -> QIcon:
     """Drawn once for each skin, then reused (it is asked for several times while the window starts)."""
@@ -993,20 +1008,3 @@ def save_ico(path) -> bool:
     except OSError:
         return False
     return True
-
-
-def save_icns(path) -> bool:
-    """Write the .icns used by the Mac app (needs the `iconutil` program that comes with macOS)."""
-    import subprocess
-    import tempfile
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as temp:
-        iconset = Path(temp) / 'AppIcon.iconset'
-        iconset.mkdir()
-        for size in (16, 32, 128, 256, 512):
-            for scale in (1, 2):
-                name = f'icon_{size}x{size}{"@2x" if scale == 2 else ""}.png'
-                if not _draw_icon(size * scale, MAC_ICON_MARGIN).save(str(iconset / name), 'PNG'):
-                    return False
-        result = subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(path)], capture_output=True)
-        return result.returncode == 0
