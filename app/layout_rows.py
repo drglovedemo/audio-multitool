@@ -1,4 +1,4 @@
-"""Settings → Button layout (v.8.16.0): a drop-down per page, and one over them for all pages at once. The pages themselves
+"""Settings → Look → Button layout (v.8.16.0): one drop-down for all pages at once, and folded under it one per page (v.8.29.0). The pages themselves
 follow at once (core/buttonlayout.py)."""
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, QSignalBlocker
 from PySide6.QtWidgets import QComboBox
 
 from core.settings import ALL_LAYOUTS, BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC
-from core.widgets import SettingGroup, SettingRow
+from core.widgets import FoldRow, SettingGroup, SettingRow
 
 from . import texts
 
@@ -27,7 +27,7 @@ def note_of(page: str, layout: str) -> str:
 
 
 class LayoutRows(QObject):
-    """Fills ``group`` with "Use for all pages" and a row per page of ``BUTTON_LAYOUTS``; the note under each says what its
+    """Adds the row "Button layout" to ``group``, with a row under it for each page of ``BUTTON_LAYOUTS``; the note under each says what its
     choice does. The first one is empty ("Different") while the pages differ."""
 
     def __init__(self, group: SettingGroup, settings):
@@ -40,15 +40,17 @@ class LayoutRows(QObject):
             self.all_box.addItem(texts.LAYOUT_CHOICES[layout], layout)
         self.all_box.setPlaceholderText(texts.LAYOUT_DIFFERENT)
         self.all_box.setAccessibleName(f'{texts.GROUP_LAYOUT}: {texts.LAYOUT_ALL}')
-        self.all_row = group.add(SettingRow(texts.LAYOUT_ALL, texts.LAYOUT_ALL_DIFFERENT, self.all_box, buddy=self.all_box))
+        self.all_box.setToolTip(texts.LAYOUT_ALL)
+        self.all_row = group.add(FoldRow(texts.GROUP_LAYOUT, texts.LAYOUT_ALL_DIFFERENT, self.all_box))
         for page, layouts in BUTTON_LAYOUTS.items():
             box = _Box()
             for layout in layouts:
                 box.addItem(texts.LAYOUT_CHOICES[layout], layout)
             box.setAccessibleName(f'{texts.GROUP_LAYOUT}: {texts.LAYOUT_PAGES[page]}')
             self.boxes[page] = box
-            self.rows[page] = group.add(SettingRow(texts.LAYOUT_PAGES[page].replace('&', '&&'),     # (a single & marks a key)
-                                                   note_of(page, LAYOUT_CLASSIC), box, buddy=box))
+            self.rows[page] = SettingRow(texts.LAYOUT_PAGES[page].replace('&', '&&'),           # (a single & marks a key)
+                                         note_of(page, LAYOUT_CLASSIC), box, buddy=box, sub=True)
+            self.all_row.body_layout.addWidget(self.rows[page])
         self.show_saved()
         for page, box in self.boxes.items():
             box.currentIndexChanged.connect(lambda _index, page=page: self._chosen(page))

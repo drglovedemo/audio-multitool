@@ -1,4 +1,4 @@
-"""The Player's button layouts (Settings → Button layout, v.8.17.0). The other pages have ``core/buttonlayout.py``; this page is
+"""The Player's button layouts (Settings → Look → Button layout, v.8.17.0). The other pages have ``core/buttonlayout.py``; this page is
 built differently, so it has its own.
 
 Nothing is made twice: the parts of the page (``PlayerTab.__init__`` makes them) go to other places.

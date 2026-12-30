@@ -1,4 +1,4 @@
-"""Runs program installs as background jobs (V7.3) and tells the setup window and Settings → Programs when anything
+"""Runs program installs as background jobs (V7.3) and tells the setup window and Settings → Advanced when anything
 changes. One install per group at a time (ffmpeg and ffprobe are one group). The work itself is ``app.setup.install``,
 imported only when an install starts, so nothing of it is loaded while the window starts.
 """

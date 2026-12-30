@@ -34,7 +34,7 @@ Last updated: v.8.26.0 (30 December 2026).
 | **Convert** | `tools/converter` | Converts between audio formats with **ffmpeg** (presets or any encoder/container); *Convert next to originals* (v.8.8.0) writes into each source's folder (ground rule 1). |
 | **BPM & Key** | `tools/analyzer` | Tempo, key and Camelot code, **fully offline** (ffmpeg decodes, **numpy** does the maths); **DJ sets**: songs in a good mixing order, changed by hand, played in the Player, saved as a numbered folder (v.8.27.0). |
 | **Player** | `tools/player` | Plays songs (and videos' sound) from a queue, with a live **equalizer** (3-20 bands, presets, limiter). Only reads files. |
-| **Settings** | `app/settings_page.py` | Groups Files (output folder, created files), Programs (paths, Install, Run setup again), Downloads (sign-in, downloads at once), App (language, updates, files at once, status bar, animations, tray, start with Windows, "Open with"), Button layout (per page), *Advanced → Run tests*. |
+| **Settings** | `app/settings_page.py`, `app/settings_overview.py` | An overview with a search (v.8.29.0) over six sections: General (language, updates, shortcuts, setup), Look (appearance, button layout, animations, status bar, skin), Player, Files (output folder, originals, created files, downloading), Windows/Mac ("Open with", right-click, tray, start), Advanced (programs, files at once, *Run tests*). |
 
 It replaced four older separate tools, so some code says "ported from" or "like the old tagger". Many users are
 not programmers: write UI text, changelog entries and explanations in plain language.
@@ -80,9 +80,9 @@ Every file with its purpose: [docs/layout.md](docs/layout.md). The short map:
 audio-multitool/
 ├── run.pyw                  Starts the app (adds the project folder to sys.path, calls app.main.main())
 ├── app/                     The window: main.py, window.py, titlebar.py, dialogbar.py (the title bar of every window that opens), fullscreen.py (F11 as a movement), registry.py (finds tools), activity.py,
-│   │                        settings_page.py, selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
+│   │                        settings_page.py, settings_overview.py (its overview and search), selftest.py (Run tests), single.py/handover.py (one running copy), focus.py (bring the window forward when songs are opened; setting `bring_forward_on_open`),
 │   │                        tray.py, autostart.py, fileassoc.py, rightclick.py (Explorer "Add to queue"), startmenu.py (Start menu shortcut), launch.py, startcheck.py, shortcut.py, texts*.py,
-│   │                        parts.py (shared look parts), layout_rows.py (Settings → Button layout), placement.py (window size and last page),
+│   │                        parts.py (shared look parts), layout_rows.py (Settings → Look → Button layout), placement.py (window size and last page),
 │   │                        keys_window.py (F1), sidemenu.py (only icons), lostsongs.py (interrupted swaps), startfail.py (says why a start failed)
 │   ├── setup/               Language, skin and options steps + installs missing programs (no Qt in sources.py, install.py)
 │   └── update/              Self-update of the packaged app (releases.py, prepare.py, swap.py, where.py: no Qt)
@@ -133,7 +133,7 @@ Deliberate design decisions. Don't break them.
 3. **Nothing is overwritten.** A taken name becomes `name (1).ext` (`finalize`). Only a file the app itself created (in
    the manifest, SHA-256 unchanged) may be replaced (`replace_own`) or renamed (`rename_own`); it is checked again right
    before the swap, and two running copies of the app take turns. yt-dlp's results go through `finalize` too.
-4. **Every published file is recorded** in `<output>/.multitool-manifest.json` (SHA-256, source, kind); Settings → "Files
+4. **Every published file is recorded** in `<output>/.multitool-manifest.json` (SHA-256, source, kind); Settings → Files → "Files
    created by the app" shows it. When the list is busy or the drive is full, the entry waits in a small file beside it and joins the list later.
 5. **Build in a temp folder, then publish** (`guard.workspace(...)`, hidden `.multitool-xxxx`, deleted afterwards;
    leftovers swept after start-up).
@@ -169,7 +169,7 @@ Deliberate design decisions. Don't break them.
 - **A tool's work:** the page collects files → `ctx.jobs.submit(...)` runs `logic` in the background → writes through
   `ctx.guard()` → rows update through Qt signals → Activity shows progress and the log.
 - **Between tools:** "Send to" / "Play" / "Edit tags" go through `core.bus.Bus`.
-- **Self-update (V7.45, packaged app only):** Settings → Updates → Check → Update (download, SHA-256 check, test start of
+- **Self-update (V7.45, packaged app only):** Settings → General → Updates → Check → Update (download, SHA-256 check, test start of
   the new copy) → "Restart to finish?" → a helper script swaps the folders and puts the old copy back if it fails: `docs/packaging.md` 3.2.
 - **Sidebar playback, status bar setting, main window frame, language switch, mini player:** the Player's sidebar panel and
   floating mini player share `tools/player/compact.py`; `status_bar` off turns messages into 4 s pop-ups; the page extends into
@@ -239,7 +239,7 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
   (`theme.QSS`); widgets styled by **role properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`).
   Fonts ship in `assets/fonts` (`core/fonts.py`); Lucide icons (`core/lucide.py`, `core/icons.py`).
 - **Button layouts (v.8.16.0):** a list page never places its own buttons; it hands them to `core/buttonlayout.py`, which puts
-  them where Settings → Button layout says. The Player has its own, `tools/player/layouts.py` (v.8.17.0, one more: Bottom bar).
+  them where Settings → Look → Button layout says. The Player has its own, `tools/player/layouts.py` (v.8.17.0, one more: Bottom bar).
   Rules and how to add a page: `docs/app-and-core.md` 7.
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
 - **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;

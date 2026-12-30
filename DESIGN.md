@@ -89,6 +89,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 | Library & Tags | edit tags and covers | empty, rows, selection (1 / several), unsaved, saved, failed, long file name |
 | Convert / BPM & Key | batch work on files | empty, queued, running %, done, failed, missing ffmpeg |
 | DJ set (in BPM & Key) | order songs for mixing | empty, one song, all fine, unsure, not placed, clash, 200+, long names, file gone, Swap open |
+| Settings | change something, find it fast | overview, each section, search with hits, nothing found, a program missing, small window, Spanish |
 | Player | listen | nothing playing, playing, paused, big view, mini player, EQ folded/unfolded |
 | Settings, setup, dialogs | set up once | groups, fold-outs, program missing, error text |
 
@@ -103,7 +104,7 @@ Player panel, mini player); status line with icon, red error block, problem row 
 32 px with 46×32 window buttons. Library's list starts with eight columns (Album Artist, Disc, Explicit and Cover
 hidden; all in the editor, Columns… shows them). New component or colour? Add it to `PALETTE` and here first.
 
-**Button layouts (v.8.16.0, Settings → Button layout; Download v.8.17.0):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
+**Button layouts (v.8.16.0, Settings → Look → Button layout; Download v.8.17.0):** Classic, Top bar, Side column, Minimal (`core/buttonlayout.py`). In every
 one: the main key is in sight (in the column and in Minimal at the bottom right, as in Classic), Cancel stands beside it, the
 kinds of buttons stay the same, thin lines part the groups; in the column icons and words line up on the left, the main key's
 are centred. Check a new button on such a page in all four.

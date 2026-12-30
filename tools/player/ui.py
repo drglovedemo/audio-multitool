@@ -151,7 +151,7 @@ class PlayerTab(QWidget):
 
         # When the equalizer and the list cannot both fit (a small window), the page scrolls instead of squeezing the
         # list down to its header (UX-11); the list keeps room for about five songs.
-        # The parts are made here; layouts.py puts them in their places (Settings → Button layout, v.8.17.0).
+        # The parts are made here; layouts.py puts them in their places (Settings → Look → Button layout, v.8.17.0).
         across = QHBoxLayout(self)
         across.setContentsMargins(0, 0, 0, 0)
         across.setSpacing(0)

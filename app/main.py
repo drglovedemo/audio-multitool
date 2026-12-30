@@ -203,7 +203,7 @@ def open_window(app, incoming, files: list[str], *, queue: bool, hidden: bool) -
         if shown:
             # No language chosen yet (a first start; v.8.4.0) or a needed program is missing (one was removed): the
             # setup window opens once the window is up, so start-up stays fast. Not for a start hidden in the tray:
-            # Settings → Programs offers the same, and the language is asked once the window is first shown.
+            # Settings → Advanced offers the same, and the language is asked once the window is first shown.
             QTimer.singleShot(SETUP_MS, window.offer_setup_when_checked)
         QTimer.singleShot(TRY_PROGRAMS_MS, window.try_programs)
         # Self-update (V7.45): confirm a just-finished update, then a quiet check at most once a day, a few seconds

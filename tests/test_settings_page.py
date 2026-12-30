@@ -12,6 +12,7 @@ from app.activity import ACTIVITY_KEYS, MessagePopup
 from app.settings_page import SettingsPage
 from app.window import MainWindow
 from core import settings
+from core.system import IS_MAC, IS_WINDOWS
 from core.widgets import FoldRow, SettingGroup, SettingRow, Switch, shortcut_text
 
 pytestmark = pytest.mark.gui
@@ -39,28 +40,31 @@ def press(qtbot, window, keys):
 
 def test_settings_are_grouped_rows_with_switches_not_boxes(qtbot, window):
     page = window.settings_page
-    assert list(page.groups) == ['Files', 'Programs', 'Downloads', 'App', 'Button layout', 'Advanced']
-    assert [group.heading.text() for group in page.findChildren(SettingGroup)] == list(page.groups)
+    computer = 'Windows' if IS_WINDOWS else 'Mac' if IS_MAC else 'This computer'
+    assert [section.title for section in page.overview.sections.values()] == ['General', 'Look', 'Player', 'Files', computer, 'Advanced']
+    assert [group.heading.text() for section in page.overview.sections.values() for group in section.groups] == [
+        'General', 'Look', 'Player', 'Files', 'Downloads', 'Opening songs', 'Starting and closing', 'Advanced']
     assert page.findChildren(QGroupBox) == [] and page.findChildren(QCheckBox) == []
     for switch in (page.status_bar, page.animations, page.close_to_tray, page.start_with_windows, page.test_online,
                    page.bring_forward, page.reopen_list, page.media_keys):
         assert isinstance(switch, Switch) and switch.accessibleName()
     # each row: a title, a note in dim text, the control on the right; a thin line between rows (not the first)
-    app_rows = page.groups['App'].rows
-    assert [row.title.text() for row in app_rows][:4] == ['Language', 'Updates', 'Files at once', 'Status bar']
-    shown = [row for row in app_rows if not row.isHidden()]
+    look, = page.overview.sections['look'].groups
+    assert [row.title.text() for row in look.rows] == ['Appearance', 'Button layout', 'Animations', 'Status bar', 'Skin']
+    shown = [row for row in look.rows if not row.isHidden()]
     assert shown[0].property('place') == 'first' and shown[-1].property('place') == 'last'
     assert {row.property('place') for row in shown[1:-1]} == {'mid'}
-    assert page.language.parentWidget() is app_rows[0] and page.parallel_files.parentWidget() is app_rows[2]
-    assert app_rows[3].note_labels[0].property('role') == 'dim'
+    assert page.appearance.parentWidget() is look.rows[0] and page.status_bar.parentWidget() is look.rows[3]
+    assert look.rows[3].note_labels[0].property('role') == 'dim'
     window.show_tool('settings')
-    column = page.groups['Files'].parentWidget()
+    column = page.overview.parentWidget()
     assert column.maximumWidth() == 860
 
 
 def test_rarely_used_parts_fold_out_and_back(qtbot, window):
     page = window.settings_page
     window.show_tool('settings')
+    page.overview.open('advanced')
     for row in (page.created_row, page.programs_row, page.tests_row):
         assert isinstance(row, FoldRow) and not row.is_open() and row.body.isHidden()
     assert not page.test_button.isVisible()                 # Advanced starts folded
@@ -69,6 +73,7 @@ def test_rarely_used_parts_fold_out_and_back(qtbot, window):
     assert page.tests_row.chevron.accessibleDescription() == 'Open'
     page.tests_row.chevron.click()                          # or its ›, which Tab reaches
     assert not page.tests_row.is_open() and page.tests_row.body.isHidden()
+    page.overview.open('files')
     qtbot.mouseClick(page.created_row, Qt.MouseButton.LeftButton)
     assert page.table.isVisible()
 
@@ -125,7 +130,7 @@ def test_status_bar_is_on_by_default_and_messages_stay_in_it(qtbot, window):
     assert window.bottom_bar.isVisible()
     window.bottom_bar.show_message('Saved 2 songs')
     assert window.bottom_bar.currentMessage() == 'Saved 2 songs' and window.popup.isHidden()
-    assert shortcut_text(ACTIVITY_KEYS) in page.groups['App'].rows[3].note_labels[0].text()
+    assert shortcut_text(ACTIVITY_KEYS) in page.status_bar.parentWidget().note_labels[0].text()
 
 
 def test_status_bar_off_hides_the_bar_and_messages_pop_up_for_four_seconds(qtbot, window):
@@ -186,6 +191,7 @@ def test_with_animations_the_fold_slides_and_the_pop_up_rises_and_fades(qtbot, w
         animation.setCurrentTime(animation.duration())
     page = window.settings_page
     window.show_tool('settings')
+    page.overview.open('advanced')
     page.tests_row.set_open(True)
     sliding = motion.running(page.tests_row, 'reveal')
     assert sliding is not None and page.tests_row.body.isVisible()

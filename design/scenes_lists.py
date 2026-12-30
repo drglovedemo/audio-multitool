@@ -368,10 +368,10 @@ def settings_layout(window, temp):
     """Settings scrolled to Button layout."""
     window.show_tool('settings')
     page = window.settings_page
-    bar = page.scroll.verticalScrollBar()
-    until = time.monotonic() + 1.5                  # the page grows while its programs are looked up
+    page.overview.go_to(page.layout_rows.all_row)
+    page.layout_rows.all_row.set_open(True)
+    until = time.monotonic() + 0.5
     wait(lambda: time.monotonic() > until)
-    bar.setValue(bar.maximum())                     # it is the last group but one
 
 
 def convert_capabilities(window, temp):

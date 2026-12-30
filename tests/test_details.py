@@ -151,7 +151,7 @@ def test_row_text_uses_the_full_message_from_the_tooltip(qtbot):
 def test_a_job_keeps_its_log_lines_and_why_it_failed(qtbot):
     def work(job):
         job.log('Checking ffmpeg')
-        raise ToolMissing('ffmpeg was not found. Install it, or set its path in Settings → Programs.')
+        raise ToolMissing('ffmpeg was not found. Install it, or set its path in Settings → Advanced.')
 
     job = jobs.Job('Convert 2 file(s)', 'Convert', work)
     job._run()

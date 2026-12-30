@@ -36,7 +36,7 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
   picked to begin with. Continue saves it and shows the rest of setup in that language at once.
 - **Start hidden in the tray** (`--background`): never waits. It uses the computer's language; the language step opens
   once the window is first shown (`MainWindow.ask_language_when_shown`), unless a language was chosen meanwhile.
-- **Settings → App → Language** (drop-down list) and **Settings → Programs → Run setup again** (language step first).
+- **Settings → General → Language** (drop-down list) and **Settings → General → Run setup again** (language step first).
 - Widgets keep the texts they were built with, so a **change needs a restart**: Settings and the setup window then say
   so and offer **Restart now** (`MainWindow.restart_app`: closes as Quit does, stops the single-copy socket, starts a
   new copy with `app/launch.py` `start_new_copy`, quits). After the setup window's language step switched the language,
@@ -48,7 +48,7 @@ tracebacks, tests, commit messages, CHANGELOG, ARCHITECTURE.md, README, `docs/`,
 |---|---|
 | Setup window (language step, programs, installer messages and log lines) | `app/setup/texts.py` |
 | Settings page (every group, row, note, button, tooltip, screen-reader name; Run tests and its messages, `app/selftest.py`) | `app/texts.py` |
-| Updates (Settings → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
+| Updates (Settings → General → Updates, restart question, bottom-bar note, every reason, log lines) | `app/update/texts.py` |
 | Sidebar page names (and each page's heading), the title bar's window buttons, Restart now | `app/texts.py` |
 | Download tool (page, Download as album and SoundCloud artwork windows, row statuses, summary line, yt-dlp problem explanations, sidebar tooltip) | `tools/downloader/texts.py` |
 | Library & Tags (page, columns, statuses, editor, cover box, Save, Export for Apple Music / Spotify window and preview, messages `logic.py` raises, sidebar tooltip) | `tools/library/texts.py` |
@@ -81,7 +81,7 @@ system error texts inside a message (`{reason}`, `{error}`).
    already run every page in both languages; the tool's own `tests/test_page_layout.py` may need the same
    `in_language` parameter.
 6. Tests that compare a text compare with `texts.NAME` (English in tests: `conftest.py` chooses English).
-7. Start the app in Spanish (Settings → App → Language → Español (México) → Restart now), look at every state of the
+7. Start the app in Spanish (Settings → General → Language → Español (México) → Restart now), look at every state of the
    page at 960×600 for cut-off text, then switch back.
 8. CHANGELOG line; ARCHITECTURE.md section 3 lists the new files.
 

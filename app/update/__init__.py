@@ -7,5 +7,5 @@ and replaces the app after it closes. The source version is updated with git and
 - ``prepare.py``   can it be replaced, download, checksum, unpack, test start (no Qt; loaded when used)
 - ``swap.py``      the finishing step: helper script that replaces the app after it closes, and its report (no Qt)
 - ``runner.py``    the state for the window: checks on a thread, the update job, restart
-- ``panel.py``     Settings → Updates and the restart question
+- ``panel.py``     Settings → General → Updates and the restart question
 """

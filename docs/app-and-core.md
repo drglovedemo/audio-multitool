@@ -160,7 +160,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   - **Shortcuts** (`_add_shortcuts`, V3.3; Player added V3.45): Ctrl+1…Ctrl+5 the tools in sidebar order, Ctrl+6
     Settings (it is always the number after the last tool). Written as `Ctrl+…`; Qt makes Ctrl the Cmd key on a Mac. Shown in the sidebar
     buttons' tooltips (`widgets.add_shortcut(..., shown_on=)`). Page shortcuts belong to the pages.
-    **v.8.10.0:** F1 (and Settings → App → Keyboard shortcuts) opens `app/keys_window.py`, the list of them all: read from
+    **v.8.10.0:** F1 (and Settings → General → Keyboard shortcuts) opens `app/keys_window.py`, the list of them all: read from
     the window's `QShortcut`s, grouped by the page each sits on, then Activity and the windows a tool offers with
     `shortcut_windows()` (the Player's mini player, built for it but not shown). Keys in the computer's own spelling.
   - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
@@ -218,7 +218,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   the tooltip have the whole message; the tooltip is made when asked for), a click opens Activity on the job they are about
   (`message_clicked` → `MainWindow.show_message_in_activity`), a right-click copies them. A running job is shown before one
   that waits, and the button counts them apart ("1 of 2 running"). The update note is short; its tooltip says where to go.
-- **`MessagePopup`** (redesign step 4): while Settings → App → *Status bar* is off, `MainWindow` hides the bottom bar and
+- **`MessagePopup`** (redesign step 4): while Settings → Look → *Status bar* is off, `MainWindow` hides the bottom bar and
   shows each `announced` message here instead: a small framed box in the window's bottom-right corner (dot, words, an
   Activity button that only opens Activity) for `SHOWN_MS` (4 s). It rises 6 px and fades in, fades out at the end (no
   movement with motion off), stays while the mouse is over it, closes when its words are clicked. A new update note pops up
@@ -239,12 +239,25 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   no job is running, so progress is never announced. Each announcement is also emitted as `announced(text, role)`
   (redesign step 4). `show_message(..., announce=False)` says nothing to it: the start-up "Ready" uses it (V6.8). `QAccessible.isActive()` can be true without a screen reader. Real screen-reader behaviour is not verified.
 
-### `app/settings_page.py` (`SettingsPage`)
+### `app/settings_overview.py` (`Overview`, v.8.29.0) and `app/settings_page.py` (`SettingsPage`)
+Why: the page had become one long list with 17 settings under "App". Microsoft's guidelines ask for a few settings per group and folded extras,
+Android's for sub-pages from about 15 settings on and a line that says how a setting stands, not what it is; the owner chose the overview with a
+search out of three directions (tabs, an index beside the long page).
+- `page.overview.add_section(key, title, icon, now, *headings)` gives the empty `SettingGroup`s that the page's `_make_…` methods fill; `now()` returns
+  the words and role under the section's name (`_general_now` …). `refresh()` runs when the page shows, a setting changes, the programs were
+  checked or an update's state changes. An 'error' role tints the row (a missing program).
+- `open(key)`, `home()`, `go_to(widget)` (opens its section and scrolls: the update note, the scenes, the tests). Esc, "All settings" and a
+  second click on Settings in the sidebar (`Navigator.again`) go home. Another page and back keeps the open section.
+- The search shows the real rows, not copies: every word typed must begin a word of the row's name, notes, folded rows' names, headings or
+  `texts.FIND_WORDS` (other words people use). Accents and capitals do not matter. Rows this computer does not have (`_offered`) never show.
+- A new setting: put its row into a group in the right `_make_…` method; it is found by its own words at once.
+
+What follows describes the rows; the groups they stood in before v.8.29.0 are in brackets where the text still names them.
 V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",
 "Files created by the app") and its visible label is its `setBuddy`; the program status labels are renamed with their result
 ("ffmpeg: found, …", "yt-dlp: problem: …") because a label's accessible name replaces its text.
 The page sits in a frameless `QScrollArea` (V3.3), so on a small window it scrolls instead of squeezing.
-**Redesign step 4 (v.8.1.0):** one column of at most `COLUMN_WIDTH` (860 px), five `SettingGroup`s (`self.groups`, a
+**Redesign step 4 (v.8.1.0):** one column of at most `COLUMN_WIDTH` (860 px), `SettingGroup`s (a
 short heading and one frame, a thin line between rows), each setting a `SettingRow` (title, dim note, control on the
 right); on/off settings are `Switch`es; Files created, Programs and Run tests are `FoldRow`s (closed at every start).
 Every control, attribute name and text of before is kept (tooltips that only explained a setting became its note).
@@ -257,7 +270,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
    changed: ~120 ms or more at 5,000 files) and Refresh; double-click shows the file
    in Explorer or Finder (`show_file`: a file deleted since gets a message, nothing is created). **Open** uses
    `open_folder(guard.folder())` (the guard makes the root if needed).
-2. **Programs.** One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
+2. **Programs** (under Advanced since v.8.29.0; *Setup* under General). One summary row (`programs_row`, note `programs_summary`: "All four found" in green, or "Missing or not
    working: …" in red, which also folds the row out by itself, or yt-dlp's age in the warning colour) with **Check again**. Folded out: a row per program with its
    status label (`self.status[name]`, `self.deno`), path box (`tool_paths`; empty = the app's programs folder, then PATH),
    Browse… and V7.3's **Install** (`install_buttons`, shown when it is missing and this computer has a download for it,
@@ -361,7 +374,7 @@ Every control, attribute name and text of before is kept (tooltips that only exp
   selection's songs after the current one are put back in name order in their own places; the current song and every other
   song stay where they are. The Player reads successive open requests one at a time on background jobs, so an earlier
   read finishing slowly cannot take playback back from a newer request. A failed or cancelled read releases the next request;
-  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()` when Settings → *Bring the window forward when I open songs* is on (default; `app/focus.py`, v.8.7.1: the copy Explorer started calls `AllowSetForegroundWindow` before the hand-over, the running copy restores and raises its window with Win32 calls). It writes
+  anything else → `bus.send('library', …)` (as before V5.1); then `bring_forward()` when Settings → Windows → *Bring the window forward when I open songs* is on (default; `app/focus.py`, v.8.7.1: the copy Explorer started calls `AllowSetForegroundWindow` before the hand-over, the running copy restores and raises its window with Win32 calls). It writes
   "Asked to open N item(s): …" to the log and to standard output (the Mac launcher's log file).
 
 ### `app/tray.py` and `app/autostart.py` (V7.05): tray and Start with Windows
@@ -904,7 +917,7 @@ inside the output root. `_launch` / `_file_manager` hold the Explorer/Finder com
 
 ### `core/buttonlayout.py` (v.8.16.0): where a list page puts its buttons
 
-Settings → Button layout (`app/layout_rows.py`) offers each page of `core.settings.BUTTON_LAYOUTS` its layouts; the choice is in
+Settings → Look → Button layout (`app/layout_rows.py`) offers each page of `core.settings.BUTTON_LAYOUTS` its layouts; the choice is in
 the section `button_layout` (page → `classic`, `top`, `side`, `minimal`, for the Player also `bottom`; anything else means Classic). A page makes its buttons
 without placing them, says what each is for (`Groups`: add, edit, results, own, finish with the main button last, `needed` =
 those that show only when needed, like Cancel) and makes one `ButtonLayout`, which fills the page's rows and changes them as
@@ -1002,7 +1015,7 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 
 ## 5.1 More main flows (moved out of ARCHITECTURE.md section 5 on 15 December 2026, text unchanged)
 
-- **Self-update (V7.45, packaged app only):** Settings → Updates → Check (GitHub's release list) → Update (a Job:
+- **Self-update (V7.45, packaged app only):** Settings → General → Updates → Check (GitHub's release list) → Update (a Job:
   download next to the app, SHA-256 from GitHub, unpack, test start of the new copy) → "Restart to finish?" → the app
   starts a helper script and quits; the helper swaps the folders, starts the new copy, waits for its confirmation and
   deletes the old copy, or puts it back. Details: `docs/packaging.md` section 3.2.
@@ -1015,7 +1028,7 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
   bottom-right corner (`activity.MessagePopup`, with an Activity button). Ctrl+J (⌘J) opens and closes Activity either way.
 - **Main window frame (v.8.3.0, v.8.3.2):** the page extends into the title area (`app/titlebar.py`); Windows draws its own
   caption buttons, F11 is fullscreen. Details: `docs/look-and-feel.md`.
-- **Language (v.8.4.0):** setup's language step or Settings → App → Language saves `language`; widgets keep their
+- **Language (v.8.4.0):** setup's language step or Settings → General → Language saves `language`; widgets keep their
   texts, so a change needs a restart: **Restart now** (`MainWindow.restart_app`) closes as Quit does, stops the
   single-copy socket, starts a new copy (`launch.start_new_copy`) and quits. Details: `docs/translation.md`.
 - **Mini player (V7.55; frameless with rounded corners since V7.65):** a parentless, always-on-top tool window (`tools/player/mini.py`) built at its first opening
@@ -1029,6 +1042,6 @@ v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboB
 | Launchers and icon | `Audio Multitool.lnk` + `assets\*.ico` (Windows) or `Audio Multitool.app` (Mac) in the project folder; `--desktop` adds one on the Desktop |
 | Self-update | settings.json `update_checked` (last check, seconds since 1970) and `update_found` (newer release found); `update-running.json` (while the helper works) and `update-result.txt` (its report, deleted once shown) next to settings.json; `.Audio Multitool-update-…` next to the packaged app while updating (new copy, helper script, then the old copy; leftovers deleted after 10 min) |
 | Log | `activity.log`, `activity.old.log` (1 MB each at most), `crash.log` and `start-error.log` (a start that failed) next to settings.json. They hold file names and folders and never leave the computer |
-| Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Start and close; off deletes it). `close_to_tray` in settings.json |
+| Start with Windows | HKCU `Software\Microsoft\Windows\CurrentVersion\Run`, value `Audio Multitool` (Settings → Windows; off deletes it). `close_to_tray` in settings.json |
 | "Open with" | Windows: HKCU `Software\Classes\AudioMultitool.AudioFile.1`, each extension's `OpenWithProgids`, `Software\AudioMultitool`, `RegisteredApplications` (Settings → Remove deletes them). Mac: Launch Services |
 | One running copy | lock file + local socket `AudioMultitool-<user>` in the system temp folder |

@@ -556,7 +556,7 @@ def tell_reader(widget: QWidget, words: str, urgent: bool = False):
 
 
 class MessagePopup(QFrame):
-    """With the status bar off (Settings → App → Status bar, redesign step 4): each new message pops up in the window's
+    """With the status bar off (Settings → Look → Status bar, redesign step 4): each new message pops up in the window's
     bottom-right corner for ``SHOWN_MS``, with an Activity button. It rises 6 px and fades in, and fades out at the
     end (``core.motion``: no movement with Reduce Motion). While the mouse is over it, it stays. A click on its words
     closes it."""

@@ -291,7 +291,7 @@ ARTWORK_OPEN_FOLDER_TIP = 'Open the “Artwork” folder.'
 ARTWORK_GET = 'Get artwork'
 
 # ----- problems yt-dlp reports (matched in logic.ERRORS; the key is the one in logic) -----
-BROWSER_SETTING = 'Settings → Use sign-in from browser'
+BROWSER_SETTING = 'Settings → Files → Use sign-in from browser'
 ERRORS = {
     'rate': 'The site is limiting downloads right now. Wait about an hour, then retry.',
     'live': 'This is live now, so it has no end yet. Try again when the stream is over.',
@@ -312,7 +312,7 @@ ERRORS = {
     'premium': 'Needs a paid subscription',
     'no_playlist': 'This playlist does not exist (it may be private or deleted)',
     'disk': 'The drive is full. Free up some space, then retry.',
-    'ffmpeg': 'FFmpeg was not found. Install it in Settings → Programs, then retry.',
+    'ffmpeg': 'FFmpeg was not found. Install it in Settings → Advanced, then retry.',
     'network': 'The download failed. Check the internet connection, then retry.',
 }
 COOKIE_ERRORS = {

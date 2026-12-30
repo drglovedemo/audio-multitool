@@ -1,4 +1,4 @@
-"""Settings tab: output folder, external programs, and the log of files the app created."""
+"""The Settings page: every setting, sorted into the sections of its overview (``settings_overview.py``, v.8.29.0)."""
 from __future__ import annotations
 
 import subprocess
@@ -11,6 +11,8 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLineEdit,
                                QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from core import shown_version
+from core import texts as core_texts
 from core import language, motion, parallel, proc, programs, safety, system, theme
 from core.details import job_text, show_details
 from core.errors import MultitoolError, ToolNotFound
@@ -26,6 +28,7 @@ from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, st
 from .activity import ACTIVITY_KEYS
 from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
+from .settings_overview import Overview
 from .setup import runner as setup_runner
 from .setup import sources as setup_sources
 from .setup import texts as setup_texts
@@ -105,17 +108,137 @@ class SettingsPage(QWidget):
         across.addStretch(0)
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(24)
-        self.groups: dict[str, SettingGroup] = {}       # by an English key (the shown title follows the language)
+        # The overview, its sections and the search (v.8.29.0, settings_overview.py). Until then one long list.
+        self.overview = overview = Overview(scroll)
+        layout.addWidget(overview)
+        self._make_general(*overview.add_section('general', texts.GROUP_GENERAL, 'info', self._general_now, texts.GROUP_GENERAL))
+        self._make_look(*overview.add_section('look', texts.GROUP_LOOK, 'palette', self._look_now, texts.GROUP_LOOK))
+        self._make_player(*overview.add_section('player', texts.GROUP_PLAYER, 'player', self._player_now, texts.GROUP_PLAYER))
+        self._make_files(*overview.add_section('files', texts.GROUP_FILES, 'folder', self._files_now, texts.GROUP_FILES,
+                                               texts.GROUP_DOWNLOADS))
+        self._make_computer(*overview.add_section(
+            'computer', texts.GROUP_WINDOWS if system.IS_WINDOWS else texts.GROUP_MAC if system.IS_MAC else texts.GROUP_COMPUTER,
+            'monitor', self._computer_now, texts.GROUP_OPENING, texts.GROUP_STARTING))
+        self._make_advanced(*overview.add_section('advanced', texts.GROUP_ADVANCED, 'settings', self._advanced_now,
+                                                  texts.GROUP_ADVANCED))
+        for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
+                           (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
+                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs')):
+            overview.also_found_by(row, texts.FIND_WORDS[words])
+        overview.finish()
+        overview.refresh()
+        ctx.settings.on_change(self._setting_changed)
+        self.programs_checked.connect(self._show_state)
+        self.updates.changed.connect(self._show_state)
+        # Programs are checked and the file list is filled the first time the page is shown
+        # (showEvent), so neither slows down starting the app.
 
-        def group(key: str, title: str) -> SettingGroup:
-            made = SettingGroup(title)
-            self.groups[key] = made
-            layout.addWidget(made)
-            return made
+    # ----- the settings, section by section -----
+    def _make_general(self, group):
+        """Language, updates, shortcuts, the first questions again."""
+        ctx = self.ctx
+        # Language (v.8.4.0): the choice is saved at once and used from the next start; Restart now offers that
+        self.language = QComboBox()
+        for code, name in language.LANGUAGES.items():       # each name in its own language
+            self.language.addItem(name, code)
+        self.language.setCurrentIndex(max(0, self.language.findData(language.current())))
+        self.language.setAccessibleName(texts.LANGUAGE)
+        self.language.currentIndexChanged.connect(lambda: self.set_language(self.language.currentData()))
+        self.language_row = group.add(SettingRow(texts.LANGUAGE, StatusLabel(texts.LANGUAGE_NOTE), self.language,
+                                                     buddy=self.language))
+        self.language_restart = button(texts.BUTTON_RESTART, self.restart_wanted.emit, 'primary', texts.RESTART_TIP)
+        self.language_restart_line = QWidget()
+        restart_line = QHBoxLayout(self.language_restart_line)
+        restart_line.setContentsMargins(0, 0, 0, 0)
+        restart_line.addWidget(self.language_restart)
+        restart_line.addStretch()
+        self.language_row.add_below(self.language_restart_line)
+        for widget in (self.language_restart, self.language_restart_line):
+            widget.setVisible(False)                         # only once they are in the page (docs/lessons.md)
+        # Updates (V7.45): the packaged app updates itself; the source version is updated with git
+        self.updates = Updates(ctx, self)
+        self.updates_box = group.add(UpdatesBox(self.updates))
+        self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
+        group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
+                                 self.shortcuts_button))
+        # The first questions again (until v.8.29.0 under Programs)
+        setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
+        group.add(SettingRow(texts.SETUP, setup_texts.RUN_SETUP_AGAIN_TIP, setup))
 
-        # ===== Files =====
-        files = group('Files', texts.GROUP_FILES)
+    def _make_look(self, group):
+        """Light or dark, where the buttons are, what moves, the skins last: they are the tallest."""
+        ctx = self.ctx
+        # Appearance (v.8.6.0): System / Light / Dark, applied at once (core.theme)
+        self.appearance = QComboBox()
+        for key, name in texts.APPEARANCE_CHOICES.items():
+            self.appearance.addItem(name, key)
+        saved_mode = ctx.settings.get('appearance')
+        self.appearance.setCurrentIndex(max(0, self.appearance.findData(saved_mode)))
+        self.appearance.setAccessibleName(texts.APPEARANCE)
+        self.appearance.currentIndexChanged.connect(lambda: self.set_appearance(self.appearance.currentData()))
+        self.appearance_row = group.add(SettingRow(texts.APPEARANCE, texts.APPEARANCE_NOTE, self.appearance, buddy=self.appearance))
+        # Button layout (v.8.16.0)
+        self.layout_rows = LayoutRows(group, ctx.settings)
+        # Animations (V5.2)
+        self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
+        self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
+        self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
+        row = group.add(SettingRow(texts.ANIMATIONS, texts.ANIMATIONS_NOTE, self.animations))
+        self.reduced_motion = row.add_note(label(texts.REDUCED_MOTION, 'dim', True))
+        self.reduced_motion.setVisible(motion.system_reduces_motion())
+        # Status bar (redesign step 4): off hides the bottom bar; messages then pop up in the corner (app/window.py)
+        self.status_bar = Switch(checked=ctx.settings.get(STATUS_BAR) is not False)
+        self.status_bar.setAccessibleName(texts.STATUS_BAR)
+        self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
+        group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
+                                 self.status_bar))
+        # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
+        self.skins = SkinPicker(ctx.settings)
+        self.skins.setMaximumWidth(800)         # small pictures are enough: the row stays below half a window
+        self.skin_row = skin_row = SettingRow(texts.SKIN, texts.SKIN_NOTE)
+        skins_line = QHBoxLayout()              # keeps the row as high as the cards at their real width
+        skins_line.addWidget(self.skins, 1)
+        skins_line.addStretch()
+        skin_row.outer.addLayout(skins_line)
+        group.add(skin_row)
+
+    def _make_player(self, group):
+        """What only concerns the Player."""
+        ctx = self.ctx
+        # The Player's cover: left, centre or right (v.8.15.0); dragging the cover there changes it too
+        self.cover_place = QComboBox()
+        for key, name in texts.COVER_PLACE_CHOICES.items():
+            self.cover_place.addItem(name, key)
+        self.cover_place.setAccessibleName(texts.COVER_PLACE)
+        self._show_cover_place()
+        self.cover_place.currentIndexChanged.connect(
+            lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
+        ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
+        group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
+        # The rows of the Player's list: compact or roomy (v.8.23.0)
+        self.folder_rows = QComboBox()
+        for key, name in texts.FOLDER_ROWS_CHOICES.items():
+            self.folder_rows.addItem(name, key)
+        self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
+        self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
+        self.folder_rows.currentIndexChanged.connect(
+            lambda: self.ctx.settings.update_section('player', folder_rows=self.folder_rows.currentData()))
+        group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
+        # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
+        self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
+        self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
+        self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
+        group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
+        # The keyboard's media keys (v.8.10.0, tools/player/mediakeys.py; on unless switched off, Windows only)
+        self.media_keys = Switch(checked=ctx.settings.get(MEDIA_KEYS) is not False)
+        self.media_keys.setAccessibleName(texts.MEDIA_KEYS)
+        self.media_keys.toggled.connect(lambda on: self.ctx.settings.set(MEDIA_KEYS, on))
+        self.media_keys_row = group.add(SettingRow(texts.MEDIA_KEYS, texts.MEDIA_KEYS_NOTE, self.media_keys))
+        self.media_keys_row.setVisible(system.IS_WINDOWS)
+
+    def _make_files(self, files, downloads):
+        """Where files go, the originals, what was made; and downloading."""
+        ctx = self.ctx
         self.output = QLineEdit(ctx.settings.get('output_root'))
         self.output.setAccessibleName(texts.OUTPUT_FOLDER)
         self.output.editingFinished.connect(self.save_output)
@@ -124,7 +247,7 @@ class SettingsPage(QWidget):
         open_button.setAccessibleName(texts.OPEN_NAME)
         choose = button(texts.BUTTON_CHOOSE, self.pick_output, icon='folder')
         choose.setAccessibleName(texts.CHOOSE_NAME)
-        row = files.add(SettingRow(texts.OUTPUT_FOLDER, texts.OUTPUT_FOLDER_NOTE, open_button, choose,
+        self.output_row = row = files.add(SettingRow(texts.OUTPUT_FOLDER, texts.OUTPUT_FOLDER_NOTE, open_button, choose,
                                    buddy=self.output))
         row.add_below(self.output)
         # What a change means, or why a typed folder cannot be used (UX-17)
@@ -169,12 +292,89 @@ class SettingsPage(QWidget):
         inner.addLayout(bar)
         self.created_row.body_layout.addWidget(holder)
 
-        # ===== Programs: one summary row folding out to each program =====
-        programs_group = group('Programs', texts.GROUP_PROGRAMS)
+        self.cookies_browser = QComboBox()
+        self.cookies_browser.addItem(texts.SIGN_IN_NONE, '')
+        for name, shown in system.COOKIE_BROWSERS:
+            self.cookies_browser.addItem(shown, name)
+        self.cookies_browser.setCurrentIndex(max(0, self.cookies_browser.findData(ctx.settings.get('cookies_browser'))))
+        self.cookies_browser.setToolTip(texts.SIGN_IN_TIP)
+        self.cookies_browser.setAccessibleName(texts.SIGN_IN)
+        self.cookies_browser.currentIndexChanged.connect(
+            lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
+        self.sign_in_row = downloads.add(SettingRow(texts.SIGN_IN, texts.SIGN_IN_NOTE, self.cookies_browser, buddy=self.cookies_browser))
+        self.parallel_downloads = Stepper()
+        self.parallel_downloads.setRange(1, 8)
+        self.parallel_downloads.setAccessibleName(texts.DOWNLOADS_AT_ONCE)
+        self.parallel_downloads.setValue(parallel.download_workers())
+        self.parallel_downloads.setToolTip(texts.DOWNLOADS_AT_ONCE_TIP)
+        self.parallel_downloads.valueChanged.connect(
+            lambda value: self.ctx.settings.set('parallel_downloads', value))
+        downloads.add(SettingRow(texts.DOWNLOADS_AT_ONCE, texts.DOWNLOADS_AT_ONCE_NOTE, self.parallel_downloads,
+                                 buddy=self.parallel_downloads))
+
+    def _make_computer(self, opening, starting):
+        """How the app and Windows (or macOS) work together."""
+        ctx = self.ctx
+        # Opening audio files from Explorer / Finder (V5.1)
+        self.open_with_note = StatusLabel()
+        self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
+        self.open_with_remove.setAccessibleName(texts.REMOVE_NAME)
+        self.open_with_setup = button(texts.BUTTON_SET_UP, self.set_up_open_with, None, texts.SET_UP_TIP)
+        self.open_with_setup.setAccessibleName(texts.SET_UP_NAME)
+        self.open_with_box = opening.add(SettingRow(texts.OPEN_WITH, self.open_with_note, self.open_with_remove,
+                                                      self.open_with_setup))
+        self.open_with_remove.setVisible(system.IS_WINDOWS)
+        self._show_open_with_state()
+        self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
+        # Right-click → Add to queue (v.8.7.0, Windows only)
+        self.right_click = Switch()
+        self.right_click.setAccessibleName(texts.RIGHT_CLICK)
+        self.right_click_row = opening.add(SettingRow(texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE, self.right_click))
+        self.right_click_note = self.right_click_row.add_note(StatusLabel())
+        self._show_right_click_state()
+        self.right_click.toggled.connect(self.set_right_click)
+        self.right_click_row.setVisible(system.IS_WINDOWS)
+        self.right_click_note.setVisible(bool(self.right_click_note.text()))
+
+        # Bring the window forward when songs are opened from Explorer / Finder (v.8.7.1; on unless switched off)
+        self.bring_forward = Switch(checked=focus.enabled(ctx.settings))
+        self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
+        self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
+        opening.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
+        # Start and close (V7.05)
+        self.close_to_tray = Switch(checked=bool(ctx.settings.get(tray.SETTING)))
+        self.close_to_tray.setAccessibleName(texts.TRAY)
+        self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
+        self.close_to_tray.setEnabled(tray.available())
+        self.tray_row = starting.add(SettingRow(texts.TRAY, texts.TRAY_NOTE, self.close_to_tray))
+        # In the Start menu and so in Windows' search (v.8.18.0, Windows only)
+        self.start_menu = Switch()
+        self.start_menu.setAccessibleName(texts.START_MENU)
+        self.start_menu_row = starting.add(SettingRow(texts.START_MENU, texts.START_MENU_NOTE, self.start_menu))
+        self.start_menu_note = self.start_menu_row.add_note(StatusLabel())
+        self._show_start_menu_state()
+        self.start_menu.toggled.connect(self.set_start_menu)
+        self.start_menu_row.setVisible(system.IS_WINDOWS)
+        self.start_menu_note.setVisible(bool(self.start_menu_note.text()))
+        self.start_with_windows = Switch()
+        self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
+        start_row = starting.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
+                                             self.start_with_windows))
+        self.start_note = (start_row if system.IS_WINDOWS else self.tray_row).add_note(StatusLabel())
+        self._show_start_state()
+        self.start_with_windows.toggled.connect(self.set_start_with_windows)
+        # Only once they are in the page: showing a widget that has no parent yet makes it a window of its own for a
+        # moment, which cost ~30 ms of every start on a Mac (V6.15).
+        start_row.setVisible(system.IS_WINDOWS)
+        self.start_note.setVisible(bool(self.start_note.text()))
+
+    def _make_advanced(self, advanced):
+        """The programs, how much at once, the app's own tests."""
+        ctx = self.ctx
         self.programs_summary = StatusLabel(idle=('dim', 'refresh'))
         check = button(texts.BUTTON_CHECK_AGAIN, self.check_programs, 'ghost', icon='refresh')
         check.setAccessibleName(texts.CHECK_AGAIN_NAME)
-        self.programs_row = programs_group.add(FoldRow(texts.PROGRAMS, self.programs_summary, check))
+        self.programs_row = advanced.add(FoldRow(texts.PROGRAMS, self.programs_summary, check))
         self.paths: dict[str, QLineEdit] = {}
         self.status: dict[str, object] = {}
         self.program_rows: dict[str, SettingRow] = {}
@@ -202,57 +402,9 @@ class SettingsPage(QWidget):
         self.deno = StatusLabel(idle=('dim', 'refresh'))
         self.program_rows['deno'] = SettingRow('deno', self.deno, self.install_buttons['deno'], sub=True)
         self.programs_row.body_layout.addWidget(self.program_rows['deno'])
-        setup = button(setup_texts.RUN_SETUP_AGAIN, self.open_setup, None, setup_texts.RUN_SETUP_AGAIN_TIP)
-        self.programs_row.body_layout.addWidget(SettingRow(texts.SETUP, setup_texts.RUN_SETUP_AGAIN_TIP, setup,
-                                                           sub=True))
         for install in self.install_buttons.values():
             install.setVisible(False)                     # only once they are in the page (docs/lessons.md)
 
-        # ===== Downloads =====
-        downloads = group('Downloads', texts.GROUP_DOWNLOADS)
-        self.cookies_browser = QComboBox()
-        self.cookies_browser.addItem(texts.SIGN_IN_NONE, '')
-        for name, shown in system.COOKIE_BROWSERS:
-            self.cookies_browser.addItem(shown, name)
-        self.cookies_browser.setCurrentIndex(max(0, self.cookies_browser.findData(ctx.settings.get('cookies_browser'))))
-        self.cookies_browser.setToolTip(texts.SIGN_IN_TIP)
-        self.cookies_browser.setAccessibleName(texts.SIGN_IN)
-        self.cookies_browser.currentIndexChanged.connect(
-            lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
-        downloads.add(SettingRow(texts.SIGN_IN, texts.SIGN_IN_NOTE, self.cookies_browser, buddy=self.cookies_browser))
-        self.parallel_downloads = Stepper()
-        self.parallel_downloads.setRange(1, 8)
-        self.parallel_downloads.setAccessibleName(texts.DOWNLOADS_AT_ONCE)
-        self.parallel_downloads.setValue(parallel.download_workers())
-        self.parallel_downloads.setToolTip(texts.DOWNLOADS_AT_ONCE_TIP)
-        self.parallel_downloads.valueChanged.connect(
-            lambda value: self.ctx.settings.set('parallel_downloads', value))
-        downloads.add(SettingRow(texts.DOWNLOADS_AT_ONCE, texts.DOWNLOADS_AT_ONCE_NOTE, self.parallel_downloads,
-                                 buddy=self.parallel_downloads))
-
-        # ===== App =====
-        app_group = group('App', texts.GROUP_APP)
-        # Language (v.8.4.0): the choice is saved at once and used from the next start; Restart now offers that
-        self.language = QComboBox()
-        for code, name in language.LANGUAGES.items():       # each name in its own language
-            self.language.addItem(name, code)
-        self.language.setCurrentIndex(max(0, self.language.findData(language.current())))
-        self.language.setAccessibleName(texts.LANGUAGE)
-        self.language.currentIndexChanged.connect(lambda: self.set_language(self.language.currentData()))
-        self.language_row = app_group.add(SettingRow(texts.LANGUAGE, StatusLabel(texts.LANGUAGE_NOTE), self.language,
-                                                     buddy=self.language))
-        self.language_restart = button(texts.BUTTON_RESTART, self.restart_wanted.emit, 'primary', texts.RESTART_TIP)
-        self.language_restart_line = QWidget()
-        restart_line = QHBoxLayout(self.language_restart_line)
-        restart_line.setContentsMargins(0, 0, 0, 0)
-        restart_line.addWidget(self.language_restart)
-        restart_line.addStretch()
-        self.language_row.add_below(self.language_restart_line)
-        for widget in (self.language_restart, self.language_restart_line):
-            widget.setVisible(False)                         # only once they are in the page (docs/lessons.md)
-        # Updates (V7.45): the packaged app updates itself; the source version is updated with git
-        self.updates = Updates(ctx, self)
-        self.updates_box = app_group.add(UpdatesBox(self.updates))
         self.parallel_files = Stepper()
         self.parallel_files.setRange(0, parallel.MAX_WORKERS)
         self.parallel_files.setSpecialValueText(texts.AUTOMATIC.format(count=parallel.auto_files()))
@@ -260,129 +412,9 @@ class SettingsPage(QWidget):
         self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
         self.parallel_files.setToolTip(texts.FILES_AT_ONCE_TIP)
         self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
-        app_group.add(SettingRow(texts.FILES_AT_ONCE, texts.FILES_AT_ONCE_NOTE, self.parallel_files,
+        advanced.add(SettingRow(texts.FILES_AT_ONCE, texts.FILES_AT_ONCE_NOTE, self.parallel_files,
                                  buddy=self.parallel_files))
-        # Status bar (redesign step 4): off hides the bottom bar; messages then pop up in the corner (app/window.py)
-        self.status_bar = Switch(checked=ctx.settings.get(STATUS_BAR) is not False)
-        self.status_bar.setAccessibleName(texts.STATUS_BAR)
-        self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
-        app_group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
-                                 self.status_bar))
-        self.shortcuts_button = button(texts.SHORTCUTS_SHOW, self.shortcuts_wanted.emit)
-        app_group.add(SettingRow(texts.SHORTCUTS, texts.SHORTCUTS_SETTING_NOTE.format(key=shortcut_text(keys_window.KEY)),
-                                 self.shortcuts_button))
-        # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
-        self.skins = SkinPicker(ctx.settings)
-        self.skins.setMaximumWidth(800)         # small pictures are enough: the row stays below half a window
-        skin_row = SettingRow(texts.SKIN, texts.SKIN_NOTE)
-        skins_line = QHBoxLayout()              # keeps the row as high as the cards at their real width
-        skins_line.addWidget(self.skins, 1)
-        skins_line.addStretch()
-        skin_row.outer.addLayout(skins_line)
-        app_group.add(skin_row)
-        # Appearance (v.8.6.0): System / Light / Dark, applied at once (core.theme)
-        self.appearance = QComboBox()
-        for key, name in texts.APPEARANCE_CHOICES.items():
-            self.appearance.addItem(name, key)
-        saved_mode = ctx.settings.get('appearance')
-        self.appearance.setCurrentIndex(max(0, self.appearance.findData(saved_mode)))
-        self.appearance.setAccessibleName(texts.APPEARANCE)
-        self.appearance.currentIndexChanged.connect(lambda: self.set_appearance(self.appearance.currentData()))
-        app_group.add(SettingRow(texts.APPEARANCE, texts.APPEARANCE_NOTE, self.appearance, buddy=self.appearance))
-        # The Player's cover: left, centre or right (v.8.15.0); dragging the cover there changes it too
-        self.cover_place = QComboBox()
-        for key, name in texts.COVER_PLACE_CHOICES.items():
-            self.cover_place.addItem(name, key)
-        self.cover_place.setAccessibleName(texts.COVER_PLACE)
-        self._show_cover_place()
-        self.cover_place.currentIndexChanged.connect(
-            lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
-        ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
-        app_group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
-        # The rows of the Player's list: compact or roomy (v.8.23.0)
-        self.folder_rows = QComboBox()
-        for key, name in texts.FOLDER_ROWS_CHOICES.items():
-            self.folder_rows.addItem(name, key)
-        self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
-        self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
-        self.folder_rows.currentIndexChanged.connect(
-            lambda: self.ctx.settings.update_section('player', folder_rows=self.folder_rows.currentData()))
-        app_group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
-        # Animations (V5.2)
-        self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
-        self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
-        self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
-        row = app_group.add(SettingRow(texts.ANIMATIONS, texts.ANIMATIONS_NOTE, self.animations))
-        self.reduced_motion = row.add_note(label(texts.REDUCED_MOTION, 'dim', True))
-        self.reduced_motion.setVisible(motion.system_reduces_motion())
-        # Start and close (V7.05)
-        self.close_to_tray = Switch(checked=bool(ctx.settings.get(tray.SETTING)))
-        self.close_to_tray.setAccessibleName(texts.TRAY)
-        self.close_to_tray.toggled.connect(lambda on: self.ctx.settings.set(tray.SETTING, on))
-        self.close_to_tray.setEnabled(tray.available())
-        tray_row = app_group.add(SettingRow(texts.TRAY, texts.TRAY_NOTE, self.close_to_tray))
-        # In the Start menu and so in Windows' search (v.8.18.0, Windows only)
-        self.start_menu = Switch()
-        self.start_menu.setAccessibleName(texts.START_MENU)
-        self.start_menu_row = app_group.add(SettingRow(texts.START_MENU, texts.START_MENU_NOTE, self.start_menu))
-        self.start_menu_note = self.start_menu_row.add_note(StatusLabel())
-        self._show_start_menu_state()
-        self.start_menu.toggled.connect(self.set_start_menu)
-        self.start_menu_row.setVisible(system.IS_WINDOWS)
-        self.start_menu_note.setVisible(bool(self.start_menu_note.text()))
-        self.start_with_windows = Switch()
-        self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
-        start_row = app_group.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
-                                             self.start_with_windows))
-        self.start_note = (start_row if system.IS_WINDOWS else tray_row).add_note(StatusLabel())
-        self._show_start_state()
-        self.start_with_windows.toggled.connect(self.set_start_with_windows)
-        # Only once they are in the page: showing a widget that has no parent yet makes it a window of its own for a
-        # moment, which cost ~30 ms of every start on a Mac (V6.15).
-        start_row.setVisible(system.IS_WINDOWS)
-        self.start_note.setVisible(bool(self.start_note.text()))
-        # Bring the window forward when songs are opened from Explorer / Finder (v.8.7.1; on unless switched off)
-        self.bring_forward = Switch(checked=focus.enabled(ctx.settings))
-        self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
-        self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
-        app_group.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
-        # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
-        self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
-        self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
-        self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
-        app_group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
-        # The keyboard's media keys (v.8.10.0, tools/player/mediakeys.py; on unless switched off, Windows only)
-        self.media_keys = Switch(checked=ctx.settings.get(MEDIA_KEYS) is not False)
-        self.media_keys.setAccessibleName(texts.MEDIA_KEYS)
-        self.media_keys.toggled.connect(lambda on: self.ctx.settings.set(MEDIA_KEYS, on))
-        self.media_keys_row = app_group.add(SettingRow(texts.MEDIA_KEYS, texts.MEDIA_KEYS_NOTE, self.media_keys))
-        self.media_keys_row.setVisible(system.IS_WINDOWS)
-        # Opening audio files from Explorer / Finder (V5.1)
-        self.open_with_note = StatusLabel()
-        self.open_with_remove = button(texts.BUTTON_REMOVE, self.remove_open_with, 'ghost', texts.REMOVE_TIP)
-        self.open_with_remove.setAccessibleName(texts.REMOVE_NAME)
-        self.open_with_setup = button(texts.BUTTON_SET_UP, self.set_up_open_with, None, texts.SET_UP_TIP)
-        self.open_with_setup.setAccessibleName(texts.SET_UP_NAME)
-        self.open_with_box = app_group.add(SettingRow(texts.OPEN_WITH, self.open_with_note, self.open_with_remove,
-                                                      self.open_with_setup))
-        self.open_with_remove.setVisible(system.IS_WINDOWS)
-        self._show_open_with_state()
-        self.open_with_box.setVisible(system.IS_WINDOWS or system.IS_MAC)
-        # Right-click → Add to queue (v.8.7.0, Windows only)
-        self.right_click = Switch()
-        self.right_click.setAccessibleName(texts.RIGHT_CLICK)
-        self.right_click_row = app_group.add(SettingRow(texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE, self.right_click))
-        self.right_click_note = self.right_click_row.add_note(StatusLabel())
-        self._show_right_click_state()
-        self.right_click.toggled.connect(self.set_right_click)
-        self.right_click_row.setVisible(system.IS_WINDOWS)
-        self.right_click_note.setVisible(bool(self.right_click_note.text()))
-
-        # ===== Button layout (v.8.16.0) =====
-        self.layout_rows = LayoutRows(group('Button layout', texts.GROUP_LAYOUT), ctx.settings)
-
-        # ===== Advanced (folded): the app's own tests =====
-        advanced = group('Advanced', texts.GROUP_ADVANCED)
+        # The app's own tests (folded)
         self.tests_row = advanced.add(FoldRow(texts.RUN_TESTS, texts.RUN_TESTS_NOTE))
         self.test_suite = QComboBox()
         self.test_suite.setAccessibleName(texts.TEST_NAME)
@@ -405,11 +437,45 @@ class SettingsPage(QWidget):
             for control in (self.test_suite, self.test_online, self.test_button):
                 control.setEnabled(False)
             self.test_result.setText(selftest.unavailable())
-        layout.addStretch(1)
-        for made in self.groups.values():
-            made.line_up()
-        # Programs are checked and the file list is filled the first time the page is shown
-        # (showEvent), so neither slows down starting the app.
+
+    # ----- how things stand, for the overview -----
+    def _show_state(self, *_):
+        try:
+            self.overview.refresh()
+        except RuntimeError:                        # the window is gone
+            pass
+
+    def _setting_changed(self, _key: str):
+        if self.isVisible():                        # (else: when the page is shown)
+            self._show_state()
+
+    def _general_now(self) -> tuple[str, str]:
+        parts = [language.LANGUAGES[language.current()], shown_version()]
+        note, role = self.updates.note, self.updates.note_role
+        return ' · '.join(parts + ([note] if note else [])), role if note else 'dim'
+
+    def _look_now(self) -> tuple[str, str]:
+        settings = self.ctx.settings
+        moves = settings.get(motion.SETTING) is not False
+        return ' · '.join((core_texts.SKIN_NAMES[theme.skin().key], texts.APPEARANCE_NOW.get(settings.get('appearance'), texts.APPEARANCE_NOW['system']),
+                           texts.ANIMATIONS_NOW[moves])), 'dim'
+
+    def _player_now(self) -> tuple[str, str]:
+        return ' · '.join((texts.COVER_PLACE_NOW[self.cover_place.currentData()],
+                           texts.REOPEN_LIST_NOW[self.reopen_list.isChecked()])), 'dim'
+
+    def _files_now(self) -> tuple[str, str]:
+        return f"{self.ctx.settings.get('output_root')} · {texts.SAVE_ORIGINALS_NOW[self.save_originals.isChecked()]}", 'dim'
+
+    def _computer_now(self) -> tuple[str, str]:
+        on = [words for switch, words in ((self.right_click, texts.RIGHT_CLICK_NOW), (self.start_menu, texts.START_MENU_NOW),
+                                          (self.start_with_windows, texts.START_NOW), (self.close_to_tray, texts.TRAY_NOW))
+              if switch.isChecked()]
+        text = ' · '.join(on) or texts.COMPUTER_NOW
+        return text[:1].upper() + text[1:], 'dim'
+
+    def _advanced_now(self) -> tuple[str, str]:
+        return self.programs_summary.text(), self.programs_summary.property('role')
 
     # ----- output folder -----
     def pick_output(self):
@@ -640,8 +706,8 @@ class SettingsPage(QWidget):
             widget.setVisible(changed)
 
     def show_updates(self):
-        """Scroll to Settings → Updates (the bottom bar's update note)."""
-        self.scroll.ensureWidgetVisible(self.updates_box)
+        """Settings → General → Updates (the bottom bar's update note)."""
+        self.overview.go_to(self.updates_box)
 
     # ----- opening audio files (V5.1) -----
     def _say_open_with(self, text: str, role: str = 'dim'):
@@ -851,3 +917,4 @@ class SettingsPage(QWidget):
         self._show_switched_off()                  # it may have been changed in Task Manager meanwhile
         self.start_note.setVisible(bool(self.start_note.text()))
         self.refresh()
+        self._show_state()

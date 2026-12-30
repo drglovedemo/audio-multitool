@@ -880,7 +880,7 @@ play buttons, 160 px for the song's name, the list at its least height). It look
 layout changes, so a cover that made room for the equalizer's sliders grows back. Double-click: the usual size.
 Top bar and Side column have a size of their own (`logic.COVER_SIZES`: `cover_size_top`, `cover_size_side`).
 
-**The page's button layouts (`layouts.py`, `PlayerLayout`, v.8.17.0).** Settings → Button layout: Classic, Top bar, Bottom bar, Side
+**The page's button layouts (`layouts.py`, `PlayerLayout`, v.8.17.0).** Settings → Look → Button layout: Classic, Top bar, Bottom bar, Side
 column, Minimal. `ui.py` makes every part once, in a box of its own (`bar_box`, `head_box`, `seek_row`, `sound_row`, `foot_row`);
 `arrange` chooses the layout, `CoverSize` the cover's place and size, and `put(place)` puts the boxes there.
 - **Side column** needs its width, its height with the smallest cover (`side_needs`) and `PAGE_ROOM` for the list; else Classic shows and
@@ -949,7 +949,7 @@ handle and a teal focus ring. With EQ off the sliders are drawn in `border`/`fai
   item(s) to the Player", `ask_before_close=False`): `media.collect` for folders, `load_track` per file in parallel; what
   cannot be played (a picture, a missing file) is named in the status line, not in a dialog. Videos are accepted: their
   sound plays. The same file may be added twice. Songs are added at the end.
-- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; user's switch in Settings → App, on; before, on purpose
+- **The last list comes back (v.8.10.0; `reopen.py`, `remember.py`; user's switch in Settings → Player, on; before, on purpose
   not, because of slow starts and moved files):** `warm_up()` (the window is up) reads `player-list.json` (next to settings.json: per song path, title,
   artist, album, length, cover, folder; then the current song, place, `finished`, `own`) on a thread and `reopen()` shows it.
   No song file is opened or checked: one on a drive that is not there stays and says so when played. The song is **held**

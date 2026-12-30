@@ -17,7 +17,7 @@ MAXIMIZE = 'Maximize'
 RESTORE = 'Restore'
 CLOSE = 'Close'
 
-# ----- restarting for a new language (Settings → App → Language, the setup window's language step) -----
+# ----- restarting for a new language (Settings → General → Language, the setup window's language step) -----
 BUTTON_RESTART = 'Restart now'
 RESTART_TIP = 'Close Audio Multitool and open it again.'
 RESTART_FAILED = 'Audio Multitool could not open again by itself ({reason}). Open it again yourself.'
@@ -34,11 +34,40 @@ START_FIX_OTHER = ('Start it once more. If it fails again, one of your settings 
 START_LOG = 'The details, to show to whoever helps you with the app, are in:\n\n{log}'
 
 # ===== the Settings page =====
+GROUP_GENERAL = 'General'
+GROUP_LOOK = 'Look'
+GROUP_PLAYER = 'Player'
 GROUP_FILES = 'Files'
-GROUP_PROGRAMS = 'Programs'
 GROUP_DOWNLOADS = 'Downloads'
-GROUP_APP = 'App'
+GROUP_WINDOWS = 'Windows'
+GROUP_MAC = 'Mac'
+GROUP_COMPUTER = 'This computer'
+GROUP_OPENING = 'Opening songs'
+GROUP_STARTING = 'Starting and closing'
 GROUP_ADVANCED = 'Advanced'
+# The overview (v.8.29.0): how things stand in each section, in a few words after each other: "Hi-fi silver · always dark · …"
+ALL_SETTINGS = 'All settings'
+APPEARANCE_NOW = {'system': 'follows your computer', 'light': 'always light', 'dark': 'always dark'}
+ANIMATIONS_NOW = {True: 'animations on', False: 'animations off'}
+COVER_PLACE_NOW = {'left': 'Cover on the left', 'centre': 'Cover in the middle', 'right': 'Cover on the right'}
+REOPEN_LIST_NOW = {True: 'reopens your last list', False: 'starts with an empty list'}
+SAVE_ORIGINALS_NOW = {True: 'tag edits go into your original files', False: 'tag edits are saved as copies'}
+RIGHT_CLICK_NOW = 'in the right-click menu'
+START_MENU_NOW = 'in the Start menu'
+START_NOW = 'starts with Windows'
+TRAY_NOW = 'keeps running when you close it'
+COMPUTER_NOW = 'opening songs, starting and closing'
+# Its search. FIND_WORDS: other words people may type for a setting; they are never shown
+FIND_SETTING = 'Find a setting'
+FIND_SETTING_TIP = 'Type any word of a setting, for example cover or folder ({keys})'
+FIND_SETTING_CLEAR = 'Clear the search'
+FIND_SETTING_NONE = 'No setting has “{text}”. Try another word, or fewer.'
+FIND_WORDS = {
+    'language': 'spanish english translation español idioma', 'updates': 'version new release upgrade',
+    'skin': 'theme colors colours design style', 'appearance': 'dark mode night theme colors colours black white',
+    'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium',
+    'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
+    'programs': 'install update download path'}
 
 # ----- Files -----
 OUTPUT_FOLDER = 'Output folder'
@@ -123,9 +152,9 @@ LAYOUT_PAGES = {'downloader': 'Download', 'library': 'Library & Tags', 'converte
                 'player': 'Player'}
 LAYOUT_ALL = 'Use for all pages'
 LAYOUT_DIFFERENT = 'Different'                  # shown in its drop-down while the pages have different layouts
-LAYOUT_ALL_SAME = 'Every page below has this layout.'
-LAYOUT_ALL_DIFFERENT = 'The pages below have different layouts. Choose one here to give it to all of them.'
-LAYOUT_ALL_WITHOUT = 'All pages below, but Classic for {pages}: it has too many buttons for one bar.'
+LAYOUT_ALL_SAME = 'Where the buttons are. Every page has this layout; open the row to choose for each page.'
+LAYOUT_ALL_DIFFERENT = 'Where the buttons are. The pages have different layouts; choose one here to give it to all of them.'
+LAYOUT_ALL_WITHOUT = 'All pages, but Classic for {pages}: it has too many buttons for one bar.'
 LAYOUT_CHOICES = {'classic': 'Classic', 'top': 'Top bar', 'bottom': 'Bottom bar', 'side': 'Side column', 'minimal': 'Minimal'}
 LAYOUT_NOTES = {
     'classic': 'Add buttons over the list, the other actions and the main button under it.',

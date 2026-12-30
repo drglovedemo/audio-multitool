@@ -32,7 +32,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Body text (`theme.app_font`, `skins.base.weight`, v.8.25.3) | vertical hinting, weight 500 (`Skin.windows_weight`): letters stand on the rows of pixels | Qt's defaults, weight 400 |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
 | GitHub builds (`.github/workflows/build.yml`) | `windows-latest`: the folder is the download | `macos-latest` (Apple Silicon): a `ditto` zip is the download |
-| Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
+| Settings → Files → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |
 | `core/errors.file_problem` | `winerror` codes checked first | `errno` only (`getattr(error, 'winerror', None)` is `None`) |
 | `core/safety.safe_filename`, `LONG_PREFIX` | Windows rules, `\\?\` handling | unchanged (stricter rules keep files portable; prefix code only runs on Windows) |
 | Tests | Windows-only tests for the long-path form | `test_mac_app_is_built` (Mac only); cancel test is skipped on Windows |

@@ -139,10 +139,9 @@ def test_with_animations_off_the_page_is_there_at_once(window, monkeypatch):
 def test_a_page_can_be_used_during_the_switch(window, qtbot):
     window.show_tool('converter')
     arrive(window)
+    window.settings_page.overview.go_to(window.settings_page.animations)
     window.show_tool('settings')
     switch = window.settings_page.animations
-    area = next(view for view in window.settings_page.findChildren(QScrollArea) if view.isAncestorOf(switch))
-    area.ensureWidgetVisible(switch)
     place = switch.mapTo(window, switch.rect().center())
     hit = window.childAt(place)
     assert hit is switch or switch.isAncestorOf(hit)      # the pictures let the mouse through
@@ -160,6 +159,7 @@ def test_a_page_can_be_used_during_the_switch(window, qtbot):
 
 
 def test_scrolling_the_new_page_is_seen_at_once(window):
+    window.settings_page.overview.open('look')
     window.show_tool('settings')
     area = max(window.settings_page.findChildren(QScrollArea), key=lambda view: view.verticalScrollBar().maximum())
     bar, port = area.verticalScrollBar(), area.viewport()
