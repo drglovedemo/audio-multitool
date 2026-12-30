@@ -51,7 +51,7 @@
   connecting, Next pressed twice, stale end/error events, a three-hour mix's length, the engine's notes reaching the app's
   log. The memory, stall, held-output, mono/rate, empty-song and slow-decoder tests were each checked by breaking `output.py`
   on purpose: a test failed every time.
-- **GitHub Actions** (`.github/workflows/tests.yml`): on pushes, pull requests or a manual run,
+- **GitHub Actions** (`.github/workflows/tests.yml`): on pull requests or a manual run (until 30 December 2026 on every push; now `packager/run_tests.py` on the owner's computers),
   `python -m pytest -q` on `windows-latest` and
   `macos-latest`, Python 3.15 (from `.python-version`), ffmpeg + yt-dlp from Chocolatey / Homebrew, `QT_QPA_PLATFORM=offscreen`.
   It tests the Windows code paths when you work on a Mac, and the other way round.
