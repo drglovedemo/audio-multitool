@@ -835,7 +835,8 @@ V3.55: `Bus.play(paths, now)` signal and `play_files(paths, now=True)`: a tool's
 button. It drops paths that no longer exist and **returns them**, so the tool can say so; `play_note(paths, missing,
 now=)` builds the plain sentence every tool shows ("Sent 2 songs to the Player to play." / "… could not be found
 (moved or deleted)."). `window.route_play` hands the request to the Player's `play_files(paths, now)` without
-switching pages. Tools never import the Player; only the Bus connects them.
+switching pages. Tools never import the Player; only the Bus connects them. v.8.26.0: `play_in_order(paths)` / `Bus.play_set` for a DJ
+set (`window.route_set` → the Player's `play_set`): exactly this order, also with shuffle on.
 
 ### `core/sendto.py` (v.8.10.0): "Send to ▸" in the lists' right-click menus
 `add_send_menu(menu, bus, here, send)` adds the submenu (BPM & Key, Convert, Library & Tags, without the page's own tool `here`

@@ -48,7 +48,109 @@ CHANGE_KEYS = {'same': 'same key', 'up': 'one key step up', 'down': 'one key ste
 CHANGE_SAME_BPM = 'same BPM'
 CHANGE_DOUBLE = 'at double speed'
 CHANGE_HALF = 'at half speed'
-CHANGE_UNKNOWN = 'can’t tell: a BPM or key is missing'
+CHANGE_UNKNOWN = 'a BPM or key is missing'
+CHANGE_KEYS_SHORT = {'same': 'same key', 'up': 'key +1', 'down': 'key −1', 'twin': 'major/minor', 'lift': 'key +2',
+                     'far': 'keys clash'}
+CHANGE_WORDS = {'good': 'Good', 'possible': 'Possible', 'hard': 'Hard', 'unknown': 'Can’t tell'}
+
+# ----- the DJ set (setview.py, setrows.py, swappanel.py) -----
+MAKE_SET = 'Make a DJ set…'
+MAKE_SET_COUNT = 'Make a DJ set ({count})…'
+MAKE_SET_TIP = ('Put the selected songs, or all with a result, in a good order for mixing: keys that fit, small steps in '
+                'tempo, slow to fast.\nThen change it by hand and play it. Your files stay as they are.')
+OPEN_SET = 'Open the DJ set'
+OPEN_SET_TIP = 'Go on with your set. For another one: New set, on its page.'
+SET_SHORT = 'DJ set'
+SET_NEEDS = 'First add songs. Once they have a BPM and key, you can make a DJ set of them.'
+SET_INVITE = ' Next: “Make a DJ set…” puts them in a good order for mixing.'
+SET_PICK = 'Select the songs for the new set (or none, for all of them), then press “Make a DJ set…”.'
+SET_MENU_NEW = 'Make a new DJ set of these'
+SET_MENU_ADD = 'Add to the DJ set'
+SET_ADDED = Plural('Added {count} song to the DJ set, where it fits best.', 'Added {count} songs to the DJ set, each where it fits best.')
+SET_HAS_THEM = 'These songs are in the DJ set already.'
+
+SET_BACK = 'Back to the songs'
+SET_BACK_TIP = 'The list with every song. The set stays as it is until you close the app.'
+SET_NEW = 'New set'
+SET_NEW_TIP = 'Choose songs for another set. Undo brings this one back.'
+SET_UNDO = 'Undo'
+SET_UNDO_TIP = 'Undo: {what}'
+SET_UNDO_NONE = 'Nothing to undo yet.'
+SET_UNDO_WHAT = {'new': 'the new set', 'order': 'the new order', 'move': 'moving songs', 'pin': 'pinning', 'out': 'taking songs out',
+                 'swap': 'the swap', 'speed': 'the other speed', 'add': 'adding songs'}
+SET_ORDER = 'Order again'
+SET_ORDER_TIP = 'Look for the best order again. Pinned songs stay where they are.'
+SET_PIN = 'Pin'
+SET_UNPIN = 'Unpin'
+SET_PIN_TIP = '“Order again” leaves pinned songs where they are.'
+SET_SWAP = 'Swap…'
+SET_SWAP_TIP = 'Show songs that fit better in the place of the selected one.'
+SET_OUT = 'Take out'
+SET_OUT_TIP = 'Take the selected songs out of the set. No file is deleted.'
+SET_PLAY = 'Play the set'
+SET_PLAY_TIP = 'Play the set in the Player, in this order. Double-click a song to begin there.'
+SET_PLAY_HERE = 'Play the set from here'
+SET_UP = 'Move up'
+SET_DOWN = 'Move down'
+SET_COUNT_AS = 'Count as {bpm} BPM'
+
+SET_COLUMNS = ('#', 'Song', 'BPM', 'Key', 'Change to the next song')
+SET_CHANGE_SHORT = 'Change'
+SET_LIST_NAME = 'DJ set, songs in the order they play'
+SET_EMPTY = 'The set is empty. Go back and choose songs, or press Undo.'
+SET_ONE = 'A set needs at least two songs. Go back to the songs and choose more.'
+SET_SONGS = Plural('{count} song', '{count} songs')
+SET_LENGTH_HOURS = '{hours} h {minutes} min'
+SET_LENGTH = '{minutes} min'
+SET_COUNTS = {'good': '{count} good', 'possible': '{count} possible', 'hard': '{count} hard', 'unknown': '{count} can’t tell'}
+SET_CHANGES = 'Changes: {counts}'
+SET_BPM_TIP = 'The app is not sure of this BPM. Click the speed that is right; it counts only in this set.'
+SET_KEY_TIP = 'The app is not sure of this key; it could also be {key}. Listen to the changes before and after it.'
+SET_KEY_TIP_PLAIN = 'The app is not sure of this key. Listen to the changes before and after it.'
+SET_PINNED_TIP = 'Pinned: “Order again” leaves it here.'
+SET_GONE = 'file not found'
+SET_GONE_TIP = 'The file was moved, renamed or deleted: {path}'
+
+# the one line above the list that says what to do next
+HINT_BPM = Plural('{count} song has an unsure BPM. Click the right speed in its row, then press Order again.',
+                  '{count} songs have an unsure BPM. Click the right speed in each row, then press Order again.')
+HINT_BPM_SHOW = 'Show the next one'
+HINT_ORDER = 'A speed was changed. Press Order again to find the song’s new place.'
+HINT_CLASH = 'These songs hardly fit together: {hard} of {all} changes are hard. Add songs with closer keys and speeds.'
+HINT_HARD = Plural('{count} change is hard. Click a song beside it, then Swap, to see songs that fit better.',
+                   '{count} changes are hard. Click a song beside one, then Swap, to see songs that fit better.')
+HINT_KEY = Plural('{count} song has an unsure key (marked “?”). Listen to its changes before you play it for others.',
+                  '{count} songs have an unsure key (marked “?”). Listen to their changes before you play them for others.')
+HINT_READY = 'Every change fits. Drag songs to move them, pin the ones that must stay, and play the set.'
+
+ASIDE_TITLE = 'Not placed ({count})'
+ASIDE_ROW = 'Not placed: drag a song into the set to use it'
+ASIDE_SHOW_TIP = 'Show them at the end of the list'
+ASIDE_WHY = {'both': 'no BPM or key found', 'bpm': 'no BPM found', 'key': 'no key found', 'not_done': 'not analyzed yet',
+             'failed': 'could not be read'}
+
+SET_ORDERING = Plural('Putting {count} song in order…', 'Putting {count} songs in order…')
+JOB_SET = Plural('Put {count} song in order', 'Put {count} songs in order')
+SET_MADE = Plural('{count} song is in the set.', '{count} songs are in order. Drag to move them; pinned songs stay when you order again.')
+SET_MADE_ASIDE = Plural(' {count} could not be placed: it is at the end of the list.', ' {count} could not be placed: they are at the end of the list.')
+SET_ORDERED = 'Ordered again.'
+SET_ORDERED_SAME = 'This is already the best order the app finds.'
+SET_UNDONE = 'Undone: {what}.'
+SET_SWAPPED = '“{name}” is number {number} now.'
+SET_LEFT_OUT = Plural(' {count} song that is not placed is left out.', ' {count} songs that are not placed are left out.')
+SET_CHOOSE_FIRST = 'First click a song in the set.'
+
+SWAP_TITLE = 'Better as number {number}'
+SWAP_NOW = 'Now: {name}'
+SWAP_FROM = 'From {number}'
+SWAP_INTO = 'Into {number}'
+SWAP_IN_SET = 'number {number} now; the two change places'
+SWAP_OUTSIDE = 'not in the set yet'
+SWAP_DO = 'Swap'
+SWAP_DO_NAME = 'Swap with {name}'
+SWAP_NONE = 'No other song fits better here. You can drag this one somewhere else, or take it out.'
+SWAP_CLOSE = 'Close'
+SWAP_CLOSE_WHAT = 'Close the songs offered by Swap'
 
 # ----- the buttons under the list -----
 PLAY = 'Play'

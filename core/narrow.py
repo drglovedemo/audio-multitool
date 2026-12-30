@@ -72,7 +72,7 @@ class OneLine(QObject):
         if getattr(self.row, 'together', False):        # (some rows are a plain QHBoxLayout)
             widths = (self.row.one_line_width, self.row.two_lines_width)
         else:
-            widths = (lambda: self.row.sizeHint().width(),)
+            widths = (lambda: self.row.sizeHint().width() + getattr(self.row, 'spare', 0),)
         for width in widths:
             for given in range(len(self.steps) + 1):        # how many steps give way
                 shown = dict(self.words)

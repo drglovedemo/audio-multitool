@@ -34,6 +34,25 @@ Converts between formats with ffmpeg: presets (also **Car or phone**, MP3 320) o
 
 Finds each song's tempo (BPM), key (e.g. A minor) and Camelot code (e.g. 8A, for DJ mixing), fully offline. Shows when a result is unsure ("could also be 85 BPM"), has a BPM range setting like DJ software, and can copy the list or save it as a CSV file in `Reports`. **Save to tags** writes the BPM and key into the songs' tags (tagged copies, or your originals after a question; it shows first what would be replaced). **Save playlist…** saves the songs shown, in that order, as a playlist file in `Playlists`.
 
+**Make a DJ set…** puts the selected songs (or all with a result) in a good order for mixing, and says between every two songs how the change will be:
+
+| Word | What it means |
+|---|---|
+| **Good** | The keys fit (same key, one step, or 8A with 8B) and the tempo changes by at most 6% |
+| **Possible** | Two key steps up, or keys that fit with a tempo change of up to 10% |
+| **Hard** | Anything else |
+
+These limits are the app's own choice, not an official rule: trust your ears. Half and double tempo count as the same speed (87 and 174).
+
+- **Move** songs by dragging them, or with Alt+Up / Alt+Down. **Undo** takes back every step.
+- **Pin** songs that must keep their place; **Order again** works around them.
+- **Swap…** shows songs that fit better in the place of the selected one.
+- **Unsure BPM:** the row shows both speeds. Click the right one, then Order again. It counts only in this set.
+- **Not placed:** songs without a BPM or key stand at the end of the list. Drag one into the set to use it anyway.
+- **Play the set** plays it in the Player in this order, also with shuffle on. Double-click a song to begin there.
+
+The set stays until you close the app. To add songs later, go back to the list, right-click them and choose **Add to the DJ set**.
+
 ### Player
 
 Plays songs, and the sound of videos, from a list: play/pause, previous/next, a seek bar, volume, shuffle and repeat, with the cover and tags of the song playing. **Edit tags** opens the song in Library & Tags. It only plays files; it never changes them. The **Play** and **Add to queue** buttons and right-click entries in Download, Library & Tags, Convert and BPM & Key send songs here without switching pages.
@@ -72,12 +91,13 @@ On a Mac, use **Cmd** where this says Ctrl. Hover over a button to see its short
 | Ctrl+O | Add files… (Library & Tags, Convert, BPM & Key, Player) |
 | Space | Play / pause (Player) |
 | Left / Right | Back / forward 5 seconds (Player) |
-| Enter | Play the selected song (Player); opens or closes a selected folder |
+| Enter | Play the selected song (Player), or the DJ set from there; opens or closes a selected folder |
 | Ctrl+B | Big view / List view (Player) |
 | Ctrl+M (Mac: ⌃M) | Mute / sound on (Player) |
 | Ctrl+F | Find in the list; Esc closes it (Library & Tags, Player) |
-| Alt+Up / Alt+Down | Move the selected songs up / down (Player) |
-| Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list |
+| Alt+Up / Alt+Down | Move the selected songs up / down (Player, DJ set) |
+| Ctrl+P / Ctrl+E / Ctrl+R | Pin / Swap… / Order again (DJ set in BPM & Key) |
+| Ctrl+Z / Ctrl+Y | Undo / redo an edit (Library & Tags). In the Player Ctrl+Z puts back what Remove or Clear took off the list, in a DJ set it takes back the last step |
 | Ctrl+Up / Ctrl+Down | Previous / next song while editing (Library & Tags) |
 | Ctrl+J (Mac: ⌘J) | Show or hide Activity |
 | Ctrl+Shift+B (Mac: ⇧⌘B) | Side menu: only icons, or icons and names |

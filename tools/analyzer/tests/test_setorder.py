@@ -41,8 +41,8 @@ def names(songs, order):
     ((100, '8A'), (115, '8A'), HARD, 'same key, +15 BPM'),
     ((100, '8A'), (109, '10A'), HARD, 'two key steps up, +9 BPM'),
     ((128, '8A'), (128, '9B'), HARD, 'the keys clash, same BPM'),
-    ((None, '8A'), (128, '8A'), UNKNOWN, 'can’t tell: a BPM or key is missing'),
-    ((128, ''), (128, '8A'), UNKNOWN, 'can’t tell: a BPM or key is missing'),
+    ((None, '8A'), (128, '8A'), UNKNOWN, 'a BPM or key is missing'),
+    ((128, ''), (128, '8A'), UNKNOWN, 'a BPM or key is missing'),
 ])
 def test_a_change_is_named_with_its_reason(one, other, fit, reason):
     change = setorder.change(song(*one), song(*other))

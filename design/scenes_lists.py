@@ -474,6 +474,98 @@ def bpm_mix(window, temp):
     tab.mix_bar.show_for(next(entry for entry in entries if entry.path.name == LONG_NAME))
 
 
+# ---------- BPM & Key: the DJ set (invented songs) ----------
+
+SET_ROWS = [
+    ('Luz de Barrio', 'Marea Baja', 92, 'A minor', '8A'), ('Callejón', 'Tres Vientos', 94, 'E minor', '9A'),
+    ('Ceniza y Sal', 'Nadia Roldán', 96, 'E minor', '9A'), ('Slow Current', 'Harbour Kids', 98, 'B minor', '10A'),
+    ('Tinta Negra', 'Los Faroles', 95, 'A minor', '8A'), ('Half Moon Dub', 'Ostrander', 118, 'F# minor', '11A'),
+    ('Night Bus Home', 'Pale Avenue', 107, 'B minor', '10A'), ('Glasshouse', 'Mira Volt', 116, 'F# minor', '11A'),
+    ('Paper Boats (Extended Mix)', 'Juno & Vale', 120, 'F# minor', '11A'), ('Terraza', 'Sol Quintero', 121, 'C# minor', '12A'),
+    ('Copper Wire', 'Anders Lind', 122, 'C# minor', '12A'), ('Volver a Verte', 'Casa Norte', 122, 'G# minor', '1A'),
+    ('Undertow', 'Mira Volt', 124, 'G# minor', '1A'), ('Second Sunrise', 'The Lanterns', 124, 'Eb minor', '2A'),
+    ('Mercado', 'Tres Vientos', 125, 'Bb minor', '3A'), ('Nueve Lunas', 'Sol Quintero', 126, 'Bb minor', '3A'),
+    ('Static Bloom', 'Ostrander', 126, 'F minor', '4A'), ('Kilometer Zero', 'Pale Avenue', 128, 'C minor', '5A'),
+    ('Fuego Lento', 'Casa Norte', 128, 'C minor', '5A'), ('Overpass', 'Anders Lind', 130, 'G minor', '6A'),
+    ('Amanecer', 'Los Faroles', 131, 'D minor', '7A')]
+
+
+def _set_song(temp, title, artist, bpm, key, code, **more):
+    from tools.analyzer import logic, setlist
+    sure, key_sure = more.pop('sure', True), more.pop('key_sure', True)
+    path = temp / 'Set' / f'{artist} - {title}'[:90]
+    path = path.with_name(path.name.replace('/', ' ') + '.mp3')
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b'x')
+    found = logic.Result(path, bpm=bpm and float(bpm), beat_strength=0.9 if sure else 0.1, key=key, camelot=code, key_score=0.9,
+                         key_margin=0.9 if key_sure else 0.01, key_alternative='' if key_sure else 'C major')
+    return setlist.song(path, found, title=title, artist=artist, seconds=222, **more)
+
+
+def _set(change=None, layout: str = 'classic', rows=None, after=None):
+    """The DJ set view with ``rows`` in order; ``change(songs)`` alters them first, ``after(view)`` does something with the set."""
+    def shown(window, temp):
+        from core.settings import BUTTON_LAYOUT
+        from tools.analyzer import texts
+        tab = window.tool_widgets['analyzer']
+        window.show_tool('analyzer')
+        tab.ctx.settings.update_section(BUTTON_LAYOUT, analyzer=layout)
+        view = tab.set_view
+        view.close_swap()
+        songs = [_set_song(temp, *row) for row in (SET_ROWS if rows is None else rows)]
+        view.set.__init__()
+        view._speeds_changed = False
+        view.set.start(change(songs, temp) if change else songs)
+        tab.pages.setCurrentWidget(view)
+        view.refresh(texts.SET_MADE.format(count=len(view.set)) if len(view.set) else '')
+        view.table.verticalScrollBar().setValue(0)
+        if after:
+            after(view)
+        view.table.setFocus()
+    return shown
+
+
+def _by_hand(view):
+    """As after some work: one song in the wrong place, two pinned."""
+    places = {one.name: n for n, one in enumerate(view.set.songs)}
+    if 'Mercado' in places and 'Half Moon Dub' in places:
+        view.set.swap(view.set.songs[places['Half Moon Dub']].id, view.set.songs[places['Mercado']])
+        view.set.pin([one.id for one in view.set.songs if one.name in ('Luz de Barrio', 'Terraza')], True)
+        view.refresh()
+        view.table.go_to([next(one.id for one in view.set.songs if one.name == 'Mercado')])
+
+
+def _unsure(songs, temp):
+    songs[2] = _set_song(temp, *SET_ROWS[2], sure=False)
+    songs[9] = _set_song(temp, *SET_ROWS[9], key_sure=False)
+    return [*songs, _set_song(temp, 'Interludio', 'Marea Baja', None, 'A minor', '8A'), _set_song(temp, 'Rain Study No. 4', 'Mira Volt', 90, '', '')]
+
+
+def _swap_open(view):
+    _by_hand(view)
+    view.swap()
+
+
+def _end(view):
+    view._show_aside()
+
+
+def _long_names(songs, temp):
+    songs[1] = _set_song(temp, 'Nueve Lunas (feat. Nadia Roldán, Los Faroles & The Harbour Kids Orchestra) [Club Edit 2024 Remaster] ' * 2,
+                         'Sol Quintero y su Conjunto de la Terraza del Puerto', 94, 'E minor', '9A')
+    return songs
+
+
+def _missing(view):
+    view.set.know({view.set.songs[2].id: {'missing': True}})
+    view.refresh()
+
+
+CLASHING = [(f'Song {n + 1}', 'Marea Baja', bpm, 'A minor', code) for n, (bpm, code) in enumerate(
+    [(74, '1A'), (98, '6B'), (118, '10A'), (133, '3B'), (155, '8A'), (163, '12B')])]
+MANY = [(f'{SET_ROWS[n % 21][0]} {n + 1}', SET_ROWS[n % 21][1], 88 + n * 37 % 50, *SET_ROWS[n * 5 % 21][3:]) for n in range(230)]
+
+
 # ---------- Download ----------
 
 def _downloader(window):
@@ -634,6 +726,20 @@ SCENES = {
     'bpm-from-tags': bpm_from_tags,
     'bpm-save-tags': bpm_save_tags,
     'bpm-mix': bpm_mix,
+    'set-ready': _set(),
+    'set-work': _set(_unsure, after=_by_hand),
+    'set-aside': _set(_unsure, after=_end),
+    'set-swap': _set(after=_swap_open),
+    'set-names': _set(_long_names),
+    'set-missing': _set(after=_missing),
+    'set-clash': _set(rows=CLASHING),
+    'set-one': _set(rows=SET_ROWS[:1]),
+    'set-empty': _set(rows=[]),
+    'set-many': _set(rows=MANY),
+    'set-top': _set(_unsure, 'top', after=_by_hand),
+    'set-side': _set(_unsure, 'side', after=_by_hand),
+    'set-minimal': _set(_unsure, 'minimal', after=_by_hand),
+    'set-classic': _set(),
     'download-empty': download_empty,
     'download-clipboard': download_clipboard,
     'download-links': download_links,

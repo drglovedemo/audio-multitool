@@ -29,6 +29,7 @@ class SetSong:
     decided: bool = False           # its unsure BPM was looked at
     pinned: bool = False            # "Order again" leaves it at its place
     missing: bool = False           # its file was not there when it was last looked for
+    why: str = ''                   # not analyzed yet ('not_done') or not readable ('failed')
     id: int = 0
 
     @property
@@ -244,7 +245,10 @@ class SetList:
             if gain > 1e-6:
                 better.append(Better(one, there, setorder.change(after[here - 1], after[here]) if here else None,
                                      setorder.change(after[here], after[here + 1]) if here + 1 < len(after) else None, gain))
-        return sorted(better, key=lambda one: -one.gain)
+        better.sort(key=lambda one: -one.gain)
+        # where some fit without a hard change, the others are no help
+        easy = [one for one in better if setorder.HARD not in {change.fit for change in (one.before, one.after) if change}]
+        return easy or better
 
 
 def propose(songs) -> list[int]:

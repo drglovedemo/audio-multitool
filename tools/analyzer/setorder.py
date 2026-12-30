@@ -50,11 +50,11 @@ class Change:
     def tempo_fits(self) -> bool:
         return _within(self.tempo, GOOD_WITHIN)
 
-    def reason(self) -> str:
-        """Why, in words: "same key, +2 BPM"."""
+    def reason(self, short: bool = False) -> str:
+        """Why, in words: "same key, +2 BPM"; ``short``: "key +1, +2 BPM"."""
         if self.fit == UNKNOWN:
             return texts.CHANGE_UNKNOWN
-        keys = texts.CHANGE_KEYS[self.keys if self.keys != STEP else 'up' if self.steps > 0 else 'down']
+        keys = (texts.CHANGE_KEYS_SHORT if short else texts.CHANGE_KEYS)[self.keys if self.keys != STEP else 'up' if self.steps > 0 else 'down']
         shown = round(self.bpm, 1)
         tempo = texts.CHANGE_SAME_BPM if abs(shown) < 0.05 else f'{"+" if shown > 0 else "−"}{logic.bpm_text(abs(shown))} BPM'
         if self.speed != 1:

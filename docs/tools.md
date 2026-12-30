@@ -546,7 +546,7 @@ most places agree on (`dsp.estimate_mix_tempo`) and the note says so; if its len
 found; `bpm_sure`, `key_sure` from `SURE_*` thresholds; `notes()` / `status()` in plain
 language), `fold` / **`in_range`** (applies the BPM range at display time, so changing the
 range needs no new analysis), `key_name` (DJ spellings: Db major, C# minor…), `camelot`
-(C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `camelot_order`, `bpm_text`
+(C major = 8B, A minor = 8A: `(7·tonic + 8 or 5) mod 12`), `shown_key` / `short_key` (A minor / Am; in Spanish La menor / Lam), `camelot_order`, `bpm_text`
 (128 / 127.5), `as_text` (tab-separated for the clipboard), `save_csv` (UTF-8 with BOM for
 Excel, via `guard.workspace(REPORTS)` → `finalize`, `BPM and key <date>.csv`).
 
@@ -597,6 +597,26 @@ else is shown as it stands. They are not results: Copy, CSV and the mix bar do n
 **Save playlist… (v.8.10.0, PRODUCT-6):** asks for a name and writes all songs shown, in the order shown (also those without a
 result), as `Playlists/<name>.m3u8` through `core.playlist.save`; artist, title and length come from the songs
 (`tagging.playlist_lines`), else the file name.
+
+**The DJ set (v.8.26.0): `setorder.py` and `setlist.py` (no Qt), `setview.py`, `setrows.py`, `swappanel.py`.** The page is a
+`QStackedLayout`: the list of songs (`list_page`) or the set (`set_view`), each with its own `ButtonLayout` under the same setting.
+- **A change** (`setorder.change(one, other)`): *good* = keys that fit (same code, one step, the other letter) within `GOOD_WITHIN` (the
+  6 % of `logic.mixes`; a test holds the two together); *possible* = two steps up within 6 %, or keys that fit within
+  `POSSIBLE_WITHIN` (10 %); else *hard*; *unknown* without a BPM or key. The nearer of half, same and double speed counts. The limits are
+  the app's own; no official numbers were found.
+- **The order** (`propose`): every change costs something (`FIT_COST`, `KEY_COST`, tempo), and so does a song away from where "slow to
+  fast" would have it (`OUT_OF_PLACE`). It begins by speed, then moves up to three songs or swaps two while that helps, and shakes the
+  best order a fixed number of times. The same songs always give the same order. Pinned songs, and songs without a BPM or key that somebody
+  put in, stay at their places. About 0.4 s for 25 to 200 songs, so it runs in a background job.
+- **The set** (`SetList`): songs that never change, only get replaced (`SetSong`), so a step of Undo is the set before it. A speed chosen by
+  hand is `SetSong.times`: the remembered analysis is not touched. `know` holds what is no step (titles, a file that is gone).
+- **The list** (`SetRows`): the changes are painted over the last column, half a row lower than the songs (`paintEvent`), and stand in the
+  cells' text too, for screen readers. Songs that could not be placed follow after a row that says so. Dragging: `core/rowdrag.py`.
+- **Swap…** (`better_for`): songs that lower the cost of the whole set at that place, from the set (the two change places) or from the page. The
+  panel stands beside the list, which then shows only the words of the changes; with less than `LEAST_LIST` px it takes the list's place.
+- **One line over the list says what to do next** (`_show_hint`): unsure speeds, Order again, hard changes, unsure keys, or that all is well.
+- **Play** goes through `Bus.play_in_order` → the Player's `play_set`: exactly this order, also with shuffle on, in place of the set sent before.
+- Nothing is saved: the set is gone when the app closes.
 
 **Songs that mix (v.8.10.0, `mixbar.py`):** right-click → **Show songs that mix with this** (Ctrl+Shift+M on the list) hides
 the other rows; a bar above the list says "11 songs mix with “X” (8A, 124 BPM)" with **Show all**. `logic.mixes`: same Camelot
