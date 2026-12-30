@@ -23,6 +23,8 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
   matched, and the beginning of the next. The Player pauses meanwhile.
 - **Energy from 1 to 10 for every song,** the app's own estimate from how loud, busy and bright it is. A set can now go from slow to fast, let
   the energy rise, or build up to a peak near the end.
+- **The outline in the side menu no longer flies across the empty gap to Settings.** It fades out in its old place and in at the new one;
+  between the tools it slides as before.
 
 ## v.8.26.0 — 30 December 2026
 

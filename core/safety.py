@@ -706,6 +706,10 @@ class OutputGuard:
             return self.finalize(copy, self.folder(ORIGINALS), original.name, source=original, kind='original-backup',
                                  cancel=cancel)
 
+    def delete_own(self, path):
+        """Delete a file this app has just made, because the work it belongs to failed. Never another one."""
+        self._forget_own(path)
+
     def _forget_own(self, path: Path):
         """Delete a file this app made (here: a backup no longer needed) and its manifest line."""
         path = self.check(path)

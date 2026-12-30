@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QCursor, QFont, QFontMetrics, QGuiApplication
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 import core
@@ -140,6 +140,7 @@ class Navigator(QObject):
         self.menu_buttons: dict[int, MenuArrow] = {}
         self._menus: dict[int, object] = {}
         self.marker: QFrame | None = None       # the open page's tint and amber edge, behind the buttons
+        self.marker_before: QFrame | None = None        # where it was, fading out, when the way is too far to slide
         self.blend_with: list[QWidget] = []     # change together with the page (the page title)
         self.before_open = None                 # called with a page's index before it shows (builds a waiting page)
 
@@ -279,7 +280,7 @@ class Navigator(QObject):
                 QApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
                 button.update()
 
-    # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms -----
+    # ----- the open page's marker (redesign step 6): slides to the page chosen in 200 ms, or fades over (v.8.27.0) -----
     def place_marker(self, slide: bool = False):
         button = self.buttons[self.currentIndex()] if 0 <= self.currentIndex() < len(self.buttons) else None
         side = button.parentWidget() if button is not None else None
@@ -294,9 +295,15 @@ class Navigator(QObject):
         def target() -> QRect:
             return QRect(button.mapTo(side, QPoint(0, 0)), button.size())
         start = marker.geometry()
+        if self.marker_before is not None:          # a fade that was still on its way: it is over
+            self.marker_before.setVisible(False)
+            marker.setGraphicsEffect(None)
         if not slide or not marker.isVisible() or start.isEmpty():
             motion.stop(marker, 'slide')
             marker.setGeometry(target())
+            return
+        if self._empty_between(start, target()):
+            self._fade_marker(start, target())
             return
 
         def step(value):
@@ -305,6 +312,41 @@ class Navigator(QObject):
             height = round(start.height() + (end.height() - start.height()) * value)
             marker.setGeometry(end.x(), top, end.width(), height)
         motion.tween(marker, 'slide', 0.0, 1.0, step, duration=motion.NORMAL)
+
+    def _empty_between(self, start: QRect, end: QRect) -> bool:
+        """Is there an empty stretch on the way (between the tools and Settings)? Sliding through it looks like a jump."""
+        side, low, high = self.marker.parentWidget(), min(start.top(), end.top()), max(start.top(), end.top())
+        tops = sorted({low, high, *(top for button in self.buttons if button.isVisibleTo(side)
+                                    and low < (top := button.mapTo(side, QPoint(0, 0)).y()) < high)})
+        return any(below - above > 2 * end.height() for above, below in zip(tops, tops[1:]))
+
+    def _fade_marker(self, start: QRect, end: QRect):
+        """The marker goes out where it was while it comes up in its new place."""
+        marker, side = self.marker, self.marker.parentWidget()
+        if self.marker_before is None or self.marker_before.parentWidget() is not side:
+            self.marker_before = NavMarker(side)
+        before = self.marker_before
+        before.setGeometry(start)
+        marker.setGeometry(end)
+        fades = []
+        for widget in (before, marker):
+            effect = QGraphicsOpacityEffect(widget)
+            widget.setGraphicsEffect(effect)
+            fades.append(effect)
+        fades[0].setOpacity(1.0)
+        fades[1].setOpacity(0.0)
+        before.setVisible(True)
+        before.lower()
+
+        def step(value: float):
+            fades[0].setOpacity(1.0 - value)
+            fades[1].setOpacity(value)
+
+        def done():
+            before.setVisible(False)
+            marker.setGraphicsEffect(None)
+            self.place_marker()                     # (the sidebar may have moved its buttons meanwhile)
+        motion.tween(marker, 'slide', 0.0, 1.0, step, duration=motion.NORMAL, done=done)
 
     def eventFilter(self, obj, event):
         if event.type() in (QEvent.Type.Move, QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide) and \

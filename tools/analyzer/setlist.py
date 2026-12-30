@@ -142,6 +142,10 @@ class SetList:
         order = propose(placed) if order is None else order
         self._become('new', [placed[n] for n in order], [one for one in songs if not one.can_be_placed])
 
+    def put(self, songs: Iterable[SetSong], aside: Iterable[SetSong] = ()):
+        """A set exactly as it was saved, also with songs that somebody placed without a BPM or key."""
+        self._become('new', songs, aside)
+
     def clear(self):
         self._become('new', (), ())
 

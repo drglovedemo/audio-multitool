@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -76,15 +77,28 @@ class Store:
     def __init__(self, path: Path | None = None):
         self.path = Path(path) if path else file_path()
         self._data = {'version': VERSION, 'songs': [], 'aside': [], 'saved': []}
+        self._unread: OSError | None = None
         try:
-            stored = json.loads(self.path.read_bytes())
+            stored = json.loads(self._read())
             if stored['version'] != VERSION or not isinstance(stored.get('saved', []), list):
                 raise ValueError('not a file of this version')
             self._data.update({key: stored.get(key, []) for key in ('songs', 'aside', 'saved')})
         except FileNotFoundError:
             pass
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        except OSError as error:            # another program holds it: the sets are in there, so it is not written over
+            self._unread = error
+        except (ValueError, KeyError, TypeError, AttributeError):
             self._set_aside()
+
+    def _read(self) -> bytes:
+        for wait in (0.05, 0.15):           # a virus scanner lets go of it in a moment
+            try:
+                return self.path.read_bytes()
+            except FileNotFoundError:
+                raise
+            except OSError:
+                time.sleep(wait)
+        return self.path.read_bytes()
 
     def _set_aside(self):
         try:
@@ -135,7 +149,9 @@ class Store:
         self._data['saved'] = [one for one in self._data['saved'] if not isinstance(one, dict) or one.get('folder') != str(folder)]
 
     def save(self):
-        """Raises OSError when it cannot be written."""
+        """Raises OSError when it cannot be written, or could not be read at the start (its sets would be lost)."""
+        if self._unread is not None:
+            raise self._unread
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix('.tmp')
         temp.write_bytes(json.dumps(self._data, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'surrogatepass'))

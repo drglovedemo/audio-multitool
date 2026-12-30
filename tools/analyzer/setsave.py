@@ -13,6 +13,7 @@ from __future__ import annotations
 import errno
 import html
 import shutil
+import stat
 import threading
 from dataclasses import dataclass, field
 from datetime import date
@@ -134,12 +135,41 @@ def save(items: list[Item], name: str, guard: OutputGuard, *, key_style: str = t
         if not ready:
             raise MultitoolError(texts.SETSAVE_NOTHING.format(reason=failed[0][1] if failed else '').strip())
         folder = guard.new_folder(safety.DJ_SETS, name.strip() or texts.SETSAVE_NAME.format(date=date.today().isoformat()))
-        files = []
-        for item, temp in ready:            # one after another: the order in which they stand in the folder
-            files.append((item.song, guard.finalize(temp, folder, item.name, source=item.song.path, kind=KIND)))
-        _write(guard, work, folder, folder.name + '.m3u8', _playlist(files).encode('utf-8'), playlist.KIND)
-        _write(guard, work, folder, texts.SETSAVE_TRACK_LIST + '.html', track_list(folder.name, files).encode('utf-8'), KIND)
+        files, written = [], []
+        try:
+            for item, temp in ready:        # one after another: the order in which they stand in the folder
+                if cancel is not None:
+                    cancel.check()
+                written.append(guard.finalize(temp, folder, item.name, source=item.song.path, kind=KIND, cancel=cancel))
+                files.append((item.song, written[-1]))
+                temp.unlink(missing_ok=True)        # a drive without hard links holds every song twice until here
+            for data, name_, kind in ((_playlist(files), folder.name + '.m3u8', playlist.KIND),
+                                      (track_list(folder.name, files), texts.SETSAVE_TRACK_LIST + '.html', KIND)):
+                written.append(_write(guard, work, folder, name_, data.encode('utf-8', 'replace'), kind))
+        except BaseException:
+            _take_back(guard, folder, written)      # half a set is no set
+            raise
     return SavedSet(folder, files, notes, failed)
+
+
+def _take_back(guard: OutputGuard, folder: Path, written: list[Path]):
+    """Delete what this save has just put into its own new folder, and the folder. Never a file it did not write."""
+    for path in written:
+        try:
+            guard.delete_own(path)
+        except (OSError, MultitoolError):
+            pass
+    try:
+        folder.rmdir()                      # refuses when anything else is in it
+    except OSError:
+        pass
+
+
+def _own_copy(source: Path, place: Path, guard: OutputGuard, cancel) -> Path:
+    """A copy to work on. A read-only song gives a read-only copy, whose tags could not be written."""
+    temp = guard.copy_in(source, place, cancel)
+    temp.chmod(temp.stat().st_mode | stat.S_IWRITE)
+    return temp
 
 
 def _copy(item: Item, total: int, work: Path, guard: OutputGuard, key_style: str, cancel) -> tuple[Path, str]:
@@ -152,7 +182,7 @@ def _copy(item: Item, total: int, work: Path, guard: OutputGuard, key_style: str
         temp = place / 'song.mp3'
         lost = _to_mp3(source, temp, cancel)
     else:
-        temp = guard.copy_in(source, place, cancel)
+        temp = _own_copy(source, place, guard, cancel)
     result = item.song.result
     changes = {'track': f'{item.number}/{total}'}
     if result.bpm is not None:
@@ -170,7 +200,7 @@ def _copy(item: Item, total: int, work: Path, guard: OutputGuard, key_style: str
         if item.to_mp3:
             raise
         temp.unlink()
-        return guard.copy_in(source, place, cancel), texts.SETSAVE_TAGS_FAILED.format(reason=error)
+        return _own_copy(source, place, guard, cancel), texts.SETSAVE_TAGS_FAILED.format(reason=error)
     if lost:
         note = f'{note} {texts.SETSAVE_LOST.format(names=", ".join(lost))}'
     return temp, note

@@ -116,20 +116,25 @@ def fill_energy(paths: list[Path], *, cancel=None, on_song=lambda done: None) ->
     """The energy of songs that were analyzed before the app knew it; their other results stay, so nothing is analyzed twice.
     Songs that cannot be read are left out."""
     logic.check_ready()
-    store, done = Remembered(), []
+    store, done, new = Remembered(), [], {}
     seen = {path: stamp(path) for path in paths}
 
     def one(_index, path):
         known = store.find(path)
         energy = known.energy if known is not None and known.energy is not None else logic.energy_of(path, cancel=cancel)
         if known is not None and known.energy is None:
-            store.add(replace(known, energy=energy), seen[path])
+            new[path] = energy
         done.append(path)
         on_song(len(done))
         return energy
     try:
         outcomes = parallel.run_all(one, paths, workers=parallel.file_workers(), cancel=cancel)
     finally:
+        store = Remembered()            # read again: an analysis may have ended meanwhile, and its results must stay
+        for path, energy in new.items():
+            known = store.find(path)
+            if known is not None and known.energy is None:
+                store.add(replace(known, energy=energy), seen[path])
         try:
             store.save()
         except OSError:

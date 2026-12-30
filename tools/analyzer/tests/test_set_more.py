@@ -168,3 +168,47 @@ def test_songs_that_are_too_short_or_gone(pair, tmp_path):
         transition.make(one, two)
     with pytest.raises(MultitoolError):
         transition.make(replace(one, path=tmp_path / 'gone.wav'), two)
+
+
+# ----- found by a review before v.8.27.0 -----
+
+def test_a_file_that_is_held_for_a_moment_is_not_a_damaged_one(tmp_path, monkeypatch):
+    path = tmp_path / 'sets.json'
+    store = setstore.Store(path)
+    store.keep([song('a')], [])
+    store.save()
+    before = path.read_bytes()
+
+    def held(self):
+        raise PermissionError(13, 'in use')
+    monkeypatch.setattr(Path, 'read_bytes', held)
+    store = setstore.Store(path)
+    monkeypatch.undo()
+    assert store.current() == ((), ())
+    store.keep([song('b')], [])
+    with pytest.raises(OSError):
+        store.save()                                                    # never over sets that could not be read
+    assert path.read_bytes() == before and not list(tmp_path.glob('dj-sets.broken-*'))
+
+
+def test_a_set_opens_exactly_as_it_was_also_with_songs_placed_by_hand():
+    new = setlist.SetList()
+    new.put([song('a'), song('no beat', bpm=None), song('b')])
+    assert [one.name for one in new.songs] == ['a', 'no beat', 'b'] and not new.aside and new.last_change == 'new'
+
+
+def test_finding_energy_keeps_what_an_analysis_remembered_meanwhile(tmp_path, isolated_settings, synth, monkeypatch):
+    old, new = (synth.write_wav(tmp_path / f'{name}.wav', synth.song('A minor', 120, 6)) for name in ('old', 'new'))
+    store = memory.Remembered()
+    store.add(logic.Result(old, bpm=99.0), memory.stamp(old))
+    store.save()
+
+    def meanwhile(path, cancel=None):
+        store = memory.Remembered()
+        store.add(logic.Result(new, bpm=140.0), memory.stamp(new))
+        store.save()
+        return 5.0
+    monkeypatch.setattr(logic, 'energy_of', meanwhile)
+    assert memory.fill_energy([old]) == {old: 5.0}
+    store = memory.Remembered()
+    assert store.find(new).bpm == 140 and (store.find(old).bpm, store.find(old).energy) == (99, 5)

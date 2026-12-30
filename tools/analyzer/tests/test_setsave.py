@@ -179,3 +179,56 @@ def test_the_track_list(in_language, crate):
     assert '&lt;b&gt;One&lt;/b&gt; &amp; &quot;Two&quot;' in page and '<b>One' not in page and '<title>My &lt;set&gt;</title>' in page
     assert texts.CHANGE_WORDS['good'] in page and logic.short_key('A minor') in page and '0:02' in page
     assert 'http' not in page.replace('<!DOCTYPE html>', '')            # nothing from the internet
+
+
+# ----- found by a review before v.8.27.0 -----
+
+def test_a_drive_that_fills_up_while_the_folder_is_filled_leaves_nothing(guard, crate, monkeypatch):
+    real, count = OutputGuard.finalize, []
+
+    def fills(self, temp, folder, name, **more):
+        count.append(name)
+        if len(count) == 3:
+            raise OSError(errno.ENOSPC, 'full', name)
+        return real(self, temp, folder, name, **more)
+    monkeypatch.setattr(OutputGuard, 'finalize', fills)
+    with pytest.raises(OSError):
+        setsave.save(setsave.plan(crate(*['mp3'] * 4)).items, 'Set', guard)
+    assert list((guard.root / safety.DJ_SETS).iterdir()) == [] and guard.entries() == []
+
+
+def test_cancel_while_the_folder_is_filled_leaves_nothing(guard, crate, monkeypatch):
+    token, real = proc.CancelToken(), OutputGuard.finalize
+    monkeypatch.setattr(OutputGuard, 'finalize', lambda self, *a, **k: (real(self, *a, **k), token.cancel())[0])
+    with pytest.raises(Cancelled):
+        setsave.save(setsave.plan(crate('mp3', 'mp3')).items, 'Set', guard, cancel=token)
+    assert list((guard.root / safety.DJ_SETS).iterdir()) == []
+
+
+def test_somebody_elses_file_in_the_folder_is_not_deleted(guard, crate, monkeypatch):
+    real = setsave._write
+
+    def write(guard_, work, folder, *more):
+        (folder / 'mine.txt').write_text('keep')
+        raise OSError(errno.EACCES, 'no')
+    monkeypatch.setattr(setsave, '_write', write)
+    with pytest.raises(OSError):
+        setsave.save(setsave.plan(crate('mp3')).items, 'Set', guard)
+    assert [path.name for path in (guard.root / safety.DJ_SETS / 'Set').iterdir()] == ['mine.txt'] and real
+
+
+def test_a_read_only_song_is_saved_with_its_tags(guard, crate):
+    songs = crate('mp3')
+    songs[0].path.chmod(0o444)
+    try:
+        saved = setsave.save(setsave.plan(songs).items, 'Set', guard)
+    finally:
+        songs[0].path.chmod(0o644)
+    assert not saved.failed and not saved.notes and tags.read_tags(saved.files[0][1]).fields['bpm'] == '120'
+
+
+def test_a_name_with_a_broken_letter(guard, crate):
+    from dataclasses import replace
+    songs = [replace(crate('mp3')[0], title='odd \ud800 name')]
+    saved = setsave.save(setsave.plan(songs).items, 'Set', guard)
+    assert len(list(saved.folder.iterdir())) == 3

@@ -352,16 +352,18 @@ class SetView(QWidget):
     def save_as(self, name: str, items: list, key_style: str):
         guard = self.ctx.guard()
         self._saved_name = name
-        failed = []
+        failed, made = [], []
 
         def work(job):
             saved = setsave.save(items, name, guard, key_style=key_style, cancel=job.token, progress=lambda done, total, song: job.report(
                 done / total * 100, texts.SAVESET_PROGRESS.format(done=done, total=total, name=song)))
             for line in (*saved.notes, *(f'{song.name}: {why}' for song, why in saved.failed)):
                 job.log(line)
+            made.append(saved)              # (Cancel pressed at the very end: the job says cancelled, the set is there)
             return saved
 
-        def done(saved):
+        def done(_result):
+            saved = made[0] if made else None
             self._set_busy(False)
             if saved is None:
                 self._say(failed[0] if failed else texts.SAVESET_STOPPED, error=bool(failed))
@@ -411,7 +413,7 @@ class SetView(QWidget):
             if not songs or all(one.missing for one in songs):
                 self._say(texts.SAVED_GONE.format(name=name), error=True)
                 return
-            self.set.start(songs, list(range(sum(one.can_be_placed for one in songs))))
+            self.set.put(songs)
             self._saved_name, self.last_saved = name, folder
             self.folder_button.setVisible(True)
             self.refresh(texts.SAVED_OPENED.format(name=name))
