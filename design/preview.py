@@ -61,6 +61,7 @@ def _player(window, music, title, preset, at=71.0, roomy=True, bands=False, fold
     titles = [track.title for track in tab.queue.tracks]
     scenes._play(tab, titles[_index(titles, title)], at=at)
     window.show_tool('player')
+    tab.follower.song_changed()                 # (as when a song really starts: the list goes to it)
 
 
 def player(window, music, temp):

@@ -24,6 +24,7 @@ from core.stepper import Stepper
 from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, button, file_manager_name, label,
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
+from .visualizer_settings import VisualizerSettings
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
 from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
@@ -122,7 +123,8 @@ class SettingsPage(QWidget):
                                                   texts.GROUP_ADVANCED))
         for row, words in ((self.language_row, 'language'), (self.updates_box, 'updates'), (self.skin_row, 'skin'),
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
-                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'), (self.visualizer_row, 'visualizer')):
+                           (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'),
+                           *zip(self.visualizer.rows, ('visualizer', 'visualizer_colour', 'visualizer_size', 'visualizer_speed'))):
             overview.also_found_by(row, texts.FIND_WORDS[words])
         for control, words in ((self.cover_place, 'cover_place'), (self.folder_rows, 'folder_rows'), (self.reopen_list, 'reopen_list'),
                                (self.media_keys, 'media_keys'), (self.status_bar, 'status_bar'), (self.animations, 'animations'),
@@ -235,11 +237,10 @@ class SettingsPage(QWidget):
         for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
             chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
         group.add(SettingRow(texts.FOLDER_ROWS, '', self.folder_rows, buddy=self.folder_rows))
-        # The bars beside the cover (v.8.35.0, tools/player/visualizer.py; on unless switched off)
-        self.visualizer = Switch(checked=ctx.settings.section('player').get('visualizer') is not False)
-        self.visualizer.setAccessibleName(texts.VISUALIZER)
-        self.visualizer.toggled.connect(lambda on: self.ctx.settings.update_section('player', visualizer=on))
-        self.visualizer_row = group.add(SettingRow(texts.VISUALIZER, texts.VISUALIZER_NOTE, self.visualizer))
+        # The bars beside the cover (v.8.35.0): their shape, color, size and movement, with a preview (v.8.37.0)
+        self.visualizer = VisualizerSettings(ctx.settings)
+        for row in self.visualizer.rows:
+            group.add(row)
         # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
         self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
         self.reopen_list.setAccessibleName(texts.REOPEN_LIST)

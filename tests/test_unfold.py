@@ -74,7 +74,8 @@ def test_nothing_jumps_while_it_opens_or_closes(qtbot, window, moving, what):
         page = window.tool_widgets['player']
         window.show_tool('player')
         toggle, inside, held = page.eq_panel.toggle_sliders, page.eq_panel.bands_fold, (page.eq_panel, 'reveal')
-    else:
+    else:                                       # (the Player's cover may change its place at the end: test_cover_size.py)
+        window.show_tool('downloader')
         page, toggle, inside, held = window, window.toggle_drawer, window.drawer, (window, 'drawer')
     qtbot.wait(300)
     for _way in range(2):
@@ -235,3 +236,23 @@ def test_the_arrow_lights_up_under_the_mouse_and_turns(qtbot, tree):
     assert tree.arrow_hover(index) == 0 and picture() == quiet
     group.setExpanded(True)
     assert picture() != quiet
+
+
+def test_the_players_cover_holds_still_while_activity_slides(qtbot, window, moving):
+    """v.8.37.0: it got smaller for two pictures and went to the left half-way; now it changes once, when Activity stands."""
+    window.show_tool('player')
+    qtbot.wait(300)
+    player = window.tool_widgets['player']
+    for _way in range(2):
+        before = player.cover.width(), player.cover_size.place
+        window.toggle_drawer()
+        animation, seen = motion.running(window, 'drawer'), []
+        animation.pause()                       # (its own clock would end it on a busy computer)
+        for moment in range(0, animation.duration(), 20):
+            animation.setCurrentTime(moment)
+            QApplication.processEvents()
+            seen.append((player.cover.width(), player.cover_size.place))
+        assert set(seen) == {before}, (before, seen)
+        animation.resume()
+        animation.setCurrentTime(animation.duration())
+        qtbot.waitUntil(lambda: motion.running(window, 'drawer') is None and not motion._blends, timeout=3000)

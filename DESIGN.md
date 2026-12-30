@@ -69,13 +69,15 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   (pixel letters never), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
 - **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
   cover's height and 55 % opaque in the colour for what plays, the last 12 % and 5 %. Both sides alike. Still: a 2 px line. Never behind words or
-  buttons, and quieter than the title and the Play key.
+  buttons, and quieter than the title and the Play key. Other looks by choice (v.8.37.0, `core/visuals.py`): wave or dots, thin or thick; with the person's
+  or the cover's colours it is stronger (85-95 %), and a gradient keeps 45 % at the end, so its last colour is seen.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
   menu items); 1 px lines; no focus outline on anything (v.8.35.3). Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
   `LINE`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
+- **Tooltips** (v.8.37.0): words 5 px from the top and 7 px from the side. Qt adds the padding twice: set `TIP_PAD_*`, then measure.
 - **Words** (v.8.36.0): a setting says what it does in its title; a line under it only for what the title cannot say (the person's own files, a
   condition, where to find it). A tooltip or hint is one short line, never the button's name again. A question says what happens to the files,
   then asks. What only helps the search in Settings goes into `FIND_WORDS` (`app/texts.py`), not on the page.

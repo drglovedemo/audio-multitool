@@ -27,6 +27,7 @@ KEY_GAP = 6                 # px between the transport keys
 ROW_GAP = 12                # px between the page's rows
 COVER_GAP = 16              # px between the cover and what is beside it
 ICON = 18                   # px: the transport icons
+INLINE_PAD = 8              # px: left and right in it
 INLINE_HEIGHT = 20          # px: a small button in the status line (Undo): its words' 18 px and the outline
 
 
@@ -42,7 +43,7 @@ def page_sheet() -> str:
 QPushButton[transport="true"] {{ padding: {TRANSPORT_PAD}px 0px; }}
 QPushButton[transport="true"][on="true"] {{ background: {on}; border: {LINE}px solid {on}; }}
 QPushButton[transport="true"][on="true"]:hover {{ background: {mix(on, P['teal'], 0.12)}; }}
-QPushButton[inline="true"] {{ padding: 0px {TIP_PAD_H}px; color: {P['text']}; font-weight: 600; }}
+QPushButton[inline="true"] {{ padding: 0px {INLINE_PAD}px; color: {P['text']}; font-weight: 600; }}
 QFrame#SearchBar {{ background: {P['panel']}; border: {LINE}px solid {P['border']}; padding: {LINE}px;
     border-radius: {SEARCH_HEIGHT // 2}px; }}
 QFrame#SearchBar:hover {{ border-color: {P['line_strong']}; }}

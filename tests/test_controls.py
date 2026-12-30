@@ -358,6 +358,25 @@ def test_tooltips_have_really_round_corners(qtbot, app_style):
     QToolTip.hideText()
 
 
+def test_a_tooltip_is_hardly_larger_than_its_words(qtbot, app_style):
+    """v.8.37.0 (owner's request): Qt counts the padding twice, so 5 and 8 px had become 16 and 20."""
+    from PySide6.QtWidgets import QToolTip, QWidget
+    from shiboken6 import isValid
+    from tools.player import look
+    for own in ('', look.display_sheet()):              # the Player's seek bar has a sheet of its own
+        holder = QWidget()
+        qtbot.addWidget(holder)
+        holder.setStyleSheet(own)
+        holder.show()
+        qtbot.waitExposed(holder)
+        QToolTip.showText(holder.mapToGlobal(QPoint(5, 5)), '0:09', holder)
+        [tip] = [w for w in QApplication.topLevelWidgets() if w.inherits('QTipLabel') and w.isVisible()]
+        words = tip.fontMetrics()
+        assert tip.width() - words.horizontalAdvance('0:09') <= 20 and tip.height() - words.height() <= 12
+        QToolTip.hideText()
+        qtbot.waitUntil(lambda tip=tip: not isValid(tip) or not tip.isVisible(), timeout=3000)
+
+
 def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_style, monkeypatch):
     """v.8.2.0: the outline brightens (and dims again) in two in-between steps over 100 ms, sampled at each step and at
     the end; at once without motion."""
@@ -430,6 +449,7 @@ def test_buttons_keep_rounded_corners_except_where_they_join():
 def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monkeypatch):
     from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QToolButton
     from app.window import MainWindow
+    from app.visualizer_settings import Swatch
     from core.picturecard import PictureCard          # (the skins and the button layouts: they fade themselves)
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
     win = MainWindow()
@@ -444,7 +464,7 @@ def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monke
     assert missing == []
     assert any(isinstance(b, QToolButton) for b in buttons)            # the sidebar's ▾ is among them
     kinds = {b.metaObject().className() for b in buttons
-             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, QCheckBox))}
+             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, Swatch, QCheckBox))}
     assert kinds <= {'QTableCornerButton'}, kinds        # a new kind of button needs its own fade (Qt's table corner is
                                                          # the headers' empty corner, not a button anyone sees)
 

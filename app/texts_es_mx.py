@@ -63,6 +63,7 @@ FIND_WORDS = {
     'output': 'guardar ubicación directorio ruta destino dónde', 'sign_in': 'cookies iniciar sesión cuenta contraseña youtube premium yt-dlp edad',
     'tray': 'segundo plano minimizar salir ocultar', 'open_with': 'aplicación predeterminada doble clic asociar explorador finder',
     'programs': 'instalar actualizar descargar ruta', 'visualizer': 'visualizador ecualizador espectro ondas animación barras',
+    'visualizer_colour': 'degradado portada carátula', 'visualizer_size': 'delgado grueso ancho', 'visualizer_speed': 'velocidad tranquilo suave',
     'cover_place': 'carátula imagen centro lado izquierda derecha posición', 'folder_rows': 'portada tamaño grandes chicas compactas amplias carpetas',
     'reopen_list': 'recordar canciones continuar cola inicio', 'media_keys': 'reproducir pausa siguiente anterior atajos',
     'status_bar': 'mensajes actividad', 'animations': 'movimiento efectos',
@@ -136,8 +137,8 @@ AUTOMATIC = 'Automático ({count})'
 STATUS_BAR = 'Barra de estado abajo'
 SKIN = 'Tema'
 GROUP_LAYOUT = 'Distribución de los botones'
-LAYOUT_PAGES = {'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
-                'analyzer': 'BPM y tonalidad', 'player': 'Reproductor'}
+LAYOUT_PAGES = {'player': 'Reproductor', 'downloader': 'Descargar', 'library': 'Biblioteca y etiquetas', 'converter': 'Convertir',
+                'analyzer': 'BPM y tonalidad'}
 LAYOUT_ALL_SAME = 'La misma en todas las páginas'
 LAYOUT_ALL_DIFFERENT = 'Distinta en algunas páginas'
 LAYOUT_ALL_WITHOUT = '{pages} conserva la Clásica: tiene demasiados botones para una barra.'
@@ -167,6 +168,15 @@ REDUCED_MOTION = 'Tu computadora pide menos movimiento, así que nada se mueve.'
 BRING_FORWARD = 'Traer la ventana al frente cuando abro una canción'
 VISUALIZER = 'Visualizador junto a la portada'
 VISUALIZER_NOTE = 'Necesita “Animaciones”.'
+VISUALIZER_CHOICES = {'off': 'Apagado', 'bars': 'Barras', 'wave': 'Onda', 'dots': 'Puntos'}
+VISUALIZER_COLOUR = 'Color del visualizador'
+VISUALIZER_COLOURS = {'skin': 'Color del tema', 'cover': 'Colores de la portada', 'one': 'Un color', 'two': 'Degradado de dos colores'}
+VISUALIZER_PICK = ('Elegir un color', 'Elegir el color exterior')
+VISUALIZER_SIZE = 'Tamaño del visualizador'
+VISUALIZER_SIZES = {'thin': 'Delgado', 'normal': 'Mediano', 'thick': 'Grueso'}
+VISUALIZER_SPEED = 'Movimiento del visualizador'
+VISUALIZER_SPEEDS = {'calm': 'Tranquilo', 'normal': 'Medio', 'lively': 'Animado'}
+VISUALIZER_PREVIEW = 'Vista previa del visualizador'
 REOPEN_LIST = 'Volver a abrir la última lista del Reproductor al iniciar la app'
 MEDIA_KEYS = 'Usar las teclas multimedia del teclado para el Reproductor'
 TRAY = 'Seguir en la bandeja cuando cierro la ventana'

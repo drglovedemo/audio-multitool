@@ -54,6 +54,7 @@ audio-multitool/
 │   ├── lostsongs.py         After a crash: names a song left without a file in its place, and where both versions are
 │   ├── settings_page.py     Settings page: every setting's row and what it does, a method per section
 │   ├── settings_overview.py Its overview (sections and how things stand in them), opening a section, the search (v.8.29.0)
+│   ├── visualizer_settings.py  The visualizer's rows in Settings → Player, with the moving preview (v.8.37.0)
 │   ├── layout_rows.py       Settings → Look → Button layout: a card per layout for all pages, folded under them a row per page
 │   ├── layoutcards.py       The pictures of the layouts (also of the Player's and Download's own), the cards (setup too)
 │   ├── selftest.py          Runs pytest in a subprocess for Settings → Advanced → Run tests
@@ -110,6 +111,8 @@ audio-multitool/
 │   ├── theme.py             Palette ("Hi-fi silver"), style sheet, app icon, .ico/.icns writers
 │   ├── fonts.py             Loads the app's own fonts from assets/fonts (before the style sheet)
 │   ├── icons.py, lucide.py  Every icon: Lucide SVGs (lucide.py, generated) drawn in one colour (icons.py)
+│   ├── visuals.py           The visualizer's looks: what was chosen, its colours, the drawing (v.8.37.0)
+│   ├── covercolours.py      Up to three colours of a cover that can be seen on the page (v.8.37.0)
 │   ├── style.py             AppStyle (Fusion + painted check boxes with a check mark, rounded drop-down lists,
 │   │                        menus and tooltips, their opening animation, the hover fade of buttons and of text,
 │   │                        drop-down and number boxes)
@@ -152,7 +155,7 @@ audio-multitool/
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), fileinfo.py (File info),
 │                            dragging.py, find.py,
 │                            listhead.py (search, "Next: …", times), follow.py (the list follows the playing song),
-│                            rowlook.py (tint, row height), rowsize.py (the size grip in the list's header), visualizer.py + soundtap.py (the bars beside the cover and the sound they see), rowbuttons.py (Play next and Remove under the mouse),
+│                            rowlook.py (tint, row height), rowsize.py (the size grip in the list's header), visualizer.py + soundtap.py (the bars beside the cover and the sound they see; drawn by core/visuals.py), rowbuttons.py (Play next and Remove under the mouse),
 │                            remember.py + reopen.py (the last list at the next start), mediakeys.py (Windows), sleep.py; tests/ has a fake sound card
 │                            and decoder
 │

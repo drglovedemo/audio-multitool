@@ -15,8 +15,8 @@ def _window(qtbot, **kw):
 
 def test_only_the_first_page_is_built_and_the_rest_follow(qtbot):
     window = _window(qtbot)
-    assert sorted(window.tool_widgets) == ['downloader']
-    assert window.tabs.currentWidget() is window.tool_widgets['downloader']
+    assert sorted(window.tool_widgets) == ['player']
+    assert window.tabs.currentWidget() is window.tool_widgets['player']
     assert window.tabs.count() == len(ALL) + 1             # every sidebar button is there already
     window.build_rest()
     qtbot.waitUntil(lambda: sorted(window.tool_widgets) == ALL, timeout=5000)

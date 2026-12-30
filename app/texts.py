@@ -68,6 +68,7 @@ FIND_WORDS = {
     'output': 'save location directory path destination where', 'sign_in': 'cookies login account password youtube premium yt-dlp age',
     'tray': 'background minimize quit exit hide', 'open_with': 'default app player double-click associate explorer finder',
     'programs': 'install update download path', 'visualizer': 'visualizer equalizer spectrum waves animation bars',
+    'visualizer_colour': 'colour gradient cover artwork', 'visualizer_size': 'thin thick width', 'visualizer_speed': 'speed calm lively smooth',
     'cover_place': 'artwork picture middle side left right position', 'folder_rows': 'cover size bigger smaller compact roomy folders',
     'reopen_list': 'remember songs resume queue startup', 'media_keys': 'play pause next previous shortcuts',
     'status_bar': 'messages activity bottom', 'animations': 'motion movement effects',
@@ -142,8 +143,7 @@ AUTOMATIC = 'Automatic ({count})'
 STATUS_BAR = 'Status bar at the bottom'
 SKIN = 'Skin'
 GROUP_LAYOUT = 'Button layout'
-LAYOUT_PAGES = {'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key',
-                'player': 'Player'}
+LAYOUT_PAGES = {'player': 'Player', 'downloader': 'Download', 'library': 'Library & Tags', 'converter': 'Convert', 'analyzer': 'BPM & Key'}
 LAYOUT_ALL_SAME = 'The same on every page'
 LAYOUT_ALL_DIFFERENT = 'Different on some pages'
 LAYOUT_ALL_WITHOUT = '{pages} keeps Classic: too many buttons for one bar.'
@@ -173,6 +173,15 @@ REDUCED_MOTION = 'Your computer asks for less motion, so nothing moves.'
 BRING_FORWARD = 'Bring the window to the front when I open a song'
 VISUALIZER = 'Visualizer beside the cover'
 VISUALIZER_NOTE = 'Needs “Animations”.'
+VISUALIZER_CHOICES = {'off': 'Off', 'bars': 'Bars', 'wave': 'Wave', 'dots': 'Dots'}
+VISUALIZER_COLOUR = 'Visualizer color'
+VISUALIZER_COLOURS = {'skin': 'Skin color', 'cover': 'Cover colors', 'one': 'One color', 'two': 'Two-color gradient'}
+VISUALIZER_PICK = ('Pick a color', 'Pick the outer color')
+VISUALIZER_SIZE = 'Visualizer size'
+VISUALIZER_SIZES = {'thin': 'Thin', 'normal': 'Normal', 'thick': 'Thick'}
+VISUALIZER_SPEED = 'Visualizer movement'
+VISUALIZER_SPEEDS = {'calm': 'Calm', 'normal': 'Normal', 'lively': 'Lively'}
+VISUALIZER_PREVIEW = 'Preview of the visualizer'
 REOPEN_LIST = 'Reopen the Player’s last list when the app starts'
 MEDIA_KEYS = 'Use the keyboard’s media keys for the Player'
 TRAY = 'Keep running in the tray when I close the window'
