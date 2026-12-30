@@ -323,18 +323,6 @@ def setup_language(window, temp):
     return setup
 
 
-def setup_look(window, temp):
-    """The setup window's skin step."""
-    _reset(window)
-    setup = _setup(window, {})
-    setup.begin(True)
-    setup.show()
-    setup.choose_language()
-    _settle()
-    _setup_done(window)
-    return setup
-
-
 def setup_options(window, temp):
     """The setup window's options step, as on a first start (nothing on this computer is read or changed)."""
     from app import startmenu
@@ -516,7 +504,6 @@ SCENES = {
     'app-popup': popup,
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
-    'app-setup-look': setup_look,
     'app-setup-options': setup_options,
     'app-setup-look': setup_look,
     'app-setup-layout': setup_layout,

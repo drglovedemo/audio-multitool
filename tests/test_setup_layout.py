@@ -2,6 +2,7 @@
 import pytest
 
 from app.setup import texts
+from core import theme
 from core.settings import ALL_LAYOUTS, BUTTON_LAYOUT, BUTTON_LAYOUTS, LAYOUT_CLASSIC, LAYOUT_MINIMAL, LAYOUT_SIDE
 
 pytestmark = pytest.mark.gui
@@ -16,7 +17,8 @@ def page(qtbot, isolated_settings):
     from core.toolkit import Context
     made = SettingsPage(Context(isolated_settings, JobManager(), Bus(), lambda line: None, current_guard))
     qtbot.addWidget(made)
-    return made
+    yield made
+    theme.plain()       # the other tests run without the app's style sheet (left on, Qt crashes in a later one)
 
 
 def layout_step(page):

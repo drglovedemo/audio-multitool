@@ -89,6 +89,7 @@ def test_no_moment_is_emptier_than_both_pages(window, skin, mode):
 
 def test_quick_switching_goes_on_from_what_is_seen(window):
     theme.apply('dark')
+    window.settings_page.check_programs = lambda: None  # its answer came in between now and then, and changed the page
     looks = {}                                          # (twice: Settings loads the letters of every skin)
     for name in pages(window) * 2:
         window.show_tool(name)
