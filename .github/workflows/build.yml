@@ -4,7 +4,7 @@ name: Build apps
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
