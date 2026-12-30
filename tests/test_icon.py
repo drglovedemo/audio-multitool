@@ -1,6 +1,7 @@
 """The app icon (v.8.11.1): a white waveform and a grey dot on black; three bars and no dot when small."""
 import struct
 import sys
+from pathlib import Path
 
 import pytest
 from PySide6.QtGui import QColor
@@ -72,15 +73,54 @@ def test_ico_file_holds_every_size(qapp, tmp_path):
     assert data[data.rindex(b'\x89PNG'):][:4] == b'\x89PNG'           # the 256 px size is stored as PNG
 
 
-@pytest.mark.skipif(sys.platform != 'darwin', reason='needs the Mac program iconutil')
-def test_icns_file_is_written(qapp, tmp_path):
-    path = tmp_path / 'app.icns'
-    assert theme.save_icns(path)
-    assert path.stat().st_size > 1000 and path.read_bytes()[:4] == b'icns'
+def test_the_mac_icon_in_git_is_the_design_and_complete():
+    """v.8.32.0: the design (Icon Composer) and what Apple's tools made of it stand beside each other."""
+    import json
+    from packager import mac_icon
+    for name, text in mac_icon.files().items():
+        assert (mac_icon.SOURCE / name).read_bytes() == text.encode(), f'{name}: run packager/mac_icon.py and compile again'
+    document = json.loads(mac_icon.files()['icon.json'])
+    looks = {one.get('appearance') for group in document['groups'] for one in group['layers'][0]['fill-specializations']}
+    assert looks == {None, 'dark', 'tinted'} and [group['layers'][0]['name'] for group in document['groups']] == ['dot', 'bars']
+    assert (mac_icon.FOLDER / 'Assets.car').read_bytes()[:8] == b'BOMStore'
+    icns, at, kinds = (mac_icon.FOLDER / 'AppIcon.icns').read_bytes(), 8, set()
+    assert icns[:4] == b'icns' and struct.unpack('>I', icns[4:8])[0] == len(icns)
+    while at < len(icns):
+        kinds.add(icns[at:at + 4])
+        at += struct.unpack('>I', icns[at + 4:at + 8])[0]
+    assert {b'ic09', b'ic10'} <= kinds                                  # 512 and 1024 px, for large previews
+
+
+def test_git_does_not_leave_the_mac_icon_out():
+    """The rule against .icns files in .gitignore did once, before v.8.32.0 went out: the Mac build had no icon."""
+    import subprocess
+    from packager import mac_icon
+    for name in ('Assets.car', 'AppIcon.icns', 'AppIcon.icon/icon.json'):
+        ignored = subprocess.run(['git', 'check-ignore', '-q', str(mac_icon.FOLDER / name)], cwd=mac_icon.FOLDER)
+        assert ignored.returncode == 1, name
+
+
+def test_the_packaged_mac_app_gets_both_icons():
+    from packager import recipe
+    assert recipe.info_plist()['CFBundleIconName'] == 'AppIcon'
+    assert [(Path(source).name, folder) for source, folder in recipe.mac_icon_datas(True)] == [('Assets.car', '.')]
+    assert recipe.mac_icon_datas(False) == []
+    spec = (recipe.ROOT / 'packager' / 'audio_multitool.spec').read_text('utf-8')
+    assert spec.count("recipe.MAC_ICON / 'AppIcon.icns'") == 2 and 'recipe.mac_icon_datas()' in spec
+
+
+def test_a_packaged_mac_app_leaves_the_dock_icon_alone(qapp, monkeypatch):
+    monkeypatch.setattr(theme.system, 'IS_MAC', True)
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
+    assert theme.window_icon() is None
+    monkeypatch.setattr(sys, 'frozen', False, raising=False)
+    assert theme.window_icon() is theme._mac_icon()                     # from the project folder: else Python's would show
+    monkeypatch.setattr(theme.system, 'IS_MAC', False)
+    assert theme.window_icon() is theme.app_icon()
 
 
 def test_the_mac_icon_leaves_an_empty_margin_so_it_does_not_look_too_big(qapp):
-    """macOS draws icons about 80 % of the canvas; the Mac Dock and .icns use ``theme.MAC_ICON_MARGIN``."""
+    """macOS draws icons about 80 % of the canvas; the logo inside the Mac app uses ``theme.MAC_ICON_MARGIN``."""
     plain, mac = theme._draw_icon(128), theme._draw_icon(128, theme.MAC_ICON_MARGIN)
     edge = round(128 * theme.MAC_ICON_MARGIN)
     assert plain.pixelColor(64, 1).alpha() == 255                       # the normal icon touches the top edge

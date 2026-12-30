@@ -1,0 +1,33 @@
+# Makes the Mac app's icon from its design (packager/mac_icon.py) with Apple's tools, and pictures of every look. Only on request:
+# download the artifact, look at the pictures, commit Assets.car and AppIcon.icns.
+name: Mac icon
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  icon:
+    name: Mac icon
+    runs-on: getmac
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile
+        run: python3 packager/mac_icon.py --compile
+      - name: Pictures of every look
+        run: |
+          tool="$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool"; mkdir -p looks
+          for look in Default Dark ClearLight ClearDark TintedLight TintedDark; do for size in 16 32 64 128 256 512 1024; do
+            "$tool" assets/mac-icon/AppIcon.icon --export-image --output-file "looks/$look-$size.png" --platform macOS --rendition $look --width $size --height $size --scale 1 > /dev/null
+          done; done
+          iconutil -c iconset assets/mac-icon/AppIcon.icns -o looks/older.iconset; ls -l looks/older.iconset assets/mac-icon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-icon
+          path: |
+            assets/mac-icon
+            looks
+          retention-days: 7

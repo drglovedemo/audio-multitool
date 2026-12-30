@@ -21,15 +21,15 @@ from packager import check, recipe  # noqa: E402
 IS_MAC = sys.platform == 'darwin'
 
 
-def make_icons() -> Path:
-    """The app icon, drawn by the app's own code (core/theme.py), as .ico (Windows) or .icns (Mac)."""
+def make_icon() -> Path:
+    """The Windows app's icon, drawn by the app's own code (core/theme.py). The Mac's is ready made (packager/mac_icon.py)."""
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     from PySide6.QtGui import QGuiApplication
-    from core.theme import save_icns, save_ico
+    from core.theme import save_ico
     _app = QGuiApplication.instance() or QGuiApplication(['build'])
     recipe.ICONS.mkdir(parents=True, exist_ok=True)
-    path = recipe.ICONS / ('app.icns' if IS_MAC else 'app.ico')
-    if not (save_icns if IS_MAC else save_ico)(path):
+    path = recipe.ICONS / 'app.ico'
+    if not save_ico(path):
         raise SystemExit(f'Could not make the icon {path}')
     return path
 
@@ -42,14 +42,17 @@ def run(args: list[str]) -> None:
 def main() -> int:
     sys.path.insert(0, str(recipe.ROOT))
     print(f'Building {recipe.NAME} {recipe.version()} with Python {sys.version.split()[0]}', flush=True)
-    make_icons()
     if not IS_MAC:
+        make_icon()
         (recipe.BUILD / 'version.txt').write_bytes(recipe.windows_version_text().encode())
     run([sys.executable, '-m', 'PyInstaller', str(recipe.ROOT / 'packager' / 'audio_multitool.spec'), '--noconfirm',
          '--clean', '--distpath', str(recipe.DIST), '--workpath', str(recipe.BUILD / 'pyinstaller')])
     if IS_MAC:
         app = recipe.DIST / f'{recipe.NAME}.app'
         run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(app)])   # ad-hoc signature is whole
+        if missing := [name for name in ('Assets.car', 'AppIcon.icns') if not (app / 'Contents' / 'Resources' / name).is_file()]:
+            print('The app has no ' + ' and '.join(missing) + ': its icon would be missing.')
+            return 1
         archive = recipe.mac_archive()
         archive.unlink(missing_ok=True)
         run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)])

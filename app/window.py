@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QGraphicsOpac
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 import core
-from core import applog, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme, unfold
+from core import applog, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, system, theme, unfold
 from core.bus import Bus
 from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
@@ -389,7 +389,8 @@ class MainWindow(QMainWindow):
         screenshots) every page is built at once."""
         super().__init__()
         self.setWindowTitle(f'Audio Multitool {core.shown_version()}')
-        theme.bind(self, lambda: self.setWindowIcon(app_icon()))       # in the skin's colours
+        if not system.IS_MAC:           # (there it is the app's: core.theme.window_icon)
+            theme.bind(self, lambda: self.setWindowIcon(app_icon()))   # in the skin's colours
         self.setMinimumSize(*MINIMUM_SIZE)
         self.resize(*default_size())
         self.setAcceptDrops(True)

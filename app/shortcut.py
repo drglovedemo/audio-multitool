@@ -75,6 +75,7 @@ def create(folder: Path) -> Path:
 # ---------- Mac ----------
 
 BUNDLE_ID = 'local.audio-multitool'
+MAC_ICON = ROOT / 'assets' / 'mac-icon'        # ready made (packager/mac_icon.py)
 LOG_FILE = Path.home() / 'Library' / 'Logs' / 'Audio Multitool.log'
 
 
@@ -90,23 +91,21 @@ def launcher_script(python: str) -> str:
 
 def create_mac(folder: Path) -> Path:
     from .fileassoc import document_types
-    from PySide6.QtGui import QGuiApplication
-    from core.theme import save_icns
-    _app = QGuiApplication.instance() or QGuiApplication(['shortcut'])
     bundle = folder / 'Audio Multitool.app'
     if bundle.exists():
         shutil.rmtree(bundle)
     macos, resources = bundle / 'Contents' / 'MacOS', bundle / 'Contents' / 'Resources'
     macos.mkdir(parents=True)
     resources.mkdir()
-    if not save_icns(resources / 'AppIcon.icns'):
-        raise RuntimeError('Could not make the app icon (the macOS program "iconutil" failed).')
+    for name in ('AppIcon.icns', 'Assets.car'):         # for older macOS, and the layered one for macOS 26 and newer
+        shutil.copyfile(MAC_ICON / name, resources / name)
     launcher = macos / 'AudioMultitool'
     launcher.write_bytes(launcher_script(sys.executable).encode())
     launcher.chmod(0o755)
     plist = {'CFBundleName': 'Audio Multitool', 'CFBundleDisplayName': 'Audio Multitool',
              'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'AudioMultitool',
-             'CFBundleIconFile': 'AppIcon', 'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1',
+             'CFBundleIconFile': 'AppIcon', 'CFBundleIconName': 'AppIcon',
+             'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1',
              'NSHighResolutionCapable': True,
              # V5.1: offered in Finder's "Open with" for audio files (Viewer, rank Alternate: never takes a default)
              'CFBundleDocumentTypes': document_types()}

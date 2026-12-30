@@ -53,3 +53,5 @@ cloud-setup-script.sh
 
 # Local work copies
 .claude/worktrees/
+# the Mac app's icon, ready made (packager/mac_icon.py)
+!assets/mac-icon/AppIcon.icns

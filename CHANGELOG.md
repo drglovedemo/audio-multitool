@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.32.0 — 30 December 2026
+
+- **Mac: a new icon that belongs in the Dock.** It is made of layers, so macOS gives it its own glass, edge light and depth, and it follows your
+  icon style: light, dark, clear or tinted. The sound bars and the dot stay. While the app runs the Dock keeps this icon; it no longer
+  changes with the skin (the logo inside the app still does). Windows looks as before.
+
 ## v.8.31.0 — 30 December 2026
 
 - **A folder you open near the bottom of the Player's list moves up so you see its songs,** in the same movement as it opens and only as far as
