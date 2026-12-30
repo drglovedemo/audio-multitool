@@ -14,6 +14,7 @@ from core.jobs import JobManager
 from core.safety import current_guard
 from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
+from core.widgets import shortcut_text
 from tools.library import logic, texts, ui
 
 
@@ -225,7 +226,7 @@ def test_the_main_button_can_save_into_the_originals(in_language, qtbot, tab, so
     tab.ctx.settings.set(SAVE_TO_ORIGINALS, True)
     assert tab.save_all_button.text() == texts.SAVE_ALL_ORIGINALS
     assert tab.save_selected_button.text() == texts.SAVE_SELECTED_TAGGED        # the one that still makes copies says so
-    assert texts.SAVE_ALL_ORIGINALS_TIP in tab.save_all_button.toolTip() and 'Ctrl+S' in tab.save_all_button.toolTip()
+    assert texts.SAVE_ALL_ORIGINALS_TIP in tab.save_all_button.toolTip() and shortcut_text('Ctrl+S') in tab.save_all_button.toolTip()
     edit(tab, 'Mine')
     tab.view.clearSelection()                                                   # all of them, selected or not
     tab.save_all_button.click()
