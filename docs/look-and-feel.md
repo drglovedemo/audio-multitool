@@ -82,7 +82,7 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
 - Every colour is in `PALETTE` (`core/theme.py`); one style sheet (`theme.QSS`); widgets styled by **role
   properties** (`label(..., 'dim')`, `button(..., role='ghost', icon='add_file')`). Three button kinds: main
   (`primary`, black), normal (panel), quiet (`ghost`, `icon`); disabled = flat grey, never dashed. Controls 28 px,
-  radius 4 px (2 px small parts), 1 px lines, 2 px teal focus ring; no shadows, gradients or glow.
+  radius 4 px (2 px small parts), 1 px lines, no focus outline (v.8.35.3); no shadows, gradients or glow.
 - **Fonts** ship with the app (`assets/fonts`, loaded by `core/fonts.py` before the style sheet): Schibsted Grotesk,
   Doto (display strips only), Red Hat Mono (times). Letters they lack (Japanese, Chinese, Korean, Arabic, Hebrew, Thai,
   Greek, Cyrillic, emoji) come from the system fonts listed in `core/fonts.py` `FALLBACKS` (v.8.10.0): name a font through

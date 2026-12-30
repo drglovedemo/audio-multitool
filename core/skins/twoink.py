@@ -67,8 +67,6 @@ QFrame#Sidebar {{ background: transparent; border: none; border-right: 2px solid
     background-position: bottom left; }}
 QFrame#NavMarker {{ border: none; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {p['nav_ink']}; }}
-QPushButton[nav="true"]:focus, QToolButton[navmenu="true"]:focus {{ border-color: {p['text']}; }}
-QPushButton[nav="true"]:checked:focus {{ border-color: {p['nav_ink']}; }}
 QLabel[role="version"] {{ color: {p['nav_text']}; }}
 QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QLabel[role="title"] {{ font-size: 22pt; font-weight: 800; color: {'#ff6cc0' if dark else '#c4006f'}; }}
@@ -93,7 +91,7 @@ QSlider::sub-page:horizontal {{ background: {p['primary']}; height: 4px; }}
 QSlider::handle:horizontal {{ background: {p['primary']}; border: 1px solid {p['text']}; width: 14px; height: 14px;
     margin: -6px 0; border-radius: 8px; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover,
-QFrame#BottomBar QPushButton:pressed, QFrame#BottomBar QPushButton:focus {{ font-size: 10pt; }}
+QFrame#BottomBar QPushButton:pressed {{ font-size: 10pt; }}
 """
 
 

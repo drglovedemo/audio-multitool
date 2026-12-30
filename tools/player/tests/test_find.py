@@ -127,7 +127,7 @@ def test_the_keys(qtbot, tab):    # noqa: F811
     qtbot.waitUntil(tab.isActiveWindow, timeout=5000)
     qtbot.keyClick(tab, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     box = tab.finder.box
-    assert box.hasFocus() and not tab.big_view and tab.finder.isVisible() and tab.finder.property('typing')
+    assert box.hasFocus() and not tab.big_view and tab.finder.isVisible()
     qtbot.keyClicks(box, 'mp3 6')
     assert shown(tab) == '6' and tab.log == []                  # the space was typed, it did not play
     qtbot.keyClick(box, Qt.Key.Key_Return)
@@ -136,7 +136,6 @@ def test_the_keys(qtbot, tab):    # noqa: F811
     assert tab.table.hasFocus() and selected(tab) == '6'
     qtbot.keyClick(tab.table, Qt.Key.Key_Escape)
     assert box.text() == '' and tab.table.hasFocus() and shown(tab) == '123x4567' and selected(tab) == '6'
-    assert not tab.finder.property('typing')
     qtbot.keyClick(tab, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
     qtbot.keyClicks(box, '6')
     qtbot.keyClick(box, Qt.Key.Key_Escape)

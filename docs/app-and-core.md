@@ -164,7 +164,7 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
     the window's `QShortcut`s, grouped by the page each sits on, then Activity and the windows a tool offers with
     `shortcut_windows()` (the Player's mini player, built for it but not shown). Keys in the computer's own spelling.
   - **Keyboard focus (V4.0):** the window gives itself the opening focus (`setFocus` at the end of `__init__`), otherwise Qt
-    hands it to the first button it finds (Activity) and its focus ring would show before anyone used the keyboard.
+    hands it to the first button it finds (Activity).
     `toggle_drawer` moves the focus into Activity and back **only for keyboard users** (the window has
     `WA_KeyboardFocusChange`, which Qt sets for Tab focus, or a screen reader is active, `QAccessible.isActive()`), so a
     mouse click never moves it; **Esc** (a `WidgetWithChildrenShortcut` on the drawer) closes it from inside. Sidebar
@@ -877,7 +877,7 @@ mid-fade restart it, the earlier rows carrying on from where they were. Skipped 
 off and for `ROW_FADE_QUIET` (2 s) after `core.widgets` was imported (start-up); the layer is deleted at the end.
 v.8.1.0: **`Switch(text, checked, parent, tip)`**, an on/off switch (`QAbstractButton`, checkable) painted with
 `QPainter`: 38 × 20 track, 12 px thumb that slides in 150 ms through `motion.tween(self, 'thumb', …)` (jumps while hidden
-or with motion off), hover brightens it, a 2 px text-coloured ring with keyboard focus (`tab_focus`), optional text to its
+or with motion off), hover brightens it, no focus outline, optional text to its
 right that is also its accessible name; `thumb_position()` for tests.
 v.8.1.0 (redesign step 4): **`SettingRow(title, note, *controls, buddy=, sub=)`**: title, dim notes (`add_note`; an
 existing label keeps its role), controls on the right (`add`), full-width widgets under it (`add_below`); `sub=True`
@@ -893,8 +893,7 @@ a `QShortcut` that only works while
 button's tooltip), `shortcut_text(keys)` (native spelling), `header_width(header, column)` (header
 text width + `HEADER_ROOM`, used so fixed Library columns never cut their header off).
 V4.0 (keyboard): `tab_focus(widget)` (focus policy `TabFocus`: reachable with Tab, not by a mouse click; `button()`,
-`Segmented`, the sidebar and Activity's Cancel buttons use it, so the focus ring in the style sheet only ever shows for
-keyboard users) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
+`Segmented`, the sidebar and Activity's Cancel buttons use it, so a click leaves the keyboard where it was; no focus outline is drawn since v.8.35.3) and **`keeps_key(widget, key)` + `_KeyGuard`**. Qt offers a key to the window's shortcuts *before* the
 focused control sees it, so a plain-key shortcut (Space, Left, Right, as in the Player) used to take those keys from
 buttons, sliders, tab bars and folder rows. `add_shortcut` with an unmodified key creates one `_KeyGuard`
 filter (v.8.6.1: no longer application-wide; `watch` puts it on every window that gets the focus and on the control that
@@ -1011,7 +1010,7 @@ of a button open with `widgets.drop_menu`, which keeps them off the button the s
 purpose: `pixelMetric` (Python there cost ~25 ms at start-up: Qt asks thousands of times). Tests: `tests/test_controls.py`.
 v.8.2.0: the shared `_HoverFade` filter also goes on every `QLineEdit`, `QComboBox` and `QAbstractSpinBox`
 (`HOVER_FADES`; not the text box inside an editable drop-down or a number box), stepping `hin`/`hout` for their outline
-(`theme.hover_steps`); it skips a box with the keyboard focus or its list open and ends at a press or `FocusIn`.
+(`theme.hover_steps`); it skips a box with its list open and ends at a press or `FocusIn`.
 `round_tip`: Qt's tooltip window (`QTipLabel`, made new for each tooltip and polished in its constructor) gets
 `WA_TranslucentBackground` and `NoDropShadowWindowHint`, so the style sheet's 6 px corners are really round.
 

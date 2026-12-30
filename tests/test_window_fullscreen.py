@@ -203,7 +203,7 @@ def test_no_pictures_are_kept(window, qtbot, monkeypatch):
 
 @pytest.mark.parametrize('mode', ['light', 'dark'])
 @pytest.mark.parametrize('skin', skins.NAMES)
-def test_the_tab_keys_ring_shows_on_the_open_page(window, qtbot, skin, mode):
+def test_the_open_page_shows_no_outline_with_the_focus(window, qtbot, skin, mode):
     theme.apply(mode, skin=skin)
     window.show_tool('converter')
     window.activateWindow()
@@ -219,5 +219,4 @@ def test_the_tab_keys_ring_shows_on_the_open_page(window, qtbot, skin, mode):
     resting = edge()
     button.setFocus(Qt.FocusReason.TabFocusReason)
     ring = edge()
-    least = min(max(abs(a - b) for a, b in zip(*pair)) for pair in zip(resting, ring))
-    assert button.hasFocus() and least > 40, f'{least}: {resting[0]} {ring[0]}'
+    assert button.hasFocus() and ring == resting

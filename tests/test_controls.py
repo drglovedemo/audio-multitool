@@ -40,7 +40,7 @@ def test_text_reaches_four_and_a_half_to_one(text, back):
 @pytest.mark.parametrize('part, back', [
     ('muted', 'background'), ('muted', 'surface'),           # check box and switch outline when off; hover outline
     ('primary', 'background'), ('primary', 'surface'),       # switch on, ticked box, progress, the sidebar marker
-    ('text', 'background'), ('text', 'surface'),             # keyboard focus rings
+    ('text', 'background'), ('text', 'surface'),             # hovered outlines
     ('control_border', 'background'), ('control_border', 'surface')])
 def test_controls_and_focus_reach_three_to_one(part, back):
     assert contrast(P[part], P[back]) >= 3.0
@@ -360,7 +360,7 @@ def test_tooltips_have_really_round_corners(qtbot, app_style):
 
 def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_style, monkeypatch):
     """v.8.2.0: the outline brightens (and dims again) in two in-between steps over 100 ms, sampled at each step and at
-    the end; never over a box with the keyboard focus; at once without motion."""
+    the end; at once without motion."""
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QHBoxLayout, QWidget
     monkeypatch.setenv(motion.ENV, 'on')
@@ -404,10 +404,6 @@ def test_text_drop_down_and_number_boxes_fade_their_hover_outline(qtbot, app_sty
         assert box.property('hout') == '2' and close(outline(box), step_colour(2), 3)
         fade.eventFilter(box, QEvent(QEvent.Type.FocusIn))         # clicked into: its own look at once
         assert box.property('hout') is None and motion.running(box, 'hover') is None
-    edit.hasFocus = lambda: True                                    # typing in it: the amber outline stays
-    fade.eventFilter(edit, QEvent(QEvent.Type.Enter))
-    assert edit.property('hin') is None and motion.running(edit, 'hover') is None
-    del edit.hasFocus
     monkeypatch.setenv(motion.ENV, 'off')                           # no motion: no steps
     fade.eventFilter(combo, QEvent(QEvent.Type.Enter))
     assert combo.property('hin') is None and motion.running(combo, 'hover') is None

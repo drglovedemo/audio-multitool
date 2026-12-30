@@ -242,7 +242,7 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
   them where Settings → Look → Button layout says. The Player has its own, `tools/player/layouts.py` (v.8.17.0, one more: Bottom bar).
   Rules and how to add a page: `docs/app-and-core.md` 7.
 - **Number boxes:** never a bare `QSpinBox`; use `core/stepper.py` `Stepper` (`tests/test_stepper.py`).
-- **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed, focus and disabled looks;
+- **Every button (11 December 2026):** rounded corners, a 100 ms hover fade, pressed and disabled looks (no focus outline on anything, v.8.35.3);
   a new kind of button gets its hover steps in the same change (`tests/test_controls.py`). Text contrast 4.5:1 (`tests/test_access.py`).
 - **Hidden screenshots:** `python design/shots_qt.py` (`design/scenes*.py`). Full notes: `docs/look-and-feel.md`; research: `docs/design.md`.
 

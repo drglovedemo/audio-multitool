@@ -84,8 +84,8 @@ def set_words(widget, words: str):
 
 
 def tab_focus(widget: QWidget):
-    """Make a button reachable with the Tab key but not by a mouse click, so its keyboard focus ring (see
-    ``core.theme``) appears only for people using the keyboard, never as a leftover after a click."""
+    """Make a button reachable with the Tab key but not by a mouse click, so the
+    keyboard stays where it was (a list, a text box) after a click."""
     widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
 
@@ -1174,10 +1174,6 @@ class Switch(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = self.track_rect()
         corner = theme.RADIUS_SWITCH        # square-ish like a hi-fi toggle, or a pill: the skin's
-        if self.hasFocus():
-            painter.setPen(QPen(QColor(p['teal']), 2))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(rect.adjusted(-3, -3, 3, 3), corner + 2, corner + 2)
         painter.setPen(QPen(QColor(edge), 1))
         painter.setBrush(QColor(track))
         painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), corner, corner)

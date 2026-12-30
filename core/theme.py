@@ -179,7 +179,7 @@ BODY_SIZE = '10pt'          # every word that no rule gives another size
 ICON_FOLDER = (Path(__file__).resolve().parent.parent / 'assets' / 'icons').as_posix()
 
 # Sizes (one scale): control height 28 px, 1 px lines, 2 px focus ring; corners: the skin (4 px, 2 px small parts).
-LINE, RING = 1, 2       # px: a line, and the focus ring
+LINE = 1                # px: a line
 
 # Text sizes the Player's style sheet names (tools/player/look.py), with the 'pt' so scale_points still reaches them.
 SIZE_NUMBER = '8.5pt'   # the equalizer's dB numbers
@@ -248,8 +248,8 @@ def hover_steps(p: dict, own_keys: bool = False) -> str:
         ('QToolButton[navmenu="true"]', {'background': (None, p['nav_spot'])}),
         ('QToolButton[fieldbutton="true"]', {'background': (None, p['hover'])}),
         ('QTabBar QToolButton', {'background': (p['panel'], p['panel_hover']), 'border-color': (p['border'], p['line_strong'])}),
-        # text, drop-down and number boxes: only their outline darkens. These rules come before the boxes' own :focus
-        # and :disabled rules, which win over the "hout" steps (and the fade skips a box that has the keyboard focus)
+        # text, drop-down and number boxes: only their outline darkens. These rules come before the boxes' own
+        # :disabled rules, which win over the "hout" steps
         *((kind, {'border-color': (p['control_border'], p['text'])})
           for kind in ('QLineEdit', 'QComboBox', 'QSpinBox', 'QDoubleSpinBox')),
     ]
@@ -287,8 +287,7 @@ def row_keys(row_trim: int) -> str:
     """Keys inside list rows (Download's Play) in a skin with lower rows: lower too, so they stay inside their row."""
     if not row_trim:
         return ''
-    return ('QTableView QPushButton, QTableView QPushButton:hover { min-height: 14px; padding: 2px 12px; }\n'
-            'QTableView QPushButton:focus { min-height: 14px; padding: 1px 11px; }\n')
+    return 'QTableView QPushButton, QTableView QPushButton:hover { min-height: 14px; padding: 2px 12px; }\n'
 
 
 def app_font() -> QFont:
@@ -417,7 +416,6 @@ QPushButton[stacked="true"] {{ text-align: left; }}
 QPushButton[role="ghost"][cell="true"] {{ min-height: 14px; padding-top: 2px; padding-bottom: 2px; }}
 /* number box buttons (core/stepper.py): round, 28 px, a normal button's colours */
 QPushButton[role="stepper"] {{ border-radius: {STEPPER_BUTTON // 2}px; padding: 0px; min-height: 0px; min-width: 0px; }}
-QPushButton[role="stepper"]:focus {{ border: 1px solid {p['border']}; padding: 0px; }}
 QPushButton[role="danger"]:hover {{ background: {p['danger_tint']}; border-color: {p['danger']}; color: {p['danger']}; }}
 QPushButton[role="segment"] {{ background: {p['key_face']}; border: 1px solid {p['border']}; border-radius: 0px;
     padding: 4px 14px; color: {p['muted']}; }}
@@ -449,18 +447,15 @@ QSlider::handle:horizontal {{ background: {p['panel']}; border: 1px solid {p['li
 QSlider::handle:horizontal:hover {{ border-color: {p['text']}; }}
 QSlider::groove:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{ background: {p['line']}; }}
 QSlider::handle:horizontal:disabled {{ background: {p['background']}; border-color: {p['border']}; }}
-QSlider:focus {{ border: 1px solid {p['teal']}; border-radius: {small}px; }}
 
 /* inputs: 28 px high like the buttons, on the lightest shade */
 QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     background: {p['field']}; border: 1px solid {p['control_border']}; border-radius: {r}px; padding: 3px 8px;
     min-height: 20px; selection-background-color: {p['selection']}; selection-color: {p['text']}; }}
 QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover {{ border-color: {p['text']}; }}
-QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus,
 QComboBox:on {{ border: 2px solid {p['teal']}; padding: 2px 7px; }}
 QSpinBox, QDoubleSpinBox {{ padding: 2px 8px; min-height: 19px; }}   /* they add their own frame: 28 like the rest */
-QSpinBox:focus, QDoubleSpinBox:focus {{ padding: 1px 7px; }}
-QLineEdit[role="band"], QLineEdit[role="band"]:focus {{ padding: 2px 1px; margin: 0px 2px; min-height: 0px; }}
+QLineEdit[role="band"] {{ padding: 2px 1px; margin: 0px 2px; min-height: 0px; }}
 QLineEdit[error="true"] {{ border: 1px solid {p['danger']}; background: {p['danger_tint']}; }}
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {p['faint']}; background: {p['background']};
     border-color: {p['border']}; }}
@@ -519,38 +514,24 @@ QTabBar::tab {{ background: transparent; color: {p['muted']}; padding: 5px 12px;
 QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['text']}; font-weight: 600; }}
 QTabBar::tab:hover {{ color: {p['text']}; }}
 
-/* keyboard focus: a 2 px teal ring. The padding shrinks by 1 px so nothing moves. Buttons only take focus with the
-   Tab key (core.widgets.tab_focus), so the ring never lingers after a mouse click. */
-QPushButton:focus, QPushButton[role="danger"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 11px; }}
-QPushButton[role="ghost"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 9px; }}
-QPushButton[role="primary"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
-QPushButton[role="icon"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
-QPushButton[role="segment"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px; }}
-QPushButton[role="segment"][pos="last"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 13px 3px 12px; }}
-QPushButton[nav="true"]:focus {{ border: 2px solid {p['teal']}; padding: 5px 0 5px 9px; }}
-QToolButton[navmenu="true"]:focus {{ border: 2px solid {p['teal']}; padding: 1px; }}
-QCheckBox:focus {{ border: 1px solid {p['teal']}; }}
+/* no focus outline on anything (v.8.35.3): Qt hands the focus to the next button whenever a page changes, so an outline
+   showed without anyone using the keyboard. outline: 0 also stops the one Qt itself would draw. */
+QPushButton, QToolButton, QCheckBox, QRadioButton, QSlider, QTabBar, QTabBar::tab {{ outline: 0; }}
 /* a split main button (widgets.SplitButton: Download + its menu): one key, a thin light line between the halves */
 QPushButton[split="main"] {{ border-top-right-radius: 0px; border-bottom-right-radius: 0px; }}
 QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 4px 6px;
     border-left: 1px solid {p['line_strong']}; }}
-QPushButton[split="arrow"]:focus {{ border: 2px solid {p['teal']}; padding: 3px 5px; }}
 QPushButton[split="arrow"]:disabled {{ border: 1px solid {p['key_disabled']}; border-left: 1px solid {p['border']}; }}
-QTableView:focus, QTreeView:focus, QListView:focus {{ border: 1px solid {p['teal']}; }}
-QComboBox QAbstractItemView:focus {{ border: 1px solid {p['line_strong']}; }}   /* an open list keeps its outline */
-QTabBar::tab:selected:focus {{ background: {p['hover']}; }}
 
 /* the display strips (vacuum-fluorescent display): the status bar and the Player's sidebar panel. Dark glass,
    phosphor words in the dot-matrix font; the only dark parts of the app. */
 QFrame#BottomBar {{ background: {p['vfd_glass']}; border-top: 1px solid {p['vfd_edge']}; }}
 QFrame#BottomBar QLabel {{ font-family: {display}; font-weight: {look.display_weight}; font-size: 12pt;
     color: {p['vfd_text']}; }}
-QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover, QFrame#BottomBar QPushButton:pressed,
-QFrame#BottomBar QPushButton:focus {{ font-family: {display}; font-weight: {look.display_weight}; font-size: 12pt;
+QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover, QFrame#BottomBar QPushButton:pressed {{ font-family: {display}; font-weight: {look.display_weight}; font-size: 12pt;
     color: {p['vfd_text']};
     background: transparent; border: 1px solid transparent; border-radius: {small}px; padding: 0px 8px; min-height: 22px; }}
 QFrame#BottomBar QPushButton:hover {{ background: {p['vfd_hover']}; }}
-QFrame#BottomBar QPushButton:focus {{ border-color: {p['vfd_text']}; }}
 QFrame#BottomBar QProgressBar[role="thin"] {{ background: {p['vfd_track']}; }}
 QFrame#BottomBar QProgressBar[role="thin"]::chunk {{ background: {p['vfd_text']}; }}
 QFrame#StatusDot {{ background: {p['vfd_text']}; border-radius: 1px; }}
@@ -561,13 +542,12 @@ QFrame#NowPlayingDock QLabel[role="time"] {{ font-family: {display}; font-weight
 QFrame#NowPlayingDock QPushButton {{ padding: 0; min-height: 28px; background: transparent; border: 1px solid transparent;
     border-radius: {r}px; color: {p['vfd_text']}; }}
 QFrame#NowPlayingDock QPushButton:hover {{ background: {p['vfd_hover']}; }}
-QFrame#NowPlayingDock QPushButton:focus {{ border-color: {p['vfd_text']}; }}
 QFrame#NowPlayingDock QPushButton#OpenPlayingSong {{ min-height: 44px; text-align: left; }}
 QSlider#DockSeek::groove:horizontal {{ background: {p['vfd_track']}; height: 2px; border-radius: 0px; }}
 QSlider#DockSeek::sub-page:horizontal {{ background: {p['vfd_text']}; height: 2px; border-radius: 0px; }}
 QSlider#DockSeek::handle:horizontal {{ background: transparent; border: none; width: 8px; margin: -4px 0; }}
 QSlider#DockSeek::groove:horizontal:hover, QSlider#DockSeek::sub-page:horizontal:hover {{ height: 4px; }}
-QSlider#DockSeek::handle:horizontal:hover, QSlider#DockSeek::handle:horizontal:focus {{ background: {p['vfd_text']};
+QSlider#DockSeek::handle:horizontal:hover {{ background: {p['vfd_text']};
     border-radius: {small}px; }}
 
 /* pop-ups, menus, splitters */
@@ -601,7 +581,6 @@ QPlainTextEdit#Details {{ font-family: {mono}; font-size: 9pt; background: {p['f
 QFrame#BottomBar QLabel[role="error"] {{ color: {p['vfd_alert']}; }}
 QFrame#BottomBar QLabel[role="percent"] {{ color: {p['vfd_dim']}; }}
 QFrame#BottomBar QPushButton[open="true"] {{ border-color: {p['vfd_dim']}; }}
-QFrame#BottomBar QPushButton[open="true"]:focus {{ border-color: {p['vfd_text']}; }}
 /* a question's sign keeps its own size, and its words wrap where Qt decides (a min-width on them stops the wrapping:
    long messages were cut off once the sign was a Lucide icon instead of a 320 px wide system one) */
 QMessageBox QLabel#qt_msgboxex_icon_label, QMessageBox QLabel#qt_msgbox_label {{ min-width: 0px; }}

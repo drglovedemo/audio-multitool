@@ -12,6 +12,12 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.35.3 — 30 December 2026
+
+- **No more outline around the first button.** Opening a page or a group of settings put a thick outline around a button nobody had touched
+  (**All settings**, **Add files…**). That outline is gone everywhere: buttons, switches, check boxes, sliders, lists and text boxes,
+  in every style. The Tab key still works as before, but no longer shows where it is.
+
 ## v.8.35.2 — 30 December 2026
 
 - **Windows: drop-downs and menus really open without a jitter now.** Each one opened twice: Windows' own slide showed it first, then it vanished

@@ -80,8 +80,6 @@ QPushButton[role="segment"]:checked {{ {sunk(p['primary'])} color: {p['on_primar
 QPushButton:disabled {{ {raised(p['background'], p['border'], p['border'])} color: {p['faint']}; }}
 QFrame#NavMarker {{ {'border: none;' if dark else sunk(p['nav_active'])} }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {p['nav_ink']}; }}
-QPushButton[nav="true"]:focus {{ border: 2px solid {p['nav_text']}; }}
-QToolButton[navmenu="true"]:focus {{ border-color: {p['nav_text']}; }}
 QLabel[role="version"] {{ color: {p['nav_text']}; }}
 QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QLabel[role="title"], QLabel#SongTitle {{ font-size: 20pt; }}

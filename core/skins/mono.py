@@ -52,12 +52,10 @@ QPushButton[role="segment"] {{ border-color: {p['key_face']}; }}
 QLabel[role="title"] {{ {mono} font-size: 16pt; }}
 QPushButton[nav="true"] {{ {mono} font-size: 10pt; }}
 QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ color: {p['nav_ink']}; font-weight: 500; }}
-QPushButton[nav="true"]:checked:focus {{ border-color: {p['nav_ink']}; }}
 QLabel[role="version"][open="true"] {{ color: {p['nav_ink']}; }}
 QFrame#NavMarker {{ border: none; }}
 QFrame#Sidebar {{ border-right: none; }}
 QHeaderView, QHeaderView::section {{ background: {p['list_ground']}; }}
-QTreeView[queue="true"]:focus {{ border-color: {p['line_strong']}; }}
 QHeaderView::section {{ color: {p['muted']}; border-right: none; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton {{ font-size: 10pt; }}
 """
