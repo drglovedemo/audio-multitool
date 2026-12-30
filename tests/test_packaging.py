@@ -58,7 +58,7 @@ def test_one_python_version_for_the_pc_the_mac_and_github():
     assert 'pip install -r requirements-lock.txt' in (WORKFLOWS / 'tests.yml').read_text(encoding='utf-8')
     assert 'pip install -r packager/requirements-build.txt' in (WORKFLOWS / 'build.yml').read_text(encoding='utf-8')
     assert f'Python {PIN}' in (ROOT / 'requirements-lock.txt').read_text(encoding='utf-8')
-    assert f'Python {PIN}' in (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert f'Python {PIN}' in (ROOT / 'docs' / 'from-source.md').read_text(encoding='utf-8')
 
 
 # ----- what goes into the build -----

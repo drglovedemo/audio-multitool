@@ -36,7 +36,7 @@ jobs:
           python-version-file: '.python-version'   # the one Python version for the PC, the Mac and here
 
       # ffmpeg/ffprobe do the audio work; yt-dlp must be installed for the download tests, which fake its
-      # output but still look the program up (as the app does). Same programs as in README.md's setup.
+      # output but still look the program up (as the app does). Same programs as in docs/from-source.md.
       - name: Install ffmpeg and yt-dlp (Windows)
         if: runner.os == 'Windows'
         run: choco install ffmpeg yt-dlp -y --no-progress

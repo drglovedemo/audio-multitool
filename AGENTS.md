@@ -10,6 +10,8 @@
   `V8.0.1` (older updaters read only that form). Releases: `docs/packaging.md` section 5.1.
 - **Design:** read `DESIGN.md` before any UI work; values only from `core/theme.py`. Check with hidden screenshots
   (`python design/shots_qt.py`).
+- **Pictures on the front page** (`docs/screenshots/`): a change that shows in one of them brings new ones in the same commit:
+  `python design/preview.py [--only …]`, then look at each. How: `docs/packaging.md` section 5.2.
 - **Line endings LF.** Python's `write_text` on Windows writes CRLF: write bytes instead.
 - **Tests:** Mac `.venv/bin/python -m pytest -q`; Windows `.\.venv\Scripts\python.exe -m pytest -q`. How they work:
   `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.

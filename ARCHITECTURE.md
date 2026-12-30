@@ -68,7 +68,7 @@ pins the exact versions: PySide6, mutagen, numpy (imported lazily), scipy (Playe
 | Build or check it yourself | `python packager/build.py`; `python packager/check.py [program] --times 5` (start check + timing) |
 
 `python` means the project's interpreter (`.venv/bin/python` or `.\.venv\Scripts\python.exe`), run from the project
-root. Full setup steps are in README.md. `run.pyw` only adds the project folder to `sys.path` and calls `app.main.main()`.
+root. Full setup steps are in `docs/from-source.md`. `run.pyw` only adds the project folder to `sys.path` and calls `app.main.main()`.
 
 ---
 
@@ -98,8 +98,8 @@ audio-multitool/
 ├── packager/                The packaged app: recipe.py, audio_multitool.spec, build.py, check.py, release.py
 ├── assets/fonts/, icons/,   The app's own fonts (OFL, licences beside them; the skins' in fonts/skins), the drop-down arrow
 │          skins/           images and the skins' textures; packaged
-├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py + scenes_<area>.py), font/icon
-│                            generators (not the app)
+├── design/                  Style tile, hidden screenshots (shots_qt.py, scenes.py + scenes_<area>.py), preview.py (README's
+│                            pictures → docs/screenshots/), font/icon generators (not the app)
 ├── perf/                    Speed-measuring tools (not the app, not run by tests)
 ├── docs/                    Long material, read only when relevant (map in section 17)
 ├── .github/workflows/       tests.yml (Windows + Mac), build.yml (packaged app), setup-online.yml (real installs), all read-only; restart-lost-jobs.yml + ../restart_lost_jobs.py (starts jobs again that GitHub had no machine for; may restart runs, nothing else)
@@ -311,6 +311,7 @@ different times, …): `docs/lessons.md`. Search it before changing start-up, th
 
 | File | What's in it (old section numbers kept) |
 |---|---|
+| [docs/guide.md](docs/guide.md), [docs/from-source.md](docs/from-source.md) | For users: every tool, shortcuts, problems; setup from source, command line, tests |
 | [docs/app-and-core.md](docs/app-and-core.md) | 5 start-up step by step and timings, 6 every `app/` file, 7 every `core/` file |
 | [docs/tools.md](docs/tools.md) | 8 each tool in detail (8.1 Download … 8.5 Player and EQ) |
 | [docs/recipes.md](docs/recipes.md) | 14 recipes: add a tool, text, setting, tag field; change colours |

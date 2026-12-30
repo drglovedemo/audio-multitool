@@ -36,6 +36,8 @@ settings.json
 *.png
 *.webp
 !assets/skins/*.png
+!docs/screenshots/*.png
+design/preview-music/
 *.part
 *.ytdl
 
