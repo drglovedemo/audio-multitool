@@ -24,6 +24,7 @@ MAP = {  # app key -> Lucide name
  'arrow_down':'arrow-down','search':'search','image':'image','trash':'trash-2','link':'link','install':'download',
  'health':'heart-pulse','audiotools':'audio-lines','plus':'plus','more':'ellipsis','sliders':'sliders-vertical',
  'moon':'moon','output':'monitor-speaker',
+ 'pin':'pin','back':'chevron-left','roughly':'equal-approximately','list_music':'list-music',
 }
 lines = ['"""Line icons from Lucide (https://lucide.dev, ISC licence, see THIRD-PARTY-NOTICES.md), version ' + version + '.',
  '',
