@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QStyle, QStyleOptionViewItem, QToolTip, QTreeWidget,
                                QTreeWidgetItem)
 
-from core import icons, rowdrag, theme
+from core import icons, rowdrag, skins, theme
 from core.columns import Columns
 from core.folders import songs_text
 from core.widgets import RowDelegate, row_line, style_table
@@ -47,9 +47,10 @@ def small(font: QFont) -> QFont:
     return font
 
 
-def heavy(font: QFont, weight=QFont.Weight.Medium) -> QFont:
+def heavy(font: QFont, weight=None) -> QFont:
+    """A step stronger than plain words (``skins.weight``: they are stronger on Windows already)."""
     font = QFont(font)
-    font.setWeight(weight)
+    font.setWeight(weight or QFont.Weight(skins.weight(500)))
     return font
 
 

@@ -6,7 +6,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
-from core import theme
+from core import skins, theme
 from core.widgets import button, divider, label
 
 from . import logic, texts
@@ -81,7 +81,7 @@ class Elided(QWidget):
     def paintEvent(self, _event):           # noqa: N802 (Qt's name)
         painter = QPainter(self)
         font = QFont(self.font())
-        font.setWeight(QFont.Weight.Medium if self.strong else QFont.Weight.Normal)
+        font.setWeight(QFont.Weight(skins.weight(500 if self.strong else 400)))
         painter.setFont(font)
         painter.setPen(QColor(theme.PALETTE['text' if self.strong else 'muted']))
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignVCenter,

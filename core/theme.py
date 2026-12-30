@@ -296,6 +296,11 @@ def app_font() -> QFont:
     ~16,000 at a light/dark switch). The sheet's own font rules (titles, the display strips...) still start from it."""
     font = QFont(fonts.families(skin().ui))          # with the system's fonts for Japanese, Arabic, emoji...
     font.setPointSizeF(float(scale_points(BODY_SIZE)[:-2]))
+    if system.IS_WINDOWS:
+        # Low-density screens (v.8.25.3): most of the app's fonts carry no hints, so lines fell between two rows of pixels
+        # and turned gray. This lays them on the rows; the fonts of the style sheet and of painted text take it over.
+        font.setHintingPreference(QFont.HintingPreference.PreferVerticalHinting)
+        font.setWeight(QFont.Weight(skin().windows_weight))
     return font
 
 
@@ -586,7 +591,7 @@ QFrame#SetupRow[place="mid"], QFrame#SetupRow[place="last"] {{ border-top: 1px s
 QFrame#SetupRow[place="first"] {{ border-top-left-radius: {inner}px; border-top-right-radius: {inner}px; }}
 QFrame#SetupRow[place="last"] {{ border-bottom-left-radius: {inner}px; border-bottom-right-radius: {inner}px; }}
 QFrame#Problem {{ background: {p['danger_tint']}; border: 1px solid {p['danger']}; border-radius: {panel}px; }}
-QLabel[role="problem"] {{ font-weight: 500; }}
+QLabel[role="problem"] {{ font-weight: {skins.weight(500)}; }}
 QPlainTextEdit#Details {{ font-family: {mono}; font-size: 9pt; background: {p['field']}; }}
 QFrame#BottomBar QLabel[role="error"] {{ color: {p['vfd_alert']}; }}
 QFrame#BottomBar QLabel[role="percent"] {{ color: {p['vfd_dim']}; }}

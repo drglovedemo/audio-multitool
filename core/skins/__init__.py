@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib
 import logging
 
-from .base import Skin
+from .base import Skin, weight  # noqa: F401  (weight: for theme.py)
 
 DEFAULT = 'silver'
 NAMES = ('silver', 'mono', 'tagger', 'playlist', 'jukebox', 'pocket', 'twoink', 'tracker')     # in the order the pickers show them

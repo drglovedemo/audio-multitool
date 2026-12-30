@@ -29,6 +29,7 @@ One codebase for both (done in V2.9). Differences are kept in `core/system.py` (
 | Enter in a list (Player) | Qt emits `activated` | Qt starts *renaming* instead: the Player uses its own Enter shortcut on the list |
 | https downloads (`system.ssl_context`, used by artwork `fetch`) | Python's own certificates | if Python has none (python.org Python before "Install Certificates"), macOS's `/etc/ssl/cert.pem`; checking stays on |
 | Missing-deno hint (`system.DENO_INSTALL`) | Install button (V7.3); the command `winget install DenoLand.Deno` only where nothing can be downloaded | Install button on Apple silicon; `brew install deno` elsewhere |
+| Body text (`theme.app_font`, `skins.base.weight`, v.8.25.3) | vertical hinting, weight 500 (`Skin.windows_weight`): letters stand on the rows of pixels | Qt's defaults, weight 400 |
 | GitHub tests (`.github/workflows/tests.yml`) | `windows-latest`, `choco install ffmpeg yt-dlp` | `macos-latest`, `brew install ffmpeg yt-dlp` |
 | GitHub builds (`.github/workflows/build.yml`) | `windows-latest`: the folder is the download | `macos-latest` (Apple Silicon): a `ditto` zip is the download |
 | Settings → Use sign-in from browser (`system.COOKIE_BROWSERS`) | Chrome, Firefox, Edge, Brave | the same + Safari (needs Full Disk Access for the program running the app) |

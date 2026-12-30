@@ -1,7 +1,7 @@
 """Pocket synth. After the small Swedish pocket instruments (Teenage Engineering's OP-1): warm white plastic, round keys,
 thin letters and thin line icons, one colour per tool like the four coloured knobs, and a black screen with coloured
 readings. Font: Hanken Grotesk (OFL)."""
-from .base import Skin
+from .base import Skin, weight
 
 LIGHT = {
     'background': '#eeecea', 'surface': '#e4e1de', 'panel': '#fbfaf9', 'raised': '#fbfaf9', 'field': '#ffffff',
@@ -39,25 +39,25 @@ KNOBS = {'downloader': ('#0071bc', '#5db1f5'), 'library': ('#9a6a00', '#e8b448')
 def sheet(p: dict, dark: bool) -> str:
     return f"""
 QPushButton {{ border-radius: 14px; padding: 4px 14px; }}
-QPushButton[role="primary"] {{ padding: 4px 18px; font-weight: 500; }}
+QPushButton[role="primary"] {{ padding: 4px 18px; font-weight: {weight(500)}; }}
 QPushButton[role="ghost"] {{ padding: 4px 8px; }}
 QPushButton[role="icon"] {{ padding: 4px 6px; }}
 QPushButton[role="segment"] {{ border-radius: 0px; }}
 QPushButton[role="segment"][place="first"] {{ border-top-left-radius: 14px; border-bottom-left-radius: 14px; }}
 QPushButton[role="segment"][place="last"] {{ border-top-right-radius: 14px; border-bottom-right-radius: 14px; }}
 QPushButton[role="segment"]:checked {{ background: {p['text']}; border-color: {p['text']}; color: {p['background']};
-    font-weight: 500; }}
+    font-weight: {weight(500)}; }}
 QPushButton[role="caption"], QPushButton[role="caption_close"] {{ border-radius: 0px; padding: 0px; }}
 QPushButton[split="main"] {{ border-top-right-radius: 0px; border-bottom-right-radius: 0px; }}
 QPushButton[split="arrow"] {{ border-top-left-radius: 0px; border-bottom-left-radius: 0px; padding: 4px 8px 4px 6px; }}
-QPushButton[nav="true"] {{ border-radius: 16px; padding: 6px 4px 6px 10px; font-weight: 400; }}
-QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ font-weight: 500; }}
+QPushButton[nav="true"] {{ border-radius: 16px; padding: 6px 4px 6px 10px; font-weight: {weight(400)}; }}
+QPushButton[nav="true"]:checked, QPushButton[nav="true"]:checked:hover {{ font-weight: {weight(500)}; }}
 QFrame#NavMarker {{ border-radius: 16px; border-color: {p['border']}; }}
 QFrame#Sidebar {{ border-right: none; }}
 QLabel[role="title"] {{ font-size: 20pt; font-weight: 300; }}
 QLabel[role="big_title"] {{ font-size: 23pt; font-weight: 300; }}
-QLabel[role="section"], QLabel[role="heading"], QLabel[role="brand"] {{ font-weight: 500; }}
-QHeaderView, QHeaderView::section {{ background: {p['panel']}; color: {p['muted']}; font-weight: 400; }}
+QLabel[role="section"], QLabel[role="heading"], QLabel[role="brand"] {{ font-weight: {weight(500)}; }}
+QHeaderView, QHeaderView::section {{ background: {p['panel']}; color: {p['muted']}; font-weight: {weight(400)}; }}
 QHeaderView::section {{ border-right: none; }}
 QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; border-radius: 9px; }}
 QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton, QFrame#BottomBar QPushButton:hover,
