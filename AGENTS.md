@@ -19,9 +19,10 @@
   `docs/tests.md`. A hanging test usually means a modal dialog opened in the hidden window.
 - **Windows/Mac differences** live in `core/system.py` (`docs/platforms.md`); don't break one while changing the other.
 - **Git:** each change on its own branch; merge into `main` once the affected tests pass on your own computer.
-- **Before a release** all tests pass on the owner's Windows PC (`python packager/run_tests.py`) and on the MacBook (`packager/mac_build.py`
-  runs them). GitHub no longer tests each push, only pull requests and on request; use that when the MacBook is not at hand
-  (`docs/packaging.md` section 5.1).
+- **Tests and builds while you work:** GitHub builds both apps on each push, but tests only pull requests and on request:
+  `gh workflow run Tests --ref <branch>` (Windows and Mac). On the owner's Windows PC: `python packager/run_tests.py`.
+- **A release** needs all tests green on Windows and on a Mac. Its Mac app is built on a rented Mac (Namespace, paid per minute: only the one
+  build that goes out, only when the owner wants the release); the MacBook is the backup (`docs/packaging.md` section 5.1).
 - **Public repository:** never commit secrets or personal data (names, email or IP addresses, home paths, computer names),
   also not in commit messages or release notes. Look at every picture before committing it.
 - **Licence** GPL-3.0-or-later (`LICENSE`, `THIRD-PARTY-NOTICES.md`).
