@@ -21,6 +21,7 @@ SPOT = 18                       # px, the ground under the arrow
 SPOT_TINT = 0.16                # how strong it is under the mouse, of the words' colour
 FOLD_KEYS = (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Plus, Qt.Key.Key_Minus)       # Qt's own, in a tree
 PRESSES = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick)
+BESIDE = 8                      # px right of the arrow's place that still count as the arrow (empty: the cell's own edge)
 
 
 def draw_arrow(painter: QPainter, slot: QRectF, angle: float, hover: float):
@@ -68,6 +69,17 @@ class _Slide(QWidget):
             self.setAttribute(attribute)
         self.setGeometry(view.viewport().rect())
 
+    def renew(self):
+        """The list got another width or height (a long folder brings the scroll bar): how it looks now, once more."""
+        self.hide()
+        look = self.view._look(self.row)
+        if self.view.isExpanded(self.row):
+            self.open = look
+        else:
+            self.shut = look
+        self.setGeometry(self.view.viewport().rect())
+        self.show()
+
     def step(self, part: float):
         self.part = part
         self.update()
@@ -107,6 +119,7 @@ class FoldingRows:
     draws_arrows = True             # core/style.py leaves Qt's own arrow out
     _slide: _Slide | None = None
     _bare = None                    # the folder whose arrow is left out of a picture
+    _arrow_down = False             # the mouse went down on an arrow and is still down
     _pointed = None                 # the folder whose arrow is under the mouse
     _hover: list = ()               # [(folder, 0-1)]: arrows with some of the hover look
 
@@ -183,7 +196,8 @@ class FoldingRows:
     def arrow_at(self, pos):
         """The folder whose arrow is here (None: no arrow is)."""
         index = self.indexAt(pos).siblingAtColumn(0)
-        if index.isValid() and self.model().hasChildren(index) and self.arrow_slot(index).contains(pos):
+        if index.isValid() and self.model().hasChildren(index) and \
+                self.arrow_slot(index).adjusted(0, 0, BESIDE, 0).contains(pos):
             return QPersistentModelIndex(index)
         return None
 
@@ -218,16 +232,34 @@ class FoldingRows:
         kind = event.type()
         if kind in PRESSES:
             at = event.position().toPoint()
-            if kind == QEvent.Type.MouseButtonDblClick or self.arrow_at(at) is not None:
+            row = self.arrow_at(at) if event.button() == Qt.MouseButton.LeftButton else None
+            if row is not None:                     # every click counts: a quick second one arrives as a double click, which
+                index = self.indexAt(at).siblingAtColumn(0)         # Qt's own arrow does not hear
+                with self.folding(index):
+                    self.setExpanded(index, not self.isExpanded(index))
+                self._arrow_down = True
+                event.accept()
+                return True
+            self._arrow_down = False
+            if kind == QEvent.Type.MouseButtonDblClick:
                 with self.folding(self.indexAt(at)):
                     return super().viewportEvent(event)
             self.end_slide()
+        if self._arrow_down and kind in (QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease):
+            self._arrow_down = kind == QEvent.Type.MouseMove and bool(event.buttons() & Qt.MouseButton.LeftButton)
+            event.accept()                          # the rest of that click: a small move with it selects no rows
+            return True
         if kind == QEvent.Type.MouseMove:
             self._point(self.arrow_at(event.position().toPoint()))
         elif kind == QEvent.Type.Leave:
             self._point(None)
-        elif kind in (QEvent.Type.Wheel, QEvent.Type.Resize):
+        elif kind == QEvent.Type.Wheel:
             self.end_slide()
+        elif kind == QEvent.Type.Resize and self._slide is not None:
+            done = super().viewportEvent(event)
+            if self._slide is not None and self._slide.row.isValid():
+                self._slide.renew()
+            return done
         return super().viewportEvent(event)
 
     def keyPressEvent(self, event):         # noqa: N802

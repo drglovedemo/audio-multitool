@@ -212,13 +212,15 @@ def test_play_next_from_the_list(tab):
     tab.play_row(1)                                             # “2”, in Root/Artist/Album
     select(tab, '7', '1')
     tab.list_menu.play_next()
-    assert order(tab) == '2173x456' and playing_title(tab) == '2' and tab.queue.upcoming().title == '1'
+    assert order(tab) == '7213x456' and playing_title(tab) == '2'         # “7” stands above the folder, which stays whole
+    assert ''.join(t.title for t in tab.queue.play_order()) == '2173x456'
+    assert len([g for g in tab.table.groups() if g.folder == ROOT]) == 1
     assert [entry for entry in tab.log] == [('play', '2.mp3')]  # what plays was not touched
-    assert selected(tab) == '17'
+    assert selected(tab) == '71'
     tab.toggle_shuffle()
     select(tab, '5')
     tab.list_menu.play_next()
-    assert order(tab) == '2173x456' and tab.queue.upcoming().title == '5'
+    assert order(tab) == '7213x456' and tab.queue.upcoming().title == '5'
     assert tab.status.text() == '“5” plays next.'
 
 

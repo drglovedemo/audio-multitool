@@ -140,7 +140,7 @@ class LastList(QObject):
             self.aside, self.keeper.keep_old = False, True
         queue = self.tab.queue
         self.keeper.save(SavedList(list(queue.tracks), queue.current_index, self.tab.place_to_remember(), queue.finished,
-                                   self.own), wait)
+                                   self.own, queue.detour()), wait)
 
     def _setting_changed(self, key: str):
         if key != REOPEN_LIST or self._closed:

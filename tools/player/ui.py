@@ -466,8 +466,8 @@ class PlayerTab(QWidget):
             self.load([folder])
 
     def play_files(self, paths, now: bool = True):
-        """From another tool's Play / Add to queue button (through the Bus). ``now``: the songs go
-        right after the one playing and the first one starts; otherwise they join the end of the list."""
+        """From another tool's Play / Add to queue button (through the Bus). ``now``: the first of the songs starts and the
+        music goes on with the others, then where it was (``Queue.play_next``); otherwise they join the end of the list."""
         self.load(paths, play_now=now)
 
     def open_files(self, paths, more: bool = False):
@@ -537,7 +537,10 @@ class PlayerTab(QWidget):
         if opened == 'first':
             self._opened = ([listed] if listed is not None else []) + list(tracks)
         if listed is not None:
+            was = self.queue.current
             self.play_track(listed)
+            self.queue.play_between(listed, was)
+            self._look_ahead()
             message = texts.PLAYED_LISTED.format(title=listed.title)
             if tracks:
                 self.queue.play_next(tracks)
@@ -596,6 +599,8 @@ class PlayerTab(QWidget):
         if not busy and saved.current is not None:
             self.queue.select(saved.current)
             self.queue.finished = saved.finished
+            if saved.detour is not None:
+                self.queue.set_detour(*saved.detour)
         self._refill()
         self._spare_memory_checks(saved.tracks)
         if not busy and saved.current is not None:
@@ -617,7 +622,7 @@ class PlayerTab(QWidget):
     # ----- the list -----
     def _refill(self):
         """Redraw the whole list from the queue: songs added through a folder sit under one folder row
-        (a run of songs from the same folder; another tool's Play can split a folder in two)."""
+        (a run of songs from the same folder; a song dragged into the middle of a folder splits it in two)."""
         place = self.table.verticalScrollBar().value()
         self._folder_rows.clear()
         self.table.clear_all()
@@ -700,7 +705,7 @@ class PlayerTab(QWidget):
             for track in tracks:
                 if track.folder is not folder and track.folder != folder:     # (the same object: no path maths)
                     folder = track.folder
-                    by_path, by_directory = {}, {}  # a Play request may split an imported folder into separate runs
+                    by_path, by_directory = {}, {}  # a song dragged into a folder splits it into separate runs
                     if folder is not None:
                         by_path[folder] = self.table.add_group(folder)
                         self._folder_rows.append(by_path[folder])

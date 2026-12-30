@@ -306,6 +306,11 @@ class Queue:
     in which every song comes once per round; the shown list does not move. That order never steps from a song to
     the one right after it in the list when another song can come instead (v.8.7.2: the owner heard Next "play the
     next song" too often to call it shuffled).
+
+    **A folder stays whole (v.8.25.2).** Songs put in to play next while a song in the middle of a folder plays stand above
+    that folder in the list, not in it (it would show as two folders). The music still goes to them next and then back to
+    where the folder was left: a *detour* (the song it leaves after, the songs in it). ``play_order`` has them in the order
+    they play in; the detour is forgotten once the music has gone on past it, or somebody picks another song.
     """
 
     SHUFFLE_TRIES = 40      # random orders tried for one without list steps (each succeeds about 1 time in 3)
@@ -317,6 +322,7 @@ class Queue:
         self._shuffled: list[PlayerTrack] = []
         self._current: PlayerTrack | None = None
         self._gap: tuple[PlayerTrack | None, PlayerTrack | None] = (None, None)   # around a removed current song
+        self._detour: tuple[PlayerTrack | None, list[PlayerTrack]] | None = None    # (after this song, these come next)
         self.shuffle = False
         self.repeat = REPEAT_OFF
         self._round = None          # the next shuffled round once ``upcoming`` has looked into it (see there)
@@ -339,7 +345,15 @@ class Queue:
         return self._index(self._current)
 
     def play_order(self) -> list[PlayerTrack]:
-        return list(self._shuffled if self.shuffle else self._tracks)
+        if self.shuffle:
+            return list(self._shuffled)
+        if self._detour is None:
+            return list(self._tracks)
+        after, songs = self._detour
+        inside = {id(t) for t in songs}
+        order = [t for t in self._tracks if id(t) not in inside]
+        at = 0 if after is None else self._index(after, order) + 1
+        return order[:at] + songs + order[at:]
 
     def total_length(self) -> float:
         """Seconds of the whole list (a song whose length is not known counts as nothing)."""
@@ -350,7 +364,7 @@ class Queue:
         over, or repeat means it never stops."""
         if self._current is None or self.finished or self.repeat != REPEAT_OFF:
             return None
-        order = self._shuffled if self.shuffle else self._tracks
+        order = self.play_order()
         return sum(t.length or 0 for t in order[self._index(self._current, order) + 1:])
 
     def _index(self, track, within=None) -> int | None:
@@ -376,14 +390,88 @@ class Queue:
         if self.shuffle:
             self._scatter(tracks)
 
+    def _run_of(self, track) -> tuple[int, int]:
+        """The places of the songs that show as one folder with ``track``: from, up to (not included)."""
+        first = self._index(track)
+        last = first + 1
+        while first and self._tracks[first - 1].folder == track.folder:
+            first -= 1
+        while last < len(self._tracks) and self._tracks[last].folder == track.folder:
+            last += 1
+        return first, last
+
+    def _put_after(self, anchor, tracks, apart: bool = False) -> None:
+        """Put new songs in the list so that they play right after ``anchor``, without splitting its folder. ``apart``: they
+        stand on their own even if they come from that folder."""
+        here = self._index(anchor)
+        after, songs = self._detour or (None, [])
+        waiting = songs if after is anchor else []      # what was to play after it: comes after the new ones
+        first, last = self._run_of(anchor)
+        fits = (anchor.folder is None or here + 1 == last
+                or not apart and all(t.folder == anchor.folder for t in tracks))
+        at = here + 1 if fits else min([first] + [self._index(t) for t in waiting])
+        self._tracks[at:at] = tracks
+        on_detour = self._index(anchor, songs)
+        if on_detour is not None:
+            songs[on_detour + 1:on_detour + 1] = tracks
+        elif not fits:
+            self._detour = (anchor, tracks + waiting)
+        elif waiting:
+            self._detour = (tracks[-1], waiting)
+
+    def play_between(self, track, after) -> None:
+        """``track``, a song on its own, was started while ``after`` played in a folder: the music goes back there."""
+        if track.folder is None and after is not None and after is not track:
+            left, songs = self._detour or (None, [])
+            if self._index(after, songs) is not None:
+                after = left
+            if after is not None and after.folder is not None:
+                self._detour = (after, [track])
+
+    def detour(self) -> tuple[PlayerTrack, list[PlayerTrack]] | None:
+        """For the saved list: the song the music left after, and those that play before it goes back."""
+        if self._detour is None or self._detour[0] is None:
+            return None
+        return self._detour[0], list(self._detour[1])
+
+    def set_detour(self, after, tracks) -> None:
+        """The detour of a saved list."""
+        self._detour = (after, list(tracks)) if tracks and self._index(after, tracks) is None else None
+
+    def _let_go(self, tracks) -> None:
+        """These songs are removed, or were moved by hand: they are not on the detour any more, nor is it tied to one of
+        them (but to the song before)."""
+        if self._detour is None:
+            return
+        gone, (after, songs) = {id(t) for t in tracks}, self._detour
+        inside = {id(t) for t in songs}
+        if after is not None and id(after) in gone:
+            before = self._tracks[:self._index(after)]
+            after = next((t for t in reversed(before) if id(t) not in gone and id(t) not in inside), None)
+        songs = [t for t in songs if id(t) not in gone]
+        self._detour = (after, songs) if songs else None
+
+    def _end_detour(self) -> None:
+        """Forget the detour once the current song is past it (the song it went back to still knows the way back)."""
+        if self._detour is None or self._current is None:
+            return
+        after, songs = self._detour
+        if self._index(self._current, songs) is not None or self._current is after:
+            return
+        order = self.play_order()
+        if self.shuffle or self._index(self._current, order) > self._index(songs[-1], order) + 1:
+            self._detour = None
+
     def play_next(self, tracks) -> None:
-        """Insert songs right after the one playing (or at the start) in the list. The first of them plays next; with
+        """Insert songs right after the one playing (or at the start) in the list; above its folder when it is in the middle of
+        one (see the class). The first of them plays next; with
         shuffle on the others join the songs still to come at random places (v.8.7.2; before, they came next in list
         order)."""
         tracks = list(tracks)
-        here = self.current_index
-        at = 0 if here is None else here + 1
-        self._tracks[at:at] = tracks
+        if self._current is None:
+            self._tracks[:0] = tracks
+        elif tracks:
+            self._put_after(self._current, tracks)
         if self.shuffle and tracks:
             here = self._index(self._current, self._shuffled)
             at = 0 if here is None else here + 1
@@ -396,8 +484,11 @@ class Queue:
         tracks = [t for t in tracks if t is not self._current]
         if not tracks:
             return
+        if not self.shuffle:
+            self._bring_next(tracks)
+            return
         chosen = {id(t) for t in tracks}
-        order = self._shuffled if self.shuffle else self._tracks
+        order = self._shuffled
         before, after = self._gap
         if self._current is not None:
             at = self._index(self._current, order) + 1
@@ -410,11 +501,41 @@ class Queue:
         if self._current is None:
             self._gap = (before, tracks[0])
 
-    def reorder(self, tracks) -> None:
-        """Give the list this order (the same songs). The shuffled order stays as it is."""
+    def _bring_next(self, tracks) -> None:
+        """``bring_next`` in the list's own order: songs from beside the playing one move up in their folder, the others go
+        above it."""
+        before, after = self._gap
+        anchor = self._current or before
+        self._let_go(tracks)
+        if anchor is not None and self._index(anchor, tracks) is not None:       # (nothing plays, and it is chosen itself)
+            anchor = None
+        chosen = {id(t) for t in tracks}
+        self._tracks = [t for t in self._tracks if id(t) not in chosen]
+        if anchor is None:
+            at = self._index(after) if after is not None and id(after) not in chosen else 0
+            self._tracks[at:at] = tracks
+        else:
+            beside = [t for t in tracks if self.beside(t, anchor)]
+            others = [t for t in tracks if not self.beside(t, anchor)]
+            if beside:
+                self._put_after(anchor, beside)
+            if others:
+                self._put_after(beside[-1] if beside else anchor, others, apart=True)
+        if self._current is None:
+            self._gap = (before, (self.play_order()[self._index(anchor, self.play_order()) + 1]) if anchor else tracks[0])
+
+    @staticmethod
+    def beside(track, other) -> bool:
+        """Are these two in the same folder of the list, on the same level?"""
+        return track.folder == other.folder and track.folder is not None and track.path.parent == other.path.parent
+
+    def reorder(self, tracks, moved=()) -> None:
+        """Give the list this order (the same songs); ``moved``: those that somebody moved, which play where they stand now.
+        The shuffled order stays as it is."""
         tracks = list(tracks)
         if len(tracks) != len(self._tracks) or {id(t) for t in tracks} != {id(t) for t in self._tracks}:
             raise ValueError('reorder needs exactly the songs in the list')
+        self._let_go([t for t in moved if t is not self._current or self._detour and self._index(t, self._detour[1]) is not None])
         self._tracks = tracks
 
     def put_back(self, before, gone) -> None:
@@ -448,6 +569,7 @@ class Queue:
             after = [t for t in order[here + 1:] if id(t) not in doomed]
             self._gap = (before[-1] if before else None, after[0] if after else None)
             self._current = None
+        self._let_go([t for t in self._tracks if id(t) in doomed])
         self._tracks = [t for t in self._tracks if id(t) not in doomed]
         self._shuffled = [t for t in self._shuffled if id(t) not in doomed]
         self._gap = tuple(None if id(t) in doomed else t for t in self._gap)
@@ -465,7 +587,7 @@ class Queue:
         return list(range(to, to + len(moving)))
 
     def clear(self) -> None:
-        self._tracks, self._shuffled, self._current, self._gap = [], [], None, (None, None)
+        self._tracks, self._shuffled, self._current, self._gap, self._detour = [], [], None, (None, None), None
         self.finished = False
 
     def add_to_group(self, group, new, key) -> None:
@@ -477,16 +599,21 @@ class Queue:
         if not new:
             return
         members = {id(t) for t in group}
-        present = [i for i, t in enumerate(self._tracks) if id(t) in members]
-        here = self.current_index
-        at = max(present + ([here] if here is not None else [])) + 1 if present or here is not None else len(self._tracks)
-        self._tracks[at:at] = new
+        shuffle, self.shuffle = self.shuffle, False         # (the list's order counts here)
+        present = [t for t in self.play_order() if id(t) in members or t is self._current]
+        if present:
+            self._put_after(present[-1], new)
+        else:
+            self._tracks.extend(new)
         members |= {id(t) for t in new}
-        here = self.current_index
-        slots = [i for i, t in enumerate(self._tracks) if id(t) in members and (here is None or i > here)]
-        ordered = sorted((self._tracks[i] for i in slots), key=key)
-        for slot, track in zip(slots, ordered):
-            self._tracks[slot] = track
+        order = self.play_order()
+        self.shuffle = shuffle
+        here = self._index(self._current, order)
+        waiting = [t for t in order[0 if here is None else here + 1:] if id(t) in members and t.folder is None]
+        place = {id(t): instead for t, instead in zip(waiting, sorted(waiting, key=key))}
+        self._tracks = [place.get(id(t), t) for t in self._tracks]
+        if self._detour is not None:
+            self._detour = (self._detour[0], [place.get(id(t), t) for t in self._detour[1]])
         if self.shuffle:                        # after the list is in its final order (list neighbours are known)
             self._scatter(new)
 
@@ -553,6 +680,8 @@ class Queue:
         """The user picked a song (double-click). With shuffle on, a new round starts from it."""
         track = self._tracks[index]
         self._current, self._gap, self.finished = track, (None, None), False
+        if self._detour is not None and track is not self._detour[0] and self._index(track, self._detour[1]) is None:
+            self._detour = None
         if self.shuffle:
             self._shuffled = self._random_order(first=track)
         return track
@@ -584,7 +713,9 @@ class Queue:
         if self.shuffle:
             self._shuffled = self._next_round()
             self._round = None
-        return self._set(self.play_order()[0])
+        first = self.play_order()[0]
+        self._detour = None
+        return self._set(first)
 
     def _next_round(self) -> list[PlayerTrack]:
         """The shuffled order of the round after this one. Asked again with the same list and playing song, the same
@@ -597,7 +728,7 @@ class Queue:
         """The song ``song_ended`` would go to as things are now, without going there; None at the end."""
         if self._current is None or self.repeat == REPEAT_ONE:
             return self._current
-        order = self._shuffled if self.shuffle else self._tracks
+        order = self.play_order()
         here = self._index(self._current, order)
         if here + 1 < len(order):
             return order[here + 1]
@@ -636,4 +767,5 @@ class Queue:
 
     def _set(self, track) -> int | None:
         self._current, self._gap, self.finished = track, (None, None), False
+        self._end_detour()
         return self._index(track)

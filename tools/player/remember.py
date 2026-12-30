@@ -30,6 +30,7 @@ class SavedList:
     position: float = 0.0           # seconds into it
     finished: bool = False          # the list had been played to its end
     own: bool = True                # False: nothing but songs opened from Explorer or Finder
+    detour: tuple[PlayerTrack, list[PlayerTrack]] | None = None     # the music goes back to after this song, once these ended
 
 
 def list_file() -> Path:
@@ -45,6 +46,23 @@ def _line(track: PlayerTrack) -> str:
                        str(track.folder) if track.folder is not None else None])
 
 
+def _places(saved: SavedList) -> list | None:
+    """The detour as places in the list (``Queue.detour``)."""
+    if saved.detour is None:
+        return None
+    place = {id(track): i for i, track in enumerate(saved.tracks)}
+    return [place[id(saved.detour[0])], [place[id(track)] for track in saved.detour[1]]]
+
+
+def _detour(places, known: dict[int, PlayerTrack]):
+    """The detour of a saved list (None: there was none, or a song of it could not be read)."""
+    try:
+        after, songs = places
+        return known[after], [known[place] for place in songs]
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
 def write(saved: SavedList) -> None:
     """Replace the list's file in one step. An empty list has no file."""
     path = list_file()
@@ -52,7 +70,7 @@ def write(saved: SavedList) -> None:
         path.unlink(missing_ok=True)
         return
     head = json.dumps({'version': VERSION, 'current': saved.current, 'position': round(saved.position, 1),
-                       'finished': saved.finished, 'own': saved.own})
+                       'finished': saved.finished, 'own': saved.own, 'detour': _places(saved)})
     # song by song, not in one call: that would hold up the sound thread for as long as it takes
     text = head[:-1] + ', "songs": [\n' + ',\n'.join(_line(track) for track in saved.tracks) + '\n]}\n'
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +110,7 @@ def read(path: Path) -> SavedList | None:
     except (ValueError, KeyError, TypeError, RecursionError) as error:
         raise ValueError(f'{path.name} is damaged: {error}') from None
     folders: dict[str, Path] = {}           # one object per folder, as when a folder is added
-    current, tracks = None, []
+    current, tracks, known = None, [], {}
     for place, song in enumerate(songs):
         if not (isinstance(song, list) and len(song) == 7 and all(isinstance(text, str) for text in song[:4]) and song[0]
                 and (song[6] is None or isinstance(song[6], str))):
@@ -101,10 +119,11 @@ def read(path: Path) -> SavedList | None:
             current = len(tracks)
         folder = folders.setdefault(song[6], Path(song[6])) if song[6] else None
         tracks.append(PlayerTrack(Path(song[0]), song[1], song[2], song[3], _seconds(song[4]), song[5] is True, folder))
+        known[place] = tracks[-1]
     if not tracks:
         return None
     return SavedList(tracks, current, _seconds(data.get('position')) or 0.0, data.get('finished') is True,
-                     data.get('own') is not False)
+                     data.get('own') is not False, _detour(data.get('detour'), known))
 
 
 class Keeper:
