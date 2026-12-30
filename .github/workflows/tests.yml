@@ -73,7 +73,8 @@ jobs:
 
       - name: Run tests in parts (GetMac)
         if: matrix.os == 'getmac'
-        run: python packager/run_tests.py --parts 3
+        # (its jobs start without TMPDIR, which every program on a real Mac has: the app finds its running copy there)
+        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" python packager/run_tests.py --parts 3
 
       - name: Run tests
         if: matrix.os != 'getmac'
