@@ -202,6 +202,10 @@ class SettingsPage(QWidget):
         skin_row.outer.addLayout(skins_line)
         group.add(skin_row)
 
+    def choose_rows(self, rows: str):
+        """Compact or roomy rows, also when the grip in the list gave them another size (v.8.33.0)."""
+        self.ctx.settings.update_section('player', folder_rows=rows, row_cover=None)
+
     def _make_player(self, group):
         """What only concerns the Player."""
         ctx = self.ctx
@@ -221,8 +225,8 @@ class SettingsPage(QWidget):
             self.folder_rows.addItem(name, key)
         self.folder_rows.setAccessibleName(texts.FOLDER_ROWS)
         self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
-        self.folder_rows.currentIndexChanged.connect(
-            lambda: self.ctx.settings.update_section('player', folder_rows=self.folder_rows.currentData()))
+        for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
+            chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
         group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
         # The Player goes on with its last list (v.8.10.0, tools/player/reopen.py; on unless switched off)
         self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)

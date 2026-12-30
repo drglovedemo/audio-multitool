@@ -26,7 +26,6 @@ from core.flow import FlowRow
 from core.foldertree import GroupItem, folder_icon
 from core.rowshift import shifts
 from core.sendto import send_files
-from core.settings import ROWS_ROOMY
 from core.toolkit import Context
 from core.widgets import (EmptyState, add_shortcut, button, divider, drop_menu, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
@@ -51,6 +50,7 @@ from .nowplaying import CoverView, LinesLabel
 from .reopen import LastList
 from .rowbuttons import RowButtons
 from .rowlook import QueueTree, SongDelegate
+from .rowsize import RowSize
 from .sleep import SleepTimer
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
@@ -318,8 +318,7 @@ class PlayerTab(QWidget):
         self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
         self.titles = LevelDelegate(self.table, self.levels, self.thumbs)
         self.table.setItemDelegateForColumn(TITLE, self.titles)
-        self._show_folder_rows()
-        self.ctx.settings.on_change(lambda key: self._show_folder_rows() if key == 'player' else None)
+        self.row_size = RowSize(self)                # the grip in the header, and compact or roomy rows
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
             add_shortcut(self.table, keys, self._play_current, what=texts.PLAY_SELECTED).setContext(
@@ -780,19 +779,6 @@ class PlayerTab(QWidget):
         """Where the moving marks are: on the playing song, or on the closed folder it is in."""
         row = self.table.shown_playing()
         return self.table.indexFromItem(row, TITLE) if row is not None else QModelIndex()
-
-    def _show_folder_rows(self):
-        """Compact or roomy rows (Settings, v.8.23.0; every row since v.8.23.1). The row at the top stays there."""
-        roomy = logic.options()['folder_rows'] == ROWS_ROOMY
-        try:
-            if roomy != self.titles.roomy:
-                self.titles.roomy = roomy
-                top = self.table.itemAt(1, 1)
-                self.table.doItemsLayout()
-                if top is not None:
-                    self.table.scrollToItem(top, QAbstractItemView.ScrollHint.PositionAtTop)
-        except RuntimeError:                        # the window is gone
-            pass
 
     def _mark_folders(self, every: bool = False):
         """A folder row shows the play mark while the playing song is inside it (it may be closed). Only the rows whose

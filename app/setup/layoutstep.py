@@ -29,7 +29,7 @@ class LayoutStep(QWidget):
         player.heading.setVisible(False)
         self.rows = Segmented(list(app_texts.FOLDER_ROWS_CHOICES.items()), page.folder_rows.currentData())
         self.rows.setAccessibleName(app_texts.FOLDER_ROWS)
-        self.rows.group.buttonClicked.connect(lambda _button: self._choose(page.folder_rows, self.rows.value()))
+        self.rows.group.buttonClicked.connect(lambda _button: self._choose_rows(page, self.rows.value()))
         player.add(SettingRow(app_texts.FOLDER_ROWS, app_texts.FOLDER_ROWS_NOTE, self.rows))
         column.addWidget(player)
         column.addStretch()
@@ -38,6 +38,10 @@ class LayoutStep(QWidget):
         self.continue_button = button(texts.BUTTON_CONTINUE, go_on, 'primary')
         buttons.addWidget(self.continue_button)
         column.addLayout(buttons)
+
+    def _choose_rows(self, page, rows: str):
+        self._choose(page.folder_rows, rows)
+        page.choose_rows(rows)              # (the box says nothing when it had this one already)
 
     @staticmethod
     def _choose(box, value: str):

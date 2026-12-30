@@ -172,7 +172,8 @@ COVER_PLACE_NOTE = ('In the middle it stands above the song’s name and the pla
                     'You can also drag the cover there.')
 COVER_PLACE_CHOICES = {'left': 'Left', 'centre': 'Center', 'right': 'Right'}
 FOLDER_ROWS = 'Rows in the Player’s list'
-FOLDER_ROWS_NOTE = 'Compact fits more songs and folders on the screen. Roomy has higher rows with bigger covers.'
+FOLDER_ROWS_NOTE = ('Compact fits more songs and folders on the screen. Roomy has higher rows with bigger covers. '
+                    'For any other size, drag the small grip above the covers; a double-click there brings this one back.')
 FOLDER_ROWS_CHOICES = {'compact': 'Compact', 'roomy': 'Roomy'}
 APPEARANCE = 'Appearance'
 APPEARANCE_NOTE = 'Light or dark look. System follows your computer and changes with it. Applies at once.'

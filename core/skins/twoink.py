@@ -98,7 +98,7 @@ QFrame#BottomBar QPushButton:pressed, QFrame#BottomBar QPushButton:focus {{ font
 
 
 FONT = 'Bricolage Grotesque'
-SKIN = Skin(key='twoink', light=LIGHT, dark=DARK, ui=FONT, display=FONT, mono=FONT,
+SKIN = Skin(key='twoink', header_ink='background', light=LIGHT, dark=DARK, ui=FONT, display=FONT, mono=FONT,
             font_files=tuple(f'BricolageGrotesque-{weight}.ttf' for weight in (400, 500, 600, 800)), display_weight=600,
             radius=0, radius_panel=0, radius_small=0, radius_switch=0, stroke=2.1, row_lines=True, own_keys=True,
             decorate=decorate, sheet=sheet, logo=('#ff48b0', '#001a66', '#f4efe3'))

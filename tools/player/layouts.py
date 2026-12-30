@@ -402,13 +402,13 @@ class PlayerLayout(QObject):
     def _order_tabs(self, place: str):
         """The Tab key goes through the page as it is read, from the scroll area on (that one stays where it is)."""
         tab, layout, header = self.tab, self.shown, self.tab.eq_panel.header
-        listed, playing = [tab.sound_row, tab.list_head, tab.table], [tab.head_box, tab.seek_row]
+        listed, playing = [tab.sound_row, tab.list_head, tab.row_size, tab.table], [tab.head_box, tab.seek_row]
         top = [tab.add_row, header, tab.bar_box] if self._header_in_bar else [tab.bar_box, header]
         order = [*top, self.corner, *playing, *listed, tab.foot_row]
         if layout in (LAYOUT_CLASSIC, LAYOUT_MINIMAL):
             order = [tab.bar_box, self.corner, *playing, tab.eq_panel, *listed, tab.foot_row]
         elif layout == LAYOUT_BOTTOM:
-            order = [*(top if self._header_on_top(place) else [tab.bar_box]), tab.list_head, tab.table, tab.sound_row, tab.seek_row,
+            order = [*(top if self._header_on_top(place) else [tab.bar_box]), tab.list_head, tab.row_size, tab.table, tab.sound_row, tab.seek_row,
                      header, *playing, tab.foot_row]
         elif layout == LAYOUT_SIDE:
             page = [tab.bar_box, *listed, tab.foot_row]

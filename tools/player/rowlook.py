@@ -7,15 +7,31 @@ It is decided while drawing, for the rows on screen only: another song changes n
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFontMetrics
 
 from core import theme
 from core.foldertree import FolderTree, GroupItem, SongItem
 from core.widgets import RowDelegate
 
+from . import logic
+
 TINT = 0.10                     # how far the playing row's ground goes from the list's towards the "playing" colour:
                                 # always lighter than a selected row
 LINE = 0.65                     # how far the line between rows goes from the ground towards the palette's line
+
+
+def row_height(side: int) -> int:
+    """A row's height for covers of ``side`` px: 24 -> 30 (compact), 32 -> 46 (roomy), and as much room as there from then on."""
+    room = theme.ROOMY_ROW - theme.ROOMY_COVER
+    return side + max(theme.LIST_COVER_ROOM, min(room, side - theme.ROOMY_COVER + room))
+
+
+def text_growth(side: int | None) -> float:
+    """How much bigger the letters are beside covers of this size: from the roomy one on, a little. Pixel letters never: they are
+    only sharp at their own size."""
+    if side is None or side <= theme.ROOMY_COVER or theme.skin().text_step:
+        return 1
+    return 1 + theme.LIST_TEXT_GROWS * (side - theme.ROOMY_COVER) / (logic.ROW_COVER_MOST - theme.ROOMY_COVER)
 
 
 def playing_ground() -> str:
@@ -103,11 +119,24 @@ class SongDelegate(RowDelegate):
         return item.payload if isinstance(item, SongItem) else None
 
     def __init__(self, view):
+        self.cover: int | None = None       # px: the covers' size (None: compact rows); every delegate of the list has the same
         super().__init__(view)
         self.view = view
 
+    @property
+    def row_height(self) -> int:
+        """Before the skin takes its ``row_trim`` off, which only compact rows give."""
+        return self._usual if self.cover is None else row_height(self.cover) + theme.skin().row_trim
+
+    @row_height.setter
+    def row_height(self, height: int):
+        self._usual = height
+
     def initStyleOption(self, option, index):       # noqa: N802 (Qt's name)
         super().initStyleOption(option, index)
+        if (grown := text_growth(self.cover)) != 1:
+            option.font.setPointSizeF(option.font.pointSizeF() * grown)
+            option.fontMetrics = QFontMetrics(option.font)
         song = self.song(index)
         if song is None:
             item = self.view.itemFromIndex(index)

@@ -4,7 +4,8 @@
 are drawn, so only songs on screen are ever read. One thread reads them, the last asked first (after a long scroll the
 songs now in view come before those passed on the way, and the oldest of those are dropped). A song without a cover, or
 whose cover is still being read, shows a quiet rounded square with a note. Nothing is written anywhere; the last
-``KEPT`` covers stay in memory (about 9 KB each on a sharp screen).
+``KEPT_BYTES`` of covers stay in memory. While the rows change size (``hold``, rowsize.py) a cover already read at another size is
+drawn bigger or smaller; it is read again afterwards.
 """
 from __future__ import annotations
 
@@ -16,9 +17,10 @@ from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPainterPath, 
 
 from core import icons, tags, theme
 
-KEPT = 1000                     # small covers kept in memory
+KEPT_BYTES = 32 * 1024 * 1024    # of small covers kept in memory (v.8.33.0: they may be up to 96 px, 150 KB each on a sharp screen)
 WAITING = 150                   # songs waiting to be read: more than the rows of the tallest screen
 MARK = 14                       # px: the note on the quiet square
+MARK_SHARE = 0.36               # of a big square
 
 
 def decode_cover(data: bytes | None, limit: int) -> QImage:
@@ -49,7 +51,7 @@ def decode_cover(data: bytes | None, limit: int) -> QImage:
 
 def radius_of(side: float) -> float:
     """The corners of a small cover of this size (the same roundness in the lower rows of some skins)."""
-    return side * theme.LIST_COVER_RADIUS / theme.LIST_COVER
+    return min(side * theme.LIST_COVER_RADIUS / theme.LIST_COVER, theme.LIST_COVER_ROUND)
 
 
 def rounded(image: QImage, side: int, ratio: float) -> QImage:
@@ -64,7 +66,7 @@ def rounded(image: QImage, side: int, ratio: float) -> QImage:
     painter = QPainter(result)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     path = QPainterPath()
-    path.addRoundedRect(QRectF(0, 0, size, size), radius_of(size), radius_of(size))
+    path.addRoundedRect(QRectF(0, 0, size, size), radius_of(side) * ratio, radius_of(side) * ratio)
     painter.translate((size - image.width()) / 2, (size - image.height()) / 2)
     painter.fillPath(path.translated((image.width() - size) / 2, (image.height() - size) / 2), image)
     painter.end()
@@ -90,12 +92,17 @@ def draw(painter: QPainter, square: QRectF, picture: QPixmap | None, playing: bo
         painter.setPen(QPen(QColor(theme.PALETTE['line']), 1))
         painter.setBrush(QColor(theme.PALETTE['surface']))
         painter.drawRoundedRect(square.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
-        mark = None if playing else icons.line_icon('music', theme.PALETTE['faint'], MARK)
+        note = max(MARK, round(square.width() * MARK_SHARE))
+        mark = None if playing else icons.line_icon('music', theme.PALETTE['faint'], note)
         if mark is not None:
-            painter.drawPixmap(QRectF(square.center().x() - MARK / 2, square.center().y() - MARK / 2, MARK, MARK), mark,
+            painter.drawPixmap(QRectF(square.center().x() - note / 2, square.center().y() - note / 2, note, note), mark,
                                QRectF(mark.rect()))
     painter.restore()
     return colour
+
+
+def _bytes(picture: QPixmap | None) -> int:
+    return 200 if picture is None else picture.width() * picture.height() * 4       # (a song without one takes a little too)
 
 
 class Thumbs(QObject):
@@ -108,6 +115,9 @@ class Thumbs(QObject):
         self.view = view
         self._ratio = None                      # the screen's pixel ratio now
         self._done: OrderedDict = OrderedDict()     # (song, side) -> QPixmap (None: it could not be read)
+        self._sizes: dict = {}                  # song -> the size it was read at last
+        self._bytes = 0                         # of the covers in ``_done``
+        self.hold = False                       # the rows are changing size: use what is there
         self._lock = threading.Lock()
         self._waiting: deque = deque()          # (song, side) to read, the last asked at the end
         self._coming: set = set()               # those taken by the thread whose cover has not arrived yet
@@ -119,15 +129,22 @@ class Thumbs(QObject):
         if ratio != self._ratio:                # another screen
             self._ratio = ratio
             self._done.clear()
+            self._sizes.clear()
+            self._bytes = 0
         if not track.has_cover:
             return None
         wanted = track, side                    # a folder's cover can be bigger than its songs' (roomy rows)
         if wanted in self._done:
             self._done.move_to_end(wanted)
             return self._done[wanted]
+        other = self._done.get((track, self._sizes.get(track)))      # at another size: better than none until it is read
+        if self.hold and track in self._sizes:
+            return other
         with self._lock:
-            if wanted in self._coming:
+            if self.hold and any(song is track for song, _side in (*self._waiting, *self._coming)):
                 return None
+            if wanted in self._coming:
+                return other
             if wanted in self._waiting:
                 self._waiting.remove(wanted)
             self._waiting.append(wanted)
@@ -137,7 +154,7 @@ class Thumbs(QObject):
             self._running = True
         if start:                               # the thread ends when nothing is left to read
             threading.Thread(target=self._work, args=(), name='player-thumbs', daemon=True).start()
-        return None
+        return other
 
     def stop(self):
         """The window closes: read no more."""
@@ -165,13 +182,24 @@ class Thumbs(QObject):
             except RuntimeError:                # the window closed meanwhile
                 return
 
+    def _keep(self, track, side: int, picture: QPixmap | None):
+        self._forget((track, side))
+        self._done[track, side], self._sizes[track] = picture, side
+        self._bytes += _bytes(picture)
+        while self._bytes > KEPT_BYTES:
+            self._forget(next(iter(self._done)))        # the one drawn longest ago
+
+    def _forget(self, key):
+        if key in self._done:
+            self._bytes -= _bytes(self._done.pop(key))
+            if self._sizes.get(key[0]) == key[1]:
+                del self._sizes[key[0]]
+
     def _arrived(self, track, size, image):
         with self._lock:
             self._coming.discard((track, size[0]))
         if size[1] == self._ratio:                  # (else: drawn again below, which asks for the right size)
-            self._done[track, size[0]] = None if image is None or image.isNull() else QPixmap.fromImage(image)
-            while len(self._done) > KEPT:
-                self._done.popitem(last=False)
+            self._keep(track, size[0], None if image is None or image.isNull() else QPixmap.fromImage(image))
         row = self.view.song_for(track)
         while row is not None:                  # the song's row, and the folders that may show its cover
             rect = self.view.visualItemRect(row)

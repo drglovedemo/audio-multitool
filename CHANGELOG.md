@@ -12,6 +12,13 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.33.0 — 30 December 2026
+
+- **The Player's list in any size.** Above the covers, left of the word "Title", there is a small grip with two lines. Drag it down for
+  bigger rows and covers, up for smaller ones; a double-click brings back the size chosen in Settings (Compact or Roomy). With the
+  keyboard: Tab to the grip, then the arrow keys, and Enter for the usual size. The app remembers the size.
+- The letters, the note on songs without a cover and the moving marks grow a little with the rows.
+
 ## v.8.32.0 — 30 December 2026
 
 - **Mac: a new icon that belongs in the Dock.** It is made of layers, so macOS gives it its own glass, edge light and depth, and it follows your

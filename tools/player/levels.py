@@ -38,6 +38,8 @@ BAR, GAP = 2.0, 2.0             # px: a bar's width and the room between bars
 FRAME_MS = 33                   # about 30 frames a second: plenty for bars a few pixels tall
 LONGEST_STEP = 0.25             # s: after a pause of the whole app (a slow moment) the bars carry on, they don't jump
 LEVEL_ROLE = Qt.ItemDataRole.UserRole + 30      # True on the playing song's title cell
+TWO_LINES = 30                  # px: from covers of this size on, a folder's number of songs stands under its name
+MARKS_GROW = 40                 # px: the marks grow with covers bigger than this
 SMALLER = 0.9                   # the size of a roomy folder's second line, of its name's
 ICON = 14                       # px: the room beside the title (the list's icon size)
 
@@ -53,11 +55,13 @@ def heights(seconds: float) -> tuple[float, float, float]:
 
 
 def paint_marks(painter: QPainter, room: QRectF, levels, colour: str):
-    """The bars standing on a common floor, in the middle of ``room``."""
+    """The bars standing on a common floor, in the middle of ``room``; bigger in a big one."""
+    size = max(1.0, room.width() / MARKS_GROW)
     width = len(levels) * BAR + (len(levels) - 1) * GAP
-    left = room.center().x() - width / 2
-    floor = room.center().y() + HIGH / 2
     painter.save()
+    painter.translate(room.center())
+    painter.scale(size, size)
+    left, floor = -width / 2, HIGH / 2
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(colour))
@@ -163,19 +167,23 @@ class LevelClock(QObject):
 
 class LevelDelegate(SongDelegate):
     """The title cells of the Player's list: a song's small cover (``covers``, v.8.11.0) before its title, and the moving
-    marks on the playing song's. A folder row has the cover of a song in it (v.8.23.0, ``QueueTree.folder_cover``); with ``roomy`` every
-    row is higher and its cover bigger, and a folder's number of songs stands under its name."""
+    marks on the playing song's. A folder row has the cover of a song in it (v.8.23.0, ``QueueTree.folder_cover``). In
+    rows high enough (``roomy``) a folder's number of songs stands under its name."""
 
     def __init__(self, view, clock: LevelClock, thumbs):
         super().__init__(view)
         self.clock = clock
         self.thumbs = thumbs
-        self.roomy = False
+
+    @property
+    def roomy(self) -> bool:
+        """Is there room for a folder's two lines?"""
+        return self.cover is not None and self.cover >= TWO_LINES
 
     def cover_side(self) -> int:
         """The cover's size in px: smaller in the lower rows of some skins, bigger in roomy rows."""
-        if self.roomy:
-            return theme.ROOMY_COVER
+        if self.cover is not None:
+            return self.cover
         return min(theme.LIST_COVER, self.row_height - theme.skin().row_trim - theme.LIST_COVER_ROOM)
 
     def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
@@ -195,12 +203,6 @@ class LevelDelegate(SongDelegate):
         if isinstance(item, GroupItem) and not self.view.folder_cover(item)[0]:
             return 0
         return self.cover_side() if isinstance(item, (GroupItem, SongItem)) else 0
-
-    def sizeHint(self, option, index):      # noqa: N802 (Qt's name)
-        size = super().sizeHint(option, index)
-        if self.roomy:                      # every row the same: Qt lays out a long list faster then
-            size.setHeight(max(size.height(), theme.ROOMY_ROW))
-        return size
 
     def paint(self, painter, option, index):
         super().paint(painter, option, index)

@@ -64,6 +64,9 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
   are past look like the others (dimmed until v.8.25.0: they seemed unplayable). A closed folder with the playing song in it has the same tint (v.8.23.0).
 - **Its folder rows** (v.8.23.0): the first cover found inside. Compact: like a song's row. Roomy (every row, songs too, v.8.23.1): 46 px,
   cover 32 px, under a folder's name the number of songs (`ROOMY_*` in `core/theme.py`). Monochrome has no stripes there (`Skin.plain_queue`), only faint lines.
+- **Its size grip** (v.8.33.0): in the header before "Title", 24 px, the two corner lines of the page cover's grip in the header's own colour
+  (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters up to 20 % bigger
+  (pixel letters never), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,

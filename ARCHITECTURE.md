@@ -179,7 +179,7 @@ Deliberate design decisions. Don't break them.
   a gap. The sound thread ticks only while something plays; the output is closed 1 s after the last song. It plays on the
   system default output or the one chosen (a missing one falls back until it returns). `tools/player/remember.py` keeps the
   list for the next start. The list can be dragged into order, says what is next and follows the playing song (`dragging.py`,
-  `listhead.py`, `follow.py`); File info is `fileinfo.py`. Details: `docs/tools.md` 8.5.
+  `listhead.py`, `follow.py`), its size grip is `rowsize.py`; File info is `fileinfo.py`. Details: `docs/tools.md` 8.5.
 - **Closing:** `MainWindow.quit_app`/`close_again`: pages may refuse (unsaved edits: save, forget, stay), a song being swapped
   is waited for; ffmpeg and yt-dlp end with the app, also after a crash (`core/winjob.py`, Windows).
 

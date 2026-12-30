@@ -52,6 +52,12 @@ def test_the_rows_of_the_players_list(page, isolated_settings):
     assert step.rows.value() == 'compact'
     step.rows.buttons['roomy'].click()
     assert isolated_settings.section('player')['folder_rows'] == 'roomy' and page.folder_rows.currentData() == 'roomy'
+    isolated_settings.update_section('player', row_cover=70)            # the grip in the list; then the same choice once more
+    step.rows.buttons['roomy'].click()
+    assert isolated_settings.section('player')['row_cover'] is None
+    isolated_settings.update_section('player', row_cover=70)
+    page.folder_rows.activated.emit(page.folder_rows.currentIndex())
+    assert isolated_settings.section('player')['row_cover'] is None
 
 
 def test_light_or_dark_under_the_skins(page, isolated_settings):

@@ -63,7 +63,7 @@ QFrame#BottomBar QLabel, QFrame#BottomBar QPushButton {{ font-size: 10pt; }}
 """
 
 
-SKIN = Skin(key='mono', light=LIGHT, dark=DARK, ui='IBM Plex Sans', display='IBM Plex Mono', mono='IBM Plex Mono',
+SKIN = Skin(key='mono', header_ink='muted', light=LIGHT, dark=DARK, ui='IBM Plex Sans', display='IBM Plex Mono', mono='IBM Plex Mono',
             font_files=('IBMPlexSans-400.ttf', 'IBMPlexSans-500.ttf', 'IBMPlexSans-600.ttf', 'IBMPlexMono-500.ttf',
                         'IBMPlexMono-600.ttf'),
             display_weight=500, name_font='IBM Plex Mono', radius=9, radius_panel=9, radius_small=5, radius_switch=9, stroke=2.0, plain_queue=True,
