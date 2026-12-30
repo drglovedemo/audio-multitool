@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from conftest import make_tone, snapshot
-from core import safety, tags
+from core import media, safety, tags
 from core.errors import Cancelled, FileProblem
 from tools.downloader import logic, publish
 
@@ -333,3 +333,38 @@ def test_a_song_saved_after_cancel_is_still_saved_and_a_fault_is_not_swallowed(g
     with pytest.raises(RuntimeError, match='a fault in the app'):
         logic._download_part(logic.Request(LIVE_A), guard, 'Downloads', guard.folder('Downloads'),
                              logic.archive_path('audio'), None, lambda item: None, lambda line: None, None)
+
+
+# ----- another format is no repeat (v.8.38.0) -----
+
+@pytest.mark.parametrize('link, ident', [('https://site/watch/kerala-1', 'kerala-1'), ('https://soundcloud.com/bonobo/kerala', '29300423')])
+def test_the_same_song_in_another_format_downloads(guard, monkeypatch, tmp_path, link, ident):
+    m4a, mp3 = make_tone(tmp_path / 'a.m4a', seconds=1), make_tone(tmp_path / 'a.mp3', seconds=1)
+    site = Site({link: [(ident, 'Kerala', m4a)]})
+    monkeypatch.setattr(logic.proc, 'stream', site)
+    get = lambda rule: logic.download(logic.Request(link, audio_rule=rule), guard)
+    assert len(get('m4a').files) == 1 and get('m4a').skipped == 1
+    assert get('m4a_else_mp3').skipped == 1 and get('original').skipped == 1        # it has what these ask for
+    get('mp3')
+    assert f'site {ident}' not in site.histories[-1] and f'site {ident}' in history()
+
+
+def test_a_wav_gets_the_picture_beside_it(guard, tmp_path):
+    from tools.downloader import tidy
+    with guard.workspace('Downloads') as work:
+        song = make_tone(work / 'song.wav', seconds=1)
+        before = media.audio_fingerprint(song)
+        tidy.add_cover(song, guard)                             # no picture: nothing happens
+        assert tags.read_tags(song).cover_count == 0
+        from PySide6.QtGui import QImage
+        image = QImage(40, 40, QImage.Format.Format_RGB32)
+        image.fill(0x204080)
+        assert image.save(str(work / 'song.jpg'))
+        tidy.add_cover(song, guard)
+        assert tags.read_tags(song).cover_count == 1
+        assert media.audio_fingerprint(song) == before
+        said = []
+        (work / 'song.jpg').write_bytes(b'not a picture')
+        size = song.stat().st_size
+        tidy.add_cover(song, guard, log=said.append)
+        assert song.stat().st_size == size and tags.read_tags(song).cover_count == 1

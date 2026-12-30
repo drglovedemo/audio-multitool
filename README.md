@@ -15,7 +15,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 
 | Page | What you can do there |
 |---|---|
-| **Download** | Music (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites, whole playlists too, with yt-dlp. A set or playlist can become one numbered and tagged album. |
+| **Download** | Music (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites, whole playlists too, with yt-dlp: as MP3, M4A, WAV, FLAC or Opus, videos up to 4K. A set or playlist can become one numbered and tagged album. |
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
 | **Convert** | MP3, AAC, ALAC, FLAC, Opus, WAV and more, with presets or your own settings. Tags and covers come along. |
 | **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well, puts them in a good order for a DJ set, saves the set as a folder for your DJ program, and the results into the tags. |

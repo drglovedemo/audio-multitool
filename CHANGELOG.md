@@ -12,6 +12,16 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.38.0 — 30 December 2026
+
+- **Download in the format you want.** Songs: Automatic (as until now), MP3 (best, 320, 256, 192 or 128 kbps), M4A, WAV, FLAC, Opus, or the original as
+  the site has it. Videos: MP4 or MKV, from 360p to 4K and the best there is. Resting the mouse on a format says what it is good for.
+- **WAV files get their cover too.**
+- **MP4 videos up to 1080p play on more devices.** They used to come as AV1, which many older TVs, phones and video editors cannot open; now they
+  come as H.264 where the site has it. They are larger for it. MKV takes the site's best, whatever it is.
+- **Another format is no repeat.** A song you have as M4A is no longer skipped when you ask for it as MP3 or WAV. (Songs of a SoundCloud
+  set still are: **Download skipped again** gets them.)
+
 ## v.8.37.0 — 30 December 2026
 
 - **The visualizer is yours to change** (Settings → Player). Its switch is now a list: Off, Bars, Wave or Dots. Three more choices under it:

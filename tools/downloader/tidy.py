@@ -76,6 +76,23 @@ def square_cover(data: bytes, folder: Path, cancel=None) -> bytes | None:
     return output.read_bytes()
 
 
+def add_cover(path: Path, guard: safety.OutputGuard, log=lambda line: None):
+    """Put the picture yt-dlp left beside a finished WAV into it (it cannot do that itself). A problem leaves the song as it is."""
+    picture = path.with_suffix('.jpg')
+    if not picture.is_file():
+        return
+    try:
+        folder = guard.check(path.parent / 'cover')
+        folder.mkdir()
+        copy = guard.copy_in(path, folder)
+        tags.write_tags(copy, guard, {}, cover=picture.read_bytes())
+        if media.audio_fingerprint(copy) != media.audio_fingerprint(path):
+            raise TagError('the sound changed')
+        copy.replace(path)              # both are in the app's own temp folder
+    except (MultitoolError, OSError, ValueError) as error:
+        log(f'{path.name}: saved without its cover: {error}')
+
+
 def tidy_song(path: Path, info: dict, guard: safety.OutputGuard, *, prefix: str = '', cover: bool = True,
               log=lambda line: None) -> Path:
     """Tidy a finished song in the temp folder. Returns the file to save: a corrected copy under its new name, or

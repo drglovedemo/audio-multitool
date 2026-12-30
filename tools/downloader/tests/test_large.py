@@ -96,7 +96,7 @@ def page(qtbot, isolated_settings, monkeypatch, in_language):
         box._clicked = next((b for b in box.buttons() if b.text() == tab.answer), None)
     monkeypatch.setattr(QMessageBox, 'exec', answer)
     monkeypatch.setattr(QMessageBox, 'clickedButton', lambda box: box._clicked)
-    monkeypatch.setattr(large, 'count', lambda request, log=None, cancel=None: tab.sizes.get(request.url, 5))
+    monkeypatch.setattr(large, 'count', lambda request, log=None, cancel=None, guard=None: tab.sizes.get(request.url, 5))
     monkeypatch.setattr(logic, 'download', lambda request, guard, **kw: tab.got.append(request)
                         or logic.Result(request.url, playlist_note='Noted.' if request.playlist_file else ''))
 
@@ -144,7 +144,7 @@ def test_only_the_other_links_or_none(page):
 def test_cancel_while_counting(page, qtbot, monkeypatch):
     started = threading.Event()
 
-    def slow(request, log=None, cancel=None):
+    def slow(request, log=None, cancel=None, guard=None):
         started.set()
         while True:
             cancel.check()

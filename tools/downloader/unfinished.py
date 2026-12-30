@@ -21,8 +21,9 @@ TRIES = 5
 
 
 # What an entry holds of a request: what the page asks for (never a folder or a name for the files).
-REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy', 'quality', 'playlist_file')
-ALBUM = ('name', 'audio_rule', 'tidy', 'only')
+REQUEST = ('url', 'mode', 'audio_rule', 'playlist', 'use_history', 'new_copy', 'done', 'tidy', 'quality', 'playlist_file',
+           'audio_quality', 'video_format')
+ALBUM = ('name', 'audio_rule', 'tidy', 'only', 'audio_quality')
 
 
 def entry_of(request: logic.Request | logic.Album) -> dict:
@@ -37,7 +38,7 @@ def request_of(entry) -> logic.Request | logic.Album | None:
     try:
         if 'tracks' in entry:
             request = logic.Album(tracks=[logic.AlbumTrack(**track) for track in entry['tracks']],
-                                  **{name: entry[name] for name in ALBUM})
+                                  **{name: entry[name] for name in ALBUM if name in entry})
             request.only = tuple(request.only)
             links = [track.url for track in request.tracks]
             fits = bool(links) and isinstance(request.name, str) and all(isinstance(n, int) for n in request.only)
@@ -46,10 +47,12 @@ def request_of(entry) -> logic.Request | logic.Album | None:
             request.done = tuple(request.done)
             links = [request.url]
             fits = (request.mode in ('audio', 'video') and request.quality in logic.VIDEO_QUALITY
+                    and request.video_format in logic.VIDEO_FORMATS
                     and all(isinstance(song, str) for song in request.done)
                     and request.playlist in (None, logic.PLAYLIST_VIDEO, logic.PLAYLIST_ALL))
         web = all(isinstance(link, str) and link.lower().startswith(('http://', 'https://')) for link in links)
-        return request if web and fits and request.audio_rule in logic.AUDIO_RULES else None
+        fits = fits and request.audio_rule in logic.AUDIO_RULES and request.audio_quality in logic.MP3_QUALITY
+        return request if web and fits else None
     except (TypeError, KeyError):
         return None
 

@@ -1,4 +1,4 @@
-"""Command line: python -m tools.downloader [--video] [--format original|mp3|m4a_else_mp3] URL..."""
+"""Command line: python -m tools.downloader [--video] [--format mp3|m4a|wav|flac|opus|original|m4a_else_mp3] URL..."""
 from __future__ import annotations
 
 import argparse
@@ -14,8 +14,11 @@ from . import logic
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog='python -m tools.downloader', description='Download audio or video.')
     parser.add_argument('urls', nargs='+')
-    parser.add_argument('--video', action='store_true', help='download MP4 video instead of audio')
+    parser.add_argument('--video', action='store_true', help='download video instead of audio')
     parser.add_argument('--format', default=logic.options()['format'], choices=list(logic.AUDIO_RULES))
+    parser.add_argument('--mp3-quality', default=logic.options()['audio_quality'], choices=list(logic.MP3_QUALITY))
+    parser.add_argument('--video-format', default=logic.options()['video_format'], choices=list(logic.VIDEO_FORMATS))
+    parser.add_argument('--video-quality', default=logic.options()['video_quality'], choices=list(logic.VIDEO_QUALITY))
     parser.add_argument('--playlist', choices=['video', 'playlist'], help='for video links inside a playlist')
     parser.add_argument('--tidy', action=argparse.BooleanOptionalAction, default=logic.options()['tidy'],
                         help='correct names, release date and cover of songs (as "Tidy names and covers" in the app)')
@@ -24,7 +27,8 @@ def main(argv=None) -> int:
 
     def one(_number, url):
         request = logic.Request(url, 'video' if args.video else 'audio', args.format, args.playlist,
-                                tidy=args.tidy)
+                                tidy=args.tidy, audio_quality=args.mp3_quality, video_format=args.video_format,
+                                quality=args.video_quality)
         result = logic.download(request, guard, log=lambda line: None,
                                 on_update=lambda item: print(f'  {item.status:<28} {item.title}', flush=True)
                                 if item.status in ('Done', 'Failed') or item.status.startswith('Skipped') else None)

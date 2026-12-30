@@ -19,9 +19,18 @@ A tool page can implement:
 
 ### 8.1 Download (`tools/downloader`)
 
-**Settings section `downloader`:** `mode` (audio/video), `format` (audio rule),
-`playlist` (ask / just the video / whole playlist), `video_quality` (best / 1080 / 720), `archives_imported`,
+**Settings section `downloader`:** `mode` (audio/video), `format` (audio rule), `audio_quality` (of an MP3), `video_format` (mp4/mkv),
+`playlist` (ask / just the video / whole playlist), `video_quality` (best, 2160 … 360), `archives_imported`,
 `playlist_file` (off).
+
+**Formats (v.8.38.0).** `AUDIO_RULES`: `m4a_else_mp3` (Automatic, the usual one), `mp3` (`MP3_QUALITY`), `m4a`, `wav`, `flac`, `opus`, `original`;
+`VIDEO_FORMATS`: `mp4`, `mkv`. yt-dlp leaves sound that has the format already as it is, so a quality only counts where it converts.
+- **MP4 up to 1080 lines** prefers H.264 (`quality_args`: `res`, `fps`, then `vcodec:h264`); yt-dlp's own order gave AV1. Above that YouTube has no H.264.
+- **WAV:** yt-dlp cannot embed a cover and would drop the song, so the picture is left beside it and `tidy.add_cover` puts it in, on a checked copy.
+- **Another format is no repeat:** `copy_history(without=)` leaves out songs whose files are all of another format (`Earlier.only_other`: by the id in
+  the link, or by the link itself when it is the song). Songs of a SoundCloud set cannot be told that way (their id is in no link) and are skipped as before.
+- `suffixes(request)`: the endings a format can have; `original` can be any, so for it every file counts.
+Tried with real downloads, 30 December 2026: all seven from YouTube, WAV, Opus and MP3 320 from SoundCloud, both video formats.
 
 **Download history (archives):** `download-archive.txt` and `video-archive.txt` next to
 settings.json. yt-dlp skips anything listed (`--download-archive`). On first run the old
@@ -116,7 +125,7 @@ Tests: `test_publish.py`.
     into FLAC (lossless): yt-dlp cannot embed a cover in them and dropped the finished song.
   - `_ytdlp()` starts every yt-dlp command (downloads, listing, artwork): `--ignore-config`, so a personal `yt-dlp.conf`
     never changes how the app downloads, and the sign-in from Settings (v.8.10.0: for listing and artwork too).
-  - `VIDEO_ARGS`: MP4 video + M4A audio. `VIDEO_QUALITY` (v.8.10.0) adds `-S lang,res:1080` (or 720): the largest picture up to
+  - `VIDEO_FORMATS`: MP4 is MP4 video + M4A audio. `VIDEO_QUALITY` (v.8.10.0) adds `-S lang,res:1080` and so on: the largest picture up to
     that size, else the smallest there is; `lang` first keeps the original language.
   - Output template "playlist/artist or uploader - title.ext" (`AUDIO_TEMPLATE`; playlists get a subfolder). Artist, title
     and playlist are cut at 80, 140 and 150 characters: a name over 255 fails (v.8.10.0). No artist or uploader: "title.ext".
