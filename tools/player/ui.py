@@ -25,6 +25,7 @@ from core.folders import folder_title, natural_key
 from core.flow import FlowRow
 from core.foldertree import GroupItem, folder_icon
 from core.sendto import send_files
+from core.settings import ROWS_ROOMY
 from core.toolkit import Context
 from core.widgets import (EmptyState, add_shortcut, button, divider, file_manager_name, label, opens_menu, page, set_icon,
                           set_role, shortcut_text, show_file)
@@ -313,7 +314,10 @@ class PlayerTab(QWidget):
         self.table.setIconSize(QSize(14, 14))
         self.thumbs = Thumbs(self.table)             # the small covers beside the titles
         self.levels = LevelClock(self.table, self._playing_cell)     # the playing song's moving level marks
-        self.table.setItemDelegateForColumn(TITLE, LevelDelegate(self.table, self.levels, self.thumbs))
+        self.titles = LevelDelegate(self.table, self.levels, self.thumbs)
+        self.table.setItemDelegateForColumn(TITLE, self.titles)
+        self._show_folder_rows()
+        self.ctx.settings.on_change(lambda key: self._show_folder_rows() if key == 'player' else None)
         self.table.itemDoubleClicked.connect(self._double_clicked)
         for keys in ('Return', 'Enter'):             # Enter plays the focused song (Qt on a Mac would rename it)
             add_shortcut(self.table, keys, self._play_current, what=texts.PLAY_SELECTED).setContext(
@@ -755,12 +759,25 @@ class PlayerTab(QWidget):
         song.setToolTip(TITLE, why or str(track.path))
 
     def _playing_cell(self) -> QModelIndex:
-        song = self.table.song_for(self.queue.current) if self.queue.current is not None else None
-        return self.table.indexFromItem(song, TITLE) if song is not None else QModelIndex()
+        """Where the moving marks are: on the playing song, or on the closed folder it is in."""
+        row = self.table.shown_playing()
+        return self.table.indexFromItem(row, TITLE) if row is not None else QModelIndex()
+
+    def _show_folder_rows(self):
+        """Compact or roomy folder rows (Settings, v.8.23.0). Compact rows are all of one height, which Qt lays out faster."""
+        roomy = logic.options()['folder_rows'] == ROWS_ROOMY
+        try:
+            if roomy != self.titles.roomy:
+                self.titles.roomy = roomy
+                self.table.setUniformRowHeights(not roomy)
+                self.table.scheduleDelayedItemsLayout()
+        except RuntimeError:                        # the window is gone
+            pass
 
     def _mark_folders(self, every: bool = False):
         """A folder row shows the play mark while the playing song is inside it (it may be closed). Only the rows whose
         mark changes are touched; ``every``: all of them (a theme switch)."""
+        self.table.show_order(self.queue)       # the list draws the playing song's row, or its closed folder's
         inside = []
         item = self.table.song_for(self.queue.current)
         item = item.parent() if item is not None else None

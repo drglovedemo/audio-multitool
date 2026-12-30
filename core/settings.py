@@ -24,6 +24,7 @@ SAVE_TO_ORIGINALS = 'save_to_originals'     # Settings → Files: Library's main
 ASK_ORIGINALS = 'ask_before_originals'      # Settings → Files: Library asks before it does ("Don't ask again" turns it off)
 REOPEN_LIST = 'player_reopen_list'      # Settings → App: the Player goes on with its last list (v.8.10.0)
 COVER_LEFT, COVER_CENTRE, COVER_RIGHT = COVER_PLACES = ('left', 'centre', 'right')   # 'cover_place' in the section 'player' (v.8.15.0)
+ROWS_COMPACT, ROWS_ROOMY = FOLDER_ROWS = ('compact', 'roomy')     # 'folder_rows' in the section 'player' (v.8.23.0)
 # How a list page places its buttons (core/buttonlayout.py, v.8.16.0): the section 'button_layout' holds one per page
 BUTTON_LAYOUT = 'button_layout'
 LAYOUT_CLASSIC, LAYOUT_TOP, LAYOUT_SIDE, LAYOUT_MINIMAL = ALL_LAYOUTS = ('classic', 'top', 'side', 'minimal')

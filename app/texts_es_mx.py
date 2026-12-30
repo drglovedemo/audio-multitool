@@ -143,6 +143,9 @@ COVER_PLACE = 'Portada en la página Reproductor'
 COVER_PLACE_NOTE = ('Al centro queda encima del nombre de la canción y de los botones de reproducción; a un lado, la lista tiene más '
                     'espacio. También puedes arrastrar la portada en esa página.')
 COVER_PLACE_CHOICES = {'left': 'Izquierda', 'centre': 'Centro', 'right': 'Derecha'}
+FOLDER_ROWS = 'Carpetas en la lista del Reproductor'
+FOLDER_ROWS_NOTE = 'Compactas: caben más carpetas en la pantalla. Amplias: portadas más grandes, con el número de canciones debajo del nombre.'
+FOLDER_ROWS_CHOICES = {'compact': 'Compactas', 'roomy': 'Amplias'}
 APPEARANCE = 'Apariencia'
 APPEARANCE_NOTE = 'Aspecto claro u oscuro. Sistema sigue a tu computadora y cambia con ella. Se aplica al instante.'
 APPEARANCE_CHOICES = {'system': 'Sistema', 'light': 'Claro', 'dark': 'Oscuro'}

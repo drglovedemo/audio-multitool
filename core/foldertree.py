@@ -67,6 +67,11 @@ class GroupItem(_Row):
             self.setToolTip(0, str(folder))
         self.refresh()
 
+    @property
+    def title(self) -> str:
+        """The folder's name, without the number of songs."""
+        return self._title
+
     def songs(self) -> list[SongItem]:
         found = []
         for i in range(self.childCount()):

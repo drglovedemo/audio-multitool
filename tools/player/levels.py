@@ -20,11 +20,12 @@ import math
 import time
 
 from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from core import motion, theme
-from core.foldertree import SongItem
+from core.foldertree import GroupItem, SongItem
+from core.folders import songs_text
 from core.widgets import CELL_PAD
 
 from . import covers
@@ -37,6 +38,7 @@ BAR, GAP = 2.0, 2.0             # px: a bar's width and the room between bars
 FRAME_MS = 33                   # about 30 frames a second: plenty for bars a few pixels tall
 LONGEST_STEP = 0.25             # s: after a pause of the whole app (a slow moment) the bars carry on, they don't jump
 LEVEL_ROLE = Qt.ItemDataRole.UserRole + 30      # True on the playing song's title cell
+SMALLER = 0.9                   # the size of a roomy folder's second line, of its name's
 ICON = 14                       # px: the room beside the title (the list's icon size)
 
 
@@ -161,41 +163,86 @@ class LevelClock(QObject):
 
 class LevelDelegate(SongDelegate):
     """The title cells of the Player's list: a song's small cover (``covers``, v.8.11.0) before its title, and the moving
-    marks on the playing song's. Folder rows are as always."""
+    marks on the playing song's. A folder row has the cover of a song in it (v.8.23.0, ``QueueTree.folder_cover``); with ``roomy`` it is
+    higher, its cover bigger and the number of songs stands under its name."""
 
     def __init__(self, view, clock: LevelClock, thumbs):
         super().__init__(view)
         self.clock = clock
         self.thumbs = thumbs
+        self.roomy = False
 
     def cover_side(self) -> int:
         """The cover's size in px: smaller in the lower rows of some skins."""
         return min(theme.LIST_COVER, self.row_height - theme.skin().row_trim - theme.LIST_COVER_ROOM)
 
     def initStyleOption(self, option, index):     # noqa: N802 (Qt's name)
-        """A song's icon is an empty one that keeps its cover's room."""
+        """The icon is an empty one that keeps the cover's room; a roomy folder's words are drawn in ``paint``."""
         super().initStyleOption(option, index)
-        if isinstance(self.view.itemFromIndex(index), SongItem):
-            side = self.cover_side()
+        side = self._side(self.view.itemFromIndex(index))
+        if side:
+            if side == theme.FOLDER_COVER:
+                option.text = ''
             option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
             option.icon = _blank_icon()
             option.decorationSize = QSize(side + theme.LIST_COVER_GAP, side)
 
+    def _side(self, item) -> int:
+        """The size of this row's cover (0: it has none, only an icon)."""
+        if isinstance(item, GroupItem):
+            if not self.view.folder_cover(item)[0]:
+                return 0
+            return theme.FOLDER_COVER if self.roomy else self.cover_side()
+        return self.cover_side() if isinstance(item, SongItem) else 0
+
+    def sizeHint(self, option, index):      # noqa: N802 (Qt's name)
+        size = super().sizeHint(option, index)
+        if self.roomy and self._side(self.view.itemFromIndex(index)) == theme.FOLDER_COVER:
+            size.setHeight(max(size.height(), theme.FOLDER_ROW))
+        return size
+
     def paint(self, painter, option, index):
         super().paint(painter, option, index)
-        song = self.view.itemFromIndex(index)
-        if not isinstance(song, SongItem):
+        item = self.view.itemFromIndex(index)
+        side = self._side(item)
+        if not side:
             return
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         style = option.widget.style() if option.widget else QApplication.style()
         opt.rect = option.rect.adjusted(CELL_PAD, 0, -CELL_PAD, 0)      # where core.style draws a list cell's words
         room = style.subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, option.widget)
-        side, playing = self.cover_side(), bool(index.data(LEVEL_ROLE))
+        folder = isinstance(item, GroupItem)
+        track = self.view.folder_cover(item)[1] if folder else item.payload
+        playing = self.view.holds_playing(item) if folder else bool(index.data(LEVEL_ROLE))
         square = QRectF(room.left(), option.rect.top() + (option.rect.height() - side) // 2, side, side)
-        cover = self.thumbs.get(song.payload, side, painter.device().devicePixelRatioF())
-        painter.setOpacity(PAST_COVER if id(song.payload) in self.view.past else 1.0)
+        cover = self.thumbs.get(track, side, painter.device().devicePixelRatioF()) if track is not None else None
+        painter.setOpacity(PAST_COVER if not folder and id(track) in self.view.past else 1.0)
         colour = covers.draw(painter, square, cover, playing)
         painter.setOpacity(1.0)
         if playing:
-            paint_marks(painter, square, heights(self.clock.seconds), colour)
+            # an open folder's marks stand still: the song's own move
+            paint_marks(painter, square, heights(0.0 if folder and item.isExpanded() else self.clock.seconds), colour)
+        if side == theme.FOLDER_COVER:
+            self._two_lines(painter, opt, item, square.right() + 2 * theme.LIST_COVER_GAP)
+
+    @staticmethod
+    def _two_lines(painter, option, group, left: float):
+        """A roomy folder row's name and, under it, how many songs it has."""
+        small = QFont(option.font)
+        small.setBold(False)
+        if not theme.skin().text_step:              # (pixel letters are only sharp at their own size)
+            small.setPointSizeF(option.font.pointSizeF() * SMALLER)
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        lines = [(option.font, group.title, theme.PALETTE['text'] if selected else theme.LIST_TEXT),
+                 (small, songs_text(group.song_count), theme.LIST_DIM)]
+        tall = [QFontMetrics(font).height() for font, _text, _colour in lines]
+        top, width = option.rect.top() + (option.rect.height() - sum(tall)) / 2, option.rect.right() - left
+        painter.save()
+        for (font, text, colour), height in zip(lines, tall):
+            painter.setFont(font)
+            painter.setPen(QColor(colour))
+            painter.drawText(QRectF(left, top, width, height), Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine,
+                             QFontMetrics(font).elidedText(text, Qt.TextElideMode.ElideRight, int(width)))
+            top += height
+        painter.restore()

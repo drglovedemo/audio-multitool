@@ -57,7 +57,9 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,
   1 px border) beside the mouse with the song's name or "3 songs". The rows themselves stay put until let go.
 - **The Player's list** (v.8.21.0): playing = the panel 10 % towards the playing colour, always lighter than a selected row; past = words in
-  `faint`, cover at 45 %.
+  `faint`, cover at 45 %. A closed folder with the playing song in it has the same tint (v.8.23.0).
+- **Its folder rows** (v.8.23.0): the first cover found inside. Compact: like a song's row. Roomy: 46 px, cover 32 px, name and under it the
+  number of songs (`FOLDER_*` in `core/theme.py`). Monochrome has no stripes there (`Skin.plain_queue`), only faint lines.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
   corners 7 px). `SEARCH_*` and `LIST_COVER*` in `core/theme.py`.
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
