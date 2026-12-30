@@ -434,7 +434,7 @@ def test_buttons_keep_rounded_corners_except_where_they_join():
 def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monkeypatch):
     from PySide6.QtWidgets import QAbstractButton, QFileDialog, QPushButton, QToolButton
     from app.window import MainWindow
-    from core.skinpicker import SkinCard
+    from core.picturecard import PictureCard          # (the skins and the button layouts: they fade themselves)
     monkeypatch.setattr(QFileDialog, 'getOpenFileNames', lambda *a, **k: ([], ''))
     win = MainWindow()
     qtbot.addWidget(win)
@@ -448,7 +448,7 @@ def test_every_button_in_the_window_fades_its_hover_look(qtbot, app_style, monke
     assert missing == []
     assert any(isinstance(b, QToolButton) for b in buttons)            # the sidebar's ▾ is among them
     kinds = {b.metaObject().className() for b in buttons
-             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, SkinCard, QCheckBox))}
+             if not isinstance(b, (QPushButton, QToolButton, widgets.Switch, PictureCard, QCheckBox))}
     assert kinds <= {'QTableCornerButton'}, kinds        # a new kind of button needs its own fade (Qt's table corner is
                                                          # the headers' empty corner, not a button anyone sees)
 

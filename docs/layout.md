@@ -167,6 +167,8 @@ audio-multitool/
                              the app icon (test_icon.py: sizes, three bars and no dot when small, .ico/.icns),
                              Settings page and Status bar setting (test_settings_page.py: groups, fold-outs, pop-up, Ctrl+J;
                              test_settings_overview.py: overview, sections, search);
+                             movement (test_motion.py, test_rowshift.py: lists and covers, test_unfold.py, test_nav_arrow.py),
+                             drop-downs, menus and the wheel (test_drop_downs.py);
                              languages (test_language.py: every text in both, fallback, language step, Restart now;
                              test_layout.py's 960×600 page checks run in English and Spanish);
                              each redesigned page's layout is in tools/<tool>/tests/test_page_layout.py (Download,

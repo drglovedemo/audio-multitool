@@ -18,7 +18,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 | **Download** | Music (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites, whole playlists too, with yt-dlp. A set or playlist can become one numbered and tagged album. |
 | **Library & Tags** | Edit title, artist, album, cover, genre, year, BPM and key of MP3, M4A, FLAC, Ogg, Opus, WAV, AIFF and WMA files, one song or hundreds at once. Ready-made exports for Apple Music and Spotify local files. |
 | **Convert** | MP3, AAC, ALAC, FLAC, Opus, WAV and more, with presets or your own settings. Tags and covers come along. |
-| **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well, puts them in a good order for a DJ set, and saves the results into the tags. |
+| **BPM & Key** | Finds tempo, musical key and Camelot code for DJ mixing, on your own computer. Shows which songs mix well, puts them in a good order for a DJ set, saves the set as a folder for your DJ program, and the results into the tags. |
 | **Player** | Plays your files with a live equalizer (3 to 20 bands), big view, mini player, sleep timer and playlists. |
 
 - **Your original files stay as they are** unless you press one of the buttons that say otherwise. Those ask first and keep the old version.
@@ -31,7 +31,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 |---|---|
 | ![Library & Tags: a list of songs, and the title, artist, album and cover of the selected one](docs/screenshots/library.png) **Library & Tags** | ![BPM & Key: songs with their tempo, key and Camelot code](docs/screenshots/bpm-key.png) **BPM & Key** |
 | ![Convert: songs being converted to MP3, some done, two running](docs/screenshots/convert.png) **Convert** (Jukebox skin) | ![The equalizer: ten sliders under the song playing](docs/screenshots/equalizer.png) **Equalizer** (Pocket synth skin) |
-| ![The Player in a skin like a music player from 1998](docs/screenshots/playlist-98.png) **Playlist 98 skin** | |
+| ![The Player in a skin like a music player from 1998](docs/screenshots/playlist-98.png) **Playlist 98 skin** | ![DJ set: songs in a good order for mixing, and between every two of them how well the change will work](docs/screenshots/dj-set.png) **DJ set** in BPM & Key |
 
 ## Install
 
