@@ -6,7 +6,15 @@ on:
   push:
     branches: ['**']
     paths-ignore: ['**.md', 'docs/**']
+  # By hand, for a release: gh workflow run "Build apps" --ref <branch> -f mac=namespace
+  # GitHub's own Macs are free but can keep a job waiting; Namespace's cost money per minute, so only this uses them.
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Which Mac builds the Mac app
+        type: choice
+        options: [github, namespace]
+        default: github
 
 # Least access: these jobs only read the code (artifact uploads use their own runtime token, not this one).
 # Nothing here publishes a release or pushes: releases are made by hand with packager/release.py.
@@ -21,7 +29,8 @@ concurrency:
 jobs:
   build:
     name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && inputs.mac == 'namespace' && 'namespace-profile-mac-build' || matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

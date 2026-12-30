@@ -287,6 +287,9 @@ The order is **merge, release, then test**: GitHub's full tests take too long to
 3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
    (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
+   **Without waiting for a Mac:** GitHub's free Macs can keep a build waiting for 20 minutes. `gh workflow run "Build apps" --ref <branch>
+   -f mac=namespace` builds the Mac app on a rented one (Namespace, profile `mac-build`; about 2 minutes, paid per minute). Use it for the one
+   build that is released, never for each push; if it does not start, leave `-f mac=namespace` out.
    The script refuses a run built from different files (it compares git trees). It downloads both apps (with retries:
    GitHub's connection sometimes drops), zips the Windows folder as `Audio-Multitool-<version>-windows.zip` with
    `Audio Multitool/` at the top, takes the Mac zip as built, uses the CHANGELOG entries since the last published version as the notes, tags the
