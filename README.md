@@ -7,7 +7,7 @@ play them with an equalizer.** One app instead of five, open source, without ads
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-444)](LICENSE)
 
 **[Download for Windows or Mac](https://github.com/drglovedemo/audio-multitool/releases/latest)** · [How to install](#install) ·
-[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Report a problem](https://github.com/drglovedemo/audio-multitool/issues)
+[What's new](CHANGELOG.md) · [User guide](docs/guide.md) · [Website](https://geruiz.com/audio-multitool/) · [Report a problem](https://github.com/drglovedemo/audio-multitool/issues)
 
 ![The Player: the cover, title and artist of the song playing, the equalizer, and a list of albums with their covers](docs/screenshots/player.png)
 
