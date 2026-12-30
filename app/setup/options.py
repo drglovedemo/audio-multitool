@@ -1,4 +1,4 @@
-"""The setup's options step (v.8.18.0): the switches of Settings → App that many people want and that start switched off, so
+"""The setup's options step (v.8.18.0): the switches of Settings that many people want and that start switched off, so
 nobody has to find them there.
 
 Nothing is decided here: every switch is a copy of the one in Settings (``SettingsPage``), and Continue sets that one, which
@@ -40,6 +40,7 @@ class OptionsStep(QWidget):
             self.start_with_windows = self._add(page.start_with_windows, app_texts.START_WITH_WINDOWS, texts.START_NOTE)
             self.right_click = self._add(page.right_click, app_texts.RIGHT_CLICK, texts.RIGHT_CLICK_NOTE)
         self.reopen_list = self._add(page.reopen_list, app_texts.REOPEN_LIST, texts.REOPEN_NOTE)
+        self.save_originals = self._add(page.save_originals, app_texts.SAVE_ORIGINALS, texts.SAVE_ORIGINALS_NOTE)
         if system.IS_WINDOWS or system.IS_MAC:
             self.open_with_note = StatusLabel()
             self.open_with = button(app_texts.BUTTON_SET_UP, page.set_up_open_with, None, app_texts.SET_UP_TIP)

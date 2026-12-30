@@ -14,7 +14,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, 
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QApplication, QComboBox, QHBoxLayout, QLineEdit,
                                QMainWindow, QPushButton, QWidget)
 
-from core import icons, system, theme
+from core import blocked, icons, system, theme
 
 from . import texts
 from .fullscreen import Flight, on_screen
@@ -393,6 +393,8 @@ def native_event(window: QWidget, kind, message) -> tuple[bool, int]:
     msg = wintypes.MSG.from_address(int(message))
     if msg.message == WM_HOTKEY:            # a media key the Player asked for (tools/player/mediakeys.py)
         return window.hot_key(int(msg.wParam)), 0
+    if msg.message == blocked.WM_SETCURSOR:
+        return blocked.quiet_click(msg), 1
     if msg.wParam == HT['caption']:
         if msg.message == WM_NCRBUTTONDOWN:
             return True, 0

@@ -40,7 +40,14 @@ GROUP_ADVANCED = 'Avanzado'
 # ----- Files -----
 OUTPUT_FOLDER = 'Carpeta de salida'
 OUTPUT_FOLDER_NOTE = ('Todo lo que crea la app va a esta carpeta. Tus originales no cambian, a menos que elijas “Guardar en el '
-                      'original” o “Convertir junto a los originales”.')
+                      'original”, “Convertir junto a los originales” o el interruptor de abajo.')
+SAVE_ORIGINALS = 'Guardar los cambios de etiquetas en mis archivos originales'
+SAVE_ORIGINALS_NOTE = ('El botón principal de Biblioteca y etiquetas es entonces “Guardar todo en los originales”, y las versiones '
+                       'anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: “Guardar todos los cambios” crea '
+                       'copias en la carpeta Tagged.')
+ASK_ORIGINALS = 'Preguntar antes de cambiar mis archivos originales'
+ASK_ORIGINALS_NOTE = ('Biblioteca y etiquetas pregunta cada vez que va a guardar en tus propios archivos. Apagado: guarda de '
+                      'inmediato.')
 BUTTON_OPEN = 'Abrir'
 OPEN_NAME = 'Abrir la carpeta de salida'
 BUTTON_CHOOSE = 'Elegir…'

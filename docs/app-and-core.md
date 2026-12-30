@@ -230,10 +230,10 @@ marked `ask_before_close=False` so closing the window right away doesn't ask abo
   `ActivityDrawer.focus_content()` focuses the open tab. V4.1: **double-click, Enter, ⌘I/Ctrl+I or right-click → Details…** on a
   job opens `ActivityPanel.show_details`: the job's title and state, its whole error (`job.error`, not only the first line the
   Status column shows) and its last log lines (`job.lines()`); a `ToolMissing` failure offers **Open Settings** (the window
-  passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **Alert** event
+  passes `open_settings` to `ActivityDrawer`). `BottomBar._announce(key)` sends a screen-reader **announcement** (`tell_reader`; never an Alert: Windows plays its error sound for each)
   once per finished job or new message (`_message_serial` makes the same words twice count twice); it is only reached when
   no job is running, so progress is never announced. Each announcement is also emitted as `announced(text, role)`
-  (redesign step 4). `show_message(..., announce=False)` skips the alert: the start-up "Ready" uses it (V6.8), because Windows plays its alert sound for every Alert event whenever any program on the PC listens for accessibility (`QAccessible.isActive()` can be true without a screen reader). Real screen-reader behaviour is not verified.
+  (redesign step 4). `show_message(..., announce=False)` says nothing to it: the start-up "Ready" uses it (V6.8). `QAccessible.isActive()` can be true without a screen reader. Real screen-reader behaviour is not verified.
 
 ### `app/settings_page.py` (`SettingsPage`)
 V4.0: every field has an accessible name ("ffmpeg program path", "Browse for ffmpeg", "Files at once", "Which tests to run",

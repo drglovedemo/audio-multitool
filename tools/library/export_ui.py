@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdi
 from core import safety
 from core.album_form import CoverPicker
 from core.flow import FlowRow
+from core.settings import SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from core.widgets import button, label
 
@@ -221,7 +222,8 @@ class ExportDialog(QDialog):
             self.preview.setText(text)
             self.preview.setVisible(bool(text))
         unsaved = sum(t.changed for t in chosen)
-        self.save_note.setText(texts.TICKED_UNSAVED.format(count=unsaved, folder=safety.TAGGED) if unsaved else '')
+        self.save_note.setText((texts.TICKED_UNSAVED_ORIGINALS if self.ctx.settings.get(SAVE_TO_ORIGINALS) is True else
+                                texts.TICKED_UNSAVED).format(count=unsaved, folder=safety.TAGGED) if unsaved else '')
         self.save_note.setVisible(bool(unsaved))
         self.ok_button.setText(texts.SAVE_AND_EXPORT if unsaved
                                else texts.EXPORT_BUTTON.format(target=self.target.name))

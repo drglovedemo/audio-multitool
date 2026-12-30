@@ -89,7 +89,7 @@ audio-multitool/
 ├── core/                    Shared by every tool; tools import only from here: settings, safety (OutputGuard), soundbytes
 │                            (what in a file is sound), tags, tagsave (saving tags with every check), tagcopy (tags across
 │                            file types), tidynames, media, encode, proc, winjob, programs, jobs, applog, bus, sendto,
-│                            intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
+│                            blocked (a click on a window behind a question), intake (adding files), links, playlist, toolkit, columns, theme/style/widgets/motion, fonts,
 │                            skins/ (one file per skin) + skinpicker, buttonlayout (where a page's buttons stand), icons/lucide (Lucide icons), language, texts*
 ├── tools/                   One folder per tool: downloader, library, converter, analyzer, player. Each has
 │                            tool.py (TOOL = ToolSpec), logic.py (no Qt), ui.py, cli.py + __main__.py (not the Player),
@@ -118,7 +118,8 @@ audio-multitool/
 Deliberate design decisions. Don't break them.
 
 1. **Source files are never changed.** Loaded files are only read; edits go to a copy in the output folder.
-   **One exception, asked for file by file (v.8.8.0):** Library's "Save to original" (after a question) goes through
+   **One exception, asked for file by file (v.8.8.0):** Library's "Save to original" (after a question, until
+   "Don't ask again"; v.8.22.0: also its main button, if chosen in Settings → Files, off as standard) goes through
    `OutputGuard.copy_original_in` + `replace_original` only: refused if the file changed since it was loaded or is
    read-only; backup copy first; the new version is staged beside the original and checked; the original goes to the
    Recycle Bin / Trash, then the new version takes its place; any failure, also a crash at any step, puts the old version

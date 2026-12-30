@@ -386,7 +386,7 @@ JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
   within their folders. Reorder mode supports dragging and Alt+Up/Down. `ChangedRowDelegate` marks unsaved rows with a warm
   tint (`TrackView.drawRow` adds a 3 px amber edge at the row's left, step 6), and
   (V4.5, UX-13) their Status cell says **Unsaved**, so the state is not told by colour alone.
-- Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = Save all changes; v.8.10.0: **Ctrl+Down / Ctrl+Up** in a box = the
+- Shortcuts (V3.3): **Ctrl+O** = Add files…, **Ctrl+S** = the main save; v.8.10.0: **Ctrl+Down / Ctrl+Up** in a box = the
   same box of the next / previous song (`edit_next`), undo and redo as above, **Ctrl+I** = Details of a song or folder
   (`details_text`), Ctrl+F, Ctrl+V. After removing songs the next one in the same
   folder is chosen (`_neighbour`; never a folder), and nothing can be removed while a job runs. Fixed-width columns are
@@ -412,6 +412,11 @@ JPEG/PNG as it was copied, else a PNG, or a JPEG above 1400 px.
   shows another track's cover. A small pending cover in memory is shown at once. v.8.10.0: the picture is decoded there
   too, at the size it is shown (`cover_view`, `small_picture`), with "3000 × 3000, 4.1 MB" under it (`cover_facts`). **Every
   new cover goes through `use_cover(image)`**, wherever it came from: it asks about pictures over 2 MB and converts in a job.
+  **Where the main save writes (v.8.22.0):** `save_as_chosen` is behind the main button, Ctrl+S and every "save first" (closing,
+  Clear, Export, Send). With `SAVE_TO_ORIGINALS` (Settings → Files, the setup) it goes to `save_to_original(tracks, then, all_saved)`,
+  else to `save`. The question there has "Don't ask again" (`confirm(never=…)`, `ASK_ORIGINALS`); No also stops what was to
+  follow. `_show_save_choice` gives the buttons their words. **Explicit (v.8.22.0):** `Track.takes_explicit` (M4A / MP4) decides
+  whether the box can be used, `explicit_note` says why not; `can_explicit` still means "the format can hold it".
   `can_close()` and Clear ask with `ask_unsaved`: Save all changes (the app then closes by itself, unless a song failed),
   without saving, or Cancel. `explicit_choice` remembers "Mark as
   Explicit" for the next export (in memory only).

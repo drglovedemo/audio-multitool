@@ -8,6 +8,7 @@ import pytest
 from app import autostart, launch, rightclick, startmenu, texts
 from app.setup import texts as setup_texts
 from core import system
+from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 
 pytestmark = [pytest.mark.gui, pytest.mark.skipif(not system.IS_WINDOWS, reason='Windows only')]
 
@@ -116,3 +117,17 @@ def test_settings_repairs_a_shortcut_to_another_place(page, monkeypatch):
     assert not page.start_menu.isChecked() and page.start_menu_note.text() == texts.START_MENU_MOVED
     page.start_menu.setChecked(True)
     assert startmenu.state() == 'on' and page.start_menu_note.text() == ''
+
+
+def test_saving_into_the_originals_can_be_chosen_in_setup_and_follows_in_settings(page):
+    _setup, step = options(page)
+    assert not step.save_originals.isChecked()              # the safe way unless chosen
+    step.save_originals.click()
+    assert page.ctx.settings.get(SAVE_TO_ORIGINALS) is False                # not before Continue
+    step.continue_button.click()
+    assert page.ctx.settings.get(SAVE_TO_ORIGINALS) is True and page.save_originals.isChecked()
+    assert page.ask_originals.isChecked()
+    page.ctx.settings.set(ASK_ORIGINALS, False)             # "Don't ask again" in Library & Tags
+    assert not page.ask_originals.isChecked()
+    page.ask_originals.click()
+    assert page.ctx.settings.get(ASK_ORIGINALS) is True

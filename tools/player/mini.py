@@ -20,7 +20,7 @@ from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
-from core import motion, theme
+from core import blocked, motion, system, theme
 from core.widgets import add_shortcut, label, shortcut_text
 
 from . import logic
@@ -36,6 +36,14 @@ MOST_ROUND = 12                     # px: corners twice as round as the skin's b
 
 
 class MiniPlayer(CompactPlayer):
+    def nativeEvent(self, kind, message):     # noqa: N802 (Qt's name)
+        if system.IS_WINDOWS and bytes(kind) == b'windows_generic_MSG':
+            from ctypes import wintypes
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == blocked.WM_SETCURSOR and blocked.quiet_click(msg):
+                return True, 1
+        return False, 0
+
     def __init__(self, tab):
         super().__init__(tab, cover_size=COVER, flags=Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.FramelessWindowHint)

@@ -12,6 +12,7 @@ from core import media, safety, tags
 from core.bus import Bus
 from core.jobs import JobManager
 from core.safety import current_guard
+from core.settings import ASK_ORIGINALS, SAVE_TO_ORIGINALS
 from core.toolkit import Context
 from tools.library import logic, texts, ui
 
@@ -205,6 +206,83 @@ def test_the_normal_saves_never_touch_the_originals(qtbot, tab, sources, bin_, m
     qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
     assert snapshot(sources) == before and bin_ == []
     assert all(t.status == texts.STATUS_SAVED_TAGGED for t in tab.model.tracks)
+
+
+# ---------- the main button into the originals, and "Don't ask again" (v.8.22.0) ----------
+
+def edit(tab, title):
+    for track in tab.model.tracks:
+        track.current['title'] = title
+    tab.update_editor()
+
+
+@pytest.mark.gui
+def test_the_main_button_can_save_into_the_originals(in_language, qtbot, tab, sources, bin_, monkeypatch):
+    asked = []
+    monkeypatch.setattr(ui, 'confirm', lambda parent, title, text, **k: asked.append(title) or True)
+    loaded(qtbot, tab, [sources / 'tone.mp3', sources / 'tone.flac'])
+    assert tab.save_all_button.text() == texts.SAVE_ALL and tab.save_selected_button.text() == texts.SAVE_SELECTED
+    tab.ctx.settings.set(SAVE_TO_ORIGINALS, True)
+    assert tab.save_all_button.text() == texts.SAVE_ALL_ORIGINALS
+    assert tab.save_selected_button.text() == texts.SAVE_SELECTED_TAGGED        # the one that still makes copies says so
+    assert texts.SAVE_ALL_ORIGINALS_TIP in tab.save_all_button.toolTip() and 'Ctrl+S' in tab.save_all_button.toolTip()
+    edit(tab, 'Mine')
+    tab.view.clearSelection()                                                   # all of them, selected or not
+    tab.save_all_button.click()
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    assert asked == [texts.SAVE_ORIGINAL_TITLE] and len(bin_) == 2
+    assert [tags.read_tags(sources / name).fields['title'] for name in ('tone.mp3', 'tone.flac')] == ['Mine', 'Mine']
+    tab.ctx.settings.set(SAVE_TO_ORIGINALS, False)
+    assert tab.save_all_button.text() == texts.SAVE_ALL and tab.save_selected_button.text() == texts.SAVE_SELECTED
+
+
+@pytest.mark.gui
+def test_no_to_the_question_saves_nothing_and_stops_what_was_to_follow(qtbot, tab, sources, bin_, monkeypatch):
+    monkeypatch.setattr(ui, 'confirm', lambda *a, **k: False)
+    before = snapshot(sources)
+    loaded(qtbot, tab, [sources / 'tone.mp3'])
+    tab.ctx.settings.set(SAVE_TO_ORIGINALS, True)
+    edit(tab, 'Mine')
+    after = []
+    tab.save_as_chosen(tab.model.tracks, then=lambda: after.append(1), all_saved=lambda: after.append(2))
+    assert not tab.busy() and after == [] and bin_ == [] and snapshot(sources) == before and tab.model.tracks[0].changed
+
+
+@pytest.mark.gui
+@pytest.mark.parametrize('tick, answer, asks_later', [(True, 'Yes', False), (True, 'No', True), (False, 'Yes', True)])
+def test_dont_ask_again_counts_only_with_yes(qtbot, tab, sources, bin_, monkeypatch, tick, answer, asks_later):
+    shown = []
+
+    def answered(box):
+        shown.append(box.text())
+        box.checkBox().setChecked(tick)
+        return QMessageBox.StandardButton[answer]
+
+    monkeypatch.setattr(QMessageBox, 'exec', answered)
+    loaded(qtbot, tab, [sources / 'tone.mp3'])
+    edit(tab, 'One')
+    tab.save_original_button.click()
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    assert tab.ctx.settings.get(ASK_ORIGINALS) is asks_later and len(bin_) == (answer == 'Yes')
+    edit(tab, 'Two')
+    tab.save_original_button.click()
+    qtbot.waitUntil(lambda: not tab.busy(), timeout=30000)
+    assert len(shown) == 1 + asks_later
+
+
+@pytest.mark.gui
+def test_closing_says_where_it_saves_and_closes_after(qtbot, tab, sources, bin_, monkeypatch):
+    tab.ctx.settings.set(SAVE_TO_ORIGINALS, True)
+    tab.ctx.settings.set(ASK_ORIGINALS, False)
+    loaded(qtbot, tab, [sources / 'tone.mp3'])
+    edit(tab, 'Mine')
+    said, closed = [], []
+    monkeypatch.setattr(tab, 'ask_unsaved', lambda title, text, drop: said.append(text) or 'save')
+    monkeypatch.setattr(tab.window(), 'close_again', lambda: closed.append(1), raising=False)
+    assert tab.can_close() is False
+    qtbot.waitUntil(lambda: closed == [1], timeout=30000)
+    assert said == [texts.CLOSE_CONFIRM_ORIGINALS.format(count=1)] and len(bin_) == 1
+    assert tags.read_tags(sources / 'tone.mp3').fields['title'] == 'Mine'
 
 
 # ---------- odd files through the whole save (v.8.10.0) ----------

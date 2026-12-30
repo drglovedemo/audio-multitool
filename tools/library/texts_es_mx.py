@@ -96,8 +96,9 @@ REVERT_TIP = ('Descarta todos los cambios sin guardar de las canciones seleccion
 CLEAR_META = 'Borrar metadatos…'
 GENRE_PRESETS_NAME = 'Géneros comunes'
 GENRE_PRESETS_TIP = 'Géneros…: elige un género común.'
-EXPLICIT_TIP = ('Marca Explícito / Limpio. M4A guarda la marca de Apple; MP3, FLAC, Ogg, WAV y AIFF guardan la '
-                'etiqueta de advertencia de iTunes. WMA no puede guardarla.')
+EXPLICIT_TIP = 'Marca Explícito / Limpio. Apple Music la muestra en archivos M4A.'
+EXPLICIT_GREYED = 'Explícito está desactivado para {formats}: Apple Music solo lee esta marca en archivos M4A.'
+EXPLICIT_ONLY_M4A = 'Explícito solo cambia los archivos M4A seleccionados: Apple Music no lee esta marca en {formats}.'
 EDITED_TIP = 'Editado, sin guardar todavía'
 EDITED_NAME = ', editado, sin guardar'
 MULTIPLE_NAME = ', varios valores'
@@ -171,6 +172,13 @@ CANCEL = 'Cancelar'
 SAVE_SELECTED = 'Guardar selección'
 SAVE_ALL = 'Guardar todos los cambios'
 SAVE_SELECTED_SHORT = 'Selección'
+SAVE_ALL_ORIGINALS = 'Guardar todo en los originales'
+SAVE_ALL_ORIGINALS_SHORT = 'Todo en originales'
+SAVE_ALL_ORIGINALS_TIP = ('Escribe todos los cambios en los archivos mismos, en lugar de copias en “Tagged”. Las versiones anteriores '
+                          'van a la Papelera de reciclaje (Papelera en Mac). En Configuración → Archivos eliges qué hace este '
+                          'botón.')
+SAVE_SELECTED_TAGGED = 'Guardar selección en Tagged'
+SAVE_SELECTED_TAGGED_SHORT = 'En Tagged'
 SAVE_ALL_SHORT = 'Guardar todo'
 SAVE_TIP = 'Los archivos guardados van a “Tagged”; tus originales nunca se modifican.'
 KEEP_FOLDERS = 'Conservar carpetas en Tagged'
@@ -180,7 +188,7 @@ KEEP_FOLDERS_TIP = ('Las copias guardadas en Tagged conservan la carpeta que agr
 SAVE_ORIGINAL = 'Guardar en el original'
 SAVE_ORIGINAL_SHORT = 'En el original'
 SAVE_ORIGINAL_TIP = ('Escribe los cambios de las canciones seleccionadas en los archivos mismos, en lugar de una copia en '
-                     '“Tagged”. Pregunta antes; las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
+                     '“Tagged”. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
                      'Si una canción ya se guardó como copia, se actualiza esa copia y su original se queda como está.')
 
 # ----- the list's right-click menu -----
@@ -240,7 +248,8 @@ NUMBERED = Plural('Se numeró {count} canción. Guarda para escribir el número.
 CLEAR_META_TITLE = 'Borrar metadatos'
 _CLEAR_META_REST = ('\n\nSe quitan los títulos, los artistas, las marcas de Explícito, las portadas y todas las demás '
                     'etiquetas. El audio se conserva.\n\nNo se escribe nada hasta que guardes. “Guardar selección” y “Guardar '
-                    'todos los cambios” escriben una copia; “Guardar en el original” cambia el original, y su versión anterior '
+                    'todos los cambios” escriben una copia; “Guardar en el original” y “Guardar todo en los originales” cambian el '
+                    'original, y su versión anterior '
                     'va a la Papelera de reciclaje (Papelera en Mac).')
 CLEAR_META_CONFIRM = Plural('¿Borrar TODOS los metadatos de {count} canción seleccionada?' + _CLEAR_META_REST,
                             '¿Borrar TODOS los metadatos de {count} canciones seleccionadas?' + _CLEAR_META_REST)
@@ -308,6 +317,7 @@ SAVE_ORIGINAL_SONGS = Plural('Canciones guardadas: {done} de {count}. Con error:
 SAVE_ORIGINAL_OWN_SAVED = Plural(
     ' {count} se guardó en el archivo que hizo la app (como una copia en “{folder}”), no en un original.',
     ' {count} se guardaron en los archivos que hizo la app (como las copias en “{folder}”), no en originales.')
+SAVE_ORIGINAL_NEVER = 'No volver a preguntar (se reactiva en Configuración → Archivos)'
 SAVE_ORIGINAL_NOTHING = 'Selecciona las canciones con cambios para guardarlos en sus archivos originales.'
 SAVE_ORIGINAL_RESULT = Plural('Originales guardados: {done} de {count}. Con error: {failed}.',
                               'Originales guardados: {done} de {count}. Con error: {failed}.')
@@ -372,6 +382,10 @@ CLOSE_CONFIRM = Plural('{count} canción de Biblioteca y etiquetas tiene cambios
                        '{count} canciones de Biblioteca y etiquetas tienen cambios sin guardar. ¿Guardarlos antes de '
                        'cerrar?\n\nAl guardar se crean copias etiquetadas en la carpeta Tagged; tus archivos se quedan '
                        'como están.')
+_CLOSE_ORIGINALS = (' cambios sin guardar. ¿Guardarlos antes de cerrar?\n\nAl guardar se escriben en tus propios archivos, no en '
+                    'copias. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac).')
+CLOSE_CONFIRM_ORIGINALS = Plural('{count} canción de Biblioteca y etiquetas tiene' + _CLOSE_ORIGINALS,
+                                 '{count} canciones de Biblioteca y etiquetas tienen' + _CLOSE_ORIGINALS)
 CLOSE_ANYWAY = 'Cerrar sin guardar'
 LEFT_BEHIND = Plural('{count} canción tenía cambios sin guardar cuando la app se cerró de forma inesperada.',
                      '{count} canciones tenían cambios sin guardar cuando la app se cerró de forma inesperada.')
@@ -504,6 +518,10 @@ _TICKED_REST = ('(en “{folder}”, o en la copia propia de la app) al exportar
                 'guardan. Cancelar no guarda nada.')
 TICKED_UNSAVED = Plural('{count} canción marcada tiene cambios sin guardar. Se guarda ' + _TICKED_REST,
                         '{count} canciones marcadas tienen cambios sin guardar. Se guardan ' + _TICKED_REST)
+_TICKED_ORIGINALS = ('en tu propio archivo, no en una copia, al exportar; las canciones sin marcar no se guardan. Cancelar no '
+                     'guarda nada.')
+TICKED_UNSAVED_ORIGINALS = Plural('{count} canción marcada tiene cambios sin guardar. Se guarda ' + _TICKED_ORIGINALS,
+                                  '{count} canciones marcadas tienen cambios sin guardar. Cada una se guarda ' + _TICKED_ORIGINALS)
 FORMATS = {
     'apple': 'AAC de 256 kbps .m4a (los archivos AAC se copian sin recodificar)',
     'spotify': 'MP3 de 320 kbps, etiquetas ID3v2.3, una portada cuadrada (los archivos MP3 se copian sin '

@@ -13,12 +13,14 @@ LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Co
 
 # ----- its third step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Elige tus opciones'
-OPTIONS_INTRO = 'Activa lo que quieras. Puedes cambiar todo después en Configuración → Aplicación.'
+OPTIONS_INTRO = 'Activa lo que quieras. Puedes cambiar todo después en Configuración.'
 START_MENU_NOTE = 'Si quieres guardar la carpeta de la app en otro lugar, muévela primero.'
 TRAY_NOTE = 'Las canciones que abras después suenan de inmediato. Para cerrar la app: Salir en el menú del ícono de la bandeja.'
 START_NOTE = 'Se abre oculta en la bandeja cuando inicias sesión.'
 RIGHT_CLICK_NOTE = 'Para archivos de audio y carpetas en el Explorador, en Mostrar más opciones.'
 REOPEN_NOTE = 'Tus canciones regresan donde las dejaste, en pausa.'
+SAVE_ORIGINALS_NOTE = ('En Biblioteca y etiquetas. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
+                       'Apagado: crea copias.')
 OPEN_WITH_NOTE = 'Configurar agrega la app a "Abrir con". Luego tú la eliges para tus archivos.'
 
 # ----- the setup window -----

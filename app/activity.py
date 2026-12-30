@@ -5,7 +5,7 @@ import html
 from datetime import datetime
 
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import (QAccessible, QAccessibleEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
+from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QDesktopServices, QGuiApplication, QIcon,
                            QPainter)
 from PySide6.QtWidgets import (QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QMenu, QPlainTextEdit,
                                QProgressBar, QPushButton, QSizePolicy, QTabWidget, QToolTip, QTreeWidget,
@@ -429,8 +429,8 @@ class BottomBar(QFrame):
         return finished[-1] if finished else None
 
     def show_message(self, text: str, error: bool = False, announce: bool = True):
-        """``announce=False`` shows the words without the screen-reader alert (Windows plays a sound for each alert
-        when anything on the PC listens for them), for a message that is not news, such as "Ready" at start-up."""
+        """``announce=False`` shows the words without telling a screen reader, for a message that is not news, such as
+        "Ready" at start-up."""
         self._message, self._error = text, error
         self._message_serial += 1
         if not announce or not text:
@@ -519,7 +519,7 @@ class BottomBar(QFrame):
             self._clear_dot()
             self.dot.show()
             self.dot_timer.start()
-            self._alert()
+            self._tell_reader()
             self.announced.emit(self.text.text(), self.text.property('role') or 'dim')
 
     def _clear_dot(self):
@@ -537,13 +537,22 @@ class BottomBar(QFrame):
         self.dot.setGraphicsEffect(effect)
         motion.tween(self.dot, 'status', 1, 0, effect.setOpacity, done=self._clear_dot)
 
-    def _alert(self):
-        if QAccessible.isActive():
-            QAccessible.updateAccessibility(QAccessibleEvent(self.text, QAccessible.Event.Alert))
+    def _tell_reader(self):
+        tell_reader(self.text, self.text.text(), urgent=self.text.property('role') == 'error')
 
     # The window's message API (also used by tests)
     def currentMessage(self) -> str:
         return self.text.text()
+
+
+def tell_reader(widget: QWidget, words: str, urgent: bool = False):
+    """Have a screen reader say ``words``, without a sound. Never ``QAccessible.Event.Alert`` for this: with it Windows
+    plays its error sound for every message, also "Saved 1 song"."""
+    if QAccessible.isActive():
+        event = QAccessibleAnnouncementEvent(widget, words)
+        if urgent:
+            event.setPoliteness(QAccessible.AnnouncementPoliteness.Assertive)
+        QAccessible.updateAccessibility(event)
 
 
 class MessagePopup(QFrame):
@@ -608,8 +617,7 @@ class MessagePopup(QFrame):
         self.raise_()
         if not self.underMouse():
             self.timer.start()
-        if QAccessible.isActive():
-            QAccessible.updateAccessibility(QAccessibleEvent(self.text, QAccessible.Event.Alert))
+        tell_reader(self.text, text, urgent=role == 'error')
 
     def message(self) -> str:
         return self.text.text() if self.isVisible() else ''

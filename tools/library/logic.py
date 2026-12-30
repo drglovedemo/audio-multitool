@@ -60,6 +60,12 @@ class Track:
         return (self.path,) if self.source in (None, self.path) else (self.path, self.source)
 
     @property
+    def takes_explicit(self) -> bool:
+        """The page only offers the Explicit mark for M4A / MP4: Apple Music does not read it from other files. (Others can
+        hold one all the same, ``can_explicit``: it is kept, shown and copied.)"""
+        return self.can_explicit and self.kind == 'mp4'
+
+    @property
     def changed(self) -> bool:
         return self.clear_all or self.cover is not KEEP or self.current != self.original
 
@@ -314,7 +320,7 @@ def _changed_note(key: str, value: str, now: str) -> str:
 
 def shared_value(tracks: list[Track], key: str) -> str:
     """The value every track has, or KEEP_TEXT when they differ."""
-    values = {t.current.get(key, '') for t in tracks if key != 'explicit' or t.can_explicit}
+    values = {t.current.get(key, '') for t in tracks}
     if key == 'date':
         values = {shown_date(value) for value in values}
     if not values:
@@ -326,7 +332,7 @@ def apply_edit(tracks: list[Track], key: str, text: str, snapshot: dict[int, dic
     """Set one field on every track. Typing KEEP_TEXT back restores each track's own value
     from ``snapshot`` ({id(track): current-before-editing})."""
     for track in tracks:
-        if key == 'explicit' and not track.can_explicit:
+        if key == 'explicit' and not track.takes_explicit:
             continue
         if text == KEEP_TEXT:
             track.current[key] = snapshot.get(id(track), track.current).get(key, '')

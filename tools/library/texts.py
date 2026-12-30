@@ -102,8 +102,9 @@ REVERT_TIP = ('Forget every unsaved edit on the selected songs: all fields, the 
 CLEAR_META = 'Clear all metadata…'
 GENRE_PRESETS_NAME = 'Genre presets'
 GENRE_PRESETS_TIP = 'Presets…: pick a common genre.'
-EXPLICIT_TIP = ('Explicit / Clean flag. M4A stores Apple’s flag; MP3, FLAC, Ogg, WAV and AIFF '
-                'store the iTunes advisory tag. WMA cannot hold it.')
+EXPLICIT_TIP = 'Explicit / Clean flag. Apple Music shows it for M4A files.'
+EXPLICIT_GREYED = 'Explicit is greyed out for {formats}: Apple Music only reads this mark from M4A files.'
+EXPLICIT_ONLY_M4A = 'Explicit only changes the selected M4A files: Apple Music does not read this mark from {formats}.'
 EDITED_TIP = 'Edited, not saved yet'
 EDITED_NAME = ', edited, not saved'             # screen readers, after the field's name
 MULTIPLE_NAME = ', multiple values'
@@ -175,6 +176,12 @@ CANCEL = 'Cancel'
 SAVE_SELECTED = 'Save selected'
 SAVE_ALL = 'Save all changes'
 SAVE_SELECTED_SHORT = 'Selected'
+SAVE_ALL_ORIGINALS = 'Save all changes to originals'      # the main button when Settings says so (v.8.22.0) ...
+SAVE_ALL_ORIGINALS_SHORT = 'All to originals'
+SAVE_ALL_ORIGINALS_TIP = ('Writes every edit into the files themselves, instead of copies in “Tagged”. The old versions go to the '
+                          'Recycle Bin (Trash on a Mac). Settings → Files changes what this button does.')
+SAVE_SELECTED_TAGGED = 'Save selected to Tagged'          # ... and its neighbour then
+SAVE_SELECTED_TAGGED_SHORT = 'To Tagged'
 SAVE_ALL_SHORT = 'Save all'                    # in a narrow window (narrow.py)
 SAVE_TIP = 'Saved files go to “Tagged”; your originals are never changed.'
 KEEP_FOLDERS = 'Keep folders in Tagged'
@@ -183,7 +190,7 @@ KEEP_FOLDERS_TIP = ('Copies saved in Tagged keep the folder you added and the fo
 SAVE_ORIGINAL = 'Save to original'
 SAVE_ORIGINAL_SHORT = 'To original'
 SAVE_ORIGINAL_TIP = ('Writes the selected songs’ edits into the files themselves, instead of a copy in “Tagged”. '
-                     'Asks first; the old versions go to the Recycle Bin (Trash on a Mac). A song already saved as a copy is '
+                     'The old versions go to the Recycle Bin (Trash on a Mac). A song already saved as a copy is '
                      'updated in that copy; its original stays as it is.')
 
 # ----- the list's right-click menu -----
@@ -238,7 +245,7 @@ NUMBERED = Plural('Numbered {count} song. Save to write it.', 'Numbered {count} 
 CLEAR_META_TITLE = 'Clear all metadata'
 _CLEAR_META_REST = ('\n\nTitles, artists, Explicit flags, artwork and every other tag are removed. The audio is '
                     'kept.\n\nNothing is written until you save. “Save selected” and “Save all changes” write a copy; “Save to '
-                    'original” changes the original, and its old version goes to the Recycle Bin (Trash on a Mac).')
+                    'original” and “Save all changes to originals” change the original, and its old version goes to the Recycle Bin (Trash on a Mac).')
 CLEAR_META_CONFIRM = Plural('Clear ALL metadata from {count} selected song?' + _CLEAR_META_REST,
                             'Clear ALL metadata from {count} selected songs?' + _CLEAR_META_REST)
 CLEAR_META_QUEUED = Plural('All metadata will be removed from {count} song when you save.',
@@ -302,6 +309,7 @@ SAVE_ORIGINAL_SONGS = Plural('Saved {done} of {count} song. {failed} failed.',
 SAVE_ORIGINAL_OWN_SAVED = Plural(
     ' {count} was saved in the file the app made (such as a copy in “{folder}”), not in an original.',
     ' {count} were saved in the files the app made (such as copies in “{folder}”), not in originals.')
+SAVE_ORIGINAL_NEVER = 'Don’t ask again (Settings → Files turns this back on)'
 SAVE_ORIGINAL_NOTHING = 'Select the songs with edits to save into their original files.'
 SAVE_ORIGINAL_RESULT = Plural('Saved {done} of {count} original file. {failed} failed.',
                               'Saved {done} of {count} original files. {failed} failed.')   # count = all asked
@@ -360,6 +368,10 @@ CLOSE_CONFIRM = Plural('{count} song in Library & Tags has unsaved changes. Save
                        'tagged copy in the Tagged folder; your own file stays as it is.',
                        '{count} songs in Library & Tags have unsaved changes. Save them before closing?\n\nSaving puts '
                        'tagged copies in the Tagged folder; your own files stay as they are.')
+_CLOSE_ORIGINALS = (' unsaved changes. Save them before closing?\n\nSaving writes them into your own files, not into copies. The '
+                    'old versions go to the Recycle Bin (Trash on a Mac).')
+CLOSE_CONFIRM_ORIGINALS = Plural('{count} song in Library & Tags has' + _CLOSE_ORIGINALS,
+                                 '{count} songs in Library & Tags have' + _CLOSE_ORIGINALS)
 CLOSE_ANYWAY = 'Close without saving'
 LEFT_BEHIND = Plural('{count} song had unsaved edits when the app closed unexpectedly.',
                      '{count} songs had unsaved edits when the app closed unexpectedly.')
@@ -485,6 +497,9 @@ _TICKED_REST = ('(into “{folder}”, or the app’s own copy) when you export;
                 'saves nothing.')
 TICKED_UNSAVED = Plural('{count} ticked song has unsaved edits. It is saved ' + _TICKED_REST,
                         '{count} ticked songs have unsaved edits. They are saved ' + _TICKED_REST)
+_TICKED_ORIGINALS = ('into your own file, not a copy, when you export; unticked songs are not saved. Cancel saves nothing.')
+TICKED_UNSAVED_ORIGINALS = Plural('{count} ticked song has unsaved edits. It is saved ' + _TICKED_ORIGINALS,
+                                  '{count} ticked songs have unsaved edits. Each is saved ' + _TICKED_ORIGINALS)
 FORMATS = {
     'apple': 'AAC 256 kbps .m4a (AAC files are copied without re-encoding)',
     'spotify': 'MP3 320 kbps, ID3v2.3 tags, one square cover (MP3 files are copied without re-encoding)',
