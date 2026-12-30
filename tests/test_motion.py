@@ -314,6 +314,15 @@ def test_a_menu_fades_in_right_in_its_place(qtbot, moving):
     menu.close()
 
 
+def test_lists_and_menus_open_only_once(qapp):
+    """Windows' own slide showed each list before the app faded it in (v.8.35.2)."""
+    from core import style
+    for effect in style.SYSTEM_EFFECTS:
+        qapp.setEffectEnabled(effect, True)
+    style.AppStyle().polish(qapp)
+    assert not any(qapp.isEffectEnabled(effect) for effect in style.SYSTEM_EFFECTS)
+
+
 def test_a_buttons_hover_colours_fade_in_three_steps(qtbot, moving):
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication

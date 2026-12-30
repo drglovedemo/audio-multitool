@@ -12,6 +12,11 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.35.2 — 30 December 2026
+
+- **Windows: drop-downs and menus really open without a jitter now.** Each one opened twice: Windows' own slide showed it first, then it vanished
+  and faded in a little lower and wider. Now it appears once, and faster.
+
 ## v.8.35.1 — 30 December 2026
 
 - **Drop-downs and menus open without a jitter.** They made four tiny jumps downwards while they appeared; now they fade in right where they
