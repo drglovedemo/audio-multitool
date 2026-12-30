@@ -929,13 +929,11 @@ def fetch(url: str, cancel=None, timeout: float = 30) -> bytes:
     """Download an image. Only http and https links are opened (never file:, ftp: …): ValueError otherwise."""
     if urlparse(str(url)).scheme.lower() not in ('http', 'https'):
         raise ValueError(f'not a web link: {url}')
-    import urllib.request   # here, not at the top: it costs ~30 ms of start-up and is only needed for covers
-    request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    from core import net    # here, not at the top: it costs ~30 ms of start-up and is only needed for covers
+    request = net.Request(url, agent=USER_AGENT, cancel=cancel)
     chunks = []
-    with urllib.request.urlopen(request, timeout=timeout, context=system.ssl_context()) as response:
+    with net.opener(system.ssl_context()).open(request, timeout=timeout) as response:
         while block := response.read(256 * 1024):
-            if cancel is not None:
-                cancel.check()
             chunks.append(block)
     return b''.join(chunks)
 

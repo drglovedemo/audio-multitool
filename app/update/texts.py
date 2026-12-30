@@ -39,6 +39,7 @@ MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augus
 
 # ----- the update job (Activity and the Updates group) -----
 JOB_TITLE = 'Update to version {version}'
+STEP_CONNECTING = 'Connecting…'
 STEP_DOWNLOADING = 'Downloading… {done} of {total} MB'
 STEP_DOWNLOADING_SIZE_UNKNOWN = 'Downloading… {done} MB'
 STEP_CHECKING = 'Checking the download…'

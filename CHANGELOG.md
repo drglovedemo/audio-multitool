@@ -17,6 +17,9 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 - **The small arrow on the Player's button in the side menu turns like a folder's arrow:** it points right, and down while its menu is
   open. Its color under the mouse no longer flickers through other shades (Monochrome, Jukebox and Tracker 87), and it stays easy to
   see in Playlist 98 and Two-ink print.
+- **Fixed: installing ffmpeg could stand at 0% for minutes, and Cancel seemed to hang.** On a network whose IPv6 does not work, the app
+  waited half a minute for every address that never answers. Now it tries the next one after a moment and uses the first that answers.
+  It says "Connecting…" until the download begins, and Cancel works at once. The same for the app's own updates and cover pictures.
 - **In Spanish, keys have their Spanish names** in BPM & Key: La menor, Fa# menor, Sib mayor. The Camelot codes (8A) stay the same, and
   so does what Save to tags writes, because DJ programs read those.
 

@@ -72,6 +72,7 @@ MANUAL_OTHER = 'Install it with this computer\'s package manager.'
 # ----- progress (shown in the window, Settings and Activity) -----
 JOB_TITLE = 'Install {unit}'
 JOB_TITLE_UPDATE = 'Update {unit}'
+STATUS_CONNECTING = 'Connecting…'
 STATUS_DOWNLOADING = 'Downloading… {done} of {total} MB'
 STATUS_DOWNLOADING_SIZE_UNKNOWN = 'Downloading… {done} MB'
 STATUS_CHECKING = 'Checking the download…'

@@ -101,6 +101,7 @@ audio-multitool/
 │   ├── tagsave.py           One song's edited tags saved with every check (copy, own file, or the original)
 │   ├── tidynames.py         Rules for cleaning names from the internet (Download and Library)
 │   ├── playlist.py          Reading and saving .m3u8 / .m3u playlist files
+│   ├── net.py               Opening web addresses: IPv6 and IPv4 race, Cancel works while connecting (setup, updates, covers)
 │   ├── bus.py               "Send to" and "Play" between tools (Qt signals)
 │   ├── sendto.py            The "Send to ▸" submenu of the lists' right-click menus
 │   ├── toolkit.py           ToolSpec (what a tool declares) and Context (what a tool receives)
@@ -118,6 +119,7 @@ audio-multitool/
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── unfold.py            A part of a page that opens and closes in place (fold-out rows, More options, EQ bands)
 │   ├── rowfold.py           Folder rows that open and close smoothly, and their arrow (FoldingRows)
+│   ├── rowdrag.py           Dragging list rows by hand: the line, the tag, scrolling (the Player's own rules: tools/player/dragging.py)
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)
 │   └── startlog.py          Start-up timing log for starts with songs (startup-times.log, last 30)
@@ -154,6 +156,7 @@ audio-multitool/
 └── tests/                   Tests for app/ and core/: window and jobs, folders, Play/Send between tools, encode,
                              parallel, safety, tags, Windows/Mac differences, reliability (disk full etc.), keyboard
                              and screen readers, Details, layout at 960×600, motion, open files / one copy, selftest,
+                             connections (test_net.py: small servers on this computer, certificate in tests/certificates),
                              program setup (test_setup.py: fake downloads; real ones with --online), self-update
                              (test_update.py: fake releases; the helper script really runs on a fake app folder),
                              palette contrasts and controls (test_controls.py: buttons, Switch, FoldButton, check boxes, lists),
