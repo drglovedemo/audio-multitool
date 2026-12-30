@@ -287,6 +287,12 @@ The order is **merge, release, then test**: GitHub's full tests take too long to
 3. **Release:** `python packager/release.py <build-run-id>` with `main`'s newest Build apps run
    (`gh run list -w "Build apps" -b main -L 1`); it must be green and built from `main`'s current files. If the last
    merge was a branch cut from the current `main`, that branch's green run holds the same files and can be used at once.
+   **On the owner's MacBook (the usual way since 30 December 2026):** when `main` holds the release, on the Mac in the project folder:
+   `git switch main && git pull`, then `python3.15 packager/mac_build.py` (Python from python.org, not Homebrew's: the script says so). It
+   builds in `build/mac-env`, starts the app once, looks for names of the computer in it and uploads it as the draft `mac-build-<version>`,
+   which nobody else sees. Then here `python packager/release.py <build-run-id> --mac macbook`: only the run's Windows half has to be
+   green; it checks that both apps come from the same files, publishes, and removes the draft. Never register the Mac as a GitHub
+   runner: the project is public.
    **Without waiting for a Mac:** GitHub's free Macs can keep a build waiting for 20 minutes. `gh workflow run "Build apps" --ref <branch>
    -f mac=namespace` builds the Mac app on a rented one (Namespace, profile `mac-build`; about 2 minutes, paid per minute). Use it for the one
    build that is released, never for each push; if it does not start, leave `-f mac=namespace` out.

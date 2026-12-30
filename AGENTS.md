@@ -8,6 +8,8 @@
 - **Versions:** semver. Code changes bump `core/__init__.py` `__version__` by the rules at the top of `CHANGELOG.md`, with an
   entry headed `## v.8.0.1 — date`. Doc-only changes keep the version. Commit messages start `v.8.0.1: …`; git tags stay
   `V8.0.1` (older updaters read only that form). Releases: `docs/packaging.md` section 5.1.
+- **"Build the Mac app for the release"** (said on the Mac): follow `docs/packaging.md` section 5.1, "On the owner's MacBook": pull `main`, run
+  `packager/mac_build.py`, report what it says. It publishes nothing. If it refuses, say why; do not work around it.
 - **Design:** read `DESIGN.md` before any UI work; values only from `core/theme.py`. Check with hidden screenshots
   (`python design/shots_qt.py`).
 - **Pictures on the front page** (`docs/screenshots/`): a change that shows in one of them brings new ones in the same commit:

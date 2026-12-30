@@ -1,17 +1,19 @@
 """Publish the GitHub release of the version on ``main`` in one step (docs/packaging.md, "Releases").
 
-    python packager/release.py <build-run-id> [--target <commit>]
+    python packager/release.py <build-run-id> [--target <commit>] [--mac macbook]
 
 <build-run-id> is a green **Build apps** run whose files are exactly the target's (default: ``origin/main``): the
 merge commit's own run, or the branch's run when ``main`` did not move (same files, so the same apps). It downloads
 both apps (with retries), zips the Windows folder with ``Audio Multitool/`` at the top (what the self-update expects),
 uses the CHANGELOG entries since the last published version as the notes, publishes ``V<version>`` (a normal, stable release) on the target and
 checks that the self-update finds it. Prints a few short lines; stops with a plain message if anything is off.
+``--mac macbook``: the Mac app comes from the draft that packager/mac_build.py uploaded; the run then only needs its Windows half.
 Needs ``gh`` signed in. Not part of the app. The tag may be there already, if it is on the target commit.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -67,6 +69,22 @@ def notes(version: str, published: set[str] = frozenset(), text: str | None = No
     return body.strip() + '\n'
 
 
+def windows_ready(info: dict) -> bool:
+    """Is the Windows half of this Build apps run green (its Mac half may still be waiting for a Mac)?"""
+    return any('windows' in job['name'] and job['conclusion'] == 'success' for job in info['jobs'])
+
+
+def macbook_problem(paper: dict, version: str, tree_: str, archive: Path) -> str:
+    """Why the app built on the owner's Mac cannot be released ('' if it can)."""
+    if paper.get('version') != version:
+        return f'The Mac app in the draft is version {paper.get("version")}, not {version}.'
+    if paper.get('tree') != tree_:
+        return 'The Mac app in the draft was built from different files than the target: build it again on the Mac.'
+    if not archive.is_file() or hashlib.sha256(archive.read_bytes()).hexdigest() != paper.get('sha256'):
+        return 'The Mac app did not arrive whole: try again.'
+    return ''
+
+
 def zip_windows(folder: Path, out: Path) -> None:
     if not (folder / f'{TOP}.exe').is_file():
         sys.exit('The Windows download has no Audio Multitool.exe.')
@@ -83,9 +101,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('run_id')
     parser.add_argument('--target', default='origin/main')
+    parser.add_argument('--mac', choices=('run', 'macbook'), default='run')
     args = parser.parse_args()
     from core import __version__ as version
     from app.update import releases
+    from packager.mac_build import draft_tag
 
     run('git', 'fetch', '-q', 'origin', retries=4)
     target = run('git', 'rev-parse', args.target)
@@ -94,8 +114,9 @@ def main() -> None:
     published = {release['tagName'].lstrip('vV') for release in listed}
     if problem := refusal(version, tagged, target, published):
         sys.exit(problem)
-    info = json.loads(run('gh', 'run', 'view', args.run_id, '--json', 'workflowName,conclusion,headSha', retries=4))
-    if info['workflowName'] != 'Build apps' or info['conclusion'] != 'success':
+    info = json.loads(run('gh', 'run', 'view', args.run_id, '--json', 'workflowName,conclusion,headSha,jobs', retries=4))
+    macbook = args.mac == 'macbook'
+    if info['workflowName'] != 'Build apps' or not (windows_ready(info) if macbook else info['conclusion'] == 'success'):
         sys.exit(f'Run {args.run_id} is not a green Build apps run ({info["workflowName"]}: {info["conclusion"]}).')
     if tree(info['headSha']) != tree(target):
         sys.exit('That build was made from different files than the target: wait for Build apps on the target.')
@@ -103,11 +124,17 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         run('gh', 'run', 'download', args.run_id, '-n', 'Audio-Multitool-Windows', '-D', str(work / 'win'), retries=4)
-        run('gh', 'run', 'download', args.run_id, '-n', 'Audio-Multitool-Mac', '-D', str(work / 'mac'), retries=4)
+        if macbook:
+            run('gh', 'release', 'download', draft_tag(version), '-D', str(work / 'mac'), retries=2)
+        else:
+            run('gh', 'run', 'download', args.run_id, '-n', 'Audio-Multitool-Mac', '-D', str(work / 'mac'), retries=4)
         windows = work / f'Audio-Multitool-{version}-windows.zip'
         mac = work / 'mac' / f'Audio-Multitool-{version}-mac.zip'
         if not mac.is_file():
             sys.exit(f'The Mac download has no {mac.name}.')
+        if macbook and (problem := macbook_problem(json.loads((work / 'mac' / 'mac-build.json').read_text('utf-8')), version,
+                                                   tree(target), mac)):
+            sys.exit(problem)
         zip_windows(work / 'win', windows)
         (work / 'notes.md').write_bytes(notes(version, published).encode('utf-8'))
         run('gh', 'release', 'create', f'V{version}', '--target', target, '--title', f'Audio Multitool v.{version}',
@@ -117,6 +144,8 @@ def main() -> None:
     found = {system: releases.newest(listing, '0.0', system) for system in ('windows', 'mac')}
     if any(r is None or r.version != version for r in found.values()):
         sys.exit(f'Published V{version}, but the self-update does not see it for both systems: check the release.')
+    if macbook:                                     # its app is in the release now
+        run('gh', 'release', 'delete', draft_tag(version), '--yes')
     print(f'Released V{version} on {target[:7]} (build run {args.run_id}); the self-update finds it on Windows and Mac.')
 
 
