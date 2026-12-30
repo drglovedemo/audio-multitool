@@ -8,6 +8,7 @@ core/fonts.py.
 from __future__ import annotations
 
 import re
+import sys
 from functools import cache
 from pathlib import Path
 

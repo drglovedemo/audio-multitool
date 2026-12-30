@@ -117,11 +117,13 @@ def test_launcher_script_quotes_paths():
     assert words[4:6] == ['>>', str(shortcut.LOG_FILE)]
 
 
-@pytest.mark.skipif(sys.platform != 'darwin', reason='needs the Mac program iconutil')
+@pytest.mark.skipif(sys.platform == 'win32', reason='Windows cannot make a program file')
 def test_mac_app_is_built(qapp, tmp_path):
     from app import shortcut
     bundle = shortcut.create_mac(tmp_path)
     assert (bundle / 'Contents' / 'Resources' / 'AppIcon.icns').stat().st_size > 1000
+    assert (bundle / 'Contents' / 'Resources' / 'Assets.car').is_file()
+    assert b'CFBundleIconName' in (bundle / 'Contents' / 'Info.plist').read_bytes()
     launcher = bundle / 'Contents' / 'MacOS' / 'AudioMultitool'
     assert os.access(launcher, os.X_OK)
     assert b'<string>Audio Multitool</string>' in (bundle / 'Contents' / 'Info.plist').read_bytes()

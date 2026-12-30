@@ -4,9 +4,6 @@ name: Mac icon
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/mac-icon]
-    paths: ['packager/mac_icon.py', '.github/workflows/mac-icon.yml']
 
 permissions:
   contents: read

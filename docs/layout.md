@@ -9,6 +9,7 @@ audio-multitool/
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
 │                            run_tests.py (all tests, in parts), mac_build.py (tests and builds on the owner's Mac), release.py,
+│                            mac_icon.py (the Mac icon's design; results in assets/mac-icon),
 │                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
 ├── README.md                The front page: what it does, pictures (docs/screenshots), install; docs/guide.md = every tool in
 │                            detail, docs/from-source.md = setup for the source version, tests

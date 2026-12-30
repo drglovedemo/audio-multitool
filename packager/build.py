@@ -50,6 +50,9 @@ def main() -> int:
     if IS_MAC:
         app = recipe.DIST / f'{recipe.NAME}.app'
         run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(app)])   # ad-hoc signature is whole
+        if missing := [name for name in ('Assets.car', 'AppIcon.icns') if not (app / 'Contents' / 'Resources' / name).is_file()]:
+            print('The app has no ' + ' and '.join(missing) + ': its icon would be missing.')
+            return 1
         archive = recipe.mac_archive()
         archive.unlink(missing_ok=True)
         run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(archive)])

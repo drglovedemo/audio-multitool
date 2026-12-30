@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractButton, QFileDialog, QTreeWidget, QTreeWidgetItem
 
-from core import fonts, language, settings, skins, theme
+from core import fonts, language, settings, skins, system, theme
 from core.skinpicker import SkinPicker
 
 MODES = ('light', 'dark')
@@ -293,7 +293,9 @@ def test_the_logo_follows_the_skin_everywhere_at_once(qapp, window, isolated_set
         for name in (*skins.NAMES, skins.DEFAULT):
             window.settings_page.skins.choose(name)
             ground = skins.get(name).logo[0]
-            assert _ground(window.windowIcon()) == _ground(tray.icon.icon()) == _ground(qapp.windowIcon()) == ground
+            assert _ground(tray.icon.icon()) == ground
+            if not system.IS_MAC:                   # (there the Dock keeps the app's own icon, v.8.32.0)
+                assert _ground(window.windowIcon()) == _ground(qapp.windowIcon()) == ground
             wanted = theme.app_icon().pixmap(26, 26).toImage()
             assert any(w.pixmap().toImage() == wanted for w in side)
     finally:

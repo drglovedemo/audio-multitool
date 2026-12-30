@@ -23,6 +23,11 @@ Moved out of ARCHITECTURE.md section 11 on 12 December 2026 to keep that file sh
   disabled looks; square corners only where two buttons join and on the Windows window buttons. A new kind of button
   gets its hover steps and fade in the same change (`docs/design.md`; checked by `tests/test_controls.py`).
 - Text contrast 4.5:1 or better (measured). Dense, table-first pages; no hero, intro or filler text.
+- **The Mac's icon (v.8.32.0):** its own, layered: silver ground, black bars, teal dot (dark: graphite, white bars). Design and how it is made:
+  `packager/mac_icon.py` (Icon Composer document → `Assets.car` for macOS 26 and newer, `AppIcon.icns` for older), ready made in
+  `assets/mac-icon/`; to change it, edit the numbers there, run it, push, run the workflow *Mac icon*, look at its pictures, commit both files.
+  macOS makes glass, edge light and shadow itself: never draw them. The packaged app never calls `setWindowIcon` (`theme.window_icon`),
+  which would put a flat picture into the Dock. What follows is the Windows icon and the logo inside the app on both.
 - **App icon (v.8.11.1):** a white waveform and a grey dot on a black rounded square (`theme.LOGO`; while the app runs, `Skin.logo`, `docs/skins.md`); three
   thicker bars and no dot at 24 px and below (`theme._draw_icon`, `SMALL_ICON`). One drawing for every size, written to
   `.ico` (`save_ico`) and `.icns` (`save_icns`); on a Mac it is drawn with `MAC_ICON_MARGIN` (10 % empty on every side,

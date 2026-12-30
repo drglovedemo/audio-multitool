@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QGraphicsOpac
                                QPlainTextEdit, QPushButton, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 import core
-from core import applog, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, theme, unfold
+from core import applog, language, links, media, motion, playlist, proc, programs, safety, settings, startlog, style, system, theme, unfold
 from core.bus import Bus
 from core.errors import MultitoolError, TooSlow
 from core.jobs import JobManager
