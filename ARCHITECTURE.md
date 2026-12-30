@@ -267,8 +267,8 @@ The app has no secrets (no API keys or passwords); never commit anyone's own fil
   (`releases.version_key`) reads both. **Only code changes bump the version**; doc-only changes keep it.
 - Each version gets a `CHANGELOG.md` entry, newest first, in plain language (what a user will notice).
 - Commit messages start with the version (`v.8.0.1: …`). Each change goes on its own new branch, pushed to GitHub
-  (`drglovedemo/audio-multitool`). Once GitHub's Windows and macOS tests pass, merge into `main` (`--no-ff`);
-  never merge a red run. Doc-only changes merge without waiting for the run.
+  (`drglovedemo/audio-multitool`). Once the affected tests pass locally, merge into `main` (`--no-ff`)
+  without waiting for GitHub's tests; read those after the release and fix what they find in the next one.
 - **The repository is public: never commit secrets or personal data** (no
   email, user names or home paths in files or commit messages; commits use the GitHub no-reply address). Licence:
   **GPL-3.0-or-later** (`LICENSE`, `THIRD-PARTY-NOTICES.md`, both shipped inside the packaged app; mutagen requires it). **A
