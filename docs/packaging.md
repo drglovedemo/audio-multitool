@@ -321,7 +321,7 @@ songs with tags and covers; git ignores it, so another computer needs its own). 
 computer is not saved. Look at each one before committing it: no links, no private names. `tests/test_front_page.py` checks that README
 shows exactly these pictures.
 
-**Building on your own computer** (not needed; GitHub does it): from the project folder,
+**Building on your own computer** (`packager/windows_build.py` and the Mac run do it for a release, section 5.1): from the project folder,
 `.\.venv\Scripts\python.exe -m pip install -r packager\requirements-build.txt` then
 `.\.venv\Scripts\python.exe packager\build.py` (Mac: `.venv/bin/python`). The result is in `dist/`.
 
@@ -352,9 +352,9 @@ positives); none was seen with Windows Defender on a Windows PC (a local build),
 - Mac: everything about the packaged `.app` on a real Mac (Gatekeeper, Dock icon, Finder "Open with", menu bar name,
   sound output, Homebrew programs found from Finder). Only GitHub's macOS machine built and started it.
 - Start with Windows from the packaged program at a real sign-in; "Open with" a selection of songs in Explorer.
-- Antivirus and SmartScreen reactions to the GitHub-built Windows program.
-- Self-update on a real Mac (GitHub's Mac runs the helper script on a fake app folder; the whole update was tried on
+- Antivirus and SmartScreen reactions to the Windows program.
+- Self-update on a real Mac (the tests run the helper script on a fake app folder; the whole update was tried on
   Windows only, from a local 7.45 build to a test 7.5 build: section 3.2), and a virus scanner other than Windows
   Defender holding the app's files during the swap.
 - The setup window on a really fresh PC or Mac (no programs anywhere), and a virus scanner's reaction to programs the
-  app downloaded. Real installs run on a Windows PC and on GitHub's machines (online tests).
+  app downloaded. Real installs run on a Windows PC and, on request, on GetMac (`-f what=downloads`).

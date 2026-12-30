@@ -12,7 +12,7 @@ How every part of Audio Multitool works. To install it, see the [front page](../
 
 ### Download
 
-Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Files → Downloads at once). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. You can add links while others download, cancel one link by right-click, and **Continue** what was cancelled or left when the app closed. **Tidy names and covers** turns "Artist - Song (Official Video)" into a clean artist and title. These never skip: if the old file is still there, the new one is saved next to it as "name (1)".
+Downloads audio (or video) from YouTube, SoundCloud, Bandcamp, Mixcloud, TikTok and 1,000+ other sites via yt-dlp. Handles playlists; YouTube playlists and albums download several songs at a time (Settings → Files → Downloads at the same time). Audio default: M4A if available, else MP3. Songs you downloaded before are skipped; **Download skipped again** gets them anyway, and **Retry failed** tries the failed ones again, both exactly as first asked for. You can add links while others download, cancel one link by right-click, and **Continue** what was cancelled or left when the app closed. **Tidy names and covers** turns "Artist - Song (Official Video)" into a clean artist and title. These never skip: if the old file is still there, the new one is saved next to it as "name (1)".
 
 **Download as album:** In Download's ▾ menu. Puts a set, a playlist or several single links into one folder in `Albums`, numbered (`01 - Artist - Title`) and tagged as one album (album, track number, album artist), with an optional cover embedded in every song. You pick the tracks, their order and the album name first.
 
@@ -67,7 +67,7 @@ When the app starts, your last list is back with the song paused where you left 
 
 **Right-click** a song to play it next, move it, edit its tags, show its file or see its **File info** (file type, codec, bit rate, sample rate, bit depth, size…); **Undo** puts back what Remove or Clear took away. The **⋯** button has Find, *Save the list as a playlist* (`.m3u8`) and the **sleep timer**; Add files also opens `.m3u8` and `.m3u` playlists. On Windows the keyboard's media keys work the Player from any program.
 
-**Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The Player remembers which view you used.
+**Big view** (Ctrl+B) shows the cover as large as the window allows, with the title, artist and album in large text; the song list and the equalizer are hidden until you press **List view**. The visualizer moves on both sides of it (Settings → Player turns it off). The Player remembers which view you used.
 
 **Mini player** (Ctrl+Shift+M, or the tray icon's menu) opens a small window that stays on top of other windows, also while the main window is minimised or in the tray: cover, title and artist, previous / play-pause / next, a seek bar and the volume, and a button back to the full window. Drag it by any empty spot to move it; × closes it. It opens where you left it.
 
@@ -156,11 +156,11 @@ Later: Settings → Advanced → **Install**, or Settings → General → **Run 
 
 **Updating by itself (version 8.34 and later):** the app looks for a new version every day, a few seconds after it starts, downloads and tests it
 in the background and then shows a strip at the bottom: **Restart now** or **Later**. It never restarts by itself. Settings → General:
-**Look for updates automatically** says how often (every start, every day, every 7 days, every month, never), **When the app finds an update** whether it gets it
-ready or just tells you.
+**Look for updates automatically** says how often (every start, every day, every 7 days, every month, never), **When the app finds an update** whether it downloads it
+or just tells you.
 
 **Updating by hand:** Settings → General → **Updates** → **Check for updates**. When a newer version is
-published, the group shows what is new; press **Update**. The app downloads it, checks it and test-starts it in the
+published, the group shows what is new; nothing is downloaded until you press **Update**. The app downloads it, checks it and test-starts it in the
 background (Activity shows the progress; **Cancel** leaves nothing behind), then asks **Restart to finish the
 update?** → **Restart now**: the app closes and opens again as the new version within a few seconds. If anything goes
 wrong, the old version is put back and the next start says why. If you choose **Later**, press **Restart now** in Settings →

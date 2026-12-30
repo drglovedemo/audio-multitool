@@ -67,7 +67,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Its size grip** (v.8.33.0): in the header before "Title", 24 px, the two corner lines of the page cover's grip in the header's own colour
   (`Skin.header_ink`); under the mouse a panel with a line round it. Covers 20-96 px, corners never rounder than 10 px, letters up to 20 % bigger
   (pixel letters never), rows as high as compact and roomy ones at those sizes and 14 px more than the cover above that.
-- **The bars beside the cover** (v.8.35.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
+- **The bars beside the cover** (v.8.35.0; in the big view too, v.8.36.0): 4 px wide with round ends, one every 10 px, 18 px from the cover or the song's name; the first up to 92 % of the
   cover's height and 55 % opaque in the colour for what plays, the last 12 % and 5 %. Both sides alike. Still: a 2 px line. Never behind words or
   buttons, and quieter than the title and the Play key.
 - **Always round, in every skin** (v.8.11.0): the Player's search bar (a 34 px pill) and the small covers in its list (24 px,
@@ -75,7 +75,7 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Sizes:** controls 28 px high, table rows 26-30 px; radius 4 px (2 px for small parts: chips, check boxes,
   menu items); 1 px lines; no focus outline on anything (v.8.35.3). Spacing 4/6/8/12/16/20/24. No shadows, no gradients, no glow.
   The Player's own sizes and text sizes are named in `core/theme.py` too (`SIZE_*`, `TRANSPORT_PAD`, `SEEK_*`, `TIP_PAD_*`,
-  `LINE`, `RING`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
+  `LINE`); `tools/player/tests/test_look.py` fails if `look.py` types a raw `px`/`pt` size or a font name.
 - **Words** (v.8.36.0): a setting says what it does in its title; a line under it only for what the title cannot say (the person's own files, a
   condition, where to find it). A tooltip or hint is one short line, never the button's name again. A question says what happens to the files,
   then asks. What only helps the search in Settings goes into `FIND_WORDS` (`app/texts.py`), not on the page.
