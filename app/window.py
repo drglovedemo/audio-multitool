@@ -1001,7 +1001,7 @@ class MainWindow(QMainWindow):
 
         def place(height):
             total_now, height = sum(self.split.sizes()), max(1, round(height))
-            self.split.setHandleWidth(min(HANDLE, height))
+            self.split.setHandleWidth(max(4, min(HANDLE, height)))      # (Qt itself makes a thinner one 2 px or more taller)
             self.split.setSizes([total_now - height, height])
             motion.settle(self.drawer)
 
