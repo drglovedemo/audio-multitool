@@ -172,7 +172,7 @@ def test_the_button_asks_and_no_converts_nothing(qtbot, tab, sources, bin_, monk
     before = snapshot(sources)
     assert tab.beside_button.isEnabled()
     tab.beside_button.click()
-    assert asked and '2 files will be converted' in asked[0] and '1 of them already has this file type' in asked[0]
+    assert asked and '2 files are saved beside' in asked[0] and '1 already has this format' in asked[0]
     assert not tab.busy() and snapshot(sources) == before and bin_ == []
 
 

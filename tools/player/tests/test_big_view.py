@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from core import motion
 from tools.player import logic, ui
 from tools.player.nowplaying import COVER_MIN, CoverView, LinesLabel
 
@@ -26,6 +27,58 @@ def shown(qtbot, make_tab):                         # noqa: F811
         qtbot.waitExposed(page)
         return page
     return build
+
+
+@pytest.fixture
+def moving(shown, monkeypatch):
+    monkeypatch.setattr(motion, 'enabled', lambda: True)
+    tab = shown()
+    for view in (tab.cover, tab.big_cover):
+        view.set_image(picture())
+    return tab
+
+
+def at(tab, part):
+    animation = motion.running(tab, 'page')
+    animation.setCurrentTime(round(animation.duration() * part))
+    return animation
+
+
+def test_the_cover_grows_into_the_big_view_and_back(moving):
+    tab, small = moving, moving.cover.square().width()
+    tab.set_big_view(True)
+    large = tab.big_cover.square().width()
+    at(tab, 0.3)
+    assert small < tab.flight.place().width() < large
+    half = tab.flight.place()
+    tab.set_big_view(False)                                 # turned round: from where it is
+    assert tab.flight.place() == half
+    at(tab, 1)
+    assert tab.flight is None and not tab.cover.away and not tab.big_cover.away and tab.cover.isVisible()
+
+
+def test_the_cover_is_drawn_once_on_its_way(moving):
+    tab = moving
+    tab.big_cover.set_image(picture('#ff0000', '#ff0000'))
+    tab.cover.set_image(picture('#ff0000', '#ff0000'))
+    tab.set_big_view(True)
+    at(tab, 0.2)
+    place, image = tab.flight.place().toRect(), tab.grab().toImage()
+    below = place.bottom() + 12                             # there the large cover will be: not yet
+    assert image.pixelColor(place.center()).red() > 240 and image.pixelColor(place.center().x(), below).red() < 240
+    at(tab, 1)
+
+
+def test_without_a_cover_on_the_page_the_large_one_grows_in_its_place(moving):
+    tab = moving
+    tab.toggle_tall_list()
+    for big in (True, False):
+        tab.set_big_view(big)
+        at(tab, 0.5)
+        assert tab.flight.fades == (1 if big else -1)
+        tab.grab()
+        at(tab, 1)
+        assert tab.flight is None
 
 
 def visible(tab, *names):

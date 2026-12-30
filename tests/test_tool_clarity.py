@@ -148,7 +148,7 @@ def test_a_typed_folder_is_checked_and_the_change_explained(qtbot, window, isola
     page.output.setText(str(target))
     page.save_output()
     assert isolated_settings.get('output_root') == str(target)
-    assert page.output_note.text().startswith('New jobs will use this folder. Files already made stay where they are')
+    assert page.output_note.text().startswith('New files go here. Existing files stay where they are')
 
 
 def test_open_folder_opens_where_the_results_really_went(qtbot, convert, sources, isolated_settings, tmp_path,

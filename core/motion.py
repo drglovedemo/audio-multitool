@@ -149,6 +149,7 @@ class _Pictures(QWidget):
     def __init__(self, area: QWidget, old: QPixmap, corner: QPointF):
         super().__init__(area)
         self.old, self.new, self.corner, self.part = old, None, corner, 0.0
+        self.moving = None
         self.ensurePolished()                   # first: the style sheet would take the last of these off again
         for attribute in (Qt.WidgetAttribute.WA_TransparentForMouseEvents, Qt.WidgetAttribute.WA_NoSystemBackground,
                           Qt.WidgetAttribute.WA_OpaquePaintEvent):      # what lies under it is not drawn for each step
@@ -161,15 +162,17 @@ class _Pictures(QWidget):
         if self.new is not None:
             painter.setOpacity(self.part)
             painter.drawPixmap(self.corner, self.new)
+        if self.moving is not None:
+            self.moving.paint(painter)
 
 
 class _Blend(QObject):
     """One change under way. Using what lies under it (a click, the wheel, a key) ends it at once, and so does another
     size."""
 
-    def __init__(self, area: QWidget, areas: list[QWidget]):
+    def __init__(self, area: QWidget, areas: list[QWidget], moving=None):
         super().__init__(area)
-        self.area, self.areas, slot = area, areas, id(area)
+        self.area, self.areas, self.moving, slot = area, areas, moving, id(area)
         self.sheets = [_Pictures(each, *old) for each, old in zip(areas, as_seen(areas))]
         before = _blends.get(slot)              # its pictures were still there to be taken: now it can go
         if before is not None:
@@ -181,15 +184,23 @@ class _Blend(QObject):
     def start(self, duration: int):
         """The change is made: take the new look, and go."""
         settle()
+        if self.moving is not None and self.sheets:
+            self.moving.arrive()
         if not self.sheets:                     # that gave the area another size
             return
-        for sheet, (new, _corner) in zip(self.sheets, as_seen(self.areas)):
+        news = as_seen(self.areas)
+        if self.moving is not None:
+            self.moving.taken()
+            self.sheets[0].moving = self.moving
+        for sheet, (new, _corner) in zip(self.sheets, news):
             sheet.new = new
             sheet.show()
             sheet.raise_()                      # (a page stack lifts the page it shows)
         tween(self.area, 'page', 0.0, 1.0, self.step, duration=duration, done=self.end)
 
     def step(self, value: float):
+        if self.moving is not None:
+            self.moving.part = value
         for sheet in self.sheets:
             sheet.part = value
             sheet.update()
@@ -203,6 +214,9 @@ class _Blend(QObject):
         for sheet in sheets:
             sheet.hide()
             sheet.deleteLater()
+        moving, self.moving = self.moving, None
+        if moving is not None:
+            moving.done()
         self.deleteLater()
 
     def eventFilter(self, obj, event):
@@ -232,18 +246,21 @@ def as_seen(areas: list[QWidget]) -> list[tuple[QPixmap, QPointF]]:
 
 
 @contextmanager
-def blend(area: QWidget, *, also=(), duration: int = PAGE):
+def blend(area: QWidget, *, also=(), duration: int = PAGE, moving=None):
     """``with motion.blend(stack): stack.setCurrentIndex(…)``: what ``area`` shows changes as a whole (another page), and the
     old look goes over straight into the new one, with no empty moment between them (in a dark skin that is a black
     flash). The change is made at once; only pictures lie over it for a moment. ``also``: more widgets that change with it
-    (the page title). A change during a change goes on from what is seen at that moment."""
+    (the page title). A change during a change goes on from what is seen at that moment. ``moving``: something that
+    travels over the pictures meanwhile and is in neither of them (``tools/player/coverflight.py``): ``arrive()`` when the change is
+    made, ``taken()`` after the pictures, ``part`` (0..1) and
+    ``paint(painter)`` at every step, ``done()``."""
     before = _blends.get(id(area))
     if not enabled() or not area.isVisible():
         if before is not None:
             before.end()
         yield
         return
-    now = _Blend(area, [area, *also])
+    now = _Blend(area, [area, *also], moving)
     try:
         yield
     except BaseException:

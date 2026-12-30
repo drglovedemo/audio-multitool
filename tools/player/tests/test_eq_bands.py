@@ -21,7 +21,7 @@ def test_typed_frequencies_are_understood(text, hz):
     assert presets.parse_frequency(text) == hz
 
 
-@pytest.mark.parametrize('text, says', [('abc', '“abc” is not a frequency'), ('', 'Type a frequency'),
+@pytest.mark.parametrize('text, says', [('abc', '“abc” is not a frequency'), ('', '20 Hz to 20 kHz'),
                                         ('19', '19 Hz is outside'), ('25k', '25 kHz is outside'),
                                         ('-5', 'not a frequency'), ('1..2k', 'not a frequency'),
                                         ('0', 'outside'), ('5 MHz', 'not a frequency')])

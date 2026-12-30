@@ -76,7 +76,7 @@ def test_one_row_holds_the_choices_more_options_and_download(qtbot, tab):
 def test_the_download_arrow_menu_holds_download_as_album(tab):
     menu = tab.download_arrow.menu
     assert [a.text() for a in menu.actions()] == [texts.ALBUM_ACTION]
-    assert 'Albums' in menu.actions()[0].toolTip()
+    assert menu.actions()[0].toolTip() == texts.ALBUM_ACTION_TIP
     tab.download_arrow.click()
     assert menu.isVisible()
     shown = QRect(menu.mapToGlobal(QPoint()), menu.size())

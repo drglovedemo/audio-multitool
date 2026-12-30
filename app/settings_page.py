@@ -25,7 +25,6 @@ from core.widgets import (EmptyHint, FoldRow, SettingGroup, SettingRow, Switch, 
                           open_folder, page, set_icon, set_role, shortcut_text, show_file, style_table)
 
 from . import autostart, fileassoc, focus, keys_window, rightclick, selftest, startmenu, texts, tray
-from .activity import ACTIVITY_KEYS
 from .layout_rows import LayoutRows
 from .parts import StatusLabel, set_problem
 from .settings_overview import Overview
@@ -125,6 +124,12 @@ class SettingsPage(QWidget):
                            (self.appearance_row, 'appearance'), (self.output_row, 'output'), (self.sign_in_row, 'sign_in'),
                            (self.tray_row, 'tray'), (self.open_with_box, 'open_with'), (self.programs_row, 'programs'), (self.visualizer_row, 'visualizer')):
             overview.also_found_by(row, texts.FIND_WORDS[words])
+        for control, words in ((self.cover_place, 'cover_place'), (self.folder_rows, 'folder_rows'), (self.reopen_list, 'reopen_list'),
+                               (self.media_keys, 'media_keys'), (self.status_bar, 'status_bar'), (self.animations, 'animations'),
+                               (self.save_originals, 'originals'), (self.start_menu, 'start_menu'),
+                               (self.start_with_windows, 'start'), (self.bring_forward, 'bring_forward'),
+                               (self.parallel_downloads, 'downloads_at_once'), (self.parallel_files, 'files_at_once')):
+            overview.also_found_by(control.parentWidget(), texts.FIND_WORDS[words])     # (the row it stands in)
         for row in self.update_rows:
             overview.also_found_by(row, texts.FIND_WORDS['updates'])
         overview.finish()
@@ -179,26 +184,25 @@ class SettingsPage(QWidget):
         self.appearance.setCurrentIndex(max(0, self.appearance.findData(saved_mode)))
         self.appearance.setAccessibleName(texts.APPEARANCE)
         self.appearance.currentIndexChanged.connect(lambda: self.set_appearance(self.appearance.currentData()))
-        self.appearance_row = group.add(SettingRow(texts.APPEARANCE, texts.APPEARANCE_NOTE, self.appearance, buddy=self.appearance))
+        self.appearance_row = group.add(SettingRow(texts.APPEARANCE, '', self.appearance, buddy=self.appearance))
         # Button layout (v.8.16.0)
         self.layout_rows = LayoutRows(group, ctx.settings)
         # Animations (V5.2)
         self.animations = Switch(checked=ctx.settings.get(motion.SETTING) is not False)
         self.animations.setAccessibleName(texts.ANIMATIONS_NAME)
         self.animations.toggled.connect(lambda on: self.ctx.settings.set(motion.SETTING, on))
-        row = group.add(SettingRow(texts.ANIMATIONS, texts.ANIMATIONS_NOTE, self.animations))
+        row = group.add(SettingRow(texts.ANIMATIONS, '', self.animations))
         self.reduced_motion = row.add_note(label(texts.REDUCED_MOTION, 'dim', True))
         self.reduced_motion.setVisible(motion.system_reduces_motion())
         # Status bar (redesign step 4): off hides the bottom bar; messages then pop up in the corner (app/window.py)
         self.status_bar = Switch(checked=ctx.settings.get(STATUS_BAR) is not False)
         self.status_bar.setAccessibleName(texts.STATUS_BAR)
         self.status_bar.toggled.connect(lambda on: self.ctx.settings.set(STATUS_BAR, on))
-        group.add(SettingRow(texts.STATUS_BAR, texts.STATUS_BAR_NOTE.format(keys=shortcut_text(ACTIVITY_KEYS)),
-                                 self.status_bar))
+        group.add(SettingRow(texts.STATUS_BAR, '', self.status_bar))
         # Skin (v.8.9.0): a card per skin, applied at once (core/skinpicker.py)
         self.skins = SkinPicker(ctx.settings)
         self.skins.setMaximumWidth(800)         # small pictures are enough: the row stays below half a window
-        self.skin_row = skin_row = SettingRow(texts.SKIN, texts.SKIN_NOTE)
+        self.skin_row = skin_row = SettingRow(texts.SKIN)
         skins_line = QHBoxLayout()              # keeps the row as high as the cards at their real width
         skins_line.addWidget(self.skins, 1)
         skins_line.addStretch()
@@ -221,7 +225,7 @@ class SettingsPage(QWidget):
         self.cover_place.currentIndexChanged.connect(
             lambda: self.ctx.settings.update_section('player', cover_place=self.cover_place.currentData()))
         ctx.settings.on_change(lambda key: self._show_cover_place() if key == 'player' else None)
-        group.add(SettingRow(texts.COVER_PLACE, texts.COVER_PLACE_NOTE, self.cover_place, buddy=self.cover_place))
+        group.add(SettingRow(texts.COVER_PLACE, '', self.cover_place, buddy=self.cover_place))
         # The rows of the Player's list: compact or roomy (v.8.23.0)
         self.folder_rows = QComboBox()
         for key, name in texts.FOLDER_ROWS_CHOICES.items():
@@ -230,7 +234,7 @@ class SettingsPage(QWidget):
         self.folder_rows.setCurrentIndex(max(0, self.folder_rows.findData(ctx.settings.section('player').get('folder_rows'))))
         for chosen in (self.folder_rows.currentIndexChanged, self.folder_rows.activated):    # (the one shown can be chosen again)
             chosen.connect(lambda: self.choose_rows(self.folder_rows.currentData()))
-        group.add(SettingRow(texts.FOLDER_ROWS, texts.FOLDER_ROWS_NOTE, self.folder_rows, buddy=self.folder_rows))
+        group.add(SettingRow(texts.FOLDER_ROWS, '', self.folder_rows, buddy=self.folder_rows))
         # The bars beside the cover (v.8.35.0, tools/player/visualizer.py; on unless switched off)
         self.visualizer = Switch(checked=ctx.settings.section('player').get('visualizer') is not False)
         self.visualizer.setAccessibleName(texts.VISUALIZER)
@@ -240,12 +244,12 @@ class SettingsPage(QWidget):
         self.reopen_list = Switch(checked=ctx.settings.get(REOPEN_LIST) is not False)
         self.reopen_list.setAccessibleName(texts.REOPEN_LIST)
         self.reopen_list.toggled.connect(lambda on: self.ctx.settings.set(REOPEN_LIST, on))
-        group.add(SettingRow(texts.REOPEN_LIST, texts.REOPEN_LIST_NOTE, self.reopen_list))
+        group.add(SettingRow(texts.REOPEN_LIST, '', self.reopen_list))
         # The keyboard's media keys (v.8.10.0, tools/player/mediakeys.py; on unless switched off, Windows only)
         self.media_keys = Switch(checked=ctx.settings.get(MEDIA_KEYS) is not False)
         self.media_keys.setAccessibleName(texts.MEDIA_KEYS)
         self.media_keys.toggled.connect(lambda on: self.ctx.settings.set(MEDIA_KEYS, on))
-        self.media_keys_row = group.add(SettingRow(texts.MEDIA_KEYS, texts.MEDIA_KEYS_NOTE, self.media_keys))
+        self.media_keys_row = group.add(SettingRow(texts.MEDIA_KEYS, '', self.media_keys))
         self.media_keys_row.setVisible(system.IS_WINDOWS)
 
     def _make_files(self, files, downloads):
@@ -259,7 +263,7 @@ class SettingsPage(QWidget):
         open_button.setAccessibleName(texts.OPEN_NAME)
         choose = button(texts.BUTTON_CHOOSE, self.pick_output, icon='folder')
         choose.setAccessibleName(texts.CHOOSE_NAME)
-        self.output_row = row = files.add(SettingRow(texts.OUTPUT_FOLDER, texts.OUTPUT_FOLDER_NOTE, open_button, choose,
+        self.output_row = row = files.add(SettingRow(texts.OUTPUT_FOLDER, '', open_button, choose,
                                    buddy=self.output))
         row.add_below(self.output)
         # What a change means, or why a typed folder cannot be used (UX-17)
@@ -274,7 +278,7 @@ class SettingsPage(QWidget):
         self.ask_originals.setAccessibleName(texts.ASK_ORIGINALS)
         self.ask_originals.toggled.connect(lambda on: self.ctx.settings.set(ASK_ORIGINALS, on))
         ctx.settings.on_change(lambda key: self._show_ask_originals() if key == ASK_ORIGINALS else None)
-        files.add(SettingRow(texts.ASK_ORIGINALS, texts.ASK_ORIGINALS_NOTE, self.ask_originals))
+        files.add(SettingRow(texts.ASK_ORIGINALS, '', self.ask_originals))
         # Files created by the app (folded: the list fills when it is opened, and again only when it changed)
         self.created_count = label('', 'dim', True)
         self.created_row = files.add(FoldRow(texts.CREATED, self.created_count))
@@ -313,7 +317,7 @@ class SettingsPage(QWidget):
         self.cookies_browser.setAccessibleName(texts.SIGN_IN)
         self.cookies_browser.currentIndexChanged.connect(
             lambda: self.ctx.settings.set('cookies_browser', self.cookies_browser.currentData()))
-        self.sign_in_row = downloads.add(SettingRow(texts.SIGN_IN, texts.SIGN_IN_NOTE, self.cookies_browser, buddy=self.cookies_browser))
+        self.sign_in_row = downloads.add(SettingRow(texts.SIGN_IN, '', self.cookies_browser, buddy=self.cookies_browser))
         self.parallel_downloads = Stepper()
         self.parallel_downloads.setRange(1, 8)
         self.parallel_downloads.setAccessibleName(texts.DOWNLOADS_AT_ONCE)
@@ -321,7 +325,7 @@ class SettingsPage(QWidget):
         self.parallel_downloads.setToolTip(texts.DOWNLOADS_AT_ONCE_TIP)
         self.parallel_downloads.valueChanged.connect(
             lambda value: self.ctx.settings.set('parallel_downloads', value))
-        downloads.add(SettingRow(texts.DOWNLOADS_AT_ONCE, texts.DOWNLOADS_AT_ONCE_NOTE, self.parallel_downloads,
+        downloads.add(SettingRow(texts.DOWNLOADS_AT_ONCE, '', self.parallel_downloads,
                                  buddy=self.parallel_downloads))
 
     def _make_computer(self, opening, starting):
@@ -352,7 +356,7 @@ class SettingsPage(QWidget):
         self.bring_forward = Switch(checked=focus.enabled(ctx.settings))
         self.bring_forward.setAccessibleName(texts.BRING_FORWARD)
         self.bring_forward.toggled.connect(lambda on: self.ctx.settings.set(focus.SETTING, on))
-        opening.add(SettingRow(texts.BRING_FORWARD, texts.BRING_FORWARD_NOTE, self.bring_forward))
+        opening.add(SettingRow(texts.BRING_FORWARD, '', self.bring_forward))
         # Start and close (V7.05)
         self.close_to_tray = Switch(checked=bool(ctx.settings.get(tray.SETTING)))
         self.close_to_tray.setAccessibleName(texts.TRAY)
@@ -362,7 +366,7 @@ class SettingsPage(QWidget):
         # In the Start menu and so in Windows' search (v.8.18.0, Windows only)
         self.start_menu = Switch()
         self.start_menu.setAccessibleName(texts.START_MENU)
-        self.start_menu_row = starting.add(SettingRow(texts.START_MENU, texts.START_MENU_NOTE, self.start_menu))
+        self.start_menu_row = starting.add(SettingRow(texts.START_MENU, '', self.start_menu))
         self.start_menu_note = self.start_menu_row.add_note(StatusLabel())
         self._show_start_menu_state()
         self.start_menu.toggled.connect(self.set_start_menu)
@@ -370,8 +374,7 @@ class SettingsPage(QWidget):
         self.start_menu_note.setVisible(bool(self.start_menu_note.text()))
         self.start_with_windows = Switch()
         self.start_with_windows.setAccessibleName(texts.START_WITH_WINDOWS)
-        start_row = starting.add(SettingRow(texts.START_WITH_WINDOWS, texts.START_WITH_WINDOWS_NOTE,
-                                             self.start_with_windows))
+        start_row = starting.add(SettingRow(texts.START_WITH_WINDOWS, '', self.start_with_windows))
         self.start_note = (start_row if system.IS_WINDOWS else self.tray_row).add_note(StatusLabel())
         self._show_start_state()
         self.start_with_windows.toggled.connect(self.set_start_with_windows)
@@ -424,7 +427,7 @@ class SettingsPage(QWidget):
         self.parallel_files.setValue(int(ctx.settings.get('parallel_files') or 0))
         self.parallel_files.setToolTip(texts.FILES_AT_ONCE_TIP)
         self.parallel_files.valueChanged.connect(lambda value: self.ctx.settings.set('parallel_files', value))
-        advanced.add(SettingRow(texts.FILES_AT_ONCE, texts.FILES_AT_ONCE_NOTE, self.parallel_files,
+        advanced.add(SettingRow(texts.FILES_AT_ONCE, '', self.parallel_files,
                                  buddy=self.parallel_files))
         # The app's own tests (folded)
         self.tests_row = advanced.add(FoldRow(texts.RUN_TESTS, texts.RUN_TESTS_NOTE))
@@ -432,11 +435,11 @@ class SettingsPage(QWidget):
         self.test_suite.setAccessibleName(texts.TEST_NAME)
         for suite in selftest.SUITES:                       # shown in the language in use; the item's data is the key
             self.test_suite.addItem(texts.SUITES.get(suite, suite), suite)
-        self.tests_row.body_layout.addWidget(SettingRow(texts.TEST, texts.TEST_NOTE, self.test_suite,
+        self.tests_row.body_layout.addWidget(SettingRow(texts.TEST, '', self.test_suite,
                                                         buddy=self.test_suite, sub=True))
         self.test_online = Switch()
         self.test_online.setAccessibleName(texts.ONLINE)
-        self.tests_row.body_layout.addWidget(SettingRow(texts.ONLINE, texts.ONLINE_NOTE, self.test_online, sub=True))
+        self.tests_row.body_layout.addWidget(SettingRow(texts.ONLINE, '', self.test_online, sub=True))
         self.test_result = StatusLabel()
         self.test_details = button(texts.BUTTON_DETAILS, self.show_test_details, 'ghost', texts.DETAILS_TIP, icon='info')
         self.test_details.setAccessibleName(texts.DETAILS_NAME)

@@ -14,25 +14,23 @@ BUTTON_CHECK = 'Check for updates'
 CHECK_TIP = 'Ask GitHub whether a newer Audio Multitool has been published.'
 
 # ----- the two settings under it (v.8.34.0) -----
-EVERY = 'Look for updates'
-EVERY_NOTE = 'How often the app looks by itself. “Check for updates” always works.'
+EVERY = 'Look for updates automatically'
 EVERY_CHOICES = {'start': 'Every time the app starts', 'day': 'Every day', 'week': 'Every 7 days', 'month': 'Every month',
                  'never': 'Never'}
-THEN = 'When there is an update'
-THEN_NOTE = ('“Get it ready” downloads and tests it in the background, then asks you to restart. The app never restarts by '
-             'itself.')
-THEN_CHOICES = {'ready': 'Get it ready', 'tell': 'Just tell me'}
+THEN = 'When the app finds an update'
+THEN_CHOICES = {
+    'ready': 'Download it',
+    'tell': 'Just tell me'}
 
 BUTTON_UPDATE = 'Update'
-UPDATE_TIP = ('Download the new version, check it and test that it starts. Your settings, programs, music and output '
-              'folder are not touched.')
+UPDATE_TIP = 'Download and test the new version. Your files and settings are not touched.'
 UPDATE_NAME = 'Update to version {version}'           # screen-reader name of the Update button
 BUTTON_CANCEL = 'Cancel'
 CANCEL_NAME = 'Cancel the update'
 BUTTON_RESTART = 'Restart now'
 RESTART_TIP = 'Close Audio Multitool and open the new version.'
 BUTTON_RELEASES = 'Open the releases page'
-RELEASES_TIP = 'Show every published version on GitHub, to download one by hand.'
+RELEASES_TIP = 'Every published version, on GitHub.'
 NOTES_NAME = 'What is new in version {version}'       # screen-reader name of the notes box
 
 STATUS_CHECKING = 'Checking…'
@@ -41,7 +39,7 @@ STATUS_AVAILABLE = 'Version {version} is available.'
 STATUS_CHECK_FAILED = 'Could not check for updates: {reason}'
 STATUS_CANCELLED = 'Update cancelled. Nothing was changed.'
 STATUS_FAILED = 'The update stopped and nothing was changed: {reason}'
-STATUS_READY = 'Version {version} is downloaded and tested. Press Restart now to finish the update.'
+STATUS_READY = 'Version {version} is ready. Restart to finish.'
 STATUS_UPDATED = 'Updated from version {old} to {new}.'
 STATUS_NOT_FINISHED = 'The update to version {new} did not finish: {reason}'
 WHEN = '{day} {month}, {time}'                       # e.g. "11 December, 14:02"
@@ -60,8 +58,7 @@ STEP_READY = 'Ready: press Restart now to finish'
 
 # ----- the restart question -----
 RESTART_TITLE = 'Update ready'
-RESTART_QUESTION = ('Version {version} is downloaded and tested. Restart to finish the update?\n\nAudio Multitool '
-                    'closes and opens again in a few seconds. If anything goes wrong, version {old} is put back.')
+RESTART_QUESTION = 'Version {version} is ready. Restart now?\n\nIf anything goes wrong, version {old} is put back.'
 BUTTON_LATER = 'Later'
 STRIP_READY = 'Version {version} is ready. Restart when it suits you.'     # when it was made ready in the background
 LATER_TIP = 'Restart now stays in Settings → General → Updates.'

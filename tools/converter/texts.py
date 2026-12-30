@@ -30,7 +30,7 @@ CAPABILITIES_TIP = 'Every audio format your FFmpeg can write and read.'
 # ----- the list -----
 COLUMNS = ('Source file', 'Audio', 'Status / output')
 LIST_NAME = 'Files to convert'
-EMPTY_HINT = 'Add audio or video files to convert — or drop them on this window.'
+EMPTY_HINT = 'Add audio or video files, or drop them here.'
 ADD_FILES_TITLE = 'Add audio or video files'
 MEDIA_FILTER = 'Media files ({extensions});;All files (*.*)'
 ADD_FOLDER_TITLE = 'Add the audio files in this folder (and subfolders)'
@@ -53,16 +53,12 @@ FIELD_BITS = 'PCM bit depth'
 FIELD_RATE = 'Sample rate (Hz)'
 FIELD_CHANNELS = 'Channels'
 KEEP_FOLDERS = 'Keep album folders'
-KEEP_FOLDERS_TIP = ('Songs added with a folder go into a folder of the same name inside “Converted”, with its subfolders '
-                    '(CD1, CD2). Songs added one by one go straight into “Converted”. Does not change “Convert next to '
-                    'originals”.')
+KEEP_FOLDERS_TIP = 'Songs added with a folder keep that folder inside “Converted”.'
 ADVANCED_HEADING = 'Advanced options'
 FIELD_ENCODER = 'Audio encoder'
 FIELD_CONTAINER = 'Container'
 FIELD_EXTENSION = 'Extension'
-PRESET_TIP = ('Pick a common format, or Advanced to use any encoder and container FFmpeg offers.\n'
-              'Every converted file is checked before it is saved.\n'
-              'Sample rate and channels are kept when the format supports them; changes are reported.')
+PRESET_TIP = 'Advanced offers every encoder and container of FFmpeg.'
 PRESERVE = 'Preserve'                   # shown for logic.PRESERVE in the sample rate and channels boxes
 PRESET_NAMES = {'Car or phone': 'Car or phone (MP3 320)',
                 'Advanced': 'Advanced'}     # a preset's shown name; format names (FLAC, MP3…) are the same in both
@@ -71,15 +67,15 @@ AMOUNT_QUALITY = 'Quality'
 AMOUNT_QUALITY_RANGE = 'Quality ({low} to {high}, {better} is better)'
 BETTER_LOWER = 'lower'
 BETTER_HIGHER = 'higher'
-NOTE_CAR = 'MP3 at {kbps} kbps, which car radios, phones and USB players can read. About {size} MB per minute.'
+NOTE_CAR = 'About {size} MB per minute.'
 NOTE_QUALITY_RANGE = 'Quality range for {encoder}: {low} to {high} ({better}).'
 NOTE_LOWER_BETTER = 'lower is better'
 NOTE_HIGHER_BETTER = 'higher is better'
-NOTE_SIZE = 'About {size} MB per minute. A song that is already compressed does not get better with a higher bitrate.'
-NOTE_ENCODER_DEFAULT = 'The encoder’s own default, about {kbps} kbps in stereo. Choose a bitrate for better quality.'
-NOTE_KEEP_DEPTH = 'Preserve keeps each song’s own bit depth. Compressed songs (MP3, AAC…) become 16 bit.'
-NOTE_16_BIT = 'Songs with 24 or 32 bits are reduced to 16 bits, the CD standard.'
-NOTE_BITRATE = 'Bitrate in kbps, for example 128, 192, 256 or 320.'
+NOTE_SIZE = 'About {size} MB per minute.'
+NOTE_ENCODER_DEFAULT = 'About {kbps} kbps in stereo.'
+NOTE_KEEP_DEPTH = 'Keeps each song’s bit depth. MP3, AAC… become 16 bit.'
+NOTE_16_BIT = '24- and 32-bit songs become 16 bit.'
+NOTE_BITRATE = 'For example 192 or 320.'
 
 # ----- problems with a setting (``logic.build_settings``) -----
 UNKNOWN_PRESET = 'Unknown preset “{name}”.'
@@ -102,14 +98,12 @@ CHECK_SETTINGS_TITLE = 'Check the settings'
 # ----- the buttons under the list -----
 STATUS_CHECKING = 'Checking FFmpeg…'
 RECHECK = 'Check FFmpeg again'
-RECHECK_TIP = 'Look for FFmpeg again, for example after setting its path in Settings.'
+RECHECK_TIP = 'Look for FFmpeg again.'
 OPEN_FOLDER = 'Open folder'
-OPEN_FOLDER_TIP = 'Open the folder of the converted files in this list, or the “Converted” folder.'
+OPEN_FOLDER_TIP = 'Open the folder of the converted files.'
 PLAY = 'Play'
-PLAY_TIP = ('Play the converted files in the Player: the selected ones, or all of them (right-click for Add to '
-            'queue).')
-SEND_TIP = ('Open the converted files in Library & Tags: those of the selected rows, or all of them. Only files '
-            'shown in the list are sent.')
+PLAY_TIP = 'Play the selected files, or all (right-click for Add to queue).'
+SEND_TIP = 'Open the selected files, or all, in Library & Tags.'
 SEND_SELECTED = 'Send selected to Library'
 SEND_ALL = 'Send all to Library'
 COUNT_SUFFIX = ' ({count})'     # after Send…: how many files
@@ -117,8 +111,7 @@ CANCEL = 'Cancel'
 CONVERT = 'Convert'
 CONVERT_COUNT = Plural('Convert {count} file', 'Convert {count} files')
 CONVERT_SELECTED = Plural('Convert {count} selected file', 'Convert {count} selected files')
-CONVERT_TIP = ('Converts the selected files into the “Converted” folder. With nothing selected, every file not yet '
-               'converted with these settings.')
+CONVERT_TIP = 'Convert the selected files, or all that are left, into “Converted”.'
 PLAY_MENU = 'Play'
 ADD_TO_QUEUE = 'Add to queue'
 
@@ -126,7 +119,7 @@ ADD_TO_QUEUE = 'Add to queue'
 JOB_CHECK = 'Check FFmpeg encoders'
 FFMPEG_NOT_CHECKED = 'FFmpeg could not be checked. Set its path in Settings, then click Check FFmpeg again.'
 CAPABILITIES_TITLE = 'What your FFmpeg can do'
-CAPABILITIES_NOTE = 'Every format this computer’s FFmpeg can write and read. Only needed for the Advanced choice.'
+CAPABILITIES_NOTE = 'Only needed for Advanced.'
 CAPABILITIES_AGAIN_TIP = 'Use after changing the program paths in Settings.'
 CAPS_ENCODERS = 'Audio encoders (what it can write)'
 CAPS_CONTAINERS = 'File containers (not every one accepts every codec)'
@@ -166,29 +159,21 @@ DETAILS_NOTES = 'Notes:'
 NOTHING_TO_PLAY = 'Nothing converted yet to play. Convert the files first.'
 CONVERT_BESIDE = 'Convert next to originals'
 CONVERT_BESIDE_SHORT = 'Next to originals'
-CONVERT_BESIDE_TIP = ('Puts each converted file in the same folder as its original, instead of “Converted”. A file in '
-                      'the same format replaces its original (the old version goes to the Recycle Bin). Asks first.')
+CONVERT_BESIDE_TIP = 'Save beside each original. One in the same format is replaced (old version in the Recycle Bin). Asks first.'
 CONVERT_BESIDE_TITLE = 'Convert next to your originals?'
-CONVERT_BESIDE_CONFIRM = Plural('{count} file will be converted into its own folder (a name already taken there gets '
-                                '“ (1)”).',
-                                '{count} files will be converted into their own folders (a name already taken there '
-                                'gets “ (1)”).')
-CONVERT_BESIDE_REPLACES = Plural(
-    '\n\n{count} of them already has this file type, so it is replaced by the re-encoded version (re-encoding can '
-    'lose quality). Its old version goes to the Recycle Bin (Trash on a Mac), so you can get it back from there. If the new '
-    'file would hold less than the original (only the sound of a video, for example), the original stays and the new file '
-    'goes beside it.',
-    '\n\n{count} of them already have this file type, so each is replaced by its re-encoded version (re-encoding '
-    'can lose quality). The old versions go to the Recycle Bin (Trash on a Mac), so you can get them back from '
-    'there. If a new file would hold less than its original (only the sound of a video, for example), that original stays '
-    'and the new file goes beside it.')
+CONVERT_BESIDE_CONFIRM = Plural('{count} file is saved beside its original.',
+                                '{count} files are saved beside their originals.')
+CONVERT_BESIDE_REPLACES = Plural(('\n\n{count} already has this format, so it is replaced and may lose quality. The old version goes to '
+                                  'the Recycle Bin (Trash on a Mac).'),
+                                 ('\n\n{count} already have this format, so they are replaced and may lose quality. The old versions go '
+                                  'to the Recycle Bin (Trash on a Mac).'))
 CONVERT_BESIDE_ASK = '\n\nConvert now?'
 CONVERTED_BESIDE = Plural('Converted {count} file next to its original.', 'Converted {count} files next to their originals.')
 CONVERTED_REPLACED = Plural(' {count} replaced its original (old version in the Recycle Bin, or the output folder’s '
                             '“{folder}” if the Recycle Bin could not be used).',
                             ' {count} replaced their originals (old versions in the Recycle Bin, or the output '
                             'folder’s “{folder}” if the Recycle Bin could not be used).')
-ALL_CONVERTED = 'Every file in the list is already converted with these settings. Select files to convert them again.'
+ALL_CONVERTED = 'Everything is already converted. Select files to convert them again.'
 JOB_PROGRESS = '{number} of {total}: {name}'
 JOB_DONE = 'Converted {done} of {total}'
 JOB_CONVERT = Plural('Convert {count} file to {extension}', 'Convert {count} files to {extension}')

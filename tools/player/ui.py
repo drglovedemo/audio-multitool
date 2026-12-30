@@ -53,6 +53,7 @@ from .rowlook import QueueTree, SongDelegate
 from .rowsize import RowSize
 from .sleep import SleepTimer
 from .visualizer import Visualizer
+from .coverflight import CoverFlight
 
 COLUMN_KEYS = ['Title', 'Artist', 'Album', 'Length']     # remembered under these, whatever the language
 TITLE, ARTIST, ALBUM, LENGTH = range(len(COLUMN_KEYS))      # the play mark is the icon in the Title cell
@@ -365,6 +366,7 @@ class PlayerTab(QWidget):
             if part.parentWidget() is None:         # none is a window of its own, also not for a moment
                 part.setParent(content)
         self.layouts = PlayerLayout(self, across, layout)
+        self.flight = None                              # the cover on its way into the big view or back
         self.visualizer = Visualizer(self, content)     # the bars beside the cover
         self._update_output_tip()
 
@@ -1475,9 +1477,11 @@ class PlayerTab(QWidget):
     def set_big_view(self, big: bool):
         """The big view (cover as large as the room allows, the list and the equalizer hidden) or the normal one.
         Remembered between runs. The add buttons stay while the list is empty, so an empty big view is never a trap."""
+        moves = bool(big) != self.big_view and motion.enabled() and self.isVisible()
+        flight = CoverFlight(self) if moves else None           # the cover grows into its new place
         self.big_view = bool(big)
         logic.save_options(big_view=self.big_view)
-        with motion.blend(self, duration=motion.NORMAL):       # the one view goes over straight into the other
+        with motion.blend(self, duration=motion.COVER, moving=flight):     # the rest goes over straight into the other view
             self._apply_view()
 
     def toggle_tall_list(self):

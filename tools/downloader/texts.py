@@ -23,42 +23,37 @@ MODE_AUDIO = 'Audio'
 MODE_VIDEO = 'Video'
 FORMAT_NAME = 'Audio format'
 QUALITY_NAME = 'Video quality'
-QUALITY_TIP = 'The largest picture a video may have. Smaller ones download faster and take less space.'
+QUALITY_TIP = 'Smaller videos download faster and take less space.'
 VIDEO_QUALITIES = {'best': 'Best quality', '1080': 'Up to 1080p', '720': 'Up to 720p'}
 AUDIO_RULES = {'m4a_else_mp3': 'M4A if available, else MP3 (V0)',
                'original': 'Keep original stream (WAV becomes FLAC)',
                'mp3': 'Always MP3 (V0)'}
 MORE_OPTIONS = 'More options'
-MORE_OPTIONS_TIP = ('Playlist links, tidy names and covers, SoundCloud artwork and Update yt-dlp (run it first when downloads suddenly '
-                    'start failing).')
+MORE_OPTIONS_TIP = 'Playlists, tidy names, SoundCloud artwork, Update yt-dlp'
 CANCEL = 'Cancel'
 DOWNLOAD = 'Download'
 ADD_TO_DOWNLOADS = 'Add'                  # the same button while others are downloading
 ADD_TO_DOWNLOADS_TIP = 'Download these links too, as soon as there is room.'
 DOWNLOAD_MENU_NAME = 'Other ways to download'
 ALBUM_ACTION = 'Download as album'
-ALBUM_ACTION_TIP = ('Download the links (a set, a playlist or single songs) into one folder in “Albums”,\nnumbered '
-                    'and tagged as one album, with an optional cover. Always audio.')
+ALBUM_ACTION_TIP = 'Save the songs in one folder, numbered and tagged as an album.'
 PLAYLIST_NAME = 'Playlist links'
 PLAYLIST_CHOICES = {'ask': 'Playlist links: ask', 'video': 'Playlist links: just the video',
                     'playlist': 'Playlist links: whole playlist'}
-PLAYLIST_TIP = 'What to do with a video link that is also part of a playlist (…&list=…).'
+PLAYLIST_TIP = 'For a video link that is also part of a playlist.'
 TIDY = 'Tidy names and covers'
-TIDY_TIP = ('Songs only: takes the artist out of titles such as “Artist - Song” when it is the channel’s own name, removes\n'
-            '“(Official Video)”, “[HD]” and the like (never remix, live, feat. or remaster), uses the release date when the\n'
-            'site knows it, and crops the wide picture of YouTube music videos to a square cover. The sound is not touched.')
+TIDY_TIP = 'Removes “(Official Video)” and the like from titles and crops wide covers to a square.'
 PLAYLIST_FILE = 'Save a playlist file (.m3u8) too'
-PLAYLIST_FILE_TIP = ('For playlists, sets and channels: also saves their songs, in order, as a playlist file in the “Playlists”\n'
-                     'folder. The Player and most other music programs can open it.')
+PLAYLIST_FILE_TIP = 'Also save playlists as a file in “Playlists”, for the Player and other programs.'
 ARTWORK_BUTTON = 'Get SoundCloud artwork…'
-ARTWORK_BUTTON_TIP = 'Saves only the full-size cover art (no audio) into the “Artwork” folder.'
+ARTWORK_BUTTON_TIP = 'Save only the full-size cover, no audio.'
 UPDATE_YTDLP = 'Update yt-dlp'
-UPDATE_YTDLP_TIP = 'Run this first when downloads suddenly start failing.'
+UPDATE_YTDLP_TIP = 'Try this when downloads start failing.'
 
 # ----- the list -----
 COLUMNS = ('Title / link', 'Status', 'Progress', 'Speed', 'ETA', 'File')     # (the last column holds Play buttons)
 LIST_NAME = 'Downloads'
-LIST_EMPTY = 'Paste a link above and press Download. Songs show up here.'
+LIST_EMPTY = 'Paste a link above and press Download.'
 ROW_TITLE_DEFAULT = 'Item'
 ROW_SUBJECT_DEFAULT = 'Link'
 ARTWORK_TITLE_DEFAULT = 'Track'
@@ -67,27 +62,22 @@ ARTWORK_TITLE_DEFAULT = 'Track'
 OPEN_FOLDER = 'Open folder'
 OPEN_FOLDER_TIP = 'Open the folder of a download.'
 OUTPUT_FOLDER = 'Output folder'
-OUTPUT_FOLDER_TIP = ('Open the folder of the newest download in this list, or the “Downloads” (or “Videos”) '
-                     'folder.')
+OUTPUT_FOLDER_TIP = 'Open the folder of the newest download.'
 ALBUMS_FOLDER = 'Albums folder'
-ALBUMS_FOLDER_TIP = 'Open the “Albums” folder, where Download as album saves its albums.'
-SEND_TO_LIBRARY_TIP = ('Open the downloaded files in Library & Tags: those of the selected rows, or of every row in '
-                       'the list. Only files shown in the list are sent.')
+ALBUMS_FOLDER_TIP = 'Open the “Albums” folder.'
+SEND_TO_LIBRARY_TIP = 'Open the selected files, or all, in Library & Tags.'
 SEND_SELECTED = 'Send selected to Library{count}'          # {count} is ' (3)' or empty
 SEND_ALL = 'Send all to Library{count}'
 SEND_TO_LIBRARY = 'Send to Library'
 RETRY_FAILED = 'Retry failed'
 RETRY_FAILED_N = 'Retry failed ({count})'
-RETRY_FAILED_TIP = ('Try the songs that failed again, as they were first asked for (audio or video, format, whole '
-                    'playlist or one video). Songs that worked are not downloaded twice.')
+RETRY_FAILED_TIP = 'Try the songs that failed again.'
 CONTINUE = 'Continue cancelled'
 CONTINUE_N = 'Continue cancelled ({count})'
-CONTINUE_TIP = ('Go on with the links that Cancel stopped, as they were first asked for. Songs that were already saved are '
-                'not downloaded again.')
+CONTINUE_TIP = 'Go on with the links that were cancelled.'
 FORCE = 'Download skipped again'
 FORCE_N = 'Download skipped again ({count})'
-FORCE_TIP = ('Download the songs that were skipped because they were downloaded before. If the old file is still '
-             'there, the new one is saved next to it as “name (1)”; nothing is replaced.')
+FORCE_TIP = 'Download songs you already had again. The old files stay.'
 # shorter words for a narrow window (button layout "Top bar")
 RETRY_SHORT = 'Retry ({count})'
 CONTINUE_SHORT = 'Continue ({count})'
@@ -120,10 +110,8 @@ NOT_ON_DISK = 'That song is not on disk (moved or deleted), so it cannot be play
 CLIPBOARD_EMPTY = 'The clipboard has no links.'
 LINES_WITHOUT_LINK = Plural('{count} line had no link and stays in the box.', '{count} lines had no link and stay in the box.')
 PLAYLIST_ASK_TITLE = 'Video inside a playlist'
-PLAYLIST_ASK_TEXT = ('This link points to one video and to the playlist it belongs to:\n\n{url}\n\n'
-                     'Download just this video, or the whole playlist?')
-PLAYLIST_ASK_MANY = ('{count} of {total} links point to a video and also to the playlist it belongs to.\n\n'
-                     'Download just the videos, or the whole playlists?')
+PLAYLIST_ASK_TEXT = 'This video is part of a playlist:\n\n{url}\n\nDownload just the video, or the whole playlist?'
+PLAYLIST_ASK_MANY = '{count} of {total} links are videos that are part of a playlist.\n\nDownload just the videos, or the whole playlists?'
 PLAYLIST_JUST_VIDEOS = 'Just the videos'
 PLAYLIST_WHOLES = 'Whole playlists'
 PLAYLIST_EACH = 'Ask for each'
@@ -156,7 +144,7 @@ YTDLP_SAYS = 'yt-dlp: {message}'
 # ----- links that were not finished, offered at the next start -----
 LEFT_OVER = Plural('{count} link was not finished the last time.', '{count} links were not finished the last time.')
 LEFT_OVER_CONTINUE = 'Continue'
-LEFT_OVER_CONTINUE_TIP = 'Download what is still missing, as it was first asked for. Songs that were saved are left out.'
+LEFT_OVER_CONTINUE_TIP = 'Download what is still missing.'
 LEFT_OVER_FORGET = 'Forget them'
 LEFT_OVER_FORGET_TIP = 'Drop these links. Songs that were saved stay.'
 LEFT_OVER_FORGET_TITLE = 'Forget unfinished links'
@@ -170,7 +158,7 @@ LINKS_NOT_KEPT = 'Download: the unfinished links could not be written to their f
 # ----- an old yt-dlp, mentioned after a failed download -----
 OLD_YTDLP = 'yt-dlp, the program that downloads, is {age}. An update may solve what just failed.'
 NOT_NOW = 'Not now'
-OLD_YTDLP_NOT_NOW_TIP = 'Do not mention it again until the app is started the next time.'
+OLD_YTDLP_NOT_NOW_TIP = 'Ask again the next time the app starts.'
 
 # ----- the jobs (shown in Activity) and their messages under the list -----
 JOB_DOWNLOAD = Plural('Download {count} link', 'Download {count} links')
@@ -241,10 +229,10 @@ SUMMARY_NOTHING_SAVED = 'Nothing saved: {parts}'
 # ----- Download as album window -----
 ALBUM_TITLE = 'Download as album'
 ALBUM_NAME = 'Album name'
-ALBUM_NAME_PLACEHOLDER = 'Album name (also the name of its folder)'
+ALBUM_NAME_PLACEHOLDER = 'Album name'
 TRACKS = 'Songs'
 TRACKS_NAME = 'Songs to include in the album'
-TRACKS_TIP = 'Ticked songs go into the album, in this order (drag to reorder).'
+TRACKS_TIP = 'Drag to reorder.'
 SELECT_ALL = 'Select all'
 SELECT_NONE = 'Select none'
 MOVE_UP = 'Move up'
@@ -269,7 +257,7 @@ PROBLEMS_DETAILS_NAME = 'Details of the problems reading the links'
 PROBLEMS_SUMMARY = Plural('{count} problem reading the links', '{count} problems reading the links')
 PROBLEMS_WINDOW = 'Album links: details'
 COVER_TITLE = 'Album cover (optional)'
-COVER_TIP = 'Embedded in every song of the album. Without one, each song keeps its own artwork from the site.'
+COVER_TIP = 'Without one, each song keeps its own.'
 AUDIO_FORMAT_LINE = 'Audio format: {rule}'
 DOWNLOAD_ALBUM = 'Download album'
 TRACKS_SELECTED = Plural('{count} of {total} selected', '{count} of {total} selected')
@@ -277,15 +265,14 @@ SAVED_IN = 'Saved in {path}'
 TRACK_UNNAMED = 'Track {number}'                         # the site listed it without a name
 TRACK_NAME_LOADING = '{title} (reading its name…)'
 READING_NAMES_JOB = 'Read song names'
-ALBUM_FOLDER_EXISTS = '  ·  This album folder already exists: new songs are added to it, nothing is replaced.'
+ALBUM_FOLDER_EXISTS = '  ·  Already exists: new songs are added.'
 EACH_ALBUM_FOLDER = 'Each album gets its own folder in {path}'
 
 # ----- SoundCloud artwork window -----
 ARTWORK_WINDOW = 'SoundCloud artwork'
 ARTWORK_LINK_NAME = 'SoundCloud artwork link'
 ARTWORK_LINK_PLACEHOLDER = 'Song, set or profile link'
-ARTWORK_NOTE = ('Saves only the full-size cover art (no audio) into the “Artwork” folder. For a set, every song’s '
-                'artwork is saved; identical covers are saved once.')
+ARTWORK_NOTE = 'Saves the full-size covers in the “Artwork” folder, no audio.'
 ARTWORK_OPEN_FOLDER = 'Open folder'
 ARTWORK_OPEN_FOLDER_TIP = 'Open the “Artwork” folder.'
 ARTWORK_GET = 'Get artwork'

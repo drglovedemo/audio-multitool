@@ -773,6 +773,18 @@ def test_get_it_ready_is_the_default_and_asks_without_a_window(qtbot, isolated_s
 
 
 @pytest.mark.gui
+def test_check_for_updates_only_looks_also_with_get_it_ready(qtbot, isolated_settings, installed, github, no_start_check):
+    page = new_page(qtbot, isolated_settings)
+    updates = page.updates
+    assert updates.then == releases.GET_READY
+    updates.check_now()
+    qtbot.waitUntil(lambda: updates.state == runner.AVAILABLE, timeout=5000)
+    qtbot.wait(150)
+    assert updates.state == runner.AVAILABLE and updates.job is None
+    assert not page.updates_box.update_button.isHidden()
+
+
+@pytest.mark.gui
 def test_a_background_problem_is_logged_and_waits_for_the_next_check(qtbot, isolated_settings, installed, github, no_start_check,
                                                                      monkeypatch):
     tries, lines, real = [], [], prepare.prepare
@@ -999,7 +1011,7 @@ def test_restart_now_starts_the_finishing_step_and_quits(qtbot, isolated_setting
                                                          window, monkeypatch):
     updates = ready_window(qtbot, window)
     question = window.update_question
-    assert question.text().startswith(f'Version {NEWER} is downloaded and tested')
+    assert question.text().startswith(f'Version {NEWER} is ready')
     quit_calls, helper = [], FakeHelper()
     monkeypatch.setattr(updates, 'finish', lambda: helper)
     monkeypatch.setattr(window, '_quit_application', lambda: quit_calls.append(True))

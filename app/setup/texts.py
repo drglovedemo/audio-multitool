@@ -7,34 +7,31 @@ from core.language import Plural
 
 # ----- the setup window's first step: the language (v.8.4.0); the choices are written in their own language -----
 LANGUAGE_TITLE = 'Language'
-LANGUAGE_INTRO = 'Choose the language for Audio Multitool. You can change it later in Settings → General.'
+LANGUAGE_INTRO = 'You can change it later in Settings.'
 
 # ----- its second step: the skin (v.8.9.0; the cards: core/skinpicker.py) -----
 LOOK_TITLE = 'Choose a skin'
-LOOK_INTRO = 'Pick how Audio Multitool looks. You can change it later in Settings → Look.'
+LOOK_INTRO = 'You can change it later in Settings.'
 
 # ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
 LAYOUT_TITLE = 'Choose a button layout'
-LAYOUT_INTRO = 'Pick where the buttons stand on every page. In Settings → Look each page can have its own.'
+LAYOUT_INTRO = 'Where the buttons stand on every page.'
 LAYOUT_NOTES = {'classic': 'Buttons over and under the list.', 'top': 'All buttons in one bar at the top.',
                 'side': 'All buttons in a column beside the list.',
                 'minimal': 'Only the main ones. The rest is in the “…” menu.'}
 
 # ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Choose your options'
-OPTIONS_INTRO = 'Turn on what you like. You can change all of it later in Settings.'
+OPTIONS_INTRO = 'You can change these later in Settings.'
 START_MENU_NOTE = 'If you want to keep the app’s folder somewhere else, move it there first.'
-TRAY_NOTE = 'Songs you open later play at once. To close the app: Quit in the tray icon’s menu.'
-START_NOTE = 'Starts hidden in the tray when you sign in.'
-RIGHT_CLICK_NOTE = 'For audio files and folders in Explorer, under Show more options.'
-REOPEN_NOTE = 'Your songs come back where you left them, paused.'
-SAVE_ORIGINALS_NOTE = 'In Library & Tags. The old versions go to the Recycle Bin (Trash on a Mac). Off: it makes copies.'
-OPEN_WITH_NOTE = 'Set up adds the app to "Open with". You then choose it for your files yourself.'
+TRAY_NOTE = 'To quit, use the tray icon’s menu.'
+RIGHT_CLICK_NOTE = 'In Explorer, under Show more options.'
+SAVE_ORIGINALS_NOTE = 'Old versions go to the Recycle Bin (Trash on a Mac). Off: edits are saved as copies.'
+OPEN_WITH_NOTE = 'Adds it to "Open with". You then choose it yourself.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Set up programs'
-INTRO = ('Audio Multitool uses these free programs. Install downloads one from its publisher into the app\'s own '
-         'folder; nothing else on this computer changes.')
+INTRO = "Free programs the app uses. They go into the app's own folder."
 UNIT_NAMES = {'ffmpeg': 'ffmpeg and ffprobe', 'yt-dlp': 'yt-dlp', 'deno': 'deno'}
 PURPOSE = {'ffmpeg': 'Converts, plays and analyses audio',
            'yt-dlp': 'Downloads from YouTube, SoundCloud and other sites',
@@ -81,14 +78,11 @@ STATUS_PLACING = 'Installing…'
 
 # ----- Settings → Advanced -----
 RUN_SETUP_AGAIN = 'Run setup again'
-RUN_SETUP_AGAIN_TIP = 'Choose the language, the skin, the button layout and the options, see which programs are found and install the missing ones.'
+RUN_SETUP_AGAIN_TIP = 'Language, look, options and programs'
 INSTALL_TIP = 'Download {unit} from {publisher} into the app\'s own programs folder.'
-REINSTALL_TIP = ('Download {unit} from {publisher} again. The copy that does not work is replaced once the new one is '
-                 'checked.')
-UPDATE_TIP = ('Get the newest {unit} from {publisher}. The app\'s own copy is replaced once the new one is downloaded and '
-              'checked.')
-UPDATE_OTHER_TIP = ('Get the newest {unit} from {publisher} into the app\'s own programs folder. The app then uses that '
-                    'copy; the one already on this computer is not changed.')
+REINSTALL_TIP = 'Download {unit} from {publisher} again.'
+UPDATE_TIP = 'Get the newest {unit} from {publisher}.'
+UPDATE_OTHER_TIP = 'Get the newest {unit} from {publisher}. The copy already on this computer is not changed.'
 DENO_VERSION = '{version} · helps yt-dlp with YouTube'
 DENO_FOUND = 'deno found (helps yt-dlp with YouTube)'
 DENO_MISSING_INSTALL = 'deno not found: YouTube downloads may fail. Press Install.'

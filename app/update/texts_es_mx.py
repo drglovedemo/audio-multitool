@@ -12,25 +12,23 @@ BUTTON_CHECK = 'Buscar actualizaciones'
 CHECK_TIP = 'Pregunta a GitHub si se publicó un Audio Multitool más nuevo.'
 
 # ----- the two settings under it -----
-EVERY = 'Buscar actualizaciones por su cuenta'
-EVERY_NOTE = 'Cada cuánto busca la aplicación por su cuenta. “Buscar actualizaciones” siempre funciona.'
+EVERY = 'Buscar actualizaciones automáticamente'
 EVERY_CHOICES = {'start': 'Cada vez que se abre', 'day': 'Todos los días', 'week': 'Cada 7 días', 'month': 'Cada mes',
                  'never': 'Nunca'}
-THEN = 'Cuando hay una actualización'
-THEN_NOTE = ('“Prepararla” la descarga y la prueba en segundo plano, y luego te pide reiniciar. La aplicación nunca se reinicia '
-             'sola.')
-THEN_CHOICES = {'ready': 'Prepararla', 'tell': 'Solo avisarme'}
+THEN = 'Cuando la app encuentra una actualización'
+THEN_CHOICES = {
+    'ready': 'Descargarla',
+    'tell': 'Solo avisarme'}
 
 BUTTON_UPDATE = 'Actualizar'
-UPDATE_TIP = ('Descarga la versión nueva, la revisa y prueba que arranque. Tu configuración, tus programas, tu música y '
-              'tu carpeta de salida no se tocan.')
+UPDATE_TIP = 'Descarga y prueba la versión nueva. Tus archivos y tu configuración no se tocan.'
 UPDATE_NAME = 'Actualizar a la versión {version}'
 BUTTON_CANCEL = 'Cancelar'
 CANCEL_NAME = 'Cancelar la actualización'
 BUTTON_RESTART = 'Reiniciar ahora'
 RESTART_TIP = 'Cierra Audio Multitool y abre la versión nueva.'
 BUTTON_RELEASES = 'Abrir la página de versiones'
-RELEASES_TIP = 'Muestra en GitHub todas las versiones publicadas, para descargar una a mano.'
+RELEASES_TIP = 'Todas las versiones publicadas, en GitHub.'
 NOTES_NAME = 'Novedades de la versión {version}'
 
 STATUS_CHECKING = 'Buscando…'
@@ -39,7 +37,7 @@ STATUS_AVAILABLE = 'Hay una versión {version} disponible.'
 STATUS_CHECK_FAILED = 'No se pudo buscar actualizaciones: {reason}'
 STATUS_CANCELLED = 'Actualización cancelada. No se cambió nada.'
 STATUS_FAILED = 'La actualización se detuvo y no se cambió nada: {reason}'
-STATUS_READY = 'La versión {version} está descargada y probada. Presiona Reiniciar ahora para terminar de actualizar.'
+STATUS_READY = 'La versión {version} está lista. Reinicia para terminar.'
 STATUS_UPDATED = 'Se actualizó de la versión {old} a la {new}.'
 STATUS_NOT_FINISHED = 'La actualización a la versión {new} no terminó: {reason}'
 WHEN = '{day} de {month}, {time}'
@@ -58,9 +56,7 @@ STEP_READY = 'Lista: presiona Reiniciar ahora para terminar'
 
 # ----- the restart question -----
 RESTART_TITLE = 'Actualización lista'
-RESTART_QUESTION = ('La versión {version} está descargada y probada. ¿Reiniciar para terminar de actualizar?\n\n'
-                    'Audio Multitool se cierra y se vuelve a abrir en unos segundos. Si algo sale mal, se regresa la '
-                    'versión {old}.')
+RESTART_QUESTION = 'La versión {version} está lista. ¿Reiniciar ahora?\n\nSi algo sale mal, se restaura la versión {old}.'
 BUTTON_LATER = 'Más tarde'
 STRIP_READY = 'La versión {version} está lista. Reinicia cuando te convenga.'
 LATER_TIP = 'Reiniciar ahora se queda en Configuración → General → Actualizaciones.'

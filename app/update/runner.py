@@ -6,7 +6,7 @@ update as a Job (Activity shows it).
 Only a packaged copy for which GitHub has a download (Windows, Apple silicon Mac) updates itself; the source version
 is updated with git, so it never checks (``supported``).
 
-What a check finds is made ready in the background unless Settings says "Just tell me" (v.8.34.0, ``get_ready``): the same job as
+What the app's own check finds (never one asked for with Check for updates, v.8.36.0) is made ready in the background unless Settings says "Just tell me" (v.8.34.0, ``get_ready``): the same job as
 the Update button's, but it never opens a window. When it is done ``ready_quietly`` lets the window show its question as a strip
 that takes no focus. A problem is only logged, and the next check that finds the release tries again.
 """
@@ -252,7 +252,8 @@ class Updates(QObject):
             if ready is None or (ready.version, ready.sha256) != (release.version, release.sha256):
                 self.prepared = None            # none, or an older one: the newest is offered
                 self._show_available(release)
-                self.get_ready()
+                if quiet:                       # the button only looks: installing is then the person's own press on Update
+                    self.get_ready()
             elif self.state != READY:
                 self.release = release
                 self._show_ready()

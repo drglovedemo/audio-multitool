@@ -113,7 +113,7 @@ def shown(tab):
 
 def clear_of_everything(tab):
     others = [QRect(w.mapTo(tab.visualizer.content, QPoint()), w.size()) for w in
-              (tab.cover, tab.play_button, tab.shuffle_button, tab.repeat_button, tab.seek_row, tab.volume_slider) if w.isVisible()
+              (tab.cover, tab.big_title, tab.big_artist, tab.play_button, tab.shuffle_button, tab.repeat_button, tab.seek_row, tab.volume_slider) if w.isVisible()
               and tab.visualizer.content.isAncestorOf(w)]
     return not any(bars.geometry().intersects(other) for bars in tab.visualizer.sides if not bars.isHidden() for other in others)
 
@@ -167,11 +167,11 @@ def test_it_runs_only_while_a_song_plays_and_can_be_seen(qtbot, tab, monkeypatch
     assert not bars.timer.isActive() and tab.audio.tap is None
     tab.show()
     qtbot.waitUntil(bars.timer.isActive, timeout=3000)
-    tab.set_big_view(True)
-    qtbot.wait(20)
-    assert not bars.timer.isActive() and tab.audio.tap is None
-    tab.set_big_view(False)
-    qtbot.waitUntil(bars.timer.isActive, timeout=3000)
+    for big in (True, False):                               # in the big view too, once its cover has arrived
+        tab.set_big_view(big)
+        assert not bars.timer.isActive() and shown(tab) == [False, False]
+        qtbot.waitUntil(bars.timer.isActive, timeout=3000)
+        assert shown(tab) == [True, True] and tab.audio.tap is bars.tap and clear_of_everything(tab)
     logic.save_options(visualizer=False)
     assert not bars.timer.isActive() and shown(tab) == [False, False] and tab.audio.tap is None
     logic.save_options(visualizer=True)

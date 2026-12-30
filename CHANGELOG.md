@@ -12,6 +12,18 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.36.0 — 30 December 2026
+
+- **Big view opens and closes with a real movement.** The cover grows out of its place into the large one, and shrinks back; the rest fades.
+  Pressing the button again half-way turns it round. Off with **Animations**.
+- **The visualizer is in Big view too**, on both sides of the large cover.
+- **Check for updates only checks now.** With “Get it ready” (now “Download it”) chosen, the button also began to download what it found. That is now only for
+  what the app finds by itself; after pressing the button, **Update** is yours to press.
+
+- **Far fewer words, on every page and in every window.** Settings say what they do in their title, and most explanations under them are gone;
+  tooltips and questions are a short line. What stays: anything about your own files, and what a title cannot say. In Settings a few names
+  changed with it, for example “Keep running in the tray when I close the window” and “When the app finds an update” → “Download it”.
+
 ## v.8.35.3 — 30 December 2026
 
 - **No more outline around the first button.** Opening a page or a group of settings put a thick outline around a button nobody had touched

@@ -5,36 +5,31 @@ from core.language import Plural
 
 # ----- the language step -----
 LANGUAGE_TITLE = 'Idioma'
-LANGUAGE_INTRO = 'Elige el idioma de Audio Multitool. Puedes cambiarlo después en Configuración → General.'
+LANGUAGE_INTRO = 'Puedes cambiarlo después en Configuración.'
 
 # ----- its second step: the skin (v.8.9.0; the cards: core/skinpicker.py) -----
 LOOK_TITLE = 'Elige un tema'
-LOOK_INTRO = 'Elige cómo se ve Audio Multitool. Puedes cambiarlo después en Configuración → Aspecto.'
+LOOK_INTRO = 'Puedes cambiarlo después en Configuración.'
 
 # ----- its third step: the button layout (v.8.24.0); the names are those of Settings (app/texts.py) -----
 LAYOUT_TITLE = 'Elige dónde van los botones'
-LAYOUT_INTRO = ('Elige dónde van los botones en todas las páginas. En Configuración → Aspecto cada página '
-                'puede tener la suya.')
+LAYOUT_INTRO = 'Dónde van los botones en todas las páginas.'
 LAYOUT_NOTES = {'classic': 'Botones arriba y abajo de la lista.', 'top': 'Todos los botones en una barra arriba.',
                 'side': 'Todos los botones en una columna junto a la lista.',
                 'minimal': 'Solo los principales. Lo demás está en el menú “…”.'}
 
 # ----- its fourth step: the options (v.8.18.0); their names are those of Settings (app/texts.py) -----
 OPTIONS_TITLE = 'Elige tus opciones'
-OPTIONS_INTRO = 'Activa lo que quieras. Puedes cambiar todo después en Configuración.'
+OPTIONS_INTRO = 'Puedes cambiarlas después en Configuración.'
 START_MENU_NOTE = 'Si quieres guardar la carpeta de la app en otro lugar, muévela primero.'
-TRAY_NOTE = 'Las canciones que abras después suenan de inmediato. Para cerrar la app: Salir en el menú del ícono de la bandeja.'
-START_NOTE = 'Se abre oculta en la bandeja cuando inicias sesión.'
-RIGHT_CLICK_NOTE = 'Para archivos de audio y carpetas en el Explorador, en Mostrar más opciones.'
-REOPEN_NOTE = 'Tus canciones regresan donde las dejaste, en pausa.'
-SAVE_ORIGINALS_NOTE = ('En Biblioteca y etiquetas. Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). '
-                       'Apagado: crea copias.')
-OPEN_WITH_NOTE = 'Configurar agrega la app a "Abrir con". Luego tú la eliges para tus archivos.'
+TRAY_NOTE = 'Para salir, usa el menú del ícono de la bandeja.'
+RIGHT_CLICK_NOTE = 'En el Explorador, en Mostrar más opciones.'
+SAVE_ORIGINALS_NOTE = 'Las versiones anteriores van a la Papelera de reciclaje (Papelera en Mac). Apagado: se guardan copias.'
+OPEN_WITH_NOTE = 'La agrega a "Abrir con". Luego la eliges tú.'
 
 # ----- the setup window -----
 WINDOW_TITLE = 'Configurar programas'
-INTRO = ('Audio Multitool usa estos programas gratuitos. Instalar descarga cada uno de quien lo publica a la carpeta '
-         'propia de la app; nada más cambia en esta computadora.')
+INTRO = 'Programas gratuitos que usa la app. Van a la carpeta propia de la app.'
 UNIT_NAMES = {'ffmpeg': 'ffmpeg y ffprobe', 'yt-dlp': 'yt-dlp', 'deno': 'deno'}
 PURPOSE = {'ffmpeg': 'Convierte, reproduce y analiza audio',
            'yt-dlp': 'Descarga de YouTube, SoundCloud y otros sitios',
@@ -80,14 +75,11 @@ STATUS_PLACING = 'Instalando…'
 
 # ----- Settings → Advanced -----
 RUN_SETUP_AGAIN = 'Repetir la configuración inicial'
-RUN_SETUP_AGAIN_TIP = 'Elige el idioma, el tema, dónde van los botones y las opciones, mira qué programas se encontraron e instala los que faltan.'
+RUN_SETUP_AGAIN_TIP = 'Idioma, aspecto, opciones y programas'
 INSTALL_TIP = 'Descarga {unit} de {publisher} a la carpeta de programas propia de la app.'
-REINSTALL_TIP = ('Descarga {unit} de {publisher} otra vez. La copia que no funciona se reemplaza cuando la nueva ya está '
-                 'revisada.')
-UPDATE_TIP = ('Consigue la versión más nueva de {unit} de {publisher}. La copia propia de la app se reemplaza cuando la '
-              'nueva ya está descargada y revisada.')
-UPDATE_OTHER_TIP = ('Descarga la versión más nueva de {unit} de {publisher} a la carpeta de programas propia de la app. '
-                    'La app usa entonces esa copia; la que ya está en esta computadora no cambia.')
+REINSTALL_TIP = 'Descarga {unit} de {publisher} otra vez.'
+UPDATE_TIP = 'Consigue la versión más nueva de {unit} de {publisher}.'
+UPDATE_OTHER_TIP = 'Consigue la versión más nueva de {unit} de {publisher}. La copia que ya está en esta computadora no cambia.'
 DENO_VERSION = '{version} · ayuda a yt-dlp con YouTube'
 DENO_FOUND = 'deno encontrado (ayuda a yt-dlp con YouTube)'
 DENO_MISSING_INSTALL = 'deno no encontrado: las descargas de YouTube pueden fallar. Presiona Instalar.'

@@ -168,7 +168,7 @@ def test_a_number_or_year_the_file_cannot_hold_is_said_while_typing(qtbot, tab, 
 
 def test_revert_says_what_it_reverts(qtbot, tab):
     assert tab.revert_button.text() == 'Revert selected edits'
-    assert 'all fields, the cover' in tab.revert_button.toolTip()
+    assert 'all unsaved edits' in tab.revert_button.toolTip()
 
 
 def test_a_late_cover_from_the_previous_selection_is_never_shown(qtbot, tab, sources, monkeypatch):

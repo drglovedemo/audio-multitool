@@ -167,7 +167,7 @@ start-up steps).
 
 **How often, and what then (v.8.34.0):** `update_every` (`releases.EVERY`: start, day, week = 7 days, month = 30 days, never) replaces the fixed day above;
 `start` checks once per start and never on the `AGAIN_MS` timer. `update_then`: `ready` (the default, also for those who had the app before) or `tell`.
-With `ready`, `Updates.get_ready` runs after every check that found a release: `cannot_write` on a thread (cannot be replaced: it only tells, with
+With `ready`, `Updates.get_ready` runs after every check of its own that found a release (not after **Check for updates**, which only shows what it found, v.8.36.0): `cannot_write` on a thread (cannot be replaced: it only tells, with
 the releases page), then the job below with `quiet` (the bottom bar says nothing about it) and without a question at closing. Ready:
 `ready_quietly` → `MainWindow.show_restart_strip` (`panel.RestartStrip`: above the bottom bar, no focus, no window). A failure goes to the log and waits for
 the next check. `update_under_way` holds the version meanwhile; it is still there at the next start when the app was closed in the middle, which then

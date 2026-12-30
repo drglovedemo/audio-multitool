@@ -246,7 +246,8 @@ click-through sheet over the screen draws both looks in a frame that moves from 
    the menus). A press on it ends the movement; closed on its way up, it remembers the place it was going to.
 1. Cover cross-fade on song change (`nowplaying.CoverView.set_image(animate=True)`, both the 96 px and the big cover, now the same
    widget): before, the cover blanked and the new one popped in when read; the old one now stays until the new one arrives.
-2. Big view / List view: the one goes over into the other (`PlayerTab.set_big_view`, `motion.blend`).
+2. Big view / List view: the one goes over into the other (`PlayerTab.set_big_view`, `motion.blend`), while the cover grows from its place
+   into the other, 350 ms (v.8.36.0, `tools/player/coverflight.py`).
 3. Adjust bands (Show / Hide equalizer before v.8.1.0): the fold-out's maximum height moves (`EqPanel.toggle_sliders`, key
    `reveal`), so the list slides; the button's › turns 90° over 200 ms (`widgets.FoldButton`, key `chevron`).
 4. Sliders glide to a preset, Reset or Standard bands (`BandSlider.glide_from`: only the drawn handle, `drawn`; the value and the

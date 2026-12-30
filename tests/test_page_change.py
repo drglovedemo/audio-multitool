@@ -6,7 +6,7 @@ import gc
 import weakref
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, QPointF, Qt
 from PySide6.QtGui import QImage, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
@@ -206,13 +206,26 @@ def test_the_players_two_views_go_over_into_each_other(window):
         before = seen(window)
         tab.set_big_view(big)
         animation = motion.running(tab, 'page')
-        frames = []
+        flight, frames = tab.flight, []
         for part in STEPS:
             animation.setCurrentTime(round(animation.duration() * part))
-            frames.append(seen(window))
+            frames.append((seen(window), flight.place()))
         animation.setCurrentTime(animation.duration())
         after = seen(window)
-        assert all(outside(frame, before, after) <= 0.001 for frame in frames)
+        origin, top = window.page_title.mapTo(window, QPoint(0, 0)), tab.mapTo(window, QPoint(0, 0))
+        line = (window.stack.mapTo(window, window.stack.rect().bottomRight()).x() - origin.x()) // 4 * 3
+
+        def without_cover(picture, *places):            # the cover travels over the rest: only the rest is looked at
+            picture = bytearray(picture)
+            for place in places:
+                spot = place.translated(QPointF(top - origin)).adjusted(-6, -6, 6, 6)
+                left, wide = max(0, int(spot.left() / 4)) * 3, int(spot.width() / 4 + 2) * 3
+                for y in range(max(0, int(spot.top() / 4)), min(len(picture) // line, int(spot.bottom() / 4) + 2)):
+                    picture[y * line + left:y * line + left + wide] = bytes(wide)
+            return bytes(picture)
+        for frame, now in frames:
+            places = flight.start, flight.end, now
+            assert outside(*(without_cover(each, *places) for each in (frame, before, after))) <= 0.001
 
 
 def test_fullscreen_never_begins_with_an_empty_window(window):
