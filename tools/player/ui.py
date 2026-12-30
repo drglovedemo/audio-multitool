@@ -962,8 +962,8 @@ class PlayerTab(QWidget):
     # ----- playing -----
     def warm_up(self):
         """Get the sound engine ready before the first Play (V6.05, performance audit P2): its sound thread loads Qt
-        Multimedia in the background, and the equalizer's maths start loading too, but only while the EQ is on
-        (numpy and scipy take ~50 MB). The output device itself is not opened: that waits for a song, so Bluetooth
+        Multimedia and numpy (which applies the volume) in the background, and the equalizer's filters start
+        loading too, but only while the EQ is on (scipy). The output device itself is not opened: that waits for a song, so Bluetooth
         headphones are not woken and the output is not kept busy. The window calls this after it appears."""
         audio = self._ensure_output()
         if self.eq_panel.on():
@@ -993,6 +993,7 @@ class PlayerTab(QWidget):
             self.audio.error.connect(self._error)
             self.audio.device_changed.connect(self._device_changed)
             self.audio.rate_changed.connect(self.eq_panel.set_output_rate)
+            self.audio.held_back.connect(self.eq_panel.show_held_back)
             self.audio.outputs_listed.connect(self._outputs_listed)
             self.audio.note.connect(self._output_note)
             if self._output_choice is not None:
@@ -1527,7 +1528,7 @@ class PlayerTab(QWidget):
     def send_volume(self):
         """Tell the engine how loud to play: the slider, softer while the sleep timer ends, nothing while muted."""
         if self.audio is not None:
-            self.audio.set_volume(0.0 if self.muted else self.volume_slider.value() / 100 * self.sleep.factor)
+            self.audio.set_volume(0.0 if self.muted else self.volume_slider.value() / 100, self.sleep.factor)
 
     def toggle_mute(self):
         """The speaker beside the volume: no sound, and back. The slider and the saved volume stay as they are; at 0 it

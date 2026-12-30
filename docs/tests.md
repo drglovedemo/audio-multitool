@@ -27,7 +27,7 @@
   sine at its frequency by exactly that (±0.2 dB) and leaves one four octaves away alone; chunked = whole (also across
   a slider change); a slider change makes no click (the high-frequency burst stays 45 dB under the sound; the same
   change made at once is shown to click, so the measure works); every band at +12 keeps a full-scale sine under
-  0 dBFS; the limiter bends without a corner and leaves normal sound alone; bands too high for the sample rate are
+  0 dBFS; volume and cut never leave the room (`level_db`); normal sound is not limited (`tests/test_limiter.py`: ceiling, clean bass); bands too high for the sample rate are
   off; presets are valid; one second of sound takes under 0.1 s. Each was checked by breaking `eq.py` on purpose
   (no filter memory, wrong gain formula, no smoothing, a too-small preamp, no limiter…): a test failed every time.
 - **The live EQ's tests** (V3.65): `tests/test_output.py` runs the Feeder with the fake sound card and checks the sound that reaches

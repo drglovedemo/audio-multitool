@@ -6,7 +6,8 @@ app stays usable, and installs keep running in Activity when it is closed. Texts
 v.8.4.0: its first step is the language (on the first start, even when every program is found, and with Run setup
 again): two choices, each written in its own language, the computer's language picked to begin with. The choice is
 saved and the rest of setup shows in it at once. v.8.9.0: the second step is the skin; choosing one changes the whole
-app behind the window at once. v.8.18.0: the third is the options (``options.py``). The main window keeps the language it was built in until a restart:
+app behind the window at once, and light or dark too (v.8.24.0). v.8.24.0: the third is the button layout
+(``layoutstep.py``). v.8.18.0: then the options (``options.py``). The main window keeps the language it was built in until a restart:
 when they differ, the programs step says so and offers Restart now.
 """
 from __future__ import annotations
@@ -22,6 +23,7 @@ from core.widgets import Segmented, button, label, set_icon, set_role
 from .. import texts as app_texts
 from ..parts import StatusLabel, set_problem
 from . import runner, sources, texts
+from .layoutstep import LayoutStep
 from .options import OptionsStep
 
 
@@ -104,6 +106,7 @@ class SetupWindow(QDialog):
         layout.setContentsMargins(20, 18, 20, 18)
         self.language_step: QWidget | None = None
         self.look_step: QWidget | None = None
+        self.layout_step: LayoutStep | None = None
         self.options_step: OptionsStep | None = None
         self.programs_step: QWidget | None = None
         self._programs_language = None
@@ -125,6 +128,7 @@ class SetupWindow(QDialog):
         if self.language_step is not None:
             self._drop(self.language_step)
         self._drop_look()
+        self._drop_layout()
         self._drop_options()
         self.language_step = step = QWidget()
         column = QVBoxLayout(step)
@@ -177,10 +181,20 @@ class SetupWindow(QDialog):
         self.skins = SkinPicker(self.installs.ctx.settings)
         self.skins.changed.connect(self.fit)    # another font may need more height
         column.addWidget(self.skins)
+        if self.page is not None:               # light or dark, through Settings' own drop-down
+            modes = QHBoxLayout()
+            modes.addWidget(label(app_texts.APPEARANCE))
+            modes.addStretch()
+            box = self.page.appearance
+            self.modes = Segmented(list(app_texts.APPEARANCE_CHOICES.items()), box.currentData())
+            self.modes.setAccessibleName(app_texts.APPEARANCE)
+            self.modes.group.buttonClicked.connect(lambda _button: box.setCurrentIndex(box.findData(self.modes.value())))
+            modes.addWidget(self.modes)
+            column.addLayout(modes)
         column.addStretch()
         buttons = QHBoxLayout()
         buttons.addStretch()
-        self.look_continue = button(texts.BUTTON_CONTINUE, self.show_options, 'primary')
+        self.look_continue = button(texts.BUTTON_CONTINUE, self.show_layout, 'primary')
         buttons.addWidget(self.look_continue)
         column.addLayout(buttons)
         self.layout().addWidget(step)
@@ -196,12 +210,35 @@ class SetupWindow(QDialog):
             self._drop(self.look_step)
             self.look_step = None
 
+    def show_layout(self):
+        """Where the buttons stand, and the rows of the Player's list (v.8.24.0)."""
+        if self.page is None:
+            self.show_programs()
+            return
+        self._drop_look()
+        self._drop_layout()
+        self._drop_options()
+        self.layout_step = LayoutStep(self.page, self.show_options)
+        self.layout().addWidget(self.layout_step)
+        self.layout_step.setVisible(True)
+        self.programs_step.setVisible(False)
+        self._defaults_off()
+        self.layout_step.continue_button.setDefault(True)
+        self.setWindowTitle(texts.LAYOUT_TITLE)
+        self._resize_to_step()
+
+    def _drop_layout(self):
+        if self.layout_step is not None:
+            self._drop(self.layout_step)
+            self.layout_step = None
+
     def show_options(self):
         """The options of Settings → App that many people want (v.8.18.0)."""
         if self.page is None:
             self.show_programs()
             return
         self._drop_look()
+        self._drop_layout()
         self._drop_options()
         self.options_step = OptionsStep(self.page, self.show_programs)
         self.layout().addWidget(self.options_step)
@@ -227,6 +264,7 @@ class SetupWindow(QDialog):
             self._drop(self.language_step)
             self.language_step = None
         self._drop_look()
+        self._drop_layout()
         self._drop_options()
         self.programs_step.setVisible(True)
         self.setWindowTitle(texts.WINDOW_TITLE)

@@ -323,18 +323,6 @@ def setup_language(window, temp):
     return setup
 
 
-def setup_look(window, temp):
-    """The setup window's skin step."""
-    _reset(window)
-    setup = _setup(window, {})
-    setup.begin(True)
-    setup.show()
-    setup.choose_language()
-    _settle()
-    _setup_done(window)
-    return setup
-
-
 def setup_options(window, temp):
     """The setup window's options step, as on a first start (nothing on this computer is read or changed)."""
     from app import startmenu
@@ -355,6 +343,31 @@ def setup_options(window, temp):
     setup.show_options()
     _settle()
     return setup
+
+
+def _setup_step(window, show):
+    from app.setup.window import SetupWindow
+    _reset(window)
+    setup = SetupWindow(window.settings_page.installs, None, page=window.settings_page)
+    _hidden(setup)
+    setup.resize(600, 420)
+    window._setup = setup
+    setup.show()
+    show(setup)
+    _settle()
+    setup.fit()         # Windows does not pass a new size on to a window that never shows: up to a few px were missing
+    _settle()
+    return setup
+
+
+def setup_look(window, temp):
+    """The setup's skin step, with light or dark under the cards."""
+    return _setup_step(window, lambda setup: setup.show_look())
+
+
+def setup_layout(window, temp):
+    """The setup's button layout step."""
+    return _setup_step(window, lambda setup: setup.show_layout())
 
 
 def settings_skins(window, temp):
@@ -491,8 +504,9 @@ SCENES = {
     'app-popup': popup,
     'app-popup-error': popup_error,
     'app-setup-language': setup_language,
-    'app-setup-look': setup_look,
     'app-setup-options': setup_options,
+    'app-setup-look': setup_look,
+    'app-setup-layout': setup_layout,
     'app-settings-skins': settings_skins,
     'app-setup-programs': setup_programs,
     'app-setup-installing': setup_installing,

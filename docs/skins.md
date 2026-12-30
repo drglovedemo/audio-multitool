@@ -35,7 +35,7 @@ printed dots and drag bars are drawn by `design/make_textures.py`. Fonts are fre
 - `text_step=12` (v.8.13.0, Tracker 87): every text size becomes a multiple of 12 pt, the only sizes in which its pixel
   letters are sharp. Its one weight is shipped as 400, 500, 600 and 700, or Qt would smear a false bold.
 - `sidebar_grows=True` (Tracker 87): the sidebar gets as wide as the longest page name needs (Spanish: 250 px, not 210).
-- `core/skinpicker.py`: the cards, four in a row (`COLUMNS`), so the setup window stays low enough for small screens. Each paints a small app from the skin's own values, so it can never be out of date.
+- `core/skinpicker.py` (a card's frame, words and keys: `core/picturecard.py`): the cards, four in a row (`COLUMNS`), so the setup window stays low enough for small screens. Each paints a small app from the skin's own values, so it can never be out of date.
 
 ## Adding or removing a skin
 1. Copy the nearest file in `core/skins`, change its values, add its key to `NAMES`.

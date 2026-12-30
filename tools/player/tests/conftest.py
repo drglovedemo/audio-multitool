@@ -31,7 +31,7 @@ class FakeSink:
         self.played = bytearray()
         self.played_bytes = 0
         self.suspended = self.closed = False
-        self.volume = None
+        self.volume = 1.0
         self.fail, self.stuck, self.keep = fail, stuck, keep
         self._last = clock()
 
@@ -44,7 +44,7 @@ class FakeSink:
         n -= n % self.fmt.frame_bytes
         n = min(n, len(self.queued))
         if self.keep:
-            self.played += self.queued[:n]
+            self.played += self._at_volume(self.queued[:n])
         self.played_bytes += n
         del self.queued[:n]
 
@@ -77,7 +77,14 @@ class FakeSink:
         self.suspended = False
 
     def set_volume(self, value):
+        self._update()
         self.volume = value
+
+    def _at_volume(self, data):
+        if self.volume == 1.0:
+            return data
+        kind = '<f4' if self.fmt.sample == output.FLOAT else '<i2'
+        return (np.frombuffer(bytes(data), kind) * self.volume).astype(kind).tobytes()
 
     def close(self):
         self.closed = True

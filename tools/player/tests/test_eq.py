@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from scipy.signal import butter, sosfiltfilt
 
-from tools.player import eq
+from tools.player import eq, limiter
 
 RATES = (44100, 48000)
 
@@ -27,6 +27,12 @@ def gain_db(out, inp, skip):
     """Level of ``out`` compared with ``inp`` in dB, ignoring the first ``skip`` frames (filters settling)."""
     rms = lambda a: np.sqrt(np.mean(np.asarray(a[skip:], dtype=np.float64) ** 2))
     return 20 * np.log10(rms(out) / rms(inp))
+
+
+def through(e, x):
+    """The whole sound, with the last ms the limiter keeps back."""
+    out = e.process(x)
+    return np.concatenate([out, e.flush().reshape(-1, *out.shape[1:])])
 
 
 def one_band(index, gain):
@@ -74,24 +80,24 @@ def test_a_band_at_zero_costs_nothing():
 @pytest.mark.parametrize('gain', (12.0, 6.0, -6.0, -12.0))
 @pytest.mark.parametrize('index', range(len(eq.BANDS)))
 def test_band_changes_its_frequency_by_its_setting(rate, gain, index):
-    """A sine at the band's frequency changes by the setting (±0.2 dB) and one four octaves away does not.
-    A boost also lowers everything by the automatic preamp (here: minus the boost), so it is measured
-    against that."""
+    """A sine at the band's frequency changes by the setting (±0.2 dB) and one four octaves away does not: with room to
+    spare (volume 10 % here) a boost is heard in full, and the rest of the song keeps its level (v.8.24.0)."""
     freq, gains = eq.BANDS[index], one_band(index, gain)
-    preamp = -max(gain, 0.0)
-    assert eq.Equalizer(rate, 2, gains).preamp == pytest.approx(preamp, abs=0.05)
+    for limited in (True, False):
+        e = eq.Equalizer(rate, 2, gains, volume=0.1, limiter=limited)
+        assert e.preamp == pytest.approx(0, abs=0.15)
     x = sine(freq, 2.0, rate)
-    assert gain_db(eq.Equalizer(rate, 2, gains).process(x), x, rate) == pytest.approx(gain + preamp, abs=0.2)
+    assert gain_db(through(eq.Equalizer(rate, 2, gains, volume=0.1), x), x, rate) == pytest.approx(gain - 20, abs=0.2)
     x = sine(far_from(freq), 2.0, rate)
-    assert gain_db(eq.Equalizer(rate, 2, gains).process(x), x, rate) == pytest.approx(preamp, abs=0.2)
+    assert gain_db(through(eq.Equalizer(rate, 2, gains, volume=0.1), x), x, rate) == pytest.approx(-20, abs=0.2)
 
 
 @pytest.mark.parametrize('rate', RATES)
 def test_mono_and_stereo_give_the_same_sound(rate):
     gains = eq.PRESETS['Loudness']
     x = noise(1.0, rate, 1)[:, 0]
-    mono = eq.Equalizer(rate, 1, gains).process(x)
-    stereo = eq.Equalizer(rate, 2, gains).process(np.stack([x, x], axis=1))
+    mono = through(eq.Equalizer(rate, 1, gains), x)
+    stereo = through(eq.Equalizer(rate, 2, gains), np.stack([x, x], axis=1))
     assert mono.shape == x.shape
     np.testing.assert_allclose(stereo[:, 0], mono, atol=1e-7)
     np.testing.assert_allclose(stereo[:, 1], mono, atol=1e-7)
@@ -209,7 +215,7 @@ def test_gains_are_kept_within_the_range():
 @pytest.mark.parametrize('freq', (31, 45, 62, 90, 125, 700, 1000, 3000, 8000, 16000))
 def test_every_band_at_plus_12_keeps_a_full_scale_sine_under_0_dbfs(rate, freq):
     x = sine(freq, 1.0, rate, amp=1.0)
-    y = eq.Equalizer(rate, 2, [12] * 10).process(x)
+    y = through(eq.Equalizer(rate, 2, [12] * 10), x)
     assert np.abs(y).max() < 1.0
 
 
@@ -230,18 +236,18 @@ def test_bass_boost_on_a_loud_song_does_not_clip():
     t = np.arange(rate * 2) / rate
     loud = 0.6 * np.sin(2 * np.pi * 62 * t) + 0.5 * np.sin(2 * np.pi * 1500 * t)
     loud = np.repeat((loud / np.abs(loud).max() * 1.05)[:, None], 2, axis=1).astype(np.float32)
-    y = eq.Equalizer(rate, 2, one_band(1, 12)).process(loud)
+    y = through(eq.Equalizer(rate, 2, one_band(1, 12)), loud)
     assert np.abs(y).max() < 1.0
 
 
 def test_limiter_works_while_a_band_boosts_and_leaves_normal_sound_alone():
     x = sine(440, 0.5, 48000, amp=1.2)                       # decodes above full scale
-    y = eq.Equalizer(48000, 2, NUDGE).process(x)
-    assert np.abs(y).max() <= eq.CEILING < 1.0
-    x = eq.Equalizer(48000, 2, NUDGE, limiter=False).process(x)
-    quiet = np.abs(x) <= eq.KNEE - 1e-6
-    np.testing.assert_array_equal(y[quiet], x[quiet])
-    assert np.all(np.sign(y) == np.sign(x))                  # bent, never folded over
+    y = through(eq.Equalizer(48000, 2, NUDGE), x)
+    assert y.shape == x.shape and np.abs(y).max() <= limiter.CEILING + 1e-6 < 1.0
+    x = sine(440, 0.5, 48000, amp=0.9)                       # a normal song: the limiter does not touch it
+    plain = through(eq.Equalizer(48000, 2, NUDGE, limiter=False), x)
+    whole = 10 ** (0.1 / 20)                                 # without the limiter the 0.1 dB is taken off the song
+    np.testing.assert_allclose(through(eq.Equalizer(48000, 2, NUDGE), x), plain * whole, atol=1e-3)
 
 
 def test_a_flat_eq_leaves_even_the_loudest_sound_bit_for_bit():
@@ -254,7 +260,7 @@ def test_a_flat_eq_leaves_even_the_loudest_sound_bit_for_bit():
     e.set_gains(one_band(4, 6))                              # a boost: protected
     assert not e.passes_through
     e.process(x)
-    assert np.abs(e.process(x)).max() <= eq.CEILING
+    assert np.abs(e.process(x)).max() <= limiter.CEILING + 1e-6
     e.set_gains([0.0] * 10)                                  # and back: untouched again once the filter is quiet
     for _ in range(100):
         e.process(np.zeros((4800, 2)))
@@ -270,13 +276,66 @@ def test_only_cuts_need_no_limiter_and_are_not_mistaken_for_flat():
     np.testing.assert_array_equal(e.process(x), eq.Equalizer(48000, 2, one_band(4, -6), limiter=False).process(x))
 
 
-def test_limiter_is_smooth():
-    """The bend joins the straight part without a corner, and louder never comes out quieter."""
-    ramp = np.linspace(0, 3, 30001)
-    out = eq.soft_limit(ramp.copy())
-    assert np.all(np.diff(out) >= 0)
-    slope = np.diff(out) / np.diff(ramp)
-    assert np.abs(np.diff(slope)).max() < 1e-2
+# --- volume and boost share the room (v.8.24.0) ---
+
+def test_volume_and_cut_together_never_leave_the_room_and_always_rise():
+    """At any volume the peak of the curve ends at full scale at most (plus what the limiter may take), and turning the
+    volume up never makes the song quieter; the slider's top half still does something."""
+    volumes = np.linspace(0.01, 1, 200)
+    for boost in (0.5, 3, 4, 7, 12, 18.4):
+        for limited in (True, False):
+            whole = np.array([20 * np.log10(v) + eq.level_db(boost, v, limited) for v in volumes])
+            assert whole.max() <= -boost + (eq.SQUEEZE if limited else 0) + 1e-9 or whole.max() <= 0 and boost <= eq.SQUEEZE
+            assert np.all(np.diff(whole) > 0), (boost, limited)
+    assert eq.level_db(12, 0.08) > -0.05                     # quiet listening: nothing is taken off
+    assert eq.level_db(0, 1.0) == 0 and eq.level_db(12, 0.0) == 0
+
+
+def test_a_bass_boost_at_a_low_volume_makes_the_bass_louder_and_leaves_the_rest():
+    """What was wrong before v.8.24.0: three bass sliders at +12 left the bass where it was and cut the rest by 17 dB."""
+    gains = [12, 12, 12] + [0] * 7
+    for freq, change in ((62, 17), (3000, 0)):
+        x = sine(freq, 1.0, 48000, amp=0.9)
+        plain = through(eq.Equalizer(48000, 2, volume=0.1), x)
+        assert gain_db(through(eq.Equalizer(48000, 2, gains, volume=0.1), x), plain, 12000) == pytest.approx(change, abs=0.5)
+
+
+def test_at_full_volume_a_boost_costs_less_than_it_did():
+    assert eq.Equalizer(48000, 2, one_band(1, 12)).preamp == pytest.approx(-9, abs=0.1)                     # was -12
+    assert eq.Equalizer(48000, 2, one_band(1, 12), limiter=False).preamp == pytest.approx(-12, abs=0.1)
+    assert eq.Equalizer(48000, 2, one_band(1, 2)).preamp == 0                          # small boosts cost nothing
+
+
+def test_flat_at_any_volume_is_the_sound_times_the_volume():
+    x = noise(0.5, 48000, amp=0.5)
+    np.testing.assert_array_equal(eq.Equalizer(48000, volume=0.25).process(x), x * np.float32(0.25))
+    assert not eq.Equalizer(48000, volume=0.0).process(x).any()
+
+
+@pytest.mark.parametrize('before, after', ((0.1, 1.0), (1.0, 0.1), (0.5, 0.0), (0.0, 0.5)))
+@pytest.mark.parametrize('gain', (0, 12))
+def test_changing_the_volume_does_not_click(before, after, gain):
+    make = lambda: eq.Equalizer(48000, 2, one_band(3, gain), volume=before)
+    assert change_db(make, lambda e: e.set_volume(after), 250) < -45
+    e = make()
+    e.process(noise(0.1, 48000))
+    e.set_volume(after)
+    e.process(noise(0.1, 48000))
+    assert e.volume == after and e._level == pytest.approx(after * 10 ** (e.preamp / 20))
+
+
+def test_loud_music_never_passes_full_scale_whatever_is_moved():
+    """Volume, bands and limiter all changing while loud music plays, in chunks as the Player sends them."""
+    rng = np.random.default_rng(5)
+    e = eq.Equalizer(48000, 2, one_band(1, 12), volume=0.5)
+    loudest = 0.0
+    for k in range(400):
+        if k % 7 == 0:
+            e.set_volume(rng.uniform(0, 1))
+        if k % 11 == 0:
+            e.set_gains(rng.integers(1, 13, 10))
+        loudest = max(loudest, float(np.abs(e.process(np.clip(noise(0.01, 48000, amp=0.6, seed=k), -1, 1))).max(initial=0)))
+    assert 0.5 < loudest <= limiter.CEILING + 1e-6
 
 
 # --- damaged files and silence ---
@@ -483,8 +542,8 @@ def test_with_the_limiter_off_samples_above_full_scale_pass_unchanged():
     e = eq.Equalizer(48000, limiter=False)
     np.testing.assert_array_equal(e.process(x), x)            # flat, no limiter: an exact copy, peaks above 1.0
     assert np.abs(x).max() > 1.0
-    on = eq.Equalizer(48000, 2, NUDGE).process(x)
-    assert np.abs(on).max() <= eq.CEILING                     # on, with a boost: kept under
+    on = through(eq.Equalizer(48000, 2, NUDGE), x)
+    assert np.abs(on).max() <= limiter.CEILING + 1e-6                     # on, with a boost: kept under
     boosted = eq.Equalizer(48000, 2, one_band(4, 6), limiter=False)
     assert boosted.preamp < 0                                  # the automatic preamp still works with it off
 
@@ -503,18 +562,15 @@ def limiter_click_db(ramp_seconds, freq, amp, start_on):
     burst = np.abs(sosfiltfilt(HIGH_PASS, y))
     moment = at - 12000
     steady = max(burst[2000:moment - 3000].max(), burst[moment + 6000:-2000].max())
-    return 20 * np.log10(burst[moment - 200:moment + 4000].max() / amp), 20 * np.log10(steady / amp)
+    return 20 * np.log10(burst[moment - 300:moment + 4000].max() / amp), 20 * np.log10(steady / amp)
 
 
 @pytest.mark.parametrize('freq, amp', ((200, 1.2), (440, 1.05), (1000, 1.2)))
 @pytest.mark.parametrize('start_on', (True, False))
 def test_switching_the_limiter_while_loud_sound_plays_does_not_click(freq, amp, start_on):
-    """Measured on a Mac: the switch makes no more high sound than the limiter's own steady bending (within 0.1 dB);
-    switching at once jumps 20-40 dB above it."""
-    burst, steady = limiter_click_db(eq.RAMP_SECONDS, freq, amp, start_on)
-    assert burst < steady + 3
-    burst, steady = limiter_click_db(0, freq, amp, start_on)
-    assert burst > steady + 8                                  # proof that the measure hears a click
+    """The limiter eases in and out by itself (``limiter.py``)."""
+    burst, _ = limiter_click_db(eq.RAMP_SECONDS, freq, amp, start_on)
+    assert burst < -45
 
 
 def test_the_limiter_blend_does_not_depend_on_the_chunk_size():
@@ -524,10 +580,10 @@ def test_the_limiter_blend_does_not_depend_on_the_chunk_size():
     parts.process(x[:4800])
     whole.set_limiter(False)
     parts.set_limiter(False)
-    a = whole.process(x[4800:])
-    b = np.concatenate([parts.process(x[i:i + 333]) for i in range(4800, len(x), 333)])
+    a = through(whole, x[4800:])
+    b = np.concatenate([parts.process(x[i:i + 333]) for i in range(4800, len(x), 333)] + [parts.flush()])
     np.testing.assert_allclose(a, b, atol=1e-6)
-    assert not whole.limiter and whole._limit_mix == 0.0
+    assert not whole.limiter
 
 
 def test_twenty_bands_cost_a_small_fraction_of_the_time():
@@ -553,7 +609,7 @@ def test_passes_through_needs_the_limiter_fully_out():
         e.process(noise(0.25, 48000))
         if e.idle:
             break
-    assert e.passes_through and e._limit_mix == 0.0
+    assert e.passes_through and e.held == 0
 
 
 # ----- V8.6.1: scipy only when a band is in use -----
@@ -579,3 +635,14 @@ def test_removed_bands_still_leave_a_flat_equalizer():
     e.set_bands(eq.BANDS[:4], [0.0] * 4)
     e.process(np.zeros((4800, 2)))
     assert e.freqs == tuple(float(f) for f in eq.BANDS[:4]) and len(e._freqs) == 4 and e.idle
+
+
+@pytest.mark.parametrize('gain', (0, 12))
+def test_one_damaged_sample_does_not_hush_the_song(gain):
+    """A damaged file can hold a sample a billion times too loud: the limiter would turn the song down for seconds."""
+    x = sine(440, 1.0, 48000, amp=0.5)
+    damaged = x.copy()
+    damaged[4800] = 1e30
+    clean = through(eq.Equalizer(48000, 2, one_band(1, gain)), x)
+    out = through(eq.Equalizer(48000, 2, one_band(1, gain)), damaged)
+    assert np.isfinite(out).all() and abs(gain_db(out, clean, 36000)) < 1

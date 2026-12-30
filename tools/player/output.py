@@ -30,6 +30,10 @@ song that cannot be decoded is dropped quietly: the song then ends the old way (
 When the output goes wrong (phase 6) the Feeder never just stops: an output that reports an error or
 stops taking sound is reopened at the same place, and when no output can be opened playback is
 **held**: paused, with the song and the place kept and no sink open, so Play carries on later.
+
+The volume is applied here, by the equalizer's module (v.8.24.0), and the sink always plays at full volume: only so does the
+equalizer know how much room a boost has (``eq.level_db``). The equalizer therefore exists for every song, on or off; off or
+flat it only applies the volume, and at full volume it hands the sound on bit for bit.
 """
 from __future__ import annotations
 
@@ -56,6 +60,7 @@ STALL_SECONDS = 1.5             # s: an output that holds sound this long withou
 MAX_RECOVERIES = 3              # reopenings in a row (without RECOVERED_AFTER of good sound) before giving up
 RECOVERED_AFTER = 2.0           # s of sound played after a reopening that count as "working again"
 RATES = (48000, 44100)          # tried when an output refuses its own sample rate
+RUNNING_DRY = 0.012             # s of sound left: the last ms kept back by the limiter wait no longer for the next song
 LET_GO_AFTER = 1.0              # s: an output nothing plays on is closed after this (the next song usually starts sooner)
 BUSY_RETRY = 60.0               # s: a chosen output that refused to open (another app holds it) is tried again after this
 FLAT = tuple(float(g) for g in PRESETS['Flat'])
@@ -125,6 +130,13 @@ def _load_eq():
     return eq
 
 
+def _preload_numpy():
+    try:
+        _load_eq()
+    except Exception:                       # noqa: BLE001
+        pass                                # said plainly at the first Play
+
+
 def _preload_eq():
     try:
         _load_eq().load_filters()
@@ -164,11 +176,14 @@ class Feeder:
         self._was_idle = False
         self._start = 0.0               # song position (s) where the current decoder started
         self._volume = 1.0
-        self._eq = None                 # eq.Equalizer for the song being played, only while the EQ is on
+        self._fade = 1.0                # the sleep timer's, on top of the volume
+        self._old_until = None          # sink bytes written before the volume went down in a pause (see _do_volume)
+        self._eq = None                 # eq.Equalizer for the song being played (EQ off: it only applies the volume)
+        self._held_back = 0.0           # dB the song is turned down to make room for a boost, as last told to the page
         self._eq_gains = FLAT           # the sliders, in dB
         self._eq_freqs = tuple(float(f) for f in BANDS)     # their frequencies, Hz (3 to 20 bands since V5.0)
-        self._eq_on = False             # off until the page says otherwise: sound passes untouched
-        self._eq_limiter = True         # the soft limiter while the EQ is on (V5.0: the owner can switch it off)
+        self._eq_on = False             # off until the page says otherwise
+        self._eq_limiter = True         # the limiter while the EQ is on (V5.0: the owner can switch it off)
         self._eq_waiting = False        # bands asked for wait for scipy, which is still loading (V8.6.1)
         self._device_check_at = None    # when to look at the outputs again (after DEVICE_SETTLE)
         self._wanted = None             # (id, name) of the output the owner chose (v.8.8.0); None: the system default
@@ -301,24 +316,54 @@ class Feeder:
         self._stop_decoder()
         self._begin(seconds, keep_state=True)
 
-    def _do_volume(self, value):
+    def _do_volume(self, value, fade=1.0):
         self._volume = max(0.0, min(1.0, float(value)))
-        if self._sink:
-            self._sink.set_volume(self._volume)
+        self._fade = float(fade)
+        if self._eq is not None:
+            before = self._eq.level
+            self._eq.set_volume(self._volume, self._fade)
+            if self.state == PAUSED and self._sink is not None:
+                self._quieter_in_a_pause(before)
+        self._tell_held_back()
+
+    def _quieter_in_a_pause(self, before: float):
+        """Up to 50 ms at the old volume wait in the paused output: muted now, they must not be heard when Play goes on.
+        The output itself plays that rest quieter, then the full level again (``_feed``)."""
+        now = self._eq.settle_level()
+        if self._old_until is None:
+            self._old_until = [self._written + len(self._pending) + self._eq.held * self._format.frame_bytes, before]
+        if self._old_until[1] > 0:
+            self._sink.set_volume(min(1.0, now / self._old_until[1]))
+
+    @property
+    def volume(self) -> float:
+        """The volume asked for (0..1), the sleep timer's fade included."""
+        return self._volume * self._fade
+
+    def _tell_held_back(self):
+        """Tell the page how far the song is turned down to make room for the equalizer's boost, when that changed."""
+        db = 0.0
+        if self._eq_on and any(gain > 0 for gain in self._eq_gains):
+            try:                        # from the settings, not from the running equalizer: it also counts while stopped
+                eq = _load_eq()
+            except ImportError:
+                return                  # said plainly at the next Play
+            rate = self._format.rate if self._format else RATES[0]
+            db = -eq.level_db(-eq.preamp_db(self._eq_gains, rate, self._eq_freqs), self._volume, self._eq_limiter)
+        if db != self._held_back:
+            self._held_back = db
+            self.notify('held_back', db)
 
     def _do_eq(self, gains, on, freqs=None, limiter=True):
         """New equalizer settings: gains in dB, on or off, and (V5.0) the bands' frequencies (None = the standard ten)
         and whether the limiter is on. Heard within about 0.1 s: the sink holds 40 ms, and the equalizer spreads the
         change over 50 ms so it does not click (new, removed and retuned bands too). Turning it off ramps the sliders
-        to flat and the limiter out first; once that has finished the sound skips the equalizer altogether."""
+        to flat; once that has finished only the volume is applied."""
         freqs = tuple(float(f) for f in (freqs if freqs is not None else BANDS))
         if len(freqs) != len(gains):
             raise ValueError(f'{len(gains)} gains for {len(freqs)} bands')
         self._eq_gains, self._eq_freqs = tuple(float(g) for g in gains), freqs
         self._eq_on, self._eq_limiter = bool(on), bool(limiter)
-        if self._eq is None and self._eq_on and self._decoder is not None:
-            # start flat with the limiter out, so both are ramped in
-            self._eq = self._make_eq((0.0,) * len(freqs), limiter=False)
         self._apply_eq()
 
     def _apply_eq(self):
@@ -328,6 +373,7 @@ class Feeder:
         second. With no background load under way they are loaded here (in practice only when scipy is missing: the
         plain NO_SCIPY message)."""
         self._eq_waiting = False
+        self._tell_held_back()
         if self._eq is None:
             return
         self._eq.set_limiter(self._eq_on and self._eq_limiter)
@@ -530,7 +576,6 @@ class Feeder:
             device, fallback = default, True
             self.notify('device', device.name)
             sink, fmt = self._open(device)
-        sink.set_volume(self._volume)
         self._sink, self._device, self._format = sink, device, fmt
         startlog.note('sound output open')
         self._log(f'Sound output: {device.name}, {describe(fmt)}.')
@@ -551,12 +596,15 @@ class Feeder:
     def _begin(self, start, keep_state=False):
         """Start decoding at ``start`` seconds into the open sink."""
         start = max(0.0, float(start))
-        self._eq = self._make_eq(self._eq_target(), self._eq_limiter) if self._eq_on else None   # fresh memory at every start
+        self._eq = self._make_eq(self._eq_target(), self._eq_on and self._eq_limiter)     # fresh memory at every start
+        self._tell_held_back()
         self._decoder = self._make_decoder(self._path, self._format.rate, start).start()
         self._start = start
         # Up to BUFFER_MS of the old position may still be in the sink: it plays out first, and the
         # position maths below ignores it (played = written - buffered, never below 0).
         self._written = 0
+        if self._old_until is not None:
+            self._old_until[0] = 0
         self._read = 0
         self._played = 0
         self._progress_at = self._clock()
@@ -591,10 +639,16 @@ class Feeder:
                     if data:
                         self._join()
                         decoder = self._decoder
-                if not data:
+                if data:
+                    self._read += len(data)
+                    data = self._equalize(data)
+                elif self._eq.held and decoder.finished and not self._waits_for_next(sink, fmt):
+                    data = self._eq.flush().tobytes()       # the last few ms, which the limiter kept back
+                else:
                     break
-                self._read += len(data)
-                self._pending = to_output(self._equalize(data), fmt)
+                if not data:
+                    continue                                # all of it kept back: the limiter looks ahead first
+                self._pending = to_output(data, fmt)
             taken = sink.write(self._pending[:free - free % fmt.frame_bytes])
             if taken <= 0:
                 break
@@ -602,6 +656,9 @@ class Feeder:
             self._pending = self._pending[taken:]
             free -= taken
         buffered = sink.buffered()
+        if self._old_until is not None and self._written - buffered >= self._old_until[0]:
+            self._old_until = None              # what was at the old volume has been played
+            sink.set_volume(1.0)
         played = max(0, self._written - buffered)
         now = self._clock()
         if played > self._played:
@@ -649,12 +706,19 @@ class Feeder:
         return (self._ahead is not None and self._decoder.finished and not self._decoder.error
                 and self._seek_wanted is None and (self._start > 0 or self._read > 0))
 
+    def _waits_for_next(self, sink, fmt) -> bool:
+        """The next song's first sound may still arrive in time to follow the last ms the limiter keeps back."""
+        return (self._may_join() and not self._ahead.finished
+                and sink.buffered() > RUNNING_DRY * fmt.bytes_per_second)
+
     def _join(self):
         """The next song's sound follows in the sink from here on. The equalizer carries on: its filters are still
         ringing with the end of this song. The song being heard stays this one until ``_joined_heard``."""
         self._let_go(self._decoder)
         self._decoder, self._ahead = self._ahead, None
-        self._join_at, self._joining = self._written, self._next
+        # what the limiter still keeps back belongs to the song before
+        self._join_at = self._written + self._eq.held * self._format.frame_bytes
+        self._joining = self._next
         self._read = 0
 
     def _joined_heard(self, buffered) -> int:
@@ -662,6 +726,8 @@ class Feeder:
         Returns the sink bytes of the new song heard so far."""
         path, token = self._joining
         self._written -= self._join_at
+        if self._old_until is not None:
+            self._old_until[0] -= self._join_at
         self._played = played = max(0, self._written - buffered)
         self._progress_at = self._clock()
         self._path, self._start, self._next, self._join_at = path, 0.0, None, None
@@ -682,17 +748,11 @@ class Feeder:
         except ImportError:
             raise MultitoolError(texts.NO_SCIPY) from None
         self._eq_waiting = False
-        return eq.Equalizer(self._format.rate, stream.CHANNELS, gains, freqs=self._eq_freqs, limiter=limiter)
+        return eq.Equalizer(self._format.rate, stream.CHANNELS, gains, freqs=self._eq_freqs, limiter=limiter,
+                            volume=self._volume, fade=self._fade)
 
     def _equalize(self, data: bytes) -> bytes:
-        """Float32 stereo bytes through the equalizer. With the EQ off or flat, and its last change finished, the bytes
-        pass untouched (an exact copy, not even the limiter)."""
-        if self._eq is None:
-            return data
-        if self._eq.passes_through:
-            if not self._eq_on:
-                self._eq = None
-            return data
+        """Float32 stereo bytes through the equalizer and the volume."""
         import numpy as np
         samples = np.frombuffer(data, dtype='<f4').reshape(-1, stream.CHANNELS)
         return self._eq.process(samples).tobytes()
@@ -741,6 +801,7 @@ class Feeder:
                 self._sink.close()
             finally:
                 self._sink, self._device, self._format = None, None, None
+                self._old_until = None
                 self._written = 0
 
 
@@ -780,6 +841,7 @@ class QtSink:
         self._sink.resume()
 
     def set_volume(self, value: float):
+        """Only for what is left in the sink at an older volume (``Feeder._quieter_in_a_pause``); else always 1."""
         self._sink.setVolume(value)
 
     def close(self):
@@ -870,6 +932,8 @@ class _SoundThreadWorker(QObject):
     @Slot()
     def setup(self):
         self.feeder.backend = self._backend_factory(lambda *_: self.feeder.post('devices_changed'))
+        # numpy applies the volume: loaded now, in the background, so the first Play does not wait for it
+        threading.Thread(target=_preload_numpy, name='player-numpy-import', daemon=True).start()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._tick)
@@ -912,6 +976,7 @@ class AudioOutput(QObject):
     device_changed = Signal(str)         # name of the output being opened
     rate_changed = Signal(int)           # the sample rate of the output that was opened (V5.0: bands too high are off)
     outputs_listed = Signal(object)      # [(id bytes, name)]: the connected outputs (after ``list_outputs``, then on changes)
+    held_back = Signal(float)            # dB the song is turned down to make room for the equalizer's boost (0: not at all)
     note = Signal(str, bool)             # a note for the owner that stops nothing, and whether it warns (chosen output)
     _shutdown = Signal()
 
@@ -965,8 +1030,14 @@ class AudioOutput(QObject):
     def seek(self, seconds: float):
         self._feeder.post('seek', seconds)
 
-    def set_volume(self, value: float):
-        self._feeder.post('volume', value)
+    @property
+    def volume(self) -> float:
+        """The volume the sound thread plays at (0..1)."""
+        return self._feeder.volume
+
+    def set_volume(self, value: float, fade: float = 1.0):
+        """The volume (0..1), and the sleep timer's fade on top of it."""
+        self._feeder.post('volume', value, fade)
 
     def set_eq(self, gains, on: bool, freqs=None, limiter: bool = True):
         """The equalizer: gains in dB, whether it is on, the bands' frequencies (None = ``eq_presets.BANDS``), and
@@ -999,6 +1070,7 @@ class AudioOutput(QObject):
             self.rate_changed.emit(int(value.rate))
             return
         signal = {'state': self.state_changed, 'position': self.position_changed, 'ended': self.ended, 'joined': self.joined,
-                  'error': self.error, 'device': self.device_changed, 'outputs': self.outputs_listed}.get(kind)
+                  'error': self.error, 'device': self.device_changed, 'outputs': self.outputs_listed,
+                  'held_back': self.held_back}.get(kind)
         if signal is not None:
             signal.emit(value)

@@ -12,6 +12,20 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.24.0 — 29 December 2026
+
+- **The equalizer is much stronger.** Until now the Player turned the whole song down by as much as you boosted, so "more bass" mostly
+  meant "less of everything else". A boost now uses the room your volume leaves: at a low or middle volume it is heard in full and the
+  rest of the song stays as loud as it was. **Boosts really get louder now, so start at a low volume.**
+- **A new limiter** looks a few milliseconds ahead and turns loud moments down smoothly, instead of bending (distorting) them.
+- **Moving a slider or choosing a preset turns the equalizer on**, if it was off.
+- **The Player says when a boost has no room:** close to full volume the song still has to be turned down, and "Boost lowers the volume by
+  … dB" then stands beside the equalizer. Turning the Player down and your computer or speakers up brings the full boost back.
+- **More in the first-start setup:** light or dark under the skins, and a new step with pictures to choose the button layout and the
+  height of the rows in the Player's list. It is also in Settings → Programs → Run setup again.
+- **Fixed: muting while paused** let a tiny piece of sound out when you pressed Play again.
+- **A damaged spot in a file** can no longer make a boosted song go quiet for seconds.
+
 ## v.8.23.1 — 29 December 2026
 
 - **Fixed: "Roomy" did nothing in a list without folders.** It changed only folder rows. Now every row of the Player's list gets higher,

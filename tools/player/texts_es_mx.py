@@ -165,7 +165,7 @@ OUTPUT_COULD_NOT_OPEN = ('No se pudo abrir la salida de sonido “{name}”. Eli
 
 # ----- the equalizer -----
 EQ_NAME = 'Ecualizador'
-EQ_TIP = 'Enciende o apaga el ecualizador. Los controles deslizantes conservan su lugar.'
+EQ_TIP = 'Enciende o apaga el ecualizador. Los controles deslizantes conservan su lugar. Mover uno lo enciende.'
 PRESET_NAME = 'Preajuste del ecualizador'
 PRESET_TIP = ('Ajustes listos de los controles deslizantes, y los tuyos. Si mueves uno a mano, esto cambia a '
               'Personalizado.')
@@ -200,9 +200,13 @@ PRESETS_FULL = ('Tienes {count} preajustes, el máximo posible. Elimina uno prim
                 'reemplazarlo.')
 ADJUST = 'Ajustar bandas'
 ADJUST_TIP = 'Muestra u oculta los controles deslizantes. El ecualizador funciona de las dos formas.'
+ROOM_NOTE = 'El realce baja el volumen {db} dB'
+ROOM_TIP = ('A este volumen no queda espacio para el realce, así que toda la canción baja un poco en lugar de '
+            'distorsionarse. Baja el volumen aquí y súbelo en tu computadora, bocinas o audífonos, y el realce se oirá '
+            'completo.')
 LIMITER = 'Limitador'
-LIMITER_TIP = ('Evita que las partes fuertes pasen del máximo, donde sonarían muy distorsionadas. Solo funciona '
-               'mientras el ecualizador sube el volumen de algo.')
+LIMITER_TIP = ('Baja con suavidad los momentos fuertes antes de que se distorsionen, para que un realce pueda oírse '
+               'más. Solo funciona mientras el ecualizador sube el volumen de algo.')
 LIMITER_NOTE = 'Limitador apagado: las partes fuertes pueden distorsionarse'
 LIMITER_QUESTION = '¿Apagar el limitador?'
 LIMITER_WARNING = ('Sin el limitador, las partes fuertes pueden pasar del máximo y sonar muy distorsionadas. Hazlo '

@@ -97,9 +97,8 @@ def test_on_off_tells_the_page_and_dims_the_sliders_which_stay_usable(panel):
     panel.eq_switch.click()
     assert panel.heard == [([0] * 10, False)]
     assert all(slider.dimmed and slider.isEnabled() for slider in panel.sliders)
-    panel.sliders[4].setValue(3)                                  # still usable while off
-    assert panel.heard[-1] == ([0, 0, 0, 0, 3, 0, 0, 0, 0, 0], False)
-    panel.eq_switch.click()
+    panel.sliders[4].setValue(3)                                  # usable, and it turns the equalizer on (v.8.24.0)
+    assert panel.heard[-1] == ([0, 0, 0, 0, 3, 0, 0, 0, 0, 0], True)
     assert not any(slider.dimmed for slider in panel.sliders) and panel.on()
 
 
@@ -653,3 +652,38 @@ def test_own_presets_are_remembered_between_runs(qtbot, make_tab, monkeypatch): 
     other = make_tab()
     assert [p['name'] for p in other.eq_panel.own_presets()] == ['Evening']
     assert other.eq_panel.preset_box.findText('Evening') >= 0
+
+
+# ----- v.8.24.0: a slider moved while the equalizer is off is heard; the page says when a boost has no room -----
+
+def test_moving_a_slider_turns_the_equalizer_on(panel):
+    panel.set_state([0] * 10, False)
+    panel.sliders[1].setValue(6)
+    assert panel.on() and panel.heard == [([0, 6, 0, 0, 0, 0, 0, 0, 0, 0], True)]       # told once, already on
+    assert panel.limiter_switch.isEnabled()
+
+
+def test_choosing_a_preset_turns_it_on_but_flat_and_reset_do_not(panel):
+    panel.set_state(BASS_BOOST, False)
+    panel.reset()
+    assert not panel.on()
+    choose(panel, 'Flat')
+    assert not panel.on()
+    choose(panel, 'Vocal')
+    assert panel.on() and panel.heard[-1][1] is True
+
+
+def test_loading_remembered_sliders_leaves_the_switch_off(panel):
+    panel.set_state(BASS_BOOST, False)
+    assert not panel.on() and panel.heard == []
+
+
+def test_the_note_about_a_boost_without_room(panel):
+    panel.set_state(BASS_BOOST, True)
+    assert not panel.room_note.isVisibleTo(panel)
+    panel.show_held_back(2.0)
+    assert not panel.room_note.isVisibleTo(panel)                       # hardly heard: not worth a word
+    panel.show_held_back(9.04)
+    assert panel.room_note.isVisibleTo(panel) and '9 dB' in panel.room_note.text()
+    panel.eq_switch.click()
+    assert not panel.room_note.isVisibleTo(panel)

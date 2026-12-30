@@ -111,7 +111,7 @@ def test_its_controls_drive_the_player(qtbot, window):
     qtbot.waitUntil(lambda: tab.audio.position >= 20.0, timeout=5000)
     mini_player.volume_slider.setValue(30)
     assert tab.volume_slider.value() == 30
-    qtbot.waitUntil(lambda: tab.backends[0].sink.volume == pytest.approx(0.30), timeout=3000)
+    qtbot.waitUntil(lambda: tab.audio.volume == pytest.approx(0.30), timeout=3000)
     qtbot.waitUntil(lambda: logic.options()['volume'] == 30, timeout=3000)
 
 
