@@ -1,5 +1,5 @@
 """Locked versions, the one Python version, and the packaged app (V7.15): everything that can be checked without
-building it. The build itself is checked by GitHub (.github/workflows/build.yml runs packager/check.py on it)."""
+building it. Every build checks itself (packager/build.py runs packager/check.py on it)."""
 import sys
 from pathlib import Path
 
@@ -52,11 +52,9 @@ def test_the_build_tools_add_pinned_versions_to_the_lock():
 
 def test_one_python_version_for_the_pc_the_mac_and_github():
     assert PIN.count('.') == 1 and all(part.isdigit() for part in PIN.split('.'))
-    for workflow in ('tests.yml', 'build.yml'):
-        text = (WORKFLOWS / workflow).read_text(encoding='utf-8')
-        assert "python-version-file: '.python-version'" in text and "python-version: '" not in text, workflow
-    assert 'pip install -r requirements-lock.txt' in (WORKFLOWS / 'tests.yml').read_text(encoding='utf-8')
-    assert 'pip install -r packager/requirements-build.txt' in (WORKFLOWS / 'build.yml').read_text(encoding='utf-8')
+    text = (WORKFLOWS / 'mac.yml').read_text(encoding='utf-8')
+    assert "python-version-file: '.python-version'" in text and "python-version: '" not in text
+    assert 'pip install -r packager/requirements-build.txt' in text
     assert f'Python {PIN}' in (ROOT / 'requirements-lock.txt').read_text(encoding='utf-8')
     assert f'Python {PIN}' in (ROOT / 'docs' / 'from-source.md').read_text(encoding='utf-8')
 

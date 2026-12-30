@@ -8,8 +8,8 @@ audio-multitool/
 ├── requirements-lock.txt, .python-version   Exact package versions installed everywhere; the one Python version
 ├── packager/                The packaged app (docs/packaging.md): recipe.py (what goes in), audio_multitool.spec
 │                            (PyInstaller), build.py, check.py (start check + timing), requirements-build.txt,
-│                            run_tests.py (all tests, in parts), mac_build.py (tests and builds on the owner's Mac), release.py,
-│                            mac_icon.py (the Mac icon's design; results in assets/mac-icon),
+│                            run_tests.py (all tests, in parts), windows_build.py, mac_build.py (the MacBook, a backup), release.py,
+│                            mac_icon.py (the Mac icon's design; results in assets/mac-icon), icon_picture.swift,
 │                            hooks/first_hand_over.py (the Windows program's first step: song to the running copy)
 ├── README.md                The front page: what it does, pictures (docs/screenshots), install; docs/guide.md = every tool in
 │                            detail, docs/from-source.md = setup for the source version, tests
@@ -32,10 +32,7 @@ audio-multitool/
 │                            hidden_desktop.py, cold_start.py and warm_open.py (a start with a song, app closed / open),
 │                            in_use.py (skins, pages, lists)
 ├── .gitattributes (LF), .gitignore (caches, .venv, settings, shortcuts, icons, all audio/video/images)
-├── .github/workflows/      tests.yml: tests on windows-latest and macos-latest (pull requests, on request); build.yml: builds
-│                            the packaged app on both, starts it with its check, offers it under Artifacts (30 days);
-│                            setup-online.yml: real program installs on both when the setup code changes;
-│                            restart-lost-jobs.yml: `.github/restart_lost_jobs.py` when a run ends (docs/tests.md)
+├── .github/workflows/      mac.yml: all Mac tests and the Mac app on GetMac, only on request (docs/packaging.md 5.1)
 ├── .venv/, Audio Multitool.lnk, Audio Multitool.app/, assets/*.ico, build/, dist/   Generated locally; not in git
 │
 ├── app/                     The window

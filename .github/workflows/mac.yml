@@ -1,0 +1,83 @@
+# Everything that needs a Mac, on a rented one (GetMac, Apple M4; its minutes are limited, so only on request):
+#   gh workflow run Mac --ref <branch>                    all tests, then the app if they pass (a release needs this)
+#   gh workflow run Mac --ref <branch> -f what=tests      only the tests
+#   gh workflow run Mac --ref <branch> -f what=build      only the app (a test copy)
+#   gh workflow run Mac --ref <branch> -f what=downloads  real installs of ffmpeg, yt-dlp and deno, after a change to app/setup
+# Windows is tested and built on the owner's PC (packager/run_tests.py, packager/windows_build.py). Nothing runs on GitHub's own
+# machines, and nothing runs by itself: also not the code of a pull request.
+name: Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        options: [all, tests, build, downloads]
+        default: all
+
+# Least access: the job only reads the code. Releases are made by hand with packager/release.py.
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Mac (${{ inputs.what }})
+    runs-on: getmac
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: '.python-version'   # the one Python version for the PC, the Mac and here
+
+      - name: Install Python packages (the exact tested versions + PyInstaller)
+        run: python -m pip install -r packager/requirements-build.txt
+
+      - name: Install ffmpeg and yt-dlp
+        if: inputs.what != 'build'
+        run: brew install ffmpeg yt-dlp
+
+      # (its jobs start without TMPDIR, which every program on a real Mac has: the app finds its running copy there)
+      - name: Run all tests
+        if: inputs.what == 'all' || inputs.what == 'tests'
+        run: TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" python packager/run_tests.py --parts 3
+
+      - name: Download and install each program
+        if: inputs.what == 'downloads'
+        run: python -m pytest -q --online -s -k real_install tests/test_setup.py
+
+      # Builds, then starts the build once with its start-up check: fails if any part of the app is missing.
+      - name: Build and check
+        if: inputs.what == 'all' || inputs.what == 'build'
+        run: python packager/build.py
+
+      # How macOS itself shows the finished app's icon (pictures for the eye; they fail nothing).
+      - name: Picture of the icon
+        if: inputs.what == 'all' || inputs.what == 'build'
+        continue-on-error: true
+        run: swift packager/icon_picture.swift "dist/Audio Multitool.app"
+
+      - name: Offer the picture of the icon
+        if: inputs.what == 'all' || inputs.what == 'build'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mac-icon-picture
+          path: dist/icon-*.png
+          retention-days: 7
+
+      # A zip made with ditto: GitHub's own zipping would break the app's internal links and its signature.
+      - name: Offer the Mac app for download
+        if: inputs.what == 'all' || inputs.what == 'build'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Audio-Multitool-Mac
+          path: dist/*-mac.zip
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

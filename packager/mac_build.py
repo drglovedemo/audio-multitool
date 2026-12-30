@@ -6,7 +6,7 @@
 It runs all tests, and only if they pass builds exactly what is on GitHub's ``main``, in an environment of its own
 (build/mac-env). It starts the app once with its
 start-up check, looks for names of this computer in it, and uploads it as a draft release ``mac-build-<version>`` that only
-the owner sees. ``python packager/release.py <build-run-id> --mac macbook`` then takes it from there, checks it, publishes
+the owner sees. ``python packager/release.py --macbook`` then takes it from there, checks it, publishes
 it and removes the draft. Nothing is published here. Needs ``gh`` signed in. Not part of the app.
 """
 from __future__ import annotations
