@@ -146,7 +146,7 @@ audio-multitool/
 │                            QAudioSink), eq.py (filters, numpy/scipy), eq_presets.py (no numpy: read at start-up),
 │                            eq_ui.py (EQ row + fold-out panel), levels.py (a song's title cell: its cover, the playing song's moving level marks),
 │                            covers.py (decoding covers, the list's small ones), coversize.py (the page's cover: its place and size),
-│                            layouts.py (the page's button layouts), nowplaying.py (big view), mini.py + mini_texts.py (the mini player; the words the page
+│                            layouts.py (the page's button layouts), nowplaying.py (big view), coverflight.py (the cover's way into it and back), mini.py + mini_texts.py (the mini player; the words the page
 │                            shares with it), texts.py (every other text; Spanish in texts_es_mx.py and mini_texts_es_mx.py,
 │                            built when first opened), dock.py (sidebar), compact.py (shared controls), look.py (the
 │                            Player's own style rules, from PALETTE), listmenu.py (right-click menu, Play next, moving, Undo), fileinfo.py (File info),

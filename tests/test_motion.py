@@ -124,8 +124,9 @@ def test_2_rapid_toggling_of_big_view_ends_right(qtbot, window):
     tab.set_big_view(False)
     tab.set_big_view(True)                                     # quickly back again
     animation = motion.running(tab, 'page')
-    assert animation.duration() == motion.NORMAL
+    assert animation.duration() == motion.COVER
     finish(animation)
+    assert tab.flight is None and not tab.cover.away and not tab.big_cover.away
     assert tab.big_panel.isVisible() and not tab.table.isVisible() and not tab.eq_panel.isVisible()
     assert not motion._blends
 

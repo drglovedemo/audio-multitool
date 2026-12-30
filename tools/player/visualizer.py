@@ -1,6 +1,8 @@
 """The bars beside the page's cover that move with the music (v.8.35.0), as in the logo: the bass next to the cover, the treble
 at the edges, where they get lower and paler.
 
+In the big view too (v.8.36.0), beside the large cover.
+
 They show the real sound after the equalizer (``soundtap.py``), lined up with what is heard now. ``Visualizer`` finds the free
 room on both sides of the cover (one side when the song's name or the page's edge is on the other, none when there is too little), and runs only
 while there is something to see: the page is open, a song plays, the switch in Settings and "Use animations" are on. Paused, the
@@ -83,7 +85,7 @@ class Bars(QWidget):
 class Visualizer(QObject):
     def __init__(self, tab, content: QWidget):
         super().__init__(tab)
-        self.tab, self.content, self.cover = tab, content, tab.cover
+        self.tab, self.content = tab, content
         self.tap = SoundTap()
         self.sides = [Bars(content, -1), Bars(content, 1)]
         self.playing = False
@@ -100,7 +102,7 @@ class Visualizer(QObject):
         self._soon.setSingleShot(True)
         self._soon.setInterval(0)
         self._soon.timeout.connect(self.arrange)
-        for part in (content, self.cover, tab):
+        for part in (content, tab.cover, tab.big_cover, tab):
             part.installEventFilter(self)
         tab.ctx.settings.on_change(self._setting_changed)
         for bars in self.sides:
@@ -109,7 +111,7 @@ class Visualizer(QObject):
 
     # ----- when -----
     def wanted(self) -> bool:
-        return self.on and motion.enabled() and not self.tab.big_view and self.tab.queue.current is not None
+        return self.on and motion.enabled() and self.tab.flight is None and self.tab.queue.current is not None
 
     def seen(self) -> bool:
         return self.tab.isVisible() and not self.tab.window().isMinimized() and any(not bars.isHidden() for bars in self.sides)
@@ -156,6 +158,13 @@ class Visualizer(QObject):
             self._soon.start()
         return False
 
+    def begin(self):
+        """The cover has arrived in the other view: the bars rise beside it."""
+        self._levels = None
+        for bars in self.sides:
+            bars.show_levels(())
+        self.arrange()
+
     def look_soon(self):
         self._soon.start()
 
@@ -174,10 +183,10 @@ class Visualizer(QObject):
 
     def _rooms(self) -> list[QRect | None]:
         """The free room left and right of the cover, on the page."""
-        content, cover = self.content, self.cover
+        content, cover = self.content, self.tab.big_cover if self.tab.big_view else self.tab.cover
         if not content.isAncestorOf(cover) or not cover.isVisibleTo(content):       # (in the side column there is none beside it)
             return [None, None]
-        at = QRect(cover.mapTo(content, QPoint()), cover.size())
+        at = cover.square().toRect().translated(cover.mapTo(content, QPoint()))       # (the big one's widget is wider than its picture)
         margins = content.layout().contentsMargins()
         edges = margins.left(), content.width() - margins.right()
         rooms = [QRect(QPoint(edges[0], at.top()), QPoint(at.left() - GAP - 1, at.bottom())),
@@ -194,7 +203,7 @@ class Visualizer(QObject):
     def _taken(self) -> list[QRect]:
         """What else stands on the page near the cover: the song's name as wide as its words, buttons, whole rows."""
         tab, found = self.tab, []
-        for part in (tab.title_label, tab.detail_label):
+        for part in (tab.title_label, tab.detail_label, tab.big_title, tab.big_artist, tab.big_album):
             if part.text() and part.isVisibleTo(self.content) and self.content.isAncestorOf(part):
                 box = QRect(part.mapTo(self.content, QPoint()), part.size())
                 wide = min(box.width(), part.fontMetrics().horizontalAdvance(part.text()) + 4)

@@ -1000,7 +1000,7 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   the window's thread, so the bars fit what is heard, not what is written. (What a Bluetooth device holds back itself nobody tells us.) `Spectrum`: bands from
   45 Hz to 13 kHz, evenly spaced in octaves, +3.2 dB an octave from 200 Hz; the volume is taken out again. `Visualizer._rooms` cuts the free room beside the
   cover from what stands there; two `Bars` widgets lie exactly in it, so nothing else is redrawn but the page's ground. 30 pictures a second; after a late one
-  the next is left out. Hidden page, minimized, big view, switched off, no animations: no timer and no tap. Option `visualizer`.
+  the next is left out. Hidden page, minimized, switched off, no animations: no timer and no tap. Option `visualizer`.
   Measured on the PC (30 December 2026, a hidden window, 8 s each, three times): about 11 % of one core more than without (0.5 % of the whole processor), no dropouts;
   0.5 ms of it a picture is ours, the rest Qt drawing the page's ground again.
 - **The size grip (v.8.33.0; `rowsize.py`, `RowSize`):** a child of the list's header; `ListHeader.lead` moves the word "Title" aside for it. Option
@@ -1130,6 +1130,10 @@ handle. With EQ off the sliders are drawn in `border`/`faint`/`muted` but stay u
   1440×900, also with 30% wider text). The same song starting again (repeat one, Previous) keeps its cover instead of
   reading it again. The normal view's title and "artist · album" are one-line `LinesLabel`s too (V4.9 fix: a long name made
   the page 118 px wider than a 960×600 window). A `LinesLabel` that is not on screen holds its whole text (no width yet).
+- **Into the big view and back (v.8.36.0, `coverflight.py`):** `set_big_view` gives `motion.blend` a `CoverFlight` (`moving=`): both covers are left
+  out of the two pictures (`CoverView.away`) and the flight draws the one cover from place to place over them, 350 ms (`motion.COVER`). Turned
+  round, the next flight begins where the last one is. `tab.flight` is None when nothing moves. The bars (`visualizer.py`) are away meanwhile and
+  begin at zero afterwards (`Visualizer.begin`); in the big view their room is what is free beside `CoverView.square()`.
 - **Mini player (V7.55, `mini.py`, every text in `mini_texts.py`):** `MiniPlayer(tab)`, a `QWidget` with no parent and
   `Qt.Tool | WindowStaysOnTopHint` (off the taskbar/Dock, stays while the main window is minimised or in the tray;
   `WA_MacAlwaysShowToolWindow` so a Mac does not hide it when another app is in front). V7.65: also

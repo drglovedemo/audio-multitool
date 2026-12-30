@@ -12,6 +12,14 @@ Newest first. The version number is also in `core/__init__.py` and shows in the 
 
 ---
 
+## v.8.36.0 — 30 December 2026
+
+- **Big view opens and closes with a real movement.** The cover grows out of its place into the large one, and shrinks back; the rest fades.
+  Pressing the button again half-way turns it round. Off with **Animations**.
+- **The visualizer is in Big view too**, on both sides of the large cover.
+- **Check for updates only checks now.** With “Get it ready” chosen, the button also began to download what it found. That is now only for
+  what the app finds by itself; after pressing the button, **Update** is yours to press.
+
 ## v.8.35.3 — 30 December 2026
 
 - **No more outline around the first button.** Opening a page or a group of settings put a thick outline around a button nobody had touched

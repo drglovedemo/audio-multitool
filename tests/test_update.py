@@ -773,6 +773,18 @@ def test_get_it_ready_is_the_default_and_asks_without_a_window(qtbot, isolated_s
 
 
 @pytest.mark.gui
+def test_check_for_updates_only_looks_also_with_get_it_ready(qtbot, isolated_settings, installed, github, no_start_check):
+    page = new_page(qtbot, isolated_settings)
+    updates = page.updates
+    assert updates.then == releases.GET_READY
+    updates.check_now()
+    qtbot.waitUntil(lambda: updates.state == runner.AVAILABLE, timeout=5000)
+    qtbot.wait(150)
+    assert updates.state == runner.AVAILABLE and updates.job is None
+    assert not page.updates_box.update_button.isHidden()
+
+
+@pytest.mark.gui
 def test_a_background_problem_is_logged_and_waits_for_the_next_check(qtbot, isolated_settings, installed, github, no_start_check,
                                                                      monkeypatch):
     tries, lines, real = [], [], prepare.prepare

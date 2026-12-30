@@ -34,6 +34,7 @@ class CoverView(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(COVER_MIN, COVER_MIN)
         self.setAccessibleName(name)
+        self.away = False                                     # on its way to another place (coverflight.py): not drawn here
         self._image = QImage()
         self._scaled: tuple[tuple, QPixmap] | None = None     # (size key, picture) of the last drawing
         self._before: QPixmap | None = None                   # what was seen before, while the new cover fades in over it
@@ -101,7 +102,8 @@ class CoverView(QWidget):
         return pixmap
 
     def paintEvent(self, _event):
-        self._paint(QPainter(self), self.square())
+        if not self.away:
+            self._paint(QPainter(self), self.square())
 
     def _paint(self, painter: QPainter, square: QRectF):
         if self._before is None:
