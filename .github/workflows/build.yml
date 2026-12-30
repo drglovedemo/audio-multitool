@@ -13,7 +13,7 @@ on:
       mac:
         description: Which Mac builds the Mac app
         type: choice
-        options: [github, namespace]
+        options: [github, getmac, namespace]
         default: github
 
 # Least access: these jobs only read the code (artifact uploads use their own runtime token, not this one).
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   build:
     name: Build (${{ matrix.os }})
-    runs-on: ${{ matrix.os == 'macos-latest' && inputs.mac == 'namespace' && 'namespace-profile-mac-build' || matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && inputs.mac == 'getmac' && 'getmac' || matrix.os == 'macos-latest' && inputs.mac == 'namespace' && 'namespace-profile-mac-build' || matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
