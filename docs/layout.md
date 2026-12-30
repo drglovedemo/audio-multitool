@@ -120,6 +120,7 @@ audio-multitool/
 │   ├── details.py, album_form.py        Shared Details window (Ctrl/⌘+I); CoverPicker
 │   ├── unfold.py            A part of a page that opens and closes in place (fold-out rows, More options, EQ bands)
 │   ├── rowfold.py           Folder rows that open and close smoothly, and their arrow (FoldingRows)
+│   ├── rowshift.py          Rows that join, leave or move in a list fade and glide (ShiftingRows, `shifts`; v.8.28.0)
 │   ├── rowdrag.py           Dragging list rows by hand: the line, the tag, scrolling (the Player's own rules: tools/player/dragging.py)
 │   ├── motion.py            Animations: durations, ease-out, enabled() (setting, reduce motion, tests); blend
 │   │                        (page change), popup_in (menus and drop-down lists opening)

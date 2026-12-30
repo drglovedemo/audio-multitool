@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
 from . import icons, theme
 from .folders import folder_title, songs_text
 from .rowfold import FoldingRows
+from .rowshift import ShiftingRows
 from .widgets import style_table
 
 SORT_ROLE = Qt.ItemDataRole.UserRole + 1        # what a cell sorts by, when that is not its text
@@ -87,7 +88,7 @@ class GroupItem(_Row):
         self.setText(0, f'{self._title}  ·  {songs_text(self.song_count)}' if self.folder else '')
 
 
-class FolderTree(FoldingRows, QTreeWidget):
+class FolderTree(ShiftingRows, FoldingRows, QTreeWidget):
     def __init__(self, columns: list[str], accessible_name: str):
         super().__init__()
         self.setAccessibleName(accessible_name)
@@ -103,7 +104,47 @@ class FolderTree(FoldingRows, QTreeWidget):
         style_table(self)
         self._by_payload: dict[int, SongItem] = {}
         self._by_folder: dict[Path, GroupItem] = {}
+        self.forget_names()
         self._batch = None              # while ``adding()``: rows waiting to go in, folder rows to retitle
+
+    # ----- what a row stands for, also when the list is drawn again meanwhile (core/rowshift.py) -----
+    def row_key(self, item):
+        """A song's entry in the list; a folder row has the name it got in ``name_rows``, by any song in it from then."""
+        if not isinstance(item, GroupItem):
+            return id(item.payload)
+        songs = [id(song.payload) for song in item.songs()]
+        names = self._row_names
+        return next((names[song, item.folder] for song in songs if (song, item.folder) in names),
+                    (item.folder, songs[0] if songs else None))
+
+    def name_rows(self) -> set:
+        """Before a change: name every row. Returns the names."""
+        names, members = {}, {}
+        waiting = self.groups()
+        for group in waiting:                       # grows while it is read
+            waiting.extend(child for child in (group.child(i) for i in range(group.childCount()))
+                           if isinstance(child, GroupItem))
+            name = self.row_key(group)
+            while name in members:                  # a folder that was split in two: the second part gets its own
+                name = (name, 'again')
+            members[name] = group.folder, [id(song.payload) for song in group.songs()]
+            names.update(((song, group.folder), name) for song in members[name][1])
+        self._row_names, self._row_members = names, members
+        self._held.update((key, song.payload) for key, song in self._by_payload.items())    # (an id is good while its song lives)
+        return {*self._by_payload, *members}
+
+    def forget_names(self):
+        self._row_names, self._row_members, self._held = {}, {}, {}
+
+    def row_of(self, key):
+        """The row with this name now, or None."""
+        if key not in self._row_members:
+            return self._by_payload.get(key)
+        folder, songs = self._row_members[key]
+        item = next((self._by_payload[song] for song in songs if song in self._by_payload), None)
+        while item is not None and not (isinstance(item, GroupItem) and item.folder == folder):
+            item = item.parent()
+        return item
 
     # ----- adding -----
     @contextmanager

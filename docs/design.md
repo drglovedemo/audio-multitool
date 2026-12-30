@@ -209,6 +209,13 @@ a double click or a key animates; what the app opens itself does not. A list tha
 slides on (v.8.25.2), and the arrow takes every press itself, a double click too, up to 8 px beside it. Left as it is: in the Player's layouts other than
 Classic the space above the equalizer's bands (12 px) still goes in one step at the very end of closing.
 
+**Rows that join, leave or move (v.8.28.0):** `core/rowshift.py`, in every `FolderTree`. `with table.shifting():` (or `@shifts` on a
+method) around a change: the list changes at once, and for 250 ms two pictures of it lie on top, cut into rows. Each row is followed by
+what it stands for (`FolderTree.row_key`: the song; a folder by any song it had), because the Player often draws its whole list again.
+Only rows in sight are looked at. Using the list ends it. Convert, BPM & Key, Download and Library keep `RowFadeIn` for added rows.
+The cover (`nowplaying.CoverView`): 350 ms at an even speed (`motion.EVEN`), the new look over what was seen, which stays whole under
+it; both half transparent let the grey square through. The side menu's small one keeps the old cover while the next is read (`cover_coming`).
+
 **Added in v.8.2.0 (the redesign's last ones):** text, drop-down and number boxes fade their hover outline in two steps
 over 100 ms (`theme.hover_steps`, `style._HoverFade`, as buttons since v.8.1.0; skipped while the box has the keyboard
 focus or its list open, whose amber outline wins at once). New list rows fade in over 200 ms

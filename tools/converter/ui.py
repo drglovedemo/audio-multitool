@@ -21,6 +21,7 @@ from core.columns import Columns
 from core.flow import FlowRow
 from core.foldertree import FolderTree, GroupItem
 from core.intake import not_added, show_skipped
+from core.rowshift import shifts
 from core.sendto import add_send_menu, send_files
 from core.toolkit import Context
 from core.widgets import (PROGRESS_ROLE, STATUS_ROLE, ElideMiddleDelegate, EmptyState, StatusDelegate, add_shortcut,
@@ -564,6 +565,7 @@ class ConverterTab(QWidget):
             item.stream_index = self.stream_box.itemData(index)
             self._song(rows[0]).setText(1, self._stream_text(item))
 
+    @shifts
     def remove_selected(self):
         if self._busy:                              # the Delete key: the button is dimmed too
             return
@@ -573,6 +575,7 @@ class ConverterTab(QWidget):
         self.items = [item for item in self.items if id(item) not in ids]
         self._set_enabled()
 
+    @shifts
     def clear_list(self):
         self.table.clear_all()
         self.items.clear()          # their results go too: Send and Play only ever use files shown in the list
