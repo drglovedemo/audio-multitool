@@ -52,6 +52,8 @@ fonts, sizes of corners and the "Refuse" list on textures and bevels are silver'
 - **Type:** Schibsted Grotesk 400/500/600 (OFL) for everything; Doto 900 (OFL) only in the display strips; Red Hat
   Mono 500 (OFL) for times and numbers that must line up. Scale (Windows pt; ×4/3 on a Mac): title 15 pt (20 px),
   section 11 pt, body 10 pt (13 px), small 9 pt, display 12-14 pt. Sentence case everywhere; no all-caps labels.
+- **On Windows** (v.8.25.3): vertical hinting, and plain text one step heavier (400 → 500; Tag desk stays 400, its
+  font has no 500). In a skin's own rules write `{weight(400)}` / `{weight(500)}` (`core/skins/base.py`) for plain and slightly stronger words.
 - **Lists:** a cell's words start and end 8 px inside their column, exactly under the header's; numbers line up on the
   right and so does their header. An icon in a button stands 6 px before its words.
 - **Moving rows by hand** (v.8.20.0): a 2 px teal line where they will go, starting at that folder's indent, and a small tag (panel,

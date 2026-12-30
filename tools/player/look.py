@@ -15,7 +15,7 @@ A rule set on a widget beats the app's rules whatever their specificity (Qt's ca
 """
 from __future__ import annotations
 
-from core import theme
+from core import system, theme
 from core.theme import (DISPLAY_CONTENT_HEIGHT, DISPLAY_PAD, DISPLAY_SMALL_HEIGHT, DISPLAY_SONG_HEIGHT,
                         HANDLE_OVERHANG, LINE, PALETTE as P, RING,
                         SEARCH_CLEAR, SEARCH_HEIGHT, SEEK_HANDLE, SEEK_TRACK, SEEK_TRACK_HOVER, SIZE_BODY, SIZE_DISPLAY, SIZE_NUMBER, SIZE_SECTION,
@@ -110,7 +110,7 @@ QSlider[role="volume"]::handle:horizontal {{ background: {text}; width: {VOLUME_
     margin: -{HANDLE_OVERHANG}px 0; border-radius: {LINE}px; }}
 QToolTip {{ background: {P['text']}; color: {P['on_primary']}; border: {LINE}px solid {P['text']};
     padding: {TIP_PAD_V}px {TIP_PAD_H}px; border-radius: {theme.RADIUS}px;
-    font-family: {theme.FONT_FAMILY}; font-weight: 400; font-size: {SIZE_BODY}; }}
+    font-family: {theme.FONT_FAMILY}; font-weight: {theme.skin().windows_weight if system.IS_WINDOWS else 400}; font-size: {SIZE_BODY}; }}
 """)
 
 
